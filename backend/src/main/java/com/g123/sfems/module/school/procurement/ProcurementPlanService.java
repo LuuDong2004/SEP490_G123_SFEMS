@@ -674,10 +674,28 @@ public class ProcurementPlanService {
         return saved;
     }
 
+    // SUPPORTS như actions gọi nó: chỉ đọc người đăng nhập và id Sở của kế hoạch, không cần giao dịch riêng.
+    @Transactional(propagation = Propagation.SUPPORTS)
     public boolean canManage(ProcurementPlan plan) {
         return principals.current()
                 .map(p -> isAdmin(p) || Objects.equals(p.managingBodyId(), plan.getManagingBody().getId()))
                 .orElse(false);
+    }
+
+    /**
+     * Ai sửa / trình / xoá được kế hoạch nháp: người thuộc Sở lập kế hoạch. Riêng người giữ quyền duyệt kế hoạch
+     * (lãnh đạo Sở) chỉ làm vậy với kế hoạch chính mình lập — kế hoạch của chuyên viên, kể cả vừa bị lãnh đạo trả lại,
+     * do chuyên viên sửa rồi trình lại; lãnh đạo không sửa thay rồi tự duyệt.
+     */
+    private boolean canEditDraft(ProcurementPlan plan) {
+        if (!canManage(plan)) {
+            return false;
+        }
+        if (!CurrentUser.has("procurement_plans:approve")) {
+            return true;
+        }
+        Long me = CurrentUser.id().orElse(null);
+        return me != null && Objects.equals(me, plan.getCreatedById());
     }
 
     /** Các nút người gọi bấm được trên kế hoạch này. */
@@ -685,11 +703,12 @@ public class ProcurementPlanService {
     public Set<String> actions(ProcurementPlan plan) {
         Set<String> actions = new LinkedHashSet<>();
         boolean manage = canManage(plan);
-        if (plan.getStatus() == Status.DRAFT && manage && CurrentUser.has("procurement_plans:write")) {
+        boolean editor = canEditDraft(plan);
+        if (plan.getStatus() == Status.DRAFT && editor && CurrentUser.has("procurement_plans:write")) {
             actions.add("edit");
             actions.add("submit");
         }
-        if (plan.getStatus() == Status.DRAFT && manage && CurrentUser.has("procurement_plans:delete")) {
+        if (plan.getStatus() == Status.DRAFT && editor && CurrentUser.has("procurement_plans:delete")) {
             actions.add("delete");
         }
         if (plan.getStatus() == Status.PENDING && manage && CurrentUser.has("procurement_plans:approve")) {
@@ -760,6 +779,10 @@ public class ProcurementPlanService {
         ProcurementPlan plan = get(id);
         if (!canManage(plan)) {
             throw new FieldValidationException("managingBody", "Chỉ Sở lập kế hoạch mới sửa được kế hoạch này");
+        }
+        if (!canEditDraft(plan)) {
+            throw new FieldValidationException("status",
+                    "Kế hoạch do chuyên viên lập — lãnh đạo Sở chỉ duyệt hoặc trả lại, chuyên viên sửa và trình lại");
         }
         if (plan.getStatus() != Status.DRAFT) {
             throw new FieldValidationException("status", "Chỉ sửa được kế hoạch nháp");

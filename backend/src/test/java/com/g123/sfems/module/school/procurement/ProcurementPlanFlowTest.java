@@ -9,6 +9,7 @@ import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.security.user.repo.UserRepository;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.shared.exception.ResourceNotFoundException;
+import com.g123.sfems.shared.security.CurrentUser;
 import com.g123.sfems.shared.security.JwtService;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
@@ -236,6 +237,27 @@ class ProcurementPlanFlowTest {
                 + " RETURNING id", Long.class, body, "THU-KHAC-" + System.nanoTime(), YEAR);
         signIn(soUsername);
         assertThat(plans.get(others).getId()).isEqualTo(others);
+    }
+
+    @Test
+    void leaderLeavesAnotherPersonsDraftToItsAuthor() {
+        // Lãnh đạo Sở trả lại kế hoạch của chuyên viên: kế hoạch về nháp nhưng lãnh đạo không sửa / trình / xoá thay —
+        // chuyên viên sửa rồi trình lại. Kế hoạch chính lãnh đạo lập thì vẫn sửa, trình được.
+        signIn(soUsername);
+        Assumptions.assumeTrue(CurrentUser.has("procurement_plans:approve") && CurrentUser.has("procurement_plans:write"),
+                "Cần tài khoản lãnh đạo Sở vừa lập vừa duyệt kế hoạch");
+        long me = CurrentUser.id().orElseThrow();
+        long others = jdbc.queryForObject("INSERT INTO procurement_plans (managing_body_id, code, plan_date, title,"
+                + " budget_year, status, approval_note, created_at) VALUES (?, ?, CURRENT_DATE, 'Của chuyên viên', ?,"
+                + " 'DRAFT', 'Bổ sung đơn giá', now()) RETURNING id", Long.class, body, "THU-CV-" + System.nanoTime(), YEAR);
+        long mine = jdbc.queryForObject("INSERT INTO procurement_plans (managing_body_id, code, plan_date, title,"
+                + " budget_year, status, created_by_id, created_at) VALUES (?, ?, CURRENT_DATE, 'Của lãnh đạo', ?,"
+                + " 'DRAFT', ?, now()) RETURNING id", Long.class, body, "THU-LD-" + System.nanoTime(), YEAR, me);
+
+        assertThat(plans.actions(plans.get(others))).doesNotContain("edit", "submit", "delete");
+        assertThatThrownBy(() -> plans.submit(others)).isInstanceOf(FieldValidationException.class)
+                .hasMessageContaining("chuyên viên sửa");
+        assertThat(plans.actions(plans.get(mine))).contains("edit", "submit");
     }
 
     // ------------------------------------------------------------------ #4 năm ngân sách
