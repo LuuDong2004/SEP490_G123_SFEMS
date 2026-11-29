@@ -1075,7 +1075,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  *
  * @param reveal dòng mà khối "Trước khi trình" muốn mở ({@code at} đổi mỗi lần bấm, để bấm lại vẫn mở)
  */
-export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", open = true, onToggle, locked, intakeId, actions, expandAll }: {
+export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", open = true, onToggle, locked, addLocked, intakeId, actions, expandAll }: {
   control: Control<any>;
   /** Khối đang mở (form phiếu cho thu gọn); thu gọn thì chỉ còn tên khối và số thiết bị, tổng tiền. */
   open?: boolean;
@@ -1085,6 +1085,8 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
   name?: string;
   /** Thông tin phiếu chưa khai xong — lý do, hiện cạnh nút; khi đó chưa thêm thiết bị được. */
   locked?: string;
+  /** Phiếu lập từ phiếu nguồn (đề xuất trong kế hoạch, biên bản kiểm kê): không thêm thiết bị mới — lý do hiện cạnh nút. */
+  addLocked?: string;
   /** Phiếu đang sửa (kiểm trùng hoá đơn bỏ qua chính nó). */
   intakeId?: number | null;
   /** Nút thêm ở đầu khối. */
@@ -1363,7 +1365,8 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
       const current = getValues(`documents.${di}.${k}`);
       if (v && (current == null || String(current).trim() === "")) setValue(`documents.${di}.${k}`, v, { shouldDirty: true, shouldValidate: true });
     }
-    add(r.rows.map((x) => ({ catalog: x.catalog, quantity: x.quantity, unitPrice: x.unitPrice })), key);
+    // Phiếu theo kế hoạch: hoá đơn chỉ điền thông tin hoá đơn, không thêm dòng thiết bị (dòng đã đi theo kế hoạch).
+    if (!addLocked) add(r.rows.map((x) => ({ catalog: x.catalog, quantity: x.quantity, unitPrice: x.unitPrice })), key);
   };
   const invoiceReader = useInvoiceReader(importInvoice);
 
@@ -1446,7 +1449,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
                     Thiết bị
                     {docLines.length ? <span className="text-muted-foreground ms-1.5 font-normal tabular-nums">({countText(docLines.map(({ i }) => lines[i]), true)})</span> : null}
                   </span>
-                  <LinesToolbar locked={locked} onAdd={(rows) => add(rows, doc.key)} onBrowse={() => setBrowsing(doc.key)} />
+                  <LinesToolbar locked={locked ?? addLocked} onAdd={(rows) => add(rows, doc.key)} onBrowse={() => setBrowsing(doc.key)} />
                 </div>
                 <div className="overflow-x-auto border-t">
                   <Table className="min-w-[62rem] table-fixed">

@@ -23,6 +23,7 @@ import type { InventorySession } from "@/domains/inventory/types";
 import { CampaignPickerField } from "@/features/organization/inventory-sessions/campaign-picker";
 import { useVoucherSchoolId, VoucherSchoolField } from "@/features/organization/vouchers/voucher-school-field";
 import { todayLocal } from "@/shared/lib/format";
+import { recentDateIssue } from "@/features/organization/vouchers/voucher-dates";
 import { getPinnedCampusId } from "@/shared/api/session";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -107,7 +108,8 @@ function InventoryFormBody({ control, record, setValue, creating, submitting, ca
           />
           <div className="form-flow">
             {creating ? <VoucherSchoolField control={control} record={record} setValue={setValue} /> : null}
-            <DateField control={control} name="inventoryDate" label="Ngày kiểm kê" dateRule="PAST_OR_TODAY" rules={{ required: "Chọn ngày kiểm kê" }} />
+            <DateField control={control} name="inventoryDate" label="Ngày kiểm kê" dateRule="PAST_OR_TODAY"
+              rules={{ required: "Chọn ngày kiểm kê", validate: { recent: (v: unknown) => (campaignId || record?.campaign?.id ? true : recentDateIssue("Ngày kiểm kê", v, record?.inventoryDate) ?? true) } }} />
             {creating && pinned ? (
               <div className="flex flex-col gap-1.5">
                 <ReadOnlyCell label="Đợt của Sở" value={null} placeholder="Trường tự kiểm kê" />

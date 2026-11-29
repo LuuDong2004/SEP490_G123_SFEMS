@@ -13,6 +13,7 @@ import com.g123.sfems.module.catalog.schoolyear.SchoolYearService;
 import com.g123.sfems.module.organization.departmentofeducation.service.DepartmentOfEducationService;
 import com.g123.sfems.module.organization.school.service.ManagedSchoolsCache;
 import com.g123.sfems.module.organization.school.service.VisibleSchools;
+import com.g123.sfems.module.school.voucher.VoucherDates;
 import com.g123.sfems.module.school.voucher.VoucherForms;
 import com.g123.sfems.module.school.voucher.BodyRecipients;
 import com.g123.sfems.module.school.voucher.VoucherWorkflow;
@@ -324,7 +325,8 @@ public class ProcurementPlanService {
         plan.setManagingBody(ownBody(input.managingBodyId()));
         plan.setStatus(Status.DRAFT);
         apply(plan, input);
-        plan.setPlanDate(input.planDate() != null ? input.planDate() : LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
+        plan.setPlanDate(input.planDate() != null ? input.planDate() : VoucherDates.today());
+        requirePlanDate(plan);
         plan.setCode(nextCode(plan.getBudgetYear()));
         plan.setDetails(forms.header("procurement_plans", input.details(), null, null));
         ProcurementPlan saved = repository.save(plan);
@@ -340,6 +342,9 @@ public class ProcurementPlanService {
         apply(plan, input);
         if (input.planDate() != null) {
             plan.setPlanDate(input.planDate());
+        }
+        if (input.planDate() != null || input.schoolYearId() != null) {
+            requirePlanDate(plan);
         }
         if (input.details() != null) {
             plan.setDetails(forms.header("procurement_plans", input.details(), plan.getDetails(), null));
@@ -840,6 +845,21 @@ public class ProcurementPlanService {
         if (plan.getBudgetYear() < 2000 || plan.getBudgetYear() > 2100) {
             throw new FieldValidationException("budgetYear", "Năm ngân sách không hợp lệ");
         }
+    }
+
+    /**
+     * Ngày lập trong năm học của kế hoạch hoặc năm học liền trước (kế hoạch thường lập từ hè, trước khi năm học bắt
+     * đầu), không sau hôm nay. Kế hoạch cũ chỉ có năm ngân sách: lùi tối đa một năm so với hôm nay.
+     */
+    private static void requirePlanDate(ProcurementPlan plan) {
+        var year = plan.getSchoolYear();
+        if (year == null || year.getStartDate() == null || year.getEndDate() == null) {
+            VoucherDates.requireRecent("planDate", "Ngày lập", plan.getPlanDate());
+            return;
+        }
+        VoucherDates.requireWithin("planDate", "Ngày lập", plan.getPlanDate(), year.getStartDate().minusYears(1),
+                year.getEndDate(), "kế hoạch năm học %s lập trong năm học đó hoặc năm học liền trước, không sau hôm nay"
+                        .formatted(year.getName().replaceFirst("(?iu)^năm học\\s+", "")));
     }
 
     private static String trimToNull(String value) {

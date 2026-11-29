@@ -1,5 +1,6 @@
 package com.g123.sfems.module.school.procurement;
 
+import com.g123.sfems.module.school.voucher.VoucherDates;
 import com.g123.sfems.module.school.voucher.VoucherCampus;
 import com.g123.sfems.domain.catalog.enums.FundingSource;
 import com.g123.sfems.domain.catalog.equipmentcatalog.EquipmentCatalog;
@@ -77,6 +78,7 @@ public class PurchaseProposalService
 
     @Override
     protected void applyCreate(PurchaseProposal voucher, PurchaseProposalApi.Request request) {
+        VoucherDates.requireRecent("proposalDate", "Ngày đề xuất", request.proposalDate());
         voucher.setProposalDate(request.proposalDate());
         voucher.setBudgetYear(request.budgetYear() != null ? request.budgetYear()
                 : request.proposalDate().getYear() + 1);
@@ -93,6 +95,10 @@ public class PurchaseProposalService
     @Override
     protected void applyUpdate(PurchaseProposal voucher, PurchaseProposalApi.Patch request) {
         if (request.proposalDate() != null) {
+            // Phiếu nháp cũ gửi lại đúng ngày cũ thì không chặn — chỉ kiểm ngày vừa đổi.
+            if (!request.proposalDate().equals(voucher.getProposalDate())) {
+                VoucherDates.requireRecent("proposalDate", "Ngày đề xuất", request.proposalDate());
+            }
             voucher.setProposalDate(request.proposalDate());
         }
         if (request.budgetYear() != null) {

@@ -17,6 +17,7 @@ import { DateField, TextareaField, TextField } from "@/shared/components/form/si
 import { CompletionList, SideFact, SideSection, StepTitle, VoucherTwoColumn, type ChecklistItem } from "@/shared/components/voucher/voucher-layout";
 import { useConfirmDiscard } from "@/shared/components/form/unsaved-changes-guard";
 import { errorMessage } from "@/shared/lib/api-error";
+import { planDateIssue } from "@/features/organization/vouchers/voucher-dates";
 import { formatDateTime, formatPlainDate, moneyInWords, todayLocal } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
@@ -279,7 +280,8 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
           </div>
           <TextField control={control} name="title" label="Tên kế hoạch" rule="NAME" rules={{ required: "Nhập tên kế hoạch" }}
             className="sm:col-span-2" placeholder="VD: Kế hoạch mua sắm thiết bị dạy học năm học 2026-2027" />
-          <DateField control={control} name="planDate" label="Ngày lập" dateRule="PAST_OR_TODAY" rules={{ required: "Chọn ngày lập" }} />
+          <DateField control={control} name="planDate" label="Ngày lập" dateRule="PAST_OR_TODAY"
+            rules={{ required: "Chọn ngày lập", validate: { inYear: (v: unknown) => planDateIssue(v, years.find((y) => y.id === yearId)) ?? true } }} />
           <RefField control={control} name="schoolYear" resource="school_years" label="Năm học" required labelField="name" current={plan?.schoolYear ?? undefined} />
           <div className="grid gap-2">
             <Label>Người lập</Label>

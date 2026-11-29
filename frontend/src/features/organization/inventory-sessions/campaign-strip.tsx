@@ -1,4 +1,4 @@
-import { useList } from "@refinedev/core";
+import { useCan, useList } from "@refinedev/core";
 import { useQueries } from "@tanstack/react-query";
 import { Megaphone } from "lucide-react";
 import { Link } from "react-router";
@@ -30,6 +30,9 @@ export function CampaignStrip() {
   const { perspective } = usePerspective();
   // Phiếu theo đợt phủ mọi cơ sở của trường — tài khoản chỉ quản lý một cơ sở không lập được (máy chủ cũng từ chối).
   const pinned = getPinnedCampusId() != null;
+  // Chỉ cán bộ thiết bị lập phiếu kiểm kê (KK-03). Lãnh đạo trường xem, duyệt — trước đây vẫn thấy nút "Lập phiếu cho
+  // đợt này", bấm vào thì gặp màn "không có quyền" (tester báo 29/11/2026).
+  const canCreate = useCan({ resource: "inventory_sessions", action: "create" }).data?.can ?? false;
   const { result } = useList<InventoryCampaign>({
     resource: "inventory_campaigns",
     pagination: { currentPage: 1, pageSize: 20 },
@@ -93,7 +96,9 @@ export function CampaignStrip() {
                 ) : (
                   <>
                     <Badge variant="warning">Chưa lập phiếu</Badge>
-                    {pinned ? (
+                    {!canCreate ? (
+                      <span className="text-muted-foreground text-xs">Cán bộ thiết bị lập phiếu cho đợt này</span>
+                    ) : pinned ? (
                       <span className="text-muted-foreground text-xs">Tài khoản quản lý cả trường lập phiếu cho đợt này</span>
                     ) : (
                       <Button asChild type="button" size="sm">

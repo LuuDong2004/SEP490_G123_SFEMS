@@ -17,6 +17,7 @@ import { VoucherShowShell } from "@/shared/components/voucher/voucher-show-shell
 import { StandardTraceBlock, useStandardTraces } from "../school-year/standard-trace";
 import { errorMessage } from "@/shared/lib/api-error";
 import { formatPlainDate, todayLocal } from "@/shared/lib/format";
+import { recentDateIssue } from "@/features/organization/vouchers/voucher-dates";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
@@ -387,7 +388,8 @@ function ProposalFields({ control, record, setValue }: { control: Control<any>; 
         <div className="empty:hidden @md:col-span-2 @2xl:col-span-3">
           <VoucherSchoolField control={control} record={record} setValue={setValue} />
         </div>
-        <DateField control={control} name="proposalDate" label="Ngày đề xuất" dateRule="PAST_OR_TODAY" rules={{ required: "Chọn ngày" }} />
+        <DateField control={control} name="proposalDate" label="Ngày đề xuất" dateRule="PAST_OR_TODAY"
+          rules={{ required: "Chọn ngày", validate: { recent: (v: unknown) => recentDateIssue("Ngày đề xuất", v, record?.proposalDate) ?? true } }} />
         <TextField control={control} name="budgetYear" label="Năm ngân sách" description="Năm dự kiến mua. Sở lập kế hoạch mua sắm theo năm này." type="number"
           rules={{ required: "Vui lòng nhập năm ngân sách", validate: (v: unknown, values: any) => budgetYearIssue(v, values) ?? true }} />
         {/* Trường chứng từ (`details`, voucher-forms/purchase_proposals.json, mục `inline`) — đặt ở đây thay vì

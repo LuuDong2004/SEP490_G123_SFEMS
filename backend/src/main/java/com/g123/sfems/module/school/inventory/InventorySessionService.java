@@ -1,6 +1,7 @@
 package com.g123.sfems.module.school.inventory;
 
 import com.g123.sfems.module.school.voucher.VoucherCampus;
+import com.g123.sfems.module.school.voucher.VoucherDates;
 import com.g123.sfems.domain.catalog.equipmentcatalog.TrackingType;
 import com.g123.sfems.domain.school.equipment.Equipment;
 import com.g123.sfems.domain.school.equipment.EquipmentEnums.AssetStatus;
@@ -101,6 +102,7 @@ public class InventorySessionService
         Long campus = room == null ? campusScope.pinnedCampusIn(voucher.getSchool().getId()) : null;
         requireNoOverlappingInventory(voucher, room, campus);
         voucher.setCampaign(campaign);
+        requireInventoryDate(voucher);
         voucher.setRoom(room);
         voucher.setCampusId(campus);
         List<InventoryLine> lines = new ArrayList<>();
@@ -247,7 +249,11 @@ public class InventorySessionService
             voucher.setTitle(request.title().trim());
         }
         if (request.inventoryDate() != null) {
+            boolean changed = !request.inventoryDate().equals(voucher.getInventoryDate());
             voucher.setInventoryDate(request.inventoryDate());
+            if (changed) {
+                requireInventoryDate(voucher);
+            }
         }
         if (request.council() != null) {
             voucher.setCouncil(requireCouncil(request.council()));
@@ -370,6 +376,16 @@ public class InventorySessionService
         if (voucher.getCampaign() != null && voucher.getInventoryDate() != null
                 && voucher.getInventoryDate().isBefore(voucher.getCampaign().getCutoffDate())) {
             throw new FieldValidationException("inventoryDate", "Ngày kiểm kê không được trước ngày hiệu lực của đợt");
+        }
+    }
+
+    /**
+     * Ngày kiểm kê khi lập / sửa phiếu trường tự kiểm kê: lùi tối đa một năm (không sau hôm nay đã có
+     * {@code @DateValue}). Phiếu theo đợt kiểm ngày hiệu lực của đợt lúc trình — lập sớm để chuẩn bị vẫn được.
+     */
+    private static void requireInventoryDate(InventorySession voucher) {
+        if (voucher.getCampaign() == null) {
+            VoucherDates.requireRecent("inventoryDate", "Ngày kiểm kê", voucher.getInventoryDate());
         }
     }
 
