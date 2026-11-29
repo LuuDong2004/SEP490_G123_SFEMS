@@ -130,7 +130,7 @@ public class StaffAccountService {
 
     /** "thcsbinhanq2.gv01" — mã trường + mã cán bộ, không dấu; trùng thì thêm số. */
     private String suggestUsername(Staff person) {
-        String base = (slug(person.getSchool().getCode()) + "." + slug(person.getCode())).replaceAll("^\\.|\\.$", "");
+        String base = (slug(person.getSchool().getCode()) + "." + slug(person.getCode())).replaceAll("(?:^\\.)|(?:\\.$)", "");
         if (base.length() < 3) {
             base = "canbo." + base;
         }

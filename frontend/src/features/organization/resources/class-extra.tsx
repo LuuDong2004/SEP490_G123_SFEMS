@@ -369,7 +369,7 @@ export function QuickAddClasses({ schoolId: fixedSchool, label = "Thêm nhanh", 
         type: "success",
         message: `Đã thêm ${created.length} lớp${skipped ? `, bỏ qua ${skipped} lớp đã có` : ""}`,
       });
-      invalidate({ resource: "school_classes", invalidates: ["list"] });
+      void invalidate({ resource: "school_classes", invalidates: ["list"] });
       setOpen(false);
     } catch (e) {
       setError(await errorMessage(e));

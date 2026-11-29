@@ -128,7 +128,7 @@ export const Reports = () => {
   // Đường dẫn cũ tới báo cáo đã bỏ: về báo cáo đầu tiên thay vì một trang trống.
   const gone = defs.isSuccess && !!name && !current;
   useEffect(() => {
-    if (gone) navigate("/reports/equipment-by-school", { replace: true });
+    if (gone) void navigate("/reports/equipment-by-school", { replace: true });
   }, [gone, navigate]);
 
   // Tài khoản trường chỉ có MỘT trường: gộp theo đơn vị luôn ra đúng một dòng — bỏ khỏi ô chọn.
@@ -236,7 +236,7 @@ export const Reports = () => {
   const openRow = (act: RowAction, newTab: boolean) => {
     if ("standard" in act) return setStandardOf(act.standard);
     if (newTab) window.open(act.to, "_blank");
-    else navigate(act.to);
+    else void navigate(act.to);
   };
   const nameColumn = r?.columns.find((c) => c.type === "text" && !c.key.endsWith("code"))?.key;
   // Gọi như hàm, không như component: cần biết báo cáo có phần hình hay không để khỏi vẽ một khung rỗng.

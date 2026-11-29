@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useCan, useList } from "@refinedev/core";
 import { useForm } from "@refinedev/react-hook-form";
@@ -364,7 +365,7 @@ function PolicyDialog({
   }, [policy, reset, roleId]);
 
   function onSubmit(values: PolicyFormValues) {
-    onFinish(normalize(values));
+    onFinish(normalize(values)).catch(swallow);
   }
 
   return (

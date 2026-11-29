@@ -1,5 +1,6 @@
 package com.g123.sfems.module.security.auth;
 
+import com.g123.sfems.support.TestAccounts;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -72,10 +73,13 @@ class AdminPortalTest {
     ObjectMapper json;
 
     MockMvc mvc;
+    String staff;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
+        // Tài khoản trường chọn theo vai (cán bộ thiết bị của trường THPT thử), không gắn tên demo cũ.
+        staff = TestAccounts.schoolStaff(jdbc);
     }
 
     // ------------------------------------------------------------------ khu đăng nhập
@@ -97,15 +101,15 @@ class AdminPortalTest {
 
     @Test
     void schoolAccountIsRejectedAtAdminLogin() throws Exception {
-        String password = passwordOf("thcs.canbo");
-        MockHttpServletResponse admin = login("thcs.canbo", password, "admin", "127.0.0.1");
+        String password = passwordOf(staff);
+        MockHttpServletResponse admin = login(staff, password, "admin", "127.0.0.1");
         assertThat(admin.getStatus()).isEqualTo(401);
         // Cùng câu với sai mật khẩu: không lộ tài khoản có tồn tại ở khu kia.
         assertThat(message(admin)).isEqualTo(INVALID);
-        assertThat(message(login("thcs.canbo", "sai-mat-khau", "admin", "127.0.0.1"))).isEqualTo(INVALID);
+        assertThat(message(login(staff, "sai-mat-khau", "admin", "127.0.0.1"))).isEqualTo(INVALID);
 
         // Ở khu nghiệp vụ vẫn vào bình thường, và danh sách IP của khu quản trị không chạm tới.
-        MockHttpServletResponse business = login("thcs.canbo", password, null, BLOCKED_IP);
+        MockHttpServletResponse business = login(staff, password, null, BLOCKED_IP);
         assertThat(business.getStatus()).isEqualTo(200);
         assertThat(read(business).path("expiresIn").asLong()).isEqualTo(Duration.ofMinutes(15).toSeconds());
     }
@@ -200,7 +204,7 @@ class AdminPortalTest {
     @Test
     void ipAllowlistGuardsAdminPortalAndSystemTokens() throws Exception {
         String admin = jwt.issueAccessToken(user("admin"), Instant.now());
-        String school = jwt.issueAccessToken(user("thcs.canbo"), Instant.now());
+        String school = jwt.issueAccessToken(user(staff), Instant.now());
 
         MockHttpServletResponse blocked = call(get("/api/admin/users"), admin, BLOCKED_IP);
         assertThat(blocked.getStatus()).isEqualTo(403);
@@ -224,16 +228,16 @@ class AdminPortalTest {
 
     private User user(String username) {
         User user = users.findByUsernameOrEmail(username).orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo " + username);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);
         return user;
     }
 
-    /** Mật khẩu demo của tài khoản (seed dùng {@code Demo@123} hoặc {@code Admin@123}). */
+    /** Mật khẩu thử của tài khoản: biến môi trường SFEMS_TEST_PASSWORD, rồi mật khẩu demo của seed cũ. */
     private String passwordOf(String username) {
         String hash = user(username).getPasswordHash();
-        String found = List.of("Demo@123", "Admin@123").stream()
+        String found = TestAccounts.passwordCandidates().stream()
                 .filter(candidate -> encoder.matches(candidate, hash)).findFirst().orElse(null);
-        Assumptions.assumeTrue(found != null, "Không biết mật khẩu demo của " + username);
+        Assumptions.assumeTrue(found != null, "Không biết mật khẩu thử của " + username);
         return found;
     }
 

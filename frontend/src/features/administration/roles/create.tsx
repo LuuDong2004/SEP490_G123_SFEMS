@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { useState } from "react";
 import { useCan } from "@refinedev/core";
 import { useForm } from "@refinedev/react-hook-form";
@@ -94,7 +95,7 @@ export const RoleCreate = () => {
   const [tab, setTab] = useState("permissions");
 
   function onSubmit(values: RoleFormValues) {
-    onFinish(values);
+    onFinish(values).catch(swallow);
   }
 
   return (

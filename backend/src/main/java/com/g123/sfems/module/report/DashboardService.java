@@ -214,7 +214,9 @@ public class DashboardService {
         boolean yearCurrent = year.isEmpty() || Boolean.TRUE.equals(year.get("is_current"));
         String monthStart = year.get("start_date") == null || yearCurrent
                 ? "DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '11 months'"
-                : "DATE_TRUNC('month', DATE '" + year.get("start_date") + "')";
+                // Năm học đã chọn (yearId chắc chắn có ở nhánh này): CSDL tự đọc ngày bắt đầu theo id số, không dán chữ
+                // ngày đọc ra vào câu SQL.
+                : "DATE_TRUNC('month', (SELECT y.start_date FROM school_years y WHERE y.id = " + yearId.longValue() + "))";
         String since = PERIODS.get(kind);
         String eq = visible.sqlFilter("e.school_id") + ReportCampus.room("e.room_id", "e.school_id", campus);
         Map<String, Object> e = jdbc.queryForMap("""

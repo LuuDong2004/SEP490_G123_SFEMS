@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class EquipmentStandardDocumentAccess implements RecordAccess {
 
-    public static final String RESOURCE = "equipment_standard_documents";
+    public static final String RESOURCE_NAME = "equipment_standard_documents";
 
     private final EntityManager entityManager;
 
@@ -24,7 +24,7 @@ public class EquipmentStandardDocumentAccess implements RecordAccess {
 
     @Override
     public String resource() {
-        return RESOURCE;
+        return RESOURCE_NAME;
     }
 
     @Override
@@ -49,7 +49,7 @@ public class EquipmentStandardDocumentAccess implements RecordAccess {
                 .getResultList()
                 .isEmpty();
         if (!found) {
-            throw new ResourceNotFoundException(RESOURCE, id);
+            throw new ResourceNotFoundException(RESOURCE_NAME, id);
         }
     }
 }

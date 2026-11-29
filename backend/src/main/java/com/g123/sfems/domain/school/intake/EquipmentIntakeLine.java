@@ -254,10 +254,27 @@ public class EquipmentIntakeLine extends BaseEntity {
         return raw == null || raw.isBlank() ? List.of() : Arrays.stream(raw.split("\n", -1)).map(String::strip).toList();
     }
 
+    /** Dãy khoảng trắng hoặc ký tự xuống dòng (\s cùng \R của regex). */
+    private static final java.util.regex.Pattern SPACE_RUN =
+            java.util.regex.Pattern.compile("[\\s\\u0085\\u2028\\u2029]++");
+
+    /**
+     * Mỗi dãy khoảng trắng có chứa xuống dòng thành một dấu cách, dãy không có xuống dòng giữ nguyên. Thay regex
+     * "\s*\R\s*": \s* đầu mẫu khiến replaceAll thử lại ở mọi vị trí trong dãy khoảng trắng dài.
+     */
+    private static String oneLine(String s) {
+        return SPACE_RUN.matcher(s).replaceAll(m -> m.group().chars().anyMatch(EquipmentIntakeLine::lineBreak)
+                ? " " : java.util.regex.Matcher.quoteReplacement(m.group()));
+    }
+
+    private static boolean lineBreak(int c) {
+        return c == '\n' || c == '\r' || c == 0x0B || c == '\f' || c == 0x85 || c == 0x2028 || c == 0x2029;
+    }
+
     /** Danh sách theo vị trí → chuỗi; xuống dòng trong giá trị thành khoảng trắng, bỏ phần trống ở cuối. */
     private static String joinSlots(List<?> values) {
         List<String> list = new java.util.ArrayList<>((values == null ? List.of() : values).stream()
-                .map(v -> v == null ? "" : v.toString().replaceAll("\\s*\\R\\s*", " ").strip()).toList());
+                .map(v -> v == null ? "" : oneLine(v.toString()).strip()).toList());
         while (!list.isEmpty() && list.getLast().isEmpty()) {
             list.removeLast();
         }

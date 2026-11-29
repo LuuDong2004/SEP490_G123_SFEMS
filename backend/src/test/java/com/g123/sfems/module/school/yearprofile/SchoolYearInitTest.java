@@ -2,6 +2,7 @@ package com.g123.sfems.module.school.yearprofile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.security.user.repo.UserRepository;
 import com.g123.sfems.shared.security.JwtService;
@@ -53,9 +54,9 @@ class SchoolYearInitTest {
 
     @Test
     void newYearGetsPromotedClassesAndCopiedAssignments() {
-        signIn("thcs.hieutruong");
-        Long school = jdbc.queryForObject("SELECT us.school_id FROM user_schools us JOIN users u ON u.id = us.id"
-                + " WHERE u.username = 'thcs.hieutruong'", Long.class);
+        // Lãnh đạo trường thử chọn theo vai (TestAccounts). Hệ thống chỉ còn cấp THPT: khối 10 – 12, khối 12 ra trường.
+        Long school = TestAccounts.school(jdbc);
+        signIn(TestAccounts.schoolLeader(jdbc));
         Long current = jdbc.queryForObject("SELECT id FROM school_years WHERE is_current", Long.class);
         // Năm học kế tiếp ngay sau năm hiện tại (đã có trong danh mục thì dùng, chưa có thì thêm).
         Long target = jdbc.queryForList("""
@@ -68,9 +69,9 @@ class SchoolYearInitTest {
         jdbc.update("DELETE FROM staff_assignments WHERE school_id = ? AND school_year_id = ?", school, target);
         int notLast = jdbc.queryForObject("""
                 SELECT count(*)::int FROM school_classes k JOIN grades g ON g.id = k.grade_id
-                WHERE k.school_id = ? AND k.school_year_id = ? AND k.active AND g.code <> 'LOP_9'""", Integer.class,
+                WHERE k.school_id = ? AND k.school_year_id = ? AND k.active AND g.code <> 'LOP_12'""", Integer.class,
                 school, current);
-        Assumptions.assumeTrue(notLast > 0, "Trường mẫu chưa có lớp dưới khối 9");
+        Assumptions.assumeTrue(notLast > 0, "Trường mẫu chưa có lớp dưới khối 12");
         int teachers = jdbc.queryForObject("""
                 SELECT count(*)::int FROM staff_assignments a JOIN staff st ON st.id = a.staff_id
                 WHERE a.school_id = ? AND a.school_year_id = ? AND st.active AND st.staff_type = 'TEACHER'""",
@@ -79,14 +80,14 @@ class SchoolYearInitTest {
                 SchoolYearInitService.Classes.PROMOTE, true, true));
         assertThat(r.classes()).isEqualTo(notLast);
         assertThat(r.assignments()).isEqualTo(teachers);
-        // Không còn lớp khối 6 (khối đầu chưa có ai lên); "8A1" năm trước thành "9A1" khối 9.
+        // Không còn lớp khối 10 (khối đầu chưa có ai lên). "11A1" năm trước thành "12A1" khối 12.
         List<String> codes = jdbc.queryForList("SELECT k.code || ':' || g.code FROM school_classes k JOIN grades g"
                 + " ON g.id = k.grade_id WHERE k.school_id = ? AND k.school_year_id = ?", String.class, school, target);
-        assertThat(codes).noneMatch(c -> c.endsWith(":LOP_6"));
-        boolean had8A1 = jdbc.queryForObject("SELECT count(*) > 0 FROM school_classes WHERE school_id = ?"
-                + " AND school_year_id = ? AND code = '8A1'", Boolean.class, school, current);
-        if (had8A1) {
-            assertThat(codes).contains("9A1:LOP_9");
+        assertThat(codes).noneMatch(c -> c.endsWith(":LOP_10"));
+        boolean had11A1 = jdbc.queryForObject("SELECT count(*) > 0 FROM school_classes WHERE school_id = ?"
+                + " AND school_year_id = ? AND code = '11A1'", Boolean.class, school, current);
+        if (had11A1) {
+            assertThat(codes).contains("12A1:LOP_12");
         }
         // Chạy lại không nhân đôi lớp.
         assertThat(init.init(new SchoolYearInitService.InitRequest(target,
@@ -95,7 +96,7 @@ class SchoolYearInitTest {
 
     private void signIn(String username) {
         User user = users.findByUsernameOrEmail(username).orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo " + username);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);
         String token = jwt.issueAccessToken(user, Instant.now(), null);
         List<SimpleGrantedAuthority> granted = jdbc.queryForList("SELECT DISTINCT p.code FROM user_roles ur"
                 + " JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id"

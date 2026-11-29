@@ -41,7 +41,9 @@ import org.springframework.stereotype.Service;
 public class BackupService {
 
     private static final Logger log = LoggerFactory.getLogger(BackupService.class);
-    private static final Pattern JDBC = Pattern.compile("jdbc:postgresql://([^:/]+)(?::(\\d+))?/([^?]+).*");
+    // Phần sau tên CSDL chỉ có thể bắt đầu bằng "?" ([^?]+ đã ăn hết tới đó): ghi rõ (?:\?.*)? thay cho .* để hai
+    // đoạn không chồng nhau, tránh thử lui bậc hai.
+    private static final Pattern JDBC = Pattern.compile("jdbc:postgresql://([^:/]+)(?::(\\d+))?/([^?]+)(?:\\?.*)?");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     public record BackupFile(String name, long size, Instant createdAt) {

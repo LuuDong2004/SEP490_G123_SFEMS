@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { useState } from "react";
 import { ProfileFields, profilePayload, type AnyControl, type ProfileKind } from "@/features/administration/users/profile-fields";
 import { useOne } from "@refinedev/core";
@@ -136,7 +137,7 @@ export const UserCreate = () => {
     const problem = placementProblem(placementMode, values.school, values.managingBody);
     setPlacementError(problem);
     if (problem) return;
-    onFinish({ ...values, profile: profilePayload(profileKind, values.profile) });
+    onFinish({ ...values, profile: profilePayload(profileKind, values.profile) }).catch(swallow);
   }
 
   const main = (
@@ -317,7 +318,7 @@ export const UserCreate = () => {
   const close = () => navigate("/users");
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
+    <Dialog open onOpenChange={(open) => { if (!open) void close(); }}>
       <DialogContent size="wide" className="flex flex-col gap-0 overflow-hidden p-0 outline-none">
         <DialogHeader className="border-b px-6 py-4 pr-12">
           <DialogTitle>Thêm người dùng</DialogTitle>

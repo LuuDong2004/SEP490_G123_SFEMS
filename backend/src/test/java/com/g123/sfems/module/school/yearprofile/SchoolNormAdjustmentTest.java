@@ -3,6 +3,7 @@ package com.g123.sfems.module.school.yearprofile;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.school.procurement.YearAdequacyService;
 import com.g123.sfems.module.school.procurement.YearAdequacyService.Row;
@@ -62,19 +63,19 @@ class SchoolNormAdjustmentTest {
 
     @BeforeEach
     void setUp() {
-        signIn("thcs.canbo");
-        school = jdbc.queryForObject("SELECT us.school_id FROM user_schools us JOIN users u ON u.id = us.id"
-                + " WHERE u.username = 'thcs.canbo'", Long.class);
+        // Trường thử và cán bộ thiết bị chọn theo vai (TestAccounts). Hệ thống chỉ còn cấp THPT.
+        school = TestAccounts.school(jdbc);
+        signIn(TestAccounts.schoolStaff(jdbc));
         year = jdbc.queryForObject("SELECT id FROM school_years WHERE is_current", Long.class);
         jdbc.update("DELETE FROM school_year_profiles WHERE school_id = ? AND school_year_id = ?", school, year);
-        // Hai thiết bị chỉ có MỘT dòng danh mục THCS — dòng của nó chắc chắn là dòng được tính.
+        // Hai thiết bị chỉ có MỘT dòng danh mục THPT — dòng của nó chắc chắn là dòng được tính.
         List<Map<String, Object>> single = jdbc.queryForList("""
                 SELECT min(n.id) AS id, n.catalog_id FROM equipment_norms n
                 JOIN equipment_standards sd ON sd.id = n.standard_id AND sd.active
-                JOIN education_levels lv ON lv.id = sd.education_level_id AND lv.code = 'THCS'
+                JOIN education_levels lv ON lv.id = sd.education_level_id AND lv.code = 'THPT'
                 WHERE n.active AND n.catalog_id IS NOT NULL
                 GROUP BY n.catalog_id HAVING count(*) = 1 ORDER BY n.catalog_id LIMIT 2""");
-        Assumptions.assumeTrue(single.size() == 2, "Thiếu dòng danh mục THCS");
+        Assumptions.assumeTrue(single.size() == 2, "Thiếu dòng danh mục THPT");
         reduceNorm = ((Number) single.get(0).get("id")).longValue();
         reduceCatalog = ((Number) single.get(0).get("catalog_id")).longValue();
         plainNorm = ((Number) single.get(1).get("id")).longValue();
@@ -155,7 +156,7 @@ class SchoolNormAdjustmentTest {
 
     private void signIn(String username) {
         User user = users.findByUsernameOrEmail(username).orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo " + username);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);
         String token = jwt.issueAccessToken(user, Instant.now(), null);
         List<SimpleGrantedAuthority> granted = jdbc.queryForList("SELECT DISTINCT p.code FROM user_roles ur"
                 + " JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id"

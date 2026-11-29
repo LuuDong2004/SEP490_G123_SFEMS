@@ -319,7 +319,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
     try {
       await kyInstance.post(`${RESOURCE}/${record.id}/count`, { json: { lines: payload } });
       open?.({ type: "success", message: `Đã lưu kết quả ${payload.length} dòng` });
-      invalidate({ resource: RESOURCE, invalidates: ["detail", "list"], id: record.id });
+      void invalidate({ resource: RESOURCE, invalidates: ["detail", "list"], id: record.id });
     } catch (error) {
       open?.({ type: "error", message: await errorMessage(error) });
     } finally {
@@ -785,7 +785,7 @@ function SurplusPanel({ record, editable }: { record: InventorySession; editable
         },
       });
       open?.({ type: "success", message: "Đã lưu danh sách thiết bị thừa" });
-      invalidate({ resource: RESOURCE, invalidates: ["detail"], id: record.id });
+      void invalidate({ resource: RESOURCE, invalidates: ["detail"], id: record.id });
     } catch (error) {
       open?.({ type: "error", message: await errorMessage(error) });
     } finally {
@@ -1004,7 +1004,7 @@ function ConclusionPanel({ record }: { record: InventorySession }) {
     try {
       await kyInstance.patch(`${RESOURCE}/${record.id}`, { json: { concludedBy: by.trim(), conclusion: text.trim() } });
       open?.({ type: "success", message: "Đã lưu kết luận" });
-      invalidate({ resource: RESOURCE, invalidates: ["detail"], id: record.id });
+      void invalidate({ resource: RESOURCE, invalidates: ["detail"], id: record.id });
     } catch (e) {
       open?.({ type: "error", message: await errorMessage(e) });
     } finally {

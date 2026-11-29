@@ -97,8 +97,8 @@ export const ProcurementPlanShow = () => {
   const invalidate = useInvalidate();
   const refresh = () => {
     if (!plan) return;
-    invalidate({ resource: RESOURCE, invalidates: ["list", "detail"], id: plan.id });
-    invalidate({ resource: "purchase_proposals", invalidates: ["list"] });
+    void invalidate({ resource: RESOURCE, invalidates: ["list", "detail"], id: plan.id });
+    void invalidate({ resource: "purchase_proposals", invalidates: ["list"] });
   };
   const actions = new Set(plan?._actions ?? []);
   return (

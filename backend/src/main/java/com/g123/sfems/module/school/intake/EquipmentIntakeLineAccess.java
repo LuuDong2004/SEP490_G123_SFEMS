@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class EquipmentIntakeLineAccess implements RecordAccess {
 
-    public static final String RESOURCE = "equipment_intake_lines";
+    public static final String RESOURCE_NAME = "equipment_intake_lines";
 
     private final EntityManager entityManager;
     private final EquipmentIntakeService intakes;
@@ -26,12 +26,12 @@ public class EquipmentIntakeLineAccess implements RecordAccess {
 
     @Override
     public String resource() {
-        return RESOURCE;
+        return RESOURCE_NAME;
     }
 
     @Override
     public String permission() {
-        return EquipmentIntakeService.RESOURCE;
+        return EquipmentIntakeService.RESOURCE_NAME;
     }
 
     @Override
@@ -52,6 +52,6 @@ public class EquipmentIntakeLineAccess implements RecordAccess {
                 .getResultList()
                 .stream()
                 .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, lineId));
+                .orElseThrow(() -> new ResourceNotFoundException(RESOURCE_NAME, lineId));
     }
 }

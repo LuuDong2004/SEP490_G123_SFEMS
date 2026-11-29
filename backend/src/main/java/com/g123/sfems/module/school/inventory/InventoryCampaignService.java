@@ -404,7 +404,7 @@ public class InventoryCampaignService {
             return Set.of();
         }
         Specification<InventorySession> spec = rowLevel.<InventorySession>scope(InventorySession.class, Action.READ)
-                .and(campus.pinned(InventorySessionService.CAMPUS))
+                .and(campus.pinned(InventorySessionService.CAMPUS_SHAPE))
                 .and((root, q, cb) -> root.get("id").in(ids));
         return sessions.findAll(spec).stream().map(InventorySession::getId).collect(Collectors.toSet());
     }

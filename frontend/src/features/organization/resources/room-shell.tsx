@@ -101,7 +101,7 @@ export function RoomFrame({ rail, children, active, boxRef, onFocusCapture, onCl
     <div ref={boxRef} data-active={active} onFocusCapture={onFocusCapture}
       className="group/roomform -mx-6 -mb-5 grid min-h-full first:-mt-5 md:grid-cols-[14rem_minmax(0,1fr)]">
       {rail}
-      <div ref={paneRef} className="relative flex min-w-0 flex-col px-6 py-5"
+      <div ref={paneRef} className="relative flex min-w-0 flex-col px-6 py-5" role="presentation"
         onClick={(e) => {
           // Bấm khoảng trống ngoài mọi phần thì BỎ chọn (trưởng nhóm 13/11/2026). Chỉ tính bấm trong chính khung — bấm
           // trong ô chọn (portal) không tính.

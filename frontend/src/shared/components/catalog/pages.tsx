@@ -398,8 +398,8 @@ function CatalogRouteDialog({ config, editing }: { config: CatalogConfig; editin
   const [open, setOpen] = React.useState(true);
   const leave = () => {
     setOpen(false);
-    if (window.history.length > 1) navigate(-1);
-    else navigate(config.path);
+    if (window.history.length > 1) void navigate(-1);
+    else void navigate(config.path);
   };
   const RecordDialog = config.extra?.RecordDialog;
   if (RecordDialog) {

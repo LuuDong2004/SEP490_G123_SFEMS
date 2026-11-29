@@ -20,7 +20,7 @@ import vi from "@/app/locales/vi.json";
  * `{resource}.fields.{field}`. `nsSeparator: false` vì khoá của chúng ta
  * không có dấu hai chấm và để i18next không cắt nhầm một chuỗi có `:`.
  */
-i18n.use(initReactI18next).init({
+void i18n.use(initReactI18next).init({
   lng: "vi",
   fallbackLng: "vi",
   supportedLngs: ["vi"],

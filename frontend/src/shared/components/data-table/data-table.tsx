@@ -656,7 +656,7 @@ function DataTableNoData({
           )}
           style={{
             position: isOverflowing.horizontal ? "sticky" : "absolute",
-            left: isOverflowing.horizontal ? "50%" : "50%",
+            left: "50%",
             transform: "translateX(-50%)",
             zIndex: isOverflowing.horizontal ? 2 : 1,
             width: isOverflowing.horizontal ? "fit-content" : "100%",

@@ -12,8 +12,8 @@ import java.util.Set;
  */
 public final class OpeningHours {
 
-    public static final List<String> SESSIONS = List.of("SANG", "CHIEU", "TOI");
-    private static final Set<String> KNOWN = Set.copyOf(SESSIONS);
+    public static final List<String> ALL_SESSIONS = List.of("SANG", "CHIEU", "TOI");
+    private static final Set<String> KNOWN = Set.copyOf(ALL_SESSIONS);
 
     private OpeningHours() {
     }
@@ -47,8 +47,8 @@ public final class OpeningHours {
                 throw new FieldValidationException("openSessions", "Buổi không hợp lệ");
             }
         }
-        List<String> out = SESSIONS.stream().filter(sessions::contains).toList();
-        return out.size() == SESSIONS.size() ? null : String.join(",", out);
+        List<String> out = ALL_SESSIONS.stream().filter(sessions::contains).toList();
+        return out.size() == ALL_SESSIONS.size() ? null : String.join(",", out);
     }
 
     public static List<Integer> days(String stored) {
@@ -78,7 +78,7 @@ public final class OpeningHours {
 
     /** "Thứ 2" … "Chủ nhật". */
     public static String dayName(DayOfWeek day) {
-        return day == DayOfWeek.SUNDAY ? "Chủ nhật" : "Thứ " + (day.getValue() + 1);
+        return DayOfWeek.SUNDAY.equals(day) ? "Chủ nhật" : "Thứ " + (day.getValue() + 1);
     }
 
     public static String sessionName(String session) {

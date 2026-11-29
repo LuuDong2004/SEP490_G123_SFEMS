@@ -300,7 +300,7 @@ export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCance
       const res = await kyInstance.post(`purchase_proposals/${row.proposal.id}/intake`, { json: { lines: picks } }).json<{ intakeId: number }>();
       // Phiếu lập sẵn chưa tính là đã lưu: màn sửa hỏi "Lưu nháp?" khi rời đi, không lưu thì bỏ (`?fresh=1`).
       onOpenChange(false);
-      navigate(`${editUrl("equipment_intakes", res.intakeId)}?fresh=1`, { replace: true });
+      void navigate(`${editUrl("equipment_intakes", res.intakeId)}?fresh=1`, { replace: true });
     } catch (error) {
       notify?.({ type: "error", message: await errorMessage(error) });
     } finally {

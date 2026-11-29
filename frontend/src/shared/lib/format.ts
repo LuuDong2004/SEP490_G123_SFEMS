@@ -104,9 +104,19 @@ export function formatEditedAt(record: Parameters<typeof editedAt>[0]) {
  * và các từ không bắt đầu bằng chữ — "Cán bộ thiết bị THCS Bình An (demo)" ra "CA", không phải "C(".
  */
 export function initialsOf(name = ""): string {
-  const parts = name.replace(/\([^)]*\)/g, " ").trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
+  const parts = name.replace(/\([^()]*\)/g, " ").trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
   if (parts.length === 0) return "?";
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}
+
+/**
+ * Bỏ đuôi "(demo)" của tài khoản thử cùng khoảng trắng hai bên — "Cán bộ thiết bị (demo)" ra "Cán bộ thiết bị". Viết
+ * bằng phép cắt chuỗi thay cho regex `s*(demo)s*$`: regex đó quay lui theo dải khoảng trắng dài.
+ */
+export function withoutDemoTag(name: string): string {
+  const trimmed = name.trimEnd();
+  if (trimmed.slice(-6).toLowerCase() !== "(demo)") return name;
+  return trimmed.slice(0, -6).trimEnd();
 }
 
 /** Đơn vị nhỏ → đơn vị lớn gấp nghìn lần. Khoá là tên đơn vị viết thường, như danh mục Đơn vị tính. */

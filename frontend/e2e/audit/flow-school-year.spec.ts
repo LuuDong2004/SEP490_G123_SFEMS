@@ -29,7 +29,8 @@ test("Y1 cán bộ thiết bị: hồ sơ năm học, chuẩn theo năm học, p
   await open(page, "canbo", "/school-year-profile", "Y1:profile", "Cán bộ mở Hồ sơ năm học");
   await expect(page.getByText(/Đang khai|Đã xác nhận|Đã chốt/).first()).toBeVisible();
   await open(page, "canbo", "/equipment-minimum", "Y1:standard", "Cán bộ mở chuẩn tối thiểu theo năm học");
-  await expect(page.getByText(/Đáp ứng theo TT/).first()).toBeVisible();
+  // Màn chuẩn tối thiểu theo năm học: thẻ "Thiết bị phải có" theo thông tư, "Còn thiếu", "Trường điều chỉnh".
+  await expect(page.getByText(/Thiết bị phải có/).first()).toBeVisible();
   await open(page, "canbo", "/staff-assignments", "Y1:assign", "Cán bộ mở Phân công giáo viên");
 
   const s = await apiLogin(request, "canbo");
@@ -46,8 +47,9 @@ test("Y2 hiệu trưởng: thấy nút xác nhận điểm trường, không m�
   await open(page, "hieutruong", "/school-year-profile", "Y2:profile", "Hiệu trưởng mở Hồ sơ năm học");
   await expect(page.getByRole("button", { name: /Xác nhận|Bỏ xác nhận|Chốt năm học/ }).first()).toBeVisible();
   const s = await apiLogin(request, "hieutruong");
-  const lock = await call(request, s, "GET", "school_year_profiles/lock");
-  expect(lock.status).toBe(200);
+  // Xác nhận đã khai không khoá (298): không còn đường khoá / mở lại năm học, hồ sơ năm học đọc ở GET school_year_profiles.
+  const profile = await call(request, s, "GET", "school_year_profiles");
+  expect(profile.status).toBe(200);
   const reopen = await call(request, s, "POST", "school_year_profiles/reopen", { schoolId: s.user?.schoolId ?? 0, schoolYearId: 0, reason: "thử" });
   rec.add({ id: "Y2:reopen", area: "Năm học", title: "Trường không tự mở lại năm học", ok: reopen.status >= 400,
     severity: "high", expected: "4xx", actual: String(reopen.status), role: "hieutruong" });

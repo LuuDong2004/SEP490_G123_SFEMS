@@ -1131,7 +1131,7 @@ public class OnboardingService {
             Map<String, String> data = new LinkedHashMap<>(e.getValue());
             String condition = data.get("condition");
             if (condition != null && data.get("structure") == null
-                    && STRUCTURE_VALUES.contains(OnboardingValidator.fold(condition).replaceAll("^_|_$", ""))) {
+                    && STRUCTURE_VALUES.contains(OnboardingValidator.fold(condition).replaceAll("(?:^_)|(?:_$)", ""))) {
                 data.put("structure", data.remove("condition"));
             }
             if (data.get("code") == null || data.get("code").isBlank()) {
@@ -1306,11 +1306,21 @@ public class OnboardingService {
     private static final java.util.regex.Pattern TOTAL =
             java.util.regex.Pattern.compile("^(TONG_CONG(_.{0,30})?|TONG_SO(_CONG)?|TONG|CONG|TONG_GIA_TRI|"
                     + "CONG_(TRANG|NHOM|PHAN|MUC|LOAI|DON)(_.{0,10})?)$");
+    /** Đầu dòng chữ ký cuối trang; so bằng lookingAt (chỉ cần khớp phần đầu), xem {@link #isFooter}. */
     private static final java.util.regex.Pattern FOOTER = java.util.regex.Pattern.compile(
-            "^(NGUOI_LAP|THU_TRUONG|KE_TOAN|HIEU_TRUONG|XAC_NHAN|KY_|KY$|NGAY_.*THANG|DA_KY|CHU_TICH|PHU_TRACH_KE_TOAN|"
-                    + "CAN_BO_THIET_BI|NGUOI_KIEM|TRUONG_BAN|THU_KHO|DAI_DIEN).*");
+            "^(NGUOI_LAP|THU_TRUONG|KE_TOAN|HIEU_TRUONG|XAC_NHAN|KY_|KY$|DA_KY|CHU_TICH|PHU_TRACH_KE_TOAN|"
+                    + "CAN_BO_THIET_BI|NGUOI_KIEM|TRUONG_BAN|THU_KHO|DAI_DIEN)");
     private static final java.util.regex.Pattern SECTION =
             java.util.regex.Pattern.compile("^(?:[IVXLC]{1,5}|[A-Z]|PHAN_[A-Z0-9]+|NHOM_[A-Z0-9]+)(?:_.*)?$");
+
+    /**
+     * Ô thuộc phần chữ ký cuối trang ({@code folded} đã bỏ dấu, chỉ gồm A-Z, 0-9, _). "Ngày … tháng" so bằng
+     * startsWith / indexOf thay cho {@code NGAY_.*THANG} trong regex: mẫu đó nối với {@code .*} cuối phải thử lui.
+     */
+    private static boolean isFooter(String folded) {
+        return FOOTER.matcher(folded).lookingAt()
+                || folded.startsWith("NGAY_") && folded.indexOf("THANG", "NGAY_".length()) >= 0;
+    }
 
     /**
      * Dòng không phải dữ liệu: "Tổng cộng" / "Cộng", phần chữ ký cuối trang, dòng tiêu đề nhóm (STT là số La Mã
@@ -1322,19 +1332,19 @@ public class OnboardingService {
             return true;
         }
         for (String c : filled) {
-            String f = ImportValues.fold(c).replaceAll("^_|_$", "");
+            String f = ImportValues.fold(c).replaceAll("(?:^_)|(?:_$)", "");
             if (f.length() <= 45 && TOTAL.matcher(f).matches()) {
                 return true;
             }
         }
         if (filled.size() <= 3 && filled.stream()
-                .allMatch(c -> FOOTER.matcher(ImportValues.fold(c).replaceAll("^_", "")).matches()
+                .allMatch(c -> isFooter(ImportValues.fold(c).replaceAll("^_", ""))
                         || c.matches("\\(.*\\)"))) {
             return true;
         }
         if (filled.size() <= 2 && data.size() <= 2) {
             String first = filled.get(0);
-            String f = ImportValues.fold(first).replaceAll("^_|_$", "");
+            String f = ImportValues.fold(first).replaceAll("(?:^_)|(?:_$)", "");
             boolean numbered = filled.size() == 2 && first.matches("[IVXLC]{1,5}\\.?|[A-Ha-h][.)]?");
             boolean titled = first.matches("^(?:[IVXLC]{1,5}|[A-H])[.)]\\s+\\S.*") || f.startsWith("PHAN_")
                     || f.startsWith("NHOM_");

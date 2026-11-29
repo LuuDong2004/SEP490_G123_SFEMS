@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 import com.g123.sfems.shared.validation.FieldRule;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 /**
  * "Sửa nhanh" ở vùng chờ nhập dữ liệu — chuẩn hoá dữ liệu bằng LUẬT trong code, cho những lỗi có cách sửa chắc chắn:
@@ -40,7 +41,6 @@ public class OnboardingQuickFix {
 
     private static final Pattern CODE = Pattern.compile("^[A-Za-z0-9._-]+$");
     private static final Pattern YEAR = Pattern.compile("(19|20)\\d{2}");
-    private static final Pattern NUMBERED = Pattern.compile("^(.*?)(\\d+)$");
     /** Trang có cột "Mã phòng" tham chiếu sang trang Phòng. */
     private static final Set<OnboardingSheet> ROOM_REFS = Set.of(OnboardingSheet.EQUIPMENT,
             OnboardingSheet.EQUIPMENT_OUTSIDE, OnboardingSheet.CLASS);
@@ -248,18 +248,50 @@ public class OnboardingQuickFix {
     /** Tên chức vụ trong danh sách theo cách ghi thường gặp; {@code null} khi không đoán được. */
     static String staffPosition(String text) {
         String f = "_" + ImportValues.fold(text) + "_";
-        StaffPosition p = f.matches(".*_(PHO_HIEU_TRUONG|PHT|HIEU_PHO)_.*") ? StaffPosition.PHO_HIEU_TRUONG
-                : f.matches(".*_(HIEU_TRUONG|HT)_.*") ? StaffPosition.HIEU_TRUONG
-                : f.matches(".*_(TO_TRUONG|TT|TTCM|TO_PHO)_.*") ? StaffPosition.TO_TRUONG
+        StaffPosition p = hasWord(f, "PHO_HIEU_TRUONG", "PHT", "HIEU_PHO") ? StaffPosition.PHO_HIEU_TRUONG
+                : hasWord(f, "HIEU_TRUONG", "HT") ? StaffPosition.HIEU_TRUONG
+                : hasWord(f, "TO_TRUONG", "TT", "TTCM", "TO_PHO") ? StaffPosition.TO_TRUONG
                 : f.contains("_THIET_BI_") ? StaffPosition.CAN_BO_THIET_BI
                 : f.contains("_THU_VIEN_") ? StaffPosition.NHAN_VIEN_THU_VIEN
                 : f.contains("_KE_TOAN_") ? StaffPosition.KE_TOAN
                 : f.contains("_THU_KHO_") ? StaffPosition.THU_KHO
                 : f.contains("_VAN_THU_") ? StaffPosition.VAN_THU
-                : f.matches(".*_(GV|GVBM|GVCN|GIAO_VIEN)_.*") ? StaffPosition.GIAO_VIEN
-                : f.matches(".*_(NV|NHAN_VIEN|BAO_VE|Y_TE|PHUC_VU|LAO_CONG|TAP_VU)_.*") ? StaffPosition.NHAN_VIEN
+                : hasWord(f, "GV", "GVBM", "GVCN", "GIAO_VIEN") ? StaffPosition.GIAO_VIEN
+                : hasWord(f, "NV", "NHAN_VIEN", "BAO_VE", "Y_TE", "PHUC_VU", "LAO_CONG", "TAP_VU") ? StaffPosition.NHAN_VIEN
                 : null;
         return p == null ? null : p.label();
+    }
+
+    /**
+     * {@code wrapped} (chữ đã gấp, bọc "_" hai đầu) có một trong các cụm {@code words} đứng riêng giữa hai dấu "_".
+     * Thay cho matches(".*_(A|B)_.*"): chữ gấp chỉ gồm A-Z, 0-9, _ nên contains cho cùng kết quả mà không thử lui.
+     */
+    private static boolean hasWord(String wrapped, String... words) {
+        for (String w : words) {
+            if (wrapped.contains("_" + w + "_")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Tên đã chuẩn hoá ({@code OnboardingValidator.norm}) có chữ KHO đứng riêng — thay regex (^|.*_)KHO(_.*|$). */
+    private static boolean namesStore(String normalized) {
+        return hasWord("_" + normalized + "_", "KHO");
+    }
+
+    /**
+     * Phần trong ngoặc như regex cũ {@code .*\((.+)\).*} (khớp cả chuỗi): từ dấu "(" cuối cùng còn chừa ít nhất một ký
+     * tự trước dấu ")" cuối, tới dấu ")" cuối. {@code null} khi không có cặp ngoặc như vậy, hoặc chuỗi có xuống dòng
+     * (dấu chấm của regex không khớp xuống dòng nên mẫu cũ không khớp). Duyệt bằng lastIndexOf, không thử lui.
+     */
+    private static String parenthesized(String v) {
+        if (v.chars().anyMatch(OnboardingQuickFix::lineBreak)) {
+            return null;
+        }
+        int close = v.lastIndexOf(')');
+        int open = close < 2 ? -1 : v.lastIndexOf('(', close - 2);
+        return open < 0 ? null : v.substring(open + 1, close);
     }
 
     private static final String EMAIL_FIX = "Email có dấu cách, chữ hoa, chữ có dấu hoặc dấu phẩy — đưa về dạng chuẩn";
@@ -272,7 +304,8 @@ public class OnboardingQuickFix {
         }
         String s = Normalizer.normalize(raw, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .replace('đ', 'd').replace('Đ', 'D').replaceAll("\\s+", "").replace(',', '.')
-                .toLowerCase(java.util.Locale.ROOT).replaceAll("\\.+$", "");
+                .toLowerCase(java.util.Locale.ROOT);
+        s = StringUtils.trimTrailingCharacter(s, '.');
         return EMAIL.matcher(s).matches() ? s : null;
     }
 
@@ -329,8 +362,8 @@ public class OnboardingQuickFix {
                 continue;
             }
             List<Suggestion> stores = targets.stream()
-                    .filter(t -> OnboardingValidator.norm(Objects.toString(byId.get(t.rowId()).data().get("name"), ""))
-                            .matches("(^|.*_)KHO(_.*|$)"))
+                    .filter(t -> namesStore(OnboardingValidator.norm(
+                            Objects.toString(byId.get(t.rowId()).data().get("name"), ""))))
                     .toList();
             boolean sure = targets.size() == 1 || stores.size() == 1;
             String to = (stores.size() == 1 ? stores.get(0) : targets.get(0)).to();
@@ -411,7 +444,8 @@ public class OnboardingQuickFix {
         out.add(new Suggestion(r.id(), "condition", v, to, label + " ghi ngoài danh sách — đưa về giá trị của hệ thống",
                 null, null, false, equipment ? EQUIPMENT_CONDITIONS : FACILITY_CONDITIONS));
         if (!equipment && Objects.toString(r.data().get("note"), "").isBlank()) {
-            String note = v.matches(".*\\(.+\\).*") ? v.replaceAll(".*\\((.+)\\).*", "$1").trim() : v;
+            String inside = parenthesized(v);
+            String note = inside == null ? v : inside.trim();
             out.add(new Suggestion(r.id(), "note", "", note, "Giữ mô tả " + label.toLowerCase() + " vào ghi chú"));
         }
     }
@@ -614,7 +648,7 @@ public class OnboardingQuickFix {
                     .toList();
             // Nhiều phòng cùng tên đầu: ưu tiên phòng TÊN có chữ "kho", rồi phòng LOẠI kho — thiết bị chưa xếp thường ở kho.
             List<OnboardingService.StagedRow> namedStores = byName.stream()
-                    .filter(x -> OnboardingValidator.norm(x.data().get("name")).matches("(^|.*_)KHO(_.*|$)")).toList();
+                    .filter(x -> namesStore(OnboardingValidator.norm(x.data().get("name")))).toList();
             List<OnboardingService.StagedRow> typedStores = byName.stream()
                     .filter(x -> OnboardingValidator.norm(Objects.toString(x.data().get("roomType"), "")).startsWith("KHO")).toList();
             OnboardingService.StagedRow pick = byName.size() == 1 ? byName.get(0)
@@ -642,22 +676,43 @@ public class OnboardingQuickFix {
         return result;
     }
 
-    /** Phòng có mã gần nhất: cùng tiền tố (phần trước dãy số cuối), số chênh ít nhất. */
-    private static OnboardingService.StagedRow nearest(List<OnboardingService.StagedRow> rooms, String code) {
-        Matcher m = NUMBERED.matcher(code);
-        if (!m.matches()) {
+    /**
+     * Tách mã thành {tiền tố, dãy số cuối dài nhất}; {@code null} khi mã không tận cùng bằng số 0–9 hoặc tiền tố có
+     * xuống dòng. Cùng kết quả với regex {@code ^(.*?)(\d+)$} cũ nhưng duyệt một lượt, không thử lui.
+     */
+    private static String[] numbered(String code) {
+        int i = code.length();
+        while (i > 0 && code.charAt(i - 1) >= '0' && code.charAt(i - 1) <= '9') {
+            i--;
+        }
+        String prefix = code.substring(0, i);
+        if (i == code.length() || prefix.chars().anyMatch(OnboardingQuickFix::lineBreak)) {
             return null;
         }
-        String prefix = m.group(1).toUpperCase();
-        long n = Long.parseLong(m.group(2).length() > 12 ? m.group(2).substring(0, 12) : m.group(2));
+        return new String[] {prefix, code.substring(i)};
+    }
+
+    /** Ký tự xuống dòng — dấu chấm của regex không khớp các ký tự này. */
+    private static boolean lineBreak(int c) {
+        return c == '\n' || c == '\r' || c == '\u0085' || c == ' ' || c == ' ';
+    }
+
+    /** Phòng có mã gần nhất: cùng tiền tố (phần trước dãy số cuối), số chênh ít nhất. */
+    private static OnboardingService.StagedRow nearest(List<OnboardingService.StagedRow> rooms, String code) {
+        String[] m = numbered(code);
+        if (m == null) {
+            return null;
+        }
+        String prefix = m[0].toUpperCase();
+        long n = Long.parseLong(m[1].length() > 12 ? m[1].substring(0, 12) : m[1]);
         return rooms.stream()
                 .filter(r -> r.data().get("building") != null)
                 .map(r -> {
-                    Matcher x = NUMBERED.matcher(r.data().get("code").trim());
-                    if (!x.matches() || !x.group(1).equalsIgnoreCase(prefix) || x.group(2).length() > 12) {
+                    String[] x = numbered(r.data().get("code").trim());
+                    if (x == null || !x[0].equalsIgnoreCase(prefix) || x[1].length() > 12) {
                         return null;
                     }
-                    return Map.entry(r, Math.abs(Long.parseLong(x.group(2)) - n));
+                    return Map.entry(r, Math.abs(Long.parseLong(x[1]) - n));
                 })
                 .filter(Objects::nonNull)
                 .min(Map.Entry.<OnboardingService.StagedRow, Long>comparingByValue()
@@ -678,6 +733,9 @@ public class OnboardingQuickFix {
         }
         String s = Normalizer.normalize(code.trim(), Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .replace('đ', 'd').replace('Đ', 'D');
-        return s.replaceAll("[^A-Za-z0-9._-]+", "-").replaceAll("^-+|-+$", "").replaceAll("-{2,}", "-");
+        String dashed = s.replaceAll("[^A-Za-z0-9._-]+", "-");
+        // Bỏ gạch nối hai đầu bằng StringUtils thay cho regex ^-+|-+$ (thử lui bậc hai trên dãy gạch dài).
+        dashed = StringUtils.trimTrailingCharacter(StringUtils.trimLeadingCharacter(dashed, '-'), '-');
+        return dashed.replaceAll("-{2,}", "-");
     }
 }

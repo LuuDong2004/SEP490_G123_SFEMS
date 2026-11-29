@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -43,8 +44,10 @@ public class EquipmentNormExcel {
 
     private static final int MAX_REPORTED = 20;
     /** "01/lớp", "01 bộ/5 lớp", "01/GV", "01/6HS", "03/trường", "01/phòng". */
+    // Lượng từ chiếm hữu (*+, ++): các đoạn liền nhau không chồng ký tự cần nhả lại, nên không thử lui. Số 0 đứng đầu
+    // nằm trong nhóm 1 ("01"), new BigDecimal tự bỏ. Nhóm 3 có thể kèm dấu cách cuối, fold() trim lại.
     private static final Pattern QUANTITY = Pattern.compile(
-            "^\\s*0*(\\d+)\\s*[\\p{L} ]*?/\\s*(\\d+)?\\s*([\\p{L} ]+?)\\s*$");
+            "^\\s*+(\\d++)\\s*+[\\p{L} ]*+/\\s*+(\\d+)?\\s*+([\\p{L} ]++)\\s*+$");
     private static final Pattern GRADES = Pattern.compile("lớp\\s*([0-9][0-9 ,;và\\-]*)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private final EquipmentNormService norms;
@@ -103,6 +106,22 @@ public class EquipmentNormExcel {
     }
 
     public record Export(byte[] body, String filename) {
+
+        // Record mặc định so mảng theo tham chiếu: hai bản xuất cùng nội dung bị coi là khác nhau.
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Export other && Arrays.equals(body, other.body) && Objects.equals(filename, other.filename);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Arrays.hashCode(body) + Objects.hashCode(filename);
+        }
+
+        @Override
+        public String toString() {
+            return "Export[body=" + (body == null ? "null" : body.length + " bytes") + ", filename=" + filename + "]";
+        }
     }
 
     /** Nhập tệp vào bộ NHÁP {@code standardId}; trả số dòng đã tạo. */
@@ -320,7 +339,7 @@ public class EquipmentNormExcel {
     static String fold(String s) {
         String n = Normalizer.normalize(s == null ? "" : s.trim(), Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .replace('đ', 'd').replace('Đ', 'D');
-        return n.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_").replaceAll("^_|_$", "");
+        return n.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_").replaceAll("(?:^_)|(?:_$)", "");
     }
 
     private static String ascii(String s) {

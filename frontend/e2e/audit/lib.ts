@@ -16,17 +16,24 @@ export const API = process.env.E2E_API_URL ?? "http://localhost:8888";
 export const OUT = path.resolve(process.cwd(), "e2e-audit");
 
 const DEMO = process.env.E2E_DEMO_PASSWORD ?? "Demo@123";
+/**
+ * Tên đăng nhập đổi được qua biến `E2E_USER_<VAI>` (vd. `E2E_USER_CANBO=79000f01.cbtb`): dữ liệu demo THCS cũ
+ * (thcs.* / thpt.* / so.*) đã bị changelog 210 xoá, CSDL kiểm thử hiện chỉ có trường THPT với tài khoản theo mã trường.
+ * Ba trường thử: trường A (canbo, hieutruong), trường B (thptCanbo, thptHieuTruong), trường C (thcs2Canbo,
+ * thcs2HieuTruong — cần trường CHƯA chốt số dư đầu kỳ). `canbo2` là tài khoản bị khoá thử 15 phút ở S10, dùng riêng.
+ */
+const user = (role: string, fallback: string) => process.env[`E2E_USER_${role.toUpperCase()}`] ?? fallback;
 export const ACCOUNTS = {
-  admin: { username: "admin", password: process.env.E2E_ADMIN_PASSWORD ?? "Admin@123", portal: "admin", label: "Quản trị viên" },
-  soLanhDao: { username: "so.lanhdao", password: DEMO, portal: "so", label: "Lãnh đạo Sở" },
-  soChuyenVien: { username: "so.chuyenvien", password: DEMO, portal: "so", label: "Chuyên viên Sở" },
-  canbo: { username: "thcs.canbo", password: DEMO, portal: "school", label: "Cán bộ TB — THCS Bình An (cơ sở chính)" },
-  canbo2: { username: "thcs.canbo2", password: DEMO, portal: "school", label: "Cán bộ TB — THCS Bình An (cơ sở phụ)" },
-  hieutruong: { username: "thcs.hieutruong", password: DEMO, portal: "school", label: "Hiệu trưởng — THCS Bình An" },
-  thcs2Canbo: { username: "thcs2.canbo", password: DEMO, portal: "school", label: "Cán bộ TB — THCS Đặng Tấn Tài" },
-  thcs2HieuTruong: { username: "thcs2.hieutruong", password: DEMO, portal: "school", label: "Hiệu trưởng — THCS Đặng Tấn Tài" },
-  thptCanbo: { username: "thpt.canbo", password: DEMO, portal: "school", label: "Cán bộ TB — THPT An Lạc" },
-  thptHieuTruong: { username: "thpt.hieutruong", password: DEMO, portal: "school", label: "Hiệu trưởng — THPT An Lạc" },
+  admin: { username: user("admin", "admin"), password: process.env.E2E_ADMIN_PASSWORD ?? "Admin@123", portal: "admin", label: "Quản trị viên" },
+  soLanhDao: { username: user("soLanhDao", "so.lanhdao"), password: DEMO, portal: "so", label: "Lãnh đạo Sở" },
+  soChuyenVien: { username: user("soChuyenVien", "so.chuyenvien"), password: DEMO, portal: "so", label: "Chuyên viên Sở" },
+  canbo: { username: user("canbo", "thcs.canbo"), password: DEMO, portal: "school", label: "Cán bộ TB — trường A" },
+  canbo2: { username: user("canbo2", "thcs.canbo2"), password: DEMO, portal: "school", label: "Cán bộ TB — tài khoản khoá thử" },
+  hieutruong: { username: user("hieutruong", "thcs.hieutruong"), password: DEMO, portal: "school", label: "Hiệu trưởng — trường A" },
+  thcs2Canbo: { username: user("thcs2Canbo", "thcs2.canbo"), password: DEMO, portal: "school", label: "Cán bộ TB — trường C" },
+  thcs2HieuTruong: { username: user("thcs2HieuTruong", "thcs2.hieutruong"), password: DEMO, portal: "school", label: "Hiệu trưởng — trường C" },
+  thptCanbo: { username: user("thptCanbo", "thpt.canbo"), password: DEMO, portal: "school", label: "Cán bộ TB — trường B" },
+  thptHieuTruong: { username: user("thptHieuTruong", "thpt.hieutruong"), password: DEMO, portal: "school", label: "Hiệu trưởng — trường B" },
 } as const;
 export type Role = keyof typeof ACCOUNTS;
 

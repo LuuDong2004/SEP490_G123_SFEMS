@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class EquipmentIntakeDocumentAccess implements RecordAccess {
 
-    public static final String RESOURCE = "equipment_intake_documents";
+    public static final String RESOURCE_NAME = "equipment_intake_documents";
 
     private final EntityManager entityManager;
     private final EquipmentIntakeService intakes;
@@ -25,12 +25,12 @@ public class EquipmentIntakeDocumentAccess implements RecordAccess {
 
     @Override
     public String resource() {
-        return RESOURCE;
+        return RESOURCE_NAME;
     }
 
     @Override
     public String permission() {
-        return EquipmentIntakeService.RESOURCE;
+        return EquipmentIntakeService.RESOURCE_NAME;
     }
 
     @Override
@@ -51,6 +51,6 @@ public class EquipmentIntakeDocumentAccess implements RecordAccess {
                 .getResultList()
                 .stream()
                 .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, documentId));
+                .orElseThrow(() -> new ResourceNotFoundException(RESOURCE_NAME, documentId));
     }
 }

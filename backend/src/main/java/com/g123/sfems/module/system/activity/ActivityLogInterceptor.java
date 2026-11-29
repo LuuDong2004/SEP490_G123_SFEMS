@@ -94,9 +94,9 @@ public class ActivityLogInterceptor implements HandlerInterceptor {
                 detail = request.getQueryString();
             }
             // Đăng nhập / đăng xuất chưa có phiên: endpoint xác thực để lại người thao tác trên request.
-            Long actorId = CurrentUser.id().orElse(request.getAttribute(ActivityActor.ID) instanceof Long id ? id : null);
+            Long actorId = CurrentUser.id().orElse(request.getAttribute(ActivityActor.ID_ATTRIBUTE) instanceof Long id ? id : null);
             String actorName = actorId != null ? actors.of(actorId)
-                    : request.getAttribute(ActivityActor.NAME) instanceof String name ? name : null;
+                    : request.getAttribute(ActivityActor.NAME_ATTRIBUTE) instanceof String name ? name : null;
             jdbc.update("INSERT INTO activity_logs (created_at, actor_id, actor_name, method, path, resource,"
                             + " record_id, action, status_code, ip, export_format, row_count, detail)"
                             + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

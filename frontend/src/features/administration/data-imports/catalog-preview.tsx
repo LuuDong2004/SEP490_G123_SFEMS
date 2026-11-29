@@ -105,11 +105,12 @@ function Chip({ label, value, hint, tone }: { label: string; value: string; hint
   return (
     <Tooltip delayDuration={150}>
       <TooltipTrigger asChild>
-        <span tabIndex={0} className={cn("bg-card inline-flex h-8 cursor-default items-center gap-1.5 rounded-full border px-3 outline-none",
+        {/* Nút thật (không phải span có tabIndex) để bàn phím Tab tới được và mở gợi ý giải thích con số. */}
+        <button type="button" className={cn("bg-card inline-flex h-8 cursor-default items-center gap-1.5 rounded-full border px-3 outline-none",
           "focus-visible:ring-ring/50 focus-visible:ring-[3px]", tone)}>
           {label}
           <span className="font-semibold tabular-nums">{value}</span>
-        </span>
+        </button>
       </TooltipTrigger>
       <TooltipContent side="bottom" tone="light" className="max-w-sm text-pretty">{hint}</TooltipContent>
     </Tooltip>

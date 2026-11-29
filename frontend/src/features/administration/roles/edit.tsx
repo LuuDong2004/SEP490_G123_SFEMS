@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { isRecordMissing, RecordNotFound } from "@/shared/components/views/record-not-found";
 import { useState } from "react";
 import { useCan } from "@refinedev/core";
@@ -123,7 +124,7 @@ export const RoleEdit = () => {
       ? { ...rest, permissions }
       : { ...rest, code, permissions };
 
-    onFinish(payload);
+    onFinish(payload).catch(swallow);
   }
 
   if (isRecordMissing(query)) {

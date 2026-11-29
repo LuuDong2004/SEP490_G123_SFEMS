@@ -447,7 +447,7 @@ export function CatalogPickerDialog({
             // Vừa thêm xong thì chọn luôn — không ai mở hộp này để thêm rồi thôi.
             if (single) { onPick([row], null); reset(); }
             else setSelected((prev) => new Map(prev).set(row.id, row));
-            query.refetch?.();
+            void query.refetch?.();
           }}
         />
         <NewCatalogDialog
@@ -459,7 +459,7 @@ export function CatalogPickerDialog({
             // Vừa tạo xong thì chọn luôn — không ai mở hộp này để tạo rồi thôi.
             if (single) { onPick([row], null); reset(); }
             else setSelected((prev) => new Map(prev).set(row.id, row));
-            query.refetch?.();
+            void query.refetch?.();
           }}
         />
         </>

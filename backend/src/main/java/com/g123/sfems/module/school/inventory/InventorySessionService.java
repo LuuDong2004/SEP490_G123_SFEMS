@@ -38,6 +38,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,7 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class InventorySessionService
         extends VoucherService<InventorySession, InventorySessionApi.Request, InventorySessionApi.Patch> {
 
-    public static final String RESOURCE = "inventory_sessions";
+    public static final String RESOURCE_NAME = "inventory_sessions";
 
     private final EquipmentService equipment;
     private final RoomService rooms;
@@ -69,7 +70,7 @@ public class InventorySessionService
             EquipmentService equipment, RoomService rooms, EquipmentCatalogService catalogs,
             EquipmentLifecycle lifecycle, InventoryCampaignService campaigns, ApplicationEventPublisher events,
             JdbcTemplate jdbc) {
-        super(deps, repository, InventorySession.class, RESOURCE, InventorySession::new);
+        super(deps, repository, InventorySession.class, RESOURCE_NAME, InventorySession::new);
         this.equipment = equipment;
         this.rooms = rooms;
         this.catalogs = catalogs;
@@ -405,7 +406,7 @@ public class InventorySessionService
      */
     @Override
     protected void onApproved(InventorySession voucher) {
-        VoucherRef ref = VoucherRef.of(RESOURCE, voucher);
+        VoucherRef ref = VoucherRef.of(RESOURCE_NAME, voucher);
         for (InventoryLine line : voucher.getLines()) {
             Set<Discrepancy> found = line.discrepancies();
             Equipment item = line.getEquipment();
@@ -450,7 +451,7 @@ public class InventorySessionService
                 }
             }
         }
-        workflow.complete(voucher, RESOURCE, "Đã ghi kết quả kiểm kê vào hồ sơ thiết bị");
+        workflow.complete(voucher, RESOURCE_NAME, "Đã ghi kết quả kiểm kê vào hồ sơ thiết bị");
         if (pendingCount(voucher, FollowUp.SURPLUS) > 0) {
             followUp(voucher.getId(), FollowUp.SURPLUS);
         }
@@ -534,14 +535,14 @@ public class InventorySessionService
         entityManager.flush();
         return new FollowUpResult(kind.resource, jdbc.queryForList("SELECT id FROM " + kind.resource
                 + " WHERE source_resource = ? AND source_id = ? AND id > ? ORDER BY id", Long.class,
-                RESOURCE, session.getId(), before));
+                RESOURCE_NAME, session.getId(), before));
     }
 
     /** Thừa: còn lập được khi chưa có phiếu ghi tăng nào lập từ biên bản này còn hiệu lực. */
     private int pendingCount(InventorySession session, FollowUp kind) {
         Integer active = jdbc.queryForObject("SELECT COUNT(*) FROM " + kind.resource + " WHERE source_resource = ?"
                 + " AND source_id = ? AND status NOT IN ('CANCELLED', 'REJECTED')", Integer.class,
-                RESOURCE, session.getId());
+                RESOURCE_NAME, session.getId());
         return active != null && active > 0 ? 0 : session.getSurplus().size();
     }
 
@@ -602,8 +603,8 @@ public class InventorySessionService
 
     @Override
     protected InventorySession initialize(InventorySession voucher) {
-        voucher.getLines().size();
-        voucher.getSurplus().size();
+        Hibernate.initialize(voucher.getLines());
+        Hibernate.initialize(voucher.getSurplus());
         return voucher;
     }
 
@@ -632,13 +633,13 @@ public class InventorySessionService
     }
 
     /** Hình dạng phạm vi cơ sở của biên bản kiểm kê — {@code InventoryCampaignService} dùng lại. */
-    public static final VoucherCampus.Shape CAMPUS = VoucherCampus.Shape.of(List.of("room"), List.of(),
+    public static final VoucherCampus.Shape CAMPUS_SHAPE = VoucherCampus.Shape.of(List.of("room"), List.of(),
             new VoucherCampus.Line("lines", List.of("expectedRoom", "foundRoom"), List.of("equipment")),
             new VoucherCampus.Line("surplus", List.of("room"), List.of()));
 
     /** Phạm vi cơ sở: Phòng kiểm kê ở đầu phiếu; dòng: thiết bị, phòng theo sổ, phòng thấy; thừa: phòng thấy. */
     @Override
     protected VoucherCampus.Shape campusShape() {
-        return CAMPUS;
+        return CAMPUS_SHAPE;
     }
 }

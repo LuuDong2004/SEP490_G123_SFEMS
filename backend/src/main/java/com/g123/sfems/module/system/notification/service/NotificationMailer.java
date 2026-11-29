@@ -22,6 +22,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -63,7 +64,8 @@ public class NotificationMailer {
         this.settings = settings;
         this.notifications = notifications;
         this.lock = lock;
-        this.frontendUrl = frontendUrl.replaceAll("/+$", "");
+        // Bỏ dấu "/" cuối bằng StringUtils thay cho regex "/+$" (replaceAll thử lui bậc hai trên dãy "/" dài).
+        this.frontendUrl = StringUtils.trimTrailingCharacter(frontendUrl, '/');
         this.executor = async ? Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "notification-mail");
             t.setDaemon(true);

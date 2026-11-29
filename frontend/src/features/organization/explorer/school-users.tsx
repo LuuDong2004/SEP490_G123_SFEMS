@@ -101,7 +101,7 @@ function UserDialog({ open, user, onClose, onIssued }: {
     setBusy(true);
     try {
       await fn();
-      invalidate({ resource: "school_users", invalidates: ["list"] });
+      void invalidate({ resource: "school_users", invalidates: ["list"] });
     } catch (e) {
       notify?.({ type: "error", message: await errorMessage(e) });
     } finally {

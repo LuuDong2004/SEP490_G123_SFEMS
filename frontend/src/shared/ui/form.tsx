@@ -34,7 +34,7 @@ const RequiredFieldsContext = React.createContext<ReadonlySet<string>>(new Set()
 function RequiredFieldsProvider({ names, children }: { names: ReadonlySet<string>; children: React.ReactNode }) {
   // Trang lập phiếu dựng tập này lại ở mỗi lần vẽ (mỗi phím gõ): giữ nguyên định danh khi NỘI DUNG không đổi,
   // nếu không mọi nhãn trên form vẽ lại theo từng phím.
-  const key = [...names].sort().join("|");
+  const key = [...names].sort((a, b) => a.localeCompare(b, "vi")).join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const value = React.useMemo(() => names, [key]);
   return <RequiredFieldsContext.Provider value={value}>{children}</RequiredFieldsContext.Provider>;

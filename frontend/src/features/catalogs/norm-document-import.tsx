@@ -91,7 +91,7 @@ export function NormDocumentImport({ standardId, editable, handle, onBusy, onImp
     try {
       const res = await send(file, false);
       notify?.({ type: "success", message: `Đã nhập ${res.created} dòng vào bản nháp, thay ${res.deleted} dòng cũ.` });
-      invalidate({ resource: "equipment_norms", invalidates: ["list"] });
+      void invalidate({ resource: "equipment_norms", invalidates: ["list"] });
       onImported?.();
       setPreview(null);
     } catch (error) {
@@ -110,7 +110,7 @@ export function NormDocumentImport({ standardId, editable, handle, onBusy, onImp
 
   return (
     <>
-      <input ref={input} type="file" accept=".docx" className="hidden" aria-hidden
+      <input ref={input} type="file" accept=".docx" className="hidden"
         onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); }} />
       {handle ? null : (
         <Button type="button" variant="outline" size="sm" disabled={busy === "read"} onClick={() => input.current?.click()}>

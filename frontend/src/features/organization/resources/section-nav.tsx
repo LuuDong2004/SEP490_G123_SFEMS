@@ -106,7 +106,7 @@ export function SectionFormNav({ control, sections, pages, children }: {
         </aside>
         {/* Hồ sơ GIỮ CHỖ (ẩn bằng `invisible`) và quyết định chiều cao; trang riêng phủ lên đúng khung đó, dài thì cuộn
             bên trong — chuyển sang Lịch sử hộp không co lại, hồ sơ cũng không thừa khoảng trắng (trưởng nhóm 13/11/2026). */}
-        <div ref={paneRef} className="relative min-w-0"
+        <div ref={paneRef} className="relative min-w-0" role="presentation"
           onClick={(e) => {
             // Bấm khoảng trống ngoài mọi phần thì BỎ chọn (trưởng nhóm 13/11/2026). Chỉ tính bấm trong chính khung — bấm
             // trong ô chọn (portal) không tính.

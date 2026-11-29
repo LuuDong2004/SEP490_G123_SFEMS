@@ -125,7 +125,7 @@ function QuickAddShell({ resource, schoolId, title, description, items, open, on
     } catch (e) {
       setError(`${created ? `Đã thêm ${created} mục, rồi dừng: ` : ""}${await errorMessage(e)}`);
     } finally {
-      invalidate({ resource, invalidates: ["list"] });
+      void invalidate({ resource, invalidates: ["list"] });
       setBusy(false);
     }
   }

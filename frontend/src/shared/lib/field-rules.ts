@@ -58,7 +58,10 @@ export function numberError(rule: NumberRule, label: string, value: unknown): st
   const money = rule === "MONEY" || rule === "UNIT_PRICE";
   const show = (x: number) => (money ? x.toLocaleString("vi-VN") : rule === "YEAR" ? String(x) : vn(x));
   if (n < spec.min || n > top) return `${label} phải từ ${show(spec.min)} đến ${show(top)}`;
-  const decimals = (String(value).split(".")[1] ?? "").replace(/0+$/, "").length;
+  // Số chữ số thập phân có nghĩa: đếm tới chữ số khác 0 cuối cùng (bỏ số 0 đuôi), không dùng regex `0+$` vì quay lui.
+  const fraction = String(value).split(".")[1] ?? "";
+  let decimals = fraction.length;
+  while (decimals > 0 && fraction[decimals - 1] === "0") decimals--;
   if (decimals > spec.scale) {
     return spec.scale === 0 ? `${label} phải là số nguyên` : `${label} tối đa ${spec.scale} chữ số thập phân`;
   }

@@ -98,7 +98,7 @@ export function StaffAccountCell({ staff }: { staff: any }) {
     setBusy(true);
     try {
       const res = await kyInstance.post(`staff/${staff.id}/account${path}`, json === undefined ? undefined : { json }).json<any>();
-      invalidate({ resource: "staff", invalidates: ["list", "detail"] });
+      void invalidate({ resource: "staff", invalidates: ["list", "detail"] });
       return res;
     } catch (e) {
       notify?.({ type: "error", message: await errorMessage(e) });
@@ -108,13 +108,14 @@ export function StaffAccountCell({ staff }: { staff: any }) {
     }
   }
 
+  // Khung bọc (role="presentation") chỉ chặn cú bấm nổi lên dòng bảng; thao tác thật là các nút bên trong.
   const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   if (account) {
     const active = account.status === "active";
     // Một biểu tượng: xanh = đang dùng được, xám = đã khoá. Bấm mở ô nhỏ: tên đăng nhập và thao tác.
     return (
-      <div className="flex justify-center" onClick={stop}>
+      <div role="presentation" className="flex justify-center" onClick={stop}>
         <Popover>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -178,7 +179,7 @@ export function StaffAccountCell({ staff }: { staff: any }) {
   }
 
   return (
-    <div className="flex justify-center" onClick={stop}>
+    <div role="presentation" className="flex justify-center" onClick={stop}>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Cấp tài khoản" className="text-primary" onClick={() => setCreating(true)}>

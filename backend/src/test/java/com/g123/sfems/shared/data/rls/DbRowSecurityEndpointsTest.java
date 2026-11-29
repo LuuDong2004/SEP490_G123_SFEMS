@@ -3,6 +3,7 @@ package com.g123.sfems.shared.data.rls;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.security.user.repo.UserRepository;
 import com.g123.sfems.shared.security.JwtService;
@@ -52,10 +53,11 @@ class DbRowSecurityEndpointsTest {
     @Test
     void schoolAndSoListsStillLoad() throws Exception {
         List<String> broken = new ArrayList<>();
-        for (String username : List.of("thcs.canbo", "thcs.hieutruong")) {
+        // Cán bộ thiết bị, lãnh đạo trường và chuyên viên Sở chọn theo vai (TestAccounts).
+        for (String username : List.of(TestAccounts.schoolStaff(jdbc), TestAccounts.schoolLeader(jdbc))) {
             broken.addAll(sweep(username, Portal.SCHOOL, "school"));
         }
-        broken.addAll(sweep("so.chuyenvien", Portal.SO, "so"));
+        broken.addAll(sweep(TestAccounts.soSpecialist(jdbc), Portal.SO, "so"));
         assertThat(broken).isEmpty();
     }
 
@@ -84,7 +86,7 @@ class DbRowSecurityEndpointsTest {
 
     private String token(String username) {
         User user = users.findByUsernameOrEmail(username).orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo " + username);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);
         return jwt.issueAccessToken(user, Instant.now());
     }
 }

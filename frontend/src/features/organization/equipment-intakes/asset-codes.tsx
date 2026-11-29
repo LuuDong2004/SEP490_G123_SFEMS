@@ -96,7 +96,8 @@ export function AssetCodeList({ assets, grid, unit, unitPrice, lineNo, quantityE
     // Khối CON của dòng (trưởng nhóm 15/11/2026: "highlight cho hết rối"): nền xanh nhạt + vạch màu chính bên trái, tiêu
     // đề con chữ nhỏ cùng màu — nhìn là biết đây là các thiết bị của dòng trên, không phải dòng phiếu kế tiếp.
     <div className={cn(inTable ? "bg-info-subtle col-span-full -mx-3 mt-3 -mb-3 border-t border-l-[3px] border-l-primary" : "bg-info-subtle overflow-hidden rounded-md border", className)}
-      onClick={(e) => e.stopPropagation()}>
+      // Khung chỉ chặn cú bấm nổi lên dòng phiếu (bấm dòng là mở / thu), bản thân không phải nút: role="presentation".
+      role="presentation" onClick={(e) => e.stopPropagation()}>
       <div className={cn(grid, "text-table-head-text py-1.5 text-[0.6875rem] font-semibold uppercase tracking-wide", inTable ? "ps-[calc(0.75rem-3px)] pe-3" : "px-3")}>
         <span className="text-center">#</span><span>Mã thiết bị</span><span>Số serial</span><span>Vị trí</span>
         <span className="text-right">Số lượng</span><span>ĐVT</span><span className="text-right">Đơn giá</span>

@@ -13,22 +13,22 @@ import jakarta.servlet.http.HttpServletRequest;
 public final class ActivityActor {
 
     /** Id tài khoản (đăng nhập thành công, đăng xuất có token hợp lệ). */
-    public static final String ID = "activity.actorId";
+    public static final String ID_ATTRIBUTE = "activity.actorId";
     /** Tên đăng nhập đã gõ — cho lần đăng nhập SAI, khi chưa biết tài khoản nào. */
-    public static final String NAME = "activity.actorName";
+    public static final String NAME_ATTRIBUTE = "activity.actorName";
 
     private ActivityActor() {
     }
 
     public static void id(HttpServletRequest request, Long userId) {
         if (request != null && userId != null) {
-            request.setAttribute(ID, userId);
+            request.setAttribute(ID_ATTRIBUTE, userId);
         }
     }
 
     public static void name(HttpServletRequest request, String name) {
         if (request != null && name != null && !name.isBlank()) {
-            request.setAttribute(NAME, name.trim());
+            request.setAttribute(NAME_ATTRIBUTE, name.trim());
         }
     }
 }

@@ -39,7 +39,7 @@ class EquipmentIntakeDeleteTest {
 
     /** Phiếu đã có nhật ký duyệt (voucher_events). */
     private void hasHistory() {
-        when(f.events.existsByResourceAndVoucherId(EquipmentIntakeService.RESOURCE, 311L)).thenReturn(true);
+        when(f.events.existsByResourceAndVoucherId(EquipmentIntakeService.RESOURCE_NAME, 311L)).thenReturn(true);
     }
 
     private void assertNotCancelled(VoucherStatus status, String message) {

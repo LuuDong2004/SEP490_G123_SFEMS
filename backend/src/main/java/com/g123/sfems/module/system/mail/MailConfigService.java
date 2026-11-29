@@ -33,9 +33,12 @@ public class MailConfigService implements MailServer {
             String updatedAt, String updatedBy) {
     }
 
-    /** Tên máy (smtp.gmail.com, localhost) hoặc IPv4 — có "smtp://", cổng hay khoảng trắng là gõ nhầm ô. */
+    /**
+     * Tên máy (smtp.gmail.com, localhost) hoặc IPv4 — có "smtp://", cổng hay khoảng trắng là gõ nhầm ô. Lặp nhãn
+     * chiếm hữu (*+): mỗi nhãn bắt đầu bằng ".", không cần nhả lại, và bộ regex không đệ quy sâu trên chuỗi dài.
+     */
     static final String HOST_PATTERN =
-            "^$|^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$";
+            "^$|^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*+$";
 
     public record Update(
             @Size(max = 253, message = "Máy chủ SMTP tối đa 253 ký tự")

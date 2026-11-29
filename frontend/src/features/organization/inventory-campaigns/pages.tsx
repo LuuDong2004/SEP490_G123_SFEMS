@@ -236,7 +236,7 @@ function CampaignDialog({ mode }: { mode: "create" | "edit" }) {
   const { year, years } = useSchoolYear();
   const pending = usePendingAttachments("inventory_campaigns");
   const close = () => navigate("/inventory-campaigns", { replace: true });
-  const nextStart = year ? years.filter((y) => y.startDate > year.startDate).map((y) => y.startDate).sort()[0] ?? null : null;
+  const nextStart = year ? years.filter((y) => y.startDate > year.startDate).map((y) => y.startDate).sort((a, b) => a.localeCompare(b, "vi"))[0] ?? null : null;
   const today = todayLocal();
   // Ngày hiệu lực gợi ý: hôm nay nếu nằm trong năm học, không thì ngày kết thúc năm học.
   const inYear = !!year && today >= year.startDate && (!nextStart || today < nextStart);
@@ -250,7 +250,7 @@ function CampaignDialog({ mode }: { mode: "create" | "edit" }) {
       submitLabel={mode === "create" ? "Lưu nháp" : "Lưu thay đổi"}
       size="sm"
       state={{ open: true, id: editId }}
-      onOpenChange={(open) => { if (!open) close(); }}
+      onOpenChange={(open) => { if (!open) void close(); }}
       defaultValues={{
         title: "", documentNo: "", cutoffDate: inYear || !year ? today : year.endDate, deadline: "", note: "",
         schoolYear: { id: year?.id ?? null },
@@ -258,7 +258,7 @@ function CampaignDialog({ mode }: { mode: "create" | "edit" }) {
       onSaved={async (record) => {
         if (mode !== "create" || record?.id == null) return;
         await pending.uploadTo(record.id);
-        navigate(`/inventory-campaigns/show/${record.id}`);
+        void navigate(`/inventory-campaigns/show/${record.id}`);
       }}
     >
       {(control, record) => (

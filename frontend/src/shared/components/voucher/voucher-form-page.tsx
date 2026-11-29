@@ -325,7 +325,7 @@ export function VoucherFormPage({
       silentSave.current = false;
       setBusy(null);
       if (id) {
-        invalidate({ resource: name, invalidates: ["list", "detail"], id });
+        void invalidate({ resource: name, invalidates: ["list", "detail"], id });
         show(name, id, "replace");
       }
     }

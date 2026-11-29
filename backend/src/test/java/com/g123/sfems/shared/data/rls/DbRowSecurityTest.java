@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.security.user.repo.UserRepository;
 import com.g123.sfems.shared.security.JwtService;
+import com.g123.sfems.support.TestAccounts;
 import java.time.Instant;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
@@ -45,15 +46,16 @@ class DbRowSecurityTest {
 
     long own;
     long other;
+    String staff;
+    String specialist;
 
     @BeforeEach
     void setUp() {
         SecurityContextHolder.clearContext();
-        // Thiếu tài khoản demo thì bỏ qua (queryForObject ném lỗi trước khi kịp bỏ qua).
-        Long school = jdbc.queryForList("SELECT us.school_id FROM user_schools us JOIN users u ON u.id = us.id WHERE u.username = 'thcs.canbo'", Long.class)
-                .stream().findFirst().orElse(null);
-        Assumptions.assumeTrue(school != null, "Thiếu tài khoản demo thcs.canbo");
-        own = school;
+        // Tài khoản chọn theo vai (TestAccounts): cán bộ thiết bị của một trường THPT có thiết bị, chuyên viên Sở.
+        own = TestAccounts.school(jdbc);
+        staff = TestAccounts.schoolStaff(jdbc);
+        specialist = TestAccounts.soSpecialist(jdbc);
         // Trường khác có tài sản.
         Long found = jdbc.query("""
                 SELECT e.school_id FROM equipment e WHERE e.school_id <> ?
@@ -70,7 +72,7 @@ class DbRowSecurityTest {
 
     @Test
     void schoolUserSeesOnlyOwnSchoolThroughNativeSql() {
-        signIn("thcs.canbo");
+        signIn(staff);
         assertThat(countEquipment(other)).isZero();
         assertThat(countEquipment(own)).isPositive();
         // Ngoài giao dịch (JdbcTemplate autocommit) cũng bị chặn.
@@ -89,14 +91,14 @@ class DbRowSecurityTest {
     @Test
     void noTransferPartnersAnyMore() {
         // Không còn phiếu điều chuyển (285): vế "trường đối tác" của chính sách đọc luôn rỗng, đọc = trường mình.
-        signIn("thcs.canbo");
+        signIn(staff);
         assertThat(inTx(() -> jdbc.queryForObject("SELECT cardinality(public.rls_linked_school_ids())",
                 Integer.class))).isZero();
     }
 
     @Test
     void schoolUserCannotWriteAnotherSchool() {
-        signIn("thcs.canbo");
+        signIn(staff);
         // UPDATE dòng trường khác: không thấy dòng nào để sửa.
         assertThat(rolledBack(() -> jdbc.update("UPDATE equipment SET note = note WHERE school_id = ?", other)))
                 .isZero();
@@ -124,7 +126,7 @@ class DbRowSecurityTest {
 
     @Test
     void soUserSeesEverySchool() {
-        signIn("so.chuyenvien");
+        signIn(specialist);
         assertThat(countEquipment(other)).isPositive();
         assertThat(countEquipment(own)).isPositive();
     }
@@ -139,7 +141,7 @@ class DbRowSecurityTest {
 
     @Test
     void contextDoesNotLeakBetweenCheckouts() {
-        signIn("thcs.canbo");
+        signIn(staff);
         assertThat(countEquipment(other)).isZero();
         SecurityContextHolder.clearContext();
         assertThat(countEquipment(other)).isPositive();
@@ -168,7 +170,7 @@ class DbRowSecurityTest {
 
     private void signIn(String username, String sessionId) {
         User user = users.findByUsernameOrEmail(username).orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo " + username);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);
         String token = jwt.issueAccessToken(user, Instant.now(), sessionId);
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(decoder.decode(token)));
     }

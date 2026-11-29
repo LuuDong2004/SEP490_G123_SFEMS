@@ -143,7 +143,7 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
       }).json<{ proposalId: number; lines: number }>();
       notify?.({ type: "success", message: `Đã lập đề xuất mua sắm nháp ${r.lines} dòng` });
       setSelected(new Set());
-      navigate(`/purchase-proposals/edit/${r.proposalId}`);
+      void navigate(`/purchase-proposals/edit/${r.proposalId}`);
     } catch (e) {
       notify?.({ type: "error", message: await errorMessage(e) });
     } finally {

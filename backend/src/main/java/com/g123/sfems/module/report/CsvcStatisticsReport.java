@@ -481,7 +481,7 @@ final class CsvcStatisticsReport {
                 + " WHERE TRUE" + reports.scope("s.id", p) + " LIMIT 2");
         List<String> years = jdbc.queryForList(
                 "SELECT name FROM school_years WHERE is_current ORDER BY start_date DESC LIMIT 1", String.class);
-        String year = years.isEmpty() ? "" : years.getFirst().replaceFirst("(?i)^\\s*năm học\\s*:?\\s*", "");
+        String year = years.isEmpty() ? "" : years.getFirst().replaceFirst("(?iu)^\\s*năm học\\s*:?\\s*", "");
         if (schools.size() == 1) {
             Map<String, Object> s = schools.getFirst();
             return new Header(upper((String) s.get("body")), upper((String) s.get("name")), year);

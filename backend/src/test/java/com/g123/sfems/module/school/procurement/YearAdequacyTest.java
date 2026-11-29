@@ -38,20 +38,20 @@ class YearAdequacyTest {
     void pick() {
         List<Long> schools = jdbc.queryForList("""
                 SELECT s.id FROM schools s JOIN education_levels lv ON lv.id = s.education_level_id
-                WHERE lv.code = 'THCS' AND s.status = 'ACTIVE'
+                WHERE lv.code = 'THPT' AND s.status = 'ACTIVE'
                   AND EXISTS (SELECT 1 FROM campuses c WHERE c.school_id = s.id AND c.is_primary AND c.active)
                 ORDER BY s.id LIMIT 1""", Long.class);
-        Assumptions.assumeTrue(!schools.isEmpty(), "Không có trường THCS");
+        Assumptions.assumeTrue(!schools.isEmpty(), "Không có trường THPT");
         school = schools.get(0);
         // Dòng tính theo trường, cần 2 — đặt riêng cho test để biết chắc số phải có.
         List<Map<String, Object>> norms = jdbc.queryForList("""
                 SELECT n.id, n.catalog_id FROM equipment_norms n
                 JOIN equipment_standards sd ON sd.id = n.standard_id AND sd.active
                 JOIN education_levels lv ON lv.id = sd.education_level_id
-                WHERE lv.code = 'THCS' AND n.active AND n.catalog_id IS NOT NULL AND NOT n.optional
+                WHERE lv.code = 'THPT' AND n.active AND n.catalog_id IS NOT NULL AND NOT n.optional
                   AND (n.effective_to IS NULL OR n.effective_to > CURRENT_DATE)
                 ORDER BY n.id LIMIT 1""");
-        Assumptions.assumeTrue(!norms.isEmpty(), "Không có danh mục THCS");
+        Assumptions.assumeTrue(!norms.isEmpty(), "Không có danh mục THPT");
         norm = ((Number) norms.get(0).get("id")).longValue();
         catalog = ((Number) norms.get(0).get("catalog_id")).longValue();
         jdbc.update("UPDATE equipment_norms SET norm_basis = 'PER_SCHOOL', min_quantity = 2, basis_size = NULL,"

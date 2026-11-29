@@ -1,6 +1,6 @@
 import type { NotificationProvider } from "@refinedev/core";
 import { toast } from "sonner";
-import { friendlyError, statusOf, withoutStatus } from "@/shared/lib/error-message";
+import { friendlyError, isNetworkFailure, statusOf, withoutStatus } from "@/shared/lib/error-message";
 import { UndoableNotification } from "@/shared/components/notification/undoable-notification";
 
 export function useNotificationProvider(): NotificationProvider {
@@ -34,6 +34,16 @@ export function useNotificationProvider(): NotificationProvider {
             const a = message ?? "";
             const b = description ?? "";
             const status = statusOf(a) ?? statusOf(b);
+            // Mất kết nối: giữ kết quả ("Thêm … không thành công") làm tiêu đề, dòng dưới là MSG04.
+            if (isNetworkFailure(a, status) || isNetworkFailure(b, status)) {
+              const result = withoutStatus(isNetworkFailure(a, status) ? b : a);
+              toast.error(result && result !== "Lỗi" ? result : "Không kết nối được máy chủ", {
+                id: key,
+                description: friendlyError("Failed to fetch"),
+                duration: 8000,
+              });
+              return;
+            }
             const [head, detail] = !b ? [a, ""] : a.length <= b.length ? [a, b] : [b, a];
             const title = withoutStatus(head);
             const reason = detail ? friendlyError(detail, status) : "";

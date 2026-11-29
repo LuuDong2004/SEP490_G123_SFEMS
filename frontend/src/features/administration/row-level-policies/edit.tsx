@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { isRecordMissing, RecordNotFound } from "@/shared/components/views/record-not-found";
 import { useEffect, useState } from "react";
 import { useForm } from "@refinedev/react-hook-form";
@@ -93,7 +94,7 @@ export const RowLevelPolicyEdit = () => {
     // in the UI and neither is a field on the patch DTO, so the API ignores
     // them — which is a better answer than stripping them here and having two
     // places that decide what an edit may change.
-    onFinish(normalize(values));
+    onFinish(normalize(values)).catch(swallow);
   }
 
   if (isRecordMissing(query)) {

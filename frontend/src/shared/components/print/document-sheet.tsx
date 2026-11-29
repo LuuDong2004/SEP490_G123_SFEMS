@@ -183,7 +183,7 @@ export function DocumentSheet({
     };
     run();
     let alive = true;
-    document.fonts?.ready.then(() => alive && run());
+    void document.fonts?.ready.then(() => alive && run());
     return () => {
       alive = false;
     };

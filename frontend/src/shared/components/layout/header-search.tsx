@@ -174,7 +174,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
   const found = term.length >= 2 ? (data ?? []).filter((g) => g.rows.length > 0) : [];
 
   const go = (to: string) => {
-    navigate(to);
+    void navigate(to);
     onDone();
   };
 

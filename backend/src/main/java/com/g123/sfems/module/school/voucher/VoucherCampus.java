@@ -65,7 +65,7 @@ public class VoucherCampus {
         }
 
         /** Mặc định: dòng {@code lines} trỏ tới thiết bị ({@code VoucherEquipmentLine}). */
-        public static final Shape LINES = new Shape(List.of(), List.of(),
+        public static final Shape EQUIPMENT_LINES = new Shape(List.of(), List.of(),
                 List.of(new Line("lines", List.of(), List.of("equipment"))));
 
         /** Không phòng, không thiết bị — luôn thuộc cơ sở chính. */
@@ -106,7 +106,7 @@ public class VoucherCampus {
      * không trỏ tới gì thì cơ sở chính. Trường chưa khai cơ sở nào thì rỗng.
      */
     public Set<Long> touchedCampuses(SchoolVoucher voucher) {
-        Shape shape = shapes.getOrDefault(Hibernate.getClass(voucher), Shape.LINES);
+        Shape shape = shapes.getOrDefault(Hibernate.getClass(voucher), Shape.EQUIPMENT_LINES);
         Long school = voucher.getSchool() == null ? null : voucher.getSchool().getId();
         Set<Long> out = new HashSet<>();
         for (Anchor a : anchors(shape, voucher)) {

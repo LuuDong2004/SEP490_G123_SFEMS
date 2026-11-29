@@ -190,8 +190,17 @@ function Row({
       role="treeitem"
       aria-selected={selected}
       aria-expanded={expandable ? open : undefined}
+      // Nút cây phải nhận được tiêu điểm (vai treeitem). -1 để không thêm một điểm dừng Tab: Tab vẫn đi qua nút mở/thu
+      // và tên như cũ, còn khi dòng đang giữ tiêu điểm thì Enter / Space làm đúng như bấm chuột.
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        if (expandable) onToggle();
+        else onSelect(node);
+      }}
       className={cn(
-        "group flex h-8 cursor-pointer items-center gap-1 rounded-md pr-2 text-sm",
+        "group flex h-8 cursor-pointer items-center gap-1 rounded-md pr-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
         selected ? "bg-primary/10 text-primary font-medium" : "hover:bg-muted",
       )}
       style={{ paddingLeft: 4 + depth * 14 }}

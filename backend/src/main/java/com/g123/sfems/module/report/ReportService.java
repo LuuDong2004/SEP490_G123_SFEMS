@@ -184,7 +184,7 @@ public class ReportService {
                     "Mỗi phòng bộ môn: thiết bị phải có theo định mức \"tính cho 01 phòng\" của môn, đang đặt tại "
                             + "phòng đủ chưa — kèm diện tích, sức chứa, kết luận đạt / chưa đạt.",
                     false, false, List.of()),
-            SupplyReports.EXPIRY,
+            SupplyReports.EXPIRY_REPORT,
             new Definition("idle-equipment", "Thiết bị nằm kho kéo dài",
                     "Thiết bị trong kho lâu không được dùng, tính từ ngày về kho hoặc ngày tiếp nhận.",
                     false, false, List.of(), IDLE_CHOICES),

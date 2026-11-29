@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { useForm } from "@refinedev/react-hook-form";
 import { useNavigate } from "react-router";
 
@@ -31,7 +32,7 @@ export const EducationLevelCreate = () => {
   const suggestedCode = useSuggestedCode("education_levels", form);
 
   function onSubmit(values: EducationLevelFormValues) {
-    onFinish(values);
+    onFinish(values).catch(swallow);
   }
 
   return (

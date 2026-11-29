@@ -30,7 +30,7 @@ export function SchoolViewSwitch({ current, onPick, showList = true }: {
   const pick = (view: SchoolView) => {
     if (view === current) return;
     if (view === "list") {
-      navigate("/schools");
+      void navigate("/schools");
     } else if (onPick) {
       onPick(view);
     } else {
@@ -40,7 +40,7 @@ export function SchoolViewSwitch({ current, onPick, showList = true }: {
       } catch {
         // bộ nhớ bị chặn: Tổng quan mở ở cách xem mặc định
       }
-      navigate("/school-explorer");
+      void navigate("/school-explorer");
     }
   };
   return (

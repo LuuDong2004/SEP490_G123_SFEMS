@@ -121,8 +121,8 @@ class MultiCampusTest {
     void branchStaffCanKeepTheirOwnProposal() {
         as(branch);
         // Trước đây đề xuất không phòng, không thiết bị luôn thuộc cơ sở chính: cơ sở phụ lập là bị từ chối.
-        campus.requireWritable(PurchaseProposalService.CAMPUS, proposal(branch), Set.of());
-        assertThatThrownBy(() -> campus.requireWritable(PurchaseProposalService.CAMPUS, proposal(null), Set.of()))
+        campus.requireWritable(PurchaseProposalService.CAMPUS_SHAPE, proposal(branch), Set.of());
+        assertThatThrownBy(() -> campus.requireWritable(PurchaseProposalService.CAMPUS_SHAPE, proposal(null), Set.of()))
                 .isInstanceOf(FieldValidationException.class);
     }
 

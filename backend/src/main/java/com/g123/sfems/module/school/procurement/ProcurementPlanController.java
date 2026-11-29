@@ -4,7 +4,6 @@ import com.g123.sfems.shared.web.HeavyQuery;
 import com.g123.sfems.domain.school.procurement.ProcurementPlan;
 import com.g123.sfems.domain.school.procurement.PurchaseProposal;
 import com.g123.sfems.domain.school.procurement.PurchaseProposalLine;
-import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.catalog.base.dto.IdRef;
 import com.g123.sfems.module.catalog.base.dto.RefSummary;
 import com.g123.sfems.module.school.voucher.VoucherForms;
@@ -279,10 +278,9 @@ public class ProcurementPlanController {
         if (userId == null) {
             return null;
         }
-        for (User user : users.getMany(List.of(userId))) {
-            return new RefSummary(user.getId(), user.getUsername(),
-                    user.getFullName() != null ? user.getFullName() : user.getUsername());
-        }
-        return null;
+        return users.getMany(List.of(userId)).stream().findFirst()
+                .map(user -> new RefSummary(user.getId(), user.getUsername(),
+                        user.getFullName() != null ? user.getFullName() : user.getUsername()))
+                .orElse(null);
     }
 }

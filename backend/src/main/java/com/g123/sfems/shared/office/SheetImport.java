@@ -220,7 +220,7 @@ public final class SheetImport {
      */
     public static boolean same(String a, String b) {
         if (a == null || b == null) {
-            return a == b;
+            return a == null && b == null;
         }
         return Normalizer.normalize(a, Normalizer.Form.NFC).equals(Normalizer.normalize(b, Normalizer.Form.NFC));
     }

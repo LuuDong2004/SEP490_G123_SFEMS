@@ -450,9 +450,18 @@ export function useSchoolYears() {
   });
 }
 
+/**
+ * Gạch nối đầu tiên cùng khoảng trắng hai bên thành một gạch ngang: "2026 - 2027" ra "2026–2027". Cắt chuỗi thay cho
+ * regex `\s*[-–]\s*`, vì regex đó quay lui theo dải khoảng trắng dài.
+ */
+function joinDash(text: string): string {
+  const at = text.search(/[-–]/);
+  return at < 0 ? text : `${text.slice(0, at).trimEnd()}–${text.slice(at + 1).trimStart()}`;
+}
+
 /** "2026–2027". */
 export const yearText = (y: Pick<SchoolYear, "code" | "name"> | undefined) =>
-  y ? (/\d{4}\D+\d{4}/.exec(y.code ?? "")?.[0] ?? /\d{4}\D+\d{4}/.exec(y.name ?? "")?.[0] ?? y.name).replace(/\s*[-–]\s*/, "–") : "";
+  y ? joinDash(/\d{4}\D+\d{4}/.exec(y.code ?? "")?.[0] ?? /\d{4}\D+\d{4}/.exec(y.name ?? "")?.[0] ?? y.name) : "";
 
 const nextDay = (iso: string) => {
   const d = new Date(`${iso}T00:00:00`);

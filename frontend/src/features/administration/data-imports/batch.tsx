@@ -240,7 +240,8 @@ export const DataImportBatch = () => {
    * lọc dòng lỗi. Lỗi khác hiện như mọi toast.
    */
   const notifyError = (message: string) => {
-    const at = /Trang\s+(.+?),\s*dòng\s+(\d+)/i.exec(message);
+    // Tên trang Excel tối đa 31 ký tự: chặn trần độ dài để biểu thức không quay lui theo cả câu báo lỗi.
+    const at = /Trang\s([^,]{1,64}),\s*dòng\s+(\d+)/i.exec(message);
     const atSheet = at ? present.find((s) => s.title.trim().toLowerCase() === at[1].trim().toLowerCase()) : undefined;
     const withErrors = /Còn\s+\d+\s+(dòng\s+)?lỗi/i.test(message) ? present.find((s) => s.error > 0) : undefined;
     const target = atSheet ? () => goTo(atSheet.sheet, Number(at![2]))

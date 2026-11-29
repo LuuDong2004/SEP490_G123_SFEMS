@@ -8,7 +8,7 @@ import { SignInForm } from "@/shared/components/form/sign-in-form";
  */
 export const Login = () => {
   const { pathname, search } = window.location;
-  const stray = pathname.replace(/\/+$/, "") !== "/login";
+  const stray = !/^\/login\/*$/.test(pathname);
   useEffect(() => {
     if (stray) window.location.replace(`/login${search}`);
   }, [stray, search]);

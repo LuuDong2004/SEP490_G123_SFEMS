@@ -244,7 +244,7 @@ export function EquipmentCatalogDetail({ record: r }: { record: any }) {
         <SchoolItemDialog open={editing} onOpenChange={setEditing} record={r}
           onCreated={() => {
             setEditing(false);
-            invalidate({ resource: "equipment_catalogs", invalidates: ["detail", "list"], id: r.id });
+            void invalidate({ resource: "equipment_catalogs", invalidates: ["detail", "list"], id: r.id });
           }} />
       ) : null}
     </FillBox>

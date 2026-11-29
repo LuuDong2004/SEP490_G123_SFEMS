@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { useForm } from "@refinedev/react-hook-form";
 import { useNavigate } from "react-router";
 
@@ -23,7 +24,7 @@ export const RowLevelPolicyCreate = () => {
   });
 
   function onSubmit(values: PolicyFormValues) {
-    onFinish(normalize(values));
+    onFinish(normalize(values)).catch(swallow);
   }
 
   return (

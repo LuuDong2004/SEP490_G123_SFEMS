@@ -1,3 +1,4 @@
+import { withoutDemoTag } from "@/shared/lib/format";
 import {
   ASSET_STATUS_LABELS,
   EQUIPMENT_HISTORY_ACTION_LABELS,
@@ -146,7 +147,7 @@ export function shortDateTime(iso: string, now = new Date()): string {
 }
 
 /** Đuôi tên trường trong tên tài khoản kiểu "Cán bộ thiết bị THCS Bình An" — từ chữ chỉ cấp học trở đi. */
-const SCHOOL_SUFFIX = /\s+(THPT|THCS|TH|Tiểu học|Trường)\s.*$/;
+const SCHOOL_SUFFIX = /\s(?:THPT|THCS|TH|Tiểu học|Trường)\s.*$/s;
 
 /**
  * Tên người làm cho gọn: bỏ đuôi "(demo)" và tên trường — "Cán bộ thiết bị THCS Bình An (demo)" → "Cán bộ thiết
@@ -154,7 +155,7 @@ const SCHOOL_SUFFIX = /\s+(THPT|THCS|TH|Tiểu học|Trường)\s.*$/;
  * "Trường"…, nên chỉ tài khoản đặt theo vai bị cắt.
  */
 export function shortActor(name: string, schoolName?: string | null): string {
-  let out = name.replace(/\s*\(demo\)\s*$/i, "");
+  let out = withoutDemoTag(name);
   if (schoolName && out.endsWith(" " + schoolName)) out = out.slice(0, -schoolName.length - 1);
   out = out.replace(SCHOOL_SUFFIX, "");
   return out.trim() || name;

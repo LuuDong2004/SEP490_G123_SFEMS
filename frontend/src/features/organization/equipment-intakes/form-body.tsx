@@ -266,7 +266,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
       if (!isFresh() || !record?.id) return;
       markSaved();
       await kyInstance.delete(`equipment_intakes/${record.id}`);
-      invalidate({ resource: "equipment_intakes", invalidates: ["list"] });
+      void invalidate({ resource: "equipment_intakes", invalidates: ["list"] });
     },
     force: isFresh,
     // Một câu, không dòng phụ (trưởng nhóm 14/11/2026).
@@ -285,7 +285,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
       markSaved();
       await kyInstance.post(`equipment_intakes/${id}/submit`, { json: { note: null } });
       open?.({ type: "success", message: "Đã trình phiếu, chờ lãnh đạo trường duyệt" });
-      invalidate({ resource: "equipment_intakes", invalidates: ["list", "detail"], id });
+      void invalidate({ resource: "equipment_intakes", invalidates: ["list", "detail"], id });
       show("equipment_intakes", id, "replace");
     } catch (error) {
       open?.({ type: "error", message: await errorMessage(error), description: "Đã lưu nháp nhưng chưa trình được" });

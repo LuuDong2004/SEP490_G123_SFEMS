@@ -10,7 +10,8 @@ import { bell, loaded, main, voucherState } from "./ui";
  * Nhánh ngoại lệ của các luồng duyệt (Trả lại, Từ chối) và các UC chưa có kịch bản ở bộ luồng chính:
  * NC-03/NC-04/NC-06 trả lại – từ chối, PN-03 trả lại – từ chối, KK-06 trả lại, KK-07 in biên bản, BC-06 xuất Excel,
  * TS-02/TS-05 mã cũ. Dữ liệu dựng nhanh qua API (đúng các bước người lập), còn bước của NGƯỜI DUYỆT bấm trên giao diện.
- * GHI dữ liệu thử có chữ "E2E-AUDIT". Kiểm kê dùng THCS Đặng Tấn Tài để khoá số liệu không đụng bộ khác.
+ * GHI dữ liệu thử có chữ "E2E-AUDIT". Kiểm kê, mã cũ, số dư đầu kỳ dùng trường C (thcs2*, trường chưa chốt số dư) để khoá số
+ * liệu không đụng bộ khác.
  */
 test.describe.configure({ mode: "serial" });
 test.use({ viewport: { width: 1600, height: 900 } });
@@ -24,11 +25,22 @@ async function as(request: APIRequestContext, role: Role) {
   return apiLogin(request, role);
 }
 
-/** Đề xuất một dòng (Phần mềm toán học — danh mục THCS) đã trình, trả về {id, code}. */
+/**
+ * Dữ liệu mẫu tra theo tên thay cho id gắn cứng (danh mục THCS id 1046, phòng id 1 của dữ liệu demo cũ đã bị xoá):
+ * dòng "Phần mềm toán học" của danh mục hiện hành và một phòng của trường người gọi.
+ */
+async function sample(request: APIRequestContext, s: Session) {
+  const cat = await call(request, s, "GET", `equipment_catalogs?q=${encodeURIComponent("Phần mềm toán học")}&_start=0&_end=1`);
+  const room = await call(request, s, "GET", "rooms?_start=0&_end=1");
+  return { catalogId: cat.body?.[0]?.id as number, roomId: room.body?.[0]?.id as number };
+}
+
+/** Đề xuất một dòng (Phần mềm toán học) đã trình, trả về {id, code}. */
 async function submittedProposal(request: APIRequestContext, s: Session, reason: string) {
+  const { catalogId } = await sample(request, s);
   const c = await call(request, s, "POST", "purchase_proposals", {
     proposalDate: TODAY, budgetYear: 2027, reason,
-    lines: [{ catalog: { id: 1046 }, kind: "NEW", name: "Phần mềm toán học", unitName: "Bộ", quantity: 1, unitPrice: 1_000_000 }],
+    lines: [{ catalog: { id: catalogId }, kind: "NEW", name: "Phần mềm toán học", unitName: "Bộ", quantity: 1, unitPrice: 1_000_000 }],
   });
   const p = await call(request, s, "POST", `purchase_proposals/${c.body.id}/submit`);
   return { id: c.body.id as number, code: p.body.code as string, status: p.body.status as string };
@@ -36,11 +48,12 @@ async function submittedProposal(request: APIRequestContext, s: Session, reason:
 
 /** Phiếu ghi tăng "Trường tự mua sắm" một dòng, kèm biên bản PDF, đã trình. */
 async function submittedIntake(request: APIRequestContext, s: Session) {
+  const { catalogId, roomId } = await sample(request, s);
   const doc = { docNo: 1, supplier: "Công ty E2E-AUDIT ngoại lệ", documentNo: `HDE2E${Date.now() % 100000}`, documentDate: "2026-11-19", fundingSource: "STATE_BUDGET", acquisitionMethod: { id: 2 } };
   const c = await call(request, s, "POST", "equipment_intakes", {
     intakeDate: TODAY, supplier: doc.supplier, documentNo: doc.documentNo, documentDate: doc.documentDate, fundingSource: "STATE_BUDGET",
     originSource: { id: 12 }, acquisitionMethod: { id: 2 }, documents: [doc],
-    lines: [{ lineNo: 1, catalog: { id: 1046 }, name: "Phần mềm toán học", unit: { id: 3 }, documentQuantity: 1, receivedQuantity: 1, unitPrice: 1_500_000, room: { id: 1 }, docNo: 1 }],
+    lines: [{ lineNo: 1, catalog: { id: catalogId }, name: "Phần mềm toán học", unit: { id: 3 }, documentQuantity: 1, receivedQuantity: 1, unitPrice: 1_500_000, room: { id: roomId }, docNo: 1 }],
   });
   const id = c.body.id as number;
   // Hàng mua: phiếu cần biên bản giao nhận, và MỖI hoá đơn cần tệp hoá đơn của chính nó.
@@ -208,6 +221,8 @@ test("E5 hiệu trưởng trả lại biên bản kiểm kê; in biên bản (KK
   await call(request, c2, "POST", `inventory_sessions/${id}/count`, {
     lines: created.body.lines.map((l: any) => ({ lineId: l.id, found: true, foundRoom: l.expectedRoom ? { id: l.expectedRoom.id } : null, foundCondition: l.expectedCondition })),
   });
+  // Biên bản phải có kết luận và người kết luận trước khi trình (changelog 316).
+  await call(request, c2, "PATCH", `inventory_sessions/${id}`, { conclusion: "E2E-AUDIT: thiết bị khớp sổ, không chênh lệch", concludedBy: "Lê Văn Kiểm" });
   await call(request, c2, "POST", `inventory_sessions/${id}/submit`);
 
   const w = watch(page);
@@ -230,16 +245,16 @@ test("E5 hiệu trưởng trả lại biên bản kiểm kê; in biên bản (KK
   await uiLogin(page, "thcs2Canbo");
   await page.goto(`/inventory-sessions/show/${id}`);
   await loaded(page);
-  await page.evaluate(() => { (window as any).__printed = 0; window.print = () => { (window as any).__printed++; }; });
-  await main(page).getByRole("button", { name: "Thao tác khác" }).first().click();
-  await page.getByRole("menuitem", { name: /In biên bản/ }).click();
+  // KK-07 (Báo cáo 3): biên bản xem ở dạng "Văn bản" theo mẫu khổ A4, in bằng chức năng in của trình duyệt — không có nút In riêng.
+  await page.getByRole("radio", { name: "Văn bản" }).or(page.getByRole("tab", { name: "Văn bản" })).or(page.getByRole("button", { name: "Văn bản" })).first().click();
   await page.waitForTimeout(800);
-  const printed = await page.evaluate(() => (window as any).__printed as number);
+  const sheetText = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  const printed = /BIÊN BẢN/i.test(sheetText) ? 1 : 0;
   await page.emulateMedia({ media: "print" });
   const printText = (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const evidence = await shot(page, "E5-print");
   await page.emulateMedia({ media: "screen" });
-  rec.check("E5:print", "Kiểm kê", "Menu 'In biên bản' gọi lệnh in của trình duyệt", printed > 0, "high", "gọi in", printed ? "đã gọi" : "không gọi", { role: "thcs2Canbo" });
+  rec.check("E5:print", "Kiểm kê", "Dạng 'Văn bản' hiện biên bản khổ A4 để in bằng trình duyệt", printed > 0, "high", "hiện biên bản", printed ? "hiện biên bản" : "không hiện", { role: "thcs2Canbo" });
   rec.check("E5:print-content", "Kiểm kê", "Bản in có tiêu đề biên bản và chỗ ký", /BIÊN BẢN/i.test(printText) && /(Hiệu trưởng|ký)/i.test(printText), "medium", "tiêu đề + chỗ ký", printText.slice(0, 140), { role: "thcs2Canbo", evidence });
 });
 
@@ -290,7 +305,7 @@ test("E7 thiết bị mang mã cũ: giữ mã cũ, bấm Cấp mã chuẩn, tra 
     await done;
   }
   const after = await call(request, c2, "GET", `equipment/${id}`);
-  const standard = /^\d{2}\.[A-Z0-9]{2}\.\d{2}\.(TB|PM|HL)\.\d{3}\.\d{2}$/;
+  const standard = /^\d{2}\.[A-Z0-9]{2}\.\d{2}\.(TB|PM|HL)\.\d{3,4}\.\d{2}$/; // số thứ tự 4 chữ số (Báo cáo 4)
   rec.check("E7:standard-code", "Thiết bị", "Bấm 'Cấp mã chuẩn' trên hồ sơ: mã chuẩn mới, mã cũ chuyển sang ô Mã cũ", visible && standard.test(after.body.code ?? "") && after.body.legacyCode === old, "critical", "mã chuẩn + mã cũ", `nút: ${visible ? "có" : "không"} · ${after.body.code} · mã cũ ${after.body.legacyCode}`, { role: "thcs2Canbo", evidence: await shot(page, "E7-standard-code") });
 
   // Tra cứu theo mã (TS-02) nằm ở ô tìm của màn Thiết bị, dạng Từng thiết bị: gõ đúng mã rồi Enter mở thẳng hồ sơ.

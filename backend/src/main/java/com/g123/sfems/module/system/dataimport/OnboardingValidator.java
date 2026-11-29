@@ -326,7 +326,8 @@ public class OnboardingValidator {
     /** Số nguyên kèm chữ trước / sau: "3 tầng", "40 chỗ", "Năm 2015". Nhóm 1 là phần số. */
     private static final Pattern NUMBER_WITH_WORDS =
             Pattern.compile("^(?:\\p{L}[\\p{L}\\s]*\\s)?(-?\\d[\\d.,]*)(?:\\s*\\p{L}[\\p{L}\\s.²]*)?$");
-    private static final Pattern NUMBER_TAIL = Pattern.compile("^(-?\\d[\\d.,]*)\\s*(.*)$");
+    // Lượng từ chiếm hữu (*+): phần số và khoảng trắng không phải nhả lại, tránh thử lui bậc hai trên ô dài.
+    private static final Pattern NUMBER_TAIL = Pattern.compile("^(-?\\d[\\d.,]*+)\\s*+(.*)$");
 
     /** Một số đọc được từ ô, kèm phần chữ đã bỏ (để cảnh báo) — {@code null} khi không có chữ thừa. */
     record ParsedNumber(BigDecimal value, String droppedWords) {
@@ -339,7 +340,9 @@ public class OnboardingValidator {
      */
     static ParsedNumber parseNumber(String raw) {
         String s = raw.strip().toLowerCase(Locale.ROOT).replaceAll("(?<=\\d)\\s+(?=\\d{3}(\\D|$))", "");
-        String money = "\\s*(vnđ|vnd|đồng|đ|₫|m²|m2)\\.?$";
+        // Không có \s* ở đầu (strip() ngay sau bỏ khoảng trắng còn lại): \s* đầu mẫu khiến replaceAll thử lại ở mọi
+        // vị trí trong dãy khoảng trắng, thời gian bậc hai.
+        String money = "(vnđ|vnd|đồng|đ|₫|m²|m2)\\.?$";
         s = s.replaceAll(money, "").strip();
         BigDecimal multiplier = BigDecimal.ONE;
         Matcher unit = Pattern.compile("^(.*?\\d)\\s*(tỷ|tỉ|triệu|tr|nghìn|ngàn|ng|k)\\.?$").matcher(s);
@@ -356,7 +359,7 @@ public class OnboardingValidator {
         }
         String np = m.group(1);
         String words = m.group(2).strip();
-        if (!words.isEmpty() && (words.matches(".*\\d.*") || !words.matches(".*\\p{L}.*"))) {
+        if (!words.isEmpty() && (hasAsciiDigit(words) || words.codePoints().noneMatch(Character::isLetter))) {
             return null;
         }
         int dot = np.lastIndexOf('.');
@@ -369,7 +372,7 @@ public class OnboardingValidator {
             char sep = dot >= 0 ? '.' : ',';
             long count = np.chars().filter(c -> c == sep).count();
             int after = np.length() - np.lastIndexOf(sep) - 1;
-            boolean thousands = count > 1 || (after == 3 && multiplier.equals(BigDecimal.ONE)
+            boolean thousands = count > 1 || (after == 3 && multiplier.compareTo(BigDecimal.ONE) == 0
                     && !np.matches("-?0[.,].*"));
             np = thousands ? np.replace(String.valueOf(sep), "") : np.replace(sep, '.');
         }
@@ -744,7 +747,7 @@ public class OnboardingValidator {
             if (grade == null) {
                 // "6", "Khối 6", "K6", "Lớp 6 (THCS)" → Lớp 6.
                 Matcher n = Pattern.compile("^(?:KHOI|LOP|K|L)?_?(\\d{1,2})(?:_.*)?$")
-                        .matcher(fold(gradeText).replaceAll("^_|_$", ""));
+                        .matcher(fold(gradeText).replaceAll("(?:^_)|(?:_$)", ""));
                 grade = n.matches() ? r.ctx.grades.get("LOP_" + Integer.parseInt(n.group(1))) : null;
                 if (grade != null) {
                     r.resolved.put("grade", "Lớp " + Integer.parseInt(n.group(1)));
@@ -848,9 +851,11 @@ public class OnboardingValidator {
         }
         Matcher dmy = DAY_MONTH_YEAR.matcher(v.contains(":") ? v.split("[ T]")[0] : v);
         if (dmy.matches()) {
-            try {
-                LocalDate.of(Integer.parseInt(dmy.group(3)), Integer.parseInt(dmy.group(2)), Integer.parseInt(dmy.group(1)));
-            } catch (java.time.DateTimeException e) {
+            // Kiểm ngày có thật bằng YearMonth (trả true / false) thay vì gọi LocalDate.of chỉ để chờ ngoại lệ.
+            int day = Integer.parseInt(dmy.group(1));
+            int month = Integer.parseInt(dmy.group(2));
+            int year = Integer.parseInt(dmy.group(3));
+            if (month < 1 || month > 12 || !java.time.YearMonth.of(year, month).isValidDay(day)) {
                 r.error("birthDate", "Ngày sinh không có thật: \"" + v + "\" (dd/mm/yyyy)");
                 return null;
             }
@@ -875,7 +880,7 @@ public class OnboardingValidator {
         if (v == null) {
             return null;
         }
-        String f = fold(v).replaceAll("^_|_$", "");
+        String f = fold(v).replaceAll("(?:^_)|(?:_$)", "");
         if (Set.of("NAM", "TRAI", "M", "MALE", "BE_TRAI").contains(f)) {
             return StudentGender.MALE;
         }
@@ -1213,7 +1218,7 @@ public class OnboardingValidator {
                 return;
             }
             List<Map.Entry<Long, Integer>> biggest = rows.entrySet().stream()
-                    .sorted((a, b) -> b.getValue() - a.getValue()).toList();
+                    .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue())).toList();
             int over = need - capacity;
             String[] p = key.split("\\.");
             // Câu cho người nhập: mỗi cái thành một hồ sơ, mỗi hồ sơ một mã — nhóm mã (môn · loại · năm) chỉ có 9.999 số.
@@ -1664,7 +1669,7 @@ public class OnboardingValidator {
             if (v == null) {
                 return null;
             }
-            String f = fold(v).replaceAll("^_|_$", "");
+            String f = fold(v).replaceAll("(?:^_)|(?:_$)", "");
             if (Set.of("CO", "X", "TRUE", "1", "DUNG", "PHAI", "CHINH", "YES", "Y", "LA_CO_SO_CHINH", "CO_SO_CHINH")
                     .contains(f) || v.strip().matches("[✓✔√☑]")) {
                 return true;
@@ -1682,7 +1687,7 @@ public class OnboardingValidator {
             if (v == null) {
                 return null;
             }
-            String wanted = fold(v).replaceAll("^_|_$", "");
+            String wanted = fold(v).replaceAll("(?:^_)|(?:_$)", "");
             for (E e : values) {
                 String display = labelOf == null ? null : labelOf.apply(e);
                 if (fold(e.name()).equals(wanted) || (display != null && fold(display).equals(wanted))) {
@@ -1727,7 +1732,7 @@ public class OnboardingValidator {
         private Map<String, Set<Long>> dbClassYears;
         private Map<String, Long> dbClassIds;
         private Set<String> dbStudents;
-        final Map<OnboardingSheet, Map<String, Long>> existing = new HashMap<>();
+        final Map<OnboardingSheet, Map<String, Long>> existingBySheet = new HashMap<>();
         final Map<String, Integer> floors = new HashMap<>();
         final Map<String, Long> roomSubjects = new HashMap<>();
         final Map<String, Long> subjects = new HashMap<>();
@@ -1957,7 +1962,7 @@ public class OnboardingValidator {
         }
 
         Map<String, Long> existing(OnboardingSheet sheet) {
-            return existing.computeIfAbsent(sheet, s -> {
+            return existingBySheet.computeIfAbsent(sheet, s -> {
                 Map<String, Long> result = new HashMap<>();
                 String table = switch (s) {
                     case CAMPUS -> "campuses";
@@ -2109,9 +2114,14 @@ public class OnboardingValidator {
         return ImportValues.fold(s);
     }
 
+    /** Có chữ số 0–9 (như \d của regex) — duyệt một lượt thay cho matches(".*\\d.*") vốn phải thử lui. */
+    private static boolean hasAsciiDigit(String s) {
+        return s.chars().anyMatch(c -> c >= '0' && c <= '9');
+    }
+
     /** Chuẩn hoá tên để so: bỏ dấu, hoa thường, và i/y cuối âm tiết (kỹ/kĩ, lý/lí, Mỹ/Mĩ). */
     static String norm(String s) {
-        return fold(s).replaceAll("(?<=[BCDGHKLMNPQRSTVX])Y(?=_|$)", "I").replaceAll("^_|_$", "");
+        return fold(s).replaceAll("(?<=[BCDGHKLMNPQRSTVX])Y(?=_|$)", "I").replaceAll("(?:^_)|(?:_$)", "");
     }
 
     /** Tên là hoá chất. Bỏ dấu thì "Đầu ghi hình" thành "DAU_…" như "Dầu": chữ Đ ở đầu tên không phải dầu. */
@@ -2138,7 +2148,7 @@ public class OnboardingValidator {
             }
             // "CKC", "HS", "GV" là chữ viết tắt, không phải chất: toàn chữ hoa không số thì bỏ (trừ KI, CO…).
             boolean acronym = f.matches("[A-Z]{3,}") || f.matches("[A-Z]{2}") && !TWO_LETTER.contains(f);
-            if (real && !acronym && (symbols.size() >= 2 || f.matches(".*\\d.*") && symbols.size() >= 1 && f.length() > 2)) {
+            if (real && !acronym && (symbols.size() >= 2 || hasAsciiDigit(f) && symbols.size() >= 1 && f.length() > 2)) {
                 result.add(f.replace("·", "."));
             }
         }

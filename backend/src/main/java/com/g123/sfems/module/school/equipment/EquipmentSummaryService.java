@@ -256,6 +256,9 @@ public class EquipmentSummaryService {
                 """;
     }
 
+    // SUPPORTS như screen gọi nó: chỉ là các câu JDBC, theo giao dịch của người gọi nếu có. Để mặc định readOnly
+    // của lớp thì khai một đằng (mở giao dịch) mà gọi nội bộ từ screen lại chạy một nẻo (không qua proxy).
+    @Transactional(propagation = Propagation.SUPPORTS)
     public Map<String, Object> summarize(By by, Filters f) {
         List<Object> args = new ArrayList<>();
         StringBuilder where = commonWhere(f, args);

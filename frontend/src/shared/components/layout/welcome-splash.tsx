@@ -2,6 +2,7 @@ import { useGetIdentity } from "@refinedev/core";
 import { useIsFetching } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { withoutDemoTag } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
 const KEY = "qltb.welcomed";
@@ -31,7 +32,7 @@ export function WelcomeSplash() {
   const [ready, setReady] = useState(false);
   const fetching = useIsFetching();
   const { data: user } = useGetIdentity<{ fullName?: string; username?: string }>();
-  const name = (user?.fullName || user?.username || "").replace(/\s*\(demo\)\s*$/i, "");
+  const name = withoutDemoTag(user?.fullName || user?.username || "");
 
   useEffect(() => {
     if (phase === "gone") return;

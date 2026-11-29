@@ -268,9 +268,9 @@ export function MinimumCatalog() {
     [standards],
   );
   const refreshAll = () => {
-    invalidate({ resource: "equipment_standards", invalidates: ["list"] });
-    invalidate({ resource: NORMS, invalidates: ["list"] });
-    invalidate({ resource: "equipment_catalogs", invalidates: ["list"] });
+    void invalidate({ resource: "equipment_standards", invalidates: ["list"] });
+    void invalidate({ resource: NORMS, invalidates: ["list"] });
+    void invalidate({ resource: "equipment_catalogs", invalidates: ["list"] });
     void groupsQuery.refetch();
     if (tracksChanges) void changes.refetch();
   };
@@ -554,7 +554,7 @@ export function MinimumCatalog() {
         onCreated={(drafts) => {
           setRevising(false);
           notify?.({ type: "success", message: drafts.length > 1 ? `Đã lập ${drafts.length} bộ nháp.` : "Đã lập bộ nháp." });
-          invalidate({ resource: "equipment_standards", invalidates: ["list"] });
+          void invalidate({ resource: "equipment_standards", invalidates: ["list"] });
           const mine = drafts.find((d) => d.educationLevel?.name === levelName) ?? drafts[0];
           if (mine) { setStandardId(mine.id); setSubjectKey(null); }
         }} />

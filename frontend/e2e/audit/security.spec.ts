@@ -4,8 +4,8 @@ import { test } from "@playwright/test";
 import { API, ACCOUNTS, Recorder, apiLogin, auth, call, type Session } from "./lib";
 
 /**
- * Bảo mật ở mức API (không ghi dữ liệu nghiệp vụ, trừ một phiếu nháp thử rồi xoá). Khoá thử tài khoản
- * `thcs.canbo2` (cán bộ cơ sở phụ) 15 phút ở bước cuối — các bộ khác không dùng tài khoản đó.
+ * Bảo mật ở mức API (không ghi dữ liệu nghiệp vụ, trừ một phiếu nháp thử rồi xoá). Khoá thử tài khoản `canbo2`
+ * (E2E_USER_CANBO2, mặc định thcs.canbo2) 15 phút ở bước cuối — các bộ khác không dùng tài khoản đó.
  */
 test.describe.configure({ mode: "serial" });
 const rec = new Recorder("security");
@@ -180,7 +180,7 @@ test("S9 dữ liệu nhạy cảm trong phản hồi", async ({ request }) => {
   const me = await call(request, S.canbo, "GET", "auth/me", undefined, "");
   rec.check("S9:me", "Lộ thông tin", "/api/auth/me không trả mật khẩu băm", !/\$2[aby]\$/.test(JSON.stringify(me.body)), "critical", "không có", "đã kiểm");
   const login = await request.post(`${API}/api/auth/login`, { data: { username: "khong.ton.tai.e2e", password: "x" }, failOnStatusCode: false });
-  const wrongPw = await request.post(`${API}/api/auth/login`, { data: { username: "thpt.hieutruong", password: "sai-mat-khau" }, failOnStatusCode: false });
+  const wrongPw = await request.post(`${API}/api/auth/login`, { data: { username: ACCOUNTS.thptHieuTruong.username, password: "sai-mat-khau" }, failOnStatusCode: false });
   const a = await login.text(); const b = await wrongPw.text();
   const msg = (t: string) => { try { const j = JSON.parse(t); return j.message ?? j.detail ?? j.title ?? t; } catch { return t; } };
   rec.check("S9:enum", "Xác thực", "Thông báo lỗi như nhau giữa 'sai tên' và 'sai mật khẩu' (chống dò tài khoản)", msg(a) === msg(b) && login.status() === wrongPw.status(), "medium",
@@ -190,9 +190,9 @@ test("S9 dữ liệu nhạy cảm trong phản hồi", async ({ request }) => {
 test("S10 khoá tạm sau 5 lần sai mật khẩu (dùng thcs.canbo2)", async ({ request }) => {
   let last = 0; let lastMsg = "";
   for (let i = 0; i < 6; i++) {
-    const r = await request.post(`${API}/api/auth/login`, { data: { username: "thcs.canbo2", password: `sai-${i}` }, failOnStatusCode: false });
+    const r = await request.post(`${API}/api/auth/login`, { data: { username: ACCOUNTS.canbo2.username, password: `sai-${i}` }, failOnStatusCode: false });
     last = r.status(); lastMsg = (await r.text()).slice(0, 160);
   }
-  const right = await request.post(`${API}/api/auth/login`, { data: { username: "thcs.canbo2", password: ACCOUNTS.canbo2.password }, failOnStatusCode: false });
+  const right = await request.post(`${API}/api/auth/login`, { data: { username: ACCOUNTS.canbo2.username, password: ACCOUNTS.canbo2.password }, failOnStatusCode: false });
   rec.check("S10:lockout", "Xác thực", "Sai 5 lần liên tiếp thì khoá tạm, kể cả nhập đúng ngay sau đó", right.status() !== 200, "high", "đúng mật khẩu vẫn bị chặn 15 phút", `lần 6: ${last}; nhập đúng: ${right.status()} ${(await right.text()).slice(0, 100)}`, { evidence: lastMsg });
 });

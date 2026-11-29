@@ -226,7 +226,13 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
         try {
             return work.get();
         } finally {
-            BYPASS.set(previous);
+            // Lớp ngoài cùng thì remove() hẳn (lần get sau trả lại FALSE): luồng trong pool không giữ lại giá trị
+            // ThreadLocal. Lồng trong một asSystem khác thì trả về TRUE cho lớp ngoài.
+            if (previous) {
+                BYPASS.set(Boolean.TRUE);
+            } else {
+                BYPASS.remove();
+            }
         }
     }
 

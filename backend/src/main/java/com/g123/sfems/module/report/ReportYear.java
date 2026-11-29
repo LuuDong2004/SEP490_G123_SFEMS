@@ -94,8 +94,12 @@ class ReportYear {
         return jdbc.queryForObject("SELECT end_date FROM school_years WHERE id = ?", LocalDate.class, yearId);
     }
 
-    /** Ngày cắt, dạng hằng SQL — dựng từ ngày trong CSDL, không từ chữ người dùng gửi. */
-    private String cut(Long yearId) {
-        return "TIMESTAMPTZ '" + end(yearId).plusDays(1).atStartOfDay(VN).toOffsetDateTime() + "'";
+    /**
+     * Ngày cắt (0 giờ ngày sau ngày kết thúc năm học, giờ Việt Nam). CSDL tự đọc ngày theo id số của năm học: câu SQL
+     * chỉ ghép một số nguyên, không ghép chữ ngày đọc ra rồi dán lại vào câu.
+     */
+    private static String cut(Long yearId) {
+        return "((SELECT y.end_date + 1 FROM school_years y WHERE y.id = " + yearId.longValue()
+                + ")::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')";
     }
 }

@@ -35,7 +35,8 @@ test("A1 cán bộ thiết bị xem mức đáp ứng và lập, trình đề xu
   ctx.proposalId = await idFromUrl(page);
   const t = await toastText(page);
   const state = await voucherState(page);
-  ctx.proposalCode = ((await main(page).innerText()).match(/ĐỀ XUẤT MUA SẮM\s+(MS-\d{4}-\d+)/i) ?? [])[1];
+  // Số phiếu kèm mã trường MS-<mã trường>-<yy>-<4 số> (changelog 315), số cũ MS-<năm>-<số> vẫn nhận.
+  ctx.proposalCode = ((await main(page).innerText()).match(/ĐỀ XUẤT MUA SẮM\s+(MS-[A-Z0-9]+-\d{2}-\d+|MS-\d{4}-\d+)/i) ?? [])[1];
   rec.check("A1:submit", "Luồng mua sắm", "Lập và trình đề xuất từ định mức còn thiếu", /Chờ.*trường/i.test(state), "critical", "Chờ lãnh đạo trường duyệt", `${state} · toast: ${t}`, { role: "canbo", evidence: await shot(page, "A1-submitted") });
   const btns = await mainButtons(page);
   rec.check("A1:no-self-approve", "Phân quyền theo vai", "Người lập không thấy nút Duyệt trên phiếu của mình", !btns.some((b) => /^Duyệt$/.test(b)), "high", "không có nút Duyệt", btns.join(", "), { role: "canbo" });
@@ -80,7 +81,7 @@ test("A4 chuyên viên Sở lập kế hoạch từ đề xuất đã duyệt v�
   await page.locator('input[name="title"]').fill(`E2E-AUDIT kế hoạch ${ctx.proposalCode}`);
   await page.locator('input[name="planDate"]').fill("20/11/2026");
   await page.keyboard.press("Tab");
-  await main(page).getByRole("button", { name: /Thêm đề xuất/ }).click();
+  await main(page).getByRole("button", { name: /^Thêm đề xuất/ }).first().click();
   const dlg = page.locator('[role="dialog"]').last();
   // Hộp chọn tải danh sách sau khi mở: chờ hết dòng "Đang tải…" rồi mới đọc.
   await dlg.locator("tbody tr", { hasNotText: /Đang tải/ }).first().waitFor({ timeout: 15_000 }).catch(() => {});

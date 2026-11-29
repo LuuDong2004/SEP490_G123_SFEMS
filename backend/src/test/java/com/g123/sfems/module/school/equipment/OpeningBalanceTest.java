@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.g123.sfems.support.TestAccounts;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.g123.sfems.domain.security.user.User;
@@ -53,13 +54,16 @@ class OpeningBalanceTest {
 
     MockMvc mvc;
     Map<String, Object> sample;
+    String staff;
+    String leader;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
-        Long school = jdbc.query("SELECT us.school_id FROM user_schools us JOIN users u ON u.id = us.id"
-                + " WHERE u.username = 'thcs2.canbo'", rs -> rs.next() ? rs.getLong(1) : null);
-        Assumptions.assumeTrue(school != null, "Thiếu tài khoản demo thcs2.canbo");
+        // Cán bộ thiết bị và lãnh đạo của cùng một trường THPT thử, chọn theo vai (TestAccounts).
+        long school = TestAccounts.school(jdbc);
+        staff = TestAccounts.schoolStaff(jdbc);
+        leader = TestAccounts.schoolLeader(jdbc);
         sample = jdbc.queryForMap("SELECT catalog_id, unit_id, room_id FROM equipment WHERE school_id = ?"
                 + " AND room_id IS NOT NULL ORDER BY id LIMIT 1", school);
         jdbc.update("DELETE FROM school_opening_balances WHERE school_id = ?", school);
@@ -69,37 +73,38 @@ class OpeningBalanceTest {
 
     @Test
     void oldCodeStaysUntilStandardCodeIsAssigned() throws Exception {
-        JsonNode item = body(create("thcs2.canbo", "SOCU-TEST-01"), 201);
+        JsonNode item = body(create(staff, "SOCU-TEST-01"), 201);
         assertThat(item.path("code").asText()).isEqualTo("SOCU-TEST-01");
         assertThat(item.path("legacyCode").isNull() || item.path("legacyCode").isMissingNode()).isTrue();
 
         long id = item.path("id").asLong();
-        JsonNode coded = body(call("thcs2.canbo", post("/api/school/equipment/" + id + "/standard-code")), 200);
-        assertThat(coded.path("code").asText()).matches("^\\d{2}\\.[A-Z0-9]{2}\\.\\d{2}\\.(TB|PM|HL)\\.\\d{3}\\.\\d{2}$");
+        JsonNode coded = body(call(staff, post("/api/school/equipment/" + id + "/standard-code")), 200);
+        // TT.TR.MH.LT.ST.NC: số thứ tự bốn chữ số (mã cấp trước đó còn ba chữ số vẫn hợp lệ, Báo cáo 4).
+        assertThat(coded.path("code").asText()).matches("^\\d{2}\\.[A-Z0-9]{2}\\.\\d{2}\\.(TB|PM|HL)\\.\\d{3,4}\\.\\d{2}$");
         assertThat(coded.path("legacyCode").asText()).isEqualTo("SOCU-TEST-01");
 
-        JsonNode history = body(call("thcs2.canbo", get("/api/school/equipment/" + id + "/history")), 200);
+        JsonNode history = body(call(staff, get("/api/school/equipment/" + id + "/history")), 200);
         assertThat(history.toString()).contains("Vào sổ: số dư đầu kỳ").contains("Cấp mã chuẩn thay mã cũ SOCU-TEST-01");
     }
 
     @Test
     void mistakenRecordWithoutVoucherCanBeDeletedWhileOpeningBalanceIsOpen() throws Exception {
-        long id = body(create("thcs2.canbo", null), 201).path("id").asLong();
-        assertThat(call("thcs2.canbo", delete("/api/school/equipment/" + id)).getStatus()).isEqualTo(200);
+        long id = body(create(staff, null), 201).path("id").asLong();
+        assertThat(call(staff, delete("/api/school/equipment/" + id)).getStatus()).isEqualTo(200);
     }
 
     @Test
     void closingOpeningBalanceBlocksManualEntry() throws Exception {
-        assertThat(call("thcs2.canbo", post("/api/school/equipment/opening-balance/close")).getStatus())
+        assertThat(call(staff, post("/api/school/equipment/opening-balance/close")).getStatus())
                 .as("cán bộ thiết bị không tự chốt").isEqualTo(403);
-        JsonNode state = body(call("thcs2.hieutruong", post("/api/school/equipment/opening-balance/close")), 200);
+        JsonNode state = body(call(leader, post("/api/school/equipment/opening-balance/close")), 200);
         assertThat(state.path("closedAt").isNull()).isFalse();
         assertThat(state.path("equipmentCount").asInt()).isPositive();
 
-        MockHttpServletResponse refused = create("thcs2.canbo", null);
+        MockHttpServletResponse refused = create(staff, null);
         assertThat(refused.getStatus()).isEqualTo(422);
         assertThat(refused.getContentAsString()).contains("đã chốt số dư đầu kỳ").contains("phiếu ghi tăng");
-        assertThat(call("thcs2.hieutruong", post("/api/school/equipment/opening-balance/close")).getStatus())
+        assertThat(call(leader, post("/api/school/equipment/opening-balance/close")).getStatus())
                 .as("chốt lần hai").isEqualTo(422);
     }
 
@@ -107,10 +112,10 @@ class OpeningBalanceTest {
     void countingInventoryBlocksManualEntry() throws Exception {
         String session = json.writeValueAsString(Map.of("title", "Kiểm kê thử khoá khai tay",
                 "inventoryDate", LocalDate.now().toString(), "council", "Tổ kiểm kê thử"));
-        MockHttpServletResponse opened = call("thcs2.canbo", post("/api/school/inventory_sessions")
+        MockHttpServletResponse opened = call(staff, post("/api/school/inventory_sessions")
                 .contentType(MediaType.APPLICATION_JSON).content(session));
         assertThat(opened.getStatus()).as(opened.getContentAsString()).isEqualTo(201);
-        MockHttpServletResponse refused = create("thcs2.canbo", null);
+        MockHttpServletResponse refused = create(staff, null);
         assertThat(refused.getStatus()).isEqualTo(422);
         assertThat(refused.getContentAsString()).contains("Đang kiểm kê").contains("Thêm thiết bị vào sổ sau khi");
     }
@@ -136,7 +141,7 @@ class OpeningBalanceTest {
     private MockHttpServletResponse call(String username,
             org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request) throws Exception {
         User user = users.findByUsernameOrEmail(username).orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo " + username);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);
         MockHttpServletResponse response = mvc.perform(
                 request.header("Authorization", "Bearer " + jwt.issueAccessToken(user, Instant.now()))).andReturn().getResponse();
         response.setCharacterEncoding("UTF-8");

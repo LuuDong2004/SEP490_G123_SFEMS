@@ -32,11 +32,22 @@ export function statusOf(text: string | undefined): number | undefined {
 
 /** Bỏ đuôi "(mã 422)" trong tiêu đề — mã HTTP không giúp gì người dùng. */
 export function withoutStatus(text: string): string {
-  return text.replace(/\s*\(mã[^)]*\)/g, "").trim();
+  // Cắt theo từng chỗ "(mã …)" rồi bỏ khoảng trắng đứng ngay trước nó: cùng kết quả với `s*(mã…)` mà không quay lui
+  // theo dải khoảng trắng dài.
+  return text.split(/\(mã[^()]*\)/).map((part, i, all) => (i < all.length - 1 ? part.trimEnd() : part)).join("").trim();
+}
+
+/** Trình duyệt không gửi được yêu cầu (mất mạng, máy chủ tắt): fetch báo lỗi mà không có mã HTTP. */
+const NETWORK = /failed to fetch|networkerror|load failed|network request failed|err_internet_disconnected|err_connection/i;
+
+export function isNetworkFailure(message: string | undefined, status?: number): boolean {
+  return (status == null || status === 0) && NETWORK.test(message ?? "");
 }
 
 export function friendlyError(message: string | undefined, status?: number): string {
   const text = (message ?? "").replace(/\s+/g, " ").trim();
+  // MSG04 — mất kết nối máy chủ.
+  if (isNetworkFailure(text, status)) return BY_STATUS[0];
   const fallback = status == null ? SERVER_ERROR : (BY_STATUS[status] ?? (status >= 500 ? SERVER_ERROR : BY_STATUS[400]));
   if (!text) return fallback;
   if (status != null && status >= 500) return fallback;

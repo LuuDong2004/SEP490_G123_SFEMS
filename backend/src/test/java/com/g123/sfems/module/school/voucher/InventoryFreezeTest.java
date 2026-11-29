@@ -1,6 +1,7 @@
 package com.g123.sfems.module.school.voucher;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -59,6 +60,7 @@ class InventoryFreezeTest {
     void freeWhenNoSessionMatches() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
-        new InventoryFreeze(jdbc).requireNotFrozen("equipment_intakes", 5L);
+        assertThatCode(() -> new InventoryFreeze(jdbc).requireNotFrozen("equipment_intakes", 5L))
+                .doesNotThrowAnyException();
     }
 }

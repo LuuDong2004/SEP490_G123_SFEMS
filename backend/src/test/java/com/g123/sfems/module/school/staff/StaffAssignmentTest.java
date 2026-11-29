@@ -3,6 +3,7 @@ package com.g123.sfems.module.school.staff;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.catalog.base.dto.IdRef;
 import com.g123.sfems.module.security.user.repo.UserRepository;
@@ -45,8 +46,9 @@ class StaffAssignmentTest {
 
     @BeforeEach
     void signIn() {
-        User user = users.findByUsernameOrEmail("thcs.canbo").orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo thcs.canbo");
+        String staff = TestAccounts.schoolStaff(jdbc);
+        User user = users.findByUsernameOrEmail(staff).orElse(null);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + staff);
         String token = jwt.issueAccessToken(user, Instant.now(), null);
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(decoder.decode(token)));
     }

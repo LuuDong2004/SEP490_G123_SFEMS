@@ -313,7 +313,7 @@ function StandardCodeButton({ id }: { id: number }) {
         try {
           const res = await kyInstance.post(`equipment/${id}/standard-code`).json<{ code: string }>();
           notify?.({ type: "success", message: `Đã cấp mã chuẩn ${res.code}` });
-          invalidate({ resource: "equipment", invalidates: ["list", "detail"], id });
+          void invalidate({ resource: "equipment", invalidates: ["list", "detail"], id });
         } catch (error) {
           notify?.({ type: "error", message: await errorMessage(error) });
         } finally {

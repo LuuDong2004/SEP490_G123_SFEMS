@@ -161,7 +161,7 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
      * thiết bị thì đè.
      */
     protected VoucherCampus.Shape campusShape() {
-        return VoucherCampus.Shape.LINES;
+        return VoucherCampus.Shape.EQUIPMENT_LINES;
     }
 
     /** Khai hình dạng cơ sở của loại phiếu này cho luồng duyệt (sau khi lớp con dựng xong). */

@@ -40,7 +40,7 @@ function Row({ sessionId, state }: { sessionId: number; state: FollowUpState }) 
       const route = VOUCHER_ROUTES[result.resource];
       if (result.ids.length === 1 && route) {
         // Một phiếu: mở luôn để sửa / bớt dòng rồi trình.
-        navigate(`${route}/edit/${result.ids[0]}`);
+        void navigate(`${route}/edit/${result.ids[0]}`);
       } else {
         open?.({ type: "success", message: `Đã lập ${result.ids.length} phiếu nháp — xem ở khối Phiếu liên quan` });
       }

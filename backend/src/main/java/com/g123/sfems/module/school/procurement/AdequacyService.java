@@ -907,6 +907,27 @@ public class AdequacyService {
     record Context(School school, List<SchoolClass> classes, int[] levelGrades,
             Map<Long, Integer> subjectTeachers, int teachers, Map<Long, Integer> subjectRooms) {
 
+        // Record mặc định so mảng levelGrades theo tham chiếu: so và in theo nội dung mảng.
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Context other && teachers == other.teachers && Objects.equals(school, other.school)
+                    && Objects.equals(classes, other.classes) && Arrays.equals(levelGrades, other.levelGrades)
+                    && Objects.equals(subjectTeachers, other.subjectTeachers)
+                    && Objects.equals(subjectRooms, other.subjectRooms);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(school, classes, Arrays.hashCode(levelGrades), subjectTeachers, teachers, subjectRooms);
+        }
+
+        @Override
+        public String toString() {
+            return "Context[school=" + school + ", classes=" + classes + ", levelGrades=" + Arrays.toString(levelGrades)
+                    + ", subjectTeachers=" + subjectTeachers + ", teachers=" + teachers + ", subjectRooms=" + subjectRooms
+                    + "]";
+        }
+
         Requirement required(Map<String, Object> n) {
             BigDecimal qty = (BigDecimal) n.get("min_quantity");
             if (qty == null) {

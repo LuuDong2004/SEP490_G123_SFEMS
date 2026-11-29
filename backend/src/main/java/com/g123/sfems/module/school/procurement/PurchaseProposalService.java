@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -372,7 +373,7 @@ public class PurchaseProposalService
 
     @Override
     protected PurchaseProposal initialize(PurchaseProposal voucher) {
-        voucher.getLines().size();
+        Hibernate.initialize(voucher.getLines());
         if (voucher.getPlan() != null) {
             voucher.getPlan().getTitle();
         }
@@ -452,11 +453,11 @@ public class PurchaseProposalService
     }
 
     /** Phạm vi cơ sở: cơ sở ghi trên đề xuất (của người lập); trống = cơ sở chính. */
-    public static final VoucherCampus.Shape CAMPUS = new VoucherCampus.Shape(List.of(), List.of(), List.of(),
+    public static final VoucherCampus.Shape CAMPUS_SHAPE = new VoucherCampus.Shape(List.of(), List.of(), List.of(),
             List.of("campus"));
 
     @Override
     protected VoucherCampus.Shape campusShape() {
-        return CAMPUS;
+        return CAMPUS_SHAPE;
     }
 }

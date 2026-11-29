@@ -376,7 +376,7 @@ function ProposalFields({ control, record, setValue }: { control: Control<any>; 
     presetDone.current = true;
     // Một lần `append` cả mảng: gọi từng dòng trong vòng lặp thì chỉ dòng cuối ở lại.
     array.append(picked.map((r) => blankLine(String(r.catalogId), String(r.quantity), r.label)));
-    navigate(location.pathname + location.search, { replace: true, state: null });
+    void navigate(location.pathname + location.search, { replace: true, state: null });
   }, [record, location, navigate, array]);
 
   return (
@@ -571,7 +571,7 @@ function CreateIntakeButton({ record }: { record: PurchaseProposal }) {
     try {
       const r = await kyInstance.post(`${RESOURCE}/${record.id}/intake`).json<{ intakeId: number }>();
       notify?.({ type: "success", message: "Đã lập phiếu ghi tăng nháp. Kiểm đếm số thực nhận rồi trình." });
-      navigate(`/equipment-intakes/edit/${r.intakeId}`);
+      void navigate(`/equipment-intakes/edit/${r.intakeId}`);
     } catch (error) {
       notify?.({ type: "error", message: await errorMessage(error) });
     } finally {

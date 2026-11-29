@@ -105,9 +105,9 @@ export function IntakeOriginFields({ control, record }: { control: Control<any>;
     setRepicking(true);
     try {
       await kyInstance.delete(`equipment_intakes/${record.id}`);
-      invalidate({ resource: "equipment_intakes", invalidates: ["list"] });
-      invalidate({ resource: "purchase_proposals", invalidates: ["list", "detail"] });
-      navigate("/equipment-intakes/create?pick=MUA_SAM", { replace: true });
+      void invalidate({ resource: "equipment_intakes", invalidates: ["list"] });
+      void invalidate({ resource: "purchase_proposals", invalidates: ["list", "detail"] });
+      void navigate("/equipment-intakes/create?pick=MUA_SAM", { replace: true });
     } catch (error) {
       notify?.({ type: "error", message: await errorMessage(error) });
       setRepicking(false);

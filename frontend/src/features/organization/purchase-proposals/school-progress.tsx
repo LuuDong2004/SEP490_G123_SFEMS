@@ -85,7 +85,9 @@ export function SchoolProgress({ schools, loading, year, empty }: {
                       return (
                         <Tooltip key={st.key}>
                           <TooltipTrigger asChild>
-                            <span className="h-full min-w-1 rounded-full" tabIndex={0}
+                            {/* Nút thật để bàn phím Tab tới từng đoạn và đọc được số đề xuất của chặng. */}
+                            <button type="button" className="h-full min-w-1 rounded-full"
+                              aria-label={`${s.schoolName} — ${st.label}: ${count.format(n)} đề xuất`}
                               style={{ flexGrow: n, flexBasis: 0, background: seriesGradient(seriesColor(i), 90) }} />
                           </TooltipTrigger>
                           <TooltipContent>

@@ -91,8 +91,8 @@ export function QuickAssignTeachers({ schoolId, missing }: { schoolId: number; m
       }
       notify?.({ type: "success", message: `Đã khai giáo viên cho ${assigned} môn` });
       // Số liệu chuẩn tính lại — bảng cán bộ và danh sách môn của người đó cũng đổi.
-      invalidate({ resource: "purchase_proposals", invalidates: ["list", "detail"] });
-      invalidate({ resource: "staff", invalidates: ["list"] });
+      void invalidate({ resource: "purchase_proposals", invalidates: ["list", "detail"] });
+      void invalidate({ resource: "staff", invalidates: ["list"] });
       setOpen(false);
       setPicks({});
     } catch (e) {
@@ -205,8 +205,8 @@ export function QuickAssignRooms({ schoolId, missing }: { schoolId: number; miss
         assigned++;
       }
       notify?.({ type: "success", message: `Đã gắn phòng cho ${assigned} môn` });
-      invalidate({ resource: "purchase_proposals", invalidates: ["list", "detail"] });
-      invalidate({ resource: "rooms", invalidates: ["list"] });
+      void invalidate({ resource: "purchase_proposals", invalidates: ["list", "detail"] });
+      void invalidate({ resource: "rooms", invalidates: ["list"] });
       setOpen(false);
       setPicks({});
     } catch (e) {

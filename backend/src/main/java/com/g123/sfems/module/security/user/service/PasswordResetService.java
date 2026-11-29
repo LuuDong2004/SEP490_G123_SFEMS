@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,7 +59,8 @@ public class PasswordResetService {
         this.guard = guard;
         this.mail = mail;
         this.jdbc = jdbc;
-        this.frontendUrl = frontendUrl.replaceAll("/+$", "");
+        // Bỏ dấu "/" cuối bằng StringUtils thay cho regex "/+$" (replaceAll thử lui bậc hai trên dãy "/" dài).
+        this.frontendUrl = StringUtils.trimTrailingCharacter(frontendUrl, '/');
     }
 
     /**

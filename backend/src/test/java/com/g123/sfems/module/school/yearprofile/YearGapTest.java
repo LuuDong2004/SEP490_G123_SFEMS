@@ -2,6 +2,7 @@ package com.g123.sfems.module.school.yearprofile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.school.procurement.PurchaseProposalService;
 import com.g123.sfems.module.school.procurement.YearAdequacyService;
@@ -59,9 +60,9 @@ class YearGapTest {
 
     @Test
     void proposalTakesTheShortageAndFlagsTheOpenYear() {
-        signIn("thcs.canbo");
-        Long school = jdbc.queryForObject("SELECT us.school_id FROM user_schools us JOIN users u ON u.id = us.id"
-                + " WHERE u.username = 'thcs.canbo'", Long.class);
+        // Trường thử và cán bộ thiết bị chọn theo vai (TestAccounts).
+        Long school = TestAccounts.school(jdbc);
+        signIn(TestAccounts.schoolStaff(jdbc));
         Long year = jdbc.queryForObject("SELECT id FROM school_years WHERE is_current", Long.class);
         jdbc.update("DELETE FROM school_year_profiles WHERE school_id = ? AND school_year_id = ?", school, year);
         Row shortRow = adequacy.compute(Set.of(school), adequacy.year(year)).get(school).campusRows().stream()
@@ -86,7 +87,7 @@ class YearGapTest {
 
     private void signIn(String username) {
         User user = users.findByUsernameOrEmail(username).orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo " + username);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);
         String token = jwt.issueAccessToken(user, Instant.now(), null);
         List<SimpleGrantedAuthority> granted = jdbc.queryForList("SELECT DISTINCT p.code FROM user_roles ur"
                 + " JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id"

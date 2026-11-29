@@ -163,8 +163,8 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
     } as any);
     const id = res?.data?.id ?? plan?.id;
     form.reset(values);
-    invalidate({ resource: RESOURCE, invalidates: ["list", "detail"], id });
-    invalidate({ resource: "purchase_proposals", invalidates: ["list"] });
+    void invalidate({ resource: RESOURCE, invalidates: ["list", "detail"], id });
+    void invalidate({ resource: "purchase_proposals", invalidates: ["list"] });
     return id;
   }
 
@@ -190,7 +190,7 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
       await kyInstance.post(`${RESOURCE}/${id}/submit`);
       notify?.({ type: "success", message: "Đã trình kế hoạch" });
       setConfirmSubmit(false);
-      invalidate({ resource: RESOURCE, invalidates: ["list", "detail"], id });
+      void invalidate({ resource: RESOURCE, invalidates: ["list", "detail"], id });
       if (creating) show(RESOURCE, id, "replace");
       else onChanged?.();
     } catch (error) {

@@ -47,7 +47,7 @@ public record EquipmentNormRequest(
         @Text(value = FieldRule.SHORT_TEXT, label = "Đơn vị (nguyên văn)", max = 50)
         String unitText,
         @Text(value = FieldRule.SHORT_TEXT, label = "Lớp áp dụng", max = 40)
-        @Pattern(regexp = "^$|^[0-9]{1,2}(,[0-9]{1,2})*$", message = "Lớp áp dụng dạng 6,7,8")
+        @Pattern(regexp = "^$|^[0-9]{1,2}(,[0-9]{1,2})*+$", message = "Lớp áp dụng dạng 6,7,8")
         String gradeLevels,
         @Text(value = FieldRule.SHORT_TEXT, label = "Số thứ tự", max = 20)
         String itemNo,

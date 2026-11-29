@@ -46,9 +46,12 @@ public final class NormAdjustments {
             NormBasis.PER_ROOM, "phòng bộ môn",
             NormBasis.PER_SCHOOL, "trường");
 
-    /** "01 bộ/02HS", "1 bộ/2 HS", "01/2HS", "01 bộ/ lớp", "01 cái/5 lớp". */
+    /**
+     * "01 bộ/02HS", "1 bộ/2 HS", "01/2HS", "01 bộ/ lớp", "01 cái/5 lớp". So bằng lookingAt ở đầu từng dãy số
+     * ({@link #findRatio}), lượng từ chiếm hữu: các đoạn không nhả ký tự cho nhau, không thử lui bậc hai.
+     */
     private static final Pattern RATIO = Pattern.compile(
-            "(\\d+)\\s*(?:[\\p{L}]+\\s*)?/\\s*(\\d+)?\\s*(HS|học sinh|lớp|GV|giáo viên|phòng|trường)",
+            "(\\d++)\\s*+(?:\\p{L}++\\s*+)?/\\s*+(\\d++)?\\s*+(HS|học sinh|lớp|GV|giáo viên|phòng|trường)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private static final Pattern NOT_READY = Pattern.compile("chưa có điều kiện",
@@ -63,10 +66,42 @@ public final class NormAdjustments {
     private static final Pattern SHARED = Pattern.compile("(?:dùng|sử dụng) chung",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
-    private static final Pattern CHOOSE = Pattern.compile("(?:lựa )?chọn\\s+0*(\\d+)\\s+trong\\s+0*(\\d+)\\s*([^.;,()\\n]*)",
+    // Số 0 đứng đầu nằm luôn trong nhóm số (Integer.parseInt tự bỏ). Chiếm hữu để không thử lui giữa các đoạn.
+    private static final Pattern CHOOSE = Pattern.compile("(?:lựa )?chọn\\s++(\\d++)\\s++trong\\s++(\\d++)\\s*+([^.;,()\\n]*+)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private NormAdjustments() {
+    }
+
+    /**
+     * Như {@code RATIO.matcher(text).find(from)} nhưng chỉ thử ở {@code from} và ở đầu mỗi dãy chữ số sau đó. Thử từ
+     * giữa một dãy số không bao giờ khớp khi đầu dãy đã hỏng (phần sau dãy vẫn y nguyên), nên kết quả như find();
+     * find() thử lại ở mọi vị trí thì mất thời gian bậc hai trên dãy số dài.
+     */
+    private static Matcher findRatio(String text, int from) {
+        Matcher m = RATIO.matcher(text);
+        for (int i = from; i < text.length(); i++) {
+            if (asciiDigit(text.charAt(i)) && (i == from || !asciiDigit(text.charAt(i - 1)))) {
+                m.region(i, text.length());
+                if (m.lookingAt()) {
+                    return m;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean asciiDigit(char c) {
+        return c >= '0' && c <= '9';
+    }
+
+    /** Bỏ các ký tự trong {@code chars} ở cuối chuỗi — thay regex "[,:)]+$" vốn thử lui bậc hai khi gọi replaceAll. */
+    private static String stripTrailing(String s, String chars) {
+        int end = s.length();
+        while (end > 0 && chars.indexOf(s.charAt(end - 1)) >= 0) {
+            end--;
+        }
+        return s.substring(0, end);
     }
 
     /**
@@ -115,8 +150,8 @@ public final class NormAdjustments {
         String text = note.replaceAll("\\s+", " ").trim();
         Matcher notReady = NOT_READY.matcher(text);
         if (notReady.find()) {
-            Matcher ratio = RATIO.matcher(text);
-            if (ratio.find(notReady.end())) {
+            Matcher ratio = findRatio(text, notReady.end());
+            if (ratio != null) {
                 return new Suggestion(AdjustKind.REDUCE, new BigDecimal(ratio.group(1)).stripTrailingZeros(),
                         basisOf(ratio.group(3)), ratio.group(2) == null ? 1 : Integer.valueOf(ratio.group(2)),
                         conditionOf(text, notReady), null, null, null, null, text);
@@ -135,7 +170,7 @@ public final class NormAdjustments {
         }
         Matcher replace = REPLACE.matcher(text);
         if (replace.find()) {
-            String by = replace.group(1).trim().replaceAll("[,:)]+$", "").trim();
+            String by = stripTrailing(replace.group(1).trim(), ",:)").trim();
             return new Suggestion(AdjustKind.SUBSTITUTE, null, null, null, null, capitalize(by), true, null, null, text);
         }
         if (SHARED.matcher(text).find()) {

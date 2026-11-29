@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { isRecordMissing, RecordNotFound } from "@/shared/components/views/record-not-found";
 import { useEffect } from "react";
 import { useForm } from "@refinedev/react-hook-form";
@@ -107,7 +108,7 @@ export const UserEdit = () => {
       ...rest,
       roles,
       profile: profileKind ? profilePayload(profileKind, values.profile as Partial<UserProfile> | null) : undefined,
-    });
+    }).catch(swallow);
   }
 
   if (isRecordMissing(query)) {

@@ -3,6 +3,7 @@ package com.g123.sfems.module.security.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.security.auth.service.AuthorityCache;
 import com.g123.sfems.module.security.user.repo.UserRepository;
@@ -37,11 +38,15 @@ class AuthorityCacheRlsTest {
     @Autowired
     JwtDecoder decoder;
 
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     @Test
     void reloadingOwnAuthoritiesWhileSignedInDoesNotDeadlock() {
-        for (String username : new String[] {"thcs.canbo", "ubnd.chuyenvien", "so.chuyenvien"}) {
+        // Một tài khoản trường, một tài khoản Sở (UBND đã bỏ ở changelog 252), chọn theo vai.
+        for (String username : new String[] {TestAccounts.schoolStaff(jdbc), TestAccounts.soSpecialist(jdbc)}) {
             User user = users.findByUsernameOrEmail(username).orElse(null);
-            Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo " + username);
+            Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);
             String token = jwt.issueAccessToken(user, Instant.now(), "test-session");
             assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
                 SecurityContextHolder.getContext()

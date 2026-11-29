@@ -1,5 +1,7 @@
 package com.g123.sfems.shared.validation;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.g123.sfems.shared.office.XlsxWriter;
 import com.g123.sfems.shared.security.PasswordPolicy;
 import jakarta.validation.constraints.DecimalMax;
@@ -75,8 +77,11 @@ class DataDictionaryGenerator {
     void generate() throws Exception {
         Assumptions.assumeTrue(System.getenv("GENERATE_DICTIONARY") != null, "đặt GENERATE_DICTIONARY=1 để sinh");
         Map<String, List<Col>> tables = readSchema();
+        assertThat(tables).as("CSDL chưa migrate: không đọc được bảng nào").isNotEmpty();
         Map<String, Map<String, Rule>> rules = readRules(tables);
         write(tables, rules);
+        assertThat(OUT.resolve("tu-dien-du-lieu.xlsx")).isNotEmptyFile();
+        assertThat(OUT.resolve("tu-dien-du-lieu.json")).isNotEmptyFile();
     }
 
     // ------------------------------------------------------------------ CSDL

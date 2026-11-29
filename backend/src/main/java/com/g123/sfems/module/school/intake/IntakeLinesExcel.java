@@ -152,7 +152,7 @@ public final class IntakeLinesExcel {
     static BigDecimal number(String raw, boolean money) {
         String s = raw.replace(' ', ' ').replace(" ", "").trim();
         if (money) {
-            s = s.replaceAll("(?i)(vnđ|vnd|đồng|đ)$", "");
+            s = s.replaceAll("(?iu)(vnđ|vnd|đồng|đ)$", "");
         }
         boolean negative = false;
         if (s.startsWith("-")) {

@@ -290,7 +290,7 @@ class OnboardingTemplate {
             r.put("floors", rs.getObject("floor_count"));
             r.put("year", rs.getObject("built_year"));
             r.put("area", rs.getObject("floor_area"));
-            r.put("condition", label(FACILITY, rs.getString("condition")));
+            r.put("condition", label(FACILITY_CONDITIONS, rs.getString("condition")));
             r.put("manager", rs.getString("manager"));
             rows.get(OnboardingSheet.BUILDING).add(r);
         }, schoolId);
@@ -310,7 +310,7 @@ class OnboardingTemplate {
             r.put("subject", rs.getString("subject"));
             r.put("area", rs.getObject("area"));
             r.put("capacity", rs.getObject("capacity"));
-            r.put("condition", label(FACILITY, rs.getString("condition")));
+            r.put("condition", label(FACILITY_CONDITIONS, rs.getString("condition")));
             r.put("usage", label(USAGE, rs.getString("usage_status")));
             r.put("manager", rs.getString("manager"));
             r.put("unit", rs.getString("managing_unit"));
@@ -335,7 +335,8 @@ class OnboardingTemplate {
         }, schoolId);
     }
 
-    private static final List<String> FACILITY = List.of("Tốt", "Bình thường", "Cần sửa chữa", "Xuống cấp", "Hư hỏng nặng");
+    private static final List<String> FACILITY_CONDITIONS =
+            List.of("Tốt", "Bình thường", "Cần sửa chữa", "Xuống cấp", "Hư hỏng nặng");
     private static final List<String> STRUCTURE = List.of("Kiên cố", "Bán kiên cố", "Tạm", "Nhờ, mượn, thuê");
     private static final List<String> USAGE = List.of("Đang sử dụng", "Bỏ trống", "Đang sửa chữa", "Ngừng sử dụng");
 
@@ -344,7 +345,7 @@ class OnboardingTemplate {
         if (code == null) {
             return null;
         }
-        return labels.stream().filter(l -> OnboardingValidator.fold(l).replaceAll("^_|_$", "").equals(code))
+        return labels.stream().filter(l -> OnboardingValidator.fold(l).replaceAll("(?:^_)|(?:_$)", "").equals(code))
                 .findFirst().orElse(null);
     }
 
@@ -387,13 +388,13 @@ class OnboardingTemplate {
                 "position", lists.strict("Chức vụ", Arrays.stream(StaffPosition.values()).map(StaffPosition::label).toList()),
                 "mainSubject", lists.strict("Môn", subjects)));
         out.put(OnboardingSheet.BUILDING, map(
-                "condition", lists.strict("Hiện trạng", FACILITY),
+                "condition", lists.strict("Hiện trạng", FACILITY_CONDITIONS),
                 "manager", lists.loose("Mã cán bộ", staff)));
         out.put(OnboardingSheet.ROOM, map(
                 "roomType", lists.strict("Loại CSVC", roomTypes),
                 "structure", lists.strict("Kết cấu", STRUCTURE),
                 "subject", lists.strict("Môn", subjects),
-                "condition", lists.strict("Hiện trạng", FACILITY),
+                "condition", lists.strict("Hiện trạng", FACILITY_CONDITIONS),
                 "usage", lists.strict("Tình trạng sử dụng", USAGE),
                 "manager", lists.loose("Mã cán bộ", staff)));
         out.put(OnboardingSheet.CLASS, map(

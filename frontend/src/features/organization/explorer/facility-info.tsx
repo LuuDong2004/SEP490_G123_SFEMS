@@ -119,7 +119,7 @@ function FacilityDetailDialog({ schoolId, kind, onClose }: { schoolId: number; k
       { key: "room", label: "Phòng học" },
     ];
   const seatsOf = (r: any) => {
-    const beds = kind.kind === "rooms" && kind.beds ? Number(r.params?.beds) : NaN;
+    const beds = kind.kind === "rooms" && kind.beds ? Number(r.params?.beds) : Number.NaN;
     return Number.isFinite(beds) ? beds : r.capacity;
   };
   const text = (row: any, c: DetailColumn): string => {

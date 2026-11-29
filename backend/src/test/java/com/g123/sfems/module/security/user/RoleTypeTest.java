@@ -3,6 +3,7 @@ package com.g123.sfems.module.security.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.permission.Permission;
 import com.g123.sfems.domain.security.permission.PermissionScope;
 import com.g123.sfems.domain.security.user.User;
@@ -158,8 +159,9 @@ class RoleTypeTest {
 
     @Test
     void accountRefusesRoleOfAnotherType() {
-        User member = userRepository.findByUsernameOrEmail("thcs.canbo").orElse(null);
-        Assumptions.assumeTrue(member != null, "Thiếu tài khoản demo thcs.canbo");
+        String staff = TestAccounts.schoolStaff(jdbc);
+        User member = userRepository.findByUsernameOrEmail(staff).orElse(null);
+        Assumptions.assumeTrue(member != null, "Thiếu tài khoản " + staff);
         Long soLeader = jdbc.queryForObject("SELECT id FROM roles WHERE code = 'SO_LEADER'", Long.class);
         assertThatThrownBy(() -> users.update(member.getId(), new UserPatchRequest(null, null, null, null, null, null,
                 List.of(new RoleRef(soLeader)), null)))

@@ -71,7 +71,7 @@ function allowedIpsError(value: unknown): true | string {
     const v6 = ip.includes(":");
     if (extra !== undefined || !(v6 ? IPV6.test(ip) : IPV4.test(ip))) return `IP không hợp lệ: ${item}`;
     if (prefix === undefined) continue;
-    const bits = /^\d{1,3}$/.test(prefix) ? Number(prefix) : NaN;
+    const bits = /^\d{1,3}$/.test(prefix) ? Number(prefix) : Number.NaN;
     if (Number.isNaN(bits) || bits > (v6 ? 128 : 32)) return `IP không hợp lệ: ${item}`;
     if (bits < (v6 ? 16 : 8)) return `Dải IP quá rộng: ${item} (tối thiểu /${v6 ? 16 : 8})`;
   }

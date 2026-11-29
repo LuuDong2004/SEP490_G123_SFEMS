@@ -308,7 +308,7 @@ final class AppendixParser {
                 topic = "";
             }
             String partLabel = part == null ? null
-                    : part.replaceAll("^(A|B|I|II|III)\\.\\s*", "").replaceAll("(?i)^PHẦN (I|II):\\s*", "");
+                    : part.replaceAll("^(A|B|I|II|III)\\.\\s*", "").replaceAll("(?iu)^PHẦN (I|II):\\s*", "");
             String sectionName = java.util.stream.Stream.of(partLabel, r.group, r.sectionHead)
                     .filter(x -> x != null && !x.isBlank()).map(AppendixParser::label)
                     .collect(Collectors.joining(" › "));
@@ -358,7 +358,7 @@ final class AppendixParser {
         if (lop.matches()) {
             return new Quantity(qty, NormBasis.PER_CLASS, lop.group(1) == null ? null : sizeOrNull(Integer.parseInt(lop.group(1))));
         }
-        if (rest.contains("hs") && rest.matches("[0-9a-z/-]*") && rest.matches("(\\d|den|-|hs|/|phbm)*")) {
+        if (rest.contains("hs") && rest.matches("[0-9a-z/-]*") && rest.matches("(?:\\d|den|-|hs|/|phbm)*+")) {
             // 01/HS · 01/6HS · 01/4 đến 6HS · 01/4HS- 6HS: một bộ cho nhóm đông nhất được phép.
             int size = 0;
             Matcher d = Pattern.compile("\\d+").matcher(rest);
@@ -436,9 +436,15 @@ final class AppendixParser {
         return null;
     }
 
+    private static final Pattern ATTACHED = Pattern.compile("\\(Kèm theo.*$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     /** "THIẾT BỊ DẠY HỌC TỐI THIỂU CẤP THPT - MÔN HÓA HỌC(Kèm theo …)" → "MÔN HÓA HỌC". */
     static String subjectTitle(String heading) {
-        String h = heading.replaceAll("(?i)\\s*\\(Kèm theo.*$", "").trim();
+        // Cắt từ "(Kèm theo" tới cuối rồi trim, thay cho replaceAll("\\s*\\(Kèm theo.*$"): \s* đầu mẫu khiến
+        // replaceAll thử lại ở mọi vị trí trong dãy khoảng trắng. UNICODE_CASE để "KÈM THEO" viết hoa cũng khớp.
+        Matcher attached = ATTACHED.matcher(heading);
+        String h = (attached.find() ? heading.substring(0, attached.start()) : heading).trim();
         Matcher m = Pattern.compile("\\s[-–]\\s").matcher(h);
         return m.find() ? h.substring(m.end()).trim() : h;
     }

@@ -2,6 +2,7 @@ package com.g123.sfems.module.school.yearprofile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.module.catalog.base.dto.IdRef;
 import com.g123.sfems.module.catalog.norm.EquipmentNormPatchRequest;
 import com.g123.sfems.module.catalog.norm.EquipmentNormService;
@@ -37,13 +38,14 @@ class NormChangeTest {
     void editingANormExpiresSchoolAdjustmentsAndNotifies() {
         List<Long> found = jdbc.queryForList("""
                 SELECT n.id FROM equipment_norms n JOIN equipment_standards sd ON sd.id = n.standard_id AND sd.active
-                JOIN education_levels lv ON lv.id = sd.education_level_id AND lv.code = 'THCS'
+                JOIN education_levels lv ON lv.id = sd.education_level_id AND lv.code = 'THPT'
                 WHERE n.active AND n.catalog_id IS NOT NULL AND n.min_quantity IS NOT NULL ORDER BY n.id LIMIT 1""",
                 Long.class);
-        Assumptions.assumeTrue(!found.isEmpty(), "Thiếu danh mục THCS");
+        Assumptions.assumeTrue(!found.isEmpty(), "Thiếu danh mục THPT");
         Long norm = found.get(0);
-        Long school = jdbc.queryForObject("SELECT us.school_id FROM user_schools us JOIN users u ON u.id = us.id"
-                + " WHERE u.username = 'thcs.canbo'", Long.class);
+        // Trường thử và cán bộ thiết bị của trường chọn theo vai (TestAccounts). Hệ thống chỉ còn cấp THPT.
+        String staff = TestAccounts.schoolStaff(jdbc);
+        Long school = TestAccounts.school(jdbc);
         Long year = jdbc.queryForObject("SELECT id FROM school_years WHERE is_current", Long.class);
         jdbc.update("DELETE FROM school_year_profiles WHERE school_id = ? AND school_year_id = ?", school, year);
         jdbc.update("DELETE FROM school_norm_adjustments WHERE norm_id = ?", norm);
@@ -64,7 +66,7 @@ class NormChangeTest {
                 adjustment)).isEqualTo("EXPIRED");
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM notifications nt JOIN users u ON u.id = nt.recipient_id
-                WHERE u.username = 'thcs.canbo' AND nt.title LIKE 'Điều chỉnh chuẩn hết hiệu lực%'""", Long.class))
+                WHERE u.username = ? AND nt.title LIKE 'Điều chỉnh chuẩn hết hiệu lực%'""", Long.class, staff))
                 .isPositive();
     }
 }

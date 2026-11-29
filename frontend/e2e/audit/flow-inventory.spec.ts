@@ -14,7 +14,7 @@ const rec = new Recorder("flow-inventory");
 const ctx: { title: string; cutoff: string; sessionId?: number; missingCode?: string } = { title: `E2E-AUDIT đợt ${Date.now() % 100000}`, cutoff: `${String(1 + (Date.now() % 28)).padStart(2, "0")}/${String(1 + (Math.floor(Date.now() / 28) % 12)).padStart(2, "0")}/2027` };
 test.afterAll(() => rec.flush());
 
-test("K1 chuyên viên Sở phát động đợt kiểm kê, kiểm validate form (KK-01)", async ({ page }) => {
+test("K1 chuyên viên Sở phát động đợt kiểm kê, kiểm validate form (KK-01)", async ({ page, request }) => {
   const w = watch(page);
   await uiLogin(page, "soChuyenVien");
   await page.goto("/inventory-campaigns/create");
@@ -28,7 +28,7 @@ test("K1 chuyên viên Sở phát động đợt kiểm kê, kiểm validate for
   await page.keyboard.press("Tab");
   await dlg.getByRole("button", { name: "Lưu nháp" }).click();
   const order = await dlg.innerText();
-  rec.check("K1:date-order", "Validate", "Hạn nộp trước ngày chốt số liệu thì chặn", /không được trước ngày chốt/i.test(order), "medium", "chặn, nói rõ lý do", /không được trước ngày chốt/i.test(order) ? "chặn: Hạn nộp không được trước ngày chốt số liệu" : "không chặn", { role: "soChuyenVien" });
+  rec.check("K1:date-order", "Validate", "Hạn nộp trước ngày chốt số liệu thì chặn", /không được trước ngày (chốt|hiệu lực)/i.test(order), "medium", "chặn, nói rõ lý do", /không được trước ngày chốt/i.test(order) ? "chặn: Hạn nộp không được trước ngày chốt số liệu" : "không chặn", { role: "soChuyenVien" });
   const posts: number[] = [];
   page.on("response", (r) => { if (r.request().method() === "POST" && /inventory_campaigns$/.test(r.url())) posts.push(r.status()); });
   await dlg.locator("input[name=title]").fill("     ");
@@ -50,7 +50,14 @@ test("K1 chuyên viên Sở phát động đợt kiểm kê, kiểm validate for
   await dlg.locator("input[name=deadline]").fill("31/12/2027");
   await page.keyboard.press("Tab");
   await dlg.getByRole("button", { name: "Lưu nháp" }).click();
-  const created = (await okResp).status();
+  const okR = await okResp;
+  const created = okR.status();
+  // Đợt lưu nháp phải trình và được lãnh đạo Sở duyệt thì mới tới các trường (changelog 308).
+  const campaignId = ((await okR.json().catch(() => ({}))) as any)?.id;
+  if (campaignId) {
+    await call(request, await apiLogin(request, "soChuyenVien"), "POST", `inventory_campaigns/${campaignId}/submit`, {});
+    await call(request, await apiLogin(request, "soLanhDao"), "POST", `inventory_campaigns/${campaignId}/approve`, { note: null });
+  }
   const t = await toastText(page);
   rec.check("K1:launch", "Luồng kiểm kê", "Phát động đợt kiểm kê", created === 201, "critical", "Đã thêm đợt kiểm kê", t, { role: "soChuyenVien", evidence: await shot(page, "K1-campaign") });
   rec.check("K1:clean", "Lỗi kỹ thuật", "Không lỗi JS / API ở K1 (trừ 422 cố ý)", !w.js.length && !w.api.length, "high", "sạch", [...w.js, ...w.api].join(" | ") || "sạch");

@@ -336,7 +336,7 @@ export function SchoolInfoSections({
           {action ? <div className="shrink-0">{action}</div> : null}
         </div>
 
-        <div ref={bodyRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4 pb-1"
+        <div ref={bodyRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4 pb-1" role="presentation"
           onFocusCapture={(e) => {
             const key = (e.target as HTMLElement).closest?.("[data-profile-section]")?.getAttribute("data-profile-section");
             if (key && key !== active) setActive(key);

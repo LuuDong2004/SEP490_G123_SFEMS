@@ -18,7 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 final class SupplyReports {
 
-    static final Definition EXPIRY = new Definition("supply-expiry", "Hoá chất, vật tư hết hạn",
+    static final Definition EXPIRY_REPORT = new Definition("supply-expiry", "Hoá chất, vật tư hết hạn",
             "Vật tư, hoá chất còn trong hệ thống đã quá hạn sử dụng hoặc hết hạn trong "
                     + EquipmentSummaryService.EXPIRY_WARNING_DAYS + " ngày tới: còn bao nhiêu, ở đâu, hạn ngày nào.",
             false, false, List.of(), List.of(new Group("all", "Đã hết hạn và sắp hết hạn"),

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class DeployStack {
 
-    public static final String PRODUCTION = "qltb_main";
+    public static final String PRODUCTION_STACK = "qltb_main";
 
     private final String stack;
 
@@ -30,7 +30,7 @@ public class DeployStack {
 
     /** Bản chính thức — người ngoài với tới được. */
     public boolean production() {
-        return PRODUCTION.equals(stack);
+        return PRODUCTION_STACK.equals(stack);
     }
 
     public String name() {

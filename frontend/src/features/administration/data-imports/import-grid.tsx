@@ -684,7 +684,7 @@ function useGridTheme() {
 
 /** Pha màu `a` lên nền `b` với tỉ lệ `t` (0–1) — nền nhạt cho ô từ màu chủ đạo, vẽ được trên canvas. */
 function mixHex(a: string, b: string, t: number) {
-  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const p = (h: string) => [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
   const [x, y] = [p(a), p(b)];
   return "#" + x.map((v, i) => Math.round(v * t + y[i] * (1 - t)).toString(16).padStart(2, "0")).join("");
 }

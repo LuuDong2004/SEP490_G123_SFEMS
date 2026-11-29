@@ -74,7 +74,7 @@ export function SaveSnapshotDialog({ name, params, open, onOpenChange: setOpen }
       await queryClient.invalidateQueries({ queryKey: ["report_snapshots"] });
       setOpen(false);
       notify?.({ type: "success", message: `Đã lưu bản báo cáo (${number.format(r.rowCount)} dòng)` });
-      navigate(`/report-snapshots/show/${r.id}`);
+      void navigate(`/report-snapshots/show/${r.id}`);
     } catch (error) {
       notify?.({ type: "error", message: await errorMessage(error) });
     } finally {
@@ -193,7 +193,7 @@ export const ReportSnapshotShow = () => {
       await kyInstance.delete(`report_snapshots/${id}`).json();
       await queryClient.invalidateQueries({ queryKey: ["report_snapshots"] });
       notify?.({ type: "success", message: "Đã xoá bản lưu" });
-      navigate("/report-snapshots");
+      void navigate("/report-snapshots");
     } catch (error) {
       notify?.({ type: "error", message: await errorMessage(error) });
     }

@@ -52,6 +52,7 @@ import com.g123.sfems.module.school.voucher.VoucherForms;
 import java.math.BigDecimal;
 import com.g123.sfems.domain.catalog.enums.FundingSource;
 import java.time.LocalDate;
+import org.hibernate.Hibernate;
 import com.g123.sfems.domain.school.equipment.EquipmentEnums;
 import com.g123.sfems.module.school.voucher.InventoryFindings;
 import java.util.HashMap;
@@ -87,7 +88,7 @@ public class EquipmentIntakeService implements RecordAccess {
     /** Ngày theo giờ Việt Nam: ngày ghi tăng, ngày chứng từ "không sau hôm nay". */
     private static final java.time.ZoneId VIETNAM = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
 
-    public static final String RESOURCE = "equipment_intakes";
+    public static final String RESOURCE_NAME = "equipment_intakes";
 
 
     private static final Set<String> SORTABLE =
@@ -113,7 +114,7 @@ public class EquipmentIntakeService implements RecordAccess {
     private final VoucherCampus campus;
 
     /** Phạm vi cơ sở: theo phòng nhận của các dòng; không dòng nào có phòng → cơ sở chính. */
-    public static final VoucherCampus.Shape CAMPUS = VoucherCampus.Shape.of(List.of(), List.of(),
+    public static final VoucherCampus.Shape CAMPUS_SHAPE = VoucherCampus.Shape.of(List.of(), List.of(),
             new VoucherCampus.Line("lines", List.of("room"), List.of()));
 
     public EquipmentIntakeService(
@@ -145,16 +146,16 @@ public class EquipmentIntakeService implements RecordAccess {
         this.forms = forms;
         this.schoolYears = schoolYears;
         this.campus = campus;
-        campus.register(EquipmentIntake.class, CAMPUS);
+        campus.register(EquipmentIntake.class, CAMPUS_SHAPE);
     }
 
     public Page<EquipmentIntake> list(ListParams params) {
         Specification<EquipmentIntake> awaiting = VoucherSpecs.awaitingMe(params)
-                ? workflow.<EquipmentIntake>awaitingMe().and(campus.solelyPinned(CAMPUS)) : Specification.unrestricted();
+                ? workflow.<EquipmentIntake>awaitingMe().and(campus.solelyPinned(CAMPUS_SHAPE)) : Specification.unrestricted();
         Page<EquipmentIntake> page = repository.findAll(
                 rowLevel.<EquipmentIntake>scope(EquipmentIntake.class, Action.READ)
-                        .and(campus.pinned(CAMPUS))
-                        .and(campus.filter(CAMPUS, params))
+                        .and(campus.pinned(CAMPUS_SHAPE))
+                        .and(campus.filter(CAMPUS_SHAPE, params))
                         .and(awaiting)
                         .and(EquipmentIntakeSpecifications.from(params))
                         .and(CatalogSpecifications.referenceFilter(params, "school"))
@@ -167,13 +168,13 @@ public class EquipmentIntakeService implements RecordAccess {
 
     public EquipmentIntake get(Long id) {
         return withLines(repository.findOne(rowLevel.byId(EquipmentIntake.class, Action.READ, id)
-                        .and(campus.pinned(CAMPUS)))
+                        .and(campus.pinned(CAMPUS_SHAPE)))
                 .orElseThrow(() -> new ResourceNotFoundException("EquipmentIntake", id)));
     }
 
     public List<EquipmentIntake> getMany(List<Long> ids) {
         List<EquipmentIntake> rows = repository.findAll(rowLevel.byIds(EquipmentIntake.class, Action.READ, ids)
-                .and(campus.pinned(CAMPUS)));
+                .and(campus.pinned(CAMPUS_SHAPE)));
         rows.forEach(EquipmentIntakeService::withLines);
         return rows;
     }
@@ -189,7 +190,7 @@ public class EquipmentIntakeService implements RecordAccess {
      */
     /** Nhãn Cơ sở của các phiếu trên một trang danh sách ({@link VoucherCampus#labels}). */
     public Map<Long, List<CampusLabel>> campusLabels(List<Long> ids) {
-        return campus.<EquipmentIntake>labels(CAMPUS, ids, spec -> repository.findAll(spec));
+        return campus.<EquipmentIntake>labels(CAMPUS_SHAPE, ids, spec -> repository.findAll(spec));
     }
 
     /**
@@ -214,8 +215,8 @@ public class EquipmentIntakeService implements RecordAccess {
     }
 
     private static EquipmentIntake withLines(EquipmentIntake intake) {
-        intake.getLines().size();
-        intake.getDocuments().size();
+        Hibernate.initialize(intake.getLines());
+        Hibernate.initialize(intake.getDocuments());
         return intake;
     }
 
@@ -254,13 +255,13 @@ public class EquipmentIntakeService implements RecordAccess {
         }
         intake.replaceLines(buildLines(intake, request.lines()));
         syncHeadDocument(intake);
-        intake.setDetails(forms.header(RESOURCE, request.details(), null, intake.getSchool().getId()));
+        intake.setDetails(forms.header(RESOURCE_NAME, request.details(), null, intake.getSchool().getId()));
         checkLines(intake);
         fitSources(intake);
         checkDocuments(intake);
         checkSerials(intake);
         campusStoreroom(intake);
-        campus.requireWritable(CAMPUS, intake, Set.of());
+        campus.requireWritable(CAMPUS_SHAPE, intake, Set.of());
 
         EquipmentIntake saved = repository.persist(intake);
         repository.flush();
@@ -274,7 +275,7 @@ public class EquipmentIntakeService implements RecordAccess {
         // Khoá trước khi kiểm nháp — lần lưu đọc phiếu lúc còn nháp mà commit sau lần Trình sẽ kéo phiếu về nháp.
         lockAndReread(intake);
         requireDraft(intake, "sửa");
-        Set<String> anchored = campus.anchorKeys(CAMPUS, intake);
+        Set<String> anchored = campus.anchorKeys(CAMPUS_SHAPE, intake);
 
         IdRef school = request.school();
         if (school != null && school.id() != null && !school.id().equals(intake.getSchool().getId())) {
@@ -331,7 +332,7 @@ public class EquipmentIntakeService implements RecordAccess {
         }
         syncHeadDocument(intake);
         if (request.details() != null) {
-            intake.setDetails(forms.header(RESOURCE, request.details(), intake.getDetails(),
+            intake.setDetails(forms.header(RESOURCE_NAME, request.details(), intake.getDetails(),
                     intake.getSchool().getId()));
         }
         checkLines(intake);
@@ -340,7 +341,7 @@ public class EquipmentIntakeService implements RecordAccess {
         checkDocuments(intake);
         checkSerials(intake);
         campusStoreroom(intake);
-        campus.requireWritable(CAMPUS, intake, anchored);
+        campus.requireWritable(CAMPUS_SHAPE, intake, anchored);
 
         rowLevel.checkWritable(intake);
         return repository.persist(intake);
@@ -363,9 +364,9 @@ public class EquipmentIntakeService implements RecordAccess {
         // hoàn thiện các ô khác cũng không trình được.
         requirePlanLink(intake);
         checkSource(intake, true);
-        forms.requireComplete(RESOURCE, intake.getDetails());
+        forms.requireComplete(RESOURCE_NAME, intake.getDetails());
         for (EquipmentIntakeLine line : intake.getLines()) {
-            forms.requireLineComplete(RESOURCE, line.getDetails(), line.getLineNo());
+            forms.requireLineComplete(RESOURCE_NAME, line.getDetails(), line.getLineNo());
         }
         requireDocumentLines(intake);
         requireSources(intake);
@@ -374,7 +375,7 @@ public class EquipmentIntakeService implements RecordAccess {
         requireAssetProfileData(intake);
         requireAttachment(intake);
         equipment.checkCodeCapacity(intake);
-        if (workflow.submit(intake, RESOURCE)) {
+        if (workflow.submit(intake, RESOURCE_NAME)) {
             receive(intake);
         }
         rowLevel.checkWritable(intake);
@@ -392,7 +393,7 @@ public class EquipmentIntakeService implements RecordAccess {
     public EquipmentIntake approve(Long id, String note) {
         EquipmentIntake intake = readable(id);
         lockAndReread(intake);
-        if (workflow.approve(intake, RESOURCE, note)) {
+        if (workflow.approve(intake, RESOURCE_NAME, note)) {
             checkLines(intake);
             // Phiếu nguồn và số còn lại của nó cũng kiểm lại: giữa trình và duyệt, phiếu ghi tăng khác của cùng kế hoạch
             // (hay cùng biên bản kiểm kê) có thể đã được duyệt và ăn vào số còn lại.
@@ -412,7 +413,7 @@ public class EquipmentIntakeService implements RecordAccess {
     public EquipmentIntake returnToDraft(Long id, String note) {
         EquipmentIntake intake = readable(id);
         lockAndReread(intake);
-        workflow.returnToDraft(intake, RESOURCE, note);
+        workflow.returnToDraft(intake, RESOURCE_NAME, note);
         return withLines(repository.persist(intake));
     }
 
@@ -420,7 +421,7 @@ public class EquipmentIntakeService implements RecordAccess {
     public EquipmentIntake reject(Long id, String reason) {
         EquipmentIntake intake = readable(id);
         lockAndReread(intake);
-        workflow.reject(intake, RESOURCE, reason);
+        workflow.reject(intake, RESOURCE_NAME, reason);
         return withLines(repository.persist(intake));
     }
 
@@ -429,7 +430,7 @@ public class EquipmentIntakeService implements RecordAccess {
     public EquipmentIntake cancel(Long id, String reason) {
         EquipmentIntake intake = writable(id);
         lockAndReread(intake);
-        workflow.cancel(intake, RESOURCE, reason);
+        workflow.cancel(intake, RESOURCE_NAME, reason);
         rowLevel.checkWritable(intake);
         return withLines(repository.persist(intake));
     }
@@ -447,7 +448,7 @@ public class EquipmentIntakeService implements RecordAccess {
         // Ngày ghi tăng = ngày DUYỆT (vào hệ thống); năm học theo đó. Ngày nhận của từng thiết bị là ngày hoá đơn của nó.
         intake.setIntakeDate(LocalDate.now(VIETNAM));
         intake.setSchoolYear(schoolYears.forDate(intake.getIntakeDate()));
-        workflow.complete(intake, RESOURCE, null);
+        workflow.complete(intake, RESOURCE_NAME, null);
         // Dòng chưa có phòng nhận (phiếu lập từ đề xuất mua sắm, từ kiểm kê, qua API) thì về kho của trường —
         // như form vẫn chọn sẵn — để tài sản có chỗ để và người quản lý là cán bộ phụ trách kho (124).
         Room storeroom = null;
@@ -484,10 +485,10 @@ public class EquipmentIntakeService implements RecordAccess {
     @Transactional
     public EquipmentIntake delete(Long id) {
         EquipmentIntake intake = repository.findOne(rowLevel.byId(EquipmentIntake.class, Action.DELETE, id)
-                        .and(campus.pinned(CAMPUS)))
+                        .and(campus.pinned(CAMPUS_SHAPE)))
                 .orElseThrow(() -> new ResourceNotFoundException("EquipmentIntake", id));
         lockAndReread(intake);
-        workflow.requireDeletable(intake, RESOURCE);
+        workflow.requireDeletable(intake, RESOURCE_NAME);
         // Đọc các dòng TRƯỚC khi xoá: data provider có phân tích body trả về,
         // và sau khi xoá thì không còn gì để nạp.
         withLines(intake);
@@ -562,7 +563,7 @@ public class EquipmentIntakeService implements RecordAccess {
         if (deliveringUnit != null) {
             details.put("deliveringUnit", deliveringUnit);
         }
-        draft.setDetails(forms.header(RESOURCE, details, null, schoolId));
+        draft.setDetails(forms.header(RESOURCE_NAME, details, null, schoolId));
         List<EquipmentIntakeLine> result = new ArrayList<>();
         int lineNo = 1;
         for (PurchasedItem item : items) {
@@ -626,7 +627,7 @@ public class EquipmentIntakeService implements RecordAccess {
 
     @Override
     public String resource() {
-        return RESOURCE;
+        return RESOURCE_NAME;
     }
 
     @Override
@@ -666,12 +667,12 @@ public class EquipmentIntakeService implements RecordAccess {
     }
 
     private EquipmentIntake readable(Long id) {
-        return repository.findOne(rowLevel.byId(EquipmentIntake.class, Action.READ, id).and(campus.pinned(CAMPUS)))
+        return repository.findOne(rowLevel.byId(EquipmentIntake.class, Action.READ, id).and(campus.pinned(CAMPUS_SHAPE)))
                 .orElseThrow(() -> new ResourceNotFoundException("EquipmentIntake", id));
     }
 
     private EquipmentIntake writable(Long id) {
-        return repository.findOne(rowLevel.byId(EquipmentIntake.class, Action.WRITE, id).and(campus.pinned(CAMPUS)))
+        return repository.findOne(rowLevel.byId(EquipmentIntake.class, Action.WRITE, id).and(campus.pinned(CAMPUS_SHAPE)))
                 .orElseThrow(() -> new ResourceNotFoundException("EquipmentIntake", id));
     }
 
@@ -723,7 +724,7 @@ public class EquipmentIntakeService implements RecordAccess {
         }
         if (!existing.isEmpty()) {
             entityManager.createQuery("delete from Attachment a where a.resource = :resource and a.recordId in :ids")
-                    .setParameter("resource", EquipmentIntakeDocumentAccess.RESOURCE)
+                    .setParameter("resource", EquipmentIntakeDocumentAccess.RESOURCE_NAME)
                     .setParameter("ids", existing.keySet())
                     .executeUpdate();
         }
@@ -845,7 +846,7 @@ public class EquipmentIntakeService implements RecordAccess {
             // Serial chỉ thiết bị từng cái mới có; dòng theo số lượng gửi kèm thì gỡ đi, như hạn sử dụng ở trên.
             line.setSerialList(catalog.getTrackingType() == TrackingType.SERIAL
                     ? normalizeSerials(input.serialNumbers()) : List.of());
-            line.setDetails(forms.line(RESOURCE, input.details(), intake.getSchool().getId(), line.getLineNo()));
+            line.setDetails(forms.line(RESOURCE_NAME, input.details(), intake.getSchool().getId(), line.getLineNo()));
             List<EquipmentIntakeDocument> docs = intake.getDocuments();
             if (docs.isEmpty()) {
                 line.setDocument(null);
@@ -1429,7 +1430,7 @@ public class EquipmentIntakeService implements RecordAccess {
                         where (a.resource = :resource and a.recordId = :id)
                            or (a.resource = 'equipment_intake_lines' and a.recordId in :lines)
                            or (a.resource = 'equipment_intake_documents' and a.recordId in :documents)""", Long.class)
-                .setParameter("resource", RESOURCE)
+                .setParameter("resource", RESOURCE_NAME)
                 .setParameter("id", intake.getId())
                 .setParameter("lines", lineIds.isEmpty() ? List.of(-1L) : lineIds)
                 .setParameter("documents", documentIds.isEmpty() ? List.of(-1L) : documentIds)
@@ -1442,7 +1443,7 @@ public class EquipmentIntakeService implements RecordAccess {
         if (isCentralized(intake)) {
             Long own = entityManager.createQuery(
                             "select count(a) from Attachment a where a.resource = :resource and a.recordId = :id", Long.class)
-                    .setParameter("resource", RESOURCE)
+                    .setParameter("resource", RESOURCE_NAME)
                     .setParameter("id", intake.getId())
                     .getSingleResult();
             if (own == null || own == 0) {

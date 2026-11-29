@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- phản hồi API trong kiểm thử là JSON tuỳ ý */
 import { test } from "@playwright/test";
 
-import { Recorder, apiLogin, call, shot, uiLogin, type Session } from "./lib";
+import { ACCOUNTS, Recorder, apiLogin, call, shot, uiLogin, type Session } from "./lib";
 import { loaded, main } from "./ui";
 
 /**
@@ -64,12 +64,12 @@ test("V2 tài khoản người dùng (quản trị viên)", async ({ request }) 
   const schoolRole = Array.isArray(roles.body) ? roles.body.find((r: any) => /SCHOOL|TRUONG|EQUIPMENT/i.test(r.code ?? "") && (r.roleType ?? r.type ?? "SCHOOL") === "SCHOOL") ?? roles.body[0] : null;
   const me = await call(request, S.canbo, "GET", "auth/me", undefined, "");
   const schoolId = me.body?.school?.id ?? me.body?.schoolId;
-  const u = (over: Record<string, unknown>) => ({ username: `e2e.audit.${Date.now() % 100000}`, email: `e2e.${Date.now() % 100000}@example.com`, fullName: "E2E Audit", password: "Kiem-Thu#2611x", userType: "SCHOOL", school: schoolId ? { id: schoolId } : null, roles: schoolRole ? [{ id: schoolRole.id }] : [], ...over });
+  const u = (over: Record<string, unknown>) => ({ username: `e2e.audit.${Date.now() % 100000}`, email: `e2e.${Date.now() % 100000}@example.com`, fullName: "Kiểm Thử Tự Động", password: "Kiem-Thu#2611x", userType: "SCHOOL", school: schoolId ? { id: schoolId } : null, roles: schoolRole ? [{ id: schoolRole.id }] : [], ...over });
   const cases: [string, any][] = [
     ["email sai định dạng", u({ email: "khong-phai-email" })],
     ["tên đăng nhập 2 ký tự", u({ username: "ab" })],
     ["tên đăng nhập có dấu cách / tiếng Việt", u({ username: "nguyễn văn a" })],
-    ["trùng tên đăng nhập có sẵn", u({ username: "thcs.canbo" })],
+    ["trùng tên đăng nhập có sẵn", u({ username: ACCOUNTS.canbo.username })],
     ["mật khẩu yếu '123456'", u({ password: "123456" })],
     ["không chọn vai trò", u({ roles: [] })],
     ["họ tên rỗng", u({ fullName: "   " })],
@@ -112,7 +112,7 @@ test("V4 đăng nhập và đổi mật khẩu trên giao diện", async ({ page
   const stay = page.url().includes("/login");
   const msgs = await page.locator("[data-slot=form-message], [role=alert]").allInnerTexts();
   rec.check("V4:login-empty", "Validate", "Bấm Đăng nhập khi để trống", stay, "medium", "ở lại, báo thiếu", `${stay ? "ở lại" : "chuyển trang"} · ${msgs.join(" / ") || "(không có câu báo dưới ô)"}`);
-  await page.fill("#username", "thpt.hieutruong");
+  await page.fill("#username", ACCOUNTS.thptHieuTruong.username);
   await page.fill("#password", "sai-mat-khau-e2e");
   await page.click('button[type="submit"]');
   await page.waitForTimeout(1500);

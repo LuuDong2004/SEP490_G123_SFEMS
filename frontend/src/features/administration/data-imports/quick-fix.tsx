@@ -292,7 +292,7 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
                                   ) : it.field === SKIP ? (
                                     <span className="text-destructive-text block truncate" title={it.to}>Bỏ dòng{it.to && it.to !== "Bỏ dòng" ? ` (${it.to.toLowerCase()})` : ""}</span>
                                   ) : it.options?.length ? (
-                                    <span className="flex" onClick={(e) => e.stopPropagation()}>
+                                    <span role="presentation" className="flex" onClick={(e) => e.stopPropagation()}>
                                       <Select value={typed.get(k) ?? it.to} onValueChange={(v) => {
                                         if (!v) return;
                                         setTyped((m) => new Map(m).set(k, v));
@@ -308,7 +308,7 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
                                     </span>
                                   ) : (
                                     // Thấy chưa đúng thì gõ sửa luôn, áp dụng lấy giá trị đã gõ.
-                                    <span className="flex" onClick={(e) => e.stopPropagation()}>
+                                    <span role="presentation" className="flex" onClick={(e) => e.stopPropagation()}>
                                       <Input value={typed.get(k) ?? it.to} placeholder="Để trống" aria-label={`${fieldLabel} mới, dòng ${row?.rowNo ?? ""}`}
                                         className={cn("h-8", typed.has(k) && typed.get(k) !== it.to && "border-warning")}
                                         onChange={(e) => {

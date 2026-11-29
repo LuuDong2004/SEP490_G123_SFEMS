@@ -202,9 +202,9 @@ export function VoucherActions({
       open?.({ type: "success", message: t.done });
       setPending(null);
       setNote("");
-      invalidate({ resource, invalidates: ["list", "detail"], id: record.id });
-      for (const other of invalidates) invalidate({ resource: other, invalidates: ["list"] });
-      queryClient.invalidateQueries({ queryKey: ["voucher_events", resource, record.id] });
+      void invalidate({ resource, invalidates: ["list", "detail"], id: record.id });
+      for (const other of invalidates) void invalidate({ resource: other, invalidates: ["list"] });
+      void queryClient.invalidateQueries({ queryKey: ["voucher_events", resource, record.id] });
     } catch (error) {
       open?.({ type: "error", message: await errorMessage(error), description: "Không thực hiện được" });
     } finally {

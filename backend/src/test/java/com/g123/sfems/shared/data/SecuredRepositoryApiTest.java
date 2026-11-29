@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.jpa.domain.Specification;
 
 /**
  * T11 — the unscoped read paths must not exist.
@@ -63,7 +64,7 @@ class SecuredRepositoryApiTest {
         boolean scoped = Arrays.stream(SchoolRepository.class.getMethods())
                 .anyMatch(method -> method.getName().equals("findAll")
                         && method.getParameterCount() >= 1
-                        && method.getParameterTypes()[0].getSimpleName().equals("Specification"));
+                        && method.getParameterTypes()[0] == Specification.class);
         assertTrue(scoped, "SchoolRepository must still be able to read through a Specification");
     }
 
