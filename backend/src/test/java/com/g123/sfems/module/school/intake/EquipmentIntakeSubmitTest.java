@@ -239,9 +239,9 @@ class EquipmentIntakeSubmitTest {
     }
 
     @Test
-    @DisplayName("UTCID19 - A: dòng Sodium chloride (NaCl) 500 g chưa nhập hạn sử dụng → báo nhập hạn sử dụng")
+    @DisplayName("UTCID19 - N: dòng Sodium chloride (NaCl) 500 g không có hạn sử dụng → vẫn trình được")
     void utcid19() {
         f.onlyLine(intake, f.line(intake, f.nacl, 500, 500, null, new BigDecimal("2000")));
-        assertRefused("Dòng 1 (Sodium chloride (NaCl)): nhập hạn sử dụng — hoá chất bắt buộc có hạn sử dụng.");
+        assertThat(f.service.submit(311L).getStatus()).isEqualTo(VoucherStatus.PENDING);
     }
 }

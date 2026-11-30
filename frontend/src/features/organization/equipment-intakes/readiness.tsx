@@ -35,20 +35,6 @@ export const isPurchaseCode = (code: string | null | undefined) => !!code && PUR
 
 type CatalogOf = (line: any) => { trackingType?: string; unit?: unknown; assetCategory?: string | null } | undefined;
 
-/**
- * Dòng hoá chất (theo phân loại của dòng, không thì của thiết bị) quản lý theo số lượng, có hàng nhận mà chưa
- * khai hạn sử dụng — cùng luật với `requireAssetProfileData` ở máy chủ. Thiếu hạn thì màn Thiết bị không báo
- * được lô sắp / đã hết hạn.
- */
-export function missingChemicalExpiry(line: any, catalog: ReturnType<CatalogOf>): boolean {
-  return isChemical(line, catalog) && catalog?.trackingType === "bulk"
-    && Number(line?.receivedQuantity ?? 0) > 0 && !filled(line?.expiryDate);
-}
-
-export function isChemical(line: any, catalog: ReturnType<CatalogOf>): boolean {
-  return (line?.assetCategory ?? catalog?.assetCategory) === "CHEMICAL";
-}
-
 /** Số serial của một dòng: ô nhiều dòng trên form (`serialText`), hoặc danh sách đã lưu (`serialNumbers`). */
 export function serialsOf(line: any): string[] {
   const text = line?.serialText ?? ((line?.serialNumbers ?? []) as string[]).join("\n");
@@ -122,7 +108,6 @@ export function lineIssues(line: any, catalog: ReturnType<CatalogOf>, config: Vo
   if (!line?.catalog?.id) return ["Chưa chọn thiết bị"];
   const serial = catalog?.trackingType === "serial";
   if (isPurchase(rule) && unpriced(line)) out.push("Mua sắm phải có đơn giá");
-  if (missingChemicalExpiry(line, catalog)) out.push("Hoá chất chưa có hạn sử dụng");
   const issue = fundingIssue(line, headFunding, rule);
   if (issue) out.push(issue);
   if (serial && catalog && !catalog.unit) out.push("Thiết bị chưa có đơn vị tính (sửa ở danh mục)");
@@ -241,6 +226,10 @@ export function intakeReadiness(
       if (d?.fundingSource === "OTHER") {
         checks.push({ label: "ghi rõ nguồn kinh phí", ok: filled(String(d?.fundingNote ?? "").trim()), field: `documents.${i}.fundingSource` });
       }
+      // Cùng luật `fitSources` ở máy chủ — lưu nháp cũng bị từ chối.
+      if (rule.acquisitionMethod && d?.acquisitionMethod?.id && rule.excludedAcquisitionMethods?.includes(d.acquisitionMethod.systemKey ?? "")) {
+        checks.push({ label: "hình thức mua sắm không đi với nguồn hình thành", ok: false, wrong: true, field: `documents.${i}.acquisitionMethod` });
+      }
       if (rule.acquisitionMethod && d?.acquisitionMethod?.systemKey === OTHER_ACQUISITION_KEY) {
         checks.push({ label: "ghi rõ hình thức mua sắm", ok: filled(String(d?.acquisitionNote ?? "").trim()), field: `documents.${i}.acquisitionMethod` });
       }
@@ -273,8 +262,6 @@ export function intakeReadiness(
   // Mục của từng dòng chỉ có khi đã có dòng — chưa có dòng thì "đã đủ" là sai.
   if (lines.length) items.push(item("catalog", "Thiết bị của từng dòng", numbered.filter((x) => !x.l?.catalog?.id)));
   if (isPurchase(rule) && lines.length) items.push(item("price", "Đơn giá lớn hơn 0", numbered.filter((x) => unpriced(x.l))));
-  const expiry = numbered.filter((x) => missingChemicalExpiry(x.l, x.c));
-  if (expiry.length) items.push(item("expiry", "Hạn sử dụng của hoá chất", expiry));
   if (serial.length) items.push(item("unit", "Đơn vị tính của thiết bị", serial.filter((x) => !x.c?.unit)));
   const dupAcross = crossLineDuplicates(lines);
   const badSerial = serial.filter((x) => serialError(x.l) || dupAcross.has(x.i));

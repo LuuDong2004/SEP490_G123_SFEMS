@@ -178,15 +178,12 @@ export function IntakeFormBody({ record, onFinish, header }: {
     rule?.noteRequired && !String(values.originNote ?? "").trim() ? "ghi rõ nguồn hình thành" : null,
   ].filter(Boolean);
   const linesLocked = headMissing.length ? `Khai ${headMissing.join(", ")} trước` : undefined;
-  // Phiếu lập từ đề xuất trong kế hoạch / biên bản kiểm kê: chỉ ghi tăng thiết bị của phiếu nguồn — máy chủ chặn dòng
-  // ngoài phiếu nguồn lúc lưu (checkSource), nên giao diện không cho thêm thiết bị mới (tester báo 29/11/2026).
-  // Bớt số lượng, xoá dòng, tách dòng theo đơn giá vẫn được.
-  const source = record?.source as { resource?: string; id?: number | null; code?: string | null } | null | undefined;
-  const fromPlan = source?.id != null && source.resource === "purchase_proposals";
-  const fromStockTake = source?.id != null && source.resource === "inventory_sessions";
-  const addLocked = fromPlan || fromStockTake
-    ? `Lập từ ${fromPlan ? "đề xuất" : "biên bản kiểm kê"}${source?.code ? ` ${source.code}` : ""} — chỉ ghi tăng thiết bị ${fromPlan ? "trong kế hoạch" : "thừa của biên bản"}, không thêm thiết bị khác`
-    : undefined;
+  // Phiếu lập từ đề xuất trong kế hoạch / biên bản kiểm kê: chỉ ghi tăng thiết bị của phiếu nguồn, không quá số còn lại
+  // (máy chủ chặn lúc lưu — checkSource). Nút thêm mở danh sách thiết bị của phiếu nguồn: tách nhiều hoá đơn được.
+  const source = record?.source as { resource?: string; id?: number | null } | null | undefined;
+  const sourceKind = source?.id == null ? undefined
+    : source.resource === "purchase_proposals" ? "plan" as const
+      : source.resource === "inventory_sessions" ? "stocktake" as const : undefined;
   const total = lines.reduce((s, l) => s + Number(l?.unitPrice ?? 0) * Number(l?.receivedQuantity ?? 0), 0);
   const linesError = errors.lines?.root?.message as string | undefined;
   const fundingTotals = new Map<string, number>();
@@ -407,7 +404,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
               <IntakeSourceCard control={control} record={record} chooseSchool={chooseSchool}
                 open={opened.info} onToggle={() => toggle("info")} summary={infoSummary} />
 
-              <IntakeLinesEditor control={control} catalogs={catalogs} reveal={reveal} locked={linesLocked} addLocked={addLocked} intakeId={record?.id ?? null} expandAll={expandAt}
+              <IntakeLinesEditor control={control} catalogs={catalogs} reveal={reveal} locked={linesLocked} sourceKind={sourceKind} intakeId={record?.id ?? null} expandAll={expandAt}
                 open={opened.lines} onToggle={() => toggle("lines")} />
 
               <div className={cn("@container grid gap-5 px-5", opened.handover ? "pt-4 pb-6" : "py-4")}>

@@ -1,5 +1,6 @@
 package com.g123.sfems.module.school.intake;
 
+import jakarta.persistence.criteria.JoinType;
 import com.g123.sfems.domain.school.intake.EquipmentIntake;
 import com.g123.sfems.module.school.voucher.VoucherSpecs;
 import com.g123.sfems.shared.web.ListParams;
@@ -35,6 +36,16 @@ final class EquipmentIntakeSpecifications {
             if (spec != null) {
                 specs.add(spec);
             }
+        }
+
+        // Năm học trên header; phiếu cũ chưa gắn năm học thì theo ngày phiếu.
+        Long yearId = VoucherSpecs.schoolYearId(params);
+        if (yearId != null) {
+            specs.add((root, query, cb) -> {
+                var year = root.join("schoolYear", JoinType.LEFT);
+                return cb.or(cb.equal(year.get("id"), yearId),
+                        cb.and(cb.isNull(year.get("id")), VoucherSpecs.inSchoolYear(query, cb, root.get("intakeDate"), yearId)));
+            });
         }
 
         params.search().ifPresent(term -> specs.add((root, query, cb) -> {

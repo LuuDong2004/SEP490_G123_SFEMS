@@ -1,5 +1,6 @@
 package com.g123.sfems.module.school.intake;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -242,6 +243,32 @@ class IntakeSourceLimitTest {
         return jdbc.queryForObject("INSERT INTO inventory_sessions (school_id, code, title, inventory_date, status, created_at)"
                 + " VALUES (?, ?, 'Thử', CURRENT_DATE, ?, now()) RETURNING id", Long.class,
                 school, "THU-" + System.nanoTime(), status);
+    }
+
+    // ------------------------------------------------------------------ bỏ bớt hoá đơn của phiếu nháp
+
+    @Test
+    void removingOneOfTwoInvoicesSaves() {
+        long draft = intake("DRAFT", "MUA_NGOAI_KH", null, null);
+        long first = document(draft, 1);
+        long second = document(draft, 2);
+        long keep = intakeLine(draft, 1, catalog, 1);
+        long gone = intakeLine(draft, 2, other, 1);
+        jdbc.update("UPDATE equipment_intake_lines SET document_id = ? WHERE id = ?", first, keep);
+        jdbc.update("UPDATE equipment_intake_lines SET document_id = ? WHERE id = ?", second, gone);
+
+        // Bỏ hoá đơn ĐẦU, giữ hoá đơn sau — rồi phiếu còn đúng một hoá đơn, một dòng.
+        assertThatCode(() -> intakes.update(draft, new EquipmentIntakePatchRequest(null, null, null, null, null, null, null,
+                null, null, null, null, List.of(line(other, 1)), null, List.of(new EquipmentIntakeDocumentInput(second, null,
+                        null, null, null, null, null, null, null, null))))).doesNotThrowAnyException();
+        var saved = intakes.get(draft);
+        assertThat(saved.getDocuments()).singleElement().satisfies(d -> assertThat(d.getId()).isEqualTo(second));
+        assertThat(saved.getLines()).singleElement().satisfies(l -> assertThat(l.documentId()).isEqualTo(second));
+    }
+
+    private long document(long intake, int no) {
+        return jdbc.queryForObject("INSERT INTO equipment_intake_documents (intake_id, doc_no, created_at)"
+                + " VALUES (?, ?, now()) RETURNING id", Long.class, intake, no);
     }
 
     private long intake(String status, String origin, String sourceResource, Long sourceId) {

@@ -35,8 +35,7 @@ const GROUPS: { title: string; labels: string[] }[] = [
   },
   {
     title: "Kỹ thuật, bảo hành",
-    labels: ["Số serial", "Model", "Hãng sản xuất", "Thông số kỹ thuật", "Năm sản xuất", "Năm đưa vào sử dụng", "Hết hạn bảo hành",
-      "Hạn sử dụng"],
+    labels: ["Số serial", "Model", "Hãng sản xuất", "Thông số kỹ thuật", "Năm sản xuất", "Năm đưa vào sử dụng", "Hết hạn bảo hành"],
   },
 ];
 /**

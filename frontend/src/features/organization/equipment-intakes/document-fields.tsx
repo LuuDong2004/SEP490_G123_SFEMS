@@ -7,7 +7,6 @@ import { useFormContext, useWatch, type Control } from "react-hook-form";
 import { API_URL } from "@/shared/api/constants";
 import { AttachmentsPanel } from "@/shared/components/voucher/attachments-panel";
 import { PendingAttachments } from "@/shared/components/voucher/pending-attachments";
-import { isXmlFile } from "./invoice-xml";
 import { ChoiceWithNote } from "@/shared/components/form/choice-with-note";
 import { HelpHint } from "@/shared/components/form/help-hint";
 import { DateInput } from "@/shared/components/form/date-input";
@@ -20,7 +19,7 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Popover, PopoverAnchor, PopoverContent } from "@/shared/ui/popover";
 import { FUNDING_LABELS, FUNDING_OPTIONS, OTHER_ACQUISITION_KEY } from "@/domains/equipment/types";
-import { AcquisitionChoice } from "./acquisition-choice";
+import { AcquisitionChoice, useAcquisitionMethods } from "./acquisition-choice";
 import { CENTRALIZED_METHOD_KEY, documentDateRules, documentNoRules, headFieldsOf, isCentralized } from "./head-fields";
 import { isPurchaseCode } from "./readiness";
 
@@ -169,6 +168,17 @@ export function DocumentFields({ control, index, schoolId, intakeId }: {
 
   const allowed = rule?.fundingSources ?? FUNDING_OPTIONS;
 
+  // Bản ghi đã lưu, gợi ý nhà cung cấp chỉ mang id và mã hiển thị: điền `systemKey` từ danh mục để luật (ghi rõ "Khác", hình
+  // thức không hợp nguồn hình thành) và khối "Trước khi trình" đọc được. Không tính là sửa phiếu.
+  const methods = useAcquisitionMethods();
+  const methodId = doc?.acquisitionMethod?.id ?? null;
+  const methodKey = methods.find((m) => m.id === methodId)?.systemKey ?? null;
+  const knownKey = doc?.acquisitionMethod?.systemKey ?? null;
+  useEffect(() => {
+    if (methodId != null && methodKey && methodKey !== knownKey) setValue(name("acquisitionMethod.systemKey"), methodKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [methodId, methodKey, knownKey]);
+
   // Hoá đơn trùng: cùng số của cùng nhà cung cấp đã ghi tăng ở phiếu khác — cảnh báo, không chặn.
   const dupNo = useDebounced(String(doc?.documentNo ?? "").trim(), 500);
   const dupTax = useDebounced(String(doc?.taxCode ?? "").trim(), 500);
@@ -186,7 +196,10 @@ export function DocumentFields({ control, index, schoolId, intakeId }: {
     if (h.taxCode) setValue(name("taxCode"), h.taxCode, { shouldDirty: true });
     if (h.contact && !doc?.contact) setValue(name("contact"), h.contact, { shouldDirty: true, shouldValidate: true });
     if (!doc?.fundingSource && h.fundingSource && allowed.includes(h.fundingSource)) setValue(name("fundingSource"), h.fundingSource, { shouldDirty: true });
-    if (rule?.acquisitionMethod && !doc?.acquisitionMethod?.id && h.acquisitionMethod?.id) setValue(name("acquisitionMethod"), h.acquisitionMethod, { shouldDirty: true });
+    // Hình thức của lần mua trước không hợp nguồn hình thành phiếu này (mua tập trung → tự mua) thì không điền.
+    const hintKey = methods.find((m) => m.id === h.acquisitionMethod?.id)?.systemKey;
+    if (rule?.acquisitionMethod && !doc?.acquisitionMethod?.id && h.acquisitionMethod?.id
+      && !(hintKey && rule.excludedAcquisitionMethods?.includes(hintKey))) setValue(name("acquisitionMethod"), h.acquisitionMethod, { shouldDirty: true });
   };
 
   return (
@@ -280,13 +293,13 @@ export function DocumentFields({ control, index, schoolId, intakeId }: {
             <FormField
               control={control}
               name={name("acquisitionNote")}
-              rules={doc?.acquisitionMethod?.systemKey === OTHER_ACQUISITION_KEY ? textRules("SHORT_TEXT", "Ghi rõ hình thức mua sắm", { max: 200, min: 5 }) : undefined}
+              rules={methodKey === OTHER_ACQUISITION_KEY ? textRules("SHORT_TEXT", "Ghi rõ hình thức mua sắm", { max: 200, min: 5 }) : undefined}
               render={({ fieldState }) => (
                 <>
                   <AcquisitionChoice label="Hình thức mua sắm" clearable exclude={rule?.excludedAcquisitionMethods}
                     value={doc?.acquisitionMethod?.id ? doc.acquisitionMethod : null}
                     onChange={(m) => {
-                      setValue(name("acquisitionMethod"), m ? { id: m.id, code: m.code, name: m.name } : { id: null }, { shouldDirty: true });
+                      setValue(name("acquisitionMethod"), m ? { id: m.id, code: m.code, name: m.name, systemKey: m.systemKey } : { id: null }, { shouldDirty: true });
                       if (m?.systemKey !== OTHER_ACQUISITION_KEY) setValue(name("acquisitionNote"), "", { shouldDirty: true });
                     }}
                     note={doc?.acquisitionNote} onNoteChange={(n) => setValue(name("acquisitionNote"), n, { shouldDirty: true, shouldValidate: true })} />
@@ -409,14 +422,10 @@ export function DocumentFunding({ control, index, className }: { control: Contro
  * Tệp của MỘT hoá đơn (chứng từ): vùng thả một dòng, đặt cuối khối hoá đơn — sau bảng thiết bị. Hoá đơn đã lưu thì
  * lưu ngay khi chọn; chưa lưu thì giữ trên form (`pendingFiles`), đẩy lên sau khi lưu phiếu. Nguồn không có chứng từ
  * (không có bên giao, không có số) thì không có ô này.
- *
- * <p>`onInvoiceXml`: hoá đơn mua sắm — chọn tệp XML hoá đơn điện tử ở đây thì đọc luôn (điền nhà cung cấp, số, ngày,
- * ghép thiết bị). Không có nút "Đọc hoá đơn điện tử" riêng: đằng nào cũng phải đính tệp hoá đơn.
  */
-export function DocumentFiles({ control, index, onInvoiceXml }: {
+export function DocumentFiles({ control, index }: {
   control: Control<any>;
   index: number;
-  onInvoiceXml?: (file: File) => void;
 }) {
   const path = `documents.${index}`;
   const { setValue } = useFormContext();
@@ -430,15 +439,14 @@ export function DocumentFiles({ control, index, onInvoiceXml }: {
   if (!head.documentNo && !head.supplier) return null;
   const files = (doc?.pendingFiles ?? []) as File[];
   const title = purchase ? (centralized ? "Tệp hoá đơn (nếu có)" : "Tệp hoá đơn") : head.documentNo ? `Tệp ${head.documentNo.label.replace(/^Số /, "")}` : "Tệp chứng từ";
-  const onAdded = onInvoiceXml ? (list: File[]) => { const xml = list.find(isXmlFile); if (xml) onInvoiceXml(xml); } : undefined;
   return (
     <div data-field={`${path}.files`}>
       {doc?.id ? (
         <AttachmentsPanel field compact resource="equipment_intake_documents" recordId={doc.id} canWrite required={purchase && !centralized} title={title}
-          hint="Bản scan hoặc tệp hoá đơn điện tử · lưu ngay khi chọn" onAdded={onAdded} />
+          hint="Bản scan hoặc tệp hoá đơn điện tử · lưu ngay khi chọn" />
       ) : (
         <PendingAttachments field compact files={files} onChange={(f) => setValue(`${path}.pendingFiles`, f, { shouldDirty: true })}
-          required={purchase && !centralized} title={title} hint="Tải lên khi lưu phiếu" onAdded={onAdded} />
+          required={purchase && !centralized} title={title} hint="Tải lên khi lưu phiếu" />
       )}
     </div>
   );

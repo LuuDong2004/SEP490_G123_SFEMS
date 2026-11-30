@@ -1,7 +1,6 @@
-import { ReturnedNotice } from "@/shared/components/voucher/returned-notice";
+import { RejectedNotice, ReturnedNotice } from "@/shared/components/voucher/returned-notice";
 import { useOne, useShow } from "@refinedev/core";
 import {
-  AlertCircle,
   Ban,
   CheckCircle2,
   Clock,
@@ -32,7 +31,6 @@ import { useVoucherForm } from "@/shared/hooks/use-voucher-form";
 import { formatDateTime, formatPlainDate } from "@/shared/lib/format";
 import { HelpHint } from "@/shared/components/form/help-hint";
 import { cn } from "@/shared/lib/utils";
-import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
@@ -201,7 +199,6 @@ function LineShowDialog({ line, head, config, issues, canWrite, assets, onClose 
             <Fact label="Đơn giá">{line.unitPrice != null ? `${money.format(line.unitPrice)} đ` : null}</Fact>
             <Fact label="Thành tiền">{line.amount != null ? `${money.format(line.amount)} đ` : null}</Fact>
             {doc.warrantyMonths != null ? <Fact label="Bảo hành">{`${doc.warrantyMonths} tháng`}</Fact> : null}
-            {line.expiryDate ? <Fact label="Hạn sử dụng">{formatPlainDate(line.expiryDate)}</Fact> : null}
             {line.name && line.name !== title ? <Fact label="Tên trên chứng từ" wide>{line.name}</Fact> : null}
             {line.varianceReason ? <Fact label="Lý do nhận khác hoá đơn" wide>{line.varianceReason}</Fact> : null}
           </dl>
@@ -428,11 +425,7 @@ export const EquipmentIntakeShow = () => {
         <ReturnedNotice resource="equipment_intakes" id={record.id} note={record.returnNote} />
       ) : null}
       {record?.status === "REJECTED" && record.rejectReason ? (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>Phiếu bị từ chối</AlertTitle>
-          <AlertDescription>{record.rejectReason}</AlertDescription>
-        </Alert>
+        <RejectedNotice resource="equipment_intakes" id={record.id} note={record.rejectReason} />
       ) : null}
     </>
   );

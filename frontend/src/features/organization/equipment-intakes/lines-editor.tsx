@@ -1,5 +1,5 @@
-import { useCustom, useList, useNotification } from "@refinedev/core";
-import { Check, ChevronDown, Copy, ChevronLeft, ChevronRight, CircleAlert, Download, FileSpreadsheet, ListPlus, Loader2, PackageSearch, Plus, Trash2 } from "lucide-react";
+import { useCustom, useList } from "@refinedev/core";
+import { ArrowRightLeft, Check, ChevronDown, Copy, ChevronLeft, ChevronRight, CircleAlert, PackageSearch, Plus, Trash2 } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useFieldArray, useFormContext, useWatch, type Control } from "react-hook-form";
@@ -8,20 +8,16 @@ import { Link } from "react-router";
 
 import { CatalogPickerDialog } from "./catalog-picker";
 import type { PickedCatalog } from "@/domains/equipment-catalog/types";
-import { DOWNLOAD_TIMEOUT, kyInstance } from "@/shared/api/data";
+import { kyInstance } from "@/shared/api/data";
 import { getAuthorities } from "@/shared/api/session";
-import { errorMessage } from "@/shared/lib/api-error";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { API_URL } from "@/shared/api/constants";
 import { TableEmpty } from "@/shared/components/data-table/table-empty";
-import { DateInput } from "@/shared/components/form/date-input";
 import { HelpHint } from "@/shared/components/form/help-hint";
 import { MoneyInput } from "@/shared/components/form/money-input";
 import { customResult } from "@/shared/hooks/use-custom-result";
 import { useOriginRules } from "@/shared/hooks/use-origin-rules";
 import { useVoucherForm } from "@/shared/hooks/use-voucher-form";
-import { dateRules, maxLengthOf, mergeRules, numberMax, numberRules, textError, textRules } from "@/shared/lib/field-rules";
-import { formatPlainDate } from "@/shared/lib/format";
+import { maxLengthOf, mergeRules, numberMax, numberRules, textError, textRules } from "@/shared/lib/field-rules";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -33,13 +29,15 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { SectionHead } from "./section-head";
+import { SourceLinesDialog } from "./source-lines-dialog";
+import { moveToDocument, sourceUsage, takeFromSource, type SourceLine } from "./source-lines";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { intakeLineOutcome } from "@/domains/equipment-intake/types";
 import { DocumentFields, DocumentFiles, hasDocumentHead } from "./document-fields";
-import { useInvoiceReader, type InvoiceImport } from "./invoice-xml";
 import { headFieldsOf } from "./head-fields";
-import { isChemical, isPurchaseCode, lineIssues, serialError, serialsOf } from "./readiness";
+import { isPurchaseCode, lineIssues, serialError, serialsOf } from "./readiness";
 import { newDocument, UNIT_KEYS, unitValue, type DocumentForm, type UnitInfo } from "./fields";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -60,7 +58,6 @@ export const EMPTY_LINE = {
   manufacturer: null,
   /** Cấu hình, công suất, xuất xứ… — chữ tự do, chép xuống từng tài sản khi duyệt. */
   otherInfo: null,
-  expiryDate: null,
   room: { id: null },
   warrantyMonths: null,
   /** Chỉ trên form: hoá đơn (chứng từ) mà dòng thuộc về — `key` của một mục trong `documents` (254). */
@@ -73,8 +70,6 @@ export const EMPTY_LINE = {
   unitRooms: [] as (number | null)[],
   /** Chỉ trên form: model, hãng, bảo hành, thông tin khác của từng cái (vắng = theo dòng). */
   units: [] as UnitInfo[],
-  /** Chỉ trên form: thêm vào phiếu bằng "Nhập Excel" — chỉ những dòng này có nút "Lấy từ Excel" (trưởng nhóm 14/11/2026). */
-  fromExcel: false,
 };
 
 /**
@@ -253,86 +248,22 @@ function RoomCell({ value, onChange, rooms, label, placeholder }: { value: any; 
   );
 }
 
-// ------------------------------------------------------------------ hàng công cụ: chọn từ danh mục, nhập Excel
-
-type Added = { fromExcel?: boolean; catalog: PickedCatalog; quantity?: number; unitPrice?: number | null; model?: string | null; manufacturer?: string | null; otherInfo?: string | null };
+// ------------------------------------------------------------------ hàng công cụ: chọn từ danh mục
 
 /**
- * Hàng công cụ đầu bảng: MỘT nút "Thêm thiết bị" (bấm thẳng = mở hộp chọn trong danh mục) và mũi tên bên cạnh mở "Nhập từ
- * Excel" / "Tải tệp mẫu Excel" (bản mẫu 15/11/2026: hai nút ngang nhau cùng thêm dòng thì rối mắt). Không có ô tìm (trưởng
- * nhóm 13/11/2026: không cần — hộp chọn danh mục đã có tìm). Thông tin phiếu chưa khai xong (`locked` là lý do) thì
- * chưa thêm thiết bị được: dòng thiết bị đọc nguồn hình thành, nguồn kinh phí của phiếu — chỉ còn tải tệp mẫu.
+ * Hàng công cụ đầu bảng: nút "Thêm thiết bị" mở hộp chọn trong danh mục (hộp chọn đã có tìm). Thông tin phiếu chưa khai
+ * xong (`locked` là lý do) thì chưa thêm thiết bị được: dòng thiết bị đọc nguồn hình thành, nguồn kinh phí của phiếu.
+ *
+ * <p>Phiếu lập từ phiếu nguồn: `label` là "Thêm từ kế hoạch" / "Thêm từ biên bản"; `full` là lý do không còn gì để thêm vào
+ * hoá đơn này, `hint` nói được thêm gì — cả hai chỉ hiện khi rê chuột.
  */
-function LinesToolbar({ onAdd, onBrowse, locked }: { onAdd: (rows: Added[]) => void; onBrowse: () => void; locked?: string }) {
-  const [pasting, setPasting] = useState(false);
-  const { open: notify } = useNotification();
-
-  const fileInput = useRef<HTMLInputElement>(null);
-  /**
-   * Nhập tệp Excel theo mẫu. Máy chủ đọc và KIỂM từng dòng (số lượng nguyên, đơn giá) rồi trả lỗi theo số dòng Excel;
-   * form khớp mã với danh mục trong MỘT lần gọi cho cả tệp (`codes=`, 100 mã một lượt) — trước đây mỗi dòng một lần
-   * gọi, 200 dòng mất 11 giây và dính giới hạn tần suất. Dòng lỗi hoặc không có mã thì không thêm, báo theo dòng.
-   */
-  async function importFile(file: File) {
-    const form = new FormData();
-    form.append("file", file);
-    setPasting(true);
-    try {
-      const lines = await kyInstance.post("equipment_intakes/lines-file", { body: form, timeout: DOWNLOAD_TIMEOUT })
-        .json<{ row: number; code: string; quantity: number | null; unitPrice: number | null; model: string | null;
-          manufacturer: string | null; otherInfo: string | null; error: string | null }[]>();
-      const codes = [...new Set(lines.filter((l) => !l.error).map((l) => l.code))];
-      const byCode = new Map<string, PickedCatalog>();
-      for (let i = 0; i < codes.length; i += 100) {
-        const chunk = codes.slice(i, i + 100);
-        const found = await kyInstance.get("equipment_catalogs", {
-          searchParams: { codes: chunk.join(","), active: "true", _start: "0", _end: String(chunk.length * 2) },
-        }).json<PickedCatalog[]>();
-        for (const c of Array.isArray(found) ? found : []) byCode.set(String(c.code ?? "").toUpperCase(), c);
-      }
-      const added: Added[] = [];
-      const problems: string[] = [];
-      for (const l of lines) {
-        const row = l.error ? undefined : byCode.get(l.code);
-        if (l.error) problems.push(`Dòng ${l.row}: ${l.error}`);
-        else if (!row) problems.push(`Dòng ${l.row}: không có mã ${l.code} trong danh mục`);
-        if (!row) continue;
-        added.push({ fromExcel: true, catalog: row, quantity: l.quantity ?? 1, unitPrice: l.unitPrice ?? undefined,
-          model: l.model, manufacturer: l.manufacturer, otherInfo: l.otherInfo });
-      }
-      if (added.length) onAdd(added);
-      notify?.({
-        type: problems.length ? "error" : "success",
-        message: problems.length
-          ? `Đã thêm ${added.length}/${lines.length} dòng từ tệp ${file.name}, ${problems.length} dòng chưa nhận`
-          : `Đã thêm ${added.length} dòng từ tệp ${file.name}`,
-        description: problems.length
-          ? `${problems.slice(0, 6).join(" · ")}${problems.length > 6 ? ` · và ${problems.length - 6} dòng khác` : ""}. Sửa trong tệp rồi nhập lại các dòng đó.`
-          : undefined,
-      });
-    } catch (error) {
-      notify?.({ type: "error", message: "Không nhập được tệp Excel", description: await errorMessage(error) });
-    } finally {
-      setPasting(false);
-    }
-  }
-  async function downloadTemplate() {
-    try {
-      const blob = await kyInstance.get("equipment_intakes/lines-template", { timeout: DOWNLOAD_TIMEOUT }).blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      // Tên tệp kèm ngày tải (dd-MM-yyyy — tên tệp Windows không nhận "/"), cùng kiểu báo cáo thiết bị tối thiểu.
-      const t = new Date();
-      const p2 = (n: number) => String(n).padStart(2, "0");
-      a.download = `Mẫu thiết bị phiếu ghi tăng - ${p2(t.getDate())}-${p2(t.getMonth() + 1)}-${t.getFullYear()}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (error) {
-      notify?.({ type: "error", message: "Không tải được tệp mẫu", description: await errorMessage(error) });
-    }
-  }
-
+function LinesToolbar({ onBrowse, locked, label = "Thêm thiết bị", full, hint }: {
+  onBrowse: () => void;
+  locked?: string;
+  label?: string;
+  full?: string;
+  hint?: string;
+}) {
   return (
     // `data-field`: mục "Thêm ít nhất một thiết bị" của "Trước khi trình" đưa con trỏ tới nút đầu tiên ở đây.
     <div className="flex flex-wrap items-center justify-end gap-2" data-field="catalog-search">
@@ -342,46 +273,13 @@ function LinesToolbar({ onAdd, onBrowse, locked }: { onAdd: (rows: Added[]) => v
           {locked}
         </span>
       ) : null}
-      <input ref={fileInput} type="file" accept=".xlsx,.csv" className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (f) void importFile(f);
-        }} />
-      {/* Nút tách đôi: phần chữ là cách thêm thường dùng nhất, mũi tên mở các cách còn lại. */}
-      <div className="inline-flex">
-        <Button type="button" variant="outline" className="h-9 rounded-e-none border-e-0" onClick={onBrowse} disabled={!!locked || pasting}>
-          {pasting ? <Loader2 className="animate-spin" /> : <Plus />}
-          Thêm thiết bị
+      {/* Nút mờ không nhận rê chuột: chú thích đặt ở khung bọc. */}
+      <span title={locked ? undefined : (full ?? hint)}>
+        <Button type="button" variant="outline" className="h-9" onClick={onBrowse} disabled={!!locked || !!full}>
+          <Plus />
+          {label}
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" className="h-9 rounded-s-none px-2.5" disabled={pasting} aria-label="Cách thêm thiết bị khác">
-              <ChevronDown />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {/* Chưa khai xong thông tin phiếu: chỉ còn tải tệp mẫu (soạn trước được), chưa thêm được. */}
-            {locked ? null : (
-              <>
-                <DropdownMenuItem onSelect={onBrowse}>
-                  <ListPlus />
-                  Chọn trong danh mục
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
-                  <FileSpreadsheet />
-                  Nhập từ Excel
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-              </>
-            )}
-            <DropdownMenuItem onSelect={() => void downloadTemplate()}>
-              <Download />
-              Tải tệp mẫu Excel
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      </span>
     </div>
   );
 }
@@ -392,7 +290,7 @@ const COLS = 9;
 
 /**
  * Một dòng của bảng lưới: số lượng, đơn giá, phòng nhận gõ thẳng tại chỗ; ⌄ mở ngay dưới dòng phần chi tiết (model,
- * hãng, bảo hành, hạn dùng / quy cách của vật tư, số serial, nhận khác hoá đơn, hoá đơn riêng).
+ * hãng, bảo hành, quy cách của vật tư, số serial, nhận khác hoá đơn, hoá đơn riêng).
  */
 function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, issues, expanded, onToggle, onRemove, onSplit, separate, priceNo, preview, offset, onPreview, moveTargets, onMove }: {
   /** Đơn giá dự toán của kế hoạch mua sắm (phiếu lập từ kế hoạch) — chỉ là chữ mờ trong ô, không phải giá trị. */
@@ -436,7 +334,6 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
   const name = line?.name || catalog?.name;
   // Lô vật tư, hoá chất không quy đổi bao bì: số lượng luôn theo đơn vị tính của danh mục (g, ml…).
   const unitName = catalog?.unit?.name;
-  const expiryMissing = tracking === "bulk" && isChemical(line, catalog) && received > 0 && !line?.expiryDate;
 
   return (
     <>
@@ -451,7 +348,7 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
         </TableCell>
         <TableCell className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="min-w-0 truncate font-medium" title={name}>{name || (line?.catalog?.id ? "Đang tải…" : "Chưa chọn thiết bị")}</span>
+            <span className="line-clamp-2 min-w-0 leading-tight font-medium whitespace-normal" title={name}>{name || (line?.catalog?.id ? "Đang tải…" : "Chưa chọn thiết bị")}</span>
             {separate && priceNo ? <Badge variant="warning" className="shrink-0 px-1.5" title="Cùng thiết bị với mục trên, tách ra để nhập đơn giá khác">Đơn giá số {priceNo}</Badge> : null}
             {line?.differs && Number(line.documentQuantity ?? 0) !== received ? (
               <Badge variant="warning" className="shrink-0 px-1.5 tabular-nums" title="Số lượng trên hoá đơn">HĐ {line.documentQuantity ?? 0}</Badge>
@@ -486,7 +383,7 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
             )}
           />
         </TableCell>
-        <TableCell className="text-muted-foreground truncate" title={unitName ?? undefined}>{unitName ?? ""}</TableCell>
+        <TableCell className="text-muted-foreground px-2 leading-tight whitespace-normal" title={unitName ?? undefined}>{unitName ?? ""}</TableCell>
         <TableCell className="p-1">
           <FormField
             control={control}
@@ -499,7 +396,7 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
                 maxValue={numberMax("UNIT_PRICE")}
                 aria-label={`Đơn giá dòng ${index + 1}`} aria-invalid={!!fieldState.error || undefined}
                 title={fieldState.error?.message ?? (estimate ? `Dự toán theo kế hoạch: ${money.format(estimate)} đ — nhập giá thật theo chứng từ` : undefined)}
-                className={cn(CELL_INPUT, "text-right")} />
+                className={cn(CELL_INPUT, "px-2 text-right")} />
             )}
           />
         </TableCell>
@@ -507,21 +404,32 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
           {amount != null && amount > 0 ? money.format(amount) : <span className="text-muted-foreground text-xs font-normal">Nhập đơn giá</span>}
         </TableCell>
         {/* Cột "Chi tiết" (trưởng nhóm 13/11/2026): MỘT nút — tóm tắt điều cần biết của dòng và mũi tên sát bên — mở phần
-            chi tiết (model, hãng, bảo hành, serial từng máy / hạn dùng, nhận khác hoá đơn, hoá đơn riêng). */}
+            chi tiết (model, hãng, bảo hành, serial từng máy, nhận khác hoá đơn, hoá đơn riêng). */}
         <TableCell className="p-1">
           <button type="button" onClick={onToggle} aria-expanded={expanded}
             title={tracking === "serial" ? `${serialCount}/${received} máy đã có serial — bấm để xem chi tiết`
-              : tracking === "bulk" ? "Hạn sử dụng, model, hãng, nơi nhận của lô" : "Model, hãng, bảo hành, nhận khác hoá đơn, hoá đơn riêng"}
+              : tracking === "bulk" ? "Hãng, thông tin khác, nơi nhận của lô" : "Model, hãng, bảo hành, nhận khác hoá đơn, hoá đơn riêng"}
             className={cn("hover:bg-muted ms-auto flex h-8 max-w-full items-center gap-1 rounded-md px-2 text-xs tabular-nums",
-              serialBad || expiryMissing ? "text-warning-text font-medium" : "text-muted-foreground")}>
+              serialBad ? "text-warning-text font-medium" : "text-muted-foreground")}>
             <span className="truncate">
-              {tracking === "serial" ? `${serialCount}/${received}`
-                : tracking === "bulk" ? (line?.expiryDate ? `HSD ${formatPlainDate(line.expiryDate)}` : expiryMissing ? "Thiếu HSD" : "Chi tiết") : "Chi tiết"}
+              {tracking === "serial" ? `${serialCount}/${received}` : "Chi tiết"}
             </span>
             <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", expanded && "rotate-180")} />
           </button>
         </TableCell>
         <TableCell className="p-1 text-right whitespace-nowrap">
+          {moveTargets.length ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" className="size-8" title="Chuyển cả dòng sang chứng từ khác">
+                  <ArrowRightLeft />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {moveTargets.map((t) => <DropdownMenuItem key={t.key} onSelect={() => onMove(t.key)}>Chuyển sang {t.label}</DropdownMenuItem>)}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
           <Button type="button" variant="ghost" size="icon" className="hover:text-destructive size-8" onClick={onRemove} title="Xoá dòng">
             <Trash2 />
           </Button>
@@ -529,9 +437,8 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
       </TableRow>
       {expanded ? (
         <TableRow className="bg-muted/60 hover:bg-muted/60">
-          <TableCell colSpan={COLS} className="px-4 pt-2 pb-5 whitespace-normal">
-            <LineDetail control={control} path={path} line={line} catalog={catalog} preview={preview} offset={offset} onSplit={onSplit} rooms={rooms} priceNo={priceNo}
-              moveTargets={moveTargets} onMove={onMove} />
+          <TableCell colSpan={COLS} className="px-4 pt-2 pb-5 whitespace-normal [&:has([role=checkbox])]:pr-4">
+            <LineDetail control={control} path={path} line={line} catalog={catalog} preview={preview} offset={offset} onSplit={onSplit} rooms={rooms} priceNo={priceNo} />
           </TableCell>
         </TableRow>
       ) : null}
@@ -540,10 +447,8 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
 }
 
 /** Phần mở ngay dưới dòng. */
-function LineDetail({ control, path, line, catalog, preview, offset, onSplit, rooms, priceNo, moveTargets, onMove }: {
+function LineDetail({ control, path, line, catalog, preview, offset, onSplit, rooms, priceNo }: {
   priceNo?: number;
-  moveTargets: { key: string; label: string }[];
-  onMove: (key: string) => void;
   control: Control<any>;
   path: string;
   line: any;
@@ -612,16 +517,6 @@ function LineDetail({ control, path, line, catalog, preview, offset, onSplit, ro
       </div>
       ) : null}
 
-      {moveTargets.length ? (
-        <div className="flex items-center justify-end gap-2 text-sm">
-          <span className="text-muted-foreground whitespace-nowrap">Chuyển sang</span>
-          <Select value="" onValueChange={(v) => { if (v) onMove(v); }}>
-            <SelectTrigger size="sm" className="h-8 w-56" aria-label="Chuyển thiết bị sang chứng từ khác"><SelectValue placeholder="Chọn chứng từ khác…" /></SelectTrigger>
-            <SelectContent>{moveTargets.map((t) => <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>)}</SelectContent>
-          </Select>
-        </div>
-      ) : null}
-
       {tracking === "bulk" ? (
         <LotPanel control={control} path={path} line={line} catalog={catalog} rooms={rooms} received={received}
           code={preview?.code ?? null} reason={line?.catalog?.id ? preview?.reason ?? null : null} offset={offset} priceNo={priceNo} />
@@ -668,9 +563,16 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
   // Cột của bảng từng cái: [chọn] # · mã dự kiến · serial · model · hãng · bảo hành · thông tin khác · nhận vào.
   // Tiêu đề và ô dùng CÙNG một lưới, cùng khoảng cách cột (gap-x-2); chữ tiêu đề thụt px-3 = lề trong của ô nhập, nên
   // tiêu đề thẳng cột với chữ trong ô (trưởng nhóm 14/11/2026: cột lệch). Cột cuối hẹp dành cho nút chép cả hàng.
+  // Khung hẹp (không đủ chỗ cho một hàng): mỗi thiết bị HAI hàng — mã, serial, model, hãng / bảo hành, thông tin khác, nhận
+  // vào — thay vì cuộn ngang và cụt cột Nhận vào. Tiêu đề xếp hai hàng đúng như vậy.
   const cols = cn("gap-x-2", received >= 2
-    ? "grid-cols-[1.25rem_1.5rem_10rem_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_6rem_minmax(8rem,1.4fr)_11rem_1.5rem]"
-    : "grid-cols-[1.5rem_10rem_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_6rem_minmax(8rem,1.4fr)_11rem_1.5rem]");
+    ? "grid-cols-[1.25rem_1.5rem_9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_1.5rem] @min-[66rem]:grid-cols-[1.25rem_1.5rem_10rem_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_6rem_minmax(8rem,1.4fr)_11rem_1.5rem]"
+    : "grid-cols-[1.5rem_9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_1.5rem] @min-[66rem]:grid-cols-[1.5rem_10rem_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_6rem_minmax(8rem,1.4fr)_11rem_1.5rem]");
+  // Hàng hai của khung hẹp: bảo hành dưới cột mã, thông tin khác dưới serial + model, nhận vào dưới hãng; nút chép cột cuối.
+  const at = received >= 2
+    ? { warranty: "col-start-3 row-start-2", other: "col-span-2 col-start-4 row-start-2", room: "col-start-6 row-start-2", copy: "col-start-7 row-start-1" }
+    : { warranty: "col-start-2 row-start-2", other: "col-span-2 col-start-3 row-start-2", room: "col-start-5 row-start-2", copy: "col-start-6 row-start-1" };
+  const wide = "@min-[66rem]:col-auto @min-[66rem]:row-auto";
   const units = (useWatch({ control, name: `${path}.units` }) ?? []) as UnitInfo[];
   const lineNow = { ...(useWatch({ control, name: path }) ?? {}), units };
   const valueAt = (i: number, key: (typeof UNIT_KEYS)[number]) => unitValue(lineNow, i, key);
@@ -748,7 +650,6 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
   const text = useWatch({ control, name: `${path}.serialText` }) as string | undefined;
   const slots = String(text ?? "").split(/\r?\n/);
   const serial = tracking === "serial";
-  const fromExcel = !!useWatch({ control, name: `${path}.fromExcel` });
   const filled = serial ? slots.slice(0, received).filter((s) => s.trim()).length : 0;
   const split = code ? splitCode(code) : null;
   const first = split ? split.seq + offset : null;
@@ -811,24 +712,11 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
         {serial && received > 0 ? (
           <>
             <span className="text-muted-foreground text-xs tabular-nums">{filled}/{received} có serial</span>
-            {fromExcel ? (
-            <Button type="button" variant="outline" size="sm" className="h-7 text-xs"
-              title="Sao chép cột serial trong Excel rồi bấm — điền từ cái đầu tiên trở xuống"
-              onClick={async () => {
-                try {
-                  pasteAt(0, await navigator.clipboard.readText());
-                } catch {
-                  // Trình duyệt không cho đọc bộ nhớ tạm: dán thẳng (Ctrl+V) vào ô của máy đầu tiên cũng được.
-                }
-              }}>
-              Lấy từ Excel
-            </Button>
-            ) : null}
           </>
         ) : null}
       </div>
       {serial && received > 0 ? (
-        <div className="border-t">
+        <div className="@container border-t">
           <div className={cn("bg-muted text-foreground/80 sticky top-0 z-10 grid items-center border-b px-4 py-1.5 text-xs font-semibold", cols)}>
             {canPick ? (
               <Checkbox aria-label="Chọn tất cả" checked={chosen.length === received ? true : chosen.length ? "indeterminate" : false}
@@ -840,10 +728,10 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
             <span className="truncate px-3">Số serial</span>
             <span className="truncate px-3">Model</span>
             <span className="truncate px-3">Hãng</span>
-            <span className="truncate px-3" title="Bảo hành (tháng)">Bảo hành</span>
-            <span className="truncate px-3">Thông tin khác</span>
-            <span className="truncate px-3">Nhận vào</span>
-            <span />
+            <span className={cn("truncate px-3", at.warranty, wide)} title="Bảo hành (tháng)">Bảo hành</span>
+            <span className={cn("truncate px-3", at.other, wide)}>Thông tin khác</span>
+            <span className={cn("truncate px-3", at.room, wide)}>Nhận vào</span>
+            <span className={cn(at.copy, wide)} />
           </div>
           {shown.map((i) => (
             <div key={i} className={cn("grid items-center border-b px-4 py-0.5 last:border-b-0", cols, picked.has(i) && "bg-info-subtle")}>
@@ -875,29 +763,29 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
                   onChange={(e) => setUnit([i], "manufacturer", e.target.value)} />
                 {canCopy(i, "manufacturer") ? copyButton(i, cellTargets(i, "manufacturer"), "hãng", [["Hãng", valueAt(i, "manufacturer")]], (to) => setUnit(to, "manufacturer", valueAt(i, "manufacturer"))) : null}
               </div>
-              <div className="relative min-w-0">
+              <div className={cn("relative min-w-0", at.warranty, wide)}>
                 <IntInput value={valueAt(i, "warrantyMonths")} aria-label={`Bảo hành thiết bị ${i + 1}`} placeholder="Số tháng"
                   className={cn(CELL_INPUT, "pe-6 text-left text-xs", UNIT_PH)} onChange={(v) => setUnit([i], "warrantyMonths", v)} />
                 {canCopy(i, "warrantyMonths") ? copyButton(i, cellTargets(i, "warrantyMonths"), "bảo hành", [["Bảo hành (tháng)", valueAt(i, "warrantyMonths")]], (to) => setUnit(to, "warrantyMonths", valueAt(i, "warrantyMonths"))) : null}
               </div>
-              <div className="relative min-w-0">
+              <div className={cn("relative min-w-0", at.other, wide)}>
                 <Input value={String(valueAt(i, "otherInfo") ?? "")} aria-label={`Thông tin khác thiết bị ${i + 1}`} maxLength={maxLengthOf("NOTE", undefined)}
                   className={cn(CELL_INPUT, "pe-6 text-xs", UNIT_PH, units[i]?.otherInfo === undefined && "text-muted-foreground")} placeholder="Ghi thêm nếu cần"
                   onChange={(e) => setUnit([i], "otherInfo", e.target.value)} />
                 {canCopy(i, "otherInfo") ? copyButton(i, cellTargets(i, "otherInfo"), "thông tin khác", [["Thông tin khác", valueAt(i, "otherInfo")]], (to) => setUnit(to, "otherInfo", valueAt(i, "otherInfo"))) : null}
               </div>
-              <div className={cn("min-w-0", unitRooms[i] != null && "[&_button]:text-primary [&_button]:font-medium")} title={unitRooms[i] != null ? "Khác nơi nhận chung của lô" : undefined}>
+              <div className={cn("min-w-0", at.room, wide, unitRooms[i] != null && "[&_button]:text-primary [&_button]:font-medium")} title={unitRooms[i] != null ? "Khác nơi nhận chung của lô" : undefined}>
                 <RoomCell value={{ id: roomAt(i), name: roomName(roomAt(i)) }} rooms={rooms} label={`Nhận vào, thiết bị ${i + 1}`}
                   onChange={(v) => setRooms([i], v.id)} />
               </div>
-              <div>
+              <div className={cn(at.copy, wide)}>
                 {canCopyRow(i) ? copyButton(i, rowTargets(i), "tất cả thông tin", [["Model", valueAt(i, "model")], ["Hãng", valueAt(i, "manufacturer")], ["Bảo hành (tháng)", valueAt(i, "warrantyMonths")], ["Thông tin khác", valueAt(i, "otherInfo")], ["Nhận vào", roomName(roomAt(i))]], (to) => copyRow(i, to), true) : null}
               </div>
             </div>
           ))}
           {/* Trang cuối ít hơn 10 cái: thêm hàng trống để khung giữ nguyên chiều cao, không co lại khi chuyển trang. */}
           {pages > 1 ? Array.from({ length: PAGE - shown.length }, (_, k) => (
-            <div key={`pad-${k}`} aria-hidden className={cn("grid items-center border-b px-4 py-0.5", cols)}><div className="h-8" /></div>
+            <div key={`pad-${k}`} aria-hidden className={cn("grid items-center border-b px-4 py-0.5", cols)}><div className="h-16 @min-[66rem]:h-8" /></div>
           )) : null}
           {pages > 1 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2 text-sm">
@@ -951,7 +839,6 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
 /**
  * Chi tiết của dòng THEO LÔ (vật tư, hoá chất): cùng dạng bảng với "Từng thiết bị" — một hàng, vì cả lô là một mã.
  * Không quy đổi bao bì: số lượng của dòng đã là số theo đơn vị tính của danh mục (g, ml…), lọ / chai chỉ là đồ đựng.
- * Cột riêng của lô là Hạn sử dụng (bắt buộc với hoá chất), thay cho Số serial của thiết bị từng cái.
  */
 function LotPanel({ control, path, line, catalog, rooms, received, code, reason, offset, priceNo }: {
   control: Control<any>;
@@ -967,7 +854,6 @@ function LotPanel({ control, path, line, catalog, rooms, received, code, reason,
 }) {
   const { setValue } = useFormContext();
   const unit: string = catalog?.unit?.name ?? "";
-  const chemical = isChemical(line, catalog);
   const split = code ? splitCode(code) : null;
   const first = split ? split.seq + offset : null;
   const pad = (n: number) => String(n).padStart(4, "0");
@@ -976,8 +862,8 @@ function LotPanel({ control, path, line, catalog, rooms, received, code, reason,
       + (offset ? `, dòng trên dùng ${offset} số` : "") + ` và STT sẽ bắt đầu là ${pad(first)}`
     : "Mã sinh tự động sau khi duyệt";
   // Lưới giống bảng từng thiết bị, nhưng chỉ những cột có nghĩa với vật tư, hoá chất: không model, không bảo hành.
-  // # · mã dự kiến · hạn sử dụng · hãng sản xuất · thông tin khác (quy cách đóng gói, độ tinh khiết…) · nhận vào.
-  const cols = "gap-x-2 grid-cols-[1.5rem_10rem_9.5rem_minmax(9rem,1fr)_minmax(12rem,2fr)_11rem]";
+  // # · mã dự kiến · hãng sản xuất · thông tin khác (quy cách đóng gói, độ tinh khiết…) · nhận vào.
+  const cols = "gap-x-2 grid-cols-[1.5rem_9.5rem_minmax(0,1fr)_minmax(0,1.4fr)_minmax(8.5rem,1fr)]";
   const text = (key: "manufacturer" | "otherInfo", label: string, rule: "SHORT_TEXT" | "NOTE", max: number | undefined, placeholder: string) => (
     <FormField
       control={control}
@@ -1004,7 +890,6 @@ function LotPanel({ control, path, line, catalog, rooms, received, code, reason,
           <div className={cn("bg-muted text-foreground/80 grid items-center border-b px-4 py-1.5 text-xs font-semibold", cols)}>
             <span>#</span>
             <span className="flex items-center gap-1">Mã dự kiến <HelpHint>{why}</HelpHint></span>
-            <span className="truncate px-3">Hạn sử dụng{chemical ? <span className="text-destructive"> *</span> : null}</span>
             <span className="truncate px-3">Hãng sản xuất</span>
             <span className="truncate px-3">Thông tin khác</span>
             <span className="truncate px-3">Nhận vào</span>
@@ -1014,18 +899,6 @@ function LotPanel({ control, path, line, catalog, rooms, received, code, reason,
             <span className="truncate font-mono text-xs">
               {split && first != null && first <= 9999 ? <SeqCode code={withSeq(code!, first)} /> : reason ? <span className="text-warning-text font-sans" title={reason}>Chưa cấp mã</span> : "…"}
             </span>
-            <FormField
-              control={control}
-              name={`${path}.expiryDate`}
-              rules={mergeRules(dateRules("ANY", "Hạn sử dụng"), chemical ? { required: "Hoá chất phải có hạn sử dụng" } : {})}
-              render={({ field, fieldState }) => (
-                // Ô ngày như mọi ô của bảng: không khung tới khi rê chuột / đang gõ; thiếu thì viền đỏ.
-                <div title={fieldState.error?.message} className={cn(fieldState.error && "[&_input]:border-destructive [&_input]:bg-destructive-subtle")}>
-                  <DateInput className="max-w-none" inputClassName={cn(CELL_INPUT, "text-xs", UNIT_PH)}
-                    value={field.value} onChange={field.onChange} onBlur={field.onBlur} name={field.name} />
-                </div>
-              )}
-            />
             {text("manufacturer", "Hãng sản xuất", "SHORT_TEXT", 100, "Nhập hãng")}
             {text("otherInfo", "Thông tin khác", "NOTE", undefined, "VD: lọ 500 g, độ tinh khiết 99%")}
             <div className="min-w-0">
@@ -1068,14 +941,14 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /**
  * "Hoá đơn và thiết bị" của phiếu ghi tăng (254, bản mẫu chốt 14/11/2026): mỗi HOÁ ĐƠN một khối — nhà cung cấp, mã số
  * thuế, số, ngày, nguồn kinh phí, hình thức mua sắm, tệp — và bảng thiết bị của nó ngay dưới; "+ Thêm hoá đơn" ở cuối.
- * Thiết bị khai nhầm hoá đơn thì chuyển sang hoá đơn khác trong phần chi tiết của dòng.
+ * Thiết bị khai nhầm hoá đơn thì chuyển sang hoá đơn khác bằng nút ⇄ trên dòng.
  *
  * <p>Các dòng vẫn là MỘT mảng \`lines\` (mỗi dòng mang \`docKey\`), xếp theo thứ tự hoá đơn — số dòng, mã dự kiến nối
  * tiếp đúng như máy chủ cấp lúc duyệt.
  *
  * @param reveal dòng mà khối "Trước khi trình" muốn mở ({@code at} đổi mỗi lần bấm, để bấm lại vẫn mở)
  */
-export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", open = true, onToggle, locked, addLocked, intakeId, actions, expandAll }: {
+export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", open = true, onToggle, locked, sourceKind, intakeId, actions, expandAll }: {
   control: Control<any>;
   /** Khối đang mở (form phiếu cho thu gọn); thu gọn thì chỉ còn tên khối và số thiết bị, tổng tiền. */
   open?: boolean;
@@ -1085,8 +958,11 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
   name?: string;
   /** Thông tin phiếu chưa khai xong — lý do, hiện cạnh nút; khi đó chưa thêm thiết bị được. */
   locked?: string;
-  /** Phiếu lập từ phiếu nguồn (đề xuất trong kế hoạch, biên bản kiểm kê): không thêm thiết bị mới — lý do hiện cạnh nút. */
-  addLocked?: string;
+  /**
+   * Phiếu lập từ phiếu nguồn (đề xuất trong kế hoạch, biên bản kiểm kê): chỉ thêm thiết bị của phiếu nguồn, không quá số
+   * còn lại — tách ra nhiều hoá đơn, thêm lại dòng lỡ xoá.
+   */
+  sourceKind?: "plan" | "stocktake";
   /** Phiếu đang sửa (kiểm trùng hoá đơn bỏ qua chính nó). */
   intakeId?: number | null;
   /** Nút thêm ở đầu khối. */
@@ -1115,9 +991,16 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
   });
   // Chưa chọn nguồn hình thành, hoặc nguồn không có chứng từ: không có ô nào của chứng từ ở đây (nguồn kinh phí của nguồn
   // không chứng từ đứng ở hàng "Thông tin phiếu"; chưa chọn nguồn thì chưa biết hỏi gì).
+  const { data: sources } = useQuery({
+    queryKey: ["intake-source-lines", intakeId],
+    enabled: !!sourceKind && intakeId != null,
+    // Phiếu ghi tăng khác của cùng phiếu nguồn có thể vừa lập: mở form là đọc lại.
+    refetchOnMount: "always",
+    queryFn: ({ signal }) => kyInstance.get(`equipment_intakes/${intakeId}/source-lines`, { signal }).json<SourceLine[]>(),
+  });
   const headless = !originCode || !hasDocumentHead(originCode);
   const { setValue, getValues } = useFormContext();
-  const { fields, insert, remove, move } = useFieldArray({
+  const { fields, insert, remove, replace } = useFieldArray({
     control,
     name,
     rules: {
@@ -1157,7 +1040,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
     return `${cap(noun ?? "chứng từ")} ${i + 1}${d?.supplier ? ` · ${d.supplier}` : d?.documentNo ? ` · số ${d.documentNo}` : ""}`;
   };
 
-  // Luôn có ít nhất một hoá đơn; dòng chưa thuộc hoá đơn nào (lập từ kế hoạch, Excel, phiếu cũ) vào hoá đơn đầu.
+  // Luôn có ít nhất một hoá đơn; dòng chưa thuộc hoá đơn nào (lập từ kế hoạch, phiếu cũ) vào hoá đơn đầu.
   useEffect(() => {
     if (!documents.length) {
       appendDoc(newDocument(), { shouldFocus: false });
@@ -1288,60 +1171,64 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
     return pos;
   };
 
+  const blankLine = (catalog: { id: number; name?: string | null; assetCategory?: string | null; physicalOrDigital?: string | null }, key: string, roomId?: number | null) => ({
+    ...EMPTY_LINE,
+    catalog: { id: catalog.id },
+    name: catalog.name ?? "",
+    assetCategory: (catalog.assetCategory ?? null) as any,
+    physicalOrDigital: catalog.physicalOrDigital ?? "PHYSICAL",
+    room: { id: (roomId ?? store?.id ?? null) as any },
+    docKey: key,
+  });
+
   /**
-   * Thêm thiết bị vào hoá đơn \`key\`: hoá đơn đó đã có ĐÚNG MỘT dòng cùng thiết bị, cùng đơn giá thì cộng số lượng; còn lại
-   * (chưa có, đã tách nhiều dòng, khác đơn giá, dòng Excel có model / hãng / thông tin khác) thì thêm dòng.
+   * Thêm thiết bị vào hoá đơn `key`: hoá đơn đó đã có ĐÚNG MỘT dòng cùng thiết bị thì cộng số lượng; còn lại (chưa có, đã
+   * tách nhiều dòng) thì thêm dòng.
    */
-  const add = (rows: Added[], key: string, roomId?: number | null) => {
+  const add = (picked: PickedCatalog[], key: string, roomId?: number | null) => {
     const current = [...((getValues(name) ?? []) as any[])];
-    for (const { catalog, quantity = 1, unitPrice, model, manufacturer, otherInfo, fromExcel } of rows) {
+    for (const catalog of picked) {
       const same = current.filter((l) => Number(l?.catalog?.id) === catalog.id && l?.docKey === key);
-      const at = same.length === 1 && !otherInfo && !model && !manufacturer
-        // Dòng Excel chỉ gộp khi CÙNG đơn giá (cùng trống hoặc cùng số): dòng trống giá không nhận giá của dòng khác
-        // (B12). Chọn từ danh mục (không kèm giá) thì vẫn cộng vào dòng sẵn có.
-        && (fromExcel
-          ? (unitPrice ?? null) === (same[0]?.unitPrice == null || same[0]?.unitPrice === "" ? null : Number(same[0].unitPrice))
-          : unitPrice == null || same[0]?.unitPrice == null || Number(same[0].unitPrice) === Number(unitPrice))
-        ? current.indexOf(same[0]) : -1;
-      if (at >= 0) {
-        const l = current[at];
-        const q = Number(l.receivedQuantity ?? 0) + quantity;
+      if (same.length === 1) {
+        const at = current.indexOf(same[0]);
+        const q = Number(same[0].receivedQuantity ?? 0) + 1;
         setValue(`${name}.${at}.receivedQuantity`, q, { shouldDirty: true });
         setValue(`${name}.${at}.documentQuantity`, q, { shouldDirty: true });
-        if (fromExcel) setValue(`${name}.${at}.fromExcel`, true);
-        if (unitPrice != null) setValue(`${name}.${at}.unitPrice`, unitPrice, { shouldDirty: true });
-        current[at] = { ...l, receivedQuantity: q };
+        current[at] = { ...same[0], receivedQuantity: q };
         continue;
       }
-      const line = {
-        ...EMPTY_LINE,
-        catalog: { id: catalog.id },
-        name: catalog.name ?? "",
-        assetCategory: catalog.assetCategory ?? null,
-        physicalOrDigital: catalog.physicalOrDigital ?? "PHYSICAL",
-        receivedQuantity: quantity,
-        documentQuantity: quantity,
-        unitPrice: unitPrice ?? null,
-        fromExcel: !!fromExcel,
-        model: model ?? null,
-        manufacturer: manufacturer ?? null,
-        otherInfo: otherInfo ?? null,
-        room: { id: roomId ?? store?.id ?? null },
-        docKey: key,
-      };
+      const line = blankLine(catalog, key, roomId);
       const pos = insertAt(current, key);
       insert(pos, line, { shouldFocus: false });
       current.splice(pos, 0, line);
     }
   };
 
-  /** Chuyển một thiết bị sang hoá đơn khác: đổi \`docKey\` và dời dòng xuống cuối hoá đơn đó. */
+  /** Lấy thiết bị của phiếu nguồn vào hoá đơn `key` — dựng lại cả mảng dòng một lượt (tách, chuyển, gộp). */
+  const [rebuilt, setRebuilt] = useState<any[] | null>(null);
+  const takeSource = (picks: { source: SourceLine; quantity: number }[], key: string) => {
+    const next = takeFromSource((getValues(name) ?? []) as any[], documents.map((d) => d.key), key, picks, (s) =>
+      blankLine({ id: s.catalogId, name: s.name, assetCategory: s.assetCategory, physicalOrDigital: s.physicalOrDigital }, key), store?.id ?? null);
+    replace(next);
+    setRebuilt(next);
+  };
+  // Mảng lồng (từng cái) nằm trong dòng: ghi lại sau khi mảng dòng mới đã có, như lúc tách dòng.
+  useEffect(() => {
+    if (!rebuilt || fields.length !== rebuilt.length) return;
+    rebuilt.forEach((l, i) => {
+      setValue(`${name}.${i}.unitRooms`, l?.unitRooms ?? [], { shouldDirty: true });
+      setValue(`${name}.${i}.units`, l?.units ?? [], { shouldDirty: true });
+    });
+    setRebuilt(null);
+  }, [rebuilt, fields, name, setValue]);
+
+  /** Chuyển một thiết bị sang hoá đơn khác: đã có dòng cùng thiết bị ở đó thì cộng vào, không thì dời xuống cuối hoá đơn. */
   const moveLine = (index: number, key: string) => {
-    const current = [...((getValues(name) ?? []) as any[])];
-    setValue(`${name}.${index}.docKey`, key, { shouldDirty: true });
-    const rest = current.filter((_, i) => i !== index);
-    const pos = insertAt(rest, key);
-    if (pos !== index) move(index, pos);
+    const current = (getValues(name) ?? []) as any[];
+    const bulk = catalogs.get(Number(current[index]?.catalog?.id))?.trackingType === "bulk";
+    const next = moveToDocument(current, index, documents.map((d) => d.key), key, bulk, store?.id ?? null);
+    replace(next);
+    setRebuilt(next);
   };
 
   /** Xoá hoá đơn cùng các thiết bị của nó. */
@@ -1351,24 +1238,6 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
     if (idx.length) remove(idx);
     removeDoc(di);
   };
-
-  /**
-   * Hoá đơn điện tử vừa chọn ở ô "Tệp hoá đơn" của MỘT hoá đơn: điền nhà cung cấp, mã số thuế, số, ngày vào chính hoá đơn
-   * đó — chỉ những ô còn trống, không đè thứ người dùng đã gõ — và thêm các thiết bị đã ghép vào hoá đơn đó. Tệp XML đã
-   * nằm trong ô tệp, không thêm lại.
-   */
-  const importInvoice = (r: InvoiceImport, key: string) => {
-    const di = documents.findIndex((d) => d?.key === key);
-    if (di < 0) return;
-    const head = { supplier: r.supplier, taxCode: r.taxCode, contact: r.contact, documentNo: r.documentNo, documentDate: r.documentDate };
-    for (const [k, v] of Object.entries(head)) {
-      const current = getValues(`documents.${di}.${k}`);
-      if (v && (current == null || String(current).trim() === "")) setValue(`documents.${di}.${k}`, v, { shouldDirty: true, shouldValidate: true });
-    }
-    // Phiếu theo kế hoạch: hoá đơn chỉ điền thông tin hoá đơn, không thêm dòng thiết bị (dòng đã đi theo kế hoạch).
-    if (!addLocked) add(r.rows.map((x) => ({ catalog: x.catalog, quantity: x.quantity, unitPrice: x.unitPrice })), key);
-  };
-  const invoiceReader = useInvoiceReader(importInvoice);
 
   const browsingDoc = browsing ? documents.find((d) => d.key === browsing) : undefined;
   const chosen = new Set<number>(lines.filter((l) => l?.docKey === browsing).map((l) => Number(l?.catalog?.id)).filter((id) => Number.isFinite(id)));
@@ -1381,16 +1250,29 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
           aside={lines.length ? `${noun && documents.length > 1 ? `${documents.length} ${noun} · ` : ""}${countText(lines)}` : undefined}
           summary={lines.length ? countText(lines) : <span className="text-destructive">Chưa có thiết bị</span>}
           actions={actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : undefined} />
-        {invoiceReader.dialog}
       </div>
+      {sourceKind ? (
+        <SourceLinesDialog
+          open={browsing != null}
+          onOpenChange={(o) => { if (!o) setBrowsing(null); }}
+          sources={sources ?? []}
+          lines={lines}
+          docKey={browsing ?? ""}
+          target={noun && documents.length > 1 && browsing ? `${cap(noun)} ${docIndex(browsing) + 1}` : null}
+          noun={noun}
+          plan={sourceKind === "plan"}
+          labelOf={(k) => `${cap(noun ?? "chứng từ")} ${docIndex(k) + 1}`}
+          onPick={(picks) => { if (browsing) takeSource(picks, browsing); }}
+        />
+      ) : null}
       <CatalogPickerDialog
-        open={browsing != null}
+        open={!sourceKind && browsing != null}
         onOpenChange={(o) => { if (!o) setBrowsing(null); }}
         schoolId={schoolId}
         exclude={chosen}
         title={browsingDoc && noun && documents.length > 1 ? `Chọn thiết bị cho ${labelOf(docIndex(browsing ?? undefined)).toLowerCase()}` : undefined}
         onPick={(rows, roomId) => {
-          if (browsing) add(rows.map((c) => ({ catalog: c })), browsing, roomId);
+          if (browsing) add(rows, browsing, roomId);
           setBrowsing(null);
         }}
       />
@@ -1449,25 +1331,31 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
                     Thiết bị
                     {docLines.length ? <span className="text-muted-foreground ms-1.5 font-normal tabular-nums">({countText(docLines.map(({ i }) => lines[i]), true)})</span> : null}
                   </span>
-                  <LinesToolbar locked={locked ?? addLocked} onAdd={(rows) => add(rows, doc.key)} onBrowse={() => setBrowsing(doc.key)} />
+                  <LinesToolbar locked={locked} onBrowse={() => setBrowsing(doc.key)}
+                    label={sourceKind === "plan" ? "Thêm từ kế hoạch" : sourceKind ? "Thêm từ biên bản" : undefined}
+                    hint={sourceKind ? `Chỉ thiết bị ${sourceKind === "plan" ? "trong kế hoạch" : "thừa của biên bản"}` : undefined}
+                    full={!sourceKind ? undefined
+                      : !sources ? "Đang tải thiết bị của phiếu nguồn"
+                        : sources.every((s) => sourceUsage(lines, s, doc.key).max === 0)
+                          ? `Không còn thiết bị nào của ${sourceKind === "plan" ? "kế hoạch" : "biên bản"} để thêm vào đây` : undefined} />
                 </div>
                 <div className="overflow-x-auto border-t">
-                  <Table className="min-w-[62rem] table-fixed">
+                  <Table className="min-w-[46rem] table-fixed">
                     <colgroup>
-                      <col className="w-10" />
-                      <col className="w-32" />
+                      <col className="w-9" />
+                      <col className="w-29" />
                       <col />
+                      <col className="w-26" />
+                      <col className="w-17" />
+                      <col className="w-30" />
+                      <col className="w-26" />
                       <col className="w-24" />
-                      <col className="w-16" />
-                      <col className="w-32" />
-                      <col className="w-32" />
-                      <col className="w-28" />
-                      <col className="w-10" />
+                      <col className={noun && documents.length > 1 ? "w-19" : "w-10"} />
                     </colgroup>
                     <TableHeader className="bg-surface-subtle">
                       <TableRow>
                         <TableHead className="text-center">#</TableHead>
-                        <TableHead>Mã DM thiết bị</TableHead>
+                        <TableHead title="Mã danh mục thiết bị">Mã DM</TableHead>
                         <TableHead>Thiết bị <span className="text-destructive">*</span></TableHead>
                         <TableHead className="pe-4 text-right">Số lượng <span className="text-destructive">*</span></TableHead>
                         <TableHead>ĐVT</TableHead>
@@ -1483,9 +1371,8 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
                     <TableBody>
                       {docLines.length === 0 ? (
                         <TableEmpty colSpan={COLS} compact icon={<PackageSearch />} title="Chưa có thiết bị"
-                          description={locked ?? (purchase
-                            ? "Thêm thiết bị, hoặc chọn tệp XML hoá đơn điện tử ở ô Tệp hoá đơn."
-                            : "Thêm thiết bị trong danh mục, hoặc nhập từ Excel.")} />
+                          description={locked ?? (sourceKind === "plan" ? "Thêm từ kế hoạch, hoặc chuyển từ hoá đơn khác sang."
+                            : sourceKind ? "Thêm thiết bị thừa của biên bản." : "Thêm thiết bị trong danh mục.")} />
                       ) : docLines.map(({ f: field, i: index }) => {
                         const l = lines[index];
                         const catalog = l?.catalog?.id ? catalogs.get(Number(l.catalog.id)) : undefined;
@@ -1526,8 +1413,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
                 {/* Tệp của hoá đơn: sau bảng thiết bị, vùng thả một dòng. */}
                 {noun ? (
                   <div className="border-t px-4 py-3">
-                    <DocumentFiles control={control} index={di}
-                      onInvoiceXml={purchase && !locked ? (file) => invoiceReader.read(file, doc.key) : undefined} />
+                    <DocumentFiles control={control} index={di} />
                   </div>
                 ) : null}
               </div>

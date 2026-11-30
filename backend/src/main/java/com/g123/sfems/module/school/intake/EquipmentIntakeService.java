@@ -3,7 +3,6 @@ package com.g123.sfems.module.school.intake;
 import com.g123.sfems.module.school.voucher.VoucherCampus;
 import com.g123.sfems.module.school.facility.CampusScope.CampusLabel;
 import com.g123.sfems.domain.catalog.acquisitionmethod.AcquisitionMethod;
-import com.g123.sfems.domain.catalog.enums.AssetCategory;
 import com.g123.sfems.domain.catalog.equipmentcatalog.EquipmentCatalog;
 import com.g123.sfems.domain.catalog.equipmentcatalog.TrackingType;
 import com.g123.sfems.domain.catalog.originsource.OriginRule;
@@ -723,6 +722,13 @@ public class EquipmentIntakeService implements RecordAccess {
             out.add(document);
         }
         if (!existing.isEmpty()) {
+            // Dòng đang lưu còn trỏ tới hoá đơn bị bỏ: gỡ TRƯỚC khi hoá đơn bị xoá. Các dòng được dựng lại sau (buildLines),
+            // nhưng giữa chừng có truy vấn làm Hibernate ghi xuống — dòng trỏ tới hoá đơn đã xoá là lỗi 500.
+            for (EquipmentIntakeLine line : intake.getLines()) {
+                if (line.getDocument() != null && existing.containsKey(line.getDocument().getId())) {
+                    line.setDocument(null);
+                }
+            }
             entityManager.createQuery("delete from Attachment a where a.resource = :resource and a.recordId in :ids")
                     .setParameter("resource", EquipmentIntakeDocumentAccess.RESOURCE_NAME)
                     .setParameter("ids", existing.keySet())
@@ -943,14 +949,14 @@ public class EquipmentIntakeService implements RecordAccess {
             if (document.getAcquisitionMethod() != null
                     && rule.excludedAcquisitionMethods().contains(document.getAcquisitionMethod().getSystemKey())) {
                 throw new FieldValidationException("documents",
-                        "Chứng từ %d: hình thức mua sắm \"%s\" không đi với nguồn hình thành \"%s\""
-                                .formatted(document.getDocNo(), document.getAcquisitionMethod().getName(), rule.label()));
+                        "%s %d: hình thức mua sắm \"%s\" không đi với nguồn hình thành \"%s\""
+                                .formatted(documentWord(rule), document.getDocNo(), document.getAcquisitionMethod().getName(), rule.label()));
             }
             FundingSource funding = document.getFundingSource();
             if (funding != null && !rule.allows(funding)) {
                 throw new FieldValidationException("documents",
-                        "Chứng từ %d: nguồn kinh phí \"%s\" không đi với nguồn hình thành \"%s\". Chọn một trong: %s"
-                                .formatted(document.getDocNo(), funding.label(), rule.label(),
+                        "%s %d: nguồn kinh phí \"%s\" không đi với nguồn hình thành \"%s\". Chọn một trong: %s"
+                                .formatted(documentWord(rule), document.getDocNo(), funding.label(), rule.label(),
                                         rule.fundingSources().stream().map(FundingSource::label)
                                                 .collect(Collectors.joining(", "))));
             }
@@ -986,6 +992,11 @@ public class EquipmentIntakeService implements RecordAccess {
                 line.setAcquisitionNote(null);
             }
         }
+    }
+
+    /** Tên chứng từ như trên màn hình: hàng mua là "Hoá đơn", nguồn khác gọi chung. */
+    private static String documentWord(OriginRule rule) {
+        return rule.acquisitionMethod() ? "Hoá đơn" : "Chứng từ";
     }
 
     /** Hình thức mua sắm "Khác" — mục duy nhất phải ghi rõ, vì tự nó không nói mua bằng cách nào. */
@@ -1270,6 +1281,84 @@ public class EquipmentIntakeService implements RecordAccess {
         }
     }
 
+    /**
+     * Một thiết bị của phiếu nguồn: số phiếu nguồn cho, phần phiếu ghi tăng khác đã nhận, và trần còn lại cho phiếu này
+     * (mọi hoá đơn cộng lại — cùng luật {@code checkSource}).
+     */
+    public record SourceLine(Long catalogId, String catalogCode, String name, String unitName, String trackingType,
+            String assetCategory, String physicalOrDigital, int planned, int others, int left) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<SourceLine> sourceLines(Long id) {
+        EquipmentIntake intake = get(id);
+        if (intake.getSourceId() == null
+                || !(PROPOSALS.equals(intake.getSourceResource()) || SESSIONS.equals(intake.getSourceResource()))) {
+            return List.of();
+        }
+        Map<Long, Integer> allowed = sourceAllowed(intake);
+        if (allowed.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Integer> others = sourceOthers(intake);
+        return entityManager.createQuery(
+                        "select c from EquipmentCatalog c left join fetch c.unit where c.id in :ids order by c.code, c.id",
+                        EquipmentCatalog.class)
+                .setParameter("ids", allowed.keySet())
+                .getResultList().stream()
+                .map(c -> {
+                    int planned = allowed.get(c.getId());
+                    int taken = others.getOrDefault(c.getId(), 0);
+                    return new SourceLine(c.getId(), c.getCode(), c.getName(),
+                            c.getUnit() == null ? null : c.getUnit().getName(),
+                            c.getTrackingType() == null ? null : c.getTrackingType().name().toLowerCase(java.util.Locale.ROOT),
+                            c.getAssetCategory() == null ? null : c.getAssetCategory().name(),
+                            c.getPhysicalOrDigital() == null ? null : c.getPhysicalOrDigital().name(),
+                            planned, taken, Math.max(0, planned - taken));
+                })
+                .toList();
+    }
+
+    /** Số phiếu nguồn cho ghi tăng theo từng thiết bị (id danh mục). */
+    private Map<Long, Integer> sourceAllowed(EquipmentIntake intake) {
+        Map<Long, Integer> allowed = new HashMap<>();
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = entityManager.createNativeQuery(PROPOSALS.equals(intake.getSourceResource())
+                        // Số sẽ mua của dòng (PurchaseProposalLine.effectiveQuantity): số đưa vào kế hoạch, chưa có thì số đề nghị.
+                        ? "SELECT catalog_id, SUM(COALESCE(planned_quantity, quantity, 0)) FROM purchase_proposal_lines"
+                                + " WHERE proposal_id = :id AND COALESCE(planned_quantity, quantity, 0) > 0 GROUP BY catalog_id"
+                        : "SELECT catalog_id, SUM(quantity) FROM inventory_surplus WHERE session_id = :id GROUP BY catalog_id")
+                .setParameter("id", intake.getSourceId())
+                .setFlushMode(FlushModeType.COMMIT)
+                .getResultList();
+        for (Object[] r : rows) {
+            allowed.put(((Number) r[0]).longValue(), ((Number) r[1]).intValue());
+        }
+        return allowed;
+    }
+
+    /**
+     * Phần đã nằm ở phiếu ghi tăng KHÁC lập từ cùng phiếu nguồn. Không đẩy (flush) các dòng đang sửa của phiếu này
+     * xuống trước — chúng bị loại khỏi phép đếm, và chưa qua hết các bước kiểm.
+     */
+    private Map<Long, Integer> sourceOthers(EquipmentIntake intake) {
+        Map<Long, Integer> others = new HashMap<>();
+        for (Object[] r : entityManager.createQuery("""
+                        select l.catalog.id, sum(l.receivedQuantity) from EquipmentIntakeLine l
+                        where l.intake.sourceResource = :resource and l.intake.sourceId = :id
+                          and l.intake.status not in :dead and l.intake.id <> :self
+                        group by l.catalog.id""", Object[].class)
+                .setParameter("resource", intake.getSourceResource())
+                .setParameter("id", intake.getSourceId())
+                .setParameter("dead", List.of(VoucherStatus.CANCELLED, VoucherStatus.REJECTED))
+                .setParameter("self", intake.getId() == null ? -1L : intake.getId())
+                .setFlushMode(FlushModeType.COMMIT)
+                .getResultList()) {
+            others.put((Long) r[0], ((Number) r[1]).intValue());
+        }
+        return others;
+    }
+
     /** Phiếu nguồn của phiếu ghi tăng: đề xuất mua sắm (trong kế hoạch được duyệt), biên bản kiểm kê. */
     static final String PROPOSALS = "purchase_proposals";
     static final String SESSIONS = "inventory_sessions";
@@ -1321,35 +1410,8 @@ public class EquipmentIntakeService implements RecordAccess {
                     : "Biên bản kiểm kê %s chưa được duyệt — chưa ghi tăng thiết bị thừa theo nó được".formatted(nullToDash(intake.getSourceCode())));
         }
 
-        Map<Long, Integer> allowed = new HashMap<>();
-        @SuppressWarnings("unchecked")
-        List<Object[]> rows = entityManager.createNativeQuery(proposal
-                        // Số sẽ mua của dòng (PurchaseProposalLine.effectiveQuantity): số đưa vào kế hoạch, chưa có thì số đề nghị.
-                        ? "SELECT catalog_id, SUM(COALESCE(planned_quantity, quantity, 0)) FROM purchase_proposal_lines"
-                                + " WHERE proposal_id = :id AND COALESCE(planned_quantity, quantity, 0) > 0 GROUP BY catalog_id"
-                        : "SELECT catalog_id, SUM(quantity) FROM inventory_surplus WHERE session_id = :id GROUP BY catalog_id")
-                .setParameter("id", intake.getSourceId())
-                .setFlushMode(FlushModeType.COMMIT)
-                .getResultList();
-        for (Object[] r : rows) {
-            allowed.put(((Number) r[0]).longValue(), ((Number) r[1]).intValue());
-        }
-        // Phần đã nằm ở phiếu ghi tăng KHÁC lập từ cùng phiếu nguồn. Không đẩy (flush) các dòng đang sửa của phiếu này
-        // xuống trước — chúng bị loại khỏi phép đếm, và chưa qua hết các bước kiểm.
-        Map<Long, Integer> others = new HashMap<>();
-        for (Object[] r : entityManager.createQuery("""
-                        select l.catalog.id, sum(l.receivedQuantity) from EquipmentIntakeLine l
-                        where l.intake.sourceResource = :resource and l.intake.sourceId = :id
-                          and l.intake.status not in :dead and l.intake.id <> :self
-                        group by l.catalog.id""", Object[].class)
-                .setParameter("resource", resource)
-                .setParameter("id", intake.getSourceId())
-                .setParameter("dead", List.of(VoucherStatus.CANCELLED, VoucherStatus.REJECTED))
-                .setParameter("self", intake.getId() == null ? -1L : intake.getId())
-                .setFlushMode(FlushModeType.COMMIT)
-                .getResultList()) {
-            others.put((Long) r[0], ((Number) r[1]).intValue());
-        }
+        Map<Long, Integer> allowed = sourceAllowed(intake);
+        Map<Long, Integer> others = sourceOthers(intake);
 
         Map<Long, Integer> mine = new LinkedHashMap<>();
         Map<Long, String> names = new HashMap<>();
@@ -1483,14 +1545,6 @@ public class EquipmentIntakeService implements RecordAccess {
                 continue;
             }
             // Đơn giá KHÔNG bắt buộc: nguyên giá chỉ ghi khi có dữ liệu (HSMT 3.5.3), không vào điều kiện hồ sơ chuẩn.
-            // Hoá chất có hạn dùng: thiếu nó thì màn Thiết bị không báo được lô sắp / đã hết hạn — hoá chất
-            // hết hạn vẫn nằm trong kho như còn dùng được.
-            if (isChemical(line) && line.getCatalog().getTrackingType() == TrackingType.BULK
-                    && line.getExpiryDate() == null) {
-                throw new FieldValidationException("lines",
-                        "Dòng %d (%s): nhập hạn sử dụng — hoá chất bắt buộc có hạn sử dụng."
-                                .formatted(line.getLineNo(), line.getName()));
-            }
             if (line.getCatalog().getTrackingType() == TrackingType.SERIAL) {
                 generating.add(line);
             }
@@ -1514,13 +1568,6 @@ public class EquipmentIntakeService implements RecordAccess {
                                 .formatted(where, line.getCatalog().getName()));
             }
         }
-    }
-
-    /** Phân loại của dòng — khai riêng, không thì theo thiết bị trong danh mục (như lúc sinh tài sản). */
-    private static boolean isChemical(EquipmentIntakeLine line) {
-        AssetCategory category = line.getAssetCategory() != null
-                ? line.getAssetCategory() : line.getCatalog().getAssetCategory();
-        return category == AssetCategory.CHEMICAL;
     }
 
     /** Trường của phiếu: theo payload, vắng thì theo tài khoản đang đăng nhập. */

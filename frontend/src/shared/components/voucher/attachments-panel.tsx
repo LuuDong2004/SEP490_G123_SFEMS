@@ -66,10 +66,7 @@ export function AttachmentsPanel({
   section,
   field,
   hint,
-  onAdded,
 }: {
-  /** Gọi với các tệp vừa đính kèm được — vd. tệp XML hoá đơn điện tử thì đọc luôn. */
-  onAdded?: (files: File[]) => void;
   /** Vẽ như một trường form (nhãn + vùng kéo thả, `FileDrop`) — cùng dáng với `PendingAttachments field` trước khi lưu. */
   field?: boolean;
   /** Dòng phụ trong vùng kéo thả khi chưa có tệp (chỉ khi `field`). */
@@ -134,7 +131,6 @@ export function AttachmentsPanel({
     await queryClient.invalidateQueries({ queryKey: key });
     setBusy(false);
     if (input.current) input.current.value = "";
-    if (done.length) onAdded?.(done);
   }
 
   async function download(file: AttachmentInfo) {

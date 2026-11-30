@@ -7,7 +7,14 @@ import { FormItem, FormLabel } from "@/shared/ui/form";
 import { OTHER_ACQUISITION_KEY } from "@/domains/equipment/types";
 
 type Method = { id: number; code: string; name: string; systemKey?: string | null };
-type Value = { id?: number | null; code?: string | null; name?: string | null } | null | undefined;
+type Value = { id?: number | null; code?: string | null; name?: string | null; systemKey?: string | null } | null | undefined;
+
+/** Danh mục hình thức mua sắm. Luật so theo `systemKey` (TAP_TRUNG, KHAC…) — `code` là mã hiển thị HTM001…, quản trị đổi được. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAcquisitionMethods(): Method[] {
+  const { result } = useList<Method>({ resource: "acquisition_methods", pagination: { currentPage: 1, pageSize: 50 } });
+  return result?.data ?? [];
+}
 
 /**
  * Hình thức mua sắm (danh mục ngắn: tập trung, đấu thầu, chỉ định thầu, mua trực tiếp, khác) — một ô chọn; "Khác" ghi
@@ -15,7 +22,7 @@ type Value = { id?: number | null; code?: string | null; name?: string | null } 
  * chi tiết từng dòng.
  */
 export function AcquisitionChoice({ label, hint, value, onChange, note, onNoteChange, clearable, exclude }: {
-  /** Mã hình thức không chọn được với nguồn hình thành đang chọn (`OriginRule.excludedAcquisitionMethods`). */
+  /** `systemKey` của hình thức không chọn được với nguồn hình thành đang chọn (`OriginRule.excludedAcquisitionMethods`). */
   exclude?: string[];
   label: string;
   hint?: string;
@@ -25,10 +32,11 @@ export function AcquisitionChoice({ label, hint, value, onChange, note, onNoteCh
   onNoteChange: (note: string) => void;
   clearable?: boolean;
 }) {
-  const { result } = useList<Method>({ resource: "acquisition_methods", pagination: { currentPage: 1, pageSize: 50 } });
-  const methods = (result?.data ?? []).filter((m) => !exclude?.includes(m.code));
+  const all = useAcquisitionMethods();
+  const methods = all.filter((m) => !m.systemKey || !exclude?.includes(m.systemKey));
   // Đổi nguồn hình thành làm hình thức đang chọn không còn hợp (tự mua → "Mua sắm tập trung"): bỏ chọn, không để máy chủ từ chối.
-  const stale = !!value?.code && !!exclude?.includes(value.code);
+  const currentKey = value?.id ? (all.find((m) => m.id === value.id)?.systemKey ?? value.systemKey) : null;
+  const stale = !!currentKey && !!exclude?.includes(currentKey);
   useEffect(() => {
     if (stale) onChange(null);
   }, [stale, onChange]);

@@ -10,7 +10,6 @@ import { useEffect, useRef, useState } from "react";
 import { useFormContext, useWatch, type Control } from "react-hook-form";
 import { EquipmentDetail, EquipmentEditBelow, EquipmentStats } from "./equipment-detail";
 import { EquipmentPhoto } from "./equipment-photo";
-import { ExpiryValue } from "./expiry";
 import { RoomPickerField } from "./room-picker";
 import { FundingSelect } from "@/shared/components/form/funding-select";
 import { useOriginRules } from "@/shared/hooks/use-origin-rules";
@@ -411,8 +410,8 @@ function TechIdentity({ control }: { control: Control<any> }) {
   );
 }
 
-/** Năm sản xuất, hết hạn bảo hành, hạn sử dụng (lô vật tư) — nhóm "Kỹ thuật, bảo hành". */
-function TechDates({ control, consumable }: { control: Control<any>; consumable: boolean }) {
+/** Năm sản xuất, hết hạn bảo hành — nhóm "Kỹ thuật, bảo hành". */
+function TechDates({ control }: { control: Control<any> }) {
   // Cùng luật với máy chủ (`EquipmentService.requireDatesConsistent`). Ngày là chuỗi yyyy-MM-dd nên so chuỗi được.
   const { getValues } = useFormContext();
   const vn = (d: string) => d.split("-").reverse().join("/");
@@ -436,11 +435,6 @@ function TechDates({ control, consumable }: { control: Control<any>; consumable:
           return !v || !bought || v > bought
             || `Hết hạn bảo hành phải sau ${getValues("purchaseDate") ? "ngày mua" : "ngày tiếp nhận"} (${vn(bought)})`;
         } } }} />
-      {consumable ? <Field control={control} name="expiryDate" label="Hạn sử dụng" type="date" hint="Của lô vật tư, hoá chất. Còn dưới 30 ngày thì màn Thiết bị báo sắp hết hạn."
-        rules={{ validate: { afterReceived: (v: string | null) => {
-          const received: string | null = getValues("receivedDate") || null;
-          return !v || !received || v > received || `Hạn sử dụng phải sau ngày tiếp nhận (${vn(received)})`;
-        } } }} /> : null}
     </>
   );
 }
@@ -473,7 +467,6 @@ function EquipmentFields({ control, record, part = "all" }: { control: Control<a
   };
 
   const assetCategory = useWatch({ control, name: "assetCategory" });
-  const consumable = assetCategory === "SUPPLY" || assetCategory === "CHEMICAL";
   const physical = useWatch({ control, name: "physicalOrDigital" });
   return (
     <>
@@ -536,7 +529,7 @@ function EquipmentFields({ control, record, part = "all" }: { control: Control<a
               const received: string | null = getValues("receivedDate") || null;
               return !v || !received || v <= received || "Ngày mua không được sau ngày tiếp nhận";
             } } }} />}
-        {part === "all" ? <TechDates control={control} consumable={consumable} /> : null}
+        {part === "all" ? <TechDates control={control} /> : null}
         {record?.usageStartYear != null ? <LockedValue label="Năm đưa vào sử dụng" value={record.usageStartYear} why={keptWhy(record)} />
           : <Field control={control} name="usageStartYear" label="Năm đưa vào sử dụng" type="number" numberRule="YEAR" />}
         {record?.originalValue != null ? <LockedValue label="Nguyên giá (đ)" value={money.format(Number(record.originalValue))} why={keptWhy(record)} />
@@ -548,7 +541,7 @@ function EquipmentFields({ control, record, part = "all" }: { control: Control<a
       {part === "tech" ? (
         <div className={flow}>
           <TechIdentity control={control} />
-          <TechDates control={control} consumable={consumable} />
+          <TechDates control={control} />
         </div>
       ) : null}
 
@@ -814,7 +807,6 @@ export const EQUIPMENT_EXTRA = {
     purchaseDate: null,
     originalValue: null,
     warrantyExpiry: null,
-    expiryDate: null,
     room: { id: null },
     manager: { id: null },
     condition: "TOT",
@@ -939,10 +931,6 @@ export const EQUIPMENT_EXTRA = {
     ...(r?.purchaseDate && [r?.intakeDocument?.documentDate, r?.receivedDate].includes(r.purchaseDate)
       ? [] : [{ label: "Ngày mua", value: formatPlainDate(r?.purchaseDate) }]),
     { label: "Hết hạn bảo hành", value: formatPlainDate(r?.warrantyExpiry) },
-    // Hạn sử dụng chỉ vật tư tiêu hao, hoá chất có — thiết bị khác không có dòng này.
-    ...(r?.expiryDate || r?.assetCategory === "SUPPLY" || r?.assetCategory === "CHEMICAL"
-      ? [{ label: "Hạn sử dụng", value: <ExpiryValue date={r?.expiryDate} /> }]
-      : []),
     { label: "Năm sản xuất", value: r?.productionYear ?? "—" },
     // Năm đưa vào sử dụng mặc định là năm tiếp nhận: chỉ hiện khi khác năm đó.
     ...(r?.usageStartYear != null && String(r.usageStartYear) !== String(r?.receivedDate ?? "").slice(0, 4)

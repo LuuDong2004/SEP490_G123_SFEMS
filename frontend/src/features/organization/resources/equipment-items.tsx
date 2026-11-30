@@ -18,8 +18,7 @@ import { ROW_ACTIONS_COLUMN, RowActions } from "@/shared/components/data-table/r
 import { ListToolbar, ToolbarExtrasProvider, useToolbarExtras } from "@/shared/components/views/list-view";
 import { DOWNLOAD_TIMEOUT, kyInstance } from "@/shared/api/data";
 import { EquipmentExportDialog } from "./equipment-export-dialog";
-import { DEFAULT_PAGE_SIZE, formatPlainDate, quantityFormat, readableUnit } from "@/shared/lib/format";
-import { ExpiryBadge, daysToExpiry } from "./expiry";
+import { DEFAULT_PAGE_SIZE, quantityFormat, readableUnit } from "@/shared/lib/format";
 import { usePerspective } from "@/shared/hooks/use-perspective";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
@@ -47,8 +46,6 @@ type ItemRow = {
   originSource: { id: number; name: string } | null;
   /** Năm đưa vào sử dụng — trên hồ sơ, không có thì năm tiếp nhận. */
   inUseYear: number | null;
-  /** Hạn sử dụng của lô vật tư, hoá chất. */
-  expiryDate: string | null;
   intake: { id: number; code?: string } | null;
   profileComplete?: boolean;
   missingProfile?: string[];
@@ -135,19 +132,6 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
           </Badge>
         ),
       }),
-      // Hạn sử dụng: chỉ lô vật tư, hoá chất có.
-      h.accessor((r) => r.expiryDate ?? "", {
-        id: "expiryDate", header: "Hạn sử dụng", size: 120, enableSorting: false,
-        // Quá hạn: chỉ nhãn "Hết hạn" (ngày xem khi rê chuột) — đọc lướt cả cột là thấy lô nào phải huỷ.
-        cell: ({ row }) => !row.original.expiryDate ? null : (daysToExpiry(row.original.expiryDate) ?? 0) < 0 ? (
-          <Badge variant="destructive" title={`Hết hạn ngày ${formatPlainDate(row.original.expiryDate)}`}>Hết hạn</Badge>
-        ) : (
-          <span className="flex flex-col items-start gap-0.5">
-            <span className="tabular-nums">{formatPlainDate(row.original.expiryDate)}</span>
-            <ExpiryBadge date={row.original.expiryDate} />
-          </span>
-        ),
-      }),
       h.accessor((r) => r.intake?.code ?? "", {
         id: "intake", header: "Phiếu ghi tăng", size: 140, enableSorting: false,
         cell: ({ row }) =>
@@ -211,11 +195,10 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
-    // Hạn sử dụng chỉ lô vật tư, hoá chất có — mặc định ẩn, bật lại ở "Cột hiển thị" (lựa chọn được nhớ).
     getRowId: (r: ItemRow) => String(r.id),
     initialState: {
       columnPinning: { right: ["actions"] },
-      columnVisibility: { expiryDate: false, serialNumber: false, originSource: false, inUseYear: false },
+      columnVisibility: { serialNumber: false, originSource: false, inUseYear: false },
     },
     meta: { exportResource: "equipment_items", ...(wide ? { openExport: () => setExportOpen(true) } : {}) },
     refineCoreProps: {

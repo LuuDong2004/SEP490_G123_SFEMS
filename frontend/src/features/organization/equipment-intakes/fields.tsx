@@ -14,7 +14,7 @@ export type DocumentForm = {
   documentDate: string | null;
   fundingSource: string | null;
   fundingNote: string;
-  acquisitionMethod: { id: number | null; code?: string | null; name?: string | null };
+  acquisitionMethod: { id: number | null; code?: string | null; name?: string | null; systemKey?: string | null };
   acquisitionNote: string;
   /** Chỉ trên form: tệp chọn khi hoá đơn chưa lưu — tải lên ngay sau khi lưu phiếu. */
   pendingFiles: File[];
@@ -71,7 +71,7 @@ export type IntakeFormValues = typeof INTAKE_DEFAULT_VALUES;
 const LINE_DOCUMENT_KEYS = ["supplier", "documentNo", "documentDate", "fundingSource", "fundingNote", "acquisitionMethod", "acquisitionNote"] as const;
 
 /** Chỉ có trên form, không gửi lên máy chủ. */
-const FORM_ONLY_LINE_KEYS = ["ownDocuments", "differs", "serialText", "unitRooms", "units", "fromExcel", "pendingFiles", "docKey"] as const;
+const FORM_ONLY_LINE_KEYS = ["ownDocuments", "differs", "serialText", "unitRooms", "units", "pendingFiles", "docKey"] as const;
 
 /** Thông tin của TỪNG cái (256): model, hãng, bảo hành, thông tin khác — vắng ô nào thì theo ô cùng tên của dòng. */
 export type UnitInfo = { model?: string | null; manufacturer?: string | null; warrantyMonths?: number | null; otherInfo?: string | null };

@@ -5,15 +5,8 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import com.g123.sfems.shared.security.CurrentUser;
 import com.g123.sfems.shared.web.ListParams;
 import com.g123.sfems.shared.web.ListResponse;
-import com.g123.sfems.shared.exception.FieldValidationException;
 import jakarta.validation.Valid;
-import java.io.IOException;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -137,31 +130,11 @@ public class EquipmentIntakeController {
         return respond(service.get(id));
     }
 
-    /** Tệp mẫu danh sách thiết bị nhận (Mã DM thiết bị · Tên · Số lượng · Đơn giá) — form "Nhập Excel". */
-    @GetMapping("/lines-template")
-    @PreAuthorize("hasAuthority('equipment_intakes:write')")
-    public ResponseEntity<byte[]> linesTemplate() {
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                        .filename("Mẫu thiết bị phiếu ghi tăng - " + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")) + ".xlsx", StandardCharsets.UTF_8).build().toString())
-                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-                .body(IntakeLinesExcel.template());
-    }
-
-    /**
-     * Đọc tệp Excel danh sách thiết bị và trả các dòng (mã, số lượng, đơn giá). Không ghi gì: form khớp mã với danh
-     * mục và thêm dòng như khi dán từ Excel.
-     */
-    @PostMapping("/lines-file")
-    @PreAuthorize("hasAuthority('equipment_intakes:write')")
-    public List<IntakeLinesExcel.Line> readLinesFile(@RequestParam("file") MultipartFile file) {
-        if (file.isEmpty()) throw new FieldValidationException("file", "Chưa chọn tệp");
-        if (file.getSize() > 10L * 1024 * 1024) throw new FieldValidationException("file", "Tệp tối đa 10 MB");
-        try {
-            return IntakeLinesExcel.read(file.getOriginalFilename() == null ? "" : file.getOriginalFilename(), file.getBytes());
-        } catch (IOException e) {
-            throw new FieldValidationException("file", "Không đọc được tệp tải lên");
-        }
+    /** Thiết bị của phiếu nguồn (đề xuất trong kế hoạch, biên bản kiểm kê) với số còn ghi tăng được — hộp "Thêm từ kế hoạch". */
+    @GetMapping("/{id}/source-lines")
+    @PreAuthorize("hasAuthority('equipment_intakes:read')")
+    public List<EquipmentIntakeService.SourceLine> sourceLines(@PathVariable Long id) {
+        return service.sourceLines(id);
     }
 
     @PostMapping

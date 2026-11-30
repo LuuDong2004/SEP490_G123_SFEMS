@@ -215,6 +215,7 @@ class SubmitIntakeTest {
     @DisplayName("submitIntake UTCID19")
     void utcid19() {
         f.onlyLine(intake, f.line(intake, f.nacl, 500, 500, f.equipmentRoom, new BigDecimal("2000")));
-        assertRefused("Dòng 1 (Sodium chloride (NaCl)): nhập hạn sử dụng — hoá chất bắt buộc có hạn sử dụng.");
+        // Không đòi hạn sử dụng của hoá chất nữa (30/11/2026).
+        assertThat(f.service.submit(ID).getStatus()).isEqualTo(VoucherStatus.PENDING);
     }
 }

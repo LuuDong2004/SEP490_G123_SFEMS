@@ -15,6 +15,7 @@ import { IconFilter } from "@/shared/components/data-table/icon-filter";
 import { VOUCHER_STATUS_LABELS } from "@/domains/voucher/types";
 import { RowActions, ROW_ACTIONS_COLUMN } from "@/shared/components/data-table/row-actions";
 import { ListToolbar, ListView, ListViewHeader } from "@/shared/components/views/list-view";
+import { useResetPageOnYear, useYearScope } from "@/shared/hooks/use-year-scope";
 import { AwaitingMeToggle } from "@/shared/components/voucher/awaiting-me-toggle";
 import { PeriodSelect } from "@/shared/components/voucher/period-filter";
 import { VoucherStatusBadge } from "@/shared/components/voucher/voucher-status";
@@ -179,6 +180,8 @@ export const EquipmentIntakeList = () => {
     ];
   }, []);
 
+  // Danh sách theo năm học trên header.
+  const scope = useYearScope();
   const table = useTable<EquipmentIntake>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     columns: columns as any,
@@ -189,8 +192,10 @@ export const EquipmentIntakeList = () => {
     refineCoreProps: {
       syncWithLocation: true,
       pagination: { pageSize: DEFAULT_PAGE_SIZE },
+      ...scope.core,
     },
   });
+  useResetPageOnYear(scope.yearId, table.refineCore.setCurrentPage);
   offset.current = (table.refineCore.currentPage - 1) * table.refineCore.pageSize;
 
   // Cột Trường chỉ có nghĩa khi tài khoản thấy nhiều trường.
@@ -225,6 +230,7 @@ export const EquipmentIntakeList = () => {
           <DataTable
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             table={table as any}
+            empty={scope.empty}
             fill
             onRowDoubleClick={(r: EquipmentIntake) => (r.status === "DRAFT" && r._actions?.includes("edit") ? edit("equipment_intakes", r.id) : show("equipment_intakes", r.id))}
             toolbar={
