@@ -43,6 +43,7 @@ export const DepartmentOfEducationCreate = () => {
       description="Sở GD&ĐT quản lý các trường trong hệ thống."
       footer={
         <>
+          {/* Nút "Đang lưu... / Thêm mới" */}
           <Button type="submit" form={FORM_ID} disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? "Đang lưu..." : "Thêm mới"}
           </Button>

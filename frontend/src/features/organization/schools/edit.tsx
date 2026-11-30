@@ -52,9 +52,11 @@ export const SchoolEdit = () => {
       footer={
         <>
           <DialogClose asChild>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline">Huỷ</Button>
           </DialogClose>
           {missing ? null : (
+            // Nút "Đang lưu... / Lưu"
             <Button type="submit" form={FORM_ID} disabled={form.formState.isSubmitting || !record}>
               {form.formState.isSubmitting ? "Đang lưu..." : "Lưu"}
             </Button>

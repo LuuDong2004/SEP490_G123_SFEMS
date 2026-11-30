@@ -65,8 +65,10 @@ export function LoginHistoryCard({ userId }: { userId?: number }) {
           <div className="mt-2 flex items-center justify-between gap-2 text-sm">
             <span className="text-muted-foreground">{page * PAGE_SIZE + 1}–{Math.min(total, (page + 1) * PAGE_SIZE)} trên {total} lần</span>
             <div className="flex items-center gap-1">
+              {/* Nút "Trước" */}
               <Button type="button" variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Trước</Button>
               <span className="px-2 tabular-nums">Trang {page + 1}/{pages}</span>
+              {/* Nút "Sau" */}
               <Button type="button" variant="outline" size="sm" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Sau</Button>
             </div>
           </div>

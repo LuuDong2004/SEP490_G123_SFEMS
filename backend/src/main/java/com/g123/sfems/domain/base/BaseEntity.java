@@ -21,8 +21,7 @@ import java.util.Objects;
  *
  * <h2>Ba thứ cố ý KHÔNG có ở đây</h2>
  *
- * <p><b>Không xoá mềm.</b> Bản Jmix có, vì Jmix kèm luôn bộ lọc tự động ở mọi
- * truy vấn. Nền này không có bộ lọc đó, nên một cột {@code deleted_at} sẽ bắt
+ * <p><b>Không xoá mềm.</b> Nền này không có bộ lọc tự động ở mọi truy vấn, nên một cột {@code deleted_at} sẽ bắt
  * từng truy vấn phải tự nhớ loại trừ — quên một lần là rò dữ liệu đã xoá, im
  * lặng. Nền đã có câu trả lời riêng cho "đừng mất dữ liệu" và nó mạnh hơn:
  * khoá ngoại {@code RESTRICT} khắp nơi, tức là không xoá được thứ còn được

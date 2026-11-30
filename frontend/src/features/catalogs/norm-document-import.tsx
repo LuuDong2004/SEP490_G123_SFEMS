@@ -113,6 +113,7 @@ export function NormDocumentImport({ standardId, editable, handle, onBusy, onImp
       <input ref={input} type="file" accept=".docx" className="hidden"
         onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); }} />
       {handle ? null : (
+        // Nút "Đọc văn bản (.docx)"
         <Button type="button" variant="outline" size="sm" disabled={busy === "read"} onClick={() => input.current?.click()}>
           {busy === "read" ? <Loader2 className="animate-spin" /> : <FileUp />}
           Đọc văn bản (.docx)
@@ -177,6 +178,7 @@ export function NormDocumentImport({ standardId, editable, handle, onBusy, onImp
 
           <DialogFooter>
             <DialogClose asChild><Button type="button" variant="outline" disabled={busy === "import"}>Đóng</Button></DialogClose>
+            {/* Nút "Thay / môn trong bản nháp" */}
             <Button type="button" disabled={!editable || unknown.length > 0 || busy === "import"} onClick={apply}
               title={!editable ? "Chỉ nhập vào bản nháp — Lập bộ mới trước" : unknown.length ? "Có bảng chưa nhận ra môn" : undefined}>
               {busy === "import" ? <Loader2 className="animate-spin" /> : null}

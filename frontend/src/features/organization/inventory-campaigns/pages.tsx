@@ -49,6 +49,7 @@ import { TableEmpty } from "@/shared/components/data-table/table-empty";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+/** Màn danh sách đợt kiểm kê của Sở. */
 export const InventoryCampaignList = () => {
   const columns = useMemo(() => {
     const h = createColumnHelper<InventoryCampaign>();
@@ -75,8 +76,11 @@ export const InventoryCampaignList = () => {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
+            {/* Nút "Sửa" */}
             {row.original._can?.write ? <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" /> : null}
+            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
+            {/* Nút "Xoá" */}
             {row.original._can?.delete ? <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" /> : null}
           </RowActions>
         ),
@@ -276,7 +280,9 @@ function CampaignDialog({ mode }: { mode: "create" | "edit" }) {
   );
 }
 
+/** Hộp lập đợt kiểm kê. */
 export const InventoryCampaignCreate = () => <CampaignDialog mode="create" />;
+/** Hộp sửa đợt kiểm kê. */
 export const InventoryCampaignEdit = () => <CampaignDialog mode="edit" />;
 
 /**
@@ -286,6 +292,7 @@ export const InventoryCampaignEdit = () => <CampaignDialog mode="edit" />;
 const STAGE_ORDER: Record<CampaignStage, number> = { pending: 0, rejected: 1, drafting: 2, done: 3, none: 4 };
 const STAGE_KEYS: CampaignStage[] = ["done", "pending", "drafting", "rejected", "none"];
 
+/** Màn chi tiết đợt kiểm kê và tiến độ các trường. */
 export const InventoryCampaignShow = () => {
   const { result: record } = useShow<InventoryCampaign>({});
   const { result: progressResult } = useCustom<CampaignProgress>({
@@ -332,6 +339,7 @@ export const InventoryCampaignShow = () => {
           (fragment rỗng để khung không tự vẽ nút Sửa). */}
       <ShowViewHeader actions={record ? (
         <>
+          {/* Nút "Sửa" */}
           {record._can?.write ? <EditButton recordItemId={record.id} /> : null}
           {record._can?.submit ? <CampaignStepButton campaign={record} step="submit" /> : null}
           {record._can?.approve ? <CampaignStepButton campaign={record} step="return" /> : null}

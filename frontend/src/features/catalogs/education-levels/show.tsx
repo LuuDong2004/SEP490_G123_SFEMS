@@ -33,6 +33,7 @@ function Field({
   );
 }
 
+/** Màn xem chi tiết cấp học. */
 export const EducationLevelShow = () => {
   const { result: record, query } = useShow<EducationLevel>({});
   const { isLoading } = query;

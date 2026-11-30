@@ -68,6 +68,7 @@ export function EmailMfaCard({ onChange }: { onChange?: (on: boolean) => void } 
           <p className="text-muted-foreground min-w-0 flex-1 truncate text-sm">
             {status ? status.emailAddress ?? "Tài khoản chưa có email. Nhờ quản trị viên khai email trước." : "Đang tải…"}
           </p>
+          {/* Nút "Tắt / Bật" */}
           <Button type="button" size="sm" variant={on ? "outline" : "default"}
             disabled={!status || (!on && !status.emailAddress)} onClick={() => setAsking(true)}>
             {on ? "Tắt" : "Bật"}
@@ -90,7 +91,9 @@ export function EmailMfaCard({ onChange }: { onChange?: (on: boolean) => void } 
               onChange={(e) => setPassword(e.target.value)} />
           </div>
           <DialogFooter>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={close}>Huỷ</Button>
+            {/* Nút "Tắt / Bật" */}
             <Button type="button" variant={on ? "destructive" : "default"} disabled={busy || !password}
               onClick={() => void toggle()}>
               {on ? "Tắt" : "Bật"}

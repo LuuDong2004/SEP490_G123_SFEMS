@@ -159,6 +159,7 @@ export function StaffPicker({
   return (
     <>
       {trigger ? trigger(openDialog) : (
+      // Nút "Vui lòng chọn …"
       <button
         type="button"
         onClick={openDialog}
@@ -212,6 +213,7 @@ export function StaffPicker({
               }}
               groups={[{ items: TYPES.filter((t) => t.value).map((t) => ({ key: t.value, label: t.label })) }]} />
             {onOther ? (
+              // Nút "Người khác"
               <Button type="button" variant="outline" className="ml-auto rounded-full"
                 onClick={() => { setOpen(false); onOther(); }}>
                 <UserPlus />
@@ -299,6 +301,7 @@ export function StaffPicker({
             </span>
             <div className="flex items-center gap-3">
               {many ? (
+                // Nút "Thêm … người / Thêm"
                 <Button type="button" disabled={ticked.size === 0}
                   onClick={() => { onPickMany?.([...ticked.values()]); setOpen(false); }}>
                   <Plus />
@@ -306,11 +309,13 @@ export function StaffPicker({
                 </Button>
               ) : null}
               {!many && selected ? (
+                // Nút "Bỏ chọn"
                 <Button type="button" variant="ghost" onClick={() => pick(null)}>
                   <X />
                   Bỏ chọn
                 </Button>
               ) : null}
+              {/* Nút "Đóng" */}
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Đóng
               </Button>

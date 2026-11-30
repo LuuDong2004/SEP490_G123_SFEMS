@@ -87,6 +87,7 @@ export const EquipmentIntakeEdit = () => {
                   ? "Phiếu đang chờ duyệt. Người duyệt trả lại thì mới sửa được."
                   : "Phiếu đã huỷ hoặc bị từ chối, không sửa được."}
             </p>
+            {/* Nút "Quay lại phiếu" */}
             <Button type="button" variant="outline" size="sm" onClick={() => navigate(-1)}>
               Quay lại phiếu
             </Button>

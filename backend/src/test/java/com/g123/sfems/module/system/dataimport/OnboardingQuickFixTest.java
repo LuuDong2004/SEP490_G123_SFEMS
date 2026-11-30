@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
+/** Kiểm việc tự sửa giá trị gõ gần đúng (mã, khối nhà, tình trạng, chức vụ, email) khi nhập dữ liệu đầu vào. */
 class OnboardingQuickFixTest {
 
     @Test

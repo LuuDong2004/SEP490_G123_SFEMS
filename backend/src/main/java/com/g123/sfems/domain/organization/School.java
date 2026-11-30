@@ -72,12 +72,11 @@ public class School extends BaseEntity {
     /**
      * Cấp học. Khoá ngoại thật tới danh mục chứ không phải chuỗi mã.
      *
-     * <p>Bản Jmix lưu đây là một cột chuỗi dài 30 chứa mã cấp học. Chuỗi mã
-     * thì không có gì ngăn nó trỏ vào một cấp học không tồn tại, và đổi tên
+     * <p>Nếu lưu chuỗi mã thì không có gì ngăn nó trỏ vào một cấp học không tồn tại, và đổi tên
      * một cấp học là phải đi sửa mọi dòng đang chép mã đó. Khoá ngoại để
      * database giữ hộ cả hai chuyện.
      *
-     * <p>Cho phép rỗng, như bản Jmix: có trường liên cấp và có dữ liệu nhập về
+     * <p>Cho phép rỗng: có trường liên cấp và có dữ liệu nhập về
      * chưa xác định cấp. Bắt buộc ở đây sẽ chặn việc nhập liệu vì một lý do
      * mang tính hình thức.
      */
@@ -121,8 +120,7 @@ public class School extends BaseEntity {
      * Phường/Xã.
      *
      * <p>Không có cột Quận/Huyện: từ 2025 TP.HCM bỏ cấp quận/huyện, địa chỉ
-     * hành chính chỉ còn phường/xã. Bản Jmix vẫn còn cột {@code district} là
-     * di sản của cấu trúc cũ.
+     * hành chính chỉ còn phường/xã.
      */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "ward_id")

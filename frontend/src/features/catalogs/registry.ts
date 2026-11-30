@@ -26,13 +26,7 @@ import { CATALOG_EXTRAS } from "@/features/catalogs/extras";
  * <p>`routes.tsx` sinh CẢ HAI nửa của khai báo — mục trong `resources` và cây
  * `<Route>` — từ mảng này, nên chúng không thể lệch nhau.
  *
- * <p>`group` và `icon` theo đúng menu của bản Jmix (`menu.xml`, nhóm
- * `menu.catalog.group.*`): người dùng chuyển từ hệ thống cũ sang tìm được danh
- * mục ở đúng chỗ quen thuộc. Thứ tự trong mảng là thứ tự trong nhóm, cũng
- * theo Jmix. Hình thức mua sắm (bản Jmix không đặt lên menu) được xếp vào nhóm gần
- * nghĩa nhất.
- *
- * <p>Nhãn lấy từ `docs/i18n/jmix-vi.json`, không tự nghĩ lại.
+ * <p>`group` và `icon` quyết định chỗ của danh mục trên menu; thứ tự trong mảng là thứ tự trong nhóm.
  */
 const BASE: CatalogConfig[] = [
   // ---- Tổ chức và cơ sở vật chất (Cấp học khai riêng trong routes.tsx) ----
@@ -244,7 +238,7 @@ const BASE: CatalogConfig[] = [
 
   // ---- Quản trị hệ thống ----
   // Không phải danh mục nghiệp vụ, nhưng cùng hình dạng CatalogEntity nên dùng
-  // chung bộ màn. Bản Jmix đặt nó trong nhóm "Tính năng dành cho nhà phát triển".
+  // chung bộ màn.
   {
     resource: "code_rules",
     path: "/code-rules",

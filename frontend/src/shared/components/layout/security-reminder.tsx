@@ -74,6 +74,7 @@ export function SecurityReminder() {
           <span className="min-w-0">{it.text}</span>
           <Link to={it.to} className="shrink-0 font-medium underline underline-offset-2">{it.action}</Link>
           {it.dismiss ? (
+            // Nút "Nhắc sau"
             <button type="button" aria-label="Nhắc sau" title={`Nhắc lại sau ${SNOOZE_DAYS} ngày`}
               className="shrink-0 opacity-70 hover:opacity-100"
               onClick={() => { snooze(it.key); rerender((n) => n + 1); }}>

@@ -103,11 +103,14 @@ export const InventorySessionList = () => {
         ...ROW_ACTIONS_COLUMN,
         cell: ({ row }) => (
           <RowActions>
+            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
             {row.original._actions?.includes("edit") ? (
+              // Nút "Sửa"
               <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
             ) : null}
             {row.original._actions?.includes("delete") ? (
+              // Nút "Xoá"
               <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
             ) : null}
           </RowActions>

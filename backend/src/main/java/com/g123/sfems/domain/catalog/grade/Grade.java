@@ -23,8 +23,7 @@ public class Grade extends CatalogEntity {
     private String teachingCode;
 
     /**
-     * Cấp học. KHOÁ NGOẠI thật tới danh mục, không phải chuỗi mã như bản Jmix
-     * (ở đó cột này là chuỗi tự do). Cho phép rỗng.
+     * Cấp học. KHOÁ NGOẠI thật tới danh mục, không phải chuỗi mã. Cho phép rỗng.
      *
      * <p>{@code EAGER}: DTO được ánh xạ trong controller, sau khi transaction
      * đã đóng ({@code open-in-view=false}), nên {@code LAZY} ở đây là

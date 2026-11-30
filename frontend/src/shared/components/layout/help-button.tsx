@@ -37,6 +37,7 @@ export function HelpButton() {
 
   return (
     <>
+      {/* Nút "Trợ giúp" */}
       <Button type="button" variant="ghost" size="icon" aria-label="Trợ giúp" title="Trợ giúp cho màn này"
         onClick={() => setOpen(true)}>
         <CircleHelp />

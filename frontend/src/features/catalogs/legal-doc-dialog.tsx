@@ -100,6 +100,7 @@ function PendingPdf({ file, onChange, missing }: { file: File | null; onChange: 
           icon: <FileTypeIcon name={file.name} type={file.type} />,
           onOpen: () => setPreview({ name: file.name, type: file.type, blob: file }),
           actions: (
+            // Nút "Bỏ tệp này"
             <Button type="button" variant="ghost" size="icon" className="size-8" title="Bỏ tệp này" onClick={() => onChange(null)}>
               <X />
             </Button>
@@ -150,6 +151,7 @@ function EffectAction({ record }: { record: any }) {
   };
   return (
     <>
+      {/* Nút "Còn hiệu lực lại / Hết hiệu lực" */}
       <Button type="button" variant="outline" className="me-auto" onClick={() => {
         const d = new Date();
         setDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
@@ -239,6 +241,7 @@ function ViewFiles({ id }: { id: number }) {
       {files.length ? (
         <div className="flex flex-wrap gap-2">
           {files.map((f) => (
+            // Nút "Xem …"
             <button key={f.id} type="button" onClick={() => void view(f)} title={`Xem ${f.fileName}`}
               className="bg-card hover:border-primary flex max-w-[22rem] items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left">
               <FileTypeIcon name={f.fileName} type={f.contentType} />
@@ -412,8 +415,10 @@ export function LegalDocDialog({ state, onClose, onSaved }: {
               {readOnly ? (
                 <>
                   {mayWrite && record ? <EffectAction record={record} /> : null}
+                  {/* Nút "Đóng" */}
                   <Button type="button" variant="outline" onClick={onClose}>Đóng</Button>
                   {mayWrite && record ? (
+                    // Nút "Sửa"
                     <Button key="edit" type="button" onClick={(e) => { e.preventDefault(); setMode("edit"); }}>
                       <Pencil />
                       Sửa
@@ -422,7 +427,9 @@ export function LegalDocDialog({ state, onClose, onSaved }: {
                 </>
               ) : (
                 <>
+                  {/* Nút "Huỷ" */}
                   <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
+                  {/* Nút "Lưu / Lưu thay đổi" */}
                   <Button key="save" type="submit" disabled={saving}>{mode === "create" ? "Lưu" : "Lưu thay đổi"}</Button>
                 </>
               )}

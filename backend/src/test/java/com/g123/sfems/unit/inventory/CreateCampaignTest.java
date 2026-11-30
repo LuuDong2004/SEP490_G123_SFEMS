@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/** Unit test lập đợt kiểm kê, theo bảng UTCID. */
 class CreateCampaignTest extends CampaignFixture {
 
     static final String DOC = "4125/SGDĐT-KHTC";

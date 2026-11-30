@@ -16,7 +16,7 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
 /**
- * Lớp học của trường — "6A1", "10C2" — như SchoolClass của bản Jmix.
+ * Lớp học của trường — "6A1", "10C2".
  *
  * <p>{@code code} là tên ngắn của lớp (6A1), {@code name} là tên hiển thị (Lớp 6A1). Mỗi năm học
  * một bộ lớp, nên mã chỉ duy nhất trong (trường, năm học): unique {@code (school_id,

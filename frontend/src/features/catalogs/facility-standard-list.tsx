@@ -195,6 +195,7 @@ export function FacilityStandardRulesPage({ config }: { config: CatalogConfig })
         <div className="ms-auto flex items-center gap-2">
           <span className="text-muted-foreground text-sm tabular-nums">{shown.length} loại CSVC</span>
           {canSet ? (
+            // Nút "Thêm chuẩn"
             <Button type="button" onClick={() => setEditing({ type: null })}>
               <Plus />
               Thêm chuẩn
@@ -257,6 +258,7 @@ export function FacilityStandardRulesPage({ config }: { config: CatalogConfig })
                             )) : "Chưa khai"}
                           </TableCell>
                           <TableCell className="px-1 text-center">
+                            {/* Nút "Sửa chuẩn / Xem chuẩn" */}
                             <Button type="button" variant="ghost" size="icon-sm" onClick={() => setEditing({ type: x })}
                               title={canSet ? "Sửa chuẩn" : "Xem chuẩn"} aria-label={`${canSet ? "Sửa" : "Xem"} chuẩn ${x.name}`}>
                               {canSet ? <Pencil /> : <Eye />}

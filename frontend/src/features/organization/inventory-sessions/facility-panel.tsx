@@ -157,6 +157,7 @@ export function InventoryFacilityPanel({ record }: { record: InventorySession })
         <div className="flex flex-wrap items-center gap-2">
           {data.applied ? <span className="text-muted-foreground text-xs">Đã áp dụng {data.applied} hạng mục</span> : null}
           {data.applicable ? (
+            // Nút "Áp dụng vào hồ sơ CSVC"
             <Button type="button" size="sm" disabled={busy} onClick={() => setConfirming(true)}>
               <ClipboardCheck /> Áp dụng vào hồ sơ CSVC
             </Button>

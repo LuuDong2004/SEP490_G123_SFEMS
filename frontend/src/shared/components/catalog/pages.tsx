@@ -178,6 +178,7 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
+            {/* Nút "Sửa" */}
             <EditButton
               recordItemId={row.original.id}
               iconOnly
@@ -185,6 +186,7 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
               onClick={config.pageForm && !config.formDialog ? undefined : () => setDialog({ open: true, id: row.original.id })}
             />
             {thin ? null : (
+              // Nút "Xem chi tiết"
               <ShowButton
                 recordItemId={row.original.id}
                 iconOnly
@@ -194,6 +196,7 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
             )}
             {/* Cùng luật với màn chi tiết: bản ghi feature nói là không xoá được thì menu dòng cũng không có Xoá. */}
             {config.extra?.canDelete && !config.extra.canDelete(row.original) ? null : (
+              // Nút "Xoá"
               <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
             )}
           </RowActions>
@@ -296,6 +299,7 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
   const headerActions = (
     <>
       {extra?.ListActions ? <extra.ListActions /> : null}
+      {/* Nút "Thêm mới" */}
       {extra?.hideCreate ? null : config.pageForm && !config.formDialog ? <CreateButton /> : <CreateButton onClick={() => setDialog({ open: true })} />}
     </>
   );
@@ -477,9 +481,11 @@ function CatalogCreatePage({ config }: { config: CatalogConfig }) {
               <extra.FormBody control={form.control} config={config} suggestedCode={suggestedCode} />
               {/* Thanh lưu dính đáy: form dài nhiều thẻ, nút Lưu luôn trong tầm tay. */}
               <div className="bg-card shadow-e2 sticky bottom-3 z-10 flex flex-row-reverse flex-wrap items-center gap-2 rounded-lg border px-4 py-3">
+                {/* Nút "Đang lưu… / Lưu" */}
                 <Button type="submit" disabled={form.formState.isSubmitting}>
                   {form.formState.isSubmitting ? "Đang lưu…" : "Lưu"}
                 </Button>
+                {/* Nút "Huỷ" */}
                 <Button type="button" variant="outline" onClick={() => navigate(-1)}>
                   Huỷ
                 </Button>
@@ -501,9 +507,11 @@ function CatalogCreatePage({ config }: { config: CatalogConfig }) {
               }
             />
             <FormActions>
+              {/* Nút "Đang lưu… / Lưu" */}
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Đang lưu…" : "Lưu"}
               </Button>
+              {/* Nút "Huỷ" */}
               <Button type="button" variant="outline" onClick={() => navigate(-1)}>
                 Huỷ
               </Button>
@@ -572,9 +580,11 @@ function CatalogEditPage({ config }: { config: CatalogConfig }) {
   const saveInHeader = !!(extra?.FormBody && !extra.FormSide && (extra.Detail || extra.saveInHeader));
   const saveButtons = (
     <>
+      {/* Nút "Huỷ" */}
       <Button type="button" variant="outline" onClick={() => navigate(-1)}>
         Huỷ
       </Button>
+      {/* Nút "Đang lưu… / Lưu thay đổi" */}
       <Button type="submit" form={EDIT_FORM_ID} disabled={form.formState.isSubmitting}>
         {form.formState.isSubmitting ? "Đang lưu…" : "Lưu thay đổi"}
       </Button>
@@ -602,9 +612,11 @@ function CatalogEditPage({ config }: { config: CatalogConfig }) {
               {/* Thanh lưu dính đáy: form dài nhiều thẻ, nút Lưu luôn trong tầm tay. */}
               {saveInHeader ? null : (
                 <div className="bg-card shadow-e2 sticky bottom-3 z-10 flex flex-row-reverse flex-wrap items-center gap-2 rounded-lg border px-4 py-3">
+                  {/* Nút "Đang lưu… / Lưu thay đổi" */}
                   <Button type="submit" disabled={form.formState.isSubmitting}>
                     {form.formState.isSubmitting ? "Đang lưu…" : "Lưu thay đổi"}
                   </Button>
+                  {/* Nút "Huỷ" */}
                   <Button type="button" variant="outline" onClick={() => navigate(-1)}>
                     Huỷ
                   </Button>
@@ -625,9 +637,11 @@ function CatalogEditPage({ config }: { config: CatalogConfig }) {
               }
             />
             <FormActions>
+              {/* Nút "Đang lưu… / Lưu thay đổi" */}
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Đang lưu…" : "Lưu thay đổi"}
               </Button>
+              {/* Nút "Huỷ" */}
               <Button type="button" variant="outline" onClick={() => navigate(-1)}>
                 Huỷ
               </Button>
@@ -951,11 +965,13 @@ export function CatalogShowDialog({
             <div className="me-auto flex min-w-0 items-center"><config.extra.ShowFooterNote record={record} /></div>
           ) : null}
           <DialogClose asChild>
+            {/* Nút "Đóng" */}
             <Button type="button" variant="outline">
               Đóng
             </Button>
           </DialogClose>
           {onEdit && mayEdit && id != null && onInfo ? (
+            // Nút "Sửa"
             <Button type="button" onClick={() => onEdit(id)}>
               <Pencil />
               Sửa

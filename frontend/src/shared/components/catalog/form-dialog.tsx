@@ -164,10 +164,12 @@ function DialogForm({
         <DialogFooter className="border-t px-6 py-3">
           {footerNote ? <div className="me-auto flex min-w-0 items-center">{footerNote(form.control)}</div> : null}
           <DialogClose asChild>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline">
               Huỷ
             </Button>
           </DialogClose>
+          {/* Nút "Đang lưu… / Lưu thay đổi" */}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? "Đang lưu…" : id ? "Lưu thay đổi" : submitLabel ?? "Lưu"}
           </Button>

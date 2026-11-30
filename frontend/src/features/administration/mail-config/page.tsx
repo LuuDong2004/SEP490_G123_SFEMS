@@ -278,10 +278,12 @@ export function MailConfigPage() {
           {canWrite && (
             <div className="flex justify-end gap-2">
               {dirty && (
+                // Nút "Huỷ"
                 <Button variant="ghost" onClick={() => setForm({})}>
                   Huỷ
                 </Button>
               )}
+              {/* Nút "Lưu" */}
               <Button onClick={() => void save()} disabled={!dirty || saving || invalid}>
                 {saving && <Loader2 className="size-4 animate-spin" />}
                 Lưu
@@ -314,6 +316,7 @@ export function MailConfigPage() {
                 onChange={(e) => setTestTo(e.target.value)}
                 disabled={!canWrite}
               />
+              {/* Nút "Gửi thư thử" */}
               <Button
                 type="submit"
                 variant="outline"

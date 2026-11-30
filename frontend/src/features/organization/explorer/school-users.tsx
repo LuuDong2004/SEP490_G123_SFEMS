@@ -180,6 +180,7 @@ function UserDialog({ open, user, onClose, onIssued }: {
         <DialogFooter className="sm:justify-between">
           {user ? (
             <div className="flex gap-2">
+              {/* Nút "Đặt lại mật khẩu" */}
               <Button type="button" variant="outline" disabled={busy}
                 onClick={() => run(async () => {
                   const res = await kyInstance.post(`school_users/${user.id}/password`).json<IssuedResponse>();
@@ -190,6 +191,7 @@ function UserDialog({ open, user, onClose, onIssued }: {
                 Đặt lại mật khẩu
               </Button>
               {mayDelete ? (
+                // Nút "Bấm lần nữa để xoá / Xoá"
                 <Button type="button" variant={confirmDelete ? "destructive" : "ghost"} disabled={busy}
                   onClick={() => (confirmDelete
                     ? run(async () => {
@@ -205,7 +207,9 @@ function UserDialog({ open, user, onClose, onIssued }: {
             </div>
           ) : <span />}
           <div className="flex gap-2">
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
+            {/* Nút "Lưu / Thêm tài khoản" */}
             <Button type="button" disabled={busy || invalid || (!user && (!username || !fullName))} onClick={() => void save()}>
               {user ? "Lưu" : "Thêm tài khoản"}
             </Button>

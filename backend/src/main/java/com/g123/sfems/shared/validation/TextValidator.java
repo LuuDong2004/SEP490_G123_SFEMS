@@ -3,6 +3,7 @@ package com.g123.sfems.shared.validation;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
+/** Kiểm ràng buộc {@link Text}: độ dài và ký tự cho phép của ô chữ. */
 public class TextValidator implements ConstraintValidator<Text, String> {
 
     private FieldRule rule;

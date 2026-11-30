@@ -4,6 +4,7 @@ import com.g123.sfems.domain.school.schoolclass.SchoolClass;
 import com.g123.sfems.module.school.base.SchoolOwnedRepository;
 import java.util.Optional;
 
+/** Truy cập lớp học của trường theo năm học. */
 public interface SchoolClassRepository extends SchoolOwnedRepository<SchoolClass> {
 
     /**

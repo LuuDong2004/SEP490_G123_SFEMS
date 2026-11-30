@@ -342,6 +342,7 @@ export const Reports = () => {
               <DateRangePicker value={range} onChange={setRange} bounds={bounds} className="w-auto" />
             ) : current?.year ? (
               <div className="flex items-center" title="Năm ngân sách" role="group" aria-label="Năm ngân sách">
+                {/* Nút "Năm trước" */}
                 <Button type="button" variant="outline" size="icon" className="size-9 rounded-e-none" aria-label="Năm trước"
                   onClick={() => setBudgetYear(String(Number(budgetYear) - 1))}>
                   <ChevronLeft />
@@ -351,6 +352,7 @@ export const Reports = () => {
                   <span className="text-muted-foreground">Năm</span>
                   <span className="font-medium">{budgetYear}</span>
                 </div>
+                {/* Nút "Năm sau" */}
                 <Button type="button" variant="outline" size="icon" className="size-9 rounded-s-none" aria-label="Năm sau"
                   onClick={() => setBudgetYear(String(Number(budgetYear) + 1))}>
                   <ChevronRight />
@@ -422,6 +424,7 @@ export const Reports = () => {
           <div className="flex shrink-0 items-center gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
+                {/* Nút "Xuất" */}
                 <Button type="button" disabled={!r || busy}>
                   {busy ? <Loader2 className="animate-spin" /> : <Download />}
                   Xuất
@@ -438,6 +441,7 @@ export const Reports = () => {
             </DropdownMenu>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
+                {/* Nút "Thao tác khác" */}
                 <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác" title="Thao tác khác">
                   <Settings />
                 </Button>
@@ -479,6 +483,7 @@ export const Reports = () => {
               </p>
             </div>
             {charts ? (
+              // Nút "Thu gọn / Xem chi tiết"
               <Button type="button" size="sm" variant={detailOpen ? "ghost" : "outline"} aria-expanded={detailOpen}
                 onClick={() => {
                   if (!name) return;

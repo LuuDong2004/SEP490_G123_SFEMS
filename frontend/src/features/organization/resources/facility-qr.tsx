@@ -94,6 +94,7 @@ export const FacilityLookup = () => {
             <ScanLine className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input ref={input} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Quét hoặc gõ mã phòng, hạng mục" className="pl-9" />
           </div>
+          {/* Nút "Tra cứu" */}
           <Button type="submit"><Search />Tra cứu</Button>
         </form>
         {query.isLoading && code ? <p className="text-muted-foreground text-sm">Đang tìm…</p> : null}
@@ -122,6 +123,7 @@ export const FacilityLookup = () => {
               <Fact label="Phụ trách">{r.managingStaff?.name ?? r.managingUnit ?? <span className="text-muted-foreground font-normal">Chưa phân công</span>}</Fact>
             </div>
             <div>
+              {/* Nút "Mở hồ sơ" */}
               <Button asChild variant="outline" size="sm">
                 <Link to={`/rooms/show/${r.id}`}>Mở hồ sơ <ArrowRight /></Link>
               </Button>

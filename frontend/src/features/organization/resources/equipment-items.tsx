@@ -174,10 +174,13 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
         ...ROW_ACTIONS_COLUMN,
         cell: ({ row }) => (
           <RowActions>
+            {/* Nút "Xem chi tiết" */}
             <ShowButton resource="equipment" recordItemId={row.original.equipmentId} iconOnly size="icon-sm" />
+            {/* Nút "Sửa" */}
             <EditButton resource="equipment" recordItemId={row.original.equipmentId} iconOnly size="icon-sm" />
             {/* Xoá chỉ có với hồ sơ đã ra khỏi sổ (kiểm kê xác nhận mất). */}
             {OFF_BOOK.includes(row.original.status) ? (
+              // Nút "Xoá"
               <DeleteButton resource="equipment" recordItemId={row.original.equipmentId} record={row.original} iconOnly size="icon-sm" />
             ) : null}
           </RowActions>

@@ -41,6 +41,7 @@ export function MobileQrButton({ sessionId, suggest }: { sessionId: number; sugg
 
   return (
     <>
+      {/* Nút "Kiểm kê bằng điện thoại" */}
       <Button type="button" variant="outline" size="icon" className="rounded-full" aria-label="Kiểm kê bằng điện thoại"
         title="Kiểm kê bằng điện thoại — quét mã QR" onClick={() => setOpen(true)}>
         <QrCode />
@@ -82,15 +83,18 @@ export function MobileQrButton({ sessionId, suggest }: { sessionId: number; sugg
             ) : null}
           </div>
           <DialogFooter className="gap-2 sm:justify-between">
+            {/* Nút "Đã chép đường dẫn / Chép đường dẫn" */}
             <Button type="button" variant="outline" onClick={() => void copy()}>
               {copied ? <Check /> : <Copy />}
               {copied ? "Đã chép đường dẫn" : "Chép đường dẫn"}
             </Button>
             <div className="flex flex-wrap justify-end gap-2">
+              {/* Nút "Xem giao diện điện thoại" */}
               <Button type="button" variant="outline" onClick={openPreview}>
                 <Smartphone />
                 Xem giao diện điện thoại
               </Button>
+              {/* Nút "Dùng trên máy tính" */}
               <Button type="button" onClick={() => setOpen(false)}>Dùng trên máy tính</Button>
             </div>
           </DialogFooter>

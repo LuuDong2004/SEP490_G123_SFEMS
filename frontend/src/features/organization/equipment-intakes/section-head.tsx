@@ -23,6 +23,7 @@ export function SectionHead({ title, open, onToggle, summary, aside, hint, actio
   return (
     <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
       <h3 className="flex min-w-0 items-center gap-2 text-base leading-6 font-semibold">
+        {/* Nút "Thu gọn khối này / Mở khối này" */}
         <button type="button" onClick={onToggle} aria-expanded={open}
           title={open ? "Thu gọn khối này" : "Mở khối này"}
           className="hover:bg-muted -ms-1.5 flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-start">

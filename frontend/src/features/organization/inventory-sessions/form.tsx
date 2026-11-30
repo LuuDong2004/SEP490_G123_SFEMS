@@ -177,10 +177,12 @@ function InventoryFormBody({ control, record, setValue, creating, submitting, ca
       <SideSection>
         {/* Nút chính trọn hàng (chữ không bị cắt), Huỷ bên dưới. */}
         <div className="grid gap-2">
+          {/* Nút "Đang lưu… / Lập phiếu" */}
           <Button type="submit" disabled={submitting}>
             <Save />
             {submitting ? "Đang lưu…" : creating ? "Lập phiếu" : "Lưu thay đổi"}
           </Button>
+          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => navigate(-1)}>
             Huỷ
           </Button>
@@ -192,6 +194,7 @@ function InventoryFormBody({ control, record, setValue, creating, submitting, ca
   return <VoucherTwoColumn main={main} side={side} />;
 }
 
+/** Màn lập phiếu kiểm kê. */
 export const InventorySessionCreate = () => {
   const {
     refineCore: { onFinish },
@@ -256,6 +259,7 @@ export const InventorySessionCreate = () => {
   );
 };
 
+/** Màn sửa phiếu kiểm kê. */
 export const InventorySessionEdit = () => {
   const navigate = useNavigate();
   const { showUrl } = useNavigation();
@@ -295,6 +299,7 @@ export const InventorySessionEdit = () => {
           <AlertTitle>Biên bản không còn sửa được</AlertTitle>
           <AlertDescription>
             <p>Chỉ sửa được phiếu nháp. Biên bản đã trình thì chờ lãnh đạo trả lại mới sửa được, đã duyệt thì không sửa nữa.</p>
+            {/* Nút "Quay lại biên bản" */}
             <Button type="button" variant="outline" size="sm" onClick={() => navigate(-1)}>
               Quay lại biên bản
             </Button>

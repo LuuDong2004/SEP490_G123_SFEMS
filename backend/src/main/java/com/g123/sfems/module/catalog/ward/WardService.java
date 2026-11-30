@@ -8,6 +8,7 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import org.springframework.stereotype.Service;
 
+/** Nghiệp vụ danh mục phường/xã — dùng nguyên khuôn chung của danh mục. */
 @Service
 public class WardService extends CatalogService<Ward, CatalogRequest, CatalogPatchRequest> {
 

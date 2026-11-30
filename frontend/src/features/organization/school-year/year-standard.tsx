@@ -223,6 +223,7 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {onBack ? (
+          // Nút "Về bảng tổng hợp"
           <Button type="button" variant="ghost" size="icon-sm" onClick={onBack} aria-label="Về bảng tổng hợp">
             <ArrowLeft />
           </Button>
@@ -253,11 +254,13 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
           groups={[{ items: subjects.map((s) => ({ key: s, label: s })) }]} />
         <span className="flex-1" />
         {canPropose && selected.size ? (
+          // Nút "Đưa / loại thiết bị vào đề xuất"
           <Button type="button" disabled={busy} onClick={() => void toProposal([...selected])}>
             <ShoppingCart />
             Đưa {selected.size} loại thiết bị vào đề xuất
           </Button>
         ) : null}
+        {/* Nút "Xuất Excel" */}
         <Button type="button" variant="outline" disabled={!d || exporting} onClick={() => void exportXlsx()}>
           {exporting ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
           Xuất Excel
@@ -378,6 +381,7 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
                     <TableCell className="py-1">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
+                          {/* Nút "Thao tác" */}
                           <Button type="button" variant="ghost" size="icon-sm" aria-label="Thao tác">
                             <Ellipsis />
                           </Button>

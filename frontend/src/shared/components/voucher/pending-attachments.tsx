@@ -88,6 +88,7 @@ export function PendingAttachments({ files, onChange, className, title = "Tệp 
             // Bấm vào tệp là xem trước ngay, không phải lưu phiếu rồi mới xem được.
             onOpen: () => setPreview({ name: file.name, type: file.type, blob: file }),
             actions: (
+              // Nút "Bỏ tệp này"
               <Button type="button" variant="ghost" size="icon" className="size-8" title="Bỏ tệp này" onClick={() => onChange(files.filter((f) => f !== file))}>
                 <X />
               </Button>
@@ -110,6 +111,7 @@ export function PendingAttachments({ files, onChange, className, title = "Tệp 
           {files.length ? <span className="text-muted-foreground text-sm font-normal tabular-nums">({files.length})</span> : null}
         </CardTitle>
         <input ref={input} type="file" multiple className="hidden" onChange={(e) => { if (e.target.files?.length) add(Array.from(e.target.files)); }} />
+        {/* Nút "Thêm tệp" */}
         <Button type="button" variant="outline" size="sm" onClick={() => {
           // Xoá giá trị cũ TRƯỚC khi mở, để chọn lại đúng tệp vừa bỏ vẫn nhận.
           if (input.current) input.current.value = "";
@@ -134,6 +136,7 @@ export function PendingAttachments({ files, onChange, className, title = "Tệp 
                   <span className="hover:text-primary block truncate text-sm font-medium">{file.name}</span>
                   <span className="text-muted-foreground block text-xs">{size(file.size)} · tải lên khi lưu</span>
                 </button>
+                {/* Nút "Bỏ tệp này" */}
                 <Button type="button" variant="ghost" size="icon" className="size-8" title="Bỏ tệp này" onClick={() => onChange(files.filter((f) => f !== file))}>
                   <X />
                 </Button>

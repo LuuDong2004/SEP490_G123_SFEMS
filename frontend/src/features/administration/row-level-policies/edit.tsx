@@ -17,6 +17,7 @@ import { DEFAULT_POLICY, normalize } from "@/features/administration/row-level-p
 import { useManagedResources } from "@/features/administration/row-level-policies/use-managed-resources";
 import { EMPTY_SCOPE, type RowLevelPolicy } from "@/domains/row-level-policy/types";
 
+/** Màn sửa chính sách phạm vi dữ liệu. */
 export const RowLevelPolicyEdit = () => {
   const navigate = useNavigate();
   const resources = useManagedResources();
@@ -135,9 +136,11 @@ export const RowLevelPolicyEdit = () => {
         )}
 
         <div className="flex gap-2">
+          {/* Nút "Đang lưu... / Lưu" */}
           <Button type="submit" disabled={!hydrated || form.formState.isSubmitting}>
             {form.formState.isSubmitting ? "Đang lưu..." : "Lưu"}
           </Button>
+          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => navigate(-1)}>
             Huỷ
           </Button>

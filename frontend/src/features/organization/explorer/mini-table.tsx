@@ -402,10 +402,12 @@ export function MiniTable({
           <Tooltip>
             <TooltipTrigger asChild>
               {shut.size > 0 ? (
+                // Nút "Mở tất cả"
                 <Button type="button" variant="outline" size="icon" aria-label="Mở tất cả" onClick={() => setShut(new Set())}>
                   <UnfoldVertical />
                 </Button>
               ) : (
+                // Nút "Thu gọn tất cả"
                 <Button type="button" variant="outline" size="icon" aria-label="Thu gọn tất cả"
                   onClick={() => setShut(new Set(lazyGroups.map((g) => g.id)))}>
                   <FoldVertical />
@@ -418,11 +420,13 @@ export function MiniTable({
               <Tooltip>
                 <TooltipTrigger asChild>
                   {collapsed.size < viewGroups.length ? (
+                    // Nút "Thu gọn tất cả"
                     <Button type="button" variant="outline" size="icon" aria-label="Thu gọn tất cả"
                       onClick={() => setCollapsed(new Set(viewGroups.map((g) => g.group.key)))}>
                       <FoldVertical />
                     </Button>
                   ) : (
+                    // Nút "Mở tất cả"
                     <Button type="button" variant="outline" size="icon" aria-label="Mở tất cả" onClick={() => setCollapsed(new Set())}>
                       <UnfoldVertical />
                     </Button>
@@ -466,6 +470,7 @@ export function MiniTable({
                 {createMenu?.length ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
+                      {/* Nút "Cách thêm khác" */}
                       <Button size="icon" className="border-primary-foreground/30 rounded-none border-0 border-s bg-transparent bg-none hover:bg-white/10" aria-label="Cách thêm khác">
                         <ChevronDown />
                       </Button>
@@ -701,6 +706,7 @@ function LazyGroup({ rows, label, icon, unit, columns, open, onToggle, onOpenRow
       {open && more > 0 ? (
         <TableRow className="hover:bg-transparent">
           <TableCell colSpan={columns.length + 2} className="py-1.5 text-center">
+            {/* Nút "Xem thêm … · còn …" */}
             <Button type="button" variant="ghost" size="sm" onClick={() => setLimit((n) => n + GROUP_PAGE)}>
               {`Xem thêm ${Math.min(more, GROUP_PAGE)} · còn ${more}`}
             </Button>

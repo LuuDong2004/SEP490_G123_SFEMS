@@ -119,12 +119,14 @@ export function StaffAssignmentsPanel({ schoolId }: { schoolId?: number | null }
           groups={[{ items: subjects.map(([id, name]) => ({ key: String(id), label: name })) }]} />
         <span className="flex-1" />
         {editable && previous ? (
+          // Nút "Chép từ năm học"
           <Button type="button" variant="outline" disabled={busy} onClick={() => void copy()}>
             {busy ? <Loader2 className="animate-spin" /> : <CopyPlus />}
             Chép từ năm học {yearLabel(previous)}
           </Button>
         ) : null}
         {editable ? (
+          // Nút "Phân công"
           <Button type="button" onClick={() => setEditing("new")}>
             <Plus />
             Phân công
@@ -150,6 +152,7 @@ export function StaffAssignmentsPanel({ schoolId }: { schoolId?: number | null }
                 <TableEmpty colSpan={cols} icon={<Users />} filtered={all.length > 0}
                   title={all.length ? "Không có phân công khớp bộ lọc" : `Chưa phân công giáo viên năm học ${yearLabel(year)}`}
                   action={!all.length && editable && previous ? (
+                    // Nút "Chép từ năm học"
                     <Button type="button" variant="outline" disabled={busy} onClick={() => void copy()}>
                       <CopyPlus />
                       Chép từ năm học {yearLabel(previous)}
@@ -172,6 +175,7 @@ export function StaffAssignmentsPanel({ schoolId }: { schoolId?: number | null }
                     {editable ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
+                          {/* Nút "Thao tác" */}
                           <Button type="button" variant="ghost" size="icon-sm" aria-label="Thao tác">
                             <Ellipsis />
                           </Button>
@@ -320,7 +324,9 @@ function AssignmentDialog({ yearId, record, showCampus, campuses, onClose, onSav
             <TextareaField control={form.control} name="note" label="Ghi chú" rule="NOTE" />
             {error ? <p className="text-destructive-text text-sm">{error}</p> : null}
             <DialogFooter className="justify-self-end">
+              {/* Nút "Đóng" */}
               <Button type="button" variant="outline" onClick={onClose}>Đóng</Button>
+              {/* Nút "Lưu" */}
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : null}
                 Lưu

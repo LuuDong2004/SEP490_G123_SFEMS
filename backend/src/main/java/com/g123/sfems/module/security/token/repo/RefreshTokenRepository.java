@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Truy cập refresh token của các phiên đăng nhập. */
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 
     /** Looks a presented token up by its digest; the token itself is never stored. */

@@ -6,6 +6,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.time.temporal.Temporal;
 
+/** Kiểm ràng buộc {@link DateRange}: ngày kết thúc không trước ngày bắt đầu. */
 public class DateRangeValidator implements ConstraintValidator<DateRange, Object> {
 
     private String from;

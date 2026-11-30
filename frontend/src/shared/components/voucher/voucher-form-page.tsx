@@ -39,8 +39,7 @@ import type { VoucherBase } from "@/domains/voucher/types";
  * kèm; phải là thẻ tóm tắt dính khi cuộn — số phiếu, người lập, còn thiếu gì, và hai nút Lưu nháp ·
  * Trình (lưu rồi trình một lần bấm).
  *
- * <p>Dưới phần riêng của loại phiếu là các mục trường chứng từ (theo app Jmix cũ,
- * cấu hình ở {@code voucher-forms}) — trang này tự vẽ, tự nạp và tự gửi chúng
+ * <p>Dưới phần riêng của loại phiếu là các mục trường chứng từ (cấu hình ở {@code voucher-forms}) — trang này tự vẽ, tự nạp và tự gửi chúng
  * trong {@code details}, nên trang của từng loại phiếu không phải biết tới.
  *
  * @param toForm      bản ghi → giá trị form (màn sửa)
@@ -190,6 +189,7 @@ export function VoucherFormPage({
             <p>
               Chỉ sửa được phiếu nháp. Phiếu đang chờ duyệt thì phải được trả lại mới sửa được.
             </p>
+            {/* Nút "Quay lại phiếu" */}
             <Button type="button" variant="outline" size="sm" onClick={() => navigate(-1)}>
               Quay lại phiếu
             </Button>
@@ -395,6 +395,7 @@ export function VoucherFormPage({
             {saveLabel}
           </Button>
           {maySubmit ? (
+            // Nút "Hoàn thiện các mục ở trên trước / Lưu và ghi nhận — phiếu này không cần trình lên cấp trên"
             <Button type="button" disabled={busy != null || missing.length > 0}
               title={missing.length ? "Hoàn thiện các mục ở trên trước" : direct ? "Lưu và ghi nhận — phiếu này không cần trình lên cấp trên" : "Lưu và trình phiếu"}
               onClick={() => void saveAndSubmit()}>

@@ -198,6 +198,7 @@ export function CsvcStatisticsPanel({ schoolId }: { schoolId: number }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {/* Nút "Đang xuất… / Tải Excel" */}
         <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void exportXlsx()}>
           <Download />
           {busy ? "Đang xuất…" : "Tải Excel"}

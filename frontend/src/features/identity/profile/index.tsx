@@ -361,6 +361,7 @@ function ChangePasswordCard() {
           {sameAsCurrent && <p className="text-destructive text-sm">Mật khẩu mới phải khác mật khẩu hiện tại.</p>}
 
           <div>
+            {/* Nút "Đang đổi... / Đổi mật khẩu" */}
             <Button type="submit" disabled={!canSubmit || mutation.isPending}>
               {mutation.isPending ? "Đang đổi..." : "Đổi mật khẩu"}
             </Button>

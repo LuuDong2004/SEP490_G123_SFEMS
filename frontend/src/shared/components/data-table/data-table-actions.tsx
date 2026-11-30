@@ -391,10 +391,8 @@ export function DataTableExport<TData extends BaseRecord>({
    -------------------------------------------------------------------------- */
 
 /**
- * Nút "Thao tác khác" — cùng logic với `MoreActionsMenu` của bản Jmix: icon
- * bánh răng (quay một vòng mỗi lần bấm), mở menu Làm mới · Nhập Excel · Xuất
- * Excel. Nhập Excel chưa có nên báo "sắp có", như bản Jmix làm với màn chưa
- * triển khai.
+ * Nút "Thao tác khác": icon bánh răng (quay một vòng mỗi lần bấm), mở menu Làm mới · Nhập Excel · Xuất
+ * Excel. Màn chưa có nhập Excel thì báo "sắp có".
  */
 /** Dữ liệu nhập được qua màn Nhập dữ liệu đầu vào (dữ liệu của trường, danh sách trường, phường/xã). */
 const IMPORTABLE = new Set(["equipment", "rooms", "buildings", "campuses", "staff", "school_classes", "students", "schools", "wards"]);

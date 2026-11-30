@@ -99,11 +99,13 @@ export function InvoiceDrawer({ open, onClose, files }: { open: boolean; onClose
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <h2 className="min-w-0 flex-1 truncate font-semibold" title={current?.name}>{current?.name ?? "Tệp đính kèm"}</h2>
         {url && current ? (
+          // Nút "Tải về"
           <Button type="button" variant="outline" size="sm" onClick={() => Object.assign(document.createElement("a"), { href: url, download: current.name }).click()}>
             <Download />
             Tải về
           </Button>
         ) : null}
+        {/* Nút "Đóng" */}
         <Button type="button" variant="ghost" size="icon" className="size-8" onClick={onClose} aria-label="Đóng">
           <X />
         </Button>

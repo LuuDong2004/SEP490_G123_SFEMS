@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Sinh mã định danh thiết bị dạy học theo chuẩn {@code TT.TR.MH.LT.ST.NC} của
- * Sở — cùng quy tắc với {@code TeachingEquipmentCodeService} bản Jmix:
+ * Sở:
  *
  * <ul>
  *   <li>TT — mã tỉnh/thành ({@code qltb.equipment-code.province}, mặc định 79 = TP.HCM)</li>
@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Bộ đếm: một lệnh {@code INSERT ... ON CONFLICT DO UPDATE ... RETURNING}
  * trên {@code equipment_code_sequences} — database khoá dòng đếm, hai người lưu
- * cùng lúc nhận hai số khác nhau, không cần thử lại như bản Jmix.
+ * cùng lúc nhận hai số khác nhau, không cần thử lại.
  */
 @Service
 public class EquipmentCodeService {

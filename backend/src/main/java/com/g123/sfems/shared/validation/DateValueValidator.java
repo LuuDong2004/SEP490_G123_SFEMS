@@ -4,6 +4,7 @@ import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 import java.time.LocalDate;
 
+/** Kiểm ràng buộc {@link DateValue}: ngày hợp luật của ô (không sau hôm nay…). */
 public class DateValueValidator implements ConstraintValidator<DateValue, LocalDate> {
 
     private DateRule rule;

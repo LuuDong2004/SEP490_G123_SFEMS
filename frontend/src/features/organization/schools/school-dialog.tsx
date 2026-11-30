@@ -94,10 +94,12 @@ function SchoolDialogForm({ id, onDone }: { id?: number; onDone: () => void }) {
         <DialogFooter>
           {/* DialogClose: đóng bằng chính cơ chế của hộp thoại, một lần bấm là xong. */}
           <DialogClose asChild>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline">
               Huỷ
             </Button>
           </DialogClose>
+          {/* Nút "Đang lưu… / Lưu thay đổi" */}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? "Đang lưu…" : id ? "Lưu thay đổi" : "Lưu"}
           </Button>

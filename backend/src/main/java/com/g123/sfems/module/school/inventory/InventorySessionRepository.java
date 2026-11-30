@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Truy cập phiếu kiểm kê, đọc và ghi theo phạm vi dữ liệu của người gọi. */
 public interface InventorySessionRepository extends SecuredRepository<InventorySession, Long> {
 
     /**

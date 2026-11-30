@@ -181,12 +181,15 @@ function UploadDialog({ kind, open, setOpen }: { kind: ImportKind; open: boolean
                     <p className="truncate text-sm font-medium" title={file.name}>{file.name}</p>
                     <p className="text-muted-foreground text-xs tabular-nums">{fileSize(file.size)}</p>
                   </div>
+                  {/* Nút "Đổi tệp" */}
                   <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => input.current?.click()}>Đổi tệp</Button>
+                  {/* Nút "Bỏ tệp" */}
                   <Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label="Bỏ tệp" onClick={() => setFile(null)}>
                     <X />
                   </Button>
                 </div>
               ) : (
+                // Nút "Chọn tệp / hoặc kéo thả vào đây"
                 <button type="button" disabled={!ready} onClick={() => input.current?.click()}
                   onDragOver={(e) => { e.preventDefault(); if (ready) setDrag(true); }}
                   onDragLeave={() => setDrag(false)}
@@ -214,6 +217,7 @@ function UploadDialog({ kind, open, setOpen }: { kind: ImportKind; open: boolean
                   {DEACTIVATE_LABEL[kind]}
                 </Label>
               ) : <span />}
+              {/* Nút "Tệp mẫu điền sẵn của trường / Tệp mẫu" */}
               <button type="button" className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
                 onClick={() => void templateOf(kind, picked)}>
                 <Download className="size-3.5" />
@@ -222,7 +226,9 @@ function UploadDialog({ kind, open, setOpen }: { kind: ImportKind; open: boolean
             </div>
           </div>
           <DialogFooter>
+            {/* Nút "Đóng" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Đóng</Button>
+            {/* Nút "Đang tải lên… / Tải lên" */}
             <Button type="button" disabled={!file || !ready || busy} onClick={() => void send()}>
               {busy ? "Đang tải lên…" : "Tải lên"}
             </Button>
@@ -299,9 +305,11 @@ export const DataImports = () => {
     <ListView>
       <ListViewHeader canCreate={false} actions={
         <>
+          {/* Nút "Tải tệp mẫu" */}
           <Button type="button" variant="outline" onClick={() => void templateOf(kind)}><Download />Tải tệp mẫu</Button>
           {mayWrite ? (
             <>
+              {/* Nút "Tải tệp lên" */}
               <Button type="button" onClick={() => setUpload((u) => ({ seq: u.seq + 1, open: true }))}><Upload />Tải tệp lên</Button>
               <UploadDialog key={upload.seq} kind={kind} open={upload.open}
                 setOpen={(v) => setUpload((u) => ({ ...u, open: v }))} />
@@ -387,6 +395,7 @@ export const DataImports = () => {
                       <TableCell className="w-12 text-right">
                         {/* Chỉ lô đang chờ ghi xoá được; lô đã ghi thì vào lô bấm Hoàn tác. */}
                         {b.status === "DRAFT" ? (
+                          // Nút "Xoá lô …"
                           <Button type="button" variant="ghost" size="icon-sm" title="Xoá lô" aria-label={`Xoá lô ${b.fileName}`}
                             className="text-muted-foreground hover:text-destructive-text"
                             onClick={(e) => { e.stopPropagation(); setRemoving(b); }}>

@@ -39,6 +39,7 @@ export function SchoolYearStatus({ schoolId }: { schoolId: number; schoolName?: 
         </>
       ) : <span className="text-muted-foreground">Chưa có dữ liệu</span>}
       <span className="flex-1" />
+      {/* Nút "Chuẩn tối thiểu" */}
       <Button asChild type="button" variant="ghost" size="sm">
         <Link to={`/equipment-minimum?school=${schoolId}`}>
           <Gauge />

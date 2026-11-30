@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Truy cập cơ sở (điểm trường) của trường. */
 public interface CampusRepository extends SchoolOwnedRepository<Campus> {
 
     /**

@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+/** Kiểm việc ghi nhật ký khi tải, xuất dữ liệu; đọc thường thì không ghi. */
 class ActivityLogInterceptorTest {
 
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);

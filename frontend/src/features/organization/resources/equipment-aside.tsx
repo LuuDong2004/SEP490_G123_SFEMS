@@ -16,8 +16,8 @@ import { hueColor, hueOf } from "./equipment-colors";
 import { EquipmentAdvancedFilter, FILTER_STATUSES, type AdvancedFilter } from "./equipment-advanced-filter";
 
 /**
- * Cột trái của màn Thiết bị: cây NHÓM THIẾT BỊ và cây ĐƠN VỊ (cơ quan quản lý → trường),
- * như màn Thiết bị của Jmix. Một danh sách ba trăm tài sản trải phẳng không trả lời
+ * Cột trái của màn Thiết bị: cây NHÓM THIẾT BỊ và cây ĐƠN VỊ (cơ quan quản lý → trường).
+ * Một danh sách ba trăm tài sản trải phẳng không trả lời
  * được "trường này có gì" hay "máy chiếu ở đâu"; bấm một nút trên cây thì có ngay.
  *
  * <p>Chọn một nhóm là chọn cả nhánh (`catalogTree` — server tự gom nhóm con cháu);
@@ -188,6 +188,7 @@ export function AsideRow({
       style={{ paddingInlineStart: `${6 + depth * 16}px` }}
     >
       {branchy ? (
+        // Nút "Thu gọn / Mở rộng"
         <button
           type="button"
           onClick={onToggle}

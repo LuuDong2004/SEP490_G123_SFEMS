@@ -4,10 +4,6 @@
  *
  * Không có gì sinh file này ra từ Java record, nên hai bên giữ khớp bằng tay;
  * đó cũng là giao kèo mà phần còn lại của hợp đồng API đang chịu.
- *
- * <p>Nhãn tiếng Việt lấy từ `docs/i18n/jmix-vi.json` (khoá
- * `entities.EducationLevel`), không tự nghĩ lại — đó là lý do mang 5.910 chuỗi
- * của bản Jmix sang.
  */
 export type EducationLevel = {
   id: number;

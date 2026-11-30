@@ -5,9 +5,8 @@ package com.g123.sfems.domain.catalog.enums;
  * từng giá trị (nhóm tài sản quyết định cách hạch toán, chức vụ quyết định
  * quyền duyệt...), nên nằm trong code chứ không để người dùng thêm/xoá.
  *
- * <p>{@link #code()} là mã lưu trong database — giữ đúng mã của bản Jmix để dữ
- * liệu chuyển sang không phải đổi. {@link #label()} là nhãn tiếng Việt, lấy từ
- * gói i18n của bản Jmix.
+ * <p>{@link #code()} là mã lưu trong database, không đổi theo nhãn. {@link #label()} là
+ * nhãn tiếng Việt hiện trên màn hình.
  */
 public interface LabeledEnum {
 

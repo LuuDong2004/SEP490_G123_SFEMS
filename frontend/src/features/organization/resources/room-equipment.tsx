@@ -148,6 +148,7 @@ export function RoomEquipment({ record }: { record: any }) {
               <Input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Tìm tên, mã, serial..."
                 className="h-8 rounded-full pl-8" />
             </div>
+            {/* Nút "Thu gọn tất cả / Mở tất cả" */}
             <Button type="button" variant="ghost" size="sm" disabled={!!term}
               onClick={() => setOpen(allOpen ? new Set() : new Set(visible.map((g) => g.key)))}>
               {allOpen ? <ChevronsDownUp /> : <ChevronsUpDown />}

@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Truy cập danh mục thiết bị dùng chung và danh mục riêng của trường. */
 public interface EquipmentCatalogRepository extends CatalogRepository<EquipmentCatalog> {
 
     /**

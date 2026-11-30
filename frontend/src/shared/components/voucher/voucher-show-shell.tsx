@@ -182,6 +182,7 @@ export function VoucherShowShell({
                         riêng cho một dòng "chưa trình lần nào" chỉ chiếm chỗ. */}
                     <SideFact label={wording.title}>
                       {eventCount ? (
+                        // Nút "Xem / bước"
                         <button type="button" className="text-primary font-medium hover:underline" onClick={() => setTimelineOpen(true)}>
                           Xem {eventCount} bước
                         </button>

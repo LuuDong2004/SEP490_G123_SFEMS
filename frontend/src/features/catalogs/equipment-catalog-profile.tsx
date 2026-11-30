@@ -154,6 +154,7 @@ export function EquipmentCatalogDetail({ record: r }: { record: any }) {
           {/* Thiết bị ngoài danh mục của chính trường: trường sửa được (máy chủ kiểm trường sở hữu). Thiết bị của
               Sở thì sửa ở nút Sửa đầu trang, chỉ Sở có quyền. */}
           {canEditOwn ? (
+            // Nút "Sửa"
             <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil /> Sửa
             </Button>
@@ -227,6 +228,7 @@ export function EquipmentCatalogDetail({ record: r }: { record: any }) {
                   </MiniCard>
                   <MiniCard icon={<BookCheck />} title="Định mức theo thông tư"
                     action={norms.rows.length ? (
+                      // Nút "Xem tất cả"
                       <button type="button" onClick={() => setTab("norms")} className="text-primary text-sm font-medium hover:underline">Xem tất cả</button>
                     ) : null}>
                     <NormsSummary rows={norms.rows} mayRead={norms.mayRead} loading={norms.loading} />

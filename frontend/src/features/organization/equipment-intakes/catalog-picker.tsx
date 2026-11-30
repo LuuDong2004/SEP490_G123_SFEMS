@@ -287,6 +287,7 @@ export function CatalogPickerDialog({
             </div>
           </FilterButton>
           {mayCreate ? (
+            // Nút "Thêm vào danh mục"
             <Button type="button" variant="outline" className="ms-auto" onClick={() => setCreating(true)}>
               <Plus />
               Thêm vào danh mục
@@ -296,6 +297,7 @@ export function CatalogPickerDialog({
             // Nhãn ngắn: hàng này còn ô tìm và các ô lọc. Lời giải thích nằm sau dấu "?" cạnh nút — không
             // dùng chú thích tự bật khi rê chuột qua nút (nó che mất ô lọc bên cạnh mỗi lần lướt qua).
             <span className="ms-auto flex items-center gap-1.5">
+              {/* Nút "Thêm ngoài danh mục" */}
               <Button type="button" variant="outline" onClick={() => setAddingOwn(true)}>
                 <Plus />
                 Thêm ngoài danh mục
@@ -344,6 +346,7 @@ export function CatalogPickerDialog({
                 <TableEmpty colSpan={5} loading={query.isLoading} filtered={!!applied}
                   title={applied ? <>Không có “{applied}” trong danh mục</> : <>Không có thiết bị nào phù hợp.</>}
                   action={mayCreate ? undefined : (
+                    // Nút "Thêm ngoài danh mục"
                     <Button type="button" variant="outline" onClick={() => setAddingOwn(true)}>
                       <Plus />
                       Thêm ngoài danh mục
@@ -419,10 +422,12 @@ export function CatalogPickerDialog({
                 Đã chọn <span className="text-foreground font-semibold tabular-nums">{selected.size}</span>
               </span>
             )}
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Huỷ
             </Button>
             {single ? null : (
+              // Nút "Thêm / thiết bị"
               <Button
                 type="button"
                 className="min-w-28"
@@ -630,7 +635,9 @@ function NewCatalogDialog({
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
         <DialogFooter>
+          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
+          {/* Nút "Lưu và chọn" */}
           <Button
             type="button"
             disabled={busy || !code.trim() || !name.trim() || !unitId || !!codeError || !!nameError}

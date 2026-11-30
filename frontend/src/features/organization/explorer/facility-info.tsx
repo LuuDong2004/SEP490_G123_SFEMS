@@ -184,6 +184,7 @@ function Fact({ label, value, unit, onFill, source, empty = "Chưa có" }: {
       <dd className="mt-0.5 text-sm font-medium tabular-nums">
         {value == null ? (
           onFill ? (
+            // Nút "Chưa khai"
             <button type="button" onClick={onFill} title="Nhập" className="text-warning-text hover:text-warning-text/80 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium">
               Chưa khai
               <Pencil className="size-3.5" />
@@ -300,6 +301,7 @@ export function FacilityInfoPanel({ schoolId, general, onGo }: {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-end gap-2">
         {mayEdit ? (
+          // Nút "Sửa số liệu chung"
           <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
             <Pencil />
             Sửa số liệu chung
@@ -408,7 +410,9 @@ function EditDialog({ info, onClose }: { info: FacilityInfo; onClose: () => void
         {errors.map((e) => <p key={e} className="text-destructive-text text-xs">{e}</p>)}
         {problem ? <p role="alert" className="text-destructive-text text-xs">{problem}</p> : null}
         <DialogFooter>
+          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
+          {/* Nút "Đang lưu… / Lưu" */}
           <Button type="button" disabled={busy || bad} onClick={() => void save()}>{busy ? "Đang lưu…" : "Lưu"}</Button>
         </DialogFooter>
       </DialogContent>

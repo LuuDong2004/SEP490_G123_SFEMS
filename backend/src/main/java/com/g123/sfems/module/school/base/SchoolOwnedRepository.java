@@ -5,6 +5,7 @@ import com.g123.sfems.module.catalog.base.CatalogRepository;
 import java.util.Optional;
 import org.springframework.data.repository.NoRepositoryBean;
 
+/** Khuôn repository của mọi dữ liệu thuộc một trường (phòng, cán bộ, thiết bị, lớp…). */
 @NoRepositoryBean
 public interface SchoolOwnedRepository<T extends SchoolOwnedEntity> extends CatalogRepository<T> {
 

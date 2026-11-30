@@ -118,6 +118,7 @@ function DocumentsField({ control, framed }: { control: Control<any>; framed?: b
         <h3 className={cn(framed ? "text-base font-semibold" : "text-sm font-semibold")}>
           Văn bản căn cứ <span className="text-muted-foreground ms-1 text-xs font-normal">{fields.length} văn bản</span>
         </h3>
+        {/* Nút "Thêm văn bản" */}
         <Button type="button" variant="outline" size="sm" onClick={add}>
           <Plus />
           Thêm văn bản
@@ -135,6 +136,7 @@ function DocumentsField({ control, framed }: { control: Control<any>; framed?: b
               <div className="mb-3 flex items-center gap-2">
                 <span className="bg-muted text-muted-foreground flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums">{i + 1}</span>
                 <span className="text-muted-foreground text-xs">Văn bản {i + 1}</span>
+                {/* Nút "Xoá văn bản" */}
                 <Button type="button" variant="ghost" size="icon-sm" aria-label="Xoá văn bản" title="Xoá văn bản"
                   className="text-muted-foreground hover:text-destructive ms-auto" onClick={() => remove(i)}>
                   <Trash2 />

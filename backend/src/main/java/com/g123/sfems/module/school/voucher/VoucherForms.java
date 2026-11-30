@@ -27,8 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Trường chứng từ của phiếu — cột {@code details} — theo cấu hình
- * {@code resources/voucher-forms/<resource>.json}, sinh từ app Jmix cũ bằng
- * {@code backend/tools/jmix_voucher_forms.py}.
+ * {@code resources/voucher-forms/<resource>.json}.
  *
  * <p>Cấu hình là một danh sách ĐÓNG: khoá không có trong cấu hình bị từ chối
  * (422) chứ không lặng lẽ lưu, để một lỗi chính tả ở client không thành một

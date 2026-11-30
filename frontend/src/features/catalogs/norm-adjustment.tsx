@@ -155,6 +155,7 @@ export function AdjustmentFields({ control, record, standard }: { control: Contr
         <div className="bg-info-subtle text-info-text mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg py-1 ps-3 pe-1.5 text-sm">
           <Lightbulb className="size-4 shrink-0" />
           <span className="min-w-0">Ghi chú có câu điều chỉnh — gợi ý: <b>{suggestionText(hint, unit)}</b></span>
+          {/* Nút "Dùng gợi ý" */}
           <Button type="button" variant="outline" size="sm" className="ms-auto h-7" onClick={applyHint}>Dùng gợi ý</Button>
         </div>
       ) : null}
@@ -284,6 +285,7 @@ function SharedField({ control, standard, ownId }: { control: Control<any>; stan
                     {c.code ? <span className="text-muted-foreground font-mono text-xs">{c.code} · </span> : null}
                     {c.name}
                   </span>
+                  {/* Nút "Bỏ …" */}
                   <Button type="button" variant="ghost" size="icon-sm" className="size-6" aria-label={`Bỏ ${c.name}`}
                     onClick={() => field.onChange(list.filter((x) => x.id !== c.id))}>
                     <X className="size-3.5" />

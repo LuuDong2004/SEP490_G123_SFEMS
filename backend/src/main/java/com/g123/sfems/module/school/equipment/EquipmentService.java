@@ -1043,7 +1043,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
                 // "những cái đang trong kho HOẶC đang dùng". Giá trị lạ thì rỗng.
                 specs.add(enumIn(criterion.field(), criterion.value(), criterion.operator() == ListParams.Operator.NE));
             } else if (criterion.field().equals("catalogTree")) {
-                // Chọn một nhóm trên cây = nhóm đó VÀ mọi nhóm con cháu, như cây của Jmix.
+                // Chọn một nhóm trên cây = nhóm đó VÀ mọi nhóm con cháu.
                 Long id = parseLong(criterion.value());
                 List<Long> ids = id == null ? List.of() : catalogs.subtreeIds(id);
                 specs.add(ids.isEmpty()

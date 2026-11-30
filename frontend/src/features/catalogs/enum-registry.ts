@@ -2,8 +2,8 @@ import { Award, Banknote, Tags } from "lucide-react";
 
 /**
  * Danh mục CỐ ĐỊNH, chỉ đọc — giá trị nằm trong code backend
- * (`domain/catalog/enums`) vì nghiệp vụ rẽ nhánh theo từng giá trị. Bản Jmix
- * gom chúng vào một màn `EnumCatalogView` dùng chung; ở đây cũng vậy.
+ * (`domain/catalog/enums`) vì nghiệp vụ rẽ nhánh theo từng giá trị; gom
+ * vào một màn dùng chung.
  *
  * <p>`resource` trùng đoạn đường dẫn `/api/enum_catalogs/{resource}`.
  */

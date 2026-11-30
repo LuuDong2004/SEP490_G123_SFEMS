@@ -31,7 +31,7 @@ public abstract class VoucherEquipmentLine {
     @Column(length = 255)
     private String note;
 
-    /** Trường chứng từ theo app Jmix cũ, JSON — hình dạng do {@code voucher-forms/*.json} quyết định. */
+    /** Trường chứng từ riêng của loại phiếu, JSON — hình dạng do {@code voucher-forms/*.json} quyết định. */
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private String details = "{}";

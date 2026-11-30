@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Các danh mục cố định, chỉ đọc — {@code EnumCatalogView} của bản Jmix.
+ * Các danh mục cố định, chỉ đọc.
  *
  * <p>Không cần mã quyền riêng: đây là nhãn của các giá trị mà mọi màn nghiệp vụ
  * đều hiển thị, không có gì để giấu. Chỉ cần đăng nhập, như mọi {@code /api}.

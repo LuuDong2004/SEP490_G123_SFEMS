@@ -25,6 +25,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Nghiệp vụ vai trò: xem, tạo, sửa, xoá vai trò và gán mã quyền cho vai trò. */
 @Service
 @Transactional(readOnly = true)
 public class RoleService {

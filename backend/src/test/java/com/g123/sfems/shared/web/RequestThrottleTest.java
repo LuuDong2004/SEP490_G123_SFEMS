@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+/** Kiểm giới hạn request dồn dập (429) và hàng đợi của request nặng. */
 class RequestThrottleTest {
 
     private static MockHttpServletRequest get(String path, String ip) {

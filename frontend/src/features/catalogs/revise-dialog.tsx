@@ -188,9 +188,11 @@ export function ReviseDialog({ targets, initialId, open, onOpenChange, onCreated
             ) : null}
 
             <DialogFooter>
+              {/* Nút "Huỷ" */}
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={form.formState.isSubmitting}>
                 Huỷ
               </Button>
+              {/* Nút "Đang lập… / Lập bộ nháp" */}
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Đang lập…" : "Lập bộ nháp"}
               </Button>

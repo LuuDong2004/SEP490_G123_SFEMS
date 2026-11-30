@@ -147,6 +147,7 @@ export function ExplainPanel({
             />
           </div>
 
+          {/* Nút "Đang kiểm tra... / Kiểm tra mục này" */}
           <Button
             type="button"
             variant="outline"

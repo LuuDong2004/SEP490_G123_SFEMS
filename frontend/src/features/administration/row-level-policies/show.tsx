@@ -23,6 +23,7 @@ import { actionLabel, kindLabel } from "@/domains/row-level-policy/types";
 import { humanizeResource } from "@/domains/permission/types";
 import { formatDateTime, editedAt } from "@/shared/lib/format";
 
+/** Màn xem chi tiết chính sách phạm vi dữ liệu. */
 export const RowLevelPolicyShow = () => {
   const { result: record, query } = useShow<RowLevelPolicy>({});
   const { isLoading } = query;

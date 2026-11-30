@@ -1,8 +1,8 @@
 package com.g123.sfems.domain.school.equipment;
 
 /**
- * Các giá trị cố định của thiết bị. Mã giữ nguyên TÊN hằng như bản Jmix để dữ
- * liệu chuyển sang không phải đổi; nhãn tiếng Việt ở frontend.
+ * Các giá trị cố định của thiết bị. Mã lưu là TÊN hằng; nhãn tiếng Việt ở
+ * frontend.
  */
 public final class EquipmentEnums {
 

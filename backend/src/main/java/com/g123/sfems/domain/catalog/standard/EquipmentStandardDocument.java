@@ -15,8 +15,7 @@ import java.time.LocalDate;
  * Một văn bản căn cứ của bộ tiêu chuẩn (thông tư, quyết định...). Dòng con:
  * sống và chết cùng bộ tiêu chuẩn, chỉ sửa qua form của bộ.
  *
- * <p>Chưa có tệp đính kèm như bản Jmix — hệ thống chưa có kho lưu tệp. Tạm lưu
- * đường dẫn tới văn bản gốc.
+ * <p>Lưu đường dẫn tới văn bản gốc.
  */
 @Entity
 @Table(name = "equipment_standard_documents")

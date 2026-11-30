@@ -122,6 +122,7 @@ export function StaffAvatar({ recordId, name, className }: { recordId?: number; 
           {cover ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
+                {/* Nút "Đổi ảnh đại diện" */}
                 <button type="button" aria-label="Đổi ảnh đại diện" title="Đổi ảnh đại diện"
                   className="bg-muted hover:bg-accent text-foreground ring-background absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full ring-2 transition-colors">
                   <Camera className="size-4" />
@@ -134,6 +135,7 @@ export function StaffAvatar({ recordId, name, className }: { recordId?: number; 
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
+            // Nút "Tải ảnh đại diện"
             <button type="button" aria-label="Tải ảnh đại diện" title="Tải ảnh đại diện (JPG, PNG, WebP — tối đa 2 MB)"
               onClick={() => input.current?.click()}
               className="bg-muted hover:bg-accent text-foreground ring-background absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full ring-2 transition-colors">

@@ -34,11 +34,10 @@ export type CatalogConfig = {
   resource: string;
   path: string;
   /**
-   * Nhóm con trên menu — tên một resource nhóm khai trong `routes.tsx`, theo
-   * đúng cách bản Jmix gom danh mục (`menu.catalog.group.*`).
+   * Nhóm con trên menu — tên một resource nhóm khai trong `routes.tsx`.
    */
   group: string;
-  /** Icon trên menu. Chọn theo đúng icon Lucide mà bản Jmix đã dùng. */
+  /** Icon trên menu. */
   icon: import("lucide-react").LucideIcon;
   /** Tên danh mục, dạng số ít, ví dụ "Đơn vị tính". */
   label: string;

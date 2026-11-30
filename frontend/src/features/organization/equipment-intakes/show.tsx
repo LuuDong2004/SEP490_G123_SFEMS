@@ -692,6 +692,7 @@ export const EquipmentIntakeShow = () => {
         </p>
         {completed && (record?.generatedCount ?? 0) > 0 && record ? (
           <div className="pt-1">
+            {/* Nút "Xem thiết bị" */}
             <Button asChild variant="outline" size="sm" className="w-full">
               <Link to={assetsLink(record)}>
                 <CheckCircle2 />

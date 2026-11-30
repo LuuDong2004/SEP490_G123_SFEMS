@@ -28,6 +28,7 @@ import { CoverageMatrix } from "@/features/administration/row-level-policies/cov
 import { actionLabel, kindLabel, type RowLevelPolicy } from "@/domains/row-level-policy/types";
 import { humanizeResource } from "@/domains/permission/types";
 
+/** Màn danh sách chính sách phạm vi dữ liệu. */
 export const RowLevelPolicyList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<RowLevelPolicy>();
@@ -137,8 +138,11 @@ export const RowLevelPolicyList = () => {
         enableSorting: false,
         cell: ({ row }) => (
           <RowActions>
+            {/* Nút "Sửa" */}
             <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
+            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
+            {/* Nút "Xoá" */}
             <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
           </RowActions>
         ),

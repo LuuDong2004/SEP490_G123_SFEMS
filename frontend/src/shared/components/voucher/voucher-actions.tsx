@@ -248,6 +248,7 @@ export function VoucherActions({
   const cancelTone = "text-destructive hover:bg-destructive/10 hover:text-destructive";
   // Nút Xoá vẫn là `DeleteButton` (quyền, hộp hỏi lại, điều hướng sau khi xoá đều của nó) — có menu ⚙ thì chỉ ẩn đi.
   const deleteEl = allowed.has("delete") ? (
+    // Nút "Xoá"
     <DeleteButton
       ref={deleteButton}
       variant="outline"
@@ -325,6 +326,7 @@ export function VoucherActions({
   return (
     <>
       {cancelOut ? button("cancel") : null}
+      {/* Nút "Sửa" */}
       {allowed.has("edit") ? <EditButton variant="outline" recordItemId={record.id} /> : null}
       {deleteEl}
       {button("submit", "default")}

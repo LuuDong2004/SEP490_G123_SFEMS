@@ -132,6 +132,7 @@ export function DateInput({
           }}
         />
         <PopoverTrigger asChild>
+          {/* Nút "Mở lịch" */}
           <Button
             type="button"
             variant="ghost"
@@ -187,6 +188,7 @@ export function DateInput({
               />
               <div className="mt-4 grid grid-cols-3 gap-x-1 gap-y-2">
                 {Array.from({ length: 12 }, (_, m) => (
+                  // Nút "Tháng"
                   <GridButton key={m} active={selected?.getFullYear() === month.getFullYear() && selected?.getMonth() === m}
                     current={today.getFullYear() === month.getFullYear() && today.getMonth() === m}
                     onClick={() => { setMonth(setMonthOf(month, m)); setView("days"); }}>
@@ -219,9 +221,11 @@ export function DateInput({
           )}
         </div>
         <div className="flex justify-between border-t border-border px-3 py-2">
+          {/* Nút "Xoá" */}
           <Button type="button" variant="ghost" size="sm" onClick={() => pick(undefined)}>
             Xoá
           </Button>
+          {/* Nút "Hôm nay" */}
           <Button type="button" variant="outline" size="sm" onClick={() => pick(new Date())}>
             Hôm nay
           </Button>

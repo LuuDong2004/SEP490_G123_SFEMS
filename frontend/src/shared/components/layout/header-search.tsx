@@ -101,6 +101,7 @@ export function HeaderSearch() {
 
   return (
     <>
+      {/* Nút "Tìm kiếm… / Ctrl K" */}
       <button
         type="button"
         onClick={() => setOpen(true)}

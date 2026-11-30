@@ -254,11 +254,13 @@ export function RoomPickerField({
             </span>
             <div className="flex items-center gap-3">
               {selectedId ? (
+                // Nút "Bỏ chọn"
                 <Button type="button" variant="ghost" onClick={() => pick(null)}>
                   <X />
                   Bỏ chọn
                 </Button>
               ) : null}
+              {/* Nút "Đóng" */}
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Đóng
               </Button>

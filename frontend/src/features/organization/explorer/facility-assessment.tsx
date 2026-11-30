@@ -199,10 +199,12 @@ export function FacilityAssessment({ schoolId, onTab, onTodo, onAdd }: {
           })}
         </div>
         <div className="flex flex-col gap-1.5">
+          {/* Nút "Xuất đánh giá" */}
           <Button type="button" size="sm" disabled={!data || busy} onClick={() => void download()}>
             {busy ? <Loader2 className="animate-spin" /> : <Download />}
             Xuất đánh giá
           </Button>
+          {/* Nút "Biểu số liệu" */}
           <Button type="button" size="sm" variant="outline" onClick={() => setStats(true)}>
             <FileSpreadsheet />
             Biểu số liệu

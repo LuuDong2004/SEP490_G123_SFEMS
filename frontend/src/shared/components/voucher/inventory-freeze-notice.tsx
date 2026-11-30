@@ -63,6 +63,7 @@ export function InventoryFreezeNotice({ resource, className }: { resource: strin
         </p>
       </div>
       {s.canOpen ? (
+        // Nút "Mở phiếu kiểm kê"
         <Button asChild size="sm" variant="outline" className="shrink-0">
           <Link to={`/inventory-sessions/show/${s.id}`}>
             Mở phiếu kiểm kê

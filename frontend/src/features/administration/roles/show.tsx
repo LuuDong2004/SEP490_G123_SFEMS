@@ -33,6 +33,7 @@ import {
 } from "@/domains/role/types";
 import { USER_TYPE_LABELS } from "@/domains/user/types";
 
+/** Màn xem chi tiết vai trò và quyền của vai trò. */
 export const RoleShow = () => {
   const { result: record, query } = useShow<Role>({});
   const { isLoading } = query;

@@ -98,6 +98,7 @@ export function SchoolWorkspace({ stats, tab: tabProp, onTab }: {
               <div className="flex items-center gap-2">
                 <UncertainDepartment source={school?.departmentSource} />
                 {mayEdit ? (
+                  // Nút "Sửa hồ sơ"
                   <Button type="button" variant="outline" onClick={() => setEditOpen(true)}>
                     <Pencil />
                     Sửa hồ sơ

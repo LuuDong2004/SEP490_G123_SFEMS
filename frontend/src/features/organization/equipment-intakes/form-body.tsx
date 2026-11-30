@@ -369,11 +369,13 @@ export function IntakeFormBody({ record, onFinish, header }: {
     <div className="grid gap-2">
       {linesError ? <span className="text-destructive text-xs">{linesError}</span> : null}
       <div className={cn("grid gap-2", maySubmit && "grid-cols-2")}>
+      {/* Nút "Lưu nháp" */}
       <Button type="button" variant={maySubmit ? "outline" : "default"} disabled={busy != null} onClick={() => void save()}>
         {busy === "save" ? <Loader2 className="animate-spin" /> : <Save />}
         Lưu nháp
       </Button>
       {maySubmit ? (
+        // Nút "Trình duyệt"
         <Button type="button" disabled={busy != null || missing.length > 0}
           title={missing.length ? `Còn ${missing.length} chỗ trong "Trước khi trình"` : "Lưu và trình lãnh đạo trường duyệt"}
           onClick={() => void saveAndSubmit()}>

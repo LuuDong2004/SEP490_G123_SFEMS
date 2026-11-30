@@ -105,6 +105,7 @@ export function EquipmentExportDialog({ open, onOpenChange, params, filename, ru
                   {picked.map((s) => (
                     <li key={s.id} className="bg-muted flex items-center gap-1 rounded-full py-0.5 ps-2.5 pe-1 text-sm">
                       {s.name}
+                      {/* Nút "Bỏ …" */}
                       <button type="button" aria-label={`Bỏ ${s.name}`} onClick={() => setPicked((prev) => prev.filter((x) => x.id !== s.id))}
                         className="text-muted-foreground hover:text-foreground rounded-full p-0.5">
                         <X className="size-3.5" />
@@ -137,7 +138,9 @@ export function EquipmentExportDialog({ open, onOpenChange, params, filename, ru
         </div>
 
         <DialogFooter>
+          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
+          {/* Nút "Xuất Excel" */}
           <Button type="button" disabled={busy || (scope === "pick" && picked.length === 0)} onClick={() => void run()}>
             {busy ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
             Xuất Excel

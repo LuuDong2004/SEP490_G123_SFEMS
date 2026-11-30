@@ -307,7 +307,7 @@ export const resources: ResourceProps[] = withHelp(withModules([
   // Danh mục dùng chung — dữ liệu tham chiếu toàn cục mà mọi trường đều nhìn
   // chung một danh sách.
   //
-  // Cây ba cấp theo đúng menu bản Jmix (`menu.catalog.group.*`): nhóm lớn ->
+  // Cây ba cấp: nhóm lớn ->
   // nhóm con -> danh mục. Nhóm con là resource KHÔNG có route và KHÔNG có
   // `meta.group`, nên sidebar vẽ nó thành một khối thu gọn được; `useMenu` giữ
   // nó vì nó có con, và bộ lọc quyền của sidebar bỏ nó đi nếu không con nào
@@ -458,7 +458,7 @@ export const resources: ResourceProps[] = withHelp(withModules([
     })
   ),
   // Quy tắc mã của trường (phòng, khối nhà, cơ sở, cán bộ) — trong Quản trị hệ thống, cạnh "Quy tắc
-  // sinh mã" của danh mục dùng chung (như Jmix: mọi cấu hình mã ở một chỗ). Cũng mở được từ nút
+  // sinh mã" của danh mục dùng chung (mọi cấu hình mã ở một chỗ). Cũng mở được từ nút
   // "Quy tắc mã" trên bàn làm việc của trường.
   // Tài khoản của trường — lãnh đạo trường quản trị tài khoản DƯỚI CẤP TRƯỜNG (school_users:*, 092).
   {

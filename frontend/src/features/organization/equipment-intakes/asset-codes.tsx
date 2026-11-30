@@ -54,6 +54,7 @@ export function AssetCodesCell({ assets, loading, open, onToggle }: {
   // Luôn "N thiết bị ⌄", kể cả một cái (trưởng nhóm 15/11/2026: để chung một kiểu) — mã, serial, vị trí, tình trạng nằm
   // trong danh sách xổ ra.
   return (
+    // Nút mở / thu gọn danh sách mã thiết bị
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onToggle(); }}

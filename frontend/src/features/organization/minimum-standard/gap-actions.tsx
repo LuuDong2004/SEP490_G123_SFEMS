@@ -139,9 +139,11 @@ export function QuickAssignTeachers({ schoolId, missing }: { schoolId: number; m
 
           {error ? <p className="text-destructive-text text-sm">{error}</p> : null}
           <DialogFooter>
+            {/* Nút "Để sau" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={busy}>
               Để sau
             </Button>
+            {/* Nút "Lưu / (… môn)" */}
             <Button type="button" onClick={() => void save()} disabled={busy || filled.length === 0}>
               {busy ? <Loader2 className="animate-spin" /> : null}
               Lưu{filled.length ? ` (${filled.length} môn)` : ""}
@@ -247,9 +249,11 @@ export function QuickAssignRooms({ schoolId, missing }: { schoolId: number; miss
 
           {error ? <p className="text-destructive-text text-sm">{error}</p> : null}
           <DialogFooter>
+            {/* Nút "Để sau" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={busy}>
               Để sau
             </Button>
+            {/* Nút "Lưu / (… môn)" */}
             <Button type="button" onClick={() => void save()} disabled={busy || filled.length === 0 || duplicated}>
               {busy ? <Loader2 className="animate-spin" /> : null}
               Lưu{filled.length ? ` (${filled.length} môn)` : ""}

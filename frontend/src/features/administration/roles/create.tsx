@@ -67,6 +67,7 @@ const DEFAULT_VALUES: RoleFormValues = {
 
 const ROLE_TYPES = (["SO", "SCHOOL", "SYSTEM"] as const).map((t) => ({ value: t, label: USER_TYPE_LABELS[t] }));
 
+/** Màn thêm vai trò. */
 export const RoleCreate = () => {
   const navigate = useNavigate();
 
@@ -272,9 +273,11 @@ export const RoleCreate = () => {
           </Tabs>
 
           <div className="bg-card shadow-e2 sticky bottom-3 z-10 flex flex-row-reverse flex-wrap items-center gap-2 rounded-lg border px-4 py-3">
+            {/* Nút "Đang tạo... / Thêm mới" */}
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "Đang tạo..." : "Thêm mới"}
             </Button>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => navigate(-1)}>
               Huỷ
             </Button>

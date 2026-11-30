@@ -189,6 +189,7 @@ function ParamsField({ control }: { control: Control<any> }) {
                       <SelectItem value="text">Chữ</SelectItem>
                     </SelectContent>
                   </Select>
+                  {/* Nút "Bỏ thông số" */}
                   <Button type="button" variant="ghost" size="icon-sm" aria-label="Bỏ thông số"
                     onClick={() => field.onChange(list.filter((_, j) => j !== i))}>
                     <X />
@@ -196,6 +197,7 @@ function ParamsField({ control }: { control: Control<any> }) {
                 </div>
               ))}
               <div>
+                {/* Nút "Thêm thông số" */}
                 <Button type="button" variant="outline" size="sm" disabled={list.length >= 20}
                   onClick={() => field.onChange([...list, { label: "", unit: "m²", type: "number" }])}>
                   <Plus />

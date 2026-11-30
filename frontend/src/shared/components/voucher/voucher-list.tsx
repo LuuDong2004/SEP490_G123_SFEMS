@@ -179,10 +179,13 @@ export function VoucherList<T extends VoucherBase>({
       cell: ({ row }) => (
         <RowActions>
           {row.original._actions?.includes("edit") ? (
+            // Nút "Sửa"
             <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
           ) : null}
+          {/* Nút "Xem chi tiết" */}
           <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
           {row.original._actions?.includes("delete") ? (
+            // Nút "Xoá"
             <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
           ) : null}
         </RowActions>
@@ -237,6 +240,7 @@ export function VoucherList<T extends VoucherBase>({
         renderBody={isMobile ? (rows) => (
           <div className="divide-y">
             {rows.map((r) => (
+              // Nút "Chưa cấp số / Không cấp số"
               <button key={r.id} type="button" onClick={() => show(resource, r.id)}
                 className={cn("hover:bg-muted/50 grid w-full gap-1 px-4 py-3 text-start", r.status === "CANCELLED" && "text-muted-foreground")}>
                 <span className="flex items-center justify-between gap-2">

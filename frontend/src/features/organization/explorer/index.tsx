@@ -278,6 +278,7 @@ export function SchoolExplorer() {
             <SchoolViewSwitch current={view} showList={mayListSchools}
               onPick={(v) => { setView(v); setBodyPage(1); }} />
             {mayCreateSchool ? (
+              // Nút "Thêm trường"
               <Button size="sm" onClick={() => setDialog(true)}>
                 Thêm trường
               </Button>
@@ -289,6 +290,7 @@ export function SchoolExplorer() {
             trên cùng nó chỉ lặp lại tiêu đề trang. */}
         {view === "grid" && openBody && !onlyBody ? (
           <div className="border-border text-muted-foreground flex items-center gap-1 border-b px-3 py-2 text-sm">
+            {/* Nút "Cơ quan quản lý" */}
             <button
               type="button"
               onClick={() => setOpenBody(null)}

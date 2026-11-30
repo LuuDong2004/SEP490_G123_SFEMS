@@ -49,6 +49,7 @@ export function RoomRail({ recordId, canWrite, sections, active, onSection, pane
             const gaps = s.missing ?? [];
             const on = (panel ?? "info") === "info" && active === s.key;
             return (
+              // Nút "Còn thiếu: …"
               <button key={s.key} type="button" data-nav-item={s.key} aria-current={on ? "true" : undefined}
                 onClick={() => onSection(s.key)}
                 title={gaps.length ? `Còn thiếu: ${gaps.join(", ")}` : undefined}
@@ -66,6 +67,7 @@ export function RoomRail({ recordId, canWrite, sections, active, onSection, pane
           {panels.map((p) => {
             const on = panel === p.key;
             return (
+              // Nút "Xem ở hộp chi tiết phòng"
               <button key={p.key} type="button" data-nav-item={p.key} disabled={!onPanel} aria-current={on ? "true" : undefined}
                 onClick={() => onPanel?.(p.key)}
                 title={onPanel ? undefined : "Xem ở hộp chi tiết phòng"}
@@ -126,6 +128,7 @@ export function RoomQrButton({ record }: { record: any }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
+        {/* Nút "Mã QR của phòng" */}
         <button type="button" aria-label="Mã QR của phòng" title="Mã QR"
           className="text-muted-foreground hover:text-primary hover:bg-muted flex size-7 items-center justify-center rounded-md transition-colors">
           <QrCode className="size-4" />

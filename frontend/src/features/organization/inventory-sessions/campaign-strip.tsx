@@ -97,6 +97,7 @@ export function CampaignStrip() {
                 ) : own.sessionId ? (
                   <>
                     <VoucherStatusBadge status={own.status as VoucherStatus} short />
+                    {/* Nút "Mở phiếu của trường" */}
                     <Button asChild type="button" variant="outline" size="sm">
                       <Link to={`/inventory-sessions/show/${own.sessionId}`}>Mở phiếu của trường</Link>
                     </Button>
@@ -109,6 +110,7 @@ export function CampaignStrip() {
                     ) : pinned ? (
                       <span className="text-muted-foreground text-xs">Tài khoản quản lý cả trường lập phiếu cho đợt này</span>
                     ) : (
+                      // Nút "Lập phiếu cho đợt này"
                       <Button asChild type="button" size="sm">
                         <Link to={`/inventory-sessions/create?campaign=${c.id}`}>Lập phiếu cho đợt này</Link>
                       </Button>
@@ -120,6 +122,7 @@ export function CampaignStrip() {
                   <span className="text-muted-foreground text-xs tabular-nums">
                     {p?.completed ?? 0}/{p?.total ?? 0} trường đã có biên bản được duyệt
                   </span>
+                  {/* Nút "Xem tiến độ" */}
                   <Button asChild type="button" variant="outline" size="sm">
                     <Link to={`/inventory-campaigns/show/${c.id}`}>Xem tiến độ</Link>
                   </Button>

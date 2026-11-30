@@ -149,6 +149,7 @@ export function AdequacyReportDialog({ open, onOpenChange, rows, initial, counts
             </dl>
           } />
         <DialogFooter>
+          {/* Nút "Đóng" */}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Đóng</Button>
           {actions}
         </DialogFooter>

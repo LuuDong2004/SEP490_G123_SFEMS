@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Truy cập danh mục năm học: năm hiện hành, năm chứa một ngày, năm chồng khoảng ngày. */
 public interface SchoolYearRepository extends CatalogRepository<SchoolYear> {
 
     /**

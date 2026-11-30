@@ -47,6 +47,7 @@ export function AdminMfaSetup() {
         </div>
         <EmailMfaCard onChange={(on) => void onChange(on)} />
         <div className="flex justify-end">
+          {/* Nút "Đăng xuất" */}
           <Button type="button" variant="outline" disabled={leaving} onClick={() => logout()}>
             <LogOut />
             Đăng xuất

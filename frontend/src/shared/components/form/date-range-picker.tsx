@@ -208,10 +208,12 @@ export function DateRangePicker({
             options={[{ value: "period", label: "Theo kỳ" }, { value: "custom", label: "Tự chọn ngày" }]} />
           {bounds ? <span className="text-muted-foreground truncate text-xs font-medium">{bounds.label}</span> : (
           <div className="flex items-center gap-0.5" role="group" aria-label="Năm">
+            {/* Nút "Năm trước" */}
             <Button type="button" variant="ghost" size="icon-sm" aria-label="Năm trước" disabled={calendarYear <= MIN_YEAR} onClick={() => stepYear(-1)}>
               <ChevronLeft />
             </Button>
             <span className="w-11 text-center text-sm font-semibold tabular-nums">{calendarYear}</span>
+            {/* Nút "Năm sau" */}
             <Button type="button" variant="ghost" size="icon-sm" aria-label="Năm sau" disabled={calendarYear >= thisYear} onClick={() => stepYear(1)}>
               <ChevronRight />
             </Button>
@@ -298,7 +300,9 @@ export function DateRangePicker({
                 {!draft?.from ? "Chọn ngày đầu" : !draft.to ? "Chọn ngày cuối" : " "}
               </span>
               <div className="flex gap-2">
+                {/* Nút "Huỷ" */}
                 <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Huỷ</Button>
+                {/* Nút "Áp dụng" */}
                 <Button type="button" size="sm" disabled={!draft?.from || !draft?.to}
                   onClick={() => draft?.from && draft.to && apply({ from: toIso(draft.from), to: toIso(draft.to) })}>
                   Áp dụng

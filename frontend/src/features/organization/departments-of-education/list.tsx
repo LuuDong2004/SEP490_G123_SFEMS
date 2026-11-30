@@ -27,6 +27,7 @@ import {
 } from "@/domains/department-of-education/types";
 import { ORG_STATUS_VARIANTS as STATUS_VARIANTS } from "@/shared/lib/status-variants";
 
+/** Màn danh sách Sở Giáo dục và Đào tạo. */
 export const DepartmentOfEducationList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<DepartmentOfEducation>();
@@ -92,8 +93,11 @@ export const DepartmentOfEducationList = () => {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
+            {/* Nút "Sửa" */}
             <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
+            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
+            {/* Nút "Xoá" */}
             <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
           </RowActions>
         ),

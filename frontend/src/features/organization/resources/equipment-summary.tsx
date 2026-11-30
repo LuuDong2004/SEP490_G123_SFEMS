@@ -225,6 +225,7 @@ export function EquipmentSummary({ by, filters, drill }: {
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên hoặc mã DM thiết bị…" aria-label="Tìm thiết bị"
             className="pr-9 pl-8" />
           {q ? (
+            // Nút "Xoá"
             <button type="button" onClick={() => setQ("")} aria-label="Xoá" className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2">
               <X className="size-4" />
             </button>
@@ -239,6 +240,7 @@ export function EquipmentSummary({ by, filters, drill }: {
         <ToolbarTrail />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
+            {/* Nút "Thao tác khác" */}
             <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác">
               <Settings />
             </Button>

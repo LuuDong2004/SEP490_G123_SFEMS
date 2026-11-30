@@ -110,6 +110,7 @@ export function BodyGrid({
   return (
     <Grid>
       {bodies.map((b) => (
+        // Nút thẻ cơ quan quản lý — mở danh sách trường
         <button
           key={b.code}
           type="button"

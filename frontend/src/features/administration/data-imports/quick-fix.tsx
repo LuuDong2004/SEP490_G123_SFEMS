@@ -126,6 +126,7 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
 
   return (
     <>
+      {/* Nút "Sửa nhanh" */}
       <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void ask()}
         title="Sửa nhanh theo luật: mã trùng, mã sai dạng, phòng còn thiếu…">
         <Wand2 className="text-primary" />
@@ -151,6 +152,7 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
                   <Checkbox className="mt-0.5" aria-label="Chọn cả nhóm phòng còn thiếu"
                     checked={pickedRooms.size === rooms.length ? true : pickedRooms.size ? "indeterminate" : false}
                     onCheckedChange={(v) => setPickedRooms(v === true ? new Set(rooms.map((r) => r.code)) : new Set())} />
+                  {/* Nút "Phòng còn thiếu / Chọn" */}
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => open(ROOMS_KEY)}>
                     <span className="block text-sm font-medium">Phòng còn thiếu</span>
                     <span className="text-muted-foreground block text-xs tabular-nums">Chọn {pickedRooms.size}/{rooms.length}</span>
@@ -169,6 +171,7 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
                         keys.forEach((k) => (v === true ? next.add(k) : next.delete(k)));
                         return next;
                       })} />
+                    {/* Nút "Chọn / Cần chọn" */}
                     <button type="button" className="min-w-0 flex-1 text-left" onClick={() => open(g.key)}>
                       <span className="line-clamp-2 text-sm font-medium" title={titleOf(g, items!)}>{titleOf(g, items!)}</span>
                       <span className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs tabular-nums">
@@ -331,9 +334,11 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
               {activeTotal > PAGE_SIZE ? (
                 <div className="flex items-center justify-end gap-2 border-t px-4 py-2 text-sm">
                   <span className="text-muted-foreground tabular-nums">{from + 1}–{Math.min(from + PAGE_SIZE, activeTotal)} / {activeTotal}</span>
+                  {/* Nút "Trang trước" */}
                   <Button type="button" variant="outline" size="icon-sm" aria-label="Trang trước" disabled={from === 0} onClick={() => setPage((n) => n - 1)}>
                     <ChevronLeft />
                   </Button>
+                  {/* Nút "Trang sau" */}
                   <Button type="button" variant="outline" size="icon-sm" aria-label="Trang sau" disabled={from + PAGE_SIZE >= activeTotal} onClick={() => setPage((n) => n + 1)}>
                     <ChevronRight />
                   </Button>
@@ -342,6 +347,7 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
             </div>
           </div>
           <DialogFooter className="items-center border-t px-6 py-3">
+            {/* Nút "Bỏ chọn tất cả / Chọn tất cả" */}
             <Button type="button" variant="ghost" size="sm" className="sm:me-auto" onClick={() => {
               const all = chosen === total;
               setPicked(all ? new Set() : new Set(items?.flatMap((it, k) => (acts(it) ? [k] : []))));
@@ -349,7 +355,9 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
             }}>
               {chosen === total ? "Bỏ chọn tất cả" : "Chọn tất cả"}
             </Button>
+            {/* Nút "Đóng" */}
             <Button type="button" variant="outline" onClick={() => setItems(null)}>Đóng</Button>
+            {/* Nút "Áp dụng / gợi ý" */}
             <Button type="button" disabled={!chosen} onClick={apply}>Áp dụng {chosen} gợi ý</Button>
           </DialogFooter>
         </DialogContent>

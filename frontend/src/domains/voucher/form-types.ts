@@ -1,6 +1,6 @@
 /**
- * Cấu hình các mục và trường chứng từ của một loại phiếu (`GET /api/voucher_forms/{resource}`),
- * sinh từ app Jmix cũ. Giá trị nằm trong `details` của phiếu và của từng dòng.
+ * Cấu hình các mục và trường chứng từ của một loại phiếu (`GET /api/voucher_forms/{resource}`).
+ * Giá trị nằm trong `details` của phiếu và của từng dòng.
  */
 export type DetailFieldKind =
   | "text"

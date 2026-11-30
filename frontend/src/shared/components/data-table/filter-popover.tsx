@@ -57,6 +57,7 @@ export function FilterButton({ count, onClear, children, className, contentClass
   const trigger = (
       <PopoverTrigger asChild>
         {iconOnly ? (
+          // Nút "Bộ lọc"
           <Button type="button" variant="outline" size="icon" aria-label="Bộ lọc"
             className={cn("relative shrink-0", count && "border-primary/50 text-primary bg-primary/5", className)}>
             <Funnel />
@@ -67,6 +68,7 @@ export function FilterButton({ count, onClear, children, className, contentClass
             ) : null}
           </Button>
         ) : (
+          // Nút "Bộ lọc"
           <Button type="button" variant="outline" className={cn(count && "border-primary/50 text-primary", className)}>
             <Funnel />
             Bộ lọc
@@ -96,6 +98,7 @@ export function FilterButton({ count, onClear, children, className, contentClass
             {count ? <span className="text-muted-foreground text-xs font-normal">· {count} đang bật</span> : null}
           </span>
           {count ? (
+            // Nút "Xoá lọc"
             <Button type="button" variant="ghost" size="sm" className="text-primary h-7 px-2" onClick={onClear}>
               <X /> Xoá lọc
             </Button>

@@ -203,6 +203,7 @@ function TypePicker({ types, value, onChange, invalid }: {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
+        {/* Nút "Vui lòng chọn loại CSVC" */}
         <button type="button" role="combobox" aria-expanded={open}
           className={cn("bg-field focus-visible:border-ring flex h-9 w-full items-center justify-between gap-2 rounded-full border px-3.5 text-sm outline-none",
             invalid && "border-destructive")}>
@@ -251,6 +252,7 @@ function DocsPicker({ ids, onChange, readOnly, invalid, label }: {
     <>
       <Popover>
         <PopoverTrigger asChild>
+          {/* Nút "Chọn văn bản" */}
           <button type="button" aria-label={label}
             className={cn("bg-field focus-visible:border-ring flex min-h-9 w-full items-center justify-between gap-2 rounded-2xl border px-3 py-1.5 text-start text-sm outline-none",
               invalid && "border-destructive")}>
@@ -274,6 +276,7 @@ function DocsPicker({ ids, onChange, readOnly, invalid, label }: {
             ))}
             {docs.length === 0 ? <p className="text-muted-foreground px-2 py-3 text-center text-sm">Danh mục chưa có văn bản nào.</p> : null}
           </div>
+          {/* Nút "Thêm văn bản vào danh mục" */}
           <button type="button" className="text-primary hover:bg-muted mt-1 flex w-full items-center gap-1.5 rounded-sm border-t px-2 py-1.5 text-sm"
             onClick={() => setForm({ mode: "create" })}>
             <Plus className="size-4" />
@@ -443,6 +446,7 @@ function Body({ type: initial, types, levelCode, readOnly, onClose }: {
                 const from = [...below(t.key)].reverse().find((k) => cols[k].on);
                 const error = Object.keys(errors).some((k) => k.startsWith(`${t.key}.`));
                 return (
+                  // Nút "Chưa nhập yêu cầu / Như …"
                   <button key={t.key} type="button" role="tab" aria-selected={tier === t.key} onClick={() => setTier(t.key)}
                     className={cn("focus-visible:ring-ring flex h-18 flex-col rounded-lg border px-3 py-2 text-start outline-none focus-visible:ring-2",
                       tier === t.key ? "border-primary bg-primary/8 ring-primary ring-1" : "bg-card hover:border-primary/50",
@@ -484,6 +488,7 @@ function Body({ type: initial, types, levelCode, readOnly, onClose }: {
                         <div className="bg-muted/40 flex items-center gap-2 rounded-md px-3 py-2">
                           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">{sentence[k]}</div>
                           {readOnly ? null : (
+                            // Nút "Bỏ yêu cầu này"
                             <Button type="button" variant="ghost" size="icon-sm" title="Bỏ yêu cầu này" aria-label="Bỏ yêu cầu này"
                               onClick={() => set({
                                 conds: c.conds.filter((x) => x !== k),
@@ -501,6 +506,7 @@ function Body({ type: initial, types, levelCode, readOnly, onClose }: {
                   {!readOnly && rest.length ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
+                        {/* Nút "Thêm yêu cầu" */}
                         <Button type="button" variant="outline" size="sm"><Plus />Thêm yêu cầu</Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="start">
@@ -557,8 +563,10 @@ function Body({ type: initial, types, levelCode, readOnly, onClose }: {
             </p>
       </div>
       <DialogFooter>
+        {/* Nút "Đóng / Huỷ" */}
         <Button type="button" variant="outline" onClick={onClose}>{readOnly ? "Đóng" : "Huỷ"}</Button>
         {readOnly ? null : (
+          // Nút "Lưu"
           <Button type="button" disabled={busy} onClick={() => void save()}>
             {busy ? <Loader2 className="animate-spin" /> : <Save />}
             Lưu

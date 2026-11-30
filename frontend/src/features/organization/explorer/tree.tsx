@@ -209,6 +209,7 @@ function Row({
          mỗi lần mở một nhánh là rời khỏi màn hình. */
       onClick={() => (expandable ? onToggle() : onSelect(node))}
     >
+      {/* Nút "Thu gọn / Mở rộng" */}
       <button
         type="button"
         aria-label={open ? "Thu gọn" : "Mở rộng"}

@@ -154,7 +154,7 @@ type DataTableProps<TData extends BaseRecord> = {
   rowClassName?: (record: TData) => string | undefined;
   /** Rê chuột lên một dòng thì dòng "nổi" lên (nhấc, bóng, nền pha màu chính). Mặc định bật cho mọi danh sách. */
   liftRows?: boolean;
-  /** Chuột phải lên một dòng (menu nghiệp vụ kiểu Jmix). Có handler thì menu của trình duyệt không hiện trên dòng. */
+  /** Chuột phải lên một dòng (menu nghiệp vụ). Có handler thì menu của trình duyệt không hiện trên dòng. */
   onRowContextMenu?: (record: TData, event: React.MouseEvent, row: Row<TData>) => void;
   /** Đang chọn nhiều: bấm một dòng là tích / bỏ tích dòng đó thay vì mở chi tiết. */
   rowClickSelects?: boolean;

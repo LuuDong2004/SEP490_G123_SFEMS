@@ -21,6 +21,7 @@ import { Badge } from "@/shared/ui/badge";
 import type { Role } from "@/domains/role/types";
 import { USER_TYPE_LABELS } from "@/domains/user/types";
 
+/** Màn danh sách vai trò. */
 export const RoleList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<Role>();
@@ -84,13 +85,16 @@ export const RoleList = () => {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
+            {/* Nút "Sửa" */}
             <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
+            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
             {/*
               A system role cannot be deleted — the API answers 409 — so the
               button is not offered rather than offered and then refused.
             */}
             {!row.original.systemRole && (
+              // Nút "Xoá"
               <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
             )}
           </RowActions>

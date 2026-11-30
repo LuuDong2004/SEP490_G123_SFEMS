@@ -117,6 +117,7 @@ export function SchoolYearProfileBody() {
         {p ? <Badge variant={PROFILE_STATUS_VARIANTS[p.status]}>{PROFILE_STATUS_LABELS[p.status]}</Badge> : null}
         <span className="flex-1" />
         {p?.initYear ? (
+          // Nút "Khai dữ liệu"
           <Button type="button" onClick={() => setInitOpen(true)}>
             <CalendarPlus />
             Khai dữ liệu {p.initYear.name.replace("Năm học ", "năm học ")}
@@ -186,6 +187,7 @@ export function SchoolYearProfileBody() {
                         <Badge variant="success"><Check />Đủ dữ liệu</Badge>
                       )}
                       {c.pendingAdjustments ? (
+                        // Nút "Điều chỉnh chờ xác nhận lại"
                         <button type="button" onClick={() => setTodos(c)} className="text-warning-text mt-1 block text-xs hover:underline">
                           {c.pendingAdjustments} điều chỉnh chờ xác nhận lại
                         </button>
@@ -206,6 +208,7 @@ export function SchoolYearProfileBody() {
                 {!p.ready ? (
                   <span className="text-muted-foreground text-xs">Khai đủ dữ liệu ở {p.campuses.length} điểm trường thì mới xác nhận được</span>
                 ) : null}
+                {/* Nút "Xác nhận đã khai" */}
                 <Button type="button" disabled={!p.ready || busy} onClick={() => setConfirming(true)}>
                   <FileCheck2 />
                   Xác nhận đã khai

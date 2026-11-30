@@ -342,6 +342,7 @@ export const DataImportBatch = () => {
         more={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
+              {/* Nút "Thao tác khác" */}
               <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác" disabled={busy}>
                 <MoreHorizontal />
               </Button>
@@ -369,6 +370,7 @@ export const DataImportBatch = () => {
         }
         actions={<>
           {editable ? (
+            // Nút "Kiểm tra lại"
             <Button type="button" variant="outline" disabled={busy}
               onClick={() => void act(() => kyInstance.post(`data_imports/${id}/recheck`, { timeout: 60_000 }).json<ImportBatch>(), "Đã kiểm tra lại")}>
               <RefreshCw />
@@ -376,12 +378,14 @@ export const DataImportBatch = () => {
             </Button>
           ) : null}
           {mayWrite && draft && hasRows ? (
+            // Nút "Cập nhật"
             <Button type="button" disabled={busy || batch.errors > 0} onClick={() => setConfirm("commit")}>
               <Upload />
               Cập nhật
             </Button>
           ) : null}
           {mayWrite && canUndo ? (
+            // Nút "Hoàn tác"
             <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirm("rollback")}
               title={`Hoàn tác được tới ${formatDateTime(new Date(undoUntil).toISOString())}`}>
               <Undo2 />
@@ -435,6 +439,7 @@ export const DataImportBatch = () => {
             toolbar={<>
               {isFetching || busy ? <span className="text-muted-foreground text-xs">Đang kiểm tra…</span> : null}
               {editable && !catalog ? <QuickFixButton batchId={id!} sheet={sheet} rows={rows} onApply={editRows} onAddRooms={addRooms} /> : null}
+              {/* Nút "So sánh với tệp gốc" */}
               <Button type="button" size="sm" variant="outline" className="px-2" onClick={() => setCompare(true)}
                 title="So sánh với tệp gốc — xem trang này đã đổi gì" aria-label="So sánh với tệp gốc">
                 <History />
@@ -449,6 +454,7 @@ export const DataImportBatch = () => {
           {present.map((s) => {
             const on = s.sheet === active;
             return (
+              // Nút tab chọn trang tính của tệp nhập
               <button key={s.sheet} type="button" role="tab" aria-selected={on}
                 title={`${s.total.toLocaleString("vi-VN", { useGrouping: false })} dòng${s.error ? ` · ${s.error} lỗi` : ""}${s.warning ? ` · ${s.warning} lưu ý` : ""}${s.exists ? ` · ${s.exists} đã có` : ""}`}
                 onClick={() => { setSheetKey(s.sheet); setFilter("all"); setSort(null); setSearch(""); setTerm(""); }}

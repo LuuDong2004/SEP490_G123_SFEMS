@@ -384,18 +384,21 @@ export function MinimumCatalog() {
                   <Skeleton className="me-auto h-6 w-72" />
                 )}
                 {status === "ACTIVE" && draftOfLevel ? (
+                  // Nút "Bản nháp"
                   <Button type="button" variant="outline" size="sm" onClick={() => { setStandardId(draftOfLevel.id); setSubjectKey(null); }}>
                     <FileText />
                     Bản nháp
                   </Button>
                 ) : null}
                 {status === "DRAFT" && activeOfLevel ? (
+                  // Nút "Bộ đang áp dụng"
                   <Button type="button" variant="ghost" size="sm" onClick={() => { setStandardId(activeOfLevel.id); setSubjectKey(null); }}>
                     <Undo2 />
                     Bộ đang áp dụng
                   </Button>
                 ) : null}
                 {tracksChanges ? (
+                  // Nút "Thay đổi / Thay đổi: …"
                   <Button type="button" variant={view === "changes" ? "secondary" : "outline"} size="sm" aria-pressed={view === "changes"}
                     onClick={() => setView(view === "changes" ? "all" : "changes")}>
                     <ListChecks />
@@ -403,12 +406,14 @@ export function MinimumCatalog() {
                   </Button>
                 ) : null}
                 {standard && editable && mayCreate ? (
+                  // Nút "Thêm thiết bị"
                   <Button size="sm" variant={status === "DRAFT" ? "outline" : "default"} onClick={() => setForm({ open: true })}>
                     <Plus />
                     Thêm thiết bị
                   </Button>
                 ) : null}
                 {status === "DRAFT" && mayEditStandard ? (
+                  // Nút "Áp dụng"
                   <Button type="button" size="sm" onClick={() => setConfirming("apply")}>
                     <CheckCheck />
                     Áp dụng
@@ -423,6 +428,7 @@ export function MinimumCatalog() {
                 ) : null}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
+                    {/* Nút "Thao tác khác" */}
                     <Button type="button" variant="outline" size="icon-sm" aria-label="Thao tác khác" title="Thao tác khác" disabled={!standard}>
                       {transfer !== null ? <Loader2 className="animate-spin" /> : <Ellipsis />}
                     </Button>
@@ -483,6 +489,7 @@ export function MinimumCatalog() {
                   value={validity} onChange={(v) => setValidity((v ?? "active") as NormValidity)}
                   groups={[{ items: (Object.keys(NORM_VALIDITY_LABELS) as NormValidity[]).map((k) => ({ key: k, label: NORM_VALIDITY_LABELS[k] })) }]} />
                 {[q.trim() !== "", grade !== ALL, !allSubjects, basisDoc != null, adjust != null, validity !== "active"].filter(Boolean).length >= 2 ? (
+                  // Nút "Xoá lọc"
                   <Button type="button" variant="ghost" size="icon-sm" aria-label="Xoá lọc" title="Xoá lọc"
                     className="text-muted-foreground hover:text-foreground" onClick={clearFilters}>
                     <FunnelX />
@@ -645,6 +652,7 @@ function LevelSwitch({ levels, current }: { levels: any[]; current?: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
+        {/* Nút "Bộ danh mục thiết bị tối thiểu cấp … / Thiết bị ngoài danh mục tối thiểu" */}
         <button type="button" className="hover:text-primary inline-flex min-w-0 items-center gap-1 font-semibold">
           <span className="truncate">{name ? `Bộ danh mục thiết bị tối thiểu cấp ${name}` : "Thiết bị ngoài danh mục tối thiểu"}</span>
           <ChevronDown className="size-4 shrink-0" />
@@ -682,6 +690,7 @@ function DocLinks({ docs, onDoc, full }: { docs: StandardDoc[]; onDoc?: (doc: St
     <span className="inline-flex flex-wrap gap-x-1.5">
       {docs.map((d, i) => (
         <span key={d.id} className="whitespace-nowrap">
+          {/* Nút "Xem văn bản" */}
           <button type="button" className="text-primary text-start hover:underline" title="Xem văn bản" onClick={() => onDoc?.(d)}>
             {full ? d.documentNo : docShort(d.documentNo)}
           </button>
@@ -811,6 +820,7 @@ function NormRow({ row, index, kind, ctx, editable, selected, onOpen, onEdit }: 
         <TableCell className="py-1" onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
+              {/* Nút "Thao tác" */}
               <Button type="button" variant="ghost" size="icon-sm" aria-label="Thao tác" title="Thao tác"
                 className="text-muted-foreground hover:text-primary">
                 <Ellipsis />
@@ -1069,12 +1079,14 @@ function NormDrawer({ id, ctx, editable, standardId, onClose, onEdit, onOpenCata
         <SheetFooter className="flex-row gap-2 border-t px-6 py-3">
           {/* Dòng chưa dùng chỉ Xoá; dòng đã dùng chỉ Ngừng áp dụng (trưởng nhóm 20/11/2026). */}
           {canChange && r && !r.endDocument && usage?.inUse ? (
+            // Nút "Ngừng áp dụng"
             <Button type="button" variant="outline" className="text-destructive-text hover:text-destructive-text"
               onClick={() => ctx.onStop?.(r)}>
               Ngừng áp dụng
             </Button>
           ) : null}
           {canChange && r && usage && !usage.inUse ? (
+            // Nút "Xoá"
             <Button type="button" variant="outline" className="text-destructive-text hover:text-destructive-text"
               onClick={() => ctx.onDelete?.(r)}>
               Xoá
@@ -1082,9 +1094,11 @@ function NormDrawer({ id, ctx, editable, standardId, onClose, onEdit, onOpenCata
           ) : null}
           <span className="flex-1" />
           <SheetClose asChild>
+            {/* Nút "Đóng" */}
             <Button type="button" variant="outline">Đóng</Button>
           </SheetClose>
           {canChange && id != null ? (
+            // Nút "Sửa"
             <Button type="button" onClick={() => onEdit(id)}>
               <Pencil />
               Sửa
@@ -1102,6 +1116,7 @@ function RetiredNotice({ onBackToActive }: { onBackToActive?: () => void }) {
     <div className="bg-destructive-subtle text-destructive-text flex w-fit max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg py-1.5 ps-4 pe-1.5 text-sm">
       <p className="min-w-0 font-medium">Bộ đã hết hiệu lực — chỉ xem lại.</p>
       {onBackToActive ? (
+        // Nút "Về bộ đang áp dụng"
         <Button type="button" variant="ghost" size="sm" className="text-destructive-text hover:bg-card hover:text-destructive-text h-7" onClick={onBackToActive}>
           <Undo2 />
           Về bộ đang áp dụng
@@ -1183,12 +1198,15 @@ export function CatalogDetailDialog({ view, editableNorm, onClose, onEditNorm }:
         {query.isLoading || !r ? <Skeleton className="h-60 w-full" /> : <EquipmentCatalogDetail record={r} />}
         <DialogFooter>
           {editableNorm && normId != null ? (
+            // Nút "Xoá"
             <DeleteButton resource={NORMS} recordItemId={normId} variant="outline" className="sm:me-auto" onSuccess={onClose} />
           ) : null}
           <DialogClose asChild>
+            {/* Nút "Đóng" */}
             <Button type="button" variant="outline">Đóng</Button>
           </DialogClose>
           {editableNorm && mayEditNorm && normId != null ? (
+            // Nút "Sửa dòng phụ lục"
             <Button type="button" variant="outline" onClick={() => onEditNorm(normId)}>
               <Pencil />
               Sửa dòng phụ lục
@@ -1247,6 +1265,7 @@ export function OutsideCatalog({ onOpen }: { onOpen: (id: number) => void }) {
           </SelectContent>
         </Select>
         {mayCreate ? (
+          // Nút "Thêm thiết bị"
           <Button size="sm" className="ms-auto" onClick={() => navigate("/equipment-catalogs/create")}>
             <Plus />
             Thêm thiết bị

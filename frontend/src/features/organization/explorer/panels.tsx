@@ -221,6 +221,7 @@ function TodoChip({ title, onClear }: { title: string; onClear: () => void }) {
   return (
     <span className="bg-warning-subtle text-warning-text flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full pr-1 pl-3 text-sm font-medium">
       <span className="truncate" title={title}>{title}</span>
+      {/* Nút "Bỏ lọc" */}
       <button type="button" onClick={onClear} aria-label="Bỏ lọc" title="Bỏ lọc"
         className="hover:bg-warning-text/15 flex size-6 shrink-0 items-center justify-center rounded-full">
         <X className="size-3.5" />

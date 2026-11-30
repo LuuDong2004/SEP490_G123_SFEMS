@@ -43,12 +43,12 @@ public class RoomType extends CatalogEntity implements SystemKeyed {
     /** Khu vực, công trình không phải phòng: sân, cổng, hàng rào, khu vệ sinh, khu để xe, bể bơi. */
     public static final String AREA = "AREA";
 
-    /** Nhóm phòng, văn bản tự do của bản Jmix — giữ cho dữ liệu cũ; khối CSVC thay nó. */
+    /** Nhóm phòng, văn bản tự do — giữ cho dữ liệu cũ; khối CSVC thay nó. */
     @Column(name = "room_group", length = 64)
     private String roomGroup;
 
     /**
-     * Cấp học (bản Jmix, một cấp). Thay bằng {@link #levels}; giữ cột cho dữ liệu cũ.
+     * Cấp học (một cấp). Thay bằng {@link #levels}; giữ cột cho dữ liệu cũ.
      *
      * <p>{@code EAGER}: DTO được ánh xạ trong controller, sau khi transaction đã đóng ({@code open-in-view=false}).
      */

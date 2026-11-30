@@ -243,6 +243,7 @@ export function SchoolStandard({ schoolId, onBack }: {
       <Card className="gap-2 px-5 py-6">
         <div className="flex items-center gap-2">
           {onBack ? (
+            // Nút "Về bảng tổng hợp"
             <Button type="button" variant="ghost" size="icon-sm" onClick={onBack} aria-label="Về bảng tổng hợp">
               <ArrowLeft />
             </Button>
@@ -275,6 +276,7 @@ export function SchoolStandard({ schoolId, onBack }: {
     signers: ["Người lập biểu", "Thủ trưởng đơn vị"],
   } : undefined;
   const excelButton = (
+    // Nút "Xuất báo cáo"
     <Button type="button" variant="outline" disabled={exporting} onClick={() => void exportXlsx()}>
       {exporting ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
       Xuất báo cáo
@@ -295,6 +297,7 @@ export function SchoolStandard({ schoolId, onBack }: {
       <Card className="gap-0 overflow-hidden py-0">
         {onBack ? (
           <div className="flex items-center gap-2 border-b px-3 py-2">
+            {/* Nút "Về bảng tổng hợp" */}
             <Button type="button" variant="ghost" size="icon-sm" onClick={onBack} aria-label="Về bảng tổng hợp">
               <ArrowLeft />
             </Button>
@@ -324,6 +327,7 @@ export function SchoolStandard({ schoolId, onBack }: {
         actions={
           <>
             {canPropose && picked.size ? (
+              // Nút "Đưa / loại thiết bị vào đề xuất"
               <Button type="button" size="sm" onClick={toProposal}>
                 <ShoppingCart />
                 Đưa {picked.size} loại thiết bị vào đề xuất
@@ -337,6 +341,7 @@ export function SchoolStandard({ schoolId, onBack }: {
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
+                {/* Nút "Thao tác khác" */}
                 <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác" title="Thao tác khác">
                   <Settings />
                 </Button>

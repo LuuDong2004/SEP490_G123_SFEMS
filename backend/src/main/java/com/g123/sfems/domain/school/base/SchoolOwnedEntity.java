@@ -12,8 +12,7 @@ import jakarta.persistence.MappedSuperclass;
  * chung của danh mục, cộng trường sở hữu.
  *
  * <p>Phân quyền dòng dựa trên {@link #school}: cán bộ trường chỉ thấy dòng có
- * {@code school.id = user.schoolId}. Khác bản Jmix ({@code tenantId} chuỗi, NULL
- * nghĩa là ai cũng thấy): ở đây trường là khoá ngoại BẮT BUỘC, nên không có dòng
+ * {@code school.id = user.schoolId}. Trường là khoá ngoại BẮT BUỘC, nên không có dòng
  * "vô chủ" nào để rò sang trường khác.
  *
  * <p>Mã chỉ cần duy nhất TRONG một trường — hai trường cùng có cán bộ "CB0001"

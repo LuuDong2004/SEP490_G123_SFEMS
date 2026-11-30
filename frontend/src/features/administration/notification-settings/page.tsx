@@ -140,6 +140,7 @@ export function NotificationSettingsPage() {
               onChange={(e) => setTo(e.target.value)}
               disabled={!canWrite}
             />
+            {/* Nút "Gửi thử" */}
             <Button type="submit" variant="outline" disabled={!canWrite || !validTo || sending}>
               {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
               Gửi thử

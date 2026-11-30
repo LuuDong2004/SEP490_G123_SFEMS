@@ -94,7 +94,9 @@ export function SaveSnapshotDialog({ name, params, open, onOpenChange: setOpen }
             <Input id="snapshot-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Vd: Nộp Sở quý III/2026" />
           </div>
           <DialogFooter>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={busy}>Huỷ</Button>
+            {/* Nút "Lưu bản này" */}
             <Button type="button" onClick={() => void save()} disabled={busy}>Lưu bản này</Button>
           </DialogFooter>
         </DialogContent>
@@ -206,8 +208,10 @@ export const ReportSnapshotShow = () => {
         <ListViewHeader canCreate={false}
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              {/* Nút "Xuất Excel" */}
               {mayExport ? <Button type="button" variant="outline" disabled={!s} onClick={() => void exportXlsx()}><FileSpreadsheet />Xuất Excel</Button> : null}
               {s && me && s.createdById === me.id ? (
+                // Nút "Xoá bản lưu"
                 <Button type="button" variant="ghost" onClick={() => setRemoving(true)}><Trash2 />Xoá bản lưu</Button>
               ) : null}
             </div>

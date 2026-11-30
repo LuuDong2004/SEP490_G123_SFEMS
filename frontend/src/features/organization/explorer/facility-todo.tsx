@@ -89,6 +89,7 @@ export function FacilityTodo({ schoolId, onNavigate, strip }: {
       </ul>
       {items.length > VISIBLE ? (
         <div className="border-t px-4 py-1.5">
+          {/* Nút "Thu gọn / Xem thêm …" */}
           <Button type="button" variant="ghost" size="sm" onClick={() => setAll((v) => !v)}>
             {all ? "Thu gọn" : `Xem thêm ${items.length - VISIBLE}`}
           </Button>

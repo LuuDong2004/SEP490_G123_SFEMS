@@ -69,6 +69,7 @@ export function StandardChangesButton({ standardId, hasPrevious }: { standardId:
   if (!hasPrevious || loading) return null;
   return (
     <>
+      {/* Nút "Thay đổi so với bộ trước: … / Chưa khác bộ trước" */}
       <Button type="button" variant="outline" size="sm" disabled={rows.length === 0} onClick={() => setOpen(true)}>
         <ListChecks />
         {rows.length ? `Thay đổi so với bộ trước: ${countsText(counts)}` : "Chưa khác bộ trước"}

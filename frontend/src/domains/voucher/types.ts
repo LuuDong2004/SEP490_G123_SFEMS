@@ -58,7 +58,7 @@ export type VoucherBase = {
   completedAt?: string | null;
   _can?: { write?: boolean; delete?: boolean };
   _actions?: VoucherAction[];
-  /** Trường chứng từ theo app Jmix cũ — xem `form-types.ts`. */
+  /** Trường chứng từ riêng của loại phiếu — xem `form-types.ts`. */
   details?: Details;
   /** Chỉ có ở DANH SÁCH: tối đa 3 tài sản đầu của phiếu (mã, tên) — để danh sách nói phiếu về cái gì. */
   lineItems?: { code: string | null; name: string | null }[];

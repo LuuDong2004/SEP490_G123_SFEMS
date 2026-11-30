@@ -38,10 +38,12 @@ export function StatusScreen({ code, title, description, retry }: {
       <div className="flex flex-wrap items-center justify-center gap-2">
         {retry ? (
           <>
+            {/* Nút "Thử lại" */}
             <Button type="button" size="lg" onClick={retry}>
               <RotateCw />
               Thử lại
             </Button>
+            {/* Nút "Về Tổng hợp" */}
             <Button type="button" size="lg" variant="outline" onClick={() => navigate("/")}>
               <Home />
               Về Tổng hợp
@@ -49,10 +51,12 @@ export function StatusScreen({ code, title, description, retry }: {
           </>
         ) : (
           <>
+            {/* Nút "Về Tổng hợp" */}
             <Button type="button" size="lg" onClick={() => navigate("/")}>
               <Home />
               Về Tổng hợp
             </Button>
+            {/* Nút "Quay lại" */}
             <Button type="button" size="lg" variant="outline" onClick={() => navigate(-1)}>
               <ArrowLeft />
               Quay lại

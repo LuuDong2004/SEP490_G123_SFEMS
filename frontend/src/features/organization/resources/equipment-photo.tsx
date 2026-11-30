@@ -241,6 +241,7 @@ export function PhotoPickerDialog({ open, onOpenChange, resource, recordId, exis
           {candidates.length > 1 ? (
             <div className="scrollbar-fade flex w-full justify-center-safe gap-2 overflow-x-auto pb-1">
               {candidates.map((c) => (
+                // Nút "Mới"
                 <button
                   key={c.key}
                   type="button"
@@ -266,7 +267,9 @@ export function PhotoPickerDialog({ open, onOpenChange, resource, recordId, exis
           ) : null}
         </div>
         <DialogFooter>
+          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>Huỷ</Button>
+          {/* Nút "Xác nhận" */}
           <Button type="button" onClick={() => void confirm()} disabled={busy || !chosen}>
             {busy ? <Loader2 className="animate-spin" /> : <Check />}
             Xác nhận
@@ -405,10 +408,12 @@ function PhotoViewer({ images, index, onIndex, onClose, onCover, onDelete }: {
           ) : <Loader2 className="size-6 animate-spin opacity-60" />}
           {n > 1 ? (
             <>
+              {/* Nút "Ảnh trước" */}
               <button type="button" onClick={() => go(-1)} aria-label="Ảnh trước"
                 className="absolute left-1 flex size-10 items-center justify-center rounded-full bg-white/10 backdrop-blur hover:bg-white/25">
                 <ChevronLeft className="size-6" />
               </button>
+              {/* Nút "Ảnh sau" */}
               <button type="button" onClick={() => go(1)} aria-label="Ảnh sau"
                 className="absolute right-1 flex size-10 items-center justify-center rounded-full bg-white/10 backdrop-blur hover:bg-white/25">
                 <ChevronRight className="size-6" />
@@ -418,15 +423,18 @@ function PhotoViewer({ images, index, onIndex, onClose, onCover, onDelete }: {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center rounded-full bg-white/10">
+            {/* Nút "Thu nhỏ" */}
             <button type="button" onClick={() => zoomTo(zoom - 0.5)} disabled={zoom <= ZOOM_MIN} aria-label="Thu nhỏ" title="Thu nhỏ (−)"
               className="flex size-8 items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-40">
               <Minus className="size-4" />
             </button>
             <span className="w-12 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
+            {/* Nút "Phóng to" */}
             <button type="button" onClick={() => zoomTo(zoom + 0.5)} disabled={zoom >= ZOOM_MAX} aria-label="Phóng to" title="Phóng to (+)"
               className="flex size-8 items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-40">
               <Plus className="size-4" />
             </button>
+            {/* Nút "Vừa khung" */}
             <button type="button" onClick={() => zoomTo(1)} disabled={zoom === 1} aria-label="Vừa khung" title="Vừa khung (0)"
               className="flex size-8 items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-40">
               <RotateCcw className="size-3.5" />
@@ -436,12 +444,14 @@ function PhotoViewer({ images, index, onIndex, onClose, onCover, onDelete }: {
           {file && (onCover || onDelete) ? (
             <div className="ms-auto flex items-center gap-2">
               {onCover && !file.cover ? (
+                // Nút "Làm ảnh đại diện"
                 <Button type="button" size="sm" variant="secondary" disabled={busy != null} onClick={() => void run("cover", onCover)}>
                   {busy === "cover" ? <Loader2 className="animate-spin" /> : <Star />}
                   Làm ảnh đại diện
                 </Button>
               ) : null}
               {onDelete ? (
+                // Nút "Xoá ảnh"
                 <Button type="button" size="sm" variant="ghost" className="text-white hover:bg-white/15 hover:text-white"
                   disabled={busy != null} onClick={() => setAsking(true)}>
                   <Trash2 />
@@ -591,6 +601,7 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
         {fileInput}
         <div className="bg-muted/60 group relative aspect-[4/3] w-full overflow-hidden rounded-xl border">
           {cover ? (
+            // Nút "Xem ảnh lớn"
             <button type="button" onClick={() => view(cover)} aria-label="Xem ảnh lớn" className="size-full cursor-zoom-in">
               {url && current?.id === cover.id ? (
                 <img src={url} alt={cover.fileName} className="size-full"
@@ -598,6 +609,7 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
               ) : null}
             </button>
           ) : (
+            // Nút "Thêm ảnh … / Chưa có ảnh …"
             <button type="button" disabled={!mayEdit} onClick={addPhotos}
               className="text-muted-foreground hover:text-primary flex size-full flex-col items-center justify-center gap-1.5 text-xs transition-colors disabled:pointer-events-none">
               {mayEdit ? <ImagePlus className="size-6" /> : <ImageOff className="size-6 opacity-60" />}
@@ -612,6 +624,7 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
                 </span>
               ) : <span />}
               {mayEdit ? (
+                // Nút "Đổi đại diện"
                 <button type="button" onClick={() => openPicker([])} title="Chọn ảnh đại diện, căn khung"
                   className="bg-background/90 text-foreground shadow-e1 pointer-events-auto hidden items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium group-hover:flex">
                   <Pencil className="size-3.5" />Đổi đại diện
@@ -624,6 +637,7 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
           <div className="flex flex-wrap gap-1.5">
             {images.map((f) => <RailThumb key={f.id} file={f} onClick={() => view(f)} />)}
             {mayEdit && !full ? (
+              // Nút "Thêm ảnh"
               <button type="button" onClick={addPhotos} aria-label="Thêm ảnh" title="Thêm ảnh"
                 className="text-muted-foreground hover:border-primary/50 hover:text-primary flex size-9 items-center justify-center rounded-md border border-dashed transition-colors">
                 <Plus className="size-4" />
@@ -666,6 +680,7 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
     <div className="space-y-2">
       <div className="bg-muted/60 relative mx-auto aspect-square w-full max-w-64 overflow-hidden rounded-xl border">
         {current ? (
+          // Nút "Đổi đại diện"
           <button type="button" onClick={onFrameClick} className="group size-full"
             aria-label={mayEdit ? "Đổi ảnh đại diện" : "Xem ảnh lớn"}>
             {url ? (
@@ -710,6 +725,7 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
       {mayEdit ? (
         <div className="mx-auto max-w-64">
           {fileInput}
+          {/* Nút "Thêm ảnh" */}
           <Button type="button" variant="outline" className="w-full" onClick={() => input.current?.click()}>
             <ImagePlus />
             Thêm ảnh

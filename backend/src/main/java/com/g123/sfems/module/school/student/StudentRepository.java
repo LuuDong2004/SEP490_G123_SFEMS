@@ -4,6 +4,7 @@ import com.g123.sfems.domain.school.student.Student;
 import com.g123.sfems.module.school.base.SchoolOwnedRepository;
 import java.util.Optional;
 
+/** Truy cập học sinh của trường. */
 public interface StudentRepository extends SchoolOwnedRepository<Student> {
 
     /**

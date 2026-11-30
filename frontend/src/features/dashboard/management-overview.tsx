@@ -239,8 +239,10 @@ function GapDialog({ gap, schools, onClose }: { gap: (typeof GAPS)[number] | nul
               {at * PAGE + 1}–{Math.min(rows.length, (at + 1) * PAGE)} / {count.format(rows.length)}
             </span>
             <div className="flex items-center gap-1">
+              {/* Nút "Trước" */}
               <Button type="button" variant="outline" size="sm" disabled={at === 0} onClick={() => setPage(at - 1)}>Trước</Button>
               <span className="px-2 tabular-nums">{at + 1}/{pages}</span>
+              {/* Nút "Sau" */}
               <Button type="button" variant="outline" size="sm" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>Sau</Button>
             </div>
           </div>

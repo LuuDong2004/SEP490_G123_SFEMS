@@ -241,6 +241,7 @@ function Stepper({ value, min, max, onChange, format }: {
   const set = (v: number) => onChange(Math.min(max, Math.max(min, v)));
   return (
     <div className="bg-field shadow-e1 flex h-9 items-center rounded-full border">
+      {/* Nút "Giảm" */}
       <button type="button" aria-label="Giảm" onClick={() => set(value - 1)} disabled={value <= min}
         className="text-muted-foreground hover:text-foreground flex h-full w-9 items-center justify-center disabled:opacity-40">
         <Minus className="size-4" />
@@ -252,6 +253,7 @@ function Stepper({ value, min, max, onChange, format }: {
         onChange={(e) => set(Number(e.target.value.replace(/\D/g, "")) || 0)}
         className="h-full min-w-0 flex-1 bg-transparent text-center text-sm tabular-nums outline-none"
       />
+      {/* Nút "Tăng" */}
       <button type="button" aria-label="Tăng" onClick={() => set(value + 1)} disabled={value >= max}
         className="text-muted-foreground hover:text-foreground flex h-full w-9 items-center justify-center disabled:opacity-40">
         <Plus className="size-4" />
@@ -518,7 +520,9 @@ export function QuickAddClasses({ schoolId: fixedSchool, label = "Thêm nhanh", 
           </div>
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
           <DialogFooter>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Huỷ</Button>
+            {/* Nút "Đang thêm… / Thêm … lớp" */}
             <Button type="button" disabled={busy || !!studentsError || !gradeId || !yearId || !prefix || !schoolId || fresh.length === 0} onClick={() => void submit()}>
               {busy ? "Đang thêm…" : prefix ? `Thêm ${fresh.length} lớp` : "Thêm"}
             </Button>

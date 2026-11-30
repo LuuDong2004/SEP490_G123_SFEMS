@@ -171,6 +171,7 @@ export function StandardOverview({ onOpenSchool }: { onOpenSchool: (id: number) 
             </span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
+                {/* Nút "Thao tác khác" */}
                 <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác">
                   {exporting ? <Loader2 className="animate-spin" /> : <Settings />}
                 </Button>

@@ -36,6 +36,7 @@ const PLAN_SORTS = [
   { label: "Theo trạng thái", field: "status", order: "asc" as const },
 ];
 
+/** Màn danh sách kế hoạch mua sắm. */
 export const ProcurementPlanList = () => {
   const columns = useMemo(() => {
     const h = createColumnHelper<ProcurementPlan>();
@@ -50,8 +51,11 @@ export const ProcurementPlanList = () => {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
+            {/* Nút "Sửa" */}
             {row.original._can?.write ? <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" /> : null}
+            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
+            {/* Nút "Xoá" */}
             {row.original._can?.delete ? <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" /> : null}
           </RowActions>
         ),
@@ -95,6 +99,7 @@ export const ProcurementPlanList = () => {
   );
 };
 
+/** Màn lập kế hoạch mua sắm. */
 export const ProcurementPlanCreate = () => (
   <CreateView>
     <CreateViewHeader />
@@ -130,6 +135,7 @@ export const ProcurementPlanShow = () => {
           {perspective === "school" ? null : (
             <Tooltip>
               <TooltipTrigger asChild>
+                {/* Nút "Quá trình duyệt" */}
                 <Button type="button" variant="outline" size="icon" aria-label="Quá trình duyệt" onClick={() => setTimelineOpen(true)}>
                   <History />
                 </Button>
@@ -139,9 +145,11 @@ export const ProcurementPlanShow = () => {
           )}
           <RowActions gear label="Thao tác khác">
             <RefreshItem resource={RESOURCE} id={plan?.id} />
+            {/* Nút "Xuất Excel" */}
             {plan ? <ExportButton plan={plan} /> : null}
             {/* Chỉ kế hoạch chưa trình lần nào; bị trả về thì huỷ (nút cạnh Trình duyệt). Xoá xong về danh sách. */}
             {plan && actions.has("delete") ? (
+              // Nút "Xoá"
               <DeleteButton recordItemId={plan.id} record={plan} onSuccess={() => list(RESOURCE, "replace")} />
             ) : null}
           </RowActions>
@@ -171,4 +179,5 @@ export const ProcurementPlanShow = () => {
   );
 };
 
+/** Màn sửa kế hoạch mua sắm — cùng màn chi tiết. */
 export const ProcurementPlanEdit = ProcurementPlanShow;

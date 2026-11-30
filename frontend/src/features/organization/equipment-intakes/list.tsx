@@ -169,9 +169,11 @@ export const EquipmentIntakeList = () => {
             {row.original.status !== "DRAFT" || !row.original._actions?.includes("edit") ? <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" /> : null}
             {/* Nút chỉ hiện ở nơi nó làm được việc — server nói qua `_actions`, không hiện rồi trả 422. */}
             {row.original._actions?.includes("edit") ? (
+              // Nút "Sửa"
               <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
             ) : null}
             {row.original._actions?.includes("delete") ? (
+              // Nút "Xoá"
               <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
             ) : null}
           </RowActions>

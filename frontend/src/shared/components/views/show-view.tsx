@@ -119,6 +119,7 @@ export const ShowViewHeader = ({
         )}
       >
         <div className="flex max-w-full min-w-0 items-center gap-1">
+          {/* Nút "Quay lại" */}
           <Button data-print="hide" variant="ghost" size="icon" onClick={back} aria-label="Quay lại">
             <ArrowLeftIcon className="h-4 w-4" />
           </Button>
@@ -150,6 +151,7 @@ export const ShowViewHeader = ({
           */}
           {actions ?? (
             <>
+              {/* Nút "Sửa" */}
               {canEdit ? <EditButton recordItemId={recordItemId} resource={resourceName} /> : null}
               {/*
                 Unlike the one in a list row, this delete has to navigate. The
@@ -165,6 +167,7 @@ export const ShowViewHeader = ({
             <RowActions gear label="Thao tác khác">
               <RefreshItem resource={resourceName} id={recordItemId} />
               {canDelete && !actions ? (
+                // Nút "Xoá"
                 <DeleteButton
                   recordItemId={recordItemId}
                   resource={resourceName}
@@ -187,6 +190,7 @@ export function RefreshItem({ resource, id }: { resource?: string; id?: string |
   const menu = useRowActionsMenu();
   const [busy, setBusy] = useState(false);
   return (
+    // Nút "Tải lại"
     <Button type="button" variant="ghost" size="sm" className={ROW_ACTION_ITEM} disabled={busy || !resource}
       onClick={async () => {
         setBusy(true);

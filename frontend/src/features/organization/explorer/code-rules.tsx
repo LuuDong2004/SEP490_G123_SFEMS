@@ -127,10 +127,13 @@ function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | nu
         {problem ? <p role="alert" className="text-destructive-text text-xs">{problem}</p> : null}
         <DialogFooter className="sm:justify-between">
           {rule?.custom ? (
+            // Nút "Về mặc định"
             <Button type="button" variant="ghost" disabled={busy} onClick={() => void run("reset")}>Về mặc định</Button>
           ) : <span />}
           <div className="flex gap-2">
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
+            {/* Nút "Lưu" */}
             <Button type="button" disabled={busy || !!problem} onClick={() => void run("save")}>Lưu</Button>
           </div>
         </DialogFooter>
@@ -173,8 +176,10 @@ function ViewRuleDialog({ rule, canWrite, onEdit, onClose }: {
           </dl>
         ) : null}
         <DialogFooter>
+          {/* Nút "Đóng" */}
           <Button type="button" variant="outline" onClick={onClose}>Đóng</Button>
           {canWrite && rule ? (
+            // Nút "Sửa"
             <Button type="button" onClick={() => onEdit(rule)}>
               <Pencil />
               Sửa
@@ -234,11 +239,13 @@ function RulesTable({ schoolId, toolbar }: { schoolId: number; toolbar: React.Re
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <RowActions>
+                        {/* Nút "Xem" */}
                         <Button type="button" variant="ghost" size="sm" className={ROW_ACTION_ITEM} onClick={() => setViewing(r)}>
                           <Eye />
                           Xem
                         </Button>
                         {canWrite ? (
+                          // Nút "Sửa"
                           <Button type="button" variant="ghost" size="sm" className={ROW_ACTION_ITEM} onClick={() => setEditing(r)}>
                             <Pencil />
                             Sửa

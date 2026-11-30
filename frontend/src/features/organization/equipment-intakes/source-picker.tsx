@@ -174,11 +174,13 @@ function ProposalLinesStep({ row, busy, onBack, onConfirm }: {
         </Table>
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+        {/* Nút "Chọn kế hoạch khác" */}
         <Button type="button" variant="ghost" onClick={onBack} disabled={busy}><ArrowLeft />Chọn kế hoạch khác</Button>
         <span className="text-muted-foreground me-auto text-sm">
           {/* Chỉ số thiết bị — không tiền (trưởng nhóm 14/11/2026: phiếu ghi tăng quan tâm thiết bị nhận về). */}
           <span className="text-foreground font-medium tabular-nums">{chosen.length}</span> thiết bị
         </span>
+        {/* Nút "Lập phiếu ghi tăng" */}
         <Button type="button" disabled={busy || chosen.length === 0} onClick={() => onConfirm(chosen)}>
           {busy ? <Loader2 className="animate-spin" /> : null}
           Lập phiếu ghi tăng

@@ -356,6 +356,7 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
             {issues.length ? (
               <Tooltip>
                 <TooltipTrigger asChild>
+                  {/* Nút "Dòng … còn … chỗ cần sửa" */}
                   <button type="button" className="shrink-0" aria-label={`Dòng ${index + 1} còn ${issues.length} chỗ cần sửa`} onClick={onToggle}>
                     <CircleAlert className="text-warning-text size-4" />
                   </button>
@@ -406,6 +407,7 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
         {/* Cột "Chi tiết" (trưởng nhóm 13/11/2026): MỘT nút — tóm tắt điều cần biết của dòng và mũi tên sát bên — mở phần
             chi tiết (model, hãng, bảo hành, serial từng máy, nhận khác hoá đơn, hoá đơn riêng). */}
         <TableCell className="p-1">
+          {/* Nút "Chi tiết" */}
           <button type="button" onClick={onToggle} aria-expanded={expanded}
             title={tracking === "serial" ? `${serialCount}/${received} máy đã có serial — bấm để xem chi tiết`
               : tracking === "bulk" ? "Hãng, thông tin khác, nơi nhận của lô" : "Model, hãng, bảo hành, nhận khác hoá đơn, hoá đơn riêng"}
@@ -421,6 +423,7 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
           {moveTargets.length ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
+                {/* Nút "Chuyển cả dòng sang chứng từ khác" */}
                 <Button type="button" variant="ghost" size="icon" className="size-8" title="Chuyển cả dòng sang chứng từ khác">
                   <ArrowRightLeft />
                 </Button>
@@ -430,6 +433,7 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
+          {/* Nút "Xoá dòng" */}
           <Button type="button" variant="ghost" size="icon" className="hover:text-destructive size-8" onClick={onRemove} title="Xoá dòng">
             <Trash2 />
           </Button>
@@ -793,6 +797,7 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
                 Hiện <span className="text-foreground font-medium">{page * PAGE + 1}–{Math.min(received, (page + 1) * PAGE)}</span> trong {received} cái
               </span>
               <div className="flex items-center gap-1">
+                {/* Nút "Trước" */}
                 <Button type="button" variant="outline" size="sm" className="h-8" disabled={page === 0} onClick={() => setPageNo(page - 1)}>
                   <ChevronLeft /> Trước
                 </Button>
@@ -802,6 +807,7 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
                   <Button key={k} type="button" size="sm" variant={k === page ? "default" : "outline"} className="h-8 min-w-8 px-2 tabular-nums"
                     aria-current={k === page ? "page" : undefined} onClick={() => setPageNo(k)}>{k + 1}</Button>
                 ))}
+                {/* Nút "Sau" */}
                 <Button type="button" variant="outline" size="sm" className="h-8" disabled={page >= pages - 1} onClick={() => setPageNo(page + 1)}>
                   Sau <ChevronRight />
                 </Button>
@@ -824,7 +830,9 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
         <div className="bg-info-subtle flex flex-wrap items-center gap-3 border-t px-4 py-2 text-sm">
           <span className="flex-1 font-medium">Đã chọn {chosen.length} cái</span>
           <div className="w-52"><RoomCell value={{ id: null, name: "" }} rooms={rooms} label="Chuyển các cái đã chọn vào" placeholder="Chuyển vào…" onChange={(v) => setRooms(chosen, v.id)} /></div>
+          {/* Nút "Bỏ chọn" */}
           <button type="button" className="text-muted-foreground hover:text-foreground hover:underline" onClick={() => setPicked(new Set())}>Bỏ chọn</button>
+          {/* Nút "Tách đơn giá khác" */}
           <Button type="button" size="sm" className="h-8" disabled={chosen.length >= received}
             title={chosen.length >= received ? "Phải để lại ít nhất một cái" : "Các thiết bị đã chọn thành một mục riêng ngay dưới, để khai đơn giá khác"}
             onClick={() => { onSplit(chosen); setPicked(new Set()); }}>
@@ -1294,6 +1302,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
             <section key={docField.id} className="bg-card @container overflow-hidden rounded-lg border" data-field={`documents.${di}`}>
               {noun ? (
                 <header className={cn("bg-surface-subtle flex items-center gap-3 px-4 py-2", !isFolded && "border-b")}>
+                  {/* Nút "Chưa khai" */}
                   <button type="button" onClick={() => fold(doc.key)} aria-expanded={!isFolded}
                     title={isFolded ? `Mở ${noun} này` : `Thu gọn ${noun} này`}
                     className="hover:bg-muted -ms-1.5 me-auto flex min-w-0 items-center gap-2 rounded-md px-1.5 py-0.5 text-start">
@@ -1311,6 +1320,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
                     {docLines.length ? countText(docLines.map(({ i }) => lines[i])) : "Chưa có thiết bị"}
                   </span>
                   {documents.length > 1 ? (
+                    // Nút "Xoá … này"
                     <Button type="button" variant="ghost" size="icon" className="hover:text-destructive size-8" title={`Xoá ${noun} này`}
                       onClick={() => (docLines.length ? setRemoving(di) : removeDoc(di))}>
                       <Trash2 />
@@ -1423,6 +1433,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
         {/* Thêm hoá đơn: ngay dưới hoá đơn cuối — chỗ người dùng vừa khai xong (trưởng nhóm 14/11/2026). */}
         {noun ? (
           <div className="flex justify-center">
+            {/* Nút "Thêm" */}
             <Button type="button" variant="outline" className="h-9" onClick={() => appendDoc(newDocument(), { shouldFocus: false })}>
               <Plus />
               Thêm {noun}

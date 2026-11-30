@@ -123,7 +123,9 @@ export function SourceLinesDialog({ open, onOpenChange, sources, lines, docKey, 
           </Table>
         </div>
         <DialogFooter>
+          {/* Nút "Đóng" */}
           <Button type="button" variant="outline" onClick={() => close(false)}>Đóng</Button>
+          {/* Nút "Thêm … thiết bị / Thêm" */}
           <Button type="button" disabled={!chosen.length}
             onClick={() => {
               onPick(chosen.map((r) => ({ source: r.source, quantity: r.take })));

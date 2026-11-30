@@ -458,6 +458,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={cols.length} className={cn("bg-surface-subtle h-11 py-1 ps-2 pe-3 whitespace-normal", isOpen && "border-primary/30 border-b")}>
                         <div className="flex items-center gap-2">
+                          {/* Nút mở / thu gọn phòng */}
                           <button type="button" onClick={() => toggleRoom(g.key)} aria-expanded={isOpen}
                             className="hover:text-primary flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left">
                             <ChevronRight className={cn("text-muted-foreground size-4 shrink-0 transition-transform", isOpen && "rotate-90")} />
@@ -467,6 +468,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
                             </span>
                           </button>
                           {roomUnchecked > 0 ? (
+                            // Nút "Đủ cả phòng"
                             <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 text-xs"
                               title="Đánh dấu “Có, như hệ thống” cho mọi thiết bị chưa kiểm của phòng này"
                               onClick={() => {
@@ -491,10 +493,12 @@ function CountingPanel({ record, editable, filter, setFilter }: {
                             <span className="tabular-nums">
                               {(roomPage - 1) * pageSize + 1}–{Math.min(roomPage * pageSize, g.lines.length)} / {g.lines.length} · Trang {roomPage}/{roomPageCount}
                             </span>
+                            {/* Nút "Trang trước" */}
                             <Button type="button" variant="outline" size="icon-sm" aria-label="Trang trước" disabled={roomPage <= 1}
                               onClick={() => setRoomPages((p) => ({ ...p, [g.key]: roomPage - 1 }))}>
                               <ChevronLeft />
                             </Button>
+                            {/* Nút "Trang sau" */}
                             <Button type="button" variant="outline" size="icon-sm" aria-label="Trang sau" disabled={roomPage >= roomPageCount}
                               onClick={() => setRoomPages((p) => ({ ...p, [g.key]: roomPage + 1 }))}>
                               <ChevronRight />
@@ -518,6 +522,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
           {grouped ? (
             <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-xs">
               <span className="tabular-nums">{groups.length} phòng · {visible.length.toLocaleString("vi-VN")} thiết bị</span>
+              {/* Nút "Đóng hết / Mở hết" */}
               <Button type="button" variant="ghost" size="sm" className="h-7 text-xs"
                 onClick={() => setOpenRooms(openRooms.size ? new Set() : new Set(groups.map((g) => g.key)))}>
                 {openRooms.size ? "Đóng hết" : "Mở hết"}
@@ -531,11 +536,13 @@ function CountingPanel({ record, editable, filter, setFilter }: {
         {editable ? (
           <div className="flex items-center gap-2">
             {dirty.length ? <span className="text-primary text-xs font-medium tabular-nums">{dirty.length} dòng chưa lưu</span> : null}
+            {/* Nút "Bỏ thay đổi" */}
             <Button type="button" variant="outline" size="sm" disabled={busy || dirty.length === 0}
               onClick={() => setDrafts(initial)}>
               <Undo2 />
               Bỏ thay đổi
             </Button>
+            {/* Nút "Đang lưu… / Lưu kết quả…" */}
             <Button type="button" size="sm" disabled={busy || dirty.length === 0} onClick={() => void save()}>
               <Save />
               {busy ? "Đang lưu…" : `Lưu kết quả${dirty.length ? ` ${dirty.length} dòng` : ""}`}
@@ -617,6 +624,7 @@ function NotePop({ l, d, onSet }: RowProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
+        {/* Nút "Ghi chú" */}
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Ghi chú"
           title={d.note ? `Ghi chú: ${d.note}` : "Thêm ghi chú"} className={d.note ? "text-primary" : "text-muted-foreground"}>
           <MessageSquareText />
@@ -818,6 +826,7 @@ function SurplusPanel({ record, editable }: { record: InventorySession; editable
           />
           {editable ? (
             <div className="flex gap-2">
+              {/* Nút "Thêm thiết bị" */}
               <Button type="button" variant="outline" size="sm" onClick={() => {
                 setExpanded(true);
                 setPicking(true);
@@ -825,6 +834,7 @@ function SurplusPanel({ record, editable }: { record: InventorySession; editable
                 <Plus />
                 Thêm thiết bị
               </Button>
+              {/* Nút "Lưu" */}
               <Button type="button" size="sm" disabled={busy} onClick={() => void save()}>
                 <Save />
                 Lưu
@@ -874,6 +884,7 @@ function SurplusPanel({ record, editable }: { record: InventorySession; editable
                   </TableCell>
                   <TableCell className="px-1">
                     {editable ? (
+                      // Nút "Xoá dòng"
                       <Button type="button" variant="ghost" size="icon-sm" aria-label="Xoá dòng"
                         className="text-muted-foreground hover:text-destructive" onClick={() => setRows((all) => all.filter((_, j) => j !== i))}>
                         <Trash2 />
@@ -1067,6 +1078,7 @@ function ConclusionPanel({ record }: { record: InventorySession }) {
               {textErr ? <p className="text-destructive-text text-xs">{textErr}</p> : null}
             </div>
             <div className="flex justify-end sm:col-span-2">
+              {/* Nút "Đang lưu… / Lưu kết luận" */}
               <Button type="button" size="sm" disabled={busy || !dirty || !!byError || !!textErr} onClick={() => void save()}>
                 <Save />
                 {busy ? "Đang lưu…" : "Lưu kết luận"}
@@ -1079,6 +1091,7 @@ function ConclusionPanel({ record }: { record: InventorySession }) {
   );
 }
 
+/** Màn biên bản kiểm kê: kiểm đếm, kết luận, trình, duyệt. */
 export const InventorySessionShow = () => {
   const { result: record, query } = useShow<InventorySession>({});
   const config = useVoucherForm(RESOURCE);
@@ -1122,6 +1135,7 @@ export const InventorySessionShow = () => {
             Nếu phiếu đang khóa nghiệp vụ, hãy liên hệ cán bộ thiết bị đang lập phiếu để hoàn tất hoặc hủy.
           </AlertDescription>
         </Alert>
+        {/* Nút "Về danh sách kiểm kê" */}
         <Button asChild variant="outline" className="w-fit"><Link to="/inventory-sessions">Về danh sách kiểm kê</Link></Button>
       </ShowView>
     );
@@ -1334,6 +1348,7 @@ export const InventorySessionShow = () => {
                     <p className="text-muted-foreground text-sm">Chưa ghi.</p>
                   )}
                   {councilPeople.length > COUNCIL_SHOWN ? (
+                    // Nút "Thu gọn / Xem thêm … người"
                     <button type="button" className="text-primary text-xs font-medium hover:underline" onClick={() => setCouncilOpen(!councilOpen)}>
                       {councilOpen ? "Thu gọn" : `Xem thêm ${councilPeople.length - COUNCIL_SHOWN} người`}
                     </button>

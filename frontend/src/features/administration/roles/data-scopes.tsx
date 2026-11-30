@@ -134,6 +134,7 @@ export function RoleDataScopes({
           trong hộp thoại của nó.
         </p>
         {mayWrite && (
+          // Nút "Thêm phạm vi dữ liệu"
           <Button
             // Explicit, because this sits inside the role's own form: an
             // unqualified button in a form is a submit button.
@@ -211,6 +212,7 @@ export function RoleDataScopes({
 
                     {mayWrite && (
                       <div className="flex shrink-0 gap-2">
+                        {/* Nút "Sửa" */}
                         <Button
                           type="button"
                           variant="outline"
@@ -219,6 +221,7 @@ export function RoleDataScopes({
                         >
                           Sửa
                         </Button>
+                        {/* Nút "Xoá" */}
                         <DeleteButton
                           type="button"
                           resource={POLICY_RESOURCE}
@@ -442,6 +445,7 @@ function PolicyDialog({
             {/* Outside the scrolling body, so the two buttons stay put however
                 deep the condition tree gets. */}
             <DialogFooter className="border-t px-6 py-4">
+              {/* Nút "Huỷ" */}
               <Button
                 type="button"
                 variant="outline"
@@ -450,6 +454,7 @@ function PolicyDialog({
               >
                 Huỷ
               </Button>
+              {/* Nút "Đang lưu... / Lưu phạm vi" */}
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting
                   ? "Đang lưu..."

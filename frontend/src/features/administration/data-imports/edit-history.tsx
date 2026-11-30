@@ -109,6 +109,7 @@ export function EditHistory({ batchId, sheet, rows, onClose }: {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+        {/* Nút "Về bảng" */}
         <Button type="button" variant="ghost" size="sm" onClick={onClose}><ArrowLeft /> Về bảng</Button>
         <History className="text-muted-foreground size-4" />
         <span className="text-sm font-semibold">{sheet.title} · thay đổi so với tệp gốc</span>

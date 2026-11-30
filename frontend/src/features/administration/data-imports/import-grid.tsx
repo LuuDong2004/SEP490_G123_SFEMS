@@ -369,6 +369,7 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
           <Input value={search} onChange={(e) => onSearch(e.target.value)} placeholder="Tìm trong trang này"
             className="h-8 ps-8 pe-8" aria-label="Tìm trong trang này" />
           {search ? (
+            // Nút "Xoá tìm kiếm"
             <button type="button" aria-label="Xoá tìm kiếm" onClick={() => onSearch("")}
               className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2">
               <X className="size-4" />
@@ -378,6 +379,7 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
         {filters}
         <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
           {editable ? (
+            // Nút "Thêm dòng"
             <Button type="button" size="sm" variant="outline" onClick={addRow}>
               <Plus />
               Thêm dòng
@@ -387,12 +389,15 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
           {editable && selectedRows.length ? (
             <>
               <span className="text-muted-foreground text-xs tabular-nums">Đã chọn {selectedRows.length} dòng</span>
+              {/* Nút "Bỏ các dòng này" */}
               <Button type="button" size="sm" variant="outline" onClick={() => skip(true)}>Bỏ các dòng này</Button>
+              {/* Nút "Dùng lại" */}
               <Button type="button" size="sm" variant="outline" onClick={() => skip(false)}>Dùng lại</Button>
             </>
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
+              {/* Nút "Ẩn / hiện cột" */}
               <Button type="button" size="sm" variant="outline" className="relative px-2"
                 title={hidden.length ? `Ẩn / hiện cột · đang ẩn ${hidden.length}` : "Ẩn / hiện cột"} aria-label="Ẩn / hiện cột">
                 <Columns3 />

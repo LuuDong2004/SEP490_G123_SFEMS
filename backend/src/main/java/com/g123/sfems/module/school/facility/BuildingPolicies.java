@@ -4,6 +4,7 @@ import com.g123.sfems.domain.school.facility.Building;
 import com.g123.sfems.module.school.base.SchoolOwnedPolicies;
 import org.springframework.stereotype.Component;
 
+/** Luật phân quyền dòng của khối nhà. */
 @Component
 public class BuildingPolicies extends SchoolOwnedPolicies<Building> {
 

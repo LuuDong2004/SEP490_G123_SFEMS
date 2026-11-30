@@ -78,6 +78,7 @@ export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp
       {items.map((f) => (
         <li key={f.key} className="bg-card hover:border-primary/40 flex min-w-0 items-center gap-2.5 rounded-lg border py-2 ps-2.5 pe-1.5 transition-colors">
           <span className="bg-surface-subtle flex size-9 shrink-0 items-center justify-center rounded-md border">{f.icon}</span>
+          {/* Nút "Xem …" */}
           <button type="button" className="min-w-0 flex-1 text-left" title={`Xem ${f.name}`} onClick={f.onOpen}>
             <span className="hover:text-primary block truncate text-sm font-medium">{f.name}</span>
             <span className="text-muted-foreground block truncate text-xs tabular-nums">{f.meta}</span>
@@ -103,6 +104,7 @@ export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp
             onChange={(e) => { if (e.target.files?.length) onAdd(Array.from(e.target.files)); }} />
           {/* Nút ở BÊN PHẢI, không dòng chữ phụ (trưởng nhóm 14/11/2026) — gợi ý, giới hạn tệp nằm trong chú thích nút. */}
           {disabled ? (items.length ? null : <span className="text-muted-foreground ms-auto text-sm">Chưa có tệp nào.</span>) : (
+            // Nút "Thêm tệp / Chọn hoặc kéo thả tệp"
             <button type="button" onClick={pick} title={[hint, limit].filter(Boolean).join(" · ")}
               className={cn(zone, "bg-card text-primary ms-auto items-center gap-2 px-3 py-1.5 text-sm font-medium")}>
               <Upload className="size-4" />
@@ -132,6 +134,7 @@ export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp
         disabled ? (
           <p className="text-muted-foreground rounded-lg border border-dashed px-3 py-2.5 text-sm">Chưa có tệp nào.</p>
         ) : (
+          // Nút "Kéo thả tệp vào đây hoặc / chọn tệp"
           <button type="button" onClick={pick} className={cn(zone, "bg-card flex-col items-center justify-center gap-1.5 px-4 py-5 text-center")}>
             <span className="bg-muted text-muted-foreground flex size-9 items-center justify-center rounded-full">
               <Upload className="size-4" />
@@ -147,6 +150,7 @@ export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp
           {items.map((f) => (
             <li key={f.key} className="bg-card hover:border-primary/40 flex min-w-0 items-center gap-2.5 rounded-lg border py-2 ps-2.5 pe-1.5 transition-colors">
               <span className="bg-surface-subtle flex size-9 shrink-0 items-center justify-center rounded-md border">{f.icon}</span>
+              {/* Nút "Xem …" */}
               <button type="button" className="min-w-0 flex-1 text-left" title={`Xem ${f.name}`} onClick={f.onOpen}>
                 <span className="hover:text-primary block truncate text-sm font-medium">{f.name}</span>
                 <span className="text-muted-foreground block truncate text-xs tabular-nums">{f.meta}</span>
@@ -156,6 +160,7 @@ export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp
           ))}
           {disabled ? null : (
             <li className="min-h-[3.375rem]">
+              {/* Nút "Thêm tệp" */}
               <button type="button" onClick={pick} className={cn(zone, "text-muted-foreground hover:text-primary size-full items-center justify-center gap-2 text-sm")}>
                 <Upload className="size-4" />
                 Thêm tệp

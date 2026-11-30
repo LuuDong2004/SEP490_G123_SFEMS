@@ -21,6 +21,7 @@ import type { School } from "@/domains/school/types";
 import { STATUS_LABELS } from "@/domains/school/types";
 import { ORG_STATUS_VARIANTS as STATUS_VARIANTS } from "@/shared/lib/status-variants";
 
+/** Màn danh sách trường. */
 export const SchoolList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<School>();
@@ -103,7 +104,9 @@ export const SchoolList = () => {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
+            {/* Nút "Sửa" */}
             <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
+            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
           </RowActions>
         ),
@@ -138,6 +141,7 @@ export const SchoolList = () => {
               actions={
                 <div className="flex items-center gap-2">
                   <SchoolViewSwitch current="list" />
+                  {/* Nút "Thêm trường" */}
                   <CreateButton size="sm">Thêm trường</CreateButton>
                 </div>
               }

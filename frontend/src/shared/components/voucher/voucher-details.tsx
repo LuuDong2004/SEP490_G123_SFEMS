@@ -285,7 +285,7 @@ function fieldSpan(f: DetailField, compact?: boolean) {
 }
 
 /**
- * Các mục trường chứng từ của một phiếu, để nhập — theo mẫu của app Jmix cũ.
+ * Các mục trường chứng từ của một phiếu, để nhập.
  *
  * <p>Vẽ thẳng trên form, không sau nút và không gập: một lưới phẳng, ô bắt buộc trước, đoạn văn dài
  * xuống cuối. Dấu * là trường phải có trước khi TRÌNH phiếu — lưu nháp thì chưa bắt buộc.
@@ -526,11 +526,13 @@ function SubTable({ columns, rows, onChange, config, lookups }: {
                 onChange={(v) => onChange(rows.map((r, j) => (j === i ? { ...r, [c.key]: v } : r)))} />
             </div>
           ))}
+          {/* Nút "Bỏ dòng" */}
           <Button type="button" variant="ghost" size="icon" aria-label="Bỏ dòng" title="Bỏ dòng" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
             <Trash2 className="text-destructive" />
           </Button>
         </div>
       ))}
+      {/* Nút "Thêm dòng" */}
       <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rows, {}])}>
         <ListPlus />
         Thêm dòng
@@ -609,6 +611,7 @@ export function LineDetailsButton({ config, value, onChange, schoolId, title, co
   return (
     <>
       {compact ? (
+        // Nút "Thông tin thêm của dòng"
         <Button type="button" variant="ghost" size="icon-sm" className="relative" aria-label="Thông tin thêm của dòng" title="Thông tin thêm của dòng"
           onClick={openDialog}>
           <ListPlus />
@@ -617,6 +620,7 @@ export function LineDetailsButton({ config, value, onChange, schoolId, title, co
           ) : null}
         </Button>
       ) : (
+      // Nút "Thiếu"
       <Button type="button" variant="ghost" size="sm" className={buttonClassName} onClick={openDialog}>
         {label}
         {missing ? (
@@ -733,7 +737,9 @@ export function LineDetailsButton({ config, value, onChange, schoolId, title, co
             </div>
           ))}
           <DialogFooter>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Huỷ</Button>
+            {/* Nút "Xong" */}
             <Button type="button" disabled={!!(config && lineDetailsError(config, draft))} onClick={() => {
               onChange(draft);
               if (extraList.length) onExtraChange?.(extraDraft);

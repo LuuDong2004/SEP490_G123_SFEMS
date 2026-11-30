@@ -17,6 +17,7 @@ import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/** Unit test trình đợt kiểm kê, theo bảng UTCID. */
 class SubmitCampaignTest extends CampaignFixture {
 
     void notified(long user) {

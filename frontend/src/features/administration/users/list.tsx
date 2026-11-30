@@ -26,6 +26,7 @@ import { STATUS_LABELS } from "@/domains/user/types";
 import { USER_STATUS_VARIANTS as STATUS_VARIANTS } from "@/shared/lib/status-variants";
 import { formatDate, DEFAULT_PAGE_SIZE } from "@/shared/lib/format";
 
+/** Màn danh sách tài khoản người dùng. */
 export const UserList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<User>();
@@ -115,7 +116,9 @@ export const UserList = () => {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
+            {/* Nút "Sửa" */}
             <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
+            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
           </RowActions>
         ),

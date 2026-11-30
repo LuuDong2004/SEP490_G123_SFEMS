@@ -2,6 +2,7 @@ package com.g123.sfems.shared.validation;
 
 import jakarta.validation.ConstraintValidatorContext;
 
+/** Thay câu báo lỗi mặc định của ràng buộc bằng câu nói rõ lỗi. */
 final class Violations {
 
     private Violations() {

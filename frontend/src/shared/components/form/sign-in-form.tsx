@@ -436,6 +436,7 @@ export const SignInForm = () => {
                     {codeHint ??
                       "Nhập mã 6 số vừa gửi tới email của bạn."}
                   </p>
+                  {/* Nút "Gửi lại mã" */}
                   <button
                     type="button"
                     onClick={resendCode}
@@ -474,6 +475,7 @@ export const SignInForm = () => {
           {DEMO_LOGIN ? (
             <Sheet>
               <SheetTrigger asChild>
+                {/* Nút "Vào bằng môi trường thử nghiệm" */}
                 <button
                   type="button"
                   className="mx-auto mt-5 flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-medium text-white/90 ring-1 ring-white/25 backdrop-blur transition-colors hover:bg-white/20"

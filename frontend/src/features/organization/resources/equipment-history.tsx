@@ -182,6 +182,7 @@ function HistoryBody({ entries, current, fill }: { entries: HistoryEntryData[]; 
 /** Nút mở / đóng phần chi tiết, nằm cuối hàng người làm · số phiếu. */
 function DetailToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
+    // Nút "Thu gọn ▾ / Chi tiết ▸"
     <button type="button" onClick={onToggle} className="text-primary mt-1 block text-xs hover:underline">
       {open ? "Thu gọn ▾" : "Chi tiết ▸"}
     </button>
@@ -336,6 +337,7 @@ export function EquipmentMoreMenu({ record }: { record: { id: number } }) {
       {/* Chỉ biểu tượng, đứng SAU nút Sửa (đúng thứ tự trong `more` của ShowView); số sự kiện là chấm nhỏ ở góc. */}
       <Tooltip>
         <TooltipTrigger asChild>
+          {/* Nút "Lịch sử…" */}
           <Button type="button" variant="outline" size="icon" className="relative" aria-label={`Lịch sử${n ? ` (${n})` : ""}`}
             onClick={() => setOpen(true)}>
             <History />
@@ -352,6 +354,7 @@ export function EquipmentMoreMenu({ record }: { record: { id: number } }) {
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
+              {/* Nút "Thao tác khác" */}
               <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác">
                 {reloading ? (
                   <Loader2 className="animate-spin" />

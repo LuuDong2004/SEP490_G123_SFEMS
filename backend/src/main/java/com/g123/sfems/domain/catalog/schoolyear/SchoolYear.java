@@ -33,7 +33,7 @@ public class SchoolYear extends CatalogEntity {
     @Column(name = "end_date", nullable = false)
     private LocalDate endDate;
 
-    /** Tên cột là {@code is_current} như bản Jmix: {@code current} là từ khoá SQL. */
+    /** Tên cột là {@code is_current}: {@code current} là từ khoá SQL. */
     @Column(name = "is_current", nullable = false)
     private Boolean current = Boolean.FALSE;
 

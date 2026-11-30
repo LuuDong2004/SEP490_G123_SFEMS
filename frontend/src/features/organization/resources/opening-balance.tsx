@@ -50,6 +50,7 @@ export function OpeningBalanceButton() {
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
+      {/* Nút "Chốt số dư đầu kỳ" */}
       <Button type="button" variant="outline" onClick={() => setOpen(true)}>
         <LockKeyhole />Chốt số dư đầu kỳ
       </Button>

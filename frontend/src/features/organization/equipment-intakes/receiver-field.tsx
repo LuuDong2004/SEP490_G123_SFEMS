@@ -100,6 +100,7 @@ export function ReceiverField({ control, schoolId, creating, label, max, min }: 
                 setValue("details.receiverPosition", positionOf(row), { shouldDirty: true });
               }}
               trigger={(open) => (
+                // Nút "Chọn cán bộ của trường"
                 <button type="button" onClick={open} title="Chọn cán bộ của trường" aria-label="Chọn cán bộ của trường"
                   className="text-muted-foreground hover:bg-muted hover:text-foreground absolute top-1/2 right-1.5 flex size-7 -translate-y-1/2 items-center justify-center rounded-md">
                   <Users className="size-4" />

@@ -27,8 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
  * ra cùng một số thì unique {@code (school_id, code)} của bảng chặn người sau (409) — hiếm, và bấm
  * lưu lại là ra số mới.
  *
- * <p>Mặc định theo "Tùy chỉnh mã danh mục tự động" của bản Jmix: phòng PH0001, cán bộ CB0001 —
- * ký hiệu + số thứ tự liên tục; khối nhà NHA-01, cơ sở CS01 (Jmix không có hai loại này).
+ * <p>Mặc định: phòng PH0001, cán bộ CB0001 — ký hiệu + số thứ tự liên tục; khối nhà NHA-01, cơ sở CS01.
  */
 @Service
 public class SchoolCodeService {

@@ -330,9 +330,11 @@ export const UserCreate = () => {
           </form>
         </Form>
         <DialogFooter className="border-t px-6 py-4">
+          {/* Nút "Huỷ" */}
           <Button type="button" variant="ghost" onClick={close}>
             Huỷ
           </Button>
+          {/* Nút "Đang thêm... / Thêm mới" */}
           <Button type="submit" form={FORM_ID} disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : <UserPlus />}
             {form.formState.isSubmitting ? "Đang thêm..." : "Thêm mới"}

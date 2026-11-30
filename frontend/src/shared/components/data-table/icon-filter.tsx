@@ -77,6 +77,7 @@ export function IconFilter({ icon, label, allLabel, total, groups, value, onChan
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
             {labeled ? (
+              // Nút "Lọc theo …"
               <Button type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={`Lọc theo ${label}`} disabled={disabled}
                 className={cn("max-w-72 min-w-0 shrink-0 justify-start font-normal", filtering && "border-primary/50 text-primary bg-primary/5")}>
                 {icon}
@@ -84,6 +85,7 @@ export function IconFilter({ icon, label, allLabel, total, groups, value, onChan
                 <ChevronDown className="ms-auto size-4 opacity-60" />
               </Button>
             ) : (
+              // Nút "Lọc theo …"
               <Button type="button" variant="outline" size="icon" role="combobox" aria-expanded={open} aria-label={`Lọc theo ${label}`} disabled={disabled}
                 className={cn("relative shrink-0", filtering && "border-primary/50 text-primary bg-primary/5")}>
                 {icon}

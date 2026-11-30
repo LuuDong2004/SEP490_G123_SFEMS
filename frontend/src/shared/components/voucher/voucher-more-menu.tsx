@@ -65,6 +65,7 @@ export function VoucherMoreMenu({ resource, record, onTimeline, onAction, childr
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
+              {/* Nút "Thao tác khác" */}
               <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác">
                 {reloading ? (
                   <Loader2 className="animate-spin" />

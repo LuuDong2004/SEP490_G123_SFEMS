@@ -348,14 +348,17 @@ export function FilePreviewDialog({ source, onClose }: { source: PreviewSource |
                   </span>
                 ) : null}
               </div>
+              {/* Nút "Chỗ khớp trước" */}
               <Button type="button" variant="ghost" size="icon-sm" disabled={!hits.length} onClick={() => step(-1)} aria-label="Chỗ khớp trước">
                 <ChevronUp />
               </Button>
+              {/* Nút "Chỗ khớp kế tiếp" */}
               <Button type="button" variant="ghost" size="icon-sm" disabled={!hits.length} onClick={() => step(1)} aria-label="Chỗ khớp kế tiếp">
                 <ChevronDown />
               </Button>
             </div>
           ) : null}
+          {/* Nút "Tải về" */}
           <Button type="button" variant="outline" size="sm" onClick={download}>
             <Download />
             Tải về

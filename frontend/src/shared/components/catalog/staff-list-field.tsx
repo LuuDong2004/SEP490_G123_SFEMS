@@ -74,6 +74,7 @@ export function StaffListField({ control, name, label, schoolId, hint, prefer, c
             {hint ? <FormHint>{hint}</FormHint> : null}
             <div className="border-primary/25 bg-card min-w-0 overflow-hidden rounded-2xl border">
               <div className="bg-primary/5 flex items-center gap-2 py-1.5 ps-2 pe-2">
+                {/* Nút "Chọn trường trước / người" */}
                 <button type="button" disabled={people.length === 0} aria-expanded={open}
                   onClick={() => setOpen((o) => !o)}
                   className="hover:bg-primary/10 flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-start text-sm disabled:cursor-default disabled:hover:bg-transparent">
@@ -103,6 +104,7 @@ export function StaffListField({ control, name, label, schoolId, hint, prefer, c
                   onChange={(row) => { if (row) { write([...people, lineOf(row)]); setOpen(false); } }}
                   onPickMany={(picked) => { write([...people, ...picked.map(lineOf)]); setOpen(false); }}
                   trigger={(openPicker) => (
+                    // Nút "Thêm người / Chọn người"
                     <Button type="button" variant="outline" size="sm" className="shrink-0" disabled={!schoolId} onClick={openPicker}>
                       {people.length ? <Plus /> : <UserPlus />}
                       {people.length ? "Thêm người" : "Chọn người"}
@@ -119,6 +121,7 @@ export function StaffListField({ control, name, label, schoolId, hint, prefer, c
                         <span className="text-muted-foreground w-5 shrink-0 text-end text-xs tabular-nums">{i + 1}</span>
                         <span className="min-w-0 truncate font-medium" title={who}>{who}</span>
                         {role ? <Badge variant="info" className="shrink-0">{role}</Badge> : null}
+                        {/* Nút "Bỏ …" */}
                         <button type="button" aria-label={`Bỏ ${who}`} title={`Bỏ ${who}`}
                           className="text-muted-foreground hover:text-destructive-text ms-auto shrink-0 rounded-sm p-1"
                           onClick={() => write(people.filter((_, at) => at !== i))}>

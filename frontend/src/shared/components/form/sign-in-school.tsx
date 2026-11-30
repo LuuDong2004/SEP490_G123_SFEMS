@@ -97,6 +97,7 @@ export function SignInSchoolPicker({ value, onChange }: { value: SignInSchool | 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
+        {/* Nút "Chọn trường của bạn" */}
         <Button type="button" variant="outline" role="combobox" aria-expanded={open} className="h-10 w-full justify-between px-3 font-normal">
           <span className="flex min-w-0 items-center gap-2.5">
             {value ? <School className="text-primary size-4 shrink-0" /> : <Landmark className="text-muted-foreground size-4 shrink-0" />}

@@ -83,9 +83,11 @@ export function InlineEdit({ value, display, label, check, maxLength, inputMode,
               mono && "font-mono",
             )}
           />
+          {/* Nút "Lưu" */}
           <Button type="button" size="icon" className="size-8 shrink-0" disabled={busy || !!error} onClick={() => void save()} aria-label="Lưu">
             <Check />
           </Button>
+          {/* Nút "Huỷ" */}
           <Button type="button" size="icon" variant="ghost" className="size-8 shrink-0" disabled={busy} onClick={close} aria-label="Huỷ">
             <X />
           </Button>
@@ -96,6 +98,7 @@ export function InlineEdit({ value, display, label, check, maxLength, inputMode,
   }
   if (!value) {
     return (
+      // Nút "Chưa khai"
       <button type="button" onClick={() => setDraft("")} title="Nhập" className="text-warning-text hover:text-warning-text/80 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium">
         Chưa khai
         <Pencil className="size-3.5" />
@@ -105,6 +108,7 @@ export function InlineEdit({ value, display, label, check, maxLength, inputMode,
   return (
     <span className="group/edit inline-flex max-w-full items-start gap-1.5">
       <span className={cn("min-w-0 break-words", mono && "font-mono")}>{display ?? value}</span>
+      {/* Nút "Sửa …" */}
       <button
         type="button"
         onClick={() => setDraft(value)}
@@ -282,6 +286,7 @@ export function SchoolInfoSections({
                   const gaps = i.missing ?? [];
                   return (
                     <li key={i.key}>
+                      {/* Nút "Còn thiếu: …" */}
                       <button type="button" onClick={() => pick(i.key)} aria-current={on ? "true" : undefined} data-profile-nav={i.key}
                         title={gaps.length ? `Còn thiếu: ${gaps.join(", ")}` : undefined}
                         className={cn("relative z-[1] flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors duration-300",
@@ -378,6 +383,7 @@ export function SchoolInfoSections({
               <ProfileSection k="leaders" title="Ban giám hiệu"
                 // Ban giám hiệu là chữ lấy từ chức vụ trong hồ sơ cán bộ — sửa ở tab Nhân sự.
                 action={onGo ? (
+                  // Nút "Cập nhật nhân sự ›"
                   <button type="button" onClick={() => onGo("staff")} className="text-primary text-xs font-medium hover:underline">
                     Cập nhật nhân sự ›
                   </button>

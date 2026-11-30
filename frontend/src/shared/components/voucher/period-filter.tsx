@@ -155,6 +155,7 @@ export function PeriodSelect<T extends BaseRecord>({ table, field, label = "Th�
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
+        {/* Nút "Lọc theo …" */}
         <Button type="button" variant="outline" aria-label={`Lọc theo ${label.toLowerCase()}`}
           className={cn("max-w-80 min-w-0 shrink-0 justify-start font-normal", filtering && "border-primary/50 text-primary bg-primary/5")}>
           <span className="min-w-0 truncate">{label}: {text}</span>
@@ -174,8 +175,10 @@ export function PeriodSelect<T extends BaseRecord>({ table, field, label = "Th�
         {to && from && to < from ? <p className="text-destructive mt-2 text-xs">Đến ngày phải sau từ ngày</p> : null}
         <div className="mt-3 flex justify-end gap-2">
           {filtering ? (
+            // Nút "Xoá lọc"
             <Button type="button" variant="ghost" size="sm" onClick={() => set(null, null)}>Xoá lọc</Button>
           ) : null}
+          {/* Nút "Xong" */}
           <Button type="button" size="sm" onClick={() => setOpen(false)}>Xong</Button>
         </div>
       </PopoverContent>

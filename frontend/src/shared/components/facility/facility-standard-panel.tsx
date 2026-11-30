@@ -99,6 +99,7 @@ export function FacilityStandardPanel({ schoolId, className }: { schoolId: numbe
               { value: "rules", label: "Có chuẩn" },
               { value: "all", label: "Tất cả", hint: unruled ? `Thêm ${unruled} loại chưa có chuẩn` : undefined },
             ]} />
+          {/* Nút "Tải Excel" */}
           <Button type="button" variant="outline" size="sm" disabled={!data || busy} onClick={() => void download()}>
             {busy ? <Loader2 className="animate-spin" /> : <Download />}
             Tải Excel

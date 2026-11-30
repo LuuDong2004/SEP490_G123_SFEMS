@@ -153,6 +153,7 @@ export const ListViewHeader = ({
   const actionNodes = hasActions ? (
     <>
       {actions}
+      {/* Nút "Thêm mới" */}
       {isCreateButtonVisible && <CreateButton resource={resourceName} />}
     </>
   ) : null;

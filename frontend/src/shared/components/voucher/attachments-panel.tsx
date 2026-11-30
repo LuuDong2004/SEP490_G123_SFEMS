@@ -203,10 +203,12 @@ export function AttachmentsPanel({
               onOpen: () => void (previewable(file.fileName, file.contentType) ? view(file) : download(file)),
               actions: (
                 <>
+                  {/* Nút "Tải về" */}
                   <Button type="button" variant="ghost" size="icon" className="size-8" title="Tải về" onClick={() => void download(file)}>
                     <Download />
                   </Button>
                   {canWrite ? (
+                    // Nút "Xoá tệp"
                     <Button type="button" variant="ghost" size="icon" className="size-8" title="Xoá tệp" disabled={busy} onClick={() => setRemoving(file)}>
                       <Trash2 className="text-destructive" />
                     </Button>
@@ -254,6 +256,7 @@ export function AttachmentsPanel({
                 if (e.target.files?.length) void upload(Array.from(e.target.files));
               }}
             />
+            {/* Nút "Thêm tệp" */}
             <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
               <Upload />
               Thêm tệp
@@ -289,14 +292,17 @@ export function AttachmentsPanel({
                 </button>
                 <div className="flex shrink-0">
                   {previewable(file.fileName, file.contentType) ? (
+                    // Nút "Xem"
                     <Button type="button" variant="ghost" size="icon" className="size-8" title="Xem" onClick={() => void view(file)}>
                       <Eye />
                     </Button>
                   ) : null}
+                  {/* Nút "Tải về" */}
                   <Button type="button" variant="ghost" size="icon" className="size-8" title="Tải về" onClick={() => void download(file)}>
                     <Download />
                   </Button>
                   {canWrite ? (
+                    // Nút "Xoá tệp"
                     <Button
                       type="button"
                       variant="ghost"

@@ -159,6 +159,7 @@ function GroupEditor({
 
         <div className="flex-1" />
 
+        {/* Nút "Điều kiện" */}
         <Button
           type="button"
           variant="outline"
@@ -169,6 +170,7 @@ function GroupEditor({
           <Plus className="h-3.5 w-3.5" />
           Điều kiện
         </Button>
+        {/* Nút "Nhóm" */}
         <Button
           type="button"
           variant="outline"
@@ -180,6 +182,7 @@ function GroupEditor({
           Nhóm
         </Button>
         {onRemove && (
+          // Nút "Xoá nhóm"
           <Button
             type="button"
             variant="ghost"
@@ -237,6 +240,7 @@ function NotEditor({
       <div className="flex items-center gap-2">
         <Badge variant="outline">NOT</Badge>
         <div className="flex-1" />
+        {/* Nút "Bỏ NOT" */}
         <Button
           type="button"
           variant="ghost"
@@ -247,6 +251,7 @@ function NotEditor({
           Bỏ NOT
         </Button>
         {onRemove && (
+          // Nút "Xoá điều kiện"
           <Button
             type="button"
             variant="ghost"
@@ -351,6 +356,7 @@ function LeafEditor({
 
         <div className="flex-1" />
 
+        {/* Nút "Phủ định" */}
         <Button
           type="button"
           variant="ghost"
@@ -361,6 +367,7 @@ function LeafEditor({
           Phủ định
         </Button>
         {onRemove && (
+          // Nút "Xoá điều kiện"
           <Button
             type="button"
             variant="ghost"
@@ -421,6 +428,7 @@ function NullWarning({
           <span className="font-mono">{field.path}</span> có thể để trống. Điều
           kiện phủ định <b>không</b> khớp những dòng mà ô này trống.
         </span>
+        {/* Nút "Khớp cả các dòng mà nó trống" */}
         <Button
           type="button"
           variant="outline"

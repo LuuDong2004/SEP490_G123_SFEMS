@@ -26,7 +26,7 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
 /**
- * Nhóm thiết bị — "Nhóm thiết bị" (EquipmentCatalog) của bản Jmix: cây phân cấp
+ * Danh mục thiết bị (nhóm thiết bị): cây phân cấp
  * mà mỗi thiết bị của trường sẽ thuộc về một nút.
  *
  * <p>Cha–con qua {@link #parent}; service chặn vòng lặp (một nhóm không thể

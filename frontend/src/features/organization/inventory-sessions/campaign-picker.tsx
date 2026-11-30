@@ -63,6 +63,7 @@ export function CampaignPickerField({ control, name, label, hint, current, onPic
               {hint ? <FormHint>{hint}</FormHint> : null}
             </FormLabel>
             <FormControl>
+              {/* Nút "Trường tự kiểm kê" */}
               <button
                 type="button"
                 onClick={() => setOpen(true)}
@@ -120,11 +121,13 @@ export function CampaignPickerField({ control, name, label, hint, current, onPic
                 </div>
                 <div className="flex items-center justify-end gap-3 border-t pt-4">
                   {field.value ? (
+                    // Nút "Bỏ chọn"
                     <Button type="button" variant="ghost" onClick={() => pick(null)}>
                       <X />
                       Bỏ chọn
                     </Button>
                   ) : null}
+                  {/* Nút "Đóng" */}
                   <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                     Đóng
                   </Button>

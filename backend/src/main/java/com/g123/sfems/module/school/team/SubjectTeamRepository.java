@@ -4,6 +4,7 @@ import com.g123.sfems.domain.school.team.SubjectTeam;
 import com.g123.sfems.module.school.base.SchoolOwnedRepository;
 import java.util.Optional;
 
+/** Truy cập tổ chuyên môn của trường. */
 public interface SubjectTeamRepository extends SchoolOwnedRepository<SubjectTeam> {
 
     /**

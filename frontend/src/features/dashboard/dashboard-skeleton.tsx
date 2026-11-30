@@ -83,6 +83,7 @@ export function DashboardError({ onRetry, retrying }: { onRetry: () => void; ret
       </span>
       <p className="text-base font-semibold">Chưa tải được số liệu tổng hợp</p>
       <p className="text-muted-foreground text-sm">Máy chủ chưa phản hồi. Thử lại sau giây lát.</p>
+      {/* Nút "Thử lại" */}
       <Button type="button" variant="outline" onClick={onRetry} disabled={retrying}>
         <RefreshCw className={retrying ? "animate-spin" : undefined} />
         Thử lại

@@ -44,6 +44,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Nghiệp vụ tài khoản người dùng: tạo, sửa, khoá, gán vai trò, đọc thông tin người dùng. */
 @Service
 @Transactional(readOnly = true)
 public class UserService {

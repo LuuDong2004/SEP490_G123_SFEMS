@@ -95,6 +95,7 @@ export const EditViewHeader = ({
         )}
       >
         <div className="flex max-w-full min-w-0 items-center gap-1">
+          {/* Nút "Quay lại" */}
           <Button type="button" data-print="hide" variant="ghost" size="icon" onClick={onBack ?? back} aria-label="Quay lại">
             <ArrowLeftIcon className="h-4 w-4" />
           </Button>
@@ -106,6 +107,7 @@ export const EditViewHeader = ({
 
         <div data-print="hide" className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2">
           {actionsSlot}
+          {/* Nút "Tải lại" */}
           <RefreshButton
             variant="outline"
             recordItemId={recordItemId}

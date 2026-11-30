@@ -4,6 +4,7 @@ import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 import java.math.BigDecimal;
 
+/** Kiểm ràng buộc {@link Num}: số nằm trong khoảng và đúng kiểu của ô. */
 public class NumValidator implements ConstraintValidator<Num, Number> {
 
     private NumberRule rule;

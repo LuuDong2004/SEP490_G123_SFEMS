@@ -411,7 +411,7 @@ function BrandMark({
   const mark = (
     <div
       className={cn(
-        // Logo Sở GD&ĐT TP.HCM (như bản Jmix): huy hiệu tròn trên nền trắng để
+        // Logo Sở GD&ĐT TP.HCM: huy hiệu tròn trên nền trắng để
         // nổi trên sidebar tối.
         "flex size-10 shrink-0 items-center justify-center rounded-full bg-white p-0.5",
         "shadow-[0_4px_14px_-4px_rgb(0_0_0/.45)] ring-2 ring-white/20",

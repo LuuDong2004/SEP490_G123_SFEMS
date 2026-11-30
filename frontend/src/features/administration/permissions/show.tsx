@@ -22,6 +22,7 @@ import {
   type Permission,
 } from "@/domains/permission/types";
 
+/** Màn xem chi tiết một mã quyền. */
 export const PermissionShow = () => {
   const { result: record, query } = useShow<Permission>({});
   const { isLoading } = query;

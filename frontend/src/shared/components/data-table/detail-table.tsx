@@ -231,6 +231,7 @@ export function DetailTable<T extends Record<string, any>>({ columns, rows, text
                   setPage(1);
                 }} />
               {q ? (
+                // Nút "Xoá"
                 <button type="button" aria-label="Xoá" onClick={() => setQ("")}
                   className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2">
                   <X className="size-4" />

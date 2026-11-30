@@ -10,7 +10,7 @@ import java.time.LocalDate;
 
 /**
  * Tài sản trên một dòng phiếu: đủ để nhận ra cái máy mà không phải mở hồ sơ, và
- * đủ các cột mà bảng dòng phiếu của app Jmix cũ hiện (serial, nhóm, đơn vị tính,
+ * đủ các cột của bảng dòng phiếu (serial, nhóm, đơn vị tính,
  * nguyên giá, giá trị còn lại, năm sản xuất, hạn bảo hành, nguồn hình thành).
  */
 public record EquipmentSummary(

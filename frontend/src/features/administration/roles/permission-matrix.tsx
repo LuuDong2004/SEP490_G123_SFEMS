@@ -274,6 +274,7 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
           </span>
           {readOnly ? null : (
             <>
+              {/* Nút "Cấp tất cả" */}
               <Button
                 type="button"
                 variant="outline"
@@ -282,6 +283,7 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
               >
                 Cấp tất cả
               </Button>
+              {/* Nút "Bỏ chọn" */}
               <Button
                 type="button"
                 variant="ghost"

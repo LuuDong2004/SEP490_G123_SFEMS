@@ -58,6 +58,7 @@ export function CredentialsDialog({ issued, name, onClose }: { issued: Issued | 
           </div>
         </dl>
         <DialogFooter>
+          {/* Nút "Đã chép / Chép" */}
           <Button
             type="button"
             variant="outline"
@@ -69,6 +70,7 @@ export function CredentialsDialog({ issued, name, onClose }: { issued: Issued | 
             {copied ? <Check /> : <Copy />}
             {copied ? "Đã chép" : "Chép"}
           </Button>
+          {/* Nút "Xong" */}
           <Button type="button" onClick={onClose}>Xong</Button>
         </DialogFooter>
       </DialogContent>
@@ -120,6 +122,7 @@ export function StaffAccountCell({ staff }: { staff: any }) {
           <Tooltip>
             <TooltipTrigger asChild>
               <PopoverTrigger asChild>
+                {/* Nút "Tài khoản …" */}
                 <Button type="button" variant="ghost" size="icon-sm" aria-label={`Tài khoản ${account.username}`}
                   className={active ? "text-success-text" : "text-muted-foreground"}>
                   {active ? <UserCheck /> : <UserX />}
@@ -138,6 +141,7 @@ export function StaffAccountCell({ staff }: { staff: any }) {
             </div>
             {canManage ? (
               <div className="grid gap-1.5">
+                {/* Nút "Đặt lại mật khẩu" */}
                 <Button type="button" variant="outline" size="sm" disabled={busy} className="justify-start"
                   onClick={async () => {
                     const res = await call("/password");
@@ -146,6 +150,7 @@ export function StaffAccountCell({ staff }: { staff: any }) {
                   <KeyRound />
                   Đặt lại mật khẩu
                 </Button>
+                {/* Nút "Khoá tài khoản / Mở khoá" */}
                 <Button type="button" variant="outline" size="sm" disabled={busy} className="justify-start"
                   onClick={async () => {
                     const res = await call("/status", { active: !active });
@@ -182,6 +187,7 @@ export function StaffAccountCell({ staff }: { staff: any }) {
     <div role="presentation" className="flex justify-center" onClick={stop}>
       <Tooltip>
         <TooltipTrigger asChild>
+          {/* Nút "Cấp tài khoản" */}
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Cấp tài khoản" className="text-primary" onClick={() => setCreating(true)}>
             <UserPlus />
           </Button>
@@ -217,7 +223,9 @@ export function StaffAccountCell({ staff }: { staff: any }) {
             </div>
           </div>
           <DialogFooter>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => setCreating(false)}>Huỷ</Button>
+            {/* Nút "Cấp tài khoản" */}
             <Button type="button" disabled={busy || !role || !!usernameError} onClick={async () => {
               const res = await call("", { role, username: username || null, campus: { id: campus } });
               if (res) {

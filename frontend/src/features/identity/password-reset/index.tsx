@@ -83,6 +83,7 @@ export function ForgotPassword() {
             <Input id="login" autoFocus required value={login} onChange={(e) => setLogin(e.target.value)} className="h-10" maxLength={254} />
           </div>
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
+          {/* Nút "Đang gửi… / Gửi link đặt lại mật khẩu" */}
           <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !login.trim()}>
             {busy ? "Đang gửi…" : "Gửi link đặt lại mật khẩu"}
           </Button>
@@ -150,6 +151,7 @@ export function ResetPassword() {
             {mismatch ? <p className="text-destructive text-xs">Hai mật khẩu không khớp.</p> : null}
           </div>
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
+          {/* Nút "Đang lưu… / Đặt mật khẩu" */}
           <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !passwordOk(password) || password !== confirm}>
             {busy ? "Đang lưu…" : invite ? "Đặt mật khẩu" : "Đặt mật khẩu mới"}
           </Button>

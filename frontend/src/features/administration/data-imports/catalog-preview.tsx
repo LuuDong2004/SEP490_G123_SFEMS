@@ -65,6 +65,7 @@ export function CatalogPreviewBar({ kind, preview, editable, busy, onToggle }: {
         </Label>
         <Tooltip delayDuration={150}>
           <TooltipTrigger asChild>
+            {/* Nút "Giải thích" */}
             <button type="button" aria-label="Giải thích" className="text-muted-foreground hover:text-foreground -ms-1 p-1">
               <CircleHelp className="size-4" />
             </button>
@@ -74,6 +75,7 @@ export function CatalogPreviewBar({ kind, preview, editable, busy, onToggle }: {
           </TooltipContent>
         </Tooltip>
         {preview.deactivateMissing && items.length ? (
+          // Nút "Xem danh sách ("
           <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
             <ListX />
             Xem danh sách ({n(items.length)})

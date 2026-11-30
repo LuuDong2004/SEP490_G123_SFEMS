@@ -97,6 +97,7 @@ export function EquipmentCatalogPicker({
 
   return (
     <>
+      {/* Nút "Vui lòng chọn …" */}
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -190,11 +191,13 @@ export function EquipmentCatalogPicker({
             </span>
             <div className="flex items-center gap-3">
               {value && !required ? (
+                // Nút "Bỏ chọn"
                 <Button type="button" variant="ghost" onClick={() => pick(null)}>
                   <X />
                   Bỏ chọn
                 </Button>
               ) : null}
+              {/* Nút "Đóng" */}
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Đóng
               </Button>

@@ -44,6 +44,7 @@ export function StandardTraceBlock({ proposalId, planId }: { proposalId?: number
   return (
     <section className="space-y-2">
       <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+        {/* Nút "Căn cứ chuẩn tối thiểu ·" */}
         <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}
           title={expanded ? "Thu gọn khối này" : "Mở khối này"}
           className="hover:bg-muted -ms-1.5 flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-start">

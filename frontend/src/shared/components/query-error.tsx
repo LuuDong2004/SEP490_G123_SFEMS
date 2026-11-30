@@ -41,6 +41,7 @@ export function QueryError({
         {message ? <p className="text-muted-foreground">{message}</p> : null}
       </div>
       {onRetry ? (
+        // Nút "Thử lại"
         <Button type="button" variant="outline" size="sm" disabled={retrying} onClick={onRetry}>
           <RotateCw className={cn(retrying && "animate-spin")} />
           Thử lại

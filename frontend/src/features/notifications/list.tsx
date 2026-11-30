@@ -56,6 +56,7 @@ const LEVEL_LABELS: Record<Notification["level"], string> = {
   ERROR: "Lỗi",
 };
 
+/** Màn thông báo của người dùng. */
 export const NotificationList = () => {
   // Shares the bell's hook, so marking one read here updates the badge without
   // either component knowing the other exists.
@@ -123,6 +124,7 @@ export const NotificationList = () => {
         cell: ({ row }) => (
           <div className="flex items-center gap-1">
             {!row.original.read && (
+              // Nút "Đánh dấu đã đọc"
               <Button
                 variant="outline"
                 size="sm"
@@ -133,6 +135,7 @@ export const NotificationList = () => {
                 Đánh dấu đã đọc
               </Button>
             )}
+            {/* Nút "Xoá" */}
             <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
           </div>
         ),
@@ -192,6 +195,7 @@ export const NotificationList = () => {
               search={<DataTableQuickFilter table={table} />}
               actions={
                 unreadCount > 0 && (
+                  // Nút "Đánh dấu tất cả đã đọc ("
                   <Button
                     variant="outline"
                     onClick={() => void markAllRead()}

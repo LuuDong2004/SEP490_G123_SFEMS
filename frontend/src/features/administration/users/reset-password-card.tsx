@@ -108,6 +108,7 @@ export function ResetPasswordCard({ userId, email }: { userId: number | string; 
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <div>
+            {/* Nút "Đang gửi... / Gửi link đặt lại qua email" */}
             <Button
               type="button"
               variant="secondary"
@@ -142,6 +143,7 @@ export function ResetPasswordCard({ userId, email }: { userId: number | string; 
             <PasswordRules value={password} />
           </div>
           <div>
+            {/* Nút "Đang cập nhật... / Đặt mật khẩu" */}
             <Button
               type="submit"
               variant="outline"

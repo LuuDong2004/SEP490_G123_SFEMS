@@ -52,6 +52,7 @@ export function CustomRoomTypeButton({ schoolId, onCreated }: { schoolId?: numbe
 
   return (
     <>
+      {/* Nút "Loại ngoài danh mục" */}
       <button type="button" className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
         onClick={() => { setName(""); setGroup(""); setKind("ROOM"); setProblem(null); setOpen(true); }}>
         <Plus className="size-3.5" />
@@ -97,7 +98,9 @@ export function CustomRoomTypeButton({ schoolId, onCreated }: { schoolId?: numbe
             {problem ? <p role="alert" className="text-destructive-text text-xs">{problem}</p> : null}
           </div>
           <DialogFooter>
+            {/* Nút "Đóng" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Đóng</Button>
+            {/* Nút "Đang lưu… / Thêm" */}
             <Button type="button" disabled={busy || !name.trim() || !group} onClick={() => void save()}>
               {busy ? "Đang lưu…" : "Thêm"}
             </Button>

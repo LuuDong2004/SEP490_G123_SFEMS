@@ -8,6 +8,7 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** {@code /api/wards} — danh mục phường/xã: xem, thêm, sửa, xoá theo khuôn chung của danh mục. */
 @RestController
 @RequestMapping("/api/wards")
 public class WardController extends CatalogController<Ward, CatalogRequest, CatalogPatchRequest> {

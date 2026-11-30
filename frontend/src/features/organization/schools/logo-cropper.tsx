@@ -137,10 +137,12 @@ export function LogoCropper({
         </div>
         <DialogFooter>
           <DialogClose asChild>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline">
               Huỷ
             </Button>
           </DialogClose>
+          {/* Nút "Dùng ảnh này" */}
           <Button type="button" onClick={exportImage} disabled={!img}>
             Dùng ảnh này
           </Button>

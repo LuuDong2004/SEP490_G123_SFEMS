@@ -26,6 +26,7 @@ import { Badge } from "@/shared/ui/badge";
 import type { EducationLevel } from "@/domains/education-level/types";
 import { ACTIVE_LABELS } from "@/domains/education-level/types";
 
+/** Màn danh sách cấp học. */
 export const EducationLevelList = () => {
   const [dialog, setDialog] = React.useState<FormDialogState>({ open: false });
   const [viewing, setViewing] = React.useState<number | null>(null);
@@ -105,12 +106,14 @@ export const EducationLevelList = () => {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
+            {/* Nút "Sửa" */}
             <EditButton
               recordItemId={row.original.id}
               iconOnly
               size="icon-sm"
               onClick={() => setDialog({ open: true, id: row.original.id })}
             />
+            {/* Nút "Xem chi tiết" */}
             <ShowButton
               recordItemId={row.original.id}
               iconOnly

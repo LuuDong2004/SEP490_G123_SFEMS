@@ -19,13 +19,13 @@ import java.util.Set;
 import org.hibernate.annotations.BatchSize;
 
 /**
- * Bộ tiêu chuẩn thiết bị theo cấp học — "Bộ tiêu chuẩn theo cấp học" của bản Jmix.
+ * Bộ tiêu chuẩn thiết bị theo cấp học.
  *
  * <p>Một cấp học có nhiều đời văn bản; mỗi đời là một bộ, nối với bộ nó thay
  * thế qua {@link #previousStandard} để tra lịch sử thay vì ghi đè bản cũ.
  * Khoảng áp dụng tính theo NĂM HỌC (bắt đầu/kết thúc), để trống là không giới hạn.
  *
- * <p>Tham chiếu là khoá ngoại thật, không phải chuỗi mã như bản Jmix. Tất cả
+ * <p>Tham chiếu là khoá ngoại thật, không phải chuỗi mã. Tất cả
  * {@code EAGER} vì DTO được ánh xạ sau khi transaction đóng
  * ({@code open-in-view=false}).
  */

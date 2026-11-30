@@ -48,10 +48,8 @@ public class SchoolRowLevelPolicies implements RowLevelPolicySet<School> {
      * khi nó đã chạy sẵn — để ngày bật lên không ai mất dòng nào. Ở đây không
      * có cái giá đó để trả: dự án chưa lên production và bảng còn trống.
      *
-     * <p>Và {@code FULL} chính là hình dạng của bẫy đã cắn ở bản Jmix. Ở đó,
-     * {@code tenantId = NULL} nghĩa là "mọi người đều thấy", nên một bản ghi
-     * do admin tạo mà quên đóng dấu sẽ rò sang trường khác, im lặng. {@code
-     * FULL} làm đúng như vậy một tầng cao hơn: một vai trò ai đó quên viết
+     * <p>Và {@code FULL} là một cái bẫy: cho thấy tất cả khi không có luật nào
+     * thì dữ liệu rò sang trường khác, im lặng — một vai trò ai đó quên viết
      * chính sách cho sẽ KHÔNG bị giới hạn. Dưới {@code NONE}, quên chính sách
      * là một màn hình trống có người báo trong một giờ.
      */

@@ -89,7 +89,9 @@ function EditFlowDialog({ flow, onClose }: { flow: ApprovalFlow | null; onClose:
         </div>
 
         <DialogFooter>
+          {/* Nút "Đóng" */}
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Đóng</Button>
+          {/* Nút "Lưu luồng" */}
           <Button type="button" disabled={busy || !!noteError} onClick={() => void save()}>
             <Check />
             Lưu luồng
@@ -176,11 +178,13 @@ export function ApprovalFlowsPage() {
                   {mayWrite && f.configurable ? (
                     <div className="flex shrink-0 items-center gap-1">
                       {f.customized ? (
+                        // Nút "Mặc định"
                         <Button type="button" variant="ghost" size="sm" onClick={() => setResetting(f)} title="Về luồng mặc định của hệ thống">
                           <RotateCcw />
                           Mặc định
                         </Button>
                       ) : null}
+                      {/* Nút "Sửa" */}
                       <Button type="button" variant="outline" size="sm" onClick={() => setEditing(f)}>
                         <Pencil />
                         Sửa

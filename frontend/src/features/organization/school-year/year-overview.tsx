@@ -44,6 +44,7 @@ function matches(r: YearOverviewRow, pick: Pick) {
   }
 }
 
+/** Màn tổng quan năm học. */
 export function YearOverview({ onOpenSchool }: { onOpenSchool: (id: number) => void }) {
   const { id: yearId } = useSchoolYear();
   const [q, setQ] = useState("");
@@ -125,6 +126,7 @@ export function YearOverview({ onOpenSchool }: { onOpenSchool: (id: number) => v
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
+              {/* Nút "Thao tác khác" */}
               <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác">
                 {exporting ? <Loader2 className="animate-spin" /> : <Settings />}
               </Button>

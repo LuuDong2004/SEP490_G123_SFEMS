@@ -105,16 +105,20 @@ export function ZoomCanvas({ children, fitKey, className }: { children: ReactNod
 
       {/* Điều khiển thu phóng, góc dưới phải. */}
       <div className="bg-card shadow-e2 absolute right-3 bottom-3 flex items-center gap-0.5 rounded-lg border p-0.5" onPointerDown={(e) => e.stopPropagation()}>
+        {/* Nút "Thu nhỏ" */}
         <button type="button" className={button} onClick={() => zoomAt(zoom / 1.2)} aria-label="Thu nhỏ" title="Thu nhỏ">
           <Minus />
         </button>
+        {/* Nút "Về 100%" */}
         <button type="button" className="text-muted-foreground hover:bg-muted w-12 rounded-md py-1 text-xs tabular-nums" onClick={() => zoomAt(1)} title="Về 100%">
           {Math.round(zoom * 100)}%
         </button>
+        {/* Nút "Phóng to" */}
         <button type="button" className={button} onClick={() => zoomAt(zoom * 1.2)} aria-label="Phóng to" title="Phóng to">
           <Plus />
         </button>
         <span className="bg-border mx-0.5 h-4 w-px" />
+        {/* Nút "Vừa khung" */}
         <button type="button" className={button} onClick={fit} aria-label="Vừa khung" title="Vừa khung">
           <Maximize2 />
         </button>

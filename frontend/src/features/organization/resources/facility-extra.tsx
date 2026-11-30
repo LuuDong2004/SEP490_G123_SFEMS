@@ -503,8 +503,8 @@ export const BUILDING_EXTRA = {
 // ---------------------------------------------------------------- Phòng
 
 /**
- * Form phòng theo kiểu Jmix: chọn KHỐI NHÀ trước, rồi TẦNG (chỉ các tầng khối nhà có) — mã phòng
- * do máy chủ cấp theo quy tắc mã của trường (mặc định PH0001…, như bản Jmix); cơ sở theo khối
+ * Form phòng: chọn KHỐI NHÀ trước, rồi TẦNG (chỉ các tầng khối nhà có) — mã phòng
+ * do máy chủ cấp theo quy tắc mã của trường (mặc định PH0001…); cơ sở theo khối
  * nhà, không hỏi.
  */
 /** Việc tự động của form phòng: cơ sở theo khối nhà, số tầng của khối nhà, mã tự cấp, tên gợi ý theo loại phòng. */
@@ -524,7 +524,7 @@ function useRoomForm(control: Control<any>, record?: any) {
     if (building.campus?.id) setValue("campus.id", building.campus.id, { shouldDirty: true });
   }, [building, setValue]);
 
-  // Mã do máy chủ cấp theo quy tắc mã của trường (mặc định PH0001, PH0002…, như bản Jmix).
+  // Mã do máy chủ cấp theo quy tắc mã của trường (mặc định PH0001, PH0002…).
   useSchoolNextCode("rooms", control, record);
 
   const roomTypeId = useWatch({ control, name: "roomType.id" });
@@ -673,6 +673,7 @@ function ParamInputs({ control, specs }: { control: Control<any>; specs: ParamSp
       {specs.filter((p) => REPORTED_PARAMS.has(p.key)).map(input)}
       {extra.length === 0 ? null : open || filled ? extra.map(input) : (
         <div className="col-span-full">
+          {/* Nút "Thông số thêm (" */}
           <button type="button" onClick={() => setOpen(true)} title={extra.map((p) => p.label).join(", ")}
             className="text-primary hover:text-primary/80 inline-flex items-center gap-1 text-sm font-medium">
             Thông số thêm ({extra.length}) ›
@@ -1022,6 +1023,7 @@ function RoomStructureField({ control, record, buildingId, fallback }: {
     return (
       <div className="min-w-0">
         {fallback}
+        {/* Nút "Lấy lại theo khối nhà" */}
         <button type="button" onClick={() => { setOwn(false); setValue("structure", inherited, { shouldDirty: true }); }}
           className="text-primary hover:text-primary/80 mt-1 text-xs font-medium">
           Lấy lại theo khối nhà
@@ -1034,6 +1036,7 @@ function RoomStructureField({ control, record, buildingId, fallback }: {
       <FormLabel required={false}>Kết cấu</FormLabel>
       <div className="flex h-9 items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 text-sm">
         <span className="truncate font-medium">{STRUCTURE_LABELS[inherited] ?? inherited}</span>
+        {/* Nút "Khai riêng ›" */}
         <button type="button" onClick={() => setOwn(true)} className="text-primary hover:text-primary/80 shrink-0 text-xs font-medium">
           Khai riêng ›
         </button>

@@ -5,6 +5,7 @@ import com.g123.sfems.domain.school.staff.Staff;
 import com.g123.sfems.module.school.base.SchoolOwnedRepository;
 import java.util.List;
 
+/** Truy cập cán bộ, giáo viên của trường. */
 public interface StaffRepository extends SchoolOwnedRepository<Staff> {
 
     /** Người khác cùng trường đang giữ chức vụ này — {@code selfId} = -1 khi đang tạo mới. */

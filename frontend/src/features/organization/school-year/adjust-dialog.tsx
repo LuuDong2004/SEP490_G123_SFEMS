@@ -112,7 +112,9 @@ export function AdjustDialog({ row, yearId, campusId, onClose, onSaved }: {
               rules={{ required: "Vui lòng nhập lý do" }} />
             {error ? <p className="text-destructive-text text-sm" role="alert">{error}</p> : null}
             <DialogFooter>
+              {/* Nút "Đóng" */}
               <Button type="button" variant="outline" onClick={onClose}>Đóng</Button>
+              {/* Nút "Lưu / Áp dụng" */}
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : null}
                 {current ? "Lưu" : "Áp dụng"}

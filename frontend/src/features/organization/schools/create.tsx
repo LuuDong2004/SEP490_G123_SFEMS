@@ -38,8 +38,10 @@ export const SchoolCreate = () => {
       footer={
         <>
           <DialogClose asChild>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline">Huỷ</Button>
           </DialogClose>
+          {/* Nút "Đang lưu... / Thêm mới" */}
           <Button type="submit" form={FORM_ID} disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? "Đang lưu..." : "Thêm mới"}
           </Button>

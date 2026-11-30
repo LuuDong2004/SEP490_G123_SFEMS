@@ -75,6 +75,7 @@ export function RevisionDraftFields({ control, getValues, standard, record }: {
                   <span className="text-sm font-semibold">{revision ? "Văn bản của lần sửa này" : "Văn bản thêm"}</span>
                   {revision ? <Badge variant="info">{DOCUMENT_ROLE_LABELS[d.documentRole] ?? d.documentRole}</Badge> : null}
                   {revision ? null : (
+                    // Nút "Xoá văn bản"
                     <Button type="button" variant="ghost" size="icon-sm" aria-label="Xoá văn bản" title="Xoá văn bản"
                       className="text-muted-foreground hover:text-destructive ms-auto" onClick={() => remove(i)}>
                       <Trash2 />
@@ -86,6 +87,7 @@ export function RevisionDraftFields({ control, getValues, standard, record }: {
             );
           })}
         </ol>
+        {/* Nút "Thêm văn bản hướng dẫn / tham khảo" */}
         <Button type="button" variant="outline" size="sm"
           onClick={() => append({
             id: null, documentRole: "guidance", documentNo: "", documentName: "",

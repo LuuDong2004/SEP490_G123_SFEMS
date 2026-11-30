@@ -19,6 +19,7 @@ import {
 } from "@/features/catalogs/education-levels/fields";
 import { useSuggestedCode } from "@/shared/components/catalog/use-suggested-code";
 
+/** Màn thêm cấp học. */
 export const EducationLevelCreate = () => {
   const navigate = useNavigate();
 
@@ -46,9 +47,11 @@ export const EducationLevelCreate = () => {
             <EducationLevelFields control={form.control} suggestedCode={suggestedCode} />
 
             <FormActions>
+              {/* Nút "Đang lưu… / Lưu" */}
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Đang lưu…" : "Lưu"}
               </Button>
+              {/* Nút "Huỷ" */}
               <Button
                 type="button"
                 variant="outline"

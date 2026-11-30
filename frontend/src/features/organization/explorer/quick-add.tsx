@@ -167,7 +167,9 @@ function QuickAddShell({ resource, schoolId, title, description, items, open, on
         </div>
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
         <DialogFooter>
+          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
+          {/* Nút "Đang thêm… / Thêm … mục" */}
           <Button type="button" disabled={busy || !ready || fresh.length === 0} onClick={() => void submit()}>
             {busy ? "Đang thêm…" : ready ? `Thêm ${fresh.length} mục` : "Thêm"}
           </Button>
@@ -217,6 +219,7 @@ function useOpen({ open, onOpenChange }: OpenProps) {
 
 function OpenButton({ onClick }: { onClick: () => void }) {
   return (
+    // Nút "Thêm nhanh"
     <Button type="button" size="sm" variant="outline" onClick={onClick}>
       <ListPlus />
       Thêm nhanh

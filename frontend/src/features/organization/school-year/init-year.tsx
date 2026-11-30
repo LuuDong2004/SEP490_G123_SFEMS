@@ -89,7 +89,9 @@ export function InitYearDialog({ fromYear, target, onClose, onDone }: {
           {error ? <p className="text-destructive-text">{error}</p> : null}
         </div>
         <DialogFooter>
+          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
+          {/* Nút "Khai dữ liệu" */}
           <Button type="button" disabled={busy} onClick={() => void run()}>
             {busy ? <Loader2 className="animate-spin" /> : null}
             Khai dữ liệu

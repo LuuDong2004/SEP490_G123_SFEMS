@@ -5,8 +5,8 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
  * Môn học ở một cấp học là bắt buộc, lựa chọn hay tự chọn — theo chương trình
- * giáo dục phổ thông 2018. Ba giá trị đúng như enum {@code SubjectType} của bản
- * Jmix; đường truyền chữ thường theo quy ước của nền.
+ * giáo dục phổ thông 2018. Ba giá trị; đường truyền chữ thường theo quy ước của
+ * nền.
  */
 public enum SubjectType {
 

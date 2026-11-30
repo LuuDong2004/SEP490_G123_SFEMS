@@ -86,6 +86,7 @@ function Connector({ available, onAdd, onDropStep }: {
       ) : available.length ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
+            {/* Nút "Thêm bước duyệt" */}
             <button
               type="button"
               aria-label="Thêm bước duyệt"
@@ -126,6 +127,7 @@ function StepCard({ step, index, onRemove }: { step: ApprovalStep; index: number
         <span className="text-muted-foreground block text-xs leading-snug">{APPROVAL_STEP_TITLES[step].who}</span>
       </span>
       <GripVertical className="text-muted-foreground/50 size-4 shrink-0 group-hover:hidden" aria-hidden />
+      {/* Nút "Bỏ bước …" */}
       <button
         type="button"
         onClick={onRemove}
@@ -169,6 +171,7 @@ export function FlowDesigner({ value, onChange }: {
       <div className="bg-surface-subtle flex flex-wrap items-center gap-2 border-b px-3 py-2">
         <span className="text-muted-foreground me-1 text-xs">Kéo vào sơ đồ:</span>
         {palette.map((s) => (
+          // Nút "Kéo vào đường nối trên sơ đồ, hoặc bấm để thêm"
           <button
             key={s}
             type="button"

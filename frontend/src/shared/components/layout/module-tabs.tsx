@@ -171,12 +171,14 @@ function TabStrip({ label, tabs, current, management = false }: { label: string;
     <div className={cn(pinned && "sticky top-14 z-20 -mx-2 -my-2 px-2 py-2", pinned && scrolled && "bg-background/95 backdrop-blur-sm")} data-print="hide">
     <div className={cn(TAB_STRIP, "block")}>
       {edge.left ? (
+        // Nút "Xem các tab phía trước"
         <button type="button" aria-label="Xem các tab phía trước" onClick={() => scroll(-1)}
           className="from-muted via-muted text-muted-foreground hover:text-foreground absolute inset-y-0 left-0 z-10 flex w-10 items-center justify-start rounded-l-full bg-gradient-to-r to-transparent ps-2.5">
           <ChevronLeft className="size-4" />
         </button>
       ) : null}
       {edge.right ? (
+        // Nút "Xem các tab phía sau"
         <button type="button" aria-label="Xem các tab phía sau" onClick={() => scroll(1)}
           className="from-muted via-muted text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-end rounded-r-full bg-gradient-to-l to-transparent pe-2.5">
           <ChevronRight className="size-4" />

@@ -177,6 +177,7 @@ function ExistingRow({ row, onPick }: { row: any; onPick?: () => void }) {
         </p>
       </div>
       {onPick ? (
+        // Nút "Chọn"
         <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 px-2 text-xs" onClick={onPick}>Chọn</Button>
       ) : null}
     </li>
@@ -228,6 +229,7 @@ function SubjectsPick({ value, onChange, items, common }: {
     // `modal`: hộp thoại cha chặn cuộn ngoài nó — không modal thì danh sách môn (đổ ra ngoài hộp) không cuộn được.
     <Popover modal>
       <PopoverTrigger asChild>
+        {/* Nút "Dùng chung" */}
         <Button type="button" variant="outline" className="bg-field hover:bg-accent/60 border-input shadow-e1 h-9 w-full justify-between overflow-hidden px-3.5 text-sm font-normal">
           <span className="min-w-0 truncate text-left">{picked.length ? picked.map(label).join(", ") : "Dùng chung"}</span>
           <ChevronDown className="shrink-0 opacity-50" />
@@ -572,7 +574,9 @@ export function SchoolItemDialog({
         ) : null}
 
         <DialogFooter>
+          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
+          {/* Nút "Đang lưu… / Lưu thay đổi" */}
           <Button type="button" disabled={busy} onClick={() => void submit()}>
             {busy ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Lưu và chọn"}
           </Button>

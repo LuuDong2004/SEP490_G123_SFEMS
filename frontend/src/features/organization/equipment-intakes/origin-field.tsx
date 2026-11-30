@@ -210,6 +210,7 @@ export function IntakeOriginFields({ control, record }: { control: Control<any>;
               <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
                 <span className="min-w-0 truncate">Lập từ <IntakeSourceLink source={source} /></span>
                 {mayRepick ? (
+                  // Nút "Bỏ phiếu nguồn để chọn lại"
                   <button type="button" aria-label="Bỏ phiếu nguồn để chọn lại" title="Bỏ phiếu nguồn để chọn lại"
                     className="hover:bg-muted hover:text-destructive-text ms-auto shrink-0 rounded-sm p-0.5" onClick={() => setRepick(true)}>
                     <X className="size-3.5" />

@@ -306,6 +306,7 @@ function StandardCodeButton({ id }: { id: number }) {
   const { open: notify } = useNotification();
   const [busy, setBusy] = useState(false);
   return (
+    // Nút "Cấp mã chuẩn"
     <Button type="button" size="sm" variant="outline" disabled={busy}
       onClick={async () => {
         setBusy(true);
@@ -732,6 +733,7 @@ function EquipmentListActions() {
     <>
       <OpeningBalanceButton />
       {canIntake ? (
+        // Nút "Ghi tăng"
         <Button asChild>
           <Link to="/equipment-intakes/create"><PackagePlus />Ghi tăng</Link>
         </Button>

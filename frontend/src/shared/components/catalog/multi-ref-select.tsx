@@ -64,6 +64,7 @@ export function MultiRefSelectField({ control, name, resource, label, hint, filt
             {hint ? <FormHint>{hint}</FormHint> : null}
             <Popover>
               <PopoverTrigger asChild disabled={!!disabledHint}>
+                {/* Nút "Vui lòng chọn …" */}
                 <button
                   type="button"
                   title={disabledHint ?? (ids.length ? ids.map(nameOf).join(", ") : undefined)}
@@ -98,6 +99,7 @@ export function MultiRefSelectField({ control, name, resource, label, hint, filt
                   })
                 )}
                 {ids.length > 0 ? (
+                  // Nút "Bỏ chọn tất cả"
                   <button type="button" className="text-muted-foreground hover:bg-muted mt-1 w-full rounded-sm border-t px-2 py-1.5 text-start text-sm"
                     onClick={() => field.onChange([])}>
                     Bỏ chọn tất cả

@@ -24,6 +24,7 @@ import {
   type Permission,
 } from "@/domains/permission/types";
 
+/** Màn danh sách mã quyền. */
 export const PermissionList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<Permission>();
@@ -100,6 +101,7 @@ export const PermissionList = () => {
         // offered at all rather than offered and then refused.
         cell: ({ row }) => (
           <div className="flex gap-1">
+            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
           </div>
         ),

@@ -4,6 +4,7 @@ import com.g123.sfems.domain.school.staff.Staff;
 import com.g123.sfems.module.school.base.SchoolOwnedPolicies;
 import org.springframework.stereotype.Component;
 
+/** Luật phân quyền dòng của cán bộ, giáo viên. */
 @Component
 public class StaffPolicies extends SchoolOwnedPolicies<Staff> {
 

@@ -107,6 +107,7 @@ function LegalDocPickerDialog({ open, value, onClose, onPick }: {
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm số hiệu, tên văn bản…" className="pl-9" />
             </div>
             {config ? (
+              // Nút "Thêm văn bản"
               <Button type="button" className="ms-auto" onClick={() => setForm({ mode: "create" })}>
                 <Plus />
                 Thêm văn bản
@@ -146,6 +147,7 @@ function LegalDocPickerDialog({ open, value, onClose, onPick }: {
                     <TableCell>{status(d)}</TableCell>
                     {config ? (
                       <TableCell onClick={(e) => e.stopPropagation()}>
+                        {/* Nút "Sửa" */}
                         <button type="button" className="text-primary text-sm hover:underline" onClick={() => setForm({ mode: "edit", id: d.id })}>
                           Sửa
                         </button>
@@ -160,7 +162,9 @@ function LegalDocPickerDialog({ open, value, onClose, onPick }: {
             <span className="text-muted-foreground me-auto min-w-0 truncate text-sm">
               {chosen ? <>Đã chọn: <span className="text-foreground font-medium">{chosen.code}</span> · áp dụng từ {formatPlainDate(chosen.effectiveFrom)}</> : null}
             </span>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
+            {/* Nút "Chọn" */}
             <Button type="button" disabled={!chosen} onClick={() => chosen && onPick(chosen)}>Chọn</Button>
           </DialogFooter>
         </DialogContent>
@@ -190,6 +194,7 @@ export function LegalBasisPicker({ value, onChange, invalid, block }: {
   const doc = (data ?? []).find((d) => d.id === value);
   return (
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", block && "min-w-0")}>
+      {/* Nút "Chọn văn bản căn cứ / Đổi" */}
       <button type="button" onClick={() => setOpen(true)}
         className={cn(
           "bg-card shadow-e1 flex h-9 max-w-full items-center gap-2 rounded-full border px-3.5 text-left text-sm transition-colors hover:border-primary",

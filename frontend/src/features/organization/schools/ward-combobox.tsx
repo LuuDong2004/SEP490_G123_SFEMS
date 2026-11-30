@@ -55,6 +55,7 @@ export function WardCombobox({
     // khoá cuộn của hộp thoại nuốt mất bánh xe chuột trên danh sách.
     <Popover open={open} onOpenChange={setOpen} modal>
       <PopoverTrigger asChild>
+        {/* Nút "Chọn phường/xã / (chưa chuẩn hoá)" */}
         <Button
           type="button"
           variant="outline"

@@ -345,9 +345,11 @@ export const RoleEdit = () => {
           {/* Sticky, because the matrix is tall enough that a footer button
               would be scrolled off the moment you started using it. */}
           <div className="bg-card shadow-e2 sticky bottom-3 z-10 flex flex-row-reverse flex-wrap items-center gap-2 rounded-lg border px-4 py-3">
+            {/* Nút "Đang lưu... / Lưu" */}
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "Đang lưu..." : "Lưu"}
             </Button>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => navigate(-1)}>
               Huỷ
             </Button>
