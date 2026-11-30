@@ -69,7 +69,7 @@ class SchoolYearInitTest {
         jdbc.update("DELETE FROM staff_assignments WHERE school_id = ? AND school_year_id = ?", school, target);
         int notLast = jdbc.queryForObject("""
                 SELECT count(*)::int FROM school_classes k JOIN grades g ON g.id = k.grade_id
-                WHERE k.school_id = ? AND k.school_year_id = ? AND k.active AND g.code <> 'LOP_12'""", Integer.class,
+                WHERE k.school_id = ? AND k.school_year_id = ? AND k.active AND g.name <> 'Lớp 12'""", Integer.class,
                 school, current);
         Assumptions.assumeTrue(notLast > 0, "Trường mẫu chưa có lớp dưới khối 12");
         int teachers = jdbc.queryForObject("""
@@ -81,13 +81,13 @@ class SchoolYearInitTest {
         assertThat(r.classes()).isEqualTo(notLast);
         assertThat(r.assignments()).isEqualTo(teachers);
         // Không còn lớp khối 10 (khối đầu chưa có ai lên). "11A1" năm trước thành "12A1" khối 12.
-        List<String> codes = jdbc.queryForList("SELECT k.code || ':' || g.code FROM school_classes k JOIN grades g"
+        List<String> codes = jdbc.queryForList("SELECT k.code || ':' || g.name FROM school_classes k JOIN grades g"
                 + " ON g.id = k.grade_id WHERE k.school_id = ? AND k.school_year_id = ?", String.class, school, target);
-        assertThat(codes).noneMatch(c -> c.endsWith(":LOP_10"));
+        assertThat(codes).noneMatch(c -> c.endsWith(":Lớp 10"));
         boolean had11A1 = jdbc.queryForObject("SELECT count(*) > 0 FROM school_classes WHERE school_id = ?"
                 + " AND school_year_id = ? AND code = '11A1'", Boolean.class, school, current);
         if (had11A1) {
-            assertThat(codes).contains("12A1:LOP_12");
+            assertThat(codes).contains("12A1:Lớp 12");
         }
         // Chạy lại không nhân đôi lớp.
         assertThat(init.init(new SchoolYearInitService.InitRequest(target,
