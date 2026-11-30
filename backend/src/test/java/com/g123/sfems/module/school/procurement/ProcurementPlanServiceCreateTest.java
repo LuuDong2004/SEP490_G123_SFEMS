@@ -145,13 +145,14 @@ class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
     }
 
     @Test
-    @DisplayName("UTCID14 - N: nhập ngày lập và ghi chú → giữ ngày, trim tên và ghi chú")
+    @DisplayName("UTCID14 - N: gửi ngày lập và ghi chú → ngày lập vẫn là hôm nay, trim tên và ghi chú")
     void utcid14() {
         ProcurementPlanService.Input in = new ProcurementPlanService.Input(null, "  " + TITLE + "  ", 2027, null,
                 LocalDate.of(2026, 12, 1), "  Ưu tiên phòng thí nghiệm Vật lý  ", null, null);
         ProcurementPlan plan = service.create(in);
         assertThat(plan.getTitle()).isEqualTo(TITLE);
-        assertThat(plan.getPlanDate()).isEqualTo(LocalDate.of(2026, 12, 1));
+        // Ngày lập do hệ thống đặt: ngày gửi lên bị bỏ qua.
+        assertThat(plan.getPlanDate()).isEqualTo(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
         assertThat(plan.getNote()).isEqualTo("Ưu tiên phòng thí nghiệm Vật lý");
     }
 }

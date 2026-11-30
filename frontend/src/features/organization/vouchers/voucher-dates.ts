@@ -17,16 +17,13 @@ export function recentDateIssue(label: string, value: unknown, keep?: string | n
   return s < from ? `${label} không được trước ${formatPlainDate(from)} — chỉ ghi lùi tối đa một năm so với hôm nay` : undefined;
 }
 
-/** Kế hoạch mua sắm: trong năm học của kế hoạch hoặc năm học liền trước, không sau hôm nay. */
-export function planDateIssue(value: unknown, year?: { name: string; startDate: string; endDate: string } | null): string | undefined {
-  const s = String(value ?? "").slice(0, 10);
-  if (!s) return undefined;
-  if (!year) return recentDateIssue("Ngày lập", s);
+/** Kế hoạch mua sắm lập trong năm học của nó hoặc năm học liền trước — ngày lập do hệ thống đặt nên lỗi nằm ở năm học được chọn. */
+export function planYearIssue(planDate: string, year?: { name: string; startDate: string; endDate: string } | null): string | undefined {
+  const s = planDate.slice(0, 10);
+  if (!s || !year) return undefined;
   const from = `${Number(year.startDate.slice(0, 4)) - 1}${year.startDate.slice(4, 10)}`;
-  const today = todayLocal();
-  const until = year.endDate.slice(0, 10) > today ? today : year.endDate.slice(0, 10);
-  const why = `kế hoạch năm học ${year.name.replace(/^năm học\s+/i, "")} lập trong năm học đó hoặc năm học liền trước, không sau hôm nay`;
-  if (until < from) return `Chưa lập được: ngày lập sớm nhất là ${formatPlainDate(from)} — ${why}`;
-  if (s < from || s > until) return `Ngày lập phải từ ${formatPlainDate(from)} đến ${formatPlainDate(until)} — ${why}`;
-  return undefined;
+  const until = year.endDate.slice(0, 10);
+  return s < from || s > until
+    ? `Ngày lập ${formatPlainDate(s)} không hợp với năm học này — kế hoạch lập trong năm học đó hoặc năm học liền trước (từ ${formatPlainDate(from)} đến ${formatPlainDate(until)})`
+    : undefined;
 }

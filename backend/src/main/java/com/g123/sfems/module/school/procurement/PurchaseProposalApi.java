@@ -9,8 +9,6 @@ import com.g123.sfems.module.catalog.base.dto.RefSummary;
 import com.g123.sfems.module.school.voucher.VoucherHeader;
 import com.g123.sfems.module.school.voucher.VoucherRequest;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import com.g123.sfems.shared.validation.DateRule;
-import com.g123.sfems.shared.validation.DateValue;
 import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
@@ -18,7 +16,6 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -43,8 +40,8 @@ public final class PurchaseProposalApi {
 
     public record Request(
             IdRef school,
-            @NotNull(message = "Chọn ngày")
-            @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày đề xuất") LocalDate proposalDate,
+            // Ngày đề xuất do HỆ THỐNG đặt lúc lập — giá trị gửi lên bị bỏ qua.
+            LocalDate proposalDate,
             @Min(value = 2000, message = "Năm ngân sách phải từ 2000 đến 2100")
             @Max(value = 2100, message = "Năm ngân sách phải từ 2000 đến 2100") Integer budgetYear,
             @Text(value = FieldRule.REASON, label = "Lý do đề xuất", max = 1000, min = 10) String reason,
@@ -55,7 +52,8 @@ public final class PurchaseProposalApi {
 
     public record Patch(
             IdRef school,
-            @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày đề xuất") LocalDate proposalDate,
+            // Không sửa được: ngày đề xuất giữ nguyên từ lúc lập — giá trị gửi lên bị bỏ qua.
+            LocalDate proposalDate,
             @Min(value = 2000, message = "Năm ngân sách phải từ 2000 đến 2100")
             @Max(value = 2100, message = "Năm ngân sách phải từ 2000 đến 2100") Integer budgetYear,
             @Text(value = FieldRule.REASON, label = "Lý do đề xuất", max = 1000, min = 10) String reason,

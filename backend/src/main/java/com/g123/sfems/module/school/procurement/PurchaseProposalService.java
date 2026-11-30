@@ -81,10 +81,10 @@ public class PurchaseProposalService
 
     @Override
     protected void applyCreate(PurchaseProposal voucher, PurchaseProposalApi.Request request) {
-        VoucherDates.requireRecent("proposalDate", "Ngày đề xuất", request.proposalDate());
-        voucher.setProposalDate(request.proposalDate());
+        // Ngày đề xuất do hệ thống đặt và giữ nguyên, như ngày lập phiếu ghi tăng — không nhận ngày gõ tay (lùi ngày, gõ nhầm).
+        voucher.setProposalDate(VoucherDates.today());
         voucher.setBudgetYear(request.budgetYear() != null ? request.budgetYear()
-                : request.proposalDate().getYear() + 1);
+                : voucher.getProposalDate().getYear() + 1);
         voucher.setReason(trimToNull(request.reason()));
         voucher.setNote(trimToNull(request.note()));
         voucher.replaceLines(buildLines(voucher, request.lines(), Map.of()));
@@ -97,13 +97,6 @@ public class PurchaseProposalService
 
     @Override
     protected void applyUpdate(PurchaseProposal voucher, PurchaseProposalApi.Patch request) {
-        if (request.proposalDate() != null) {
-            // Phiếu nháp cũ gửi lại đúng ngày cũ thì không chặn — chỉ kiểm ngày vừa đổi.
-            if (!request.proposalDate().equals(voucher.getProposalDate())) {
-                VoucherDates.requireRecent("proposalDate", "Ngày đề xuất", request.proposalDate());
-            }
-            voucher.setProposalDate(request.proposalDate());
-        }
         if (request.budgetYear() != null) {
             voucher.setBudgetYear(request.budgetYear());
         }

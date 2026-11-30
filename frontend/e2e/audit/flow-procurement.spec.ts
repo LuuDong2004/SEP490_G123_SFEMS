@@ -79,8 +79,6 @@ test("A4 chuyên viên Sở lập kế hoạch từ đề xuất đã duyệt v�
   await uiLogin(page, "soChuyenVien");
   await page.goto("/procurement-plans/create");
   await page.locator('input[name="title"]').fill(`E2E-AUDIT kế hoạch ${ctx.proposalCode}`);
-  await page.locator('input[name="planDate"]').fill("20/11/2026");
-  await page.keyboard.press("Tab");
   await main(page).getByRole("button", { name: /^Thêm đề xuất/ }).first().click();
   const dlg = page.locator('[role="dialog"]').last();
   // Hộp chọn tải danh sách sau khi mở: chờ hết dòng "Đang tải…" rồi mới đọc.

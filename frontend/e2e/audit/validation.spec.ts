@@ -38,7 +38,8 @@ test("V1 đề xuất mua sắm: số lượng, đơn giá, năm, độ dài", a
     ["đơn giá 10^16", { ...base(), lines: [line({ unitPrice: 1e16 })] }, false],
     ["năm ngân sách 1900", { ...base(), budgetYear: 1900, lines: [line({})] }, false],
     ["lý do 5000 ký tự", { ...base(), reason: "x".repeat(5000), lines: [line({})] }, false],
-    ["thiếu ngày đề xuất", { ...base(), proposalDate: null, lines: [line({})] }, false],
+    // Ngày đề xuất do hệ thống đặt — không gửi cũng lập được.
+    ["thiếu ngày đề xuất", { ...base(), proposalDate: null, lines: [line({})] }, true],
     ["thiết bị không tồn tại", { ...base(), lines: [line({ catalog: { id: 999999999 } })] }, false],
     ["hợp lệ (đối chứng)", { ...base(), lines: [line({})] }, true],
   ];

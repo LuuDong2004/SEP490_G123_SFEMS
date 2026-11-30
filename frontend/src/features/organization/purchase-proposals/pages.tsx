@@ -10,14 +10,14 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { kyInstance } from "@/shared/api/data";
 import { AsyncCombobox } from "@/shared/components/form/async-combobox";
 import { MoneyInput } from "@/shared/components/form/money-input";
-import { DateField, TextareaField, TextField } from "@/shared/components/form/simple-fields";
+import { LockedField } from "@/shared/components/form/locked-field";
+import { TextareaField, TextField } from "@/shared/components/form/simple-fields";
 import { VoucherFormPage } from "@/shared/components/voucher/voucher-form-page";
 import { VoucherList } from "@/shared/components/voucher/voucher-list";
 import { VoucherShowShell } from "@/shared/components/voucher/voucher-show-shell";
 import { StandardTraceBlock, useStandardTraces } from "../school-year/standard-trace";
 import { errorMessage } from "@/shared/lib/api-error";
 import { formatPlainDate, todayLocal } from "@/shared/lib/format";
-import { recentDateIssue } from "@/features/organization/vouchers/voucher-dates";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
@@ -83,7 +83,6 @@ const num = (v: any) => (v === "" || v == null ? null : Number(v));
 
 const toPayload = (v: any) => ({
   school: v.school?.id ? { id: v.school.id } : null,
-  proposalDate: v.proposalDate,
   budgetYear: num(v.budgetYear),
   reason: v.reason,
   note: v.note,
@@ -220,6 +219,7 @@ function PurchaseLinesField({ control, array, schoolId, overlaps, onAdd, normCat
     <div>
       <div className="flex items-center justify-between gap-3 px-4 py-3.5">
         <StepTitle title="Thiết bị đề xuất" aside={fields.length ? `${fields.length} dòng${total > 0 ? ` · tổng giá tham khảo ${money.format(total)} đ` : ""}` : undefined} />
+        {/* Nút "Thêm thiết bị" */}
         {fields.length ? <AddLinesButton label="Thêm thiết bị" onClick={onAdd} disabled={schoolId == null} /> : null}
       </div>
       {fields.length === 0 ? (
@@ -337,6 +337,7 @@ function PurchaseLinesField({ control, array, schoolId, overlaps, onAdd, normCat
                       : <span className="text-muted-foreground text-xs">Chưa có giá</span>}
                   </TableCell>
                   <TableCell>
+                    {/* Nút "Bỏ dòng" */}
                     <Button type="button" variant="ghost" size="icon" title="Bỏ dòng" onClick={() => remove(i)}>
                       <Trash2 className="text-destructive" />
                     </Button>
@@ -388,8 +389,8 @@ function ProposalFields({ control, record, setValue }: { control: Control<any>; 
         <div className="empty:hidden @md:col-span-2 @2xl:col-span-3">
           <VoucherSchoolField control={control} record={record} setValue={setValue} />
         </div>
-        <DateField control={control} name="proposalDate" label="Ngày đề xuất" dateRule="PAST_OR_TODAY"
-          rules={{ required: "Chọn ngày", validate: { recent: (v: unknown) => recentDateIssue("Ngày đề xuất", v, record?.proposalDate) ?? true } }} />
+        {/* Hệ thống tự đặt lúc lập và giữ nguyên, như "Ngày lập phiếu" của ghi tăng. */}
+        <LockedField label="Ngày đề xuất" value={formatPlainDate(record?.proposalDate ?? todayLocal())} />
         <TextField control={control} name="budgetYear" label="Năm ngân sách" description="Năm dự kiến mua. Sở lập kế hoạch mua sắm theo năm này." type="number"
           rules={{ required: "Vui lòng nhập năm ngân sách", validate: (v: unknown, values: any) => budgetYearIssue(v, values) ?? true }} />
         {/* Trường chứng từ (`details`, voucher-forms/purchase_proposals.json, mục `inline`) — đặt ở đây thay vì
@@ -450,6 +451,7 @@ function PlanCell({ proposal, small }: { proposal: PurchaseProposal; small?: boo
   );
 }
 
+/** Màn danh sách đề xuất mua sắm. */
 export const PurchaseProposalList = () => {
   const { data: canPlan } = useCan({ resource: "procurement_plans", action: "create" });
   const navigate = useNavigate();
@@ -486,6 +488,7 @@ export const PurchaseProposalList = () => {
         selectable: (r) => r.status === "APPROVED" && !r.plan,
         action: (ids) => {
           const button = (
+            // Nút "Lập kế hoạch / từ … đề xuất"
             <Button type="button" size="sm" className="h-9 rounded-full" disabled={!ids.length}
               onClick={() => navigate(`/procurement-plans/create?proposals=${ids.join(",")}`)}>
               <ClipboardCheck />
@@ -517,7 +520,7 @@ function ProposalOverlapNotice({ control, record }: { control: Control<any>; rec
 const overlapNotice = (p: { control: Control<any>; record?: any }) => <ProposalOverlapNotice {...p} />;
 
 /**
- * "Kiểm tra trước khi trình" — cùng luật máy chủ kiểm lúc trình (`PurchaseProposalService.validateSubmit`): có ngày, năm
+ * "Kiểm tra trước khi trình" — cùng luật máy chủ kiểm lúc trình (`PurchaseProposalService.validateSubmit`): có năm
  * ngân sách (kế hoạch của Sở chỉ nhận đề xuất cùng năm ngân sách), lý do đề xuất, ít nhất một dòng, từng dòng có thiết bị,
  * số lượng lớn hơn 0 và không trùng thiết bị với dòng khác.
  */
@@ -537,7 +540,6 @@ export function budgetYearIssue(value: unknown, values: Record<string, unknown>)
 }
 
 const REQUIRED = [
-  { name: "proposalDate", label: "Ngày đề xuất" },
   { name: "budgetYear", label: "Năm ngân sách", valid: budgetYearIssue },
   { name: "reason", label: "Lý do đề xuất", valid: (v: unknown) => textError("REASON", "Lý do", v, 1000, 10) ?? null },
 ];
@@ -551,12 +553,14 @@ function proposalLineIssue(line: any, index: number, lines: any[]): string | nul
   return first >= 0 && first < index ? `trùng thiết bị với dòng ${first + 1}, gộp thành một dòng` : null;
 }
 
+/** Màn lập đề xuất mua sắm. */
 export const PurchaseProposalCreate = () => (
   <VoucherFormPage mode="create" required={REQUIRED} lineIssue={proposalLineIssue} defaults={DEFAULTS} toPayload={toPayload} notice={overlapNotice}>
     {(p) => <ProposalFields {...p} />}
   </VoucherFormPage>
 );
 
+/** Màn sửa đề xuất mua sắm. */
 export const PurchaseProposalEdit = () => (
   <VoucherFormPage mode="edit" required={REQUIRED} lineIssue={proposalLineIssue} defaults={DEFAULTS} toForm={toForm} toPayload={toPayload} notice={overlapNotice}>
     {(p) => <ProposalFields {...p} />}
@@ -581,6 +585,7 @@ function CreateIntakeButton({ record }: { record: PurchaseProposal }) {
     }
   }
   return (
+    // Nút "Hàng về, lập phiếu ghi tăng"
     <Button type="button" onClick={() => void run()} disabled={busy}>
       <PackageCheck />
       Hàng về, lập phiếu ghi tăng
@@ -588,6 +593,7 @@ function CreateIntakeButton({ record }: { record: PurchaseProposal }) {
   );
 }
 
+/** Màn chi tiết đề xuất mua sắm: xem, trình, duyệt. */
 export const PurchaseProposalShow = () => {
   const { result: record, query } = useShow<PurchaseProposal>({});
   // Người duyệt thấy thiết bị nào đang được xin ở đề xuất khác — chỉ khi phiếu còn chờ quyết định.

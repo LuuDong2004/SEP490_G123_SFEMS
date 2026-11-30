@@ -343,7 +343,8 @@ public class ProcurementPlanService {
         plan.setManagingBody(ownBody(input.managingBodyId()));
         plan.setStatus(Status.DRAFT);
         apply(plan, input);
-        plan.setPlanDate(input.planDate() != null ? input.planDate() : VoucherDates.today());
+        // Ngày lập do hệ thống đặt và giữ nguyên, như ngày lập phiếu ghi tăng — ngày gửi lên bị bỏ qua.
+        plan.setPlanDate(VoucherDates.today());
         requirePlanDate(plan);
         plan.setCode(nextCode(plan.getBudgetYear()));
         plan.setDetails(forms.header("procurement_plans", input.details(), null, null));
@@ -357,11 +358,11 @@ public class ProcurementPlanService {
     @Transactional
     public ProcurementPlan update(Long id, Input input) {
         ProcurementPlan plan = ownedDraft(id);
+        Long yearBefore = plan.getSchoolYear() == null ? null : plan.getSchoolYear().getId();
         apply(plan, input);
-        if (input.planDate() != null) {
-            plan.setPlanDate(input.planDate());
-        }
-        if (input.planDate() != null || input.schoolYearId() != null) {
+        Long yearAfter = plan.getSchoolYear() == null ? null : plan.getSchoolYear().getId();
+        // Ngày lập không đổi được, nên chỉ xét lại khi ĐỔI năm học — kế hoạch cũ lưu lại không bị chặn vì ngày đã có.
+        if (!Objects.equals(yearBefore, yearAfter)) {
             requirePlanDate(plan);
         }
         if (input.details() != null) {
@@ -918,18 +919,22 @@ public class ProcurementPlanService {
     }
 
     /**
-     * Ngày lập trong năm học của kế hoạch hoặc năm học liền trước (kế hoạch thường lập từ hè, trước khi năm học bắt
-     * đầu), không sau hôm nay. Kế hoạch cũ chỉ có năm ngân sách: lùi tối đa một năm so với hôm nay.
+     * Kế hoạch lập trong năm học của nó hoặc năm học liền trước (thường lập từ hè, trước khi năm học bắt đầu). Ngày lập do hệ
+     * thống đặt nên lỗi nằm ở NĂM HỌC được chọn: năm đã qua, hoặc còn xa.
      */
     private static void requirePlanDate(ProcurementPlan plan) {
         var year = plan.getSchoolYear();
-        if (year == null || year.getStartDate() == null || year.getEndDate() == null) {
-            VoucherDates.requireRecent("planDate", "Ngày lập", plan.getPlanDate());
+        if (year == null || year.getStartDate() == null || year.getEndDate() == null || plan.getPlanDate() == null) {
             return;
         }
-        VoucherDates.requireWithin("planDate", "Ngày lập", plan.getPlanDate(), year.getStartDate().minusYears(1),
-                year.getEndDate(), "kế hoạch năm học %s lập trong năm học đó hoặc năm học liền trước, không sau hôm nay"
-                        .formatted(year.getName().replaceFirst("(?iu)^năm học\\s+", "")));
+        LocalDate from = year.getStartDate().minusYears(1);
+        if (plan.getPlanDate().isBefore(from) || plan.getPlanDate().isAfter(year.getEndDate())) {
+            throw new FieldValidationException("schoolYear",
+                    "Ngày lập %s không hợp với năm học %s — kế hoạch lập trong năm học đó hoặc năm học liền trước (từ %s đến %s)"
+                            .formatted(VoucherDates.format(plan.getPlanDate()),
+                                    year.getName().replaceFirst("(?iu)^năm học\\s+", ""), VoucherDates.format(from),
+                                    VoucherDates.format(year.getEndDate())));
+        }
     }
 
     private static String trimToNull(String value) {

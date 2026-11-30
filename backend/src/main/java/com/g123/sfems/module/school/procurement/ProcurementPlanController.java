@@ -12,8 +12,6 @@ import com.g123.sfems.module.security.user.service.UserService;
 import com.g123.sfems.shared.security.CurrentUser;
 import com.g123.sfems.shared.web.ListParams;
 import com.g123.sfems.shared.web.ListResponse;
-import com.g123.sfems.shared.validation.DateRule;
-import com.g123.sfems.shared.validation.DateValue;
 import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.validation.Text;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -68,7 +66,7 @@ public class ProcurementPlanController {
             @Min(value = 2000, message = "Năm ngân sách phải từ 2000 đến 2100")
             @Max(value = 2100, message = "Năm ngân sách phải từ 2000 đến 2100") Integer budgetYear,
             IdRef schoolYear,
-            @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày lập") LocalDate planDate,
+            LocalDate planDate,
             @Text(value = FieldRule.LONG_TEXT, label = "Ghi chú", max = 1000) String note,
             @Valid List<ProcurementPlanService.LineQuantity> lines, Map<String, Object> details) {
     }

@@ -164,7 +164,8 @@ class CreatePlanTest extends PlanUnitFixtures {
         ProcurementPlan plan = service.create(input(null, "  Kế hoạch mua sắm thiết bị năm 2027  ", 2027, null,
                 LocalDate.of(2026, 12, 1), "  Ưu tiên phòng thí nghiệm Vật lý  "));
         assertThat(plan.getTitle()).isEqualTo(TITLE);
-        assertThat(plan.getPlanDate()).isEqualTo(LocalDate.of(2026, 12, 1));
+        // Ngày lập do hệ thống đặt: ngày gửi lên bị bỏ qua.
+        assertThat(plan.getPlanDate()).isEqualTo(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
         assertThat(plan.getNote()).isEqualTo("Ưu tiên phòng thí nghiệm Vật lý");
         assertThat(plan.getStatus()).isEqualTo(Status.DRAFT);
     }

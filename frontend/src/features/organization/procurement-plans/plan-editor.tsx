@@ -13,11 +13,12 @@ import { useSchoolYear, useSchoolYears } from "@/shared/hooks/use-school-year";
 import { RefField } from "@/shared/components/catalog/ref-field";
 import { ConfirmContent } from "@/shared/components/confirm/confirm-content";
 import { MoneyInput } from "@/shared/components/form/money-input";
-import { DateField, TextareaField, TextField } from "@/shared/components/form/simple-fields";
+import { LockedField } from "@/shared/components/form/locked-field";
+import { TextareaField, TextField } from "@/shared/components/form/simple-fields";
 import { CompletionList, SideFact, SideSection, StepTitle, VoucherTwoColumn, type ChecklistItem } from "@/shared/components/voucher/voucher-layout";
 import { useConfirmDiscard } from "@/shared/components/form/unsaved-changes-guard";
 import { errorMessage } from "@/shared/lib/api-error";
-import { planDateIssue } from "@/features/organization/vouchers/voucher-dates";
+import { planYearIssue } from "@/features/organization/vouchers/voucher-dates";
 import { formatDateTime, formatPlainDate, moneyInWords, todayLocal } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import { ReturnedNotice } from "@/shared/components/voucher/returned-notice";
@@ -71,7 +72,7 @@ export function PlanStatusBadge({ plan }: { plan: Pick<ProcurementPlan, "status"
   return <Badge variant={PLAN_VARIANT[status]}>{PLAN_STATUS_LABELS[status]}</Badge>;
 }
 
-type Values = { title: string; schoolYear: { id: number | null }; planDate: string; note: string; lines: PlanLine[] };
+type Values = { title: string; schoolYear: { id: number | null }; note: string; lines: PlanLine[] };
 
 const today = () => todayLocal();
 
@@ -112,7 +113,6 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
     defaultValues: {
       title: plan?.title ?? "",
       schoolYear: { id: plan?.schoolYear?.id ?? null },
-      planDate: plan?.planDate ?? today(),
       note: plan?.note ?? "",
       lines: plan?.lines ?? [],
     },
@@ -137,6 +137,9 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
     [creating, params]);
   const { years } = useSchoolYears();
   const presetDone = useRef(false);
+  const planDate = plan?.planDate ?? today();
+  // Ngày lập khoá: không hợp thì phải đổi năm học (năm đã qua, còn xa).
+  const yearIssue = planYearIssue(planDate, years.find((y) => y.id === yearId));
   const { data: presetCandidates } = useQuery({
     queryKey: [RESOURCE, "new", "candidates", "preset", preset.join(",")],
     enabled: preset.length > 0,
@@ -178,7 +181,6 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
     const res: any = await onFinish({
       title: values.title,
       schoolYear: values.schoolYear?.id ? { id: values.schoolYear.id } : null,
-      planDate: values.planDate,
       note: values.note,
       lines: values.lines.map((l) => ({ lineId: l.lineId, plannedQuantity: l.plannedQuantity, unitPrice: l.unitPrice })),
     } as any);
@@ -312,8 +314,8 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
           </div>
           <TextField control={control} name="title" label="Tên kế hoạch" rule="NAME" rules={{ required: "Nhập tên kế hoạch" }}
             className="sm:col-span-2" placeholder="VD: Kế hoạch mua sắm thiết bị dạy học năm học 2026-2027" />
-          <DateField control={control} name="planDate" label="Ngày lập" dateRule="PAST_OR_TODAY"
-            rules={{ required: "Chọn ngày lập", validate: { inYear: (v: unknown) => planDateIssue(v, years.find((y) => y.id === yearId)) ?? true } }} />
+          {/* Hệ thống tự đặt lúc lập và giữ nguyên, như "Ngày lập phiếu" của ghi tăng. */}
+          <LockedField label="Ngày lập" value={formatPlainDate(planDate)} />
           <RefField control={control} name="schoolYear" resource="school_years" label="Năm học" required labelField="name" current={plan?.schoolYear ?? undefined} />
           <div className="grid gap-2">
             <Label>Người lập</Label>
@@ -332,6 +334,7 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm sm:ms-auto">
             <span><span className="text-foreground font-semibold tabular-nums">{included.length}</span>/{lines.length} dòng</span>
             <span>SL kế hoạch <span className="text-foreground font-semibold tabular-nums">{money.format(totalQty)}</span></span>
+            {/* Nút "Thêm đề xuất" */}
             {editable && lines.length ? <AddLinesButton label="Thêm đề xuất" onClick={() => setPicking(true)} /> : null}
           </div>
         </div>
@@ -362,7 +365,7 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
   // "Kiểm tra trước khi trình" — cùng kiểu các phiếu (CompletionList): mục thiếu chữ vàng, đạt chữ xanh; bấm mục thiếu
   // thì đưa tới đúng chỗ, ô viền đỏ kèm câu nhắc. Cùng luật máy chủ kiểm lúc trình (ProcurementPlanService).
   const values = useWatch({ control }) as Partial<Values>;
-  const mark = (name: "title" | "planDate" | "schoolYear", message: string) => {
+  const mark = (name: "title" | "schoolYear", message: string) => {
     form.setError(name, { type: MISSING, message });
     form.setFocus(name === "schoolYear" ? "schoolYear.id" as any : name);
     document.getElementsByName(name)[0]?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -370,8 +373,10 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
   const firstUnpriced = unpriced[0];
   const checklist: ChecklistItem[] = [
     { key: "title", label: "Tên kế hoạch", ok: !!values.title?.trim(), onClick: () => mark("title", "Nhập tên kế hoạch") },
-    { key: "planDate", label: "Ngày lập", ok: !!values.planDate, onClick: () => mark("planDate", "Chọn ngày lập") },
-    { key: "schoolYear", label: "Năm học", ok: !!values.schoolYear?.id, onClick: () => mark("schoolYear", "Chọn năm học") },
+    {
+      key: "schoolYear", label: "Năm học", ok: !!values.schoolYear?.id && !yearIssue, hint: yearIssue,
+      onClick: () => mark("schoolYear", yearIssue ?? "Chọn năm học"),
+    },
     {
       key: "lines", label: "Thiết bị đưa vào kế hoạch", ok: included.length > 0,
       hint: lines.length ? "Mọi dòng đang để 0" : "Thêm đề xuất đã duyệt của các trường",
@@ -399,13 +404,13 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
   ];
   const missing = checklist.filter((i) => !i.ok);
   // Ô đã điền thì gỡ viền đỏ do bấm mục thiếu.
-  const filled = { title: !!values.title?.trim(), planDate: !!values.planDate, schoolYear: !!values.schoolYear?.id };
+  const filled = { title: !!values.title?.trim(), schoolYear: !!values.schoolYear?.id && !yearIssue };
   useEffect(() => {
     (Object.keys(filled) as (keyof typeof filled)[]).forEach((name) => {
       if (filled[name] && form.getFieldState(name).error?.type === MISSING) form.clearErrors(name);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filled.title, filled.planDate, filled.schoolYear, form]);
+  }, [filled.title, filled.schoolYear, form]);
 
   const side = (
     <Card className="gap-0 py-0">
@@ -416,6 +421,7 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
         {onTimeline && plan ? (
           <SideFact label="Quá trình duyệt">
             {eventCount || plan.status !== "DRAFT" || plan.approvalNote ? (
+              // Nút "Xem … bước / Xem"
               <button type="button" className="text-primary font-medium hover:underline" onClick={onTimeline}>
                 {eventCount ? `Xem ${eventCount} bước` : "Xem"}
               </button>
@@ -453,10 +459,12 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
       {editable ? (
         <SideSection className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
+            {/* Nút "Lưu nháp" */}
             <Button type="button" variant="outline" className="min-w-0" disabled={busy !== null} onClick={() => void onSave()}>
               {busy === "save" ? <Loader2 className="animate-spin" /> : <Save />}
               <span className="truncate">Lưu nháp</span>
             </Button>
+            {/* Nút "Trình duyệt" */}
             <Button type="button" className="min-w-0" disabled={busy !== null || missing.length > 0}
               onClick={() => setConfirmSubmit(true)}>
               {busy === "submit" ? <Loader2 className="animate-spin" /> : <Send />}
@@ -574,6 +582,7 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
               onClick={() => onToggle(head.proposalId)}>
               <TableCell colSpan={cols} className="ps-2 py-2">
                 <div className="flex items-center gap-2 text-sm">
+                  {/* Nút "Mở các dòng thiết bị / Thu gọn các dòng thiết bị" */}
                   <Button type="button" variant="ghost" size="icon" className="size-7"
                     aria-expanded={!closed} aria-label={closed ? "Mở các dòng thiết bị" : "Thu gọn các dòng thiết bị"}
                     onClick={(e) => { e.stopPropagation(); onToggle(head.proposalId); }}>
@@ -594,6 +603,7 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
                     </span>
                   ) : null}
                   {editable ? (
+                    // Nút "Rút khỏi kế hoạch"
                     <Button type="button" variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive-text ms-auto h-7"
                       onClick={(e) => { e.stopPropagation(); onRemove(head.proposalId); }}>
                       <X />
@@ -665,6 +675,7 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
                       <span className="text-muted-foreground mt-1 block text-[0.6875rem]">Trường tham khảo {money.format(l.proposedUnitPrice)}</span>
                     ) : null}
                     {editable && price && sameOthers.length ? (
+                      // Nút "Áp cho / dòng cùng thiết bị"
                       <button type="button" className="text-primary mt-1 block w-full text-right text-[0.6875rem] font-medium hover:underline"
                         onClick={() => onApplyPrice(l.catalog.id, price)}>
                         Áp cho {sameOthers.length} dòng cùng thiết bị
@@ -753,7 +764,9 @@ function CandidatesDialog({ planId, schoolYearId, exclude, extra, onAdd, open, o
           {paged.pager}
           </div>
           <DialogFooter>
+            {/* Nút "Đóng" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Đóng</Button>
+            {/* Nút "Thêm / đề xuất" */}
             <Button type="button" disabled={picked.size === 0}
               onClick={() => { onAdd(rows.filter((c) => picked.has(c.proposal.id))); setOpen(false); }}>
               Thêm {picked.size || ""} đề xuất
@@ -838,6 +851,7 @@ export function ExportButton({ plan }: { plan: ProcurementPlan }) {
     }
   };
   return (
+    // Nút "Xuất Excel"
     <Button type="button" variant="ghost" size="sm" className={ROW_ACTION_ITEM} disabled={busy} onClick={() => void run()}>
       {busy ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
       Xuất Excel
