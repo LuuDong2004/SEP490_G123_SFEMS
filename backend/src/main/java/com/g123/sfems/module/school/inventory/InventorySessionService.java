@@ -1,5 +1,6 @@
 package com.g123.sfems.module.school.inventory;
 
+import jakarta.persistence.criteria.JoinType;
 import com.g123.sfems.module.school.voucher.VoucherCampus;
 import com.g123.sfems.module.school.voucher.VoucherDates;
 import com.g123.sfems.domain.catalog.equipmentcatalog.TrackingType;
@@ -636,6 +637,15 @@ public class InventorySessionService
             if (spec != null) {
                 specs.add(spec);
             }
+        }
+        // Năm học trên header: phiếu theo đợt lấy năm học của đợt, phiếu trường tự lập lấy theo ngày kiểm kê.
+        Long yearId = VoucherSpecs.schoolYearId(params);
+        if (yearId != null) {
+            specs.add((root, q, cb) -> {
+                var campaignYear = root.join("campaign", JoinType.LEFT).join("schoolYear", JoinType.LEFT);
+                return cb.or(cb.equal(campaignYear.get("id"), yearId), cb.and(cb.isNull(campaignYear.get("id")),
+                        VoucherSpecs.inSchoolYear(q, cb, root.get("inventoryDate"), yearId)));
+            });
         }
         params.search().ifPresent(term -> specs.add((root, q, cb) -> cb.or(
                 ListParams.foldedLike(cb, root.get("code"), term),

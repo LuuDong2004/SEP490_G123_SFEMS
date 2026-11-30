@@ -86,7 +86,15 @@ export function CampaignStrip() {
                 </div>
               </div>
               {own ? (
-                own.sessionId ? (
+                own.sessionId && !own.canOpen ? (
+                  // Lãnh đạo trường không xem phiếu nháp của cán bộ thiết bị: chỉ nói phiếu đang ở đâu, không cho mở.
+                  <>
+                    <Badge variant="info">{own.status === "DRAFT" ? "Đang kiểm kê" : "Đã lập phiếu"}</Badge>
+                    <span className="text-muted-foreground text-xs">
+                      {own.status === "DRAFT" ? "Cán bộ thiết bị trình duyệt thì xem được phiếu" : "Tài khoản này không xem được phiếu của cả trường"}
+                    </span>
+                  </>
+                ) : own.sessionId ? (
                   <>
                     <VoucherStatusBadge status={own.status as VoucherStatus} short />
                     <Button asChild type="button" variant="outline" size="sm">

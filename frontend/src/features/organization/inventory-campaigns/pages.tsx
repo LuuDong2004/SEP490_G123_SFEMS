@@ -17,6 +17,7 @@ import { FormDialog } from "@/shared/components/catalog/form-dialog";
 import { DateField, TextareaField, TextField } from "@/shared/components/form/simple-fields";
 import { ListToolbar, ListView, ListViewHeader } from "@/shared/components/views/list-view";
 import { ShowView, ShowViewHeader } from "@/shared/components/views/show-view";
+import { ReturnedNotice } from "@/shared/components/voucher/returned-notice";
 import { VoucherStatusBadge } from "@/shared/components/voucher/voucher-status";
 import { AttachmentsPanel } from "@/shared/components/voucher/attachments-panel";
 import { PendingAttachments, usePendingAttachments } from "@/shared/components/voucher/pending-attachments";
@@ -40,7 +41,7 @@ import {
   CAMPAIGN_APPROVAL_LABELS, CAMPAIGN_STAGE_LABELS, CAMPAIGN_STATE_LABELS, COUNT_HEADS, campaignStageOf, campaignStateOf, sumCounts,
   type CampaignDiscrepancyRow, type CampaignProgress, type CampaignStage, type DiscrepancyCounts, type InventoryCampaign,
 } from "@/domains/inventory/types";
-import type { VoucherStatus } from "@/domains/voucher/types";
+import { voucherStatusText, type VoucherStatus } from "@/domains/voucher/types";
 import { notBefore } from "@/features/organization/vouchers/date-range";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
@@ -110,6 +111,7 @@ export const InventoryCampaignList = () => {
 /** Nhãn tình trạng của đợt — chữ ở `domains/inventory`, màu ở `status-variants`. */
 function CampaignStateBadge({ campaign }: { campaign: InventoryCampaign }) {
   // Chưa duyệt (nháp, chờ duyệt) thì nhãn duyệt; đã duyệt (phát động) thì tình trạng theo ngày.
+  if (campaign.status === "DRAFT" && campaign.approvalNote) return <Badge variant="returned">{voucherStatusText("DRAFT", null, true)}</Badge>;
   if (campaign.status !== "APPROVED") {
     return <Badge variant={VOUCHER_STATUS_VARIANTS[campaign.status]}>{CAMPAIGN_APPROVAL_LABELS[campaign.status]}</Badge>;
   }
@@ -337,15 +339,7 @@ export const InventoryCampaignShow = () => {
         </>
       ) : <></>} />
       {record?.status === "DRAFT" && record.approvalNote ? (
-        <section className="border-returned/25 bg-returned-subtle flex gap-3 rounded-xl border p-4">
-          <span aria-hidden className="bg-returned flex size-9 shrink-0 items-center justify-center rounded-full text-white [&_svg]:size-4.5">
-            <CornerUpLeft />
-          </span>
-          <div className="min-w-0 flex-1 space-y-2">
-            <h2 className="text-returned-text font-semibold">Đợt bị Lãnh đạo Sở trả lại, cần sửa</h2>
-            <p className="border-returned border-l-[3px] ps-3 text-sm break-words whitespace-pre-line">{record.approvalNote}</p>
-          </div>
-        </section>
+        <ReturnedNotice note={record.approvalNote} noun="Đợt kiểm kê" by="Lãnh đạo Sở" />
       ) : null}
       <div className="flex flex-1 flex-col gap-4">
         {/* Một khối liền, cùng khuôn "Thông tin phiếu": đầu thẻ là tên đợt; giữa là các

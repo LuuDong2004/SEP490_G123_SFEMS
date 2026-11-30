@@ -15,6 +15,7 @@ import { SchoolFilter } from "@/shared/components/data-table/ref-filter";
 import { usePerspective } from "@/shared/hooks/use-perspective";
 import { RowActions, ROW_ACTIONS_COLUMN } from "@/shared/components/data-table/row-actions";
 import { ListToolbar, ListView, ListViewHeader } from "@/shared/components/views/list-view";
+import { useResetPageOnYear, useYearScope } from "@/shared/hooks/use-year-scope";
 import { AwaitingMeToggle } from "@/shared/components/voucher/awaiting-me-toggle";
 import { VoucherStatusBadge } from "@/shared/components/voucher/voucher-status";
 import { useFillHeight } from "@/shared/hooks/use-fill-height";
@@ -115,14 +116,17 @@ export const InventorySessionList = () => {
     ];
   }, []);
 
+  // Danh sách theo năm học trên header.
+  const scope = useYearScope();
   const table = useTable<InventorySession>({
     columns: columns as any,
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
     initialState: { columnPinning: { right: ["actions"] } },
-    refineCoreProps: { syncWithLocation: true, pagination: { pageSize: DEFAULT_PAGE_SIZE } },
+    refineCoreProps: { syncWithLocation: true, pagination: { pageSize: DEFAULT_PAGE_SIZE }, ...scope.core },
   });
+  useResetPageOnYear(scope.yearId, table.refineCore.setCurrentPage);
   offset.current = (table.refineCore.currentPage - 1) * table.refineCore.pageSize;
 
   // Cột Trường chỉ có nghĩa với cơ quan quản lý và quản trị viên — theo TÀI KHOẢN, không theo các dòng đang
@@ -151,6 +155,7 @@ export const InventorySessionList = () => {
       <div ref={fillBox.ref} style={{ height: fillBox.height }} className="flex min-h-0 flex-col">
         <DataTable
           table={table as any}
+          empty={scope.empty}
           fill
           onRowDoubleClick={(r: InventorySession) => show("inventory_sessions", r.id)}
           toolbar={

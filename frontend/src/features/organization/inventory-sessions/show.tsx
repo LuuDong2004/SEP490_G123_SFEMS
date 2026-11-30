@@ -2,7 +2,7 @@ import { Textarea } from "@/shared/ui/textarea";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { MobileQrButton } from "./mobile-qr";
 import { CatalogPickerDialog } from "@/features/organization/equipment-intakes/catalog-picker";
-import { ReturnedNotice } from "@/shared/components/voucher/returned-notice";
+import { RejectedNotice, ReturnedNotice } from "@/shared/components/voucher/returned-notice";
 import { useInvalidate, useList, useNotification, useShow } from "@refinedev/core";
 import {
   AlertCircle,
@@ -114,7 +114,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/
 // Mã và tên chung một cột (tên trên, mã dưới), ghi chú là nút nhỏ: bảng vừa khung bên trái của màn 1366px, không cuộn
 // ngang (rà soát 27/11/2026 — cột Tình trạng từng bị cắt).
 const COLS_VIEW = ["", "w-44", "w-60", "w-40"];
-const COLS_EDIT = ["", "w-32", "w-36", "w-32", "w-28", "w-20"];
+const COLS_EDIT = ["", "w-28", "w-44", "w-40", "w-34", "w-12"];
 /** Ô đầu và ô cuối của dòng thẳng mép với chữ trong thẻ. */
 const ROW_EDGE = "[&>*:first-child]:ps-4 [&>*:last-child]:pe-4";
 
@@ -557,18 +557,27 @@ type RoomOption = { id: number; name: string };
  */
 type RowProps = { l: InventoryLine; d: Draft; onSet: (id: number, patch: Partial<Draft>) => void };
 
-/** Có / Không + số đếm được (hoá chất, vật tư theo lô). */
+/**
+ * Có / Không; thiết bị theo lô (một mã nhiều cái, hoá chất, vật tư) thêm hàng "Đếm được … / 10 Quả" bên dưới — trống là đủ
+ * như hệ thống. Hàng riêng, không chen cạnh nút: cạnh nút thì ô bị ép còn vài pixel, không đọc được số.
+ */
 function FoundPick({ l, d, onSet }: RowProps) {
+  const lot = l.expectedQuantity != null && d.found === "yes";
+  const unit = l.equipment?.unitName;
   return (
-    <>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
       <FoundToggle value={d.found} onChange={(v) => onSet(l.id, { found: v })} />
-      {/* Hoá chất, vật tư theo lô: ghi số đếm được, trống là đủ như sổ. */}
-      {l.expectedQuantity != null && d.found === "yes" ? (
-        <Input className="h-8 w-14 px-1.5" inputMode="decimal" value={d.qty} placeholder={`${number.format(l.expectedQuantity)}`}
-          title={`Số lượng đếm được — hệ thống ghi ${number.format(l.expectedQuantity)}`} aria-label="Số lượng đếm được"
-          onChange={(e) => onSet(l.id, { qty: e.target.value.replace(/[^0-9.,]/g, "").replace(",", ".") })} />
+      {lot ? (
+        <label className="text-muted-foreground flex items-center gap-1 text-xs font-normal whitespace-nowrap"
+          title="Thiết bị theo lô: một mã cho nhiều cái. Để trống là đủ như hệ thống ghi.">
+          Đếm
+          <Input className="h-7 w-13 shrink-0 px-2 text-right tabular-nums" inputMode="decimal" value={d.qty} placeholder={number.format(l.expectedQuantity!)}
+            aria-label={`Số lượng đếm được của ${l.equipmentName}`}
+            onChange={(e) => onSet(l.id, { qty: e.target.value.replace(/[^0-9.,]/g, "").replace(",", ".") })} />
+          <span className="min-w-0 truncate tabular-nums">/ {number.format(l.expectedQuantity!)}{unit ? ` ${unit}` : ""}</span>
+        </label>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -676,7 +685,7 @@ const CountRow = memo(function CountRow({ line: l, draft: d, editable, rooms, on
           </div>
           {editable ? (
             <>
-              <div className="flex items-center gap-2"><FoundPick l={l} d={d} onSet={onSet} /></div>
+              <FoundPick l={l} d={d} onSet={onSet} />
               {d.found === "yes" ? (
                 <div className="grid grid-cols-2 gap-2">
                   <RoomPick l={l} d={d} rooms={rooms} onSet={onSet} />
@@ -698,18 +707,18 @@ const CountRow = memo(function CountRow({ line: l, draft: d, editable, rooms, on
     <TableRow className={cn(ROW_EDGE, !editable && cn("group/row", LIFT_ROW), changed && "bg-primary/5")}>
       {/* Tên trên, mã dưới — một cột thay cho ba (#, mã, tên). Không ghi số thứ tự toàn biên bản: chia theo phòng thì số nhảy cóc, vô nghĩa. */}
       <TableCell className={cn(edit, "min-w-0")}>
-        <div className="truncate" title={l.equipmentName}>{l.equipmentName}</div>
+        <div className="line-clamp-2 leading-tight whitespace-normal" title={l.equipmentName}>{l.equipmentName}</div>
         <div className="text-muted-foreground truncate font-mono text-xs font-normal">
           {l.equipmentCode}
         </div>
       </TableCell>
-      <TableCell className={cn(edit, "text-muted-foreground truncate font-normal")} title={expected}>{expected}</TableCell>
+      <TableCell className={cn(edit, "text-muted-foreground font-normal")} title={expected}>
+        <span className="line-clamp-2 leading-tight whitespace-normal">{expected}</span>
+      </TableCell>
       {editable ? (
         <>
           <TableCell className={edit}>
-            <span className="flex items-center gap-1.5">
-              <FoundPick l={l} d={d} onSet={onSet} />
-            </span>
+            <FoundPick l={l} d={d} onSet={onSet} />
           </TableCell>
           <TableCell className={edit}>
             {d.found === "yes" ? (
@@ -1221,11 +1230,7 @@ export const InventorySessionShow = () => {
                   <ReturnedNotice resource={RESOURCE} id={record.id} note={record.returnNote} noun="Biên bản" />
                 ) : null}
                 {record?.status === "REJECTED" && record.rejectReason ? (
-                  <Alert variant="destructive">
-                    <AlertCircle />
-                    <AlertTitle>Biên bản bị từ chối</AlertTitle>
-                    <AlertDescription>{record.rejectReason}</AlertDescription>
-                  </Alert>
+                  <RejectedNotice resource={RESOURCE} id={record.id} note={record.rejectReason} noun="Biên bản" />
                 ) : null}
 
                 {record ? <CountingPanel record={record} editable={editable} filter={filter} setFilter={setFilter} /> : null}
