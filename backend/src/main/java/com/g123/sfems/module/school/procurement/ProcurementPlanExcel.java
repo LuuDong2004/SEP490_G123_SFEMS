@@ -30,7 +30,8 @@ final class ProcurementPlanExcel {
     private static final Map<ProcurementPlan.Status, String> STATUS = Map.of(
             ProcurementPlan.Status.DRAFT, "Nháp",
             ProcurementPlan.Status.PENDING, "Chờ duyệt",
-            ProcurementPlan.Status.APPROVED, "Đã duyệt");
+            ProcurementPlan.Status.APPROVED, "Đã duyệt",
+            ProcurementPlan.Status.CANCELLED, "Đã huỷ");
 
     private ProcurementPlanExcel() {
     }

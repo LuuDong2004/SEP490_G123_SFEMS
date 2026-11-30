@@ -49,6 +49,8 @@ export type TimelineWording = {
   submittedAt?: string;
   /** Khi chưa có bước nào: mặc định "Chưa trình lần nào". */
   notSubmitted?: string;
+  /** Cả câu khi chưa có bước nào, thay "Phiếu còn là nháp, chưa trình lần nào." */
+  empty?: string;
   /** Tên từng việc trên dòng thời gian, đè lên `VOUCHER_EVENT_LABELS`. */
   events?: Partial<Record<VoucherEventAction, string>>;
 };
@@ -70,7 +72,7 @@ function TimelineBody({ resource, id, wording }: { resource: string; id: number 
     ) : events.length === 0 ? (
       <p className="text-muted-foreground flex items-center gap-2 text-sm">
         <CircleDot className="size-4" />
-        Phiếu còn là nháp, {(wording?.notSubmitted ?? DEFAULT_TIMELINE_WORDING.notSubmitted).toLowerCase()}.
+        {wording?.empty ?? `Phiếu còn là nháp, ${(wording?.notSubmitted ?? DEFAULT_TIMELINE_WORDING.notSubmitted).toLowerCase()}.`}
       </p>
     ) : (
       <Timeline>

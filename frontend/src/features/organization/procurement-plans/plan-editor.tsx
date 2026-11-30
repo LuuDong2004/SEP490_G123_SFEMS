@@ -3,7 +3,7 @@ import { AddLinesButton, AddLinesEmpty } from "@/shared/components/voucher/add-l
 import { useForm } from "@refinedev/react-hook-form";
 import { useQuery } from "@tanstack/react-query";
 import { usePagedRows } from "@/shared/components/data-table/use-paged-rows";
-import { ArrowLeft, Check, ChevronDown, CornerUpLeft, FileSpreadsheet, Loader2, Save, Send, X } from "lucide-react";
+import { ArrowLeft, Ban, Check, ChevronDown, CornerUpLeft, FileSpreadsheet, Loader2, Save, Send, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useWatch, type Control } from "react-hook-form";
 import { Link, useSearchParams } from "react-router";
@@ -20,7 +20,11 @@ import { errorMessage } from "@/shared/lib/api-error";
 import { planDateIssue } from "@/features/organization/vouchers/voucher-dates";
 import { formatDateTime, formatPlainDate, moneyInWords, todayLocal } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
-import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
+import { ReturnedNotice } from "@/shared/components/voucher/returned-notice";
+import { useVoucherEventCount } from "@/shared/components/voucher/voucher-timeline";
+import { AttachmentsPanel } from "@/shared/components/voucher/attachments-panel";
+import { PendingAttachments, usePendingAttachments } from "@/shared/components/voucher/pending-attachments";
+import { usePerspective } from "@/shared/hooks/use-perspective";
 import { AlertDialog } from "@/shared/ui/alert-dialog";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -40,6 +44,7 @@ import {
   type ProcurementPlan,
   type ProcurementPlanStatus,
 } from "@/domains/procurement/types";
+import { voucherStatusText } from "@/domains/voucher/types";
 import { maxLengthOf, numberMax, textError } from "@/shared/lib/field-rules";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { ROW_ACTION_ITEM, useRowActionsMenu } from "@/shared/components/data-table/row-actions";
@@ -50,14 +55,19 @@ import { yearLabel } from "@/shared/hooks/use-school-year";
 
 export const RESOURCE = "procurement_plans";
 const money = new Intl.NumberFormat("vi-VN");
+const FILE_HINT = "Tờ trình, dự toán, báo giá (PDF, Word, Excel, ảnh) — tối đa 10 MB mỗi tệp.";
 
 const PLAN_VARIANT: Record<ProcurementPlanStatus, "neutral" | "warning" | "success"> = {
   DRAFT: "neutral",
   PENDING: "warning",
   APPROVED: "success",
+  CANCELLED: "neutral",
 };
 
-export function PlanStatusBadge({ status }: { status: ProcurementPlanStatus }) {
+/** Kế hoạch bị trả lại về nháp kèm lý do (`approvalNote`, trình lại thì xoá) — hiện "Bị trả về" như phiếu của trường. */
+export function PlanStatusBadge({ plan }: { plan: Pick<ProcurementPlan, "status" | "approvalNote"> }) {
+  const { status } = plan;
+  if (status === "DRAFT" && plan.approvalNote) return <Badge variant="returned">{voucherStatusText("DRAFT", null, true)}</Badge>;
   return <Badge variant={PLAN_VARIANT[status]}>{PLAN_STATUS_LABELS[status]}</Badge>;
 }
 
@@ -77,7 +87,12 @@ const MISSING = "missing";
  * không đủ. Tiền tính theo số ĐƯA VÀO KẾ HOẠCH, và phiếu ghi tăng lập từ đề xuất sau khi duyệt cũng đọc số này.
  * Không sửa được (đã trình / đã duyệt, hoặc không thuộc Sở lập) thì mọi ô bị khoá.
  */
-export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChanged?: () => void }) {
+export function PlanEditor({ plan, onChanged, onTimeline }: {
+  plan?: ProcurementPlan;
+  onChanged?: () => void;
+  /** Mở hộp "Quá trình duyệt" — không truyền (lập mới, tài khoản trường) thì không có dòng đó. */
+  onTimeline?: () => void;
+}) {
   const creating = !plan;
   const actions = new Set(plan?._actions ?? []);
   const editable = creating || actions.has("edit");
@@ -143,8 +158,13 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
 
   // Đề xuất vừa rút khỏi kế hoạch trên màn (chưa lưu) vẫn chọn lại được — máy chủ còn coi nó thuộc kế hoạch.
   const [removed, setRemoved] = useState<PlanCandidate[]>([]);
-  const [busy, setBusy] = useState<"save" | "submit" | null>(null);
+  const [busy, setBusy] = useState<"save" | "submit" | "cancel" | null>(null);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const { perspective } = usePerspective();
+  const eventCount = useVoucherEventCount(RESOURCE, onTimeline ? plan?.id : undefined);
+  // Kế hoạch mới chưa có id: tệp giữ tạm, lưu xong mới đẩy lên.
+  const pending = usePendingAttachments(RESOURCE);
 
   const included = lines.filter((l) => l.plannedQuantity > 0);
   const totalAmount = included.reduce((s, l) => s + (l.unitPrice ?? 0) * l.plannedQuantity, 0);
@@ -164,6 +184,7 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
     } as any);
     const id = res?.data?.id ?? plan?.id;
     form.reset(values);
+    if (creating) await pending.uploadTo(id);
     void invalidate({ resource: RESOURCE, invalidates: ["list", "detail"], id });
     void invalidate({ resource: "purchase_proposals", invalidates: ["list"] });
     return id;
@@ -202,6 +223,21 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
       setBusy(null);
     }
   });
+
+  async function onCancel() {
+    if (!plan) return;
+    setBusy("cancel");
+    try {
+      await kyInstance.post(`${RESOURCE}/${plan.id}/cancel`);
+      notify?.({ type: "success", message: "Đã huỷ kế hoạch" });
+      setConfirmCancel(false);
+      onChanged?.();
+    } catch (error) {
+      notify?.({ type: "error", message: await errorMessage(error) });
+    } finally {
+      setBusy(null);
+    }
+  }
 
   const addCandidates = (picked: PlanCandidate[]) => {
     const have = new Set(lines.map((l) => l.proposalId));
@@ -253,11 +289,7 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
   const main = (
     <>
       {plan?.status === "DRAFT" && plan.approvalNote ? (
-        <Alert>
-          <CornerUpLeft />
-          <AlertTitle>Kế hoạch bị trả lại</AlertTitle>
-          <AlertDescription>{plan.approvalNote}</AlertDescription>
-        </Alert>
+        <ReturnedNotice resource={RESOURCE} id={plan.id} note={plan.approvalNote} noun="Kế hoạch" by="Lãnh đạo Sở" />
       ) : null}
 
       <Card className="gap-4 px-4 py-4">
@@ -317,6 +349,13 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
           </>
         )}
       </Card>
+
+      {/* Tệp là giấy tờ chung của Sở: tài khoản trường không xem (máy chủ chặn cùng luật). Đã trình thì khoá thêm / xoá. */}
+      {perspective === "school" ? null : plan ? (
+        <AttachmentsPanel resource={RESOURCE} recordId={plan.id} canWrite={editable} compact description={FILE_HINT} />
+      ) : (
+        <PendingAttachments files={pending.files} onChange={pending.setFiles} />
+      )}
     </>
   );
 
@@ -370,10 +409,21 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
 
   const side = (
     <Card className="gap-0 py-0">
-      <SideSection title="Kế hoạch mua sắm" aside={plan ? <PlanStatusBadge status={plan.status} /> : null}>
+      <SideSection title="Kế hoạch mua sắm" aside={plan ? <PlanStatusBadge plan={plan} /> : null}>
         <SideFact label="Mã">{plan?.code ? <span className="font-mono">{plan.code}</span> : <span className="text-muted-foreground font-normal">Cấp khi lưu</span>}</SideFact>
         {plan ? <SideFact label="Sở">{plan.managingBody.name}</SideFact> : null}
         {plan?.approvedAt ? <SideFact label="Duyệt lúc">{formatDateTime(plan.approvedAt)}</SideFact> : null}
+        {onTimeline && plan ? (
+          <SideFact label="Quá trình duyệt">
+            {eventCount || plan.status !== "DRAFT" || plan.approvalNote ? (
+              <button type="button" className="text-primary font-medium hover:underline" onClick={onTimeline}>
+                {eventCount ? `Xem ${eventCount} bước` : "Xem"}
+              </button>
+            ) : (
+              <span className="text-muted-foreground font-normal">Chưa trình lần nào</span>
+            )}
+          </SideFact>
+        ) : null}
       </SideSection>
       {/* Các khối thông tin liền nhau, không kẻ ngang — chỉ một đường ngăn trên cụm nút. */}
       <SideSection title="Tổng giá trị dự toán" className={FLAT}>
@@ -387,6 +437,11 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
       </SideSection>
       {plan?.status === "APPROVED" && plan.approvalNote ? (
         <SideSection title="Ý kiến duyệt" className={FLAT}>
+          <p className="text-sm">{plan.approvalNote}</p>
+        </SideSection>
+      ) : null}
+      {plan?.status === "CANCELLED" && plan.approvalNote ? (
+        <SideSection title="Lý do trả lại" className={FLAT}>
           <p className="text-sm">{plan.approvalNote}</p>
         </SideSection>
       ) : null}
@@ -408,12 +463,21 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
               <span className="truncate">Trình duyệt</span>
             </Button>
           </div>
-          {/* Như nút "Quay lại" của form phiếu: về danh sách kế hoạch, có hỏi lại nếu đang sửa dở. */}
-          <Button type="button" variant="outline" className="w-full" disabled={busy !== null}
-            onClick={() => confirmDiscard(() => list(RESOURCE, "replace"))}>
-            <ArrowLeft />
-            Quay lại
-          </Button>
+          {actions.has("cancel") ? (
+            // Bị trả về: người lập chỉ còn sửa rồi trình lại, hoặc huỷ hẳn (như phiếu bị trả về).
+            <Button type="button" variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive w-full"
+              disabled={busy !== null} onClick={() => setConfirmCancel(true)}>
+              <Ban />
+              Huỷ kế hoạch
+            </Button>
+          ) : (
+            // Như nút "Quay lại" của form phiếu: về danh sách kế hoạch, có hỏi lại nếu đang sửa dở.
+            <Button type="button" variant="outline" className="w-full" disabled={busy !== null}
+              onClick={() => confirmDiscard(() => list(RESOURCE, "replace"))}>
+              <ArrowLeft />
+              Quay lại
+            </Button>
+          )}
         </SideSection>
       ) : null}
     </Card>
@@ -434,6 +498,19 @@ export function PlanEditor({ plan, onChanged }: { plan?: ProcurementPlan; onChan
           busy={busy === "submit"}
           keepOpen
           onConfirm={() => void onSubmit()}
+        />
+      </AlertDialog>
+      <AlertDialog open={confirmCancel} onOpenChange={(o) => !busy && setConfirmCancel(o)}>
+        <ConfirmContent
+          tone="danger"
+          icon={<Ban />}
+          title="Huỷ kế hoạch này?"
+          description={'Kế hoạch không bị xoá, vẫn nằm trong danh sách với trạng thái "Đã huỷ". Các đề xuất trong kế hoạch được rút ra, chờ vào kế hoạch khác. Thay đổi chưa lưu sẽ mất.'}
+          cancelLabel="Giữ kế hoạch"
+          confirmLabel="Huỷ kế hoạch"
+          busy={busy === "cancel"}
+          keepOpen
+          onConfirm={() => void onCancel()}
         />
       </AlertDialog>
     </Form>

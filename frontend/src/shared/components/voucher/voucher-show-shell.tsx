@@ -1,4 +1,3 @@
-import { AlertCircle } from "lucide-react";
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 
 import { LoadingOverlay } from "@/shared/components/layout/loading-overlay";
@@ -6,7 +5,7 @@ import { PrintSheet, type PrintTable } from "@/shared/components/print/print-she
 import { ShowView, ShowViewHeader } from "@/shared/components/views/show-view";
 import { AttachmentsPanel } from "@/shared/components/voucher/attachments-panel";
 import { RelatedVouchers } from "@/shared/components/voucher/related-vouchers";
-import { ReturnedNotice } from "@/shared/components/voucher/returned-notice";
+import { RejectedNotice, ReturnedNotice } from "@/shared/components/voucher/returned-notice";
 import { VoucherActions, type TuckedAction } from "@/shared/components/voucher/voucher-actions";
 import { VoucherMoreMenu } from "@/shared/components/voucher/voucher-more-menu";
 import { SideFact, SideSection, StepTitle, VoucherTwoColumn } from "@/shared/components/voucher/voucher-layout";
@@ -21,7 +20,6 @@ import { detailFacts, VoucherDetailsView } from "@/shared/components/voucher/vou
 import { useVoucherForm } from "@/shared/hooks/use-voucher-form";
 import { useVoucherApprovers } from "@/shared/hooks/use-voucher-events";
 import { formatDateTime } from "@/shared/lib/format";
-import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Card } from "@/shared/ui/card";
 import { APPROVAL_STEP_LABELS, type ApprovalStep, type EquipmentLine, type VoucherApprovers, type VoucherBase } from "@/domains/voucher/types";
 
@@ -130,11 +128,7 @@ export function VoucherShowShell({
                   <ReturnedNotice resource={resource} id={record.id} note={record.returnNote} />
                 ) : null}
                 {record?.status === "REJECTED" && record.rejectReason ? (
-                  <Alert variant="destructive">
-                    <AlertCircle />
-                    <AlertTitle>Phiếu bị từ chối</AlertTitle>
-                    <AlertDescription>{record.rejectReason}</AlertDescription>
-                  </Alert>
+                  <RejectedNotice resource={resource} id={record.id} note={record.rejectReason} />
                 ) : null}
                 <Card className="@container gap-4 px-4 py-4">
                   <StepTitle title="Thông tin phiếu" />

@@ -1,10 +1,13 @@
 package com.g123.sfems.module.school.procurement;
 
+import com.g123.sfems.module.school.voucher.VoucherSpecs;
+import jakarta.persistence.criteria.JoinType;
 import com.g123.sfems.domain.organization.DepartmentOfEducation;
 import com.g123.sfems.domain.school.procurement.ProcurementPlan;
 import com.g123.sfems.domain.school.procurement.ProcurementPlan.Status;
 import com.g123.sfems.domain.school.procurement.PurchaseProposal;
 import com.g123.sfems.domain.school.procurement.PurchaseProposalLine;
+import com.g123.sfems.domain.school.voucher.ApprovalStep;
 import com.g123.sfems.domain.school.voucher.VoucherEvent;
 import com.g123.sfems.domain.school.voucher.VoucherStatus;
 import com.g123.sfems.domain.system.notification.NotificationLevel;
@@ -67,6 +70,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class ProcurementPlanService {
+
+    /** Tên tài nguyên trong nhật ký duyệt và tệp đính kèm. */
+    public static final String RESOURCE = "procurement_plans";
 
     private static final Set<String> SORTABLE = Set.of("id", "title", "budgetYear", "status", "createdAt");
 
@@ -148,6 +154,18 @@ public class ProcurementPlanService {
 
     public Page<ProcurementPlan> list(ListParams params) {
         Specification<ProcurementPlan> spec = visible();
+        // Năm học trên header. Lọc "Chờ duyệt" thì thấy mọi năm: kế hoạch chờ duyệt của năm cũ không được khuất (số đếm
+        // trên menu cũng đếm mọi năm).
+        Long yearId = VoucherSpecs.schoolYearId(params);
+        boolean pendingOnly = params.filters().stream()
+                .anyMatch(c -> "status".equals(c.field()) && Status.PENDING.name().equals(c.value()));
+        if (yearId != null && !pendingOnly) {
+            spec = spec.and((root, q, cb) -> {
+                var year = root.join("schoolYear", JoinType.LEFT);
+                return cb.or(cb.equal(year.get("id"), yearId),
+                        cb.and(cb.isNull(year.get("id")), VoucherSpecs.inSchoolYear(q, cb, root.get("planDate"), yearId)));
+            });
+        }
         for (ListParams.Criterion c : params.filters()) {
             if ("budgetYear".equals(c.field())) {
                 spec = spec.and((root, q, cb) -> cb.equal(root.get("budgetYear"), Integer.valueOf(c.value())));
@@ -427,13 +445,56 @@ public class ProcurementPlanService {
     @Transactional
     public ProcurementPlan delete(Long id) {
         ProcurementPlan plan = ownedDraft(id);
+        if (returned(plan)) {
+            throw new FieldValidationException("status",
+                    "Kế hoạch đã từng được trình, không xoá được. Hãy huỷ kế hoạch");
+        }
+        releaseProposals(id);
+        repository.delete(plan);
+        return plan;
+    }
+
+    /**
+     * Huỷ kế hoạch BỊ TRẢ VỀ: người lập không sửa trình lại nữa. Kế hoạch còn trong danh sách (giữ mã, lý do trả lại);
+     * đề xuất rời kế hoạch, về hàng chờ để vào kế hoạch khác. Kế hoạch chưa trình lần nào thì xoá.
+     */
+    @Transactional
+    public ProcurementPlan cancel(Long id) {
+        ProcurementPlan plan = ownedDraft(id);
+        if (!returned(plan)) {
+            throw new FieldValidationException("status", "Kế hoạch chưa trình lần nào thì xoá, không cần huỷ");
+        }
+        releaseProposals(id);
+        plan.setStatus(Status.CANCELLED);
+        ProcurementPlan saved = repository.save(plan);
+        workflow.log(RESOURCE, id, VoucherEvent.Action.CANCEL, VoucherStatus.DRAFT, VoucherStatus.CANCELLED, null, null);
+        return saved;
+    }
+
+    /** Nháp kèm lý do trả lại ({@code approvalNote}, trình lại thì xoá) là kế hoạch bị trả về. */
+    private static boolean returned(ProcurementPlan plan) {
+        return plan.getStatus() == Status.DRAFT && plan.getApprovalNote() != null;
+    }
+
+    private void releaseProposals(Long id) {
         // Giá / số do kế hoạch này đặt không được theo đề xuất sang kế hoạch sau.
         jdbc.update("""
                 UPDATE purchase_proposal_lines SET planned_quantity = NULL, planned_unit_price = NULL
                 WHERE proposal_id IN (SELECT id FROM purchase_proposals WHERE plan_id = ?)""", id);
         jdbc.update("UPDATE purchase_proposals SET plan_id = NULL WHERE plan_id = ?", id);
-        repository.delete(plan);
-        return plan;
+    }
+
+    /** Kế hoạch người gọi sửa được (nháp, đúng người) — tệp đính kèm thêm / xoá theo luật này. */
+    public ProcurementPlan getWritable(Long id) {
+        return ownedDraft(id);
+    }
+
+    /** Tệp của kế hoạch là giấy tờ chung của Sở: tài khoản trường chỉ xem phần đề xuất của mình, không xem tệp. */
+    public void requireFilesReadable(Long id) {
+        get(id);
+        if (principals.current().map(RowLevelPrincipal::schoolId).isPresent()) {
+            throw new ResourceNotFoundException("ProcurementPlan", id);
+        }
     }
 
     /** Thay tập đề xuất trong kế hoạch nháp. */
@@ -540,6 +601,7 @@ public class ProcurementPlanService {
         plan.setStatus(Status.PENDING);
         plan.setApprovalNote(null);
         ProcurementPlan saved = repository.save(plan);
+        workflow.log(RESOURCE, id, VoucherEvent.Action.SUBMIT, VoucherStatus.DRAFT, VoucherStatus.PENDING, null, null);
         // Báo lãnh đạo cùng cơ quan có kế hoạch chờ duyệt (quả chuông).
         notifyAll(bodyRecipients.holding("procurement_plans:approve", saved.getManagingBody().getId()),
                 NotificationType.VOUCHER_PENDING, NotificationLevel.INFO, "Kế hoạch mua sắm chờ duyệt: " + saved.getTitle(),
@@ -606,6 +668,8 @@ public class ProcurementPlanService {
             }
         }
         ProcurementPlan saved = repository.save(plan);
+        workflow.log(RESOURCE, id, VoucherEvent.Action.APPROVE, VoucherStatus.PENDING, VoucherStatus.APPROVED,
+                ApprovalStep.MANAGING_BODY, saved.getApprovalNote());
         Long author = authorOf(saved.getId());
         notifyAll(author == null ? List.of() : List.of(author), NotificationType.VOUCHER_RESULT, NotificationLevel.SUCCESS,
                 "Kế hoạch mua sắm đã được duyệt: " + saved.getTitle(),
@@ -673,6 +737,8 @@ public class ProcurementPlanService {
         plan.setStatus(Status.DRAFT);
         plan.setApprovalNote(reason);
         ProcurementPlan saved = repository.save(plan);
+        workflow.log(RESOURCE, id, VoucherEvent.Action.RETURN, VoucherStatus.PENDING, VoucherStatus.DRAFT,
+                ApprovalStep.MANAGING_BODY, reason);
         Long author = authorOf(saved.getId());
         notifyAll(author == null ? List.of() : List.of(author), NotificationType.VOUCHER_RESULT, NotificationLevel.WARNING,
                 "Kế hoạch mua sắm bị trả lại: " + saved.getTitle(), reason, link(saved));
@@ -712,8 +778,12 @@ public class ProcurementPlanService {
         if (plan.getStatus() == Status.DRAFT && editor && CurrentUser.has("procurement_plans:write")) {
             actions.add("edit");
             actions.add("submit");
+            if (returned(plan)) {
+                actions.add("cancel");
+            }
         }
-        if (plan.getStatus() == Status.DRAFT && editor && CurrentUser.has("procurement_plans:delete")) {
+        if (plan.getStatus() == Status.DRAFT && !returned(plan) && editor
+                && CurrentUser.has("procurement_plans:delete")) {
             actions.add("delete");
         }
         if (plan.getStatus() == Status.PENDING && manage && CurrentUser.has("procurement_plans:approve")) {

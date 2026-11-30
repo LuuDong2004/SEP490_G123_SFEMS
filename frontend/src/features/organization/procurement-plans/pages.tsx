@@ -1,8 +1,10 @@
 import { RowActions, ROW_ACTIONS_COLUMN } from "@/shared/components/data-table/row-actions";
-import { useInvalidate, useShow } from "@refinedev/core";
+import { useInvalidate, useNavigation, useShow } from "@refinedev/core";
 import { useTable } from "@refinedev/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
-import { useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { History } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import { DeleteButton } from "@/shared/components/buttons/delete";
 import { EditButton } from "@/shared/components/buttons/edit";
@@ -12,12 +14,20 @@ import { DataTableQuickFilter } from "@/shared/components/data-table/data-table-
 import { OptionFilter, SchoolFilter, SortSelect } from "@/shared/components/data-table/ref-filter";
 import { LoadingOverlay } from "@/shared/components/layout/loading-overlay";
 import { CreateView, CreateViewHeader } from "@/shared/components/views/create-view";
+import { VoucherTimelineDialog } from "@/shared/components/voucher/voucher-timeline";
+import { useResetPageOnYear, useYearScope } from "@/shared/hooks/use-year-scope";
+import { usePerspective } from "@/shared/hooks/use-perspective";
+import { Button } from "@/shared/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { ListToolbar, ListView, ListViewHeader } from "@/shared/components/views/list-view";
 import { RefreshItem, ShowView, ShowViewHeader } from "@/shared/components/views/show-view";
 import { DEFAULT_PAGE_SIZE } from "@/shared/lib/format";
 import { PLAN_STATUS_LABELS, type ProcurementPlan } from "@/domains/procurement/types";
 import { ExportButton, PlanEditor, PlanReviewButton, PlanStatusBadge, RESOURCE } from "./plan-editor";
 import { StandardTraceBlock } from "../school-year/standard-trace";
+
+/** Kế hoạch trình trước khi có nhật ký duyệt (30/11/2026): không có bước nào để hiện. */
+const EMPTY_LOG = "Các bước trước ngày 30/11/2026 chưa được ghi lại.";
 
 const PLAN_SORTS = [
   { label: "Năm học mới nhất", field: "budgetYear", order: "desc" as const },
@@ -34,7 +44,7 @@ export const ProcurementPlanList = () => {
       h.accessor("title", { id: "title", header: "Kế hoạch", enableSorting: true }),
       h.display({ id: "body", header: "Sở", cell: ({ row }) => row.original.managingBody.name }),
       h.display({ id: "schoolYear", header: "Năm học", cell: ({ row }) => row.original.schoolYear?.name.replace(/^Năm học\s*/i, "") ?? row.original.budgetYear }),
-      h.accessor("status", { id: "status", header: "Trạng thái", enableSorting: false, cell: ({ getValue }) => <PlanStatusBadge status={getValue()} /> }),
+      h.accessor("status", { id: "status", header: "Trạng thái", enableSorting: false, cell: ({ row }) => <PlanStatusBadge plan={row.original} /> }),
       h.display({
         id: "actions",
         header: () => <span className="sr-only">Thao tác</span>,
@@ -49,18 +59,22 @@ export const ProcurementPlanList = () => {
       }),
     ];
   }, []);
+  // Danh sách theo năm học trên header.
+  const scope = useYearScope("kế hoạch");
   const table = useTable<ProcurementPlan>({
     columns,
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
-    refineCoreProps: { syncWithLocation: true, pagination: { pageSize: DEFAULT_PAGE_SIZE } },
+    refineCoreProps: { syncWithLocation: true, pagination: { pageSize: DEFAULT_PAGE_SIZE }, ...scope.core },
   });
+  useResetPageOnYear(scope.yearId, table.refineCore.setCurrentPage);
   return (
     <ListView>
       <ListViewHeader />
       <DataTable
         table={table}
+        empty={scope.empty}
         toolbar={
           <ListToolbar
             table={table}
@@ -95,35 +109,61 @@ export const ProcurementPlanCreate = () => (
 export const ProcurementPlanShow = () => {
   const { result: plan, query } = useShow<ProcurementPlan>({});
   const invalidate = useInvalidate();
+  const { list } = useNavigation();
+  const queryClient = useQueryClient();
+  const { perspective } = usePerspective();
+  const [timelineOpen, setTimelineOpen] = useState(false);
   const refresh = () => {
     if (!plan) return;
     void invalidate({ resource: RESOURCE, invalidates: ["list", "detail"], id: plan.id });
     void invalidate({ resource: "purchase_proposals", invalidates: ["list"] });
+    void queryClient.invalidateQueries({ queryKey: ["voucher_events", RESOURCE, plan.id] });
   };
   const actions = new Set(plan?._actions ?? []);
   return (
     <ShowView>
       <ShowViewHeader
-        // Hàng nút chỉ giữ việc chính (Trả lại / Duyệt) và Xoá; Tải lại, In, Xuất Excel gập vào menu ⚙.
+        // Hàng nút chỉ giữ việc chính (Trả lại / Duyệt); Tải lại, In, Xuất Excel, Xoá gập vào menu ⚙.
         more={
+          <>
+          {/* Cùng nút Quá trình duyệt của đề xuất, cạnh ⚙. Nhật ký duyệt là việc của Sở: tài khoản trường không xem. */}
+          {perspective === "school" ? null : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="outline" size="icon" aria-label="Quá trình duyệt" onClick={() => setTimelineOpen(true)}>
+                  <History />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Quá trình duyệt</TooltipContent>
+            </Tooltip>
+          )}
           <RowActions gear label="Thao tác khác">
             <RefreshItem resource={RESOURCE} id={plan?.id} />
             {plan ? <ExportButton plan={plan} /> : null}
+            {/* Chỉ kế hoạch chưa trình lần nào; bị trả về thì huỷ (nút cạnh Trình duyệt). Xoá xong về danh sách. */}
+            {plan && actions.has("delete") ? (
+              <DeleteButton recordItemId={plan.id} record={plan} onSuccess={() => list(RESOURCE, "replace")} />
+            ) : null}
           </RowActions>
+          </>
         }
         actions={
           plan ? (
             <>
               {actions.has("return") ? <PlanReviewButton plan={plan} step="return" onDone={refresh} /> : null}
               {actions.has("approve") ? <PlanReviewButton plan={plan} step="approve" onDone={refresh} /> : null}
-              {actions.has("delete") ? <DeleteButton recordItemId={plan.id} record={plan} /> : null}
             </>
           ) : null
         }
       />
+      {perspective === "school" ? null : (
+        <VoucherTimelineDialog resource={RESOURCE} id={plan?.id} open={timelineOpen} onOpenChange={setTimelineOpen}
+          wording={{ empty: plan?.status === "DRAFT" && !plan.approvalNote ? "Kế hoạch còn là nháp, chưa trình lần nào." : EMPTY_LOG }} />
+      )}
       <LoadingOverlay loading={query.isLoading}>
         {/* `key` theo lần sửa: lưu xong, bản ghi mới về thì form dựng lại từ đúng dữ liệu đã lưu. */}
-        {plan ? <PlanEditor key={`${plan.id}-${plan.updatedAt}-${plan.status}`} plan={plan} onChanged={refresh} /> : null}
+        {plan ? <PlanEditor key={`${plan.id}-${plan.updatedAt}-${plan.status}`} plan={plan} onChanged={refresh}
+          onTimeline={perspective === "school" ? undefined : () => setTimelineOpen(true)} /> : null}
         {/* Bước 7: dòng kế hoạch truy ngược về điểm trường, chuẩn thông tư, điều chỉnh, căn cứ (đề xuất lập từ chuẩn). */}
         {plan ? <div className="mt-4"><StandardTraceBlock planId={plan.id} /></div> : null}
       </LoadingOverlay>

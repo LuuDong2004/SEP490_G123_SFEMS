@@ -28,7 +28,9 @@ public class ProcurementPlan extends BaseEntity {
     public enum Status {
         DRAFT,
         PENDING,
-        APPROVED
+        APPROVED,
+        /** Bị trả về rồi người lập bỏ hẳn: đề xuất rời kế hoạch, kế hoạch còn lại để tra cứu. */
+        CANCELLED
     }
 
     @ManyToOne(fetch = FetchType.EAGER, optional = false)

@@ -56,12 +56,13 @@ export type PurchaseProposal = VoucherBase & {
 };
 
 /** Kế hoạch mua sắm của Sở. */
-export type ProcurementPlanStatus = "DRAFT" | "PENDING" | "APPROVED";
+export type ProcurementPlanStatus = "DRAFT" | "PENDING" | "APPROVED" | "CANCELLED";
 
 export const PLAN_STATUS_LABELS: Record<ProcurementPlanStatus, string> = {
   DRAFT: "Nháp",
   PENDING: "Chờ duyệt",
   APPROVED: "Đã duyệt",
+  CANCELLED: "Đã huỷ",
 };
 
 export type ProposalRow = {

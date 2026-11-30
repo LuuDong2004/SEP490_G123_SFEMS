@@ -18,6 +18,7 @@ import { SchoolFilter } from "@/shared/components/data-table/ref-filter";
 import { CampusesCell, CampusTableFilter } from "@/shared/components/campus/campus";
 import { useCampusScope } from "@/shared/components/campus/use-campus";
 import { ListToolbar, ListView, ListViewHeader } from "@/shared/components/views/list-view";
+import { useResetPageOnYear, useYearScope } from "@/shared/hooks/use-year-scope";
 import { AwaitingMeToggle } from "@/shared/components/voucher/awaiting-me-toggle";
 import { AwaitingMeTag } from "@/shared/components/voucher/awaiting-me-tag";
 import { VoucherStatusBadge } from "@/shared/components/voucher/voucher-status";
@@ -190,6 +191,8 @@ export function VoucherList<T extends VoucherBase>({
     },
   ];
 
+  // Danh sách theo năm học trên header.
+  const scope = useYearScope();
   const table = useTable<T>({
     columns: allColumns,
     enableColumnResizing: true,
@@ -199,8 +202,10 @@ export function VoucherList<T extends VoucherBase>({
     refineCoreProps: {
       syncWithLocation: true,
       pagination: { pageSize: DEFAULT_PAGE_SIZE },
+      ...scope.core,
     },
   });
+  useResetPageOnYear(scope.yearId, table.refineCore.setCurrentPage);
   const campusScope = useCampusScope();
   useEffect(() => {
     table.reactTable.getColumn("campus")?.toggleVisibility(campusScope.show);
@@ -224,6 +229,7 @@ export function VoucherList<T extends VoucherBase>({
       <InventoryFreezeNotice resource={resource} />
       <DataTable
         table={table}
+        empty={scope.empty}
         // Phiếu đã huỷ không còn tác dụng gì nên chữ nhạt đi; phiếu nháp nhận ra qua chữ "Chưa cấp số" ở cột đầu.
         rowClassName={(row) => (row.status === "CANCELLED" ? "text-muted-foreground" : undefined)}
         // Điện thoại: bảng rộng chỉ còn thấy hai cột đầu, phải kéo ngang mới tới trạng thái (E2E-26). Mỗi phiếu một

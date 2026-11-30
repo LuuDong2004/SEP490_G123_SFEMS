@@ -391,9 +391,14 @@ public class VoucherWorkflow {
 
     private void record(SchoolVoucher voucher, String resource, Action action, VoucherStatus from,
             ApprovalStep step, String note) {
+        log(resource, voucher.getId(), action, from, voucher.getStatus(), step, note);
+    }
+
+    /** Ghi một bước vào nhật ký duyệt của bản ghi có vòng duyệt riêng, không phải phiếu của trường (kế hoạch mua sắm). */
+    public void log(String resource, Long id, Action action, VoucherStatus from, VoucherStatus to, ApprovalStep step,
+            String note) {
         Long actorId = CurrentUser.id().orElse(null);
-        events.save(new VoucherEvent(resource, voucher.getId(), action, from, voucher.getStatus(), step, note,
-                actorId, actorName(actorId)));
+        events.save(new VoucherEvent(resource, id, action, from, to, step, note, actorId, actorName(actorId)));
     }
 
     private String actorName(Long actorId) {

@@ -231,6 +231,13 @@ public class ProcurementPlanController {
         return respond(service.get(id), service.detail(id));
     }
 
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAuthority('procurement_plans:write')")
+    public Response cancel(@PathVariable Long id) {
+        service.cancel(id);
+        return respond(service.get(id), service.detail(id));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('procurement_plans:delete')")
     public Response delete(@PathVariable Long id) {

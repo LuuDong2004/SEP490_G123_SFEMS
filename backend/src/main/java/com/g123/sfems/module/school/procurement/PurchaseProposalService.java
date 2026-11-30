@@ -1,5 +1,8 @@
 package com.g123.sfems.module.school.procurement;
 
+import java.time.LocalDate;
+import jakarta.persistence.criteria.LocalDateField;
+import com.g123.sfems.domain.catalog.schoolyear.SchoolYear;
 import com.g123.sfems.module.school.voucher.VoucherDates;
 import com.g123.sfems.module.school.voucher.VoucherCampus;
 import com.g123.sfems.domain.catalog.enums.FundingSource;
@@ -403,6 +406,19 @@ public class PurchaseProposalService
             if (spec != null) {
                 specs.add(spec);
             }
+        }
+        // Năm học trên header: năm ngân sách của đề xuất là năm KẾT THÚC của năm học (2026-2027 → 2027), cùng luật với kế
+        // hoạch; đề xuất chưa khai năm ngân sách thì theo ngày đề xuất.
+        Long yearId = VoucherSpecs.schoolYearId(params);
+        if (yearId != null) {
+            specs.add((root, q, cb) -> {
+                var year = q.subquery(Long.class);
+                var y = year.from(SchoolYear.class);
+                year.select(y.get("id")).where(cb.equal(y.get("id"), yearId), cb.equal(
+                        cb.extract(LocalDateField.YEAR, y.<LocalDate>get("endDate")), root.get("budgetYear")));
+                return cb.or(cb.exists(year), cb.and(cb.isNull(root.get("budgetYear")),
+                        VoucherSpecs.inSchoolYear(q, cb, root.get("proposalDate"), yearId)));
+            });
         }
         params.search().ifPresent(term -> specs.add((root, q, cb) -> cb.or(
                 ListParams.foldedLike(cb, root.get("code"), term),
