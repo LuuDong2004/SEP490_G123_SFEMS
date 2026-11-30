@@ -184,7 +184,6 @@ public class ReportService {
                     "Mỗi phòng bộ môn: thiết bị phải có theo định mức \"tính cho 01 phòng\" của môn, đang đặt tại "
                             + "phòng đủ chưa — kèm diện tích, sức chứa, kết luận đạt / chưa đạt.",
                     false, false, List.of()),
-            SupplyReports.EXPIRY_REPORT,
             new Definition("idle-equipment", "Thiết bị nằm kho kéo dài",
                     "Thiết bị trong kho lâu không được dùng, tính từ ngày về kho hoặc ngày tiếp nhận.",
                     false, false, List.of(), IDLE_CHOICES),
@@ -246,7 +245,6 @@ public class ReportService {
     private final VisibleSchools visible;
     private final AdequacyService adequacy;
     private final AnalysisReports analysis;
-    private final SupplyReports supply;
     private final FacilityStandardReports facilityStandard;
     private final CsvcStatisticsReport csvc;
     private final CampusScope campuses;
@@ -267,7 +265,6 @@ public class ReportService {
         this.campuses = campuses;
         this.campus = new ReportCampus(campuses);
         this.analysis = new AnalysisReports(jdbc, this);
-        this.supply = new SupplyReports(jdbc, this);
         this.facilityStandard = new FacilityStandardReports(facilityStandards, this);
         this.csvc = new CsvcStatisticsReport(jdbc, this);
     }
@@ -362,7 +359,6 @@ public class ReportService {
             case "equipment-ledger" -> analysis.ledger(params, choice(definition, params));
             case "room-standard" -> analysis.roomStandard(params);
             case "facility-standard" -> facilityStandard.build(params);
-            case "supply-expiry" -> supply.expiry(params, choice(definition, params));
             case "purchase" -> purchase(params, group,
                     params.year() == null ? LocalDate.now().getYear() + 1 : params.year());
             default -> throw new ResourceNotFoundException("Report", name);

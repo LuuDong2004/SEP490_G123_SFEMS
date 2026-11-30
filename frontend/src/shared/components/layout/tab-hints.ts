@@ -71,7 +71,6 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   // Biến động, chứng từ
   report_movements: "Thiết bị tăng, giảm trong kỳ",
   report_vouchers: "Phiếu đang chờ duyệt, đã duyệt, bị trả lại",
-  report_supply_expiry: "Vật tư, hoá chất sắp và đã hết hạn",
   // Mua sắm & định mức
   report_purchase: "Đề xuất, đã vào kế hoạch, đã nhập về",
   report_adequacy: "Mức đáp ứng danh mục tối thiểu",

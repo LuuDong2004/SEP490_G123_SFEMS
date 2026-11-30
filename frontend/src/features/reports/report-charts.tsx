@@ -133,9 +133,6 @@ export function ReportVisual({ report, part, filter, onDrill }: {
   // Báo cáo có danh sách từng dòng: các dòng thuộc mục vừa bấm.
   const pickList = (unit: string, match: (row: Row, slice: Slice) => boolean, opts: { source?: Row[]; hide?: string } = {}) => onDrill && ((s: Slice) =>
     onDrill({ title: s.label, summary: summaryOf(s.count, unit), columns: without(opts.hide), rows: (opts.source ?? rows).filter((r) => match(r, s)) }));
-  // Cột "theo trường" của báo cáo có danh sách: các dòng của trường đó.
-  const pickSchool = (unit: string) => onDrill && ((row: Row) =>
-    onDrill({ title: String(row.label), summary: summaryOf(row.count, unit), columns: without("school"), rows: rows.filter((r) => r.school === row.label) }));
   // Báo cáo chỉ có số đếm theo nhóm: mục vừa bấm chia theo từng nhóm. `parts`: phần của vòng cộng từ cột nào của báo
   // cáo khi khoá của nó không phải tên cột.
   const pickSeries = (unit: string, source: Row[], parts: Record<string, string[]> = {}) => onDrill && ((s: Slice) => {
@@ -653,34 +650,6 @@ export function ReportVisual({ report, part, filter, onDrill }: {
           </ChartCard>
         </Pair>
         </div>
-      );
-    }
-    case "supply-expiry": {
-      const expired = rows.filter((r) => String(r.state ?? "").startsWith("Quá hạn"));
-      const bySchool = Object.entries(rows.reduce((m: Record<string, number>, r) => {
-        m[r.school] = (m[r.school] ?? 0) + 1;
-        return m;
-      }, {})).map(([k, v]) => ({ key: k, label: k, count: v })).sort((a, b) => b.count - a.count).slice(0, 10);
-      return part === "stats" ? (
-        <>
-          <Tiles>
-            <StatTile flat icon={<CalendarClock />} tone="destructive" label="Đã hết hạn" value={count.format(expired.length)} />
-            <StatTile flat icon={<CalendarClock />} tone="warning" label="Sắp hết hạn" value={count.format(rows.length - expired.length)} />
-            <StatTile flat icon={<School />} label="Trường có lô hết hạn" value={count.format(bySchool.length)} />
-          </Tiles>
-        </>
-      ) : (
-        <Pair className="lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <ChartCard bare title="Hạn dùng">
-            <DonutBreakdown unit="lô" items={[
-              { key: "expired", label: "Đã hết hạn", count: expired.length },
-              { key: "soon", label: "Sắp hết hạn", count: rows.length - expired.length },
-            ]} onPick={pickList("lô", (r, s) => String(r.state ?? "").startsWith("Quá hạn") === (s.key === "expired"))} />
-          </ChartCard>
-          <ChartCard bare title="Số lô theo trường">
-            <ColumnChart rows={bySchool} labelKey="label" unit="lô" series={[{ key: "count", label: "Lô" }]} onPick={pickSchool("lô")} />
-          </ChartCard>
-        </Pair>
       );
     }
     default:
