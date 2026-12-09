@@ -63,19 +63,20 @@ class SchoolNormAdjustmentTest {
 
     @BeforeEach
     void setUp() {
-        // Trường thử và cán bộ thiết bị chọn theo vai (TestAccounts). Hệ thống chỉ còn cấp THPT.
+        // Trường thử và cán bộ thiết bị chọn theo vai (TestAccounts). Cấp học lấy theo trường thử: CSDL dev / CI còn
+        // trường THCS demo, qltb_main chỉ còn THPT (changelog 210 chỉ chạy ở đó).
         school = TestAccounts.school(jdbc);
         signIn(TestAccounts.schoolStaff(jdbc));
         year = jdbc.queryForObject("SELECT id FROM school_years WHERE is_current", Long.class);
         jdbc.update("DELETE FROM school_year_profiles WHERE school_id = ? AND school_year_id = ?", school, year);
-        // Hai thiết bị chỉ có MỘT dòng danh mục THPT — dòng của nó chắc chắn là dòng được tính.
+        // Hai thiết bị chỉ có MỘT dòng danh mục ở cấp của trường thử — dòng của nó chắc chắn là dòng được tính.
         List<Map<String, Object>> single = jdbc.queryForList("""
                 SELECT min(n.id) AS id, n.catalog_id FROM equipment_norms n
                 JOIN equipment_standards sd ON sd.id = n.standard_id AND sd.active
-                JOIN education_levels lv ON lv.id = sd.education_level_id AND lv.code = 'THPT'
+                JOIN schools s ON s.education_level_id = sd.education_level_id AND s.id = ?
                 WHERE n.active AND n.catalog_id IS NOT NULL
-                GROUP BY n.catalog_id HAVING count(*) = 1 ORDER BY n.catalog_id LIMIT 2""");
-        Assumptions.assumeTrue(single.size() == 2, "Thiếu dòng danh mục THPT");
+                GROUP BY n.catalog_id HAVING count(*) = 1 ORDER BY n.catalog_id LIMIT 2""", school);
+        Assumptions.assumeTrue(single.size() == 2, "Thiếu dòng danh mục ở cấp học của trường thử");
         reduceNorm = ((Number) single.get(0).get("id")).longValue();
         reduceCatalog = ((Number) single.get(0).get("catalog_id")).longValue();
         plainNorm = ((Number) single.get(1).get("id")).longValue();
