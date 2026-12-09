@@ -70,11 +70,13 @@ export function LogoField({
       </div>
       <div className="space-y-2">
         <div className="flex gap-2">
+          {/* Nút "Đổi ảnh / Chọn ảnh" */}
           <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
             <ImageUp />
             {shown ? "Đổi ảnh" : "Chọn ảnh"}
           </Button>
           {shown ? (
+            // Nút "Xoá"
             <Button
               type="button"
               variant="ghost"

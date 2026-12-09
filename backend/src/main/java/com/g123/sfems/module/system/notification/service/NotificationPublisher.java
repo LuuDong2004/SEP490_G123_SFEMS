@@ -11,9 +11,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Puts a raised notification on its recipient's live connection.
@@ -51,15 +52,21 @@ public class NotificationPublisher {
     private final NotificationService notifications;
     private final AuthorizationService authorizationService;
     private final PostgresEventBus bus;
+    // Giao dịch chỉ đọc dựng bằng tay: deliver được gọi từ chính onRaised / onRemote của bean này, gọi nội bộ
+    // không đi qua proxy nên @Transactional đặt trên deliver không bao giờ có hiệu lực.
+    private final TransactionTemplate readTx;
 
     public NotificationPublisher(SimpMessagingTemplate messaging,
                                  NotificationService notifications,
                                  AuthorizationService authorizationService,
-                                 PostgresEventBus bus) {
+                                 PostgresEventBus bus,
+                                 PlatformTransactionManager transactionManager) {
         this.messaging = messaging;
         this.notifications = notifications;
         this.authorizationService = authorizationService;
         this.bus = bus;
+        this.readTx = new TransactionTemplate(transactionManager);
+        this.readTx.setReadOnly(true);
     }
 
     /**
@@ -106,7 +113,6 @@ public class NotificationPublisher {
      * <p>Costs nothing when they have none: the broker drops a message for a
      * user it does not know, so there is no need to check first.
      */
-    @Transactional(readOnly = true)
     public void deliver(long notificationId, long recipientId) {
         // Re-asked per message rather than trusted from whenever the socket was
         // opened — see AuthorizationService.has. A connection can outlive the
@@ -117,11 +123,16 @@ public class NotificationPublisher {
         }
 
         try {
-            Notification notification = notifications.get(recipientId, notificationId);
+            // Đọc và dựng phản hồi trong cùng giao dịch (liên kết LAZY). Lỗi không tìm thấy thoát ra khỏi template
+            // rồi mới bắt, để giao dịch rollback sạch thay vì commit một giao dịch đã bị đánh dấu rollback-only.
+            NotificationResponse body = readTx.execute(status -> {
+                Notification notification = notifications.get(recipientId, notificationId);
+                return NotificationResponse.from(notification);
+            });
             messaging.convertAndSendToUser(
                     String.valueOf(recipientId),
                     DESTINATION,
-                    NotificationResponse.from(notification));
+                    body);
         } catch (ResourceNotFoundException e) {
             // Deleted between the commit and here, or the message reached a
             // node after the row was already gone. Nothing to deliver.

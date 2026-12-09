@@ -1,8 +1,8 @@
 package com.g123.sfems.domain.organization;
 
+import java.math.BigDecimal;
 import com.g123.sfems.domain.base.BaseEntity;
 import com.g123.sfems.domain.catalog.educationlevel.EducationLevel;
-import com.g123.sfems.domain.catalog.schooltype.SchoolType;
 import com.g123.sfems.domain.catalog.ward.Ward;
 import com.g123.sfems.shared.security.rowlevel.RowLevelResource;
 import jakarta.persistence.Column;
@@ -72,23 +72,17 @@ public class School extends BaseEntity {
     /**
      * Cấp học. Khoá ngoại thật tới danh mục chứ không phải chuỗi mã.
      *
-     * <p>Bản Jmix lưu đây là một cột chuỗi dài 30 chứa mã cấp học. Chuỗi mã
-     * thì không có gì ngăn nó trỏ vào một cấp học không tồn tại, và đổi tên
+     * <p>Nếu lưu chuỗi mã thì không có gì ngăn nó trỏ vào một cấp học không tồn tại, và đổi tên
      * một cấp học là phải đi sửa mọi dòng đang chép mã đó. Khoá ngoại để
      * database giữ hộ cả hai chuyện.
      *
-     * <p>Cho phép rỗng, như bản Jmix: có trường liên cấp và có dữ liệu nhập về
+     * <p>Cho phép rỗng: có trường liên cấp và có dữ liệu nhập về
      * chưa xác định cấp. Bắt buộc ở đây sẽ chặn việc nhập liệu vì một lý do
      * mang tính hình thức.
      */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "education_level_id")
     private EducationLevel educationLevel;
-
-    /** Loại hình trường (Công lập, Dân lập, Tư thục). Cho phép rỗng: trường cũ chưa khai. */
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "school_type_id")
-    private SchoolType schoolType;
 
     /** Mã trường, duy nhất toàn hệ thống. */
     @Column(nullable = false, length = 64, unique = true)
@@ -126,8 +120,7 @@ public class School extends BaseEntity {
      * Phường/Xã.
      *
      * <p>Không có cột Quận/Huyện: từ 2025 TP.HCM bỏ cấp quận/huyện, địa chỉ
-     * hành chính chỉ còn phường/xã. Bản Jmix vẫn còn cột {@code district} là
-     * di sản của cấu trúc cũ.
+     * hành chính chỉ còn phường/xã.
      */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "ward_id")
@@ -172,29 +165,12 @@ public class School extends BaseEntity {
     @Column(name = "primary_color", length = 20)
     private String primaryColor;
 
-    /** Số lớp — cơ sở tính định mức "mỗi lớp một bộ". */
-    @Column(name = "class_count")
-    private Integer classCount;
+    /** Diện tích đất, diện tích xây dựng (m²) — biểu số liệu CSVC, 201. */
+    @Column(name = "land_area", precision = 12, scale = 2)
+    private BigDecimal landArea;
 
-    /** Số học sinh — cơ sở tính định mức theo học sinh. */
-    @Column(name = "student_count")
-    private Integer studentCount;
-
-    public Integer getClassCount() {
-        return classCount;
-    }
-
-    public void setClassCount(Integer classCount) {
-        this.classCount = classCount;
-    }
-
-    public Integer getStudentCount() {
-        return studentCount;
-    }
-
-    public void setStudentCount(Integer studentCount) {
-        this.studentCount = studentCount;
-    }
+    @Column(name = "construction_area", precision = 12, scale = 2)
+    private BigDecimal constructionArea;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
@@ -226,14 +202,6 @@ public class School extends BaseEntity {
 
     public void setDepartmentOfEducation(DepartmentOfEducation departmentOfEducation) {
         this.departmentOfEducation = departmentOfEducation;
-    }
-
-    public SchoolType getSchoolType() {
-        return schoolType;
-    }
-
-    public void setSchoolType(SchoolType schoolType) {
-        this.schoolType = schoolType;
     }
 
     public EducationLevel getEducationLevel() {
@@ -332,5 +300,21 @@ public class School extends BaseEntity {
 
     public void setStatus(OrgStatus status) {
         this.status = status == null ? OrgStatus.ACTIVE : status;
+    }
+
+    public BigDecimal getLandArea() {
+        return landArea;
+    }
+
+    public void setLandArea(BigDecimal landArea) {
+        this.landArea = landArea;
+    }
+
+    public BigDecimal getConstructionArea() {
+        return constructionArea;
+    }
+
+    public void setConstructionArea(BigDecimal constructionArea) {
+        this.constructionArea = constructionArea;
     }
 }

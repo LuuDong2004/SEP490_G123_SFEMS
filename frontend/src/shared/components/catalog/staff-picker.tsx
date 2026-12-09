@@ -1,4 +1,4 @@
-import { ChevronDown, Search, X, Users } from "lucide-react";
+import { ChevronDown, Plus, Search, UserPlus, Users, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { LEADERSHIP_POSITIONS, POSITION_LABELS, STAFF_TYPE_LABELS } from "@/domains/staff/types";
@@ -8,9 +8,13 @@ import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
+import { TableEmpty } from "@/shared/components/data-table/table-empty";
+import { LoadMore } from "@/shared/components/data-table/load-more";
+import { useShowMore } from "@/shared/hooks/use-infinite-scroll";
 
 export type StaffRow = {
   id: number;
@@ -45,7 +49,7 @@ const Missing = ({ staffId }: { staffId: number }) => (
 
 /**
  * Nhóm người hay được chọn nhất ở một ô — đưa LÊN ĐẦU danh sách khi mở hộp (không lọc bỏ ai): người
- * mượn thường là giáo viên, thủ kho thường là thủ kho / cán bộ thiết bị, chủ tịch hội đồng là lãnh đạo.
+ * dạy thường là giáo viên, thủ kho thường là thủ kho / cán bộ thiết bị, chủ tịch hội đồng là lãnh đạo.
  */
 export type StaffPrefer = "teacher" | "staff" | "keeper" | "leader";
 
@@ -57,7 +61,8 @@ const PREFERRED: Record<StaffPrefer, (r: StaffRow) => boolean> = {
 };
 
 /** Một trang của hộp chọn — vừa đúng chiều cao bảng, không phải cuộn trong cuộn. */
-const PAGE_SIZE = 8;
+/** Số dòng hiện thêm mỗi lần cuộn tới đáy. */
+const PAGE_SIZE = 30;
 const TYPES = [
   { value: "", label: "Tất cả" },
   { value: "teacher", label: STAFF_TYPE_LABELS.teacher },
@@ -80,6 +85,8 @@ export function StaffPicker({
   invalid,
   trigger,
   prefer,
+  onPickMany,
+  onOther,
 }: {
   rows: StaffRow[];
   /** Người đang chọn — chỉ cần `id`; tên lấy từ `rows`, không có thì lấy `name` kèm theo. */
@@ -95,7 +102,23 @@ export function StaffPicker({
   trigger?: (open: () => void) => ReactNode;
   /** Nhóm xếp lên đầu danh sách — xem {@link StaffPrefer}. */
   prefer?: StaffPrefer;
+  /**
+   * Chọn NHIỀU người một lượt (tổ kiểm kê, hội đồng): mỗi dòng có ô tích, bấm dòng là tích / bỏ tích, chân hộp có nút
+   * "Thêm N người". Vắng thì hộp chọn MỘT người như cũ (bấm dòng là chọn và đóng).
+   */
+  onPickMany?: (rows: StaffRow[]) => void;
+  /** Có = góc phải hàng lọc của hộp có nút "Người khác" (người ngoài danh sách): đóng hộp rồi gọi hàm này. */
+  onOther?: () => void;
 }) {
+  const many = !!onPickMany;
+  const [ticked, setTicked] = useState<Map<number, StaffRow>>(new Map());
+  const tick = (r: StaffRow) =>
+    setTicked((prev) => {
+      const next = new Map(prev);
+      if (next.has(r.id)) next.delete(r.id);
+      else next.set(r.id, r);
+      return next;
+    });
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
@@ -116,15 +139,15 @@ export function StaffPicker({
     return [...list.filter(first), ...list.filter((r) => !first(r))];
   }, [rows, q, type, prefer]);
 
-  const [page, setPage] = useState(1);
-  const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
-  const current = Math.min(page, pageCount);
-  const pageRows = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  // Cuộn tới đâu hiện thêm tới đó, không phân trang "Trước / Sau" (trưởng nhóm 13/11/2026).
+  const more = useShowMore(shown.length, PAGE_SIZE);
+  const pageRows = shown.slice(0, more.count);
 
-  // Mở hộp ở đúng trang có người đang chọn — không thì người ta tưởng ô đang trống.
+  // Mở hộp đã hiện tới người đang chọn — không thì người ta tưởng ô đang trống.
   const openDialog = () => {
     const at = selected ? shown.findIndex((r) => r.id === selected.id) : -1;
-    setPage(at < 0 ? 1 : Math.floor(at / PAGE_SIZE) + 1);
+    more.reveal(at + 1);
+    setTicked(new Map());
     setOpen(true);
   };
 
@@ -136,12 +159,13 @@ export function StaffPicker({
   return (
     <>
       {trigger ? trigger(openDialog) : (
+      // Nút "Vui lòng chọn …"
       <button
         type="button"
         onClick={openDialog}
         disabled={!!disabledHint}
         aria-invalid={invalid || undefined}
-        className="bg-field hover:border-primary/40 aria-invalid:border-destructive flex h-9 w-full min-w-0 items-center gap-2 overflow-hidden rounded-md border px-3 text-left text-sm transition-colors disabled:opacity-60"
+        className="bg-field hover:border-primary/40 aria-invalid:border-destructive flex h-9 w-full min-w-0 items-center gap-2 overflow-hidden rounded-full border px-3.5 text-left text-sm transition-colors disabled:opacity-60"
       >
         {selected ? (
           <>
@@ -160,7 +184,9 @@ export function StaffPicker({
         <DialogContent size="picker">
           <DialogHeader>
             <DialogTitle>Chọn {label}</DialogTitle>
-            <DialogDescription className="sr-only">Tìm theo tên, mã, chức vụ hoặc tổ rồi bấm một dòng để chọn.</DialogDescription>
+            <DialogDescription className="sr-only">
+              {many ? "Tích chọn nhiều người rồi bấm Thêm." : "Tìm theo tên, mã, chức vụ hoặc tổ rồi bấm một dòng để chọn."}
+            </DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -171,7 +197,7 @@ export function StaffPicker({
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value);
-                  setPage(1);
+                  more.reset();
                 }}
                 // Hộp này mở TRONG form của màn: Enter ở ô tìm không được submit form bên ngoài.
                 onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
@@ -183,56 +209,80 @@ export function StaffPicker({
             <IconFilter icon={<Users />} label="loại cán bộ" allLabel={TYPES.find((t) => !t.value)?.label} value={type || null}
               onChange={(v) => {
                 setType(v ?? "");
-                setPage(1);
+                more.reset();
               }}
               groups={[{ items: TYPES.filter((t) => t.value).map((t) => ({ key: t.value, label: t.label })) }]} />
+            {onOther ? (
+              // Nút "Người khác"
+              <Button type="button" variant="outline" className="ml-auto rounded-full"
+                onClick={() => { setOpen(false); onOther(); }}>
+                <UserPlus />
+                Người khác
+              </Button>
+            ) : null}
           </div>
 
           {/* `table-fixed` + độ rộng từng cột: cột không nhảy chỗ khi sang trang, chữ dài cắt ba chấm. */}
           <div className="min-h-0 flex-1 overflow-auto rounded-md border [&>[data-slot=table-container]]:overflow-visible [&_tbody_tr:last-child]:border-b">
             <Table className="table-fixed">
               <colgroup>
-                <col className="w-36" />
+                {many ? <col className="w-12" /> : null}
+                <col className="w-28" />
                 <col />
-                <col className="w-40" />
-                <col className="w-52" />
+                <col className="w-48" />
                 <col className="w-44" />
               </colgroup>
               <TableHeader sticky>
                 <TableRow>
+                  {many ? (
+                    <TableHead className="px-4">
+                      {/* Tích / bỏ tích mọi người ĐANG HIỆN (theo ô tìm, loại cán bộ). */}
+                      <Checkbox aria-label="Chọn tất cả đang hiện"
+                        checked={pageRows.length > 0 && pageRows.every((r) => ticked.has(r.id))
+                          ? true : pageRows.some((r) => ticked.has(r.id)) ? "indeterminate" : false}
+                        onCheckedChange={(on) => setTicked((prev) => {
+                          const next = new Map(prev);
+                          for (const r of shown) {
+                            if (on) next.set(r.id, r);
+                            else next.delete(r.id);
+                          }
+                          return next;
+                        })} />
+                    </TableHead>
+                  ) : null}
                   <TableHead className="px-4">Mã</TableHead>
                   <TableHead className="px-4">Họ tên</TableHead>
                   <TableHead className="px-4">Chức vụ</TableHead>
-                  <TableHead className="px-4">Tổ</TableHead>
                   <TableHead className="px-4">Môn dạy</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading || shown.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-muted-foreground py-6 text-center">
-                      {loading ? "Đang tải…" : q || type ? "Không có ai khớp." : (
+                  <TableEmpty colSpan={many ? 5 : 4} loading={loading} title={<>{q || type ? "Không có ai khớp." : (
                         <>
                           Trường chưa khai báo cán bộ nào.{" "}
                           <CrossLink to="/staff" resource="staff" action="create" newTab className="text-primary font-medium">Khai cán bộ</CrossLink>
                         </>
-                      )}
-                    </TableCell>
-                  </TableRow>
+                      )}</>} />
                 ) : (
                   pageRows.map((r) => {
-                    const active = r.id === selected?.id;
+                    const active = many ? ticked.has(r.id) : r.id === selected?.id;
                     return (
-                      <TableRow key={r.id} className={cn("group/row", LIFT_ROW, "h-12 cursor-pointer", active && "bg-primary/10 hover:bg-primary/10")} onClick={() => pick(r)}>
-                        <TableCell className="text-muted-foreground truncate px-4 font-mono text-xs">{r.code ?? "—"}</TableCell>
+                      <TableRow key={r.id} className={cn("group/row", LIFT_ROW, "h-12 cursor-pointer", active && "bg-primary/10 hover:bg-primary/10")}
+                        onClick={() => (many ? tick(r) : pick(r))}>
+                        {many ? (
+                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                            <Checkbox aria-label={`Chọn ${r.name}`} checked={ticked.has(r.id)} onCheckedChange={() => tick(r)} />
+                          </TableCell>
+                        ) : null}
+                        <TableCell className="text-muted-foreground truncate px-4 font-mono text-xs">{r.code ?? "Chưa có mã"}</TableCell>
                         <TableCell className={cn("truncate px-4 font-medium", active && "text-primary")} title={r.name}>{r.name}</TableCell>
                         <TableCell className="truncate px-4">
                           {positionOf(r) ? <Badge variant={positionVariant(r)}>{positionOf(r)}</Badge> : <Missing staffId={r.id} />}
                         </TableCell>
-                        <TableCell className="text-muted-foreground truncate px-4" title={r.department ?? undefined}>{r.department || <Missing staffId={r.id} />}</TableCell>
                         <TableCell className="text-muted-foreground truncate px-4" title={r.mainSubject?.name}>
-                          {/* Chỉ giáo viên mới phải có môn dạy; nhân viên để trống là đúng. */}
-                          {r.mainSubject?.name ?? (r.staffType === "teacher" ? <Missing staffId={r.id} /> : "—")}
+                          {/* Chỉ giáo viên mới phải có môn dạy (thiếu: "Chưa khai" bấm sửa được); nhân viên ghi "Không dạy". */}
+                          {r.mainSubject?.name ?? (r.staffType === "teacher" ? <Missing staffId={r.id} /> : <span className="text-muted-foreground">Không dạy</span>)}
                         </TableCell>
                       </TableRow>
                     );
@@ -240,34 +290,32 @@ export function StaffPicker({
                 )}
               </TableBody>
             </Table>
+            <LoadMore attach={more.attach} hasMore={more.hasMore} />
           </div>
 
-          {/* Số dòng bên trái; phân trang và nút bấm dồn về tay phải. */}
+          {/* Số dòng đang hiện / tổng bên trái; nút bấm dồn về tay phải. */}
           <div className="flex flex-wrap items-center gap-3 border-t pt-4">
             <span className="text-muted-foreground me-auto text-sm">
-              {shown.length ? `${(current - 1) * PAGE_SIZE + 1}–${Math.min(current * PAGE_SIZE, shown.length)} trên ` : ""}
+              {more.hasMore ? <><span className="tabular-nums">{pageRows.length}</span> / </> : null}
               <span className="text-foreground font-medium tabular-nums">{shown.length}</span> người
             </span>
-            {pageCount > 1 ? (
-              <div className="text-muted-foreground flex items-center gap-2 text-sm">
-                <Button type="button" variant="outline" size="sm" disabled={current <= 1} onClick={() => setPage(current - 1)}>
-                  Trước
-                </Button>
-                <span className="tabular-nums">
-                  Trang {current}/{pageCount}
-                </span>
-                <Button type="button" variant="outline" size="sm" disabled={current >= pageCount} onClick={() => setPage(current + 1)}>
-                  Sau
-                </Button>
-              </div>
-            ) : null}
             <div className="flex items-center gap-3">
-              {selected ? (
+              {many ? (
+                // Nút "Thêm … người / Thêm"
+                <Button type="button" disabled={ticked.size === 0}
+                  onClick={() => { onPickMany?.([...ticked.values()]); setOpen(false); }}>
+                  <Plus />
+                  {ticked.size ? `Thêm ${ticked.size} người` : "Thêm"}
+                </Button>
+              ) : null}
+              {!many && selected ? (
+                // Nút "Bỏ chọn"
                 <Button type="button" variant="ghost" onClick={() => pick(null)}>
                   <X />
                   Bỏ chọn
                 </Button>
               ) : null}
+              {/* Nút "Đóng" */}
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Đóng
               </Button>

@@ -9,6 +9,7 @@ import { formatDateTime } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { LoadingText } from "@/shared/components/spinner";
 
 /** Số phiên mỗi trang của khối "Phiên đăng nhập". */
 const PAGE_SIZE = 5;
@@ -36,7 +37,7 @@ export function describeAgent(ua: string | null) {
 }
 
 /**
- * Các phiên đăng nhập đang mở của một tài khoản (QLTB-242): thiết bị, IP, lúc mở, lần dùng gần nhất; mỗi phiên một
+ * Các phiên đăng nhập đang mở của một tài khoản: thiết bị, IP, lúc mở, lần dùng gần nhất; mỗi phiên một
  * nút Đăng xuất. Đăng xuất là thu hồi refresh token của phiên — thiết bị kia mất phiên ở lần làm mới token kế tiếp
  * (tối đa 15 phút, thời hạn của access token).
  *
@@ -57,7 +58,7 @@ export function SessionsCard({ source, endPath, endOthers, canEnd = true, descri
   const [page, setPage] = useState(0);
   const { data, isLoading } = useQuery({
     queryKey: ["sessions", source],
-    queryFn: () => kyInstance.get(source).json<SessionRow[]>(),
+    queryFn: ({ signal }) => kyInstance.get(source, { signal }).json<SessionRow[]>(),
   });
   // Phiên đang dùng luôn đứng đầu; còn lại theo lần dùng gần nhất (máy chủ đã xếp). Phân trang ở máy khách:
   // danh sách đã về đủ, phiên cũ có thể dồn tới vài chục dòng.
@@ -90,6 +91,7 @@ export function SessionsCard({ source, endPath, endOthers, canEnd = true, descri
           </CardDescription>
         </div>
         {endOthers && canEnd && others > 0 ? (
+          // Nút "Đăng xuất các thiết bị khác"
           <Button type="button" variant="outline" size="sm" disabled={busy != null}
             onClick={() => void run("others", () => kyInstance.post(endOthers).json(), `Đã đăng xuất ${others} thiết bị khác`)}>
             <LogOut />
@@ -99,7 +101,7 @@ export function SessionsCard({ source, endPath, endOthers, canEnd = true, descri
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <p className="text-muted-foreground text-sm">Đang tải…</p>
+          <LoadingText />
         ) : rows.length === 0 ? (
           <p className="text-muted-foreground text-sm">Không có phiên nào đang mở.</p>
         ) : (
@@ -120,6 +122,7 @@ export function SessionsCard({ source, endPath, endOthers, canEnd = true, descri
                     </div>
                   </div>
                   {canEnd && !r.current ? (
+                    // Nút "Đăng xuất"
                     <Button type="button" variant="ghost" size="sm" disabled={busy != null}
                       onClick={() => void run(r.sessionId, () => kyInstance.delete(endPath(r.sessionId)).json(), "Đã đăng xuất phiên")}>
                       <LogOut />
@@ -137,8 +140,10 @@ export function SessionsCard({ source, endPath, endOthers, canEnd = true, descri
               {current * PAGE_SIZE + 1}–{Math.min(rows.length, (current + 1) * PAGE_SIZE)} trên {rows.length} phiên
             </span>
             <div className="flex items-center gap-1">
+              {/* Nút "Trước" */}
               <Button type="button" variant="outline" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>Trước</Button>
               <span className="px-2 tabular-nums">Trang {current + 1}/{pages}</span>
+              {/* Nút "Sau" */}
               <Button type="button" variant="outline" size="sm" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Sau</Button>
             </div>
           </div>

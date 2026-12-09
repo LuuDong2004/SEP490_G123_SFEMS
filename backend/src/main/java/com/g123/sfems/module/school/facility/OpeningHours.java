@@ -7,13 +7,13 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Lịch mở cửa của phòng (206, QLTB-656): thứ trong tuần theo ISO (1 = Thứ 2 … 7 = Chủ nhật) và buổi (SANG, CHIEU,
- * TOI). Lưu chuỗi cách dấu phẩy; trống = không giới hạn. Phiếu mượn phòng và màn Trạng thái phòng dùng chung luật này.
+ * Lịch mở cửa của phòng (206): thứ trong tuần theo ISO (1 = Thứ 2 … 7 = Chủ nhật) và buổi (SANG, CHIEU,
+ * TOI). Lưu chuỗi cách dấu phẩy; trống = không giới hạn. Chỉ là thông tin trên hồ sơ phòng.
  */
 public final class OpeningHours {
 
-    public static final List<String> SESSIONS = List.of("SANG", "CHIEU", "TOI");
-    private static final Set<String> KNOWN = Set.copyOf(SESSIONS);
+    public static final List<String> ALL_SESSIONS = List.of("SANG", "CHIEU", "TOI");
+    private static final Set<String> KNOWN = Set.copyOf(ALL_SESSIONS);
 
     private OpeningHours() {
     }
@@ -47,8 +47,8 @@ public final class OpeningHours {
                 throw new FieldValidationException("openSessions", "Buổi không hợp lệ");
             }
         }
-        List<String> out = SESSIONS.stream().filter(sessions::contains).toList();
-        return out.size() == SESSIONS.size() ? null : String.join(",", out);
+        List<String> out = ALL_SESSIONS.stream().filter(sessions::contains).toList();
+        return out.size() == ALL_SESSIONS.size() ? null : String.join(",", out);
     }
 
     public static List<Integer> days(String stored) {
@@ -78,7 +78,7 @@ public final class OpeningHours {
 
     /** "Thứ 2" … "Chủ nhật". */
     public static String dayName(DayOfWeek day) {
-        return day == DayOfWeek.SUNDAY ? "Chủ nhật" : "Thứ " + (day.getValue() + 1);
+        return DayOfWeek.SUNDAY.equals(day) ? "Chủ nhật" : "Thứ " + (day.getValue() + 1);
     }
 
     public static String sessionName(String session) {

@@ -2,7 +2,6 @@ import React, { type ComponentProps } from "react";
 import { useTable } from "@refinedev/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { CheckCheckIcon } from "lucide-react";
-import { Link } from "react-router";
 
 import {
   DataTable,
@@ -57,6 +56,7 @@ const LEVEL_LABELS: Record<Notification["level"], string> = {
   ERROR: "Lỗi",
 };
 
+/** Màn thông báo của người dùng. */
 export const NotificationList = () => {
   // Shares the bell's hook, so marking one read here updates the badge without
   // either component knowing the other exists.
@@ -87,21 +87,9 @@ export const NotificationList = () => {
         enableSorting: true,
         cell: ({ row }) => (
           <div className="flex flex-col gap-0.5">
-            {row.original.link ? (
-              <Link
-                to={row.original.link}
-                onClick={() => {
-                  if (!row.original.read) void markRead(row.original.id);
-                }}
-                className={cn("text-sm hover:underline", !row.original.read && "font-semibold")}
-              >
-                {row.original.title}
-              </Link>
-            ) : (
-              <span className={cn("text-sm", !row.original.read && "font-semibold")}>
-                {row.original.title}
-              </span>
-            )}
+            <span className={cn("text-sm", !row.original.read && "font-semibold")}>
+              {row.original.title}
+            </span>
             {row.original.body && (
               <span className="line-clamp-1 text-xs text-muted-foreground">
                 {row.original.body}
@@ -136,6 +124,7 @@ export const NotificationList = () => {
         cell: ({ row }) => (
           <div className="flex items-center gap-1">
             {!row.original.read && (
+              // Nút "Đánh dấu đã đọc"
               <Button
                 variant="outline"
                 size="sm"
@@ -146,6 +135,7 @@ export const NotificationList = () => {
                 Đánh dấu đã đọc
               </Button>
             )}
+            {/* Nút "Xoá" */}
             <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
           </div>
         ),
@@ -197,7 +187,7 @@ export const NotificationList = () => {
       <ListViewHeader />
       <DataTable
         table={table}
-        empty={{ title: "Chưa có thông báo nào", description: "Phiếu chờ duyệt, việc bảo trì đến hạn, phiếu mượn quá hạn sẽ báo ở đây." }}
+        empty={{ title: "Chưa có thông báo nào", description: "Phiếu chờ duyệt, kết quả duyệt, đợt kiểm kê mới sẽ báo ở đây." }}
         toolbar={
           <>
             <ListToolbar
@@ -205,6 +195,7 @@ export const NotificationList = () => {
               search={<DataTableQuickFilter table={table} />}
               actions={
                 unreadCount > 0 && (
+                  // Nút "Đánh dấu tất cả đã đọc ("
                   <Button
                     variant="outline"
                     onClick={() => void markAllRead()}

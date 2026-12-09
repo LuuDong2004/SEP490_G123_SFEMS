@@ -4,7 +4,7 @@ import com.g123.sfems.domain.school.equipment.Equipment;
 import com.g123.sfems.module.school.base.SchoolOwnedPolicies;
 import org.springframework.stereotype.Component;
 
-/** Phạm vi dòng của hồ sơ thiết bị: seed ở changelog 010. */
+/** Luật phân quyền dòng của thiết bị: ai thấy, ai sửa thiết bị của trường nào. */
 @Component
 public class EquipmentPolicies extends SchoolOwnedPolicies<Equipment> {
 

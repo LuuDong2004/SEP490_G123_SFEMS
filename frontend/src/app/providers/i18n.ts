@@ -20,7 +20,7 @@ import vi from "@/app/locales/vi.json";
  * `{resource}.fields.{field}`. `nsSeparator: false` vì khoá của chúng ta
  * không có dấu hai chấm và để i18next không cắt nhầm một chuỗi có `:`.
  */
-i18n.use(initReactI18next).init({
+void i18n.use(initReactI18next).init({
   lng: "vi",
   fallbackLng: "vi",
   supportedLngs: ["vi"],
@@ -37,5 +37,8 @@ i18n.use(initReactI18next).init({
   // không phải hiện chính cái khoá ra màn hình.
   returnEmptyString: false,
 });
+
+// `{{resource, lower}}`: tên danh mục viết thường giữa câu — "Đã thêm phòng", không "Đã thêm Phòng" (M2-09).
+i18n.services.formatter?.add("lower", (value) => (typeof value === "string" ? value.toLocaleLowerCase("vi") : value));
 
 export default i18n;

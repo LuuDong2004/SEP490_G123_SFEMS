@@ -2,13 +2,13 @@ package com.g123.sfems.module.catalog.norm;
 
 import com.g123.sfems.domain.catalog.standard.EquipmentNorm;
 import com.g123.sfems.domain.catalog.standard.EquipmentStandard;
+import com.g123.sfems.domain.catalog.standard.EquipmentStandardDocument;
 import com.g123.sfems.domain.catalog.standard.NormBasis;
 import com.g123.sfems.module.catalog.base.dto.IdRef;
 import com.g123.sfems.module.catalog.standard.EquipmentStandardService;
-import com.g123.sfems.module.catalog.standard.StandardDocumentService;
 import com.g123.sfems.shared.exception.FieldValidationException;
-import com.g123.sfems.module.catalog.norm.office.SpreadsheetReader;
-import com.g123.sfems.module.catalog.norm.office.XlsxWriter;
+import com.g123.sfems.shared.office.SpreadsheetReader;
+import com.g123.sfems.shared.office.XlsxWriter;
 import com.g123.sfems.shared.web.ListParams;
 import java.math.BigDecimal;
 import java.text.Normalizer;
@@ -19,7 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -44,20 +44,19 @@ public class EquipmentNormExcel {
 
     private static final int MAX_REPORTED = 20;
     /** "01/lớp", "01 bộ/5 lớp", "01/GV", "01/6HS", "03/trường", "01/phòng". */
+    // Lượng từ chiếm hữu (*+, ++): các đoạn liền nhau không chồng ký tự cần nhả lại, nên không thử lui. Số 0 đứng đầu
+    // nằm trong nhóm 1 ("01"), new BigDecimal tự bỏ. Nhóm 3 có thể kèm dấu cách cuối, fold() trim lại.
     private static final Pattern QUANTITY = Pattern.compile(
-            "^\\s*0*(\\d+)\\s*[\\p{L} ]*?/\\s*(\\d+)?\\s*([\\p{L} ]+?)\\s*$");
+            "^\\s*+(\\d++)\\s*+[\\p{L} ]*+/\\s*+(\\d+)?\\s*+([\\p{L} ]++)\\s*+$");
     private static final Pattern GRADES = Pattern.compile("lớp\\s*([0-9][0-9 ,;và\\-]*)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private final EquipmentNormService norms;
     private final EquipmentStandardService standards;
-    private final StandardDocumentService documents;
     private final JdbcTemplate jdbc;
 
-    public EquipmentNormExcel(EquipmentNormService norms, EquipmentStandardService standards,
-            StandardDocumentService documents, JdbcTemplate jdbc) {
+    public EquipmentNormExcel(EquipmentNormService norms, EquipmentStandardService standards, JdbcTemplate jdbc) {
         this.norms = norms;
         this.standards = standards;
-        this.documents = documents;
         this.jdbc = jdbc;
     }
 
@@ -95,8 +94,8 @@ public class EquipmentNormExcel {
             rows.add(row);
         }
         String level = standard.getEducationLevel() == null ? "" : standard.getEducationLevel().getName();
-        String sources = documents.list(standardId).stream()
-                .map(d -> d.documentNo())
+        String sources = standard.getDocuments().stream()
+                .map(EquipmentStandardDocument::getDocumentNo)
                 .collect(Collectors.joining(", "));
         byte[] body = XlsxWriter.write(new XlsxWriter.Sheet(
                 "Danh mục thiết bị dạy học tối thiểu cấp " + level,
@@ -107,6 +106,22 @@ public class EquipmentNormExcel {
     }
 
     public record Export(byte[] body, String filename) {
+
+        // Record mặc định so mảng theo tham chiếu: hai bản xuất cùng nội dung bị coi là khác nhau.
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Export other && Arrays.equals(body, other.body) && Objects.equals(filename, other.filename);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Arrays.hashCode(body) + Objects.hashCode(filename);
+        }
+
+        @Override
+        public String toString() {
+            return "Export[body=" + (body == null ? "null" : body.length + " bytes") + ", filename=" + filename + "]";
+        }
     }
 
     /** Nhập tệp vào bộ NHÁP {@code standardId}; trả số dòng đã tạo. */
@@ -142,7 +157,6 @@ public class EquipmentNormExcel {
 
         List<EquipmentNormRequest> requests = new ArrayList<>();
         List<String> errors = new ArrayList<>();
-        String batchCode = UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
         for (int r = headerAt + 1; r < sheet.size(); r++) {
             List<String> cells = sheet.get(r);
             Map<String, String> v = new HashMap<>();
@@ -179,13 +193,12 @@ public class EquipmentNormExcel {
             Long catalog = catalogs.get(subject + "|" + fold(name));
             String audience = v.get("audience") == null ? "" : fold(v.get("audience"));
             Quantity q = parseQuantity(v.get("quantity"));
-            requests.add(new EquipmentNormRequest("DM-THPT-I-" + batchCode + "-" + line,
-                    name, null, Boolean.TRUE, v.get("note"),
-                    new IdRef(standardId), catalog == null ? null : new IdRef(catalog), null, null,
-                    new IdRef(subject), null, null, q.min(), q.size(), v.get("quantity"), unitText,
-                    unit == null ? null : new IdRef(unit), q.basis(), null, parseGrades(v.get("note")),
-                    null, v.get("topic"), v.get("purpose"), v.get("description"),
-                    audience.contains("GIAO_VIEN"), audience.contains("HOC_SINH"), Boolean.FALSE));
+            requests.add(new EquipmentNormRequest(null, name, null, Boolean.TRUE, v.get("note"),
+                    new IdRef(standardId), catalog == null ? null : new IdRef(catalog), null, new IdRef(subject),
+                    null, null, q.min(), unit == null ? null : new IdRef(unit), q.basis(), q.size(),
+                    v.get("quantity"), unitText, parseGrades(v.get("note")), null, null, v.get("topic"),
+                    v.get("purpose"), v.get("description"), audience.contains("GIAO_VIEN"),
+                    audience.contains("HOC_SINH"), Boolean.FALSE, null, null, null));
         }
         if (!errors.isEmpty()) {
             String shown = String.join("; ", errors.subList(0, Math.min(MAX_REPORTED, errors.size())));
@@ -266,7 +279,7 @@ public class EquipmentNormExcel {
             return null;
         }
         String grades = Arrays.stream(m.group(1).split("[^0-9]+"))
-                .filter(g -> !g.isEmpty() && Integer.parseInt(g) >= 10 && Integer.parseInt(g) <= 12)
+                .filter(g -> !g.isEmpty() && Integer.parseInt(g) >= 1 && Integer.parseInt(g) <= 12)
                 .distinct()
                 .collect(Collectors.joining(","));
         return grades.isEmpty() ? null : grades;
@@ -326,7 +339,7 @@ public class EquipmentNormExcel {
     static String fold(String s) {
         String n = Normalizer.normalize(s == null ? "" : s.trim(), Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .replace('đ', 'd').replace('Đ', 'D');
-        return n.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_").replaceAll("^_|_$", "");
+        return n.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_").replaceAll("(?:^_)|(?:_$)", "");
     }
 
     private static String ascii(String s) {

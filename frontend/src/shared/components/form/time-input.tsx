@@ -75,6 +75,7 @@ export function TimeInput({ value, onChange, onBlur, name, placeholder = "--:--"
               }
             }} />
           <PopoverTrigger asChild>
+            {/* Nút "Chọn giờ" */}
             <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} aria-label="Chọn giờ"
               className="text-muted-foreground absolute top-1/2 right-1 -translate-y-1/2">
               <Clock />
@@ -88,6 +89,7 @@ export function TimeInput({ value, onChange, onBlur, name, placeholder = "--:--"
           <Column label="Phút" items={minutes} selected={minute} onPick={(m) => { set(hour, m); setOpen(false); }} />
         </div>
         <div className="flex items-center justify-between gap-2 border-t px-2 py-1.5">
+          {/* Nút "Bây giờ" */}
           <Button type="button" variant="ghost" size="sm" className="text-primary h-7 px-2"
             onClick={() => {
               const now = new Date();
@@ -96,6 +98,7 @@ export function TimeInput({ value, onChange, onBlur, name, placeholder = "--:--"
             }}>
             Bây giờ
           </Button>
+          {/* Nút "Xoá" */}
           <Button type="button" variant="ghost" size="sm" className="h-7 px-2" disabled={!current}
             onClick={() => { onChange(""); setOpen(false); }}>
             Xoá

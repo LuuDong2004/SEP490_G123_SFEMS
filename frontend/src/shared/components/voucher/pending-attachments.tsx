@@ -9,6 +9,7 @@ import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { cn } from "@/shared/lib/utils";
 import { FilePreviewDialog, type PreviewSource } from "@/shared/components/voucher/file-preview";
+import { FileDrop, FileTypeIcon } from "@/shared/components/voucher/file-drop";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -48,9 +49,15 @@ export function usePendingAttachments(resource: string) {
 }
 
 /** Khung "Tệp đính kèm" của form lập phiếu: nút Thêm tệp và danh sách tệp đang chờ lưu. */
-export function PendingAttachments({ files, onChange, className, title = "Tệp đính kèm", required }: {
+export function PendingAttachments({ files, onChange, className, title = "Tệp đính kèm", required, field, hint, compact }: {
   files: File[];
   onChange: (files: File[]) => void;
+  /** Vẽ như một trường form (nhãn + vùng kéo thả, `FileDrop`) thay cho thẻ có tiêu đề. */
+  field?: boolean;
+  /** Dòng phụ trong vùng kéo thả khi chưa có tệp (chỉ khi `field`). */
+  hint?: string;
+  /** Vùng kéo thả một dòng (chỉ khi `field`). */
+  compact?: boolean;
   /** Tiêu đề khung, vd. "Tệp quyết định" khi loại phiếu cần đúng một loại giấy tờ. */
   title?: string;
   /** Bắt buộc có ít nhất một tệp lúc trình — tiêu đề có dấu * như ô bắt buộc. */
@@ -69,6 +76,29 @@ export function PendingAttachments({ files, onChange, className, title = "Tệp 
     if (ok.length) onChange([...files, ...ok]);
   };
 
+  if (field) {
+    return (
+      <>
+        <FileDrop label={title} required={required} hint={hint ?? "Tệp được tải lên khi lưu phiếu"} onAdd={add} compact={compact}
+          items={files.map((file) => ({
+            key: `${file.name}-${file.size}`,
+            name: file.name,
+            meta: `${size(file.size)} · tải lên khi lưu`,
+            icon: <FileTypeIcon name={file.name} type={file.type} />,
+            // Bấm vào tệp là xem trước ngay, không phải lưu phiếu rồi mới xem được.
+            onOpen: () => setPreview({ name: file.name, type: file.type, blob: file }),
+            actions: (
+              // Nút "Bỏ tệp này"
+              <Button type="button" variant="ghost" size="icon" className="size-8" title="Bỏ tệp này" onClick={() => onChange(files.filter((f) => f !== file))}>
+                <X />
+              </Button>
+            ),
+          }))} />
+        <FilePreviewDialog source={preview} onClose={() => setPreview(null)} />
+      </>
+    );
+  }
+
   return (
     <Card className={cn("gap-3 py-4", className)}>
       <CardHeader className="flex flex-row items-center justify-between gap-4 px-4">
@@ -81,6 +111,7 @@ export function PendingAttachments({ files, onChange, className, title = "Tệp 
           {files.length ? <span className="text-muted-foreground text-sm font-normal tabular-nums">({files.length})</span> : null}
         </CardTitle>
         <input ref={input} type="file" multiple className="hidden" onChange={(e) => { if (e.target.files?.length) add(Array.from(e.target.files)); }} />
+        {/* Nút "Thêm tệp" */}
         <Button type="button" variant="outline" size="sm" onClick={() => {
           // Xoá giá trị cũ TRƯỚC khi mở, để chọn lại đúng tệp vừa bỏ vẫn nhận.
           if (input.current) input.current.value = "";
@@ -105,6 +136,7 @@ export function PendingAttachments({ files, onChange, className, title = "Tệp 
                   <span className="hover:text-primary block truncate text-sm font-medium">{file.name}</span>
                   <span className="text-muted-foreground block text-xs">{size(file.size)} · tải lên khi lưu</span>
                 </button>
+                {/* Nút "Bỏ tệp này" */}
                 <Button type="button" variant="ghost" size="icon" className="size-8" title="Bỏ tệp này" onClick={() => onChange(files.filter((f) => f !== file))}>
                   <X />
                 </Button>

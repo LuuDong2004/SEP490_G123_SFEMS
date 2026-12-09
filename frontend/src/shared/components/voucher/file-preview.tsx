@@ -50,7 +50,7 @@ function sanitizeDocx(root: HTMLElement) {
 function outerHeight(el: Element | null) {
   if (!(el instanceof HTMLElement)) return 0;
   const s = getComputedStyle(el);
-  return Math.max(0, el.offsetHeight + parseFloat(s.marginTop) + parseFloat(s.marginBottom));
+  return Math.max(0, el.offsetHeight + Number.parseFloat(s.marginTop) + Number.parseFloat(s.marginBottom));
 }
 
 type Unit = { el: HTMLElement; table?: HTMLTableElement; top: number; bottom: number };
@@ -69,11 +69,11 @@ function paginateDocx(root: HTMLElement) {
     if (articles.length !== 1) continue;
     const article = articles[0];
     const s = getComputedStyle(page);
-    const pageHeight = parseFloat(s.minHeight);
+    const pageHeight = Number.parseFloat(s.minHeight);
     if (!pageHeight || page.scrollHeight <= pageHeight + 1) continue;
     const header = page.querySelector(":scope > header");
     const footer = page.querySelector(":scope > footer");
-    const avail = pageHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) - outerHeight(header) - outerHeight(footer);
+    const avail = pageHeight - Number.parseFloat(s.paddingTop) - Number.parseFloat(s.paddingBottom) - outerHeight(header) - outerHeight(footer);
     if (avail <= 0) continue;
 
     // Đơn vị để xếp: mỗi khối con của trang, riêng bảng thì từng dòng.
@@ -348,14 +348,17 @@ export function FilePreviewDialog({ source, onClose }: { source: PreviewSource |
                   </span>
                 ) : null}
               </div>
+              {/* Nút "Chỗ khớp trước" */}
               <Button type="button" variant="ghost" size="icon-sm" disabled={!hits.length} onClick={() => step(-1)} aria-label="Chỗ khớp trước">
                 <ChevronUp />
               </Button>
+              {/* Nút "Chỗ khớp kế tiếp" */}
               <Button type="button" variant="ghost" size="icon-sm" disabled={!hits.length} onClick={() => step(1)} aria-label="Chỗ khớp kế tiếp">
                 <ChevronDown />
               </Button>
             </div>
           ) : null}
+          {/* Nút "Tải về" */}
           <Button type="button" variant="outline" size="sm" onClick={download}>
             <Download />
             Tải về

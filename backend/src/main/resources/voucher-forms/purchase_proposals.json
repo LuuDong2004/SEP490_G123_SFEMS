@@ -1,0 +1,55 @@
+{
+ "resource": "purchase_proposals",
+ "sections": [
+  {
+   "title": "Thông tin phiếu",
+   "inline": true,
+   "fields": [
+    {
+     "key": "submittedDocNo",
+     "label": "Số công văn trình",
+     "kind": "text",
+     "max": 50,
+     "rule": "DOC_NO"
+    }
+   ]
+  }
+ ],
+ "line": [],
+ "lineTables": {},
+ "retired": [
+  "accessoryLines",
+  "approvalAuthority",
+  "approvalOpinion",
+  "brandOrigin",
+  "currentEquipmentStatus",
+  "description",
+  "documentCategory",
+  "documentName",
+  "documentNo",
+  "documentPreparedBy",
+  "documentTitle",
+  "fiscalYear",
+  "gradeLevel",
+  "intendedDepartment",
+  "intendedManager",
+  "intendedRoom",
+  "issueDate",
+  "issuingUnit",
+  "linkedDocuments",
+  "neededByDate",
+  "priceBasis",
+  "processingResult",
+  "procurementMethod",
+  "proposalType",
+  "purchasePurpose",
+  "requestingUnit",
+  "schoolYear",
+  "signedBy",
+  "sourceDocument",
+  "specialistOpinion",
+  "specs",
+  "vatAmount"
+ ],
+ "enums": {}
+}

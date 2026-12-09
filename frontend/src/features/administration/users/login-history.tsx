@@ -13,9 +13,9 @@ const PAGE_SIZE = 10;
 type LogRow = { id: number; createdAt: string; action: string; statusCode: number; ip: string | null; path: string };
 
 /**
- * Lịch sử đăng nhập / đăng xuất của MỘT tài khoản (QLTB-242), phân trang ở máy chủ, đọc từ nhật ký hoạt động
- * (`activity_logs?resource=auth&actorId=`). Lần nhập sai mật khẩu chưa biết là tài khoản nào nên không mang id;
- * chúng vẫn tra được ở Nhật ký hoạt động theo tên đăng nhập đã gõ. Cần `activity_logs:read`.
+ * Lịch sử đăng nhập / đăng xuất của MỘT tài khoản, phân trang ở máy chủ, đọc từ
+ * `activity_logs?actorId=`. Lần nhập sai mật khẩu chưa biết là tài khoản nào nên không hiện ở đây. Cần
+ * `activity_logs:read`.
  */
 export function LoginHistoryCard({ userId }: { userId?: number }) {
   const may = useCan({ resource: "activity_logs", action: "list" }).data?.can ?? false;
@@ -65,8 +65,10 @@ export function LoginHistoryCard({ userId }: { userId?: number }) {
           <div className="mt-2 flex items-center justify-between gap-2 text-sm">
             <span className="text-muted-foreground">{page * PAGE_SIZE + 1}–{Math.min(total, (page + 1) * PAGE_SIZE)} trên {total} lần</span>
             <div className="flex items-center gap-1">
+              {/* Nút "Trước" */}
               <Button type="button" variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Trước</Button>
               <span className="px-2 tabular-nums">Trang {page + 1}/{pages}</span>
+              {/* Nút "Sau" */}
               <Button type="button" variant="outline" size="sm" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Sau</Button>
             </div>
           </div>

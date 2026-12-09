@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
+/** Kiểm quy tắc sinh mã tắt hai ký tự của trường. */
 class SchoolShortCodesTest {
 
     @Test

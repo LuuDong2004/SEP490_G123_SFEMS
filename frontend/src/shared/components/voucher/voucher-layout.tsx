@@ -19,7 +19,8 @@ export function VoucherTwoColumn({ main, side }: { main: ReactNode; side: ReactN
     <div className="grid w-full items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="grid min-w-0 gap-4">{main}</div>
       {/* Thẻ tóm tắt là của màn hình làm việc — bản in chỉ có chứng từ. */}
-      <aside data-print="hide" className="grid gap-4 lg:sticky lg:top-16">{side}</aside>
+      {/* `content-start`: thẻ tóm tắt cao theo nội dung — không kéo giãn thành một khung trắng dài bằng cột trái. */}
+      <aside data-print="hide" className="grid content-start gap-4 lg:sticky lg:top-16">{side}</aside>
     </div>
   );
 }
@@ -29,13 +30,29 @@ export function VoucherTwoColumn({ main, side }: { main: ReactNode; side: ReactN
  * buộc", "3/7 mục". Không có dòng phụ đề dưới tiêu đề: năm khối là năm dòng chữ nhỏ không ai đọc. Các khối xếp từ trên xuống
  * theo thứ tự điền — không đánh số, không thụt lề: cột số bên trái chỉ ăn chỗ và làm lệch mép các ô.
  */
-export function StepTitle({ title, aside, hint }: {
+export function StepTitle({ title, aside, hint, open, onToggle }: {
   title: string;
+  /** Có `onToggle` = khối thu gọn được: tiêu đề thành nút, mũi tên xoay theo `open`. */
+  open?: boolean;
+  onToggle?: () => void;
   /** Trạng thái ngắn của khối ("3 tài sản", "2/7 mục") — hiện thẳng. */
   aside?: ReactNode;
   /** Lời giải thích ("không bắt buộc", "đính kèm được sau khi lưu nháp") — thành dấu "?" cạnh tên khối. */
   hint?: ReactNode;
 }) {
+  if (onToggle) {
+    return (
+      <h3 className="flex min-w-0 items-center gap-2 text-base leading-6 font-semibold">
+        <button type="button" onClick={onToggle} aria-expanded={open}
+          className="hover:text-primary -ml-1 flex min-w-0 items-center gap-1.5 rounded-md px-1 text-left transition-colors">
+          <ChevronRight className={cn("text-muted-foreground size-4 shrink-0 transition-transform", open && "rotate-90")} />
+          {title}
+        </button>
+        {hint ? <HelpHint>{hint}</HelpHint> : null}
+        {aside ? <span className="text-muted-foreground text-xs font-normal">{aside}</span> : null}
+      </h3>
+    );
+  }
   return (
     <h3 className="flex min-w-0 items-center gap-2 text-base leading-6 font-semibold">
       {title}
@@ -69,8 +86,8 @@ export function SideSection({ title, aside, children, className }: {
 export function SideFact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 text-sm">
-      <span className="text-muted-foreground shrink-0">{label}</span>
-      <span className="min-w-0 text-end font-medium break-words">{children ?? <span className="text-muted-foreground font-normal">—</span>}</span>
+      <span className="text-muted-foreground shrink-0">{label}:</span>
+      <span className="min-w-0 text-end font-medium break-words">{children ?? <span className="text-muted-foreground font-normal">Chưa khai</span>}</span>
     </div>
   );
 }
@@ -79,11 +96,11 @@ export type ChecklistItem = { key: string; label: string; ok: boolean; hint?: st
 
 /**
  * "Cần hoàn thiện". Mặc định chỉ những mục CÒN THIẾU, đủ hết thì một dòng "Đủ để trình". `showDone`: hiện MỌI mục
- * bắt buộc theo thứ tự trên form — mục đã điền có dấu tích xanh và mờ đi, mục còn thiếu bấm được để mở đúng chỗ sửa.
+ * bắt buộc theo thứ tự trên form — mục đã đạt có dấu tích, chữ xanh; mục còn thiếu chữ vàng, bấm được để mở đúng chỗ sửa.
  */
 export function CompletionList({ items, doneText = "Đủ để trình", showDone = false }: {
   items: ChecklistItem[];
-  /** Câu khi đã đủ hết — form không có bước trình (kế hoạch bảo trì) thì "Đủ để lưu". */
+  /** Câu khi đã đủ hết — form không có bước trình thì "Đủ để lưu". */
   doneText?: string;
   showDone?: boolean;
 }) {
@@ -113,14 +130,15 @@ export function CompletionList({ items, doneText = "Đủ để trình", showDon
                 <CircleAlert className="text-warning-text mt-0.5 size-4 shrink-0" />
               )}
               <span className="min-w-0 flex-1">
-                <span className={cn("block text-sm", i.ok ? "text-success-text" : "font-medium")}>{i.label}</span>
+                {/* Đạt: xanh; còn thiếu: vàng — cả hai đậm rõ, không làm mờ mục đã đạt (trông như bị khoá). */}
+                <span className={cn("block text-sm font-medium", i.ok ? "text-success-text" : "text-warning-text")}>{i.label}</span>
                 {i.hint && !i.ok ? <span className="text-muted-foreground block text-xs">{i.hint}</span> : null}
               </span>
-              {i.onClick && !i.ok ? <ChevronRight className="text-muted-foreground mt-0.5 size-4 shrink-0" /> : null}
+              {i.onClick && !i.ok ? <ChevronRight className="text-warning-text mt-0.5 size-4 shrink-0" /> : null}
             </>
           );
           return (
-            <li key={i.key} className={cn(i.ok && "opacity-60")}>
+            <li key={i.key}>
               {i.onClick && !i.ok ? (
                 <button type="button" onClick={i.onClick} className="hover:bg-muted flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-start">
                   {body}

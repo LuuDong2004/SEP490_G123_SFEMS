@@ -23,9 +23,30 @@ public interface RecordAccess {
         return resource();
     }
 
+    /**
+     * Đuôi tệp nhận được, chặt hơn danh sách chung của tệp đính kèm — {@code null} = theo danh sách chung. Cán bộ
+     * chỉ có ảnh đại diện nên chỉ nhận ảnh.
+     */
+    default java.util.Set<String> allowedExtensions() {
+        return null;
+    }
+
+    /** Trần dung lượng một tệp (byte), nhỏ hơn trần chung — 0 = theo trần chung. */
+    default long maxBytes() {
+        return 0;
+    }
+
     /** Ném {@code ResourceNotFoundException} nếu bản ghi không nằm trong phạm vi ĐỌC. */
     void checkReadable(Long id);
 
     /** Ném {@code ResourceNotFoundException} nếu bản ghi không nằm trong phạm vi GHI. */
     void checkWritable(Long id);
+
+    /**
+     * Thêm / xoá được tệp đính kèm của bản ghi không — mặc định như ghi. Phiếu đã trình duyệt thì không: tệp là căn cứ
+     * người duyệt đang xét, muốn đổi thì người duyệt trả lại phiếu.
+     */
+    default void checkAttachmentsEditable(Long id) {
+        checkWritable(id);
+    }
 }

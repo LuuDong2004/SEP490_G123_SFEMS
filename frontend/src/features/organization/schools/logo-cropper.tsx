@@ -99,7 +99,7 @@ export function LogoCropper({
 
   return (
     <Dialog open={!!file} onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent size="auto" className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Cắt logo</DialogTitle>
         </DialogHeader>
@@ -137,10 +137,12 @@ export function LogoCropper({
         </div>
         <DialogFooter>
           <DialogClose asChild>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline">
               Huỷ
             </Button>
           </DialogClose>
+          {/* Nút "Dùng ảnh này" */}
           <Button type="button" onClick={exportImage} disabled={!img}>
             Dùng ảnh này
           </Button>

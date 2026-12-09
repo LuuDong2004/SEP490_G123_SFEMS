@@ -4,12 +4,17 @@ import { useLocation } from "react-router";
 
 import { StatusScreen } from "@/shared/components/layout/status-screen";
 
-/** Lỗi do không gọi được máy chủ: mất kết nối, hoặc máy chủ trả 502 / 503 / 504 (đang khởi động lại, quá tải). */
-function isServerDown(error: unknown): boolean {
+type Down = false | "offline" | "server";
+
+/**
+ * Lỗi do không gọi được máy chủ. "offline": trình duyệt không gửi được yêu cầu (mất mạng) — báo MSG04.
+ * "server": máy chủ trả 502 / 503 / 504 (đang khởi động lại, quá tải).
+ */
+function serverDown(error: unknown): Down {
   const e = error as { statusCode?: number; status?: number; response?: { status?: number }; name?: string; message?: string } | null;
   const status = e?.statusCode ?? e?.status ?? e?.response?.status;
-  if (status === 502 || status === 503 || status === 504) return true;
-  return e?.name === "TypeError" || /Failed to fetch|NetworkError|Load failed/i.test(String(e?.message ?? ""));
+  if (status === 502 || status === 503 || status === 504) return "server";
+  return e?.name === "TypeError" || /Failed to fetch|NetworkError|Load failed/i.test(String(e?.message ?? "")) ? "offline" : false;
 }
 
 /**
@@ -19,20 +24,25 @@ function isServerDown(error: unknown): boolean {
  */
 export function ServerDownGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [down, setDown] = useState(false);
+  const [down, setDown] = useState<Down>(false);
   useEffect(
     () =>
       queryClient.getQueryCache().subscribe((event) => {
         if (event.type !== "updated") return;
-        if (event.action.type === "error" && isServerDown(event.action.error)) setDown(true);
+        if (event.action.type === "error") {
+          const kind = serverDown(event.action.error);
+          if (kind) setDown(kind);
+        }
         if (event.action.type === "success") setDown(false);
       }),
     [queryClient],
   );
   if (!down) return <>{children}</>;
+  const offline = down === "offline";
   return (
-    <StatusScreen code="503" title="Máy chủ chưa phản hồi"
-      description="Hệ thống đang bận hoặc vừa khởi động lại. Thử lại sau ít phút."
+    <StatusScreen code="503" title={offline ? "Không kết nối được máy chủ" : "Máy chủ chưa phản hồi"}
+      description={offline ? "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại."
+        : "Hệ thống đang bận hoặc vừa khởi động lại. Thử lại sau ít phút."}
       retry={() => {
         setDown(false);
         void queryClient.refetchQueries({ type: "active" });
@@ -52,7 +62,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 
   componentDidCatch(error: unknown) {
-    console.error("[SFEMS] Màn hình gặp lỗi khi hiển thị:", error);
+    console.error("[QLTB] Màn hình gặp lỗi khi hiển thị:", error);
   }
 
   render() {

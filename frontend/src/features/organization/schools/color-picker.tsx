@@ -31,6 +31,7 @@ export function ColorPicker({
         {PRESETS.map((c) => {
           const active = current.toUpperCase() === c;
           return (
+            // Nút "Chọn màu …"
             <button
               key={c}
               type="button"

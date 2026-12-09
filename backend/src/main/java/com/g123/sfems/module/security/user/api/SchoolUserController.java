@@ -1,10 +1,16 @@
 package com.g123.sfems.module.security.user.api;
 
 import com.g123.sfems.domain.security.user.UserStatus;
+import com.g123.sfems.module.security.user.api.dto.CampusRef;
 import com.g123.sfems.module.security.user.api.dto.UserResponse;
 import com.g123.sfems.module.security.user.service.SchoolUserService;
 import com.g123.sfems.module.security.user.service.SchoolUserService.Issued;
+import com.g123.sfems.shared.validation.FieldRule;
+import com.g123.sfems.shared.validation.Text;
 import com.g123.sfems.shared.web.ListParams;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import com.g123.sfems.shared.web.ListResponse;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -35,16 +41,46 @@ public class SchoolUserController {
         this.service = service;
     }
 
-    public record CreateRequest(String username, String fullName, String email, String role) {
+    public record CreateRequest(
+            @NotBlank(message = "Nhập tên đăng nhập")
+            @Size(min = 3, message = "Tên đăng nhập tối thiểu 3 ký tự")
+            @Text(value = FieldRule.USERNAME, label = "Tên đăng nhập", max = 100)
+            String username,
+
+            @NotBlank(message = "Nhập họ tên")
+            @Text(value = FieldRule.PERSON_NAME, label = "Họ tên", min = 2)
+            String fullName,
+
+            @Text(value = FieldRule.EMAIL, label = "Email")
+            String email,
+
+            @Text(value = FieldRule.CODE, label = "Vai trò", max = 64)
+            String role,
+
+            /** Phạm vi: vắng / {@code {"id": null}} = cả trường. */
+            CampusRef campus) {
     }
 
-    public record PatchRequest(String fullName, String email, String role, UserStatus status) {
+    public record PatchRequest(
+            @Text(value = FieldRule.PERSON_NAME, label = "Họ tên", min = 2)
+            String fullName,
+
+            @Text(value = FieldRule.EMAIL, label = "Email")
+            String email,
+
+            @Text(value = FieldRule.CODE, label = "Vai trò", max = 64)
+            String role,
+
+            UserStatus status,
+
+            /** Vắng = để nguyên; {@code {"id": null}} = cả trường. */
+            CampusRef campus) {
     }
 
     /** Tài khoản kèm mật khẩu tạm — chỉ ở lần tạo / đặt lại. */
-    public record IssuedResponse(UserResponse user, String temporaryPassword) {
+    public record IssuedResponse(UserResponse user, String temporaryPassword, String invitedEmail) {
         static IssuedResponse of(Issued issued) {
-            return new IssuedResponse(UserResponse.from(issued.user()), issued.temporaryPassword());
+            return new IssuedResponse(UserResponse.from(issued.user()), issued.temporaryPassword(), issued.invitedEmail());
         }
     }
 
@@ -63,14 +99,16 @@ public class SchoolUserController {
 
     @PostMapping
     @PreAuthorize("hasAuthority('school_users:write')")
-    public IssuedResponse create(@RequestBody CreateRequest request) {
-        return IssuedResponse.of(service.create(request.username(), request.fullName(), request.email(), request.role()));
+    public IssuedResponse create(@Valid @RequestBody CreateRequest request) {
+        return IssuedResponse.of(service.create(request.username(), request.fullName(), request.email(), request.role(),
+                request.campus()));
     }
 
     @RequestMapping(value = "/{id}", method = {RequestMethod.PATCH, RequestMethod.PUT})
     @PreAuthorize("hasAuthority('school_users:write')")
-    public UserResponse update(@PathVariable Long id, @RequestBody PatchRequest request) {
-        return UserResponse.from(service.update(id, request.fullName(), request.email(), request.role(), request.status()));
+    public UserResponse update(@PathVariable Long id, @Valid @RequestBody PatchRequest request) {
+        return UserResponse.from(service.update(id, request.fullName(), request.email(), request.role(), request.status(),
+                request.campus()));
     }
 
     @PostMapping("/{id}/password")

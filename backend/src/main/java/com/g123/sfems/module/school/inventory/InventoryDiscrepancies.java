@@ -1,5 +1,6 @@
 package com.g123.sfems.module.school.inventory;
 
+import com.g123.sfems.module.organization.school.service.VisibleSchools;
 import com.g123.sfems.module.school.inventory.InventoryCampaignService.ProgressRow;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -17,8 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
  * theo môn học của thiết bị; một đợt theo trường.
  *
  * <p>Đếm theo sổ (phòng ghi trên sổ lúc lập phiếu), cùng định nghĩa với {@code InventoryLine.discrepancies}: không
- * thấy → thiếu; thấy ở phòng khác → sai vị trí; thấy hỏng mà sổ không ghi hỏng → hỏng. Một tài sản vừa sai vị trí
- * vừa hỏng tính ở cả hai cột, nên khớp + thiếu + sai vị trí + hỏng có thể lớn hơn số đã kiểm.
+ * thấy → thiếu; thấy ở phòng khác → sai vị trí; thấy mà tình trạng khác sổ → sai tình trạng; khớp là thấy và không lệch
+ * gì (kể cả số lượng lô).
+ *
+ * <p>Nối thiết bị bằng LEFT JOIN: hồ sơ đã Mất có thể bị xoá sau khi biên bản duyệt (296), dòng vẫn được đếm — chỉ mất
+ * môn học, rơi vào nhóm "Dùng chung".
  */
 @Service
 @Transactional(readOnly = true)
@@ -26,7 +30,7 @@ public class InventoryDiscrepancies {
 
     /** Một nhóm: phòng, môn hoặc trường. {@code storeroom} chỉ có nghĩa khi nhóm theo phòng. */
     public record Row(Long id, String name, boolean storeroom, int total, int checked, int matched, int missing,
-            int wrongRoom, int damaged) {
+            int wrongRoom, int wrongCondition) {
     }
 
     public record SessionBreakdown(List<Row> rooms, List<Row> subjects) {
@@ -37,16 +41,16 @@ public class InventoryDiscrepancies {
             String status, Row counts, int surplus) {
     }
 
-    /** Mỗi dòng của biên bản kèm phòng trên sổ, môn của thiết bị và các cờ chênh lệch. */
     private static final String LINES = """
             SELECT l.session_id, l.expected_room_id AS room_id, r.name AS room_name,
-                   (r.id IS NULL OR rt.code = 'KHO') AS storeroom,
+                   (r.id IS NULL OR rt.system_key = 'KHO') AS storeroom,
                    c.subject_id, sj.name AS subject_name, l.found,
                    COALESCE(l.found AND l.expected_room_id IS DISTINCT FROM l.found_room_id, FALSE) AS wrong_room,
-                   COALESCE(l.found AND l.found_condition = 'HONG'
-                            AND l.expected_condition IS DISTINCT FROM 'HONG', FALSE) AS damaged
+                   COALESCE(l.found AND l.found_condition IS NOT NULL
+                            AND l.found_condition IS DISTINCT FROM l.expected_condition, FALSE) AS wrong_condition,
+                   COALESCE(l.found AND l.counted_quantity < l.expected_quantity, FALSE) AS shortage
             FROM inventory_lines l
-            JOIN equipment e ON e.id = l.equipment_id
+            LEFT JOIN equipment e ON e.id = l.equipment_id
             LEFT JOIN equipment_catalogs c ON c.id = e.catalog_id
             LEFT JOIN subjects sj ON sj.id = c.subject_id
             LEFT JOIN rooms r ON r.id = l.expected_room_id
@@ -55,26 +59,28 @@ public class InventoryDiscrepancies {
 
     private static final String COUNTS = """
             COUNT(*) AS total, COUNT(found) AS checked,
-            COUNT(*) FILTER (WHERE found AND NOT wrong_room AND NOT damaged) AS matched,
+            COUNT(*) FILTER (WHERE found AND NOT wrong_room AND NOT wrong_condition AND NOT shortage) AS matched,
             COUNT(*) FILTER (WHERE found = FALSE) AS missing,
             COUNT(*) FILTER (WHERE wrong_room) AS wrong_room,
-            COUNT(*) FILTER (WHERE damaged) AS damaged
+            COUNT(*) FILTER (WHERE wrong_condition) AS wrong_condition
             """;
 
     private final InventorySessionService sessions;
     private final InventoryCampaignService campaigns;
+    private final VisibleSchools visible;
     private final JdbcTemplate jdbc;
 
     public InventoryDiscrepancies(InventorySessionService sessions, InventoryCampaignService campaigns,
-            JdbcTemplate jdbc) {
+            VisibleSchools visible, JdbcTemplate jdbc) {
         this.sessions = sessions;
         this.campaigns = campaigns;
+        this.visible = visible;
         this.jdbc = jdbc;
     }
 
     /** Chênh lệch của một biên bản theo phòng và theo môn. Đọc biên bản qua phạm vi đọc trước. */
     public SessionBreakdown session(Long id) {
-        sessions.readable(id);
+        sessions.get(id);
         List<Row> rooms = jdbc.query("SELECT room_id, room_name, storeroom, " + COUNTS
                         + " FROM (" + LINES + " WHERE l.session_id = ?) x"
                         + " GROUP BY room_id, room_name, storeroom ORDER BY storeroom DESC, room_name NULLS FIRST",
@@ -92,8 +98,8 @@ public class InventoryDiscrepancies {
     }
 
     /**
-     * Chênh lệch theo trường của một đợt (KK-02). Cùng danh sách trường với bảng tiến độ; số chỉ có ở biên bản người
-     * xem mở được — Sở không xem số của biên bản còn ở bàn hiệu trưởng.
+     * Chênh lệch theo trường của một đợt. Cùng danh sách trường với bảng tiến độ ({@code progress}); số chỉ có ở biên
+     * bản người xem mở được — Sở / UBND không xem số của biên bản còn ở bàn hiệu trưởng.
      */
     public List<SchoolRow> campaign(Long id) {
         List<ProgressRow> schools = campaigns.progress(id).schools();
@@ -103,15 +109,17 @@ public class InventoryDiscrepancies {
         Map<Long, Integer> surplus = new HashMap<>();
         if (!ids.isEmpty()) {
             String in = String.join(",", Collections.nCopies(ids.size(), "?"));
-            jdbc.query("SELECT x.session_id, " + COUNTS + " FROM (" + LINES + " WHERE l.session_id IN (" + in + ")) x"
-                            + " GROUP BY x.session_id",
+            jdbc.query("SELECT x.session_id, " + COUNTS + " FROM (" + LINES
+                            + " JOIN inventory_sessions s ON s.id = l.session_id WHERE l.session_id IN (" + in + ")"
+                            + visible.sqlFilter("s.school_id") + ") x GROUP BY x.session_id",
                     (ResultSet rs) -> {
                         long sessionId = rs.getLong("session_id");
                         counts.put(sessionId, row(rs, sessionId, null, false));
                     },
                     ids.toArray());
-            jdbc.query("SELECT session_id, COALESCE(SUM(quantity), 0) AS n FROM inventory_surplus"
-                            + " WHERE session_id IN (" + in + ") GROUP BY session_id",
+            jdbc.query("SELECT u.session_id, COALESCE(SUM(u.quantity), 0) AS n FROM inventory_surplus u"
+                            + " JOIN inventory_sessions s ON s.id = u.session_id WHERE u.session_id IN (" + in + ")"
+                            + visible.sqlFilter("s.school_id") + " GROUP BY u.session_id",
                     (ResultSet rs) -> {
                         surplus.put(rs.getLong("session_id"), rs.getInt("n"));
                     },
@@ -130,6 +138,6 @@ public class InventoryDiscrepancies {
 
     private static Row row(ResultSet rs, Long id, String name, boolean storeroom) throws SQLException {
         return new Row(id, name, storeroom, rs.getInt("total"), rs.getInt("checked"), rs.getInt("matched"),
-                rs.getInt("missing"), rs.getInt("wrong_room"), rs.getInt("damaged"));
+                rs.getInt("missing"), rs.getInt("wrong_room"), rs.getInt("wrong_condition"));
     }
 }

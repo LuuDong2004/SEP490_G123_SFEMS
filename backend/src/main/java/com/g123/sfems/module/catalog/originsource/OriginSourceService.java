@@ -10,11 +10,18 @@ import com.g123.sfems.shared.exception.FieldValidationException;
 import org.springframework.stereotype.Service;
 
 /**
- * Nguồn hình thành: danh mục cố định sáu dòng. Đọc như mọi danh mục; thêm, sửa, xoá bị từ chối vì
- * mỗi dòng gắn với một luật trong {@link OriginRule}, dòng tự thêm sẽ không có luật nào.
+ * Nguồn hình thành — danh mục CỐ ĐỊNH: sáu dòng mang mã của {@link OriginRule}, đặt bởi changelog
+ * {@code 109}. Đọc như mọi danh mục; thêm - sửa - xoá bị từ chối, vì luật nghiệp vụ rẽ nhánh theo
+ * từng giá trị (nguồn kinh phí nào đi kèm, có hình thức mua sắm không) và một dòng tự thêm sẽ không
+ * có luật nào. Feature khác cần phân giải một mục thì gọi {@code get(id)} hoặc {@link #of(OriginRule)}.
  */
 @Service
 public class OriginSourceService extends CatalogService<OriginSource, CatalogRequest, CatalogPatchRequest> {
+
+    @Override
+    protected boolean codeLocked() {
+        return true;
+    }
 
     private final OriginSourceRepository repository;
 
@@ -28,28 +35,28 @@ public class OriginSourceService extends CatalogService<OriginSource, CatalogReq
         return true;
     }
 
-    /** Dòng danh mục của một nguồn cố định, cho nghiệp vụ tự gán nguồn (ví dụ tài sản thừa khi kiểm kê). */
+    /** Dòng danh mục của một nguồn hình thành cố định — cho phiếu ghi tăng sinh từ phiếu nghiệp vụ khác. */
     public OriginSource of(OriginRule rule) {
-        return repository.findByCodeIgnoreCase(rule.name())
+        return repository.findBySystemKey(rule.name())
                 .orElseThrow(() -> new IllegalStateException("Thiếu nguồn hình thành " + rule.name() + " trong danh mục"));
     }
 
     @Override
     public OriginSource create(CatalogRequest request) {
-        throw fixedCatalog();
+        throw fixed();
     }
 
     @Override
     public OriginSource update(Long id, CatalogPatchRequest request) {
-        throw fixedCatalog();
+        throw fixed();
     }
 
     @Override
     public OriginSource delete(Long id) {
-        throw fixedCatalog();
+        throw fixed();
     }
 
-    private static FieldValidationException fixedCatalog() {
+    private static FieldValidationException fixed() {
         return new FieldValidationException("code",
                 "Nguồn hình thành là danh mục cố định (sáu nguồn), không thêm, sửa hay xoá được");
     }

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCan, useNotification } from "@refinedev/core";
 
 import { NOTIFICATIONS, subscribe } from "@/shared/api/live";
+import { refreshOnNotification } from "@/shared/api/live-refresh";
 import { kyInstance } from "@/shared/api/data";
 
 /**
@@ -107,6 +108,9 @@ export function useNotifications({ live = false }: { live?: boolean } = {}) {
         description: arrived.body ?? undefined,
         key: `notification-${arrived.id}`,
       });
+
+      // Màn đang mở đọc lại theo: người duyệt thấy phiếu vừa trình trong danh sách mà không phải tải lại trang.
+      if (!seen) refreshOnNotification(queryClient, arrived.link);
     });
   }, [enabled, live, queryClient, open]);
 

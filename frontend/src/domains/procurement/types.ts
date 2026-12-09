@@ -2,8 +2,8 @@ import type { Details } from "@/domains/voucher/form-types";
 import type { ApprovalStep, VoucherBase, VoucherStatus } from "@/domains/voucher/types";
 
 /**
- * Một thiết bị đang được xin ở một đề xuất CÒN HIỆU LỰC khác của trường (`GET /purchase_proposals/overlaps`,
- * QLTB-495) — nháp, chờ duyệt, đã duyệt, hoặc đã vào kế hoạch mà hàng chưa về. `code` trống với nháp chưa trình.
+ * Một thiết bị đang được xin ở một đề xuất CÒN HIỆU LỰC khác của trường (`GET /purchase_proposals/overlaps`)
+ * — nháp, chờ duyệt, đã duyệt, hoặc đã vào kế hoạch mà hàng chưa về. `code` trống với nháp chưa trình.
  */
 export type ProposalOverlap = {
   catalogId: number;
@@ -18,18 +18,12 @@ export type ProposalOverlap = {
 
 type Ref = { id: number; code?: string; name: string };
 
-/** Đề xuất mua sắm: trường → lãnh đạo trường → cơ quan quản lý → vào kế hoạch. */
+/** Đề xuất mua sắm: cán bộ lập → lãnh đạo trường → lãnh đạo Sở → vào kế hoạch của Sở. */
 export type PurchaseLineKind = "NEW" | "REPLACE";
 
 export const PURCHASE_LINE_KIND_LABELS: Record<PurchaseLineKind, string> = {
   NEW: "Mua mới",
   REPLACE: "Thay thế",
-};
-
-export const PRIORITY_LABELS: Record<number, string> = {
-  1: "Cấp thiết",
-  2: "Cần",
-  3: "Nên có",
 };
 
 export type PurchaseLine = {
@@ -40,12 +34,10 @@ export type PurchaseLine = {
   catalog: Ref;
   trackingType: string;
   name: string;
-  specification: string | null;
   unitName: string | null;
   quantity: number;
   unitPrice: number | null;
   amount: number | null;
-  priority: number;
   currentQuantity: number | null;
   requiredQuantity: number | null;
   note: string | null;
@@ -54,9 +46,8 @@ export type PurchaseLine = {
 export type PurchaseProposal = VoucherBase & {
   proposalDate: string;
   budgetYear: number | null;
-  fundingSource: string | null;
   reason: string | null;
-  plan: { id: number; title: string; status: ProcurementPlanStatus } | null;
+  plan: { id: number; code: string | null; title: string; status: ProcurementPlanStatus } | null;
   intakeId: number | null;
   totalAmount: number;
   totalQuantity: number;
@@ -64,13 +55,14 @@ export type PurchaseProposal = VoucherBase & {
   lineCount: number;
 };
 
-/** Kế hoạch mua sắm của UBND / Sở. */
-export type ProcurementPlanStatus = "DRAFT" | "PENDING" | "APPROVED";
+/** Kế hoạch mua sắm của Sở. */
+export type ProcurementPlanStatus = "DRAFT" | "PENDING" | "APPROVED" | "CANCELLED";
 
 export const PLAN_STATUS_LABELS: Record<ProcurementPlanStatus, string> = {
   DRAFT: "Nháp",
   PENDING: "Chờ duyệt",
   APPROVED: "Đã duyệt",
+  CANCELLED: "Đã huỷ",
 };
 
 export type ProposalRow = {
@@ -104,13 +96,14 @@ export type PlanLine = {
   lineNo: number;
   catalog: { id: number; code: string; name: string };
   name: string;
-  specification: string | null;
   unitName: string | null;
   requestedQuantity: number;
   plannedQuantity: number;
+  /** Đơn giá kế hoạch: Sở đặt trên kế hoạch, không thì giá trường ghi. */
   unitPrice: number | null;
+  /** Đơn giá trường ghi trên đề xuất — không bắt buộc, có thể trống. */
+  proposedUnitPrice: number | null;
   amount: number;
-  priority: number;
 };
 
 /** Đề xuất chờ vào kế hoạch, kèm các dòng thiết bị của nó. */
@@ -155,6 +148,16 @@ export type ProcurementSummary = {
     planned: number;
     amount: number;
     approvedAmount: number;
+  }[];
+  /** Theo trường: số đề xuất theo tình trạng và dự toán. */
+  schools: {
+    schoolId: number;
+    schoolName: string;
+    proposals: number;
+    pending: number;
+    approved: number;
+    planned: number;
+    amount: number;
   }[];
   catalogs: CatalogTotal[];
   amount: number;
@@ -264,31 +267,6 @@ export type SchoolStandardRow = {
   percent: number;
 };
 
-/** Cân đối một thiết bị trên địa bàn: thiếu, thừa và phần có thể điều chuyển. */
-export type CatalogBalance = {
-  catalogId: number;
-  catalogCode: string | null;
-  name: string;
-  subjectName: string | null;
-  level: string | null;
-  shortage: number;
-  shortSchools: number;
-  surplus: number;
-  surplusSchools: number;
-  transferable: number;
-};
-
-export type CatalogSchool = {
-  schoolId: number;
-  schoolName: string;
-  level: string | null;
-  district: string | null;
-  required: number | null;
-  current: number;
-  shortage: number;
-  surplus: number;
-};
-
 export type AdequacySummary = {
   schools: number;
   withData: number;
@@ -298,8 +276,6 @@ export type AdequacySummary = {
   percent: number;
   shortageTotal: number;
   surplusTotal: number;
-  transferable: number;
   subjects: { subjectName: string; shortage: number; surplus: number; schools: number }[];
-  catalogs: CatalogBalance[];
   rows: SchoolStandardRow[];
 };

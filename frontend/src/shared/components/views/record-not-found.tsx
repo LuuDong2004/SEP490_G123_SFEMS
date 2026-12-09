@@ -42,6 +42,7 @@ export function RecordNotFound({ what }: { what: string }) {
         </p>
       </div>
       {resource?.list ? (
+        // Nút "Về danh sách"
         <Button type="button" variant="outline" onClick={() => list(resource.name, "replace")}>
           <ArrowLeftIcon />
           Về danh sách

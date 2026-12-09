@@ -4,7 +4,7 @@ import com.g123.sfems.domain.school.facility.Room;
 import com.g123.sfems.module.school.base.SchoolOwnedPolicies;
 import org.springframework.stereotype.Component;
 
-/** Phạm vi dòng của phòng: seed ở changelog 010 (trường thấy phòng của mình, Sở thấy mọi trường). */
+/** Luật phân quyền dòng của phòng và công trình. */
 @Component
 public class RoomPolicies extends SchoolOwnedPolicies<Room> {
 

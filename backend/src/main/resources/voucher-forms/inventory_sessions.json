@@ -1,0 +1,110 @@
+{
+ "resource": "inventory_sessions",
+ "sections": [
+  {
+   "title": "Hội đồng kiểm kê",
+   "fields": [
+    {
+     "key": "inventoryType",
+     "label": "Loại kiểm kê",
+     "kind": "enum",
+     "enum": "InventoryType"
+    },
+    {
+     "key": "councilDecisionNo",
+     "label": "Số QĐ lập hội đồng",
+     "kind": "text",
+     "max": 50,
+     "rule": "DOC_NO"
+    },
+    {
+     "key": "councilChair",
+     "label": "Chủ tịch hội đồng",
+     "kind": "staff",
+     "wide": true,
+     "other": true
+    },
+    {
+     "key": "councilSecretary",
+     "label": "Thư ký hội đồng",
+     "kind": "staff",
+     "other": true,
+     "wide": true
+    }
+   ]
+  }
+ ],
+ "line": [],
+ "lineTables": {},
+ "retired": [
+  "accumulatedDepreciation",
+  "description",
+  "differenceReason",
+  "differenceValue",
+  "documentCategory",
+  "documentName",
+  "documentNo",
+  "documentPreparedBy",
+  "documentTitle",
+  "exploitationStatusAfter",
+  "fiscalYear",
+  "handlingProposal",
+  "handlingStatus",
+  "inventoryMinutesNo",
+  "inventoryUnit",
+  "issueDate",
+  "issuingUnit",
+  "linkedDocuments",
+  "periodYear",
+  "proposedAction",
+  "requestedBy",
+  "schoolYear",
+  "scope",
+  "signedBy",
+  "sourceDocument",
+  "systemQty",
+  "totalCheckedValue"
+ ],
+ "enums": {
+  "InventoryAction": [
+   {
+    "value": "KEEP",
+    "label": "Giữ"
+   },
+   {
+    "value": "RECORD_INCREASE",
+    "label": "Ghi tăng"
+   },
+   {
+    "value": "REPORT_LOST",
+    "label": "Báo mất"
+   },
+   {
+    "value": "REPAIR",
+    "label": "Sửa chữa"
+   },
+   {
+    "value": "DISPOSE",
+    "label": "Thanh lý"
+   },
+   {
+    "value": "TRANSFER",
+    "label": "Điều chuyển"
+   }
+  ],
+  "InventoryType": [
+   {
+    "value": "PERIODIC",
+    "label": "Định kỳ cuối năm"
+   },
+   {
+    "value": "AD_HOC",
+    "label": "Đột xuất"
+   },
+   {
+    "value": "HANDOVER",
+    "label": "Bàn giao/thay đổi thủ kho, hiệu trưởng"
+   }
+  ]
+ }
+}

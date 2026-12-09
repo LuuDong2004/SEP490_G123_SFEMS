@@ -8,7 +8,6 @@ import { cn } from "@/shared/lib/utils";
 /** Phần của `GET /auth/me` mà lời nhắc cần. */
 type Identity = {
   id: number;
-  mfaRequired?: boolean;
   secondFactor?: boolean;
   passwordChangedAt?: string | null;
 };
@@ -37,13 +36,12 @@ function snooze(key: string) {
 }
 
 /**
- * Nhắc bảo mật trên toàn ứng dụng (QLTB-243), một dải mỏng trên đầu nội dung:
+ * Nhắc bảo mật trên toàn ứng dụng, một dải mỏng trên đầu nội dung:
  *
  * <ul>
- *   <li>Mật khẩu đã dùng quá {@link PASSWORD_MAX_AGE_DAYS} ngày — tắt được, nhắc lại sau {@link SNOOZE_DAYS} ngày.</li>
+ *   <li>Tài khoản chưa bật xác thực qua email — gợi ý, tắt được, nhắc lại sau {@link SNOOZE_DAYS} ngày.</li>
+ *   <li>Mật khẩu đã dùng quá {@link PASSWORD_MAX_AGE_DAYS} ngày — tắt được như trên.</li>
  * </ul>
- *
- * Không nhắc bật xác thực hai lớp: tính năng đó ngoài phạm vi đồ án.
  *
  * Ẩn ở chính trang Hồ sơ, nơi việc cần làm đã ở ngay trước mắt.
  */
@@ -55,6 +53,10 @@ export function SecurityReminder() {
 
   const ageDays = me.passwordChangedAt ? Math.floor((Date.now() - Date.parse(me.passwordChangedAt)) / DAY) : null;
   const items: { key: string; tone: "warning" | "info"; icon: typeof ShieldAlert; text: string; action: string; to: string; dismiss: boolean }[] = [];
+  if (me.secondFactor === false && !snoozed(`sec.mfa.${me.id}`)) {
+    items.push({ key: `sec.mfa.${me.id}`, tone: "info", icon: ShieldAlert, dismiss: true,
+      text: "Tài khoản chưa bật xác thực qua email.", action: "Bật", to: "/profile?tab=security" });
+  }
   if (ageDays != null && ageDays >= PASSWORD_MAX_AGE_DAYS && !snoozed(`sec.pwd.${me.id}`)) {
     items.push({ key: `sec.pwd.${me.id}`, tone: "warning", icon: KeyRound, dismiss: true,
       text: `Mật khẩu đã ${ageDays} ngày chưa đổi.`, action: "Đổi mật khẩu", to: "/profile?tab=security" });
@@ -72,6 +74,7 @@ export function SecurityReminder() {
           <span className="min-w-0">{it.text}</span>
           <Link to={it.to} className="shrink-0 font-medium underline underline-offset-2">{it.action}</Link>
           {it.dismiss ? (
+            // Nút "Nhắc sau"
             <button type="button" aria-label="Nhắc sau" title={`Nhắc lại sau ${SNOOZE_DAYS} ngày`}
               className="shrink-0 opacity-70 hover:opacity-100"
               onClick={() => { snooze(it.key); rerender((n) => n + 1); }}>

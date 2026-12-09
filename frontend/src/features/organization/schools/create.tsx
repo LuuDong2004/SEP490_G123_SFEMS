@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { useForm } from "@refinedev/react-hook-form";
 
 import { RouteDialog } from "@/shared/components/views/route-dialog";
@@ -33,14 +34,14 @@ export const SchoolCreate = () => {
     <RouteDialog
       title="Thêm trường"
       description="Mã trường và mã 2 ký tự để trống thì hệ thống tự cấp."
-      // Cỡ `wideFit` của repo nguồn chưa có trong `RouteDialog` của nhóm (shared/**, phải báo
-      // DongLV trước khi sửa) — đặt bề rộng qua `className` để không phải đụng file dùng chung.
-      className="sm:max-w-[min(80rem,calc(100vw-4rem))]"
+      size="wideFit"
       footer={
         <>
           <DialogClose asChild>
+            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline">Huỷ</Button>
           </DialogClose>
+          {/* Nút "Đang lưu... / Thêm mới" */}
           <Button type="submit" form={FORM_ID} disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? "Đang lưu..." : "Thêm mới"}
           </Button>
@@ -48,7 +49,7 @@ export const SchoolCreate = () => {
       }
     >
       <Form {...form}>
-        <form id={FORM_ID} onSubmit={form.handleSubmit((v: SchoolFormValues) => onFinish(v))} className="w-full">
+        <form id={FORM_ID} onSubmit={form.handleSubmit((v: SchoolFormValues) => onFinish(v).catch(swallow))} className="w-full">
           {/* Không truyền `record`: màn thêm không có giá trị hiện tại nào phải ghép vào danh sách tuỳ chọn. */}
           <SchoolFields control={form.control} compact />
         </form>

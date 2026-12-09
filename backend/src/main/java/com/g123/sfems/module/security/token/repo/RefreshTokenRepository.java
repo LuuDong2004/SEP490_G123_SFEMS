@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Truy cập refresh token của các phiên đăng nhập. */
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 
     /** Looks a presented token up by its digest; the token itself is never stored. */
@@ -30,7 +31,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 
     List<RefreshToken> findByUserAndRevokedAtIsNull(User user);
 
-    /** Token còn dùng được của một tài khoản — mỗi cái là một phiên đang mở (QLTB-242). */
+    /** Token còn dùng được của một tài khoản — mỗi cái là một phiên đang mở. */
     @Query("select t from RefreshToken t where t.user.id = :userId and t.revokedAt is null and t.expiresAt > :now"
             + " order by t.createdAt desc")
     List<RefreshToken> findOpen(@Param("userId") Long userId, @Param("now") Instant now);
