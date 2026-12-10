@@ -65,6 +65,8 @@ public class AuthService {
 
     /** The same answer for every way of failing, for the same reason. */
     private static final String INVALID_CREDENTIALS = "Sai tên đăng nhập hoặc mật khẩu";
+    /** Mật khẩu ĐÚNG nhưng tài khoản bị khoá / ngưng (HT-T04) — chỉ báo sau khi mật khẩu đã khớp, không lộ gì thêm. */
+    static final String ACCOUNT_DISABLED = "Tài khoản đã bị khoá hoặc ngưng sử dụng — liên hệ quản trị viên của đơn vị để mở lại";
 
     private final UserService userService;
     private final RefreshTokenService refreshTokenService;
@@ -150,6 +152,11 @@ public class AuthService {
         if (found.isPresent() && found.get().canSignIn() && !passwordMatches) {
             // Đếm trong giao dịch riêng; lần thứ 5 thì khoá 15 phút và câu báo nói rõ điều đó.
             loginGuard.recordFailure(found.get().getId(), INVALID_CREDENTIALS);
+        }
+        if (found.isPresent() && passwordMatches && !found.get().canSignIn()) {
+            // Người đã biết đúng mật khẩu thì biết tài khoản tồn tại — báo rõ là bị khoá để họ liên hệ quản trị, không
+            // thử lại mật khẩu mãi (HT-T04).
+            throw new BadCredentialsException(ACCOUNT_DISABLED);
         }
         User user = found
                 .filter(candidate -> passwordMatches)

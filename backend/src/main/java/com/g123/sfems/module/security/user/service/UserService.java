@@ -41,6 +41,7 @@ import java.util.TreeSet;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,6 +86,8 @@ public class UserService {
     // already open under it, or the change would not take effect until the
     // refresh token expired days later.
     private final RefreshTokenService refreshTokenService;
+    /** Sai mật khẩu hiện tại khi đổi mật khẩu cũng đếm như đăng nhập sai (HT-X01). */
+    private final LoginGuard loginGuard;
 
     private final PasswordEncoder passwordEncoder;
 
@@ -100,7 +103,9 @@ public class UserService {
                        DepartmentOfEducationService managingBodyService,
                        RefreshTokenService refreshTokenService,
                        PasswordEncoder passwordEncoder,
-                       ApplicationEventPublisher events) {
+                       ApplicationEventPublisher events,
+                       LoginGuard loginGuard) {
+        this.loginGuard = loginGuard;
         this.repository = repository;
         this.roleService = roleService;
         this.schoolService = schoolService;
@@ -348,12 +353,23 @@ public class UserService {
      * somebody walked away from: a stolen session alone should not be enough to
      * lock the real owner out of their account.
      */
+    static final String WRONG_CURRENT_PASSWORD = "Mật khẩu hiện tại không đúng";
+
     @Transactional
     public User changeOwnPassword(Long id, String currentPassword, String newPassword) {
         User user = get(id);
-        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
-            throw new ConflictException("Mật khẩu hiện tại không đúng");
+        // Người cầm một phiên bị bỏ quên không được dò mật khẩu hiện tại không giới hạn (HT-X01): sai đếm chung bộ đếm
+        // với đăng nhập, đủ {@value LoginGuard#MAX_FAILURES} lần thì khoá tạm như đăng nhập. Lỗi báo vào ô "Mật khẩu hiện
+        // tại" (422), không phải 401 — 401 làm giao diện tưởng phiên hết hạn (HT-T11).
+        try {
+            loginGuard.requireNotLocked(user, Instant.now());
+            if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+                loginGuard.recordFailure(user.getId(), WRONG_CURRENT_PASSWORD);
+            }
+        } catch (BadCredentialsException e) {
+            throw new FieldValidationException("currentPassword", e.getMessage());
         }
+        loginGuard.recordSuccess(user);
         // Đặt lại đúng mật khẩu cũ thì "đổi mật khẩu" không đổi gì — mật khẩu lộ vẫn dùng được.
         if (newPassword != null && passwordEncoder.matches(newPassword, user.getPasswordHash())) {
             throw new FieldValidationException("newPassword", "Mật khẩu mới phải khác mật khẩu hiện tại");

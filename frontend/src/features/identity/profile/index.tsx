@@ -1,3 +1,4 @@
+import { errorMessage } from "@/shared/lib/api-error";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 
@@ -263,6 +264,8 @@ function ChangePasswordCard() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  /** Lỗi máy chủ báo vào ô Mật khẩu hiện tại (sai, hoặc tạm khoá sau nhiều lần sai — HT-T11, HT-X01). */
+  const [currentError, setCurrentError] = useState<string | null>(null);
 
   const privileged = isPrivileged(getAuthorities()?.roles);
   const mismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
@@ -285,8 +288,18 @@ function ChangePasswordCard() {
         // answers 415 before the handler is reached.
         config: { headers: { "Content-Type": "application/json" } },
         successNotification: false,
+        // Lỗi của thao tác LƯU, báo đúng ô — không phải toast "Không tải được dữ liệu" mặc định (HT-T11).
+        errorNotification: false,
       },
       {
+        onError: async (error) => {
+          const field = (error as { errors?: Record<string, string> })?.errors?.currentPassword;
+          if (field) {
+            setCurrentError(field);
+            return;
+          }
+          open?.({ type: "error", message: "Không đổi được mật khẩu", description: await errorMessage(error) });
+        },
         onSuccess: ({ data }) => {
           // The server ends every other session and hands back a fresh pair for
           // this one. Storing it is what keeps the person who just changed
@@ -327,8 +340,13 @@ function ChangePasswordCard() {
               autoComplete="current-password"
               required
               value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
+              aria-invalid={currentError ? true : undefined}
+              onChange={(e) => {
+                setCurrentPassword(e.target.value);
+                setCurrentError(null);
+              }}
             />
+            {currentError ? <p className="text-destructive text-sm">{currentError}</p> : null}
           </div>
 
           <div className="flex flex-col gap-4">
