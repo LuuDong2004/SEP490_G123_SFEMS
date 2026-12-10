@@ -443,6 +443,9 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         // phòng / trạng thái phiếu vừa đặt bị ghi đè bằng bản cũ, và "giá trị gửi lên = giá trị đang có" so trên
         // bản cũ nên không chặn được. Sau khoá, bản so là bản mới nhất — gửi lại giá trị cũ thì bị 422 như sửa tay.
         em.refresh(item, LockModeType.PESSIMISTIC_WRITE);
+        // Tài sản đang nằm trong chỗ đang kiểm kê: không sửa hồ sơ giữa chừng (TS-T14).
+        inventoryFreeze.requireItemNotFrozen(item.getSchool().getId(),
+                item.getRoom() == null ? null : item.getRoom().getId(), "room");
         requireVoucherOwnedUnchanged(item, request);
         requireRecordFieldsKept(item, request);
         requireCatalogFits(item, request);
@@ -565,6 +568,10 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         requireSameSchool(item);
         // Xếp chỗ lần đầu: trạng thái theo chỗ vừa xếp, như lúc khai tay (kho → trong kho,
         // phòng → đang sử dụng) — chỉ khi tài sản đang ở một trong hai trạng thái đó.
+        // Xếp vào phòng đang kiểm kê: tài sản không có trong danh sách phiếu đã chụp — chặn như khai tay (KK-T08).
+        if (unplaced && item.getRoom() != null) {
+            inventoryFreeze.requirePlaceNotFrozen(item.getSchool().getId(), item.getRoom().getId(), "room");
+        }
         if (unplaced && item.getRoom() != null
                 && (item.getStatus() == AssetStatus.IN_STOCK || item.getStatus() == AssetStatus.IN_USE)) {
             item.setStatus(isStoreroom(item.getRoom()) ? AssetStatus.IN_STOCK : AssetStatus.IN_USE);
