@@ -612,7 +612,8 @@ public class EquipmentSummaryService {
                        u.name AS unit_name,
                        r.name AS room_name, sc.name AS school_name,
                        cp.id AS campus_id, cp.name AS campus_name, cp.is_primary AS campus_main,
-                       cp.branch AS campus_branch
+                       cp.branch AS campus_branch,
+                       ca.id AS cover_id, ca.cover_crop AS cover_crop
                 FROM equipment e
                 JOIN equipment_catalogs c ON c.id = e.catalog_id
                 JOIN schools sc ON sc.id = e.school_id
@@ -621,6 +622,7 @@ public class EquipmentSummaryService {
                 LEFT JOIN equipment_intake_lines il ON il.id = e.intake_line_id
                 LEFT JOIN equipment_intakes i ON i.id = il.intake_id
                 LEFT JOIN origin_sources os ON os.id = COALESCE(e.origin_source_id, i.origin_source_id)
+                LEFT JOIN attachments ca ON ca.resource = 'equipment' AND ca.record_id = e.id AND ca.is_cover
                 LEFT JOIN campuses cp ON cp.id = """ + FacilityCounting.campusOfRoomSql("e.room_id", "e.school_id") + """
                 WHERE e.id IN (""" + String.join(",", Collections.nCopies(ids.size(), "?")) + ")", args.toArray())) {
             byId.put(((Number) r.get("id")).longValue(), r);
@@ -673,6 +675,15 @@ public class EquipmentSummaryService {
         out.put("inUseYear", r.get("in_use_year"));
         out.put("expiryDate", r.get("expiry_date") == null ? null : r.get("expiry_date").toString());
         out.put("intake", r.get("intake_id") == null ? null : ref(r.get("intake_id"), r.get("intake_code"), null));
+        // Ảnh đại diện (TS-T15): id tệp và khung cắt — màn danh sách vẽ ảnh nhỏ đầu dòng.
+        if (r.get("cover_id") == null) {
+            out.put("cover", null);
+        } else {
+            Map<String, Object> cover = new LinkedHashMap<>();
+            cover.put("id", ((Number) r.get("cover_id")).longValue());
+            cover.put("crop", r.get("cover_crop"));
+            out.put("cover", cover);
+        }
         {
             List<String> missing = new ArrayList<>();
             if (Boolean.TRUE.equals(r.get("miss_code"))) missing.add("mã chuẩn");

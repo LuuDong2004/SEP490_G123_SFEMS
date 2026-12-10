@@ -112,6 +112,14 @@ public enum OriginRule {
         };
     }
 
+    /**
+     * Hình thức mua sắm có khoá hệ thống {@code systemKey} bị loại với nguồn này không. Hình thức quản trị thêm sau không có
+     * khoá ({@code null}) — không bị loại; {@code Set.of(...).contains(null)} từng ném NullPointerException.
+     */
+    public boolean excludesAcquisitionMethod(String systemKey) {
+        return systemKey != null && excludedAcquisitionMethods().contains(systemKey);
+    }
+
     /** Hàng MUA (theo hay ngoài kế hoạch): đòi nhà cung cấp, số / ngày hoá đơn, đơn giá lớn hơn 0. */
     public boolean purchase() {
         return this == MUA_SAM || this == MUA_NGOAI_KH;

@@ -156,6 +156,9 @@ class IntakeFormRulesTest {
         assertThatThrownBy(() -> EquipmentIntakeService.requirePurchaseDocuments(intake))
                 .hasMessageContaining("đơn giá lớn hơn 0");
         first.setUnitPrice(new BigDecimal("2850000"));
+        assertThatThrownBy(() -> EquipmentIntakeService.requirePurchaseDocuments(intake))
+                .hasMessageContaining("hình thức mua sắm");
+        intake.setAcquisitionMethod(new com.g123.sfems.domain.catalog.acquisitionmethod.AcquisitionMethod());
         assertThatCode(() -> EquipmentIntakeService.requirePurchaseDocuments(intake)).doesNotThrowAnyException();
 
         // Nguồn khác mua sắm: không đòi hoá đơn, đơn giá.

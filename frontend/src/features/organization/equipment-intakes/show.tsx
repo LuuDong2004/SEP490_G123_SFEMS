@@ -51,9 +51,16 @@ import { useIntakeAssets, type IntakeAsset } from "./use-intake-assets";
  * ngay trên phiếu (góp ý của tester).
  */
 const SHOW_GRID =
-  "grid grid-cols-[1.75rem_8.5rem_minmax(12rem,1fr)_5.5rem_5rem_7.5rem_8rem_3.25rem] items-center gap-x-4 [&>*]:min-w-0";
+  "grid grid-cols-[1.75rem_8.5rem_minmax(12rem,1fr)_5.5rem_5rem_7.5rem_8rem_3.25rem] items-center gap-x-3 [&>*]:min-w-0";
 const COMPLETED_GRID =
-  "grid grid-cols-[1.75rem_minmax(10rem,13rem)_8.5rem_minmax(12rem,1fr)_5.5rem_5rem_7.5rem_8rem_3.25rem] items-center gap-x-4 [&>*]:min-w-0";
+  "grid grid-cols-[1.75rem_minmax(10rem,13rem)_8.5rem_minmax(12rem,1fr)_5.5rem_5rem_7.5rem_8rem_3.25rem] items-center gap-x-3 [&>*]:min-w-0";
+/**
+ * Bề rộng tối thiểu của bảng = tổng cột nhỏ nhất + khe + lề px-3 (PN-X01). Nhỏ hơn tổng đó thì các cột cuối (Thành tiền,
+ * Tổng cộng) tràn ra ngoài vùng cuộn và bị cắt ở màn laptop thay vì cuộn ngang tới được.
+ * SHOW: 51.5 + 7×0.75 + 1.5 = 58.25rem; COMPLETED: 61.5 + 8×0.75 + 1.5 = 69rem.
+ */
+const SHOW_MIN_W = "min-w-[58.25rem]";
+const COMPLETED_MIN_W = "min-w-[69rem]";
 import { useOriginRules } from "@/shared/hooks/use-origin-rules";
 import { IntakeSourceLink } from "./origin-field";
 import { intakeReadiness, lineIssues } from "./readiness";
@@ -273,13 +280,28 @@ function LineShowDialog({ line, head, config, issues, canWrite, assets, onClose 
  * và ngày, bên giao - bên nhận, bảng thiết bị (số theo chứng từ và số thực nhận), tổng tiền, bốn chữ ký.
  * Cùng dữ liệu với dạng làm việc, không có nút nào: việc trên phiếu vẫn làm ở thanh đầu trang.
  */
+/**
+ * Chứng từ của cả phiếu, gom từ các dòng (dòng khai riêng hoặc theo đầu phiếu) — phiếu nhiều hoá đơn có nhiều nhà cung
+ * cấp, số hoá đơn, nguồn kinh phí. Bản in và khung "Phiếu ghi tăng" bên phải dùng chung (PN-X02).
+ */
+function documentsOf(record: EquipmentIntake) {
+  const lines = record.lines ?? [];
+  const distinct = <T,>(pick: (e: ReturnType<typeof effective>) => T | null | undefined) =>
+    [...new Set(lines.map((l) => pick(effective(l, record))).filter((v): v is T => v != null && v !== ""))];
+  return {
+    suppliers: distinct((e) => e.supplier),
+    invoices: distinct((e) => e.documentNo),
+    dates: distinct((e) => e.documentDate),
+    fundings: distinct((e) => e.fundingSource) as string[],
+    methods: distinct((e) => e.acquisitionMethod?.name),
+  };
+}
+
 function IntakeDocument({ record, config }: { record: EquipmentIntake; config: VoucherFormConfig | undefined }) {
   const d = (record.details ?? {}) as Record<string, any>;
   const named = (v: any) => (v && typeof v === "object" ? v.name : v) as string | undefined;
   const lines = record.lines ?? [];
-  const suppliers = [...new Set(lines.map((l) => effective(l, record).supplier).filter(Boolean))];
-  const invoices = [...new Set(lines.map((l) => effective(l, record).documentNo).filter(Boolean))];
-  const fundings = [...new Set(lines.map((l) => effective(l, record).fundingSource).filter(Boolean))] as string[];
+  const { suppliers, invoices, fundings } = documentsOf(record);
   const hasVariance = lines.some((l) => l.receivedQuantity !== l.documentQuantity);
   // Nhật ký phiếu: lần trình và lần duyệt GẦN NHẤT (phiếu bị trả lại rồi trình lại thì lấy lần sau cùng).
   const { data: eventData } = useVoucherEvents("equipment_intakes", record.id);
@@ -402,6 +424,10 @@ export const EquipmentIntakeShow = () => {
   const catalogOf = (l: any) => ({ trackingType: l?.trackingType, unit: l?.unit, assetCategory: l?.assetCategory });
   const rule = useOriginRules().ruleOf(record?.originSource?.id);
   const head = headFieldsOf(rule?.code ?? record?.originSource?.systemKey);
+  const docs = record ? documentsOf(record) : null;
+  /** Đầu phiếu trống mà dòng có (phiếu nhiều hoá đơn): hiện giá trị gom từ các dòng, nối bằng dấu phẩy. */
+  const joined = (values: string[] | undefined, own: string | null | undefined) =>
+    values && values.length > 1 ? values.join(", ") : own ?? values?.[0] ?? null;
   const readiness = intakeReadiness(record ?? {}, catalogOf, config, rule);
   const missing = readiness.filter((i) => !i.ok);
   const lines = record?.lines ?? [];
@@ -452,7 +478,7 @@ export const EquipmentIntakeShow = () => {
           </h3>
         </div>
         <div className="overflow-x-auto border-t">
-          <div className={showCodes ? "min-w-[66rem]" : "min-w-[54rem]"}>
+          <div className={showCodes ? COMPLETED_MIN_W : SHOW_MIN_W}>
             {/* Dải tiêu đề cột cùng màu bảng chung (`bg-table-head`) — tách hẳn khỏi dải "Hoá đơn" và danh sách con bên dưới. */}
             <div className={cn(grid, "bg-table-head text-overline text-table-head-text border-b px-3 py-2.5")}>
               <span className="text-center">#</span>
@@ -630,12 +656,24 @@ export const EquipmentIntakeShow = () => {
             ? `${record.originSource.name}${record.originNote ? `: ${record.originNote}` : ""}`
             : <span className="text-warning-text font-normal">Chưa chọn</span>}
         </SideFact>
-        {record?.fundingSource ? <SideFact label="Nguồn kinh phí">{FUNDING_LABELS[record.fundingSource] ?? record.fundingSource}</SideFact> : null}
-        {/* Chứng từ đầu phiếu — nhãn theo nguồn hình thành ("Số hoá đơn", "Số quyết định"…), như form. */}
-        {record?.supplier && head.supplier ? <SideFact label={head.supplier}>{record.supplier}</SideFact> : null}
-        {record?.documentNo && head.documentNo ? <SideFact label={head.documentNo.label}>{record.documentNo}</SideFact> : null}
-        {record?.documentDate && head.documentDate ? <SideFact label={head.documentDate}>{formatPlainDate(record.documentDate)}</SideFact> : null}
-        {record?.acquisitionMethod ? <SideFact label="Hình thức mua sắm">{record.acquisitionMethod.name}</SideFact> : null}
+        {/* Chứng từ — nhãn theo nguồn hình thành ("Số hoá đơn", "Số quyết định"…), như form. Phiếu nhiều hoá đơn: đủ mọi
+            hoá đơn của các dòng, không chỉ hoá đơn đầu (PN-X02). */}
+        {(() => {
+          const fundings = docs?.fundings.length ? docs.fundings : record?.fundingSource ? [record.fundingSource] : [];
+          const supplier = joined(docs?.suppliers, record?.supplier);
+          const documentNo = joined(docs?.invoices, record?.documentNo);
+          const dates = docs?.dates.length ? docs.dates : record?.documentDate ? [record.documentDate] : [];
+          const method = joined(docs?.methods, record?.acquisitionMethod?.name);
+          return (
+            <>
+              {fundings.length ? <SideFact label="Nguồn kinh phí">{fundings.map((f) => FUNDING_LABELS[f] ?? f).join(", ")}</SideFact> : null}
+              {supplier && head.supplier ? <SideFact label={head.supplier}>{supplier}</SideFact> : null}
+              {documentNo && head.documentNo ? <SideFact label={head.documentNo.label}>{documentNo}</SideFact> : null}
+              {dates.length && head.documentDate ? <SideFact label={head.documentDate}>{dates.map((x) => formatPlainDate(x)).join(", ")}</SideFact> : null}
+              {method ? <SideFact label="Hình thức mua sắm">{method}</SideFact> : null}
+            </>
+          );
+        })()}
         {record?.source ? <SideFact label="Lập từ"><IntakeSourceLink source={record.source} /></SideFact> : null}
         {record?.note ? <SideFact label="Ghi chú">{record.note}</SideFact> : null}
         {record?.cancelReason ? <SideFact label="Lý do huỷ">{record.cancelReason}</SideFact> : null}

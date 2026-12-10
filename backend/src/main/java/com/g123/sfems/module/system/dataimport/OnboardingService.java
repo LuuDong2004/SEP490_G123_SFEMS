@@ -6,6 +6,7 @@ import com.g123.sfems.domain.catalog.enums.StaffPosition;
 import com.g123.sfems.domain.catalog.equipmentcatalog.CatalogOrigin;
 import com.g123.sfems.domain.catalog.equipmentcatalog.TrackingType;
 import com.g123.sfems.domain.catalog.originsource.OriginRule;
+import com.g123.sfems.domain.school.equipment.Equipment;
 import com.g123.sfems.domain.school.staff.StaffType;
 import com.g123.sfems.module.catalog.base.dto.IdRef;
 import com.g123.sfems.module.catalog.equipmentcatalog.EquipmentCatalogService;
@@ -1092,14 +1093,20 @@ public class OnboardingService {
             if (catalog == null) {
                 catalog = newItems.computeIfAbsent(c.newItem().key(), k -> createItem(c));
             }
-            EquipmentRequest request = new EquipmentRequest(c.legacy(), c.name(), null, true, c.note(), school,
+            // Mã cũ là mã CŨ (legacy_code): mỗi bản sao được hệ thống cấp mã chuẩn riêng, nhập lại tệp nhận ra dòng đã
+            // có qua legacy_code (TS-T18, TS-T20). Trước đây mã cũ thành mã hiện hành — bản sao thứ hai trùng mã.
+            EquipmentRequest request = new EquipmentRequest(null, c.name(), null, true, c.note(), school,
                     new IdRef(catalog), null, null, c.serial(), null, null, null, c.quantity(),
                     c.originSource() == null ? null : new IdRef(c.originSource()), null, c.funding(), null, c.year(),
                     c.receivedDate(), c.receivedDate(), c.originalValue(), null, null,
                     ref(OnboardingSheet.ROOM, c.room()), ref(OnboardingSheet.STAFF, c.manager()),
                     c.condition(), null);
             for (int i = 0; i < c.copies(); i++) {
-                Long id = equipment.create(request).getId();
+                Equipment created = equipment.create(request);
+                if (c.legacy() != null && created.getLegacyCode() == null) {
+                    created.setLegacyCode(c.legacy());
+                }
+                Long id = created.getId();
                 equipmentIds.add(id);
                 record("equipment", id);
                 tick();

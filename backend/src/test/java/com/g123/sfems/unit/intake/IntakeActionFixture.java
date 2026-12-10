@@ -27,6 +27,7 @@ import com.g123.sfems.domain.school.intake.EquipmentIntakeLine;
 import com.g123.sfems.domain.school.voucher.ApprovalStep;
 import com.g123.sfems.domain.school.voucher.VoucherEvent;
 import com.g123.sfems.domain.school.voucher.VoucherStatus;
+import com.g123.sfems.domain.catalog.acquisitionmethod.AcquisitionMethod;
 import com.g123.sfems.module.catalog.acquisitionmethod.AcquisitionMethodService;
 import com.g123.sfems.module.catalog.equipmentcatalog.EquipmentCatalogService;
 import com.g123.sfems.module.catalog.originsource.OriginSourceService;
@@ -276,6 +277,8 @@ class IntakeActionFixture {
         intake.setDocumentNo("0001234");
         intake.setDocumentDate(TODAY.minusDays(3));
         intake.setFundingSource(FundingSource.STATE_BUDGET);
+        // Hàng tự mua phải có hình thức mua sắm (PN-T01).
+        intake.setAcquisitionMethod(new AcquisitionMethod());
         if (status == VoucherStatus.PENDING) {
             intake.setCode("NK-79000786-26-0002");
             intake.setApprovalStep(ApprovalStep.SCHOOL);

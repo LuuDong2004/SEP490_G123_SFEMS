@@ -24,6 +24,7 @@ import com.g123.sfems.domain.school.intake.EquipmentIntakeLine;
 import com.g123.sfems.domain.school.voucher.ApprovalStep;
 import com.g123.sfems.domain.school.voucher.VoucherEvent;
 import com.g123.sfems.domain.school.voucher.VoucherStatus;
+import com.g123.sfems.domain.catalog.acquisitionmethod.AcquisitionMethod;
 import com.g123.sfems.module.catalog.acquisitionmethod.AcquisitionMethodService;
 import com.g123.sfems.module.catalog.base.dto.IdRef;
 import com.g123.sfems.module.catalog.equipmentcatalog.EquipmentCatalogService;
@@ -125,6 +126,8 @@ class IntakeFixture {
     final RoomService rooms = mock(RoomService.class);
     final OriginSourceService originSources = mock(OriginSourceService.class);
     final AcquisitionMethodService acquisitionMethods = mock(AcquisitionMethodService.class);
+    /** Hình thức mua sắm "Mua sắm trực tiếp" — hàng tự mua phải có (PN-T01). */
+    final AcquisitionMethod directPurchase = new AcquisitionMethod();
     final EquipmentService equipment = mock(EquipmentService.class);
     final EntityManager entityManager = mock(EntityManager.class);
     final VoucherForms forms = mock(VoucherForms.class);
@@ -236,6 +239,7 @@ class IntakeFixture {
         intake.setDocumentNo("0001234");
         intake.setDocumentDate(TODAY.minusDays(3));
         intake.setFundingSource(FundingSource.STATE_BUDGET);
+        intake.setAcquisitionMethod(directPurchase);
         intake.setSubmittedById(status == VoucherStatus.DRAFT ? null : OFFICER_ID);
         intake.setApprovalStep(status == VoucherStatus.PENDING ? ApprovalStep.SCHOOL : null);
         List<EquipmentIntakeLine> lines = new ArrayList<>();
