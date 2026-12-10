@@ -5,10 +5,14 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelPrincipalResolver
 import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.shared.security.CurrentUser;
 import com.g123.sfems.shared.security.rowlevel.RowLevelPrincipal;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -25,14 +29,49 @@ public class SchoolYearInitService {
 
     public enum Classes { PROMOTE, COPY, EMPTY }
 
-    /** {@code copyStudents} trống = có. Chỉ áp dụng khi lên lớp tự động. */
+    /**
+     * {@code copyStudents} trống = có. Chỉ áp dụng khi lên lớp tự động. {@code students}: kết quả từng học sinh trường đã
+     * rà ở bước xem trước ({@link #preview}); trống = theo mặc định (đang học lên lớp, cuối cấp ra trường, đã nghỉ không
+     * chuyển). Học sinh không có trong danh sách cũng theo mặc định.
+     */
     public record InitRequest(Long schoolYearId, Classes classes, Boolean copyAssignments, Boolean copyAdjustments,
-            Boolean copyStudents) {
+            Boolean copyStudents, List<StudentDecision> students) {
+
+        public InitRequest(Long schoolYearId, Classes classes, Boolean copyAssignments, Boolean copyAdjustments,
+                Boolean copyStudents) {
+            this(schoolYearId, classes, copyAssignments, copyAdjustments, copyStudents, null);
+        }
     }
 
-    /** {@code students}: học sinh chuyển lên lớp mới. {@code graduated}: học sinh lớp cuối cấp, ra trường, không chuyển. */
-    public record InitResult(int schools, int classes, int students, int graduated, int assignments, int adjustments,
-            int skippedAdjustments) {
+    /**
+     * Kết quả của một học sinh khi sang năm mới. {@code PROMOTE}: lên lớp ("10A1" → "11A1"). {@code REPEAT}: lưu ban, ở lại
+     * lớp cùng tên năm mới. {@code GRADUATE}: lớp cuối cấp ra trường. {@code LEAVE}: không chuyển (nghỉ học, chuyển trường).
+     */
+    public enum Outcome { PROMOTE, REPEAT, GRADUATE, LEAVE }
+
+    /**
+     * Kết quả trường chọn cho một học sinh. {@code toClass}: lớp mới (mã lớp năm mới), trống = lớp theo kết quả
+     * ("10A1" lên lớp → "11A1", lưu ban → "10A1"). Lên lớp được xếp vào lớp khác cùng khối mới ("10A1" → "11A2"), lưu ban
+     * vào lớp khác cùng khối cũ.
+     */
+    public record StudentDecision(Long studentId, Outcome outcome, String toClass) {
+
+        public StudentDecision(Long studentId, Outcome outcome) {
+            this(studentId, outcome, null);
+        }
+    }
+
+    /** Một dòng của bảng xem trước: học sinh năm trước, lớp cũ, kết quả mặc định và lớp mới theo kết quả đó. */
+    public record StudentPlan(Long studentId, String code, String name, String birthDate, String gender,
+            String fromClass, String grade, boolean lastGrade, boolean active, Outcome outcome, String toClass) {
+    }
+
+    /**
+     * {@code students}: học sinh chuyển sang năm mới (lên lớp và lưu ban). {@code repeated}: trong đó lưu ban.
+     * {@code graduated}: học sinh lớp cuối cấp ra trường. {@code left}: không chuyển (đã nghỉ, chuyển trường).
+     */
+    public record InitResult(int schools, int classes, int students, int repeated, int graduated, int left,
+            int assignments, int adjustments, int skippedAdjustments) {
     }
 
     /** Chép điều chỉnh của trường sang năm mới — bảng điều chỉnh của trường cài (279). */
@@ -62,15 +101,22 @@ public class SchoolYearInitService {
             throw new FieldValidationException("schoolYearId", "Chọn năm học");
         }
         Long year = request.schoolYearId();
-        Long from = jdbc.queryForList("""
-                SELECT p.id FROM school_years p, school_years y WHERE y.id = ? AND p.start_date < y.start_date
-                ORDER BY p.start_date DESC LIMIT 1""", Long.class, year).stream().findFirst()
-                .orElseThrow(() -> new FieldValidationException("schoolYearId", "Không có năm học trước để chép"));
+        Long from = previousYear(year);
         List<Long> schools = List.of(ownSchool());
         Classes mode = request.classes() == null ? Classes.PROMOTE : request.classes();
+        Map<Long, StudentDecision> decisions = new HashMap<>();
+        if (request.students() != null) {
+            for (StudentDecision d : request.students()) {
+                if (d != null && d.studentId() != null && d.outcome() != null) {
+                    decisions.put(d.studentId(), d);
+                }
+            }
+        }
         int classes = 0;
         int students = 0;
+        int repeated = 0;
         int graduated = 0;
+        int left = 0;
         int staff = 0;
         int adjusted = 0;
         int skipped = 0;
@@ -79,9 +125,12 @@ public class SchoolYearInitService {
                 classes += copyClasses(school, from, year, mode);
             }
             if (mode == Classes.PROMOTE && !Boolean.FALSE.equals(request.copyStudents())) {
-                int[] r = promoteStudents(school, from, year);
+                int[] r = promoteStudents(school, from, year, decisions);
                 students += r[0];
-                graduated += r[1];
+                repeated += r[1];
+                graduated += r[2];
+                left += r[3];
+                classes += r[4];
             }
             if (!Boolean.FALSE.equals(request.copyAssignments())) {
                 staff += assignments.copy(school, year, null).copied();
@@ -94,60 +143,186 @@ public class SchoolYearInitService {
                 }
             }
         }
-        return new InitResult(schools.size(), classes, students, graduated, staff, adjusted, skipped);
+        return new InitResult(schools.size(), classes, students, repeated, graduated, left, staff, adjusted, skipped);
     }
 
     /**
-     * Kết chuyển học sinh: học sinh đang học của mỗi lớp năm trước sang lớp lên lớp tương ứng của năm mới ("10A1" →
-     * "11A1"), giữ mã, họ tên, ngày sinh, giới tính. Học sinh lớp khối cuối cấp ra trường, không chuyển. Học sinh đã
-     * nghỉ (không hoạt động) không chuyển. Lớp mới đã có học sinh thì bỏ qua: chạy lại không nhân đôi, không đè danh sách
-     * trường đã sửa. Học sinh lưu ban, chuyển trường: trường chuyển lớp, đổi trạng thái sau ở màn Học sinh. Sĩ số lớp mới
-     * đếm lại theo danh sách.
-     *
-     * @return {chuyển được, ra trường}
+     * Bảng xem trước khi khai (chưa ghi gì): mọi học sinh của các lớp năm liền trước, kết quả mặc định và lớp mới. Trường
+     * rà, sửa từng em (lưu ban, nghỉ học…) rồi gửi lại trong {@link InitRequest#students()}.
      */
-    int[] promoteStudents(Long school, Long from, Long year) {
-        List<Map<String, Object>> source = jdbc.queryForList("""
-                SELECT k.id, k.code, g.sort_order AS grade_sort, g.education_level_id,
-                       (SELECT count(*)::int FROM students s WHERE s.class_id = k.id AND s.active) AS learners
+    @Transactional(readOnly = true)
+    public List<StudentPlan> preview(Long schoolYearId) {
+        if (schoolYearId == null) {
+            throw new FieldValidationException("schoolYearId", "Chọn năm học");
+        }
+        Long from = previousYear(schoolYearId);
+        return sourceStudents(ownSchool(), from).stream().map(r -> {
+            Outcome o = defaultOutcome(r);
+            return new StudentPlan(r.id(), r.code(), r.name(), r.birthDate(), r.gender(), r.classCode(), r.grade(),
+                    r.lastGrade(), r.active(), o, targetCode(r, o));
+        }).toList();
+    }
+
+    /** Học sinh một lớp năm trước, kèm khối và cờ khối cuối cấp. */
+    private record Source(Long id, String code, String name, String birthDate, String gender, Long classId,
+            String classCode, Long gradeId, String grade, boolean lastGrade, boolean active, Integer sortOrder) {
+    }
+
+    private List<Source> sourceStudents(Long school, Long from) {
+        return jdbc.query("""
+                SELECT s.id, s.code, s.full_name, s.birth_date::text, s.gender, k.id AS class_id, k.code AS class_code,
+                       g.id AS grade_id, g.name AS grade_name, s.active, s.sort_order,
+                       NOT EXISTS (SELECT 1 FROM grades n WHERE n.education_level_id = g.education_level_id
+                                   AND n.sort_order > g.sort_order) AS last_grade
+                FROM students s JOIN school_classes k ON k.id = s.class_id JOIN grades g ON g.id = k.grade_id
+                WHERE k.school_id = ? AND k.school_year_id = ? AND k.active
+                ORDER BY g.sort_order, k.code, s.sort_order NULLS LAST, s.full_name""",
+                (rs, i) -> new Source(rs.getLong("id"), rs.getString("code"), rs.getString("full_name"),
+                        rs.getString("birth_date"), rs.getString("gender"), rs.getLong("class_id"),
+                        rs.getString("class_code"), rs.getLong("grade_id"), rs.getString("grade_name"),
+                        rs.getBoolean("last_grade"), rs.getBoolean("active"), (Integer) rs.getObject("sort_order")),
+                school, from);
+    }
+
+    private static Outcome defaultOutcome(Source r) {
+        if (!r.active()) {
+            return Outcome.LEAVE;
+        }
+        return r.lastGrade() ? Outcome.GRADUATE : Outcome.PROMOTE;
+    }
+
+    /** Lớp mới theo kết quả: lên lớp "10A1" → "11A1", lưu ban giữ "10A1"; ra trường, không chuyển thì không có lớp. */
+    private static String targetCode(Source r, Outcome o) {
+        return switch (o) {
+            case PROMOTE -> promote(r.classCode());
+            case REPEAT -> r.classCode();
+            default -> null;
+        };
+    }
+
+    /**
+     * Kết chuyển học sinh theo kết quả từng em ({@code decisions}; em không có trong đó theo mặc định): lên lớp sang lớp
+     * lên khối tương ứng của năm mới ("10A1" → "11A1"), lưu ban sang lớp cùng tên năm mới (chưa có thì tạo, cùng khối,
+     * chủ nhiệm để trống), giữ mã, họ tên, ngày sinh, giới tính. Ra trường, không chuyển thì thôi. Lớp mới đã có học sinh
+     * TỪ TRƯỚC thì bỏ qua: chạy lại không nhân đôi, không đè danh sách trường đã sửa. Sĩ số lớp mới đếm lại theo danh sách.
+     *
+     * @return {chuyển (lên lớp + lưu ban), lưu ban, ra trường, không chuyển, lớp tạo thêm cho lưu ban}
+     */
+    int[] promoteStudents(Long school, Long from, Long year, Map<Long, StudentDecision> decisions) {
+        List<Source> source = sourceStudents(school, from);
+        // Lớp năm trước theo khối: lớp mới chọn được = lớp lên khối của các lớp cùng khối (lên lớp), hoặc chính các lớp
+        // cùng khối (lưu ban). Khối kế tiếp để tạo lớp lên lớp còn thiếu.
+        Map<Long, Set<String>> gradeClasses = new HashMap<>();
+        Map<Long, Long> nextGrade = new HashMap<>();
+        jdbc.query("""
+                SELECT k.code, k.grade_id,
+                       (SELECT n.id FROM grades n WHERE n.education_level_id = g.education_level_id
+                        AND n.sort_order > g.sort_order ORDER BY n.sort_order LIMIT 1) AS next_grade
                 FROM school_classes k JOIN grades g ON g.id = k.grade_id
-                WHERE k.school_id = ? AND k.school_year_id = ? AND k.active""", school, from);
+                WHERE k.school_id = ? AND k.school_year_id = ? AND k.active""", rs -> {
+            long grade = rs.getLong("grade_id");
+            gradeClasses.computeIfAbsent(grade, g -> new HashSet<>()).add(rs.getString("code"));
+            Object next = rs.getObject("next_grade");
+            if (next != null) {
+                nextGrade.put(grade, ((Number) next).longValue());
+            }
+        }, school, from);
+        // Lớp năm mới theo mã; lớp đã có học sinh trước lần chạy này thì không nhận thêm.
+        Map<String, Long> targets = new HashMap<>();
+        Set<Long> filled = new HashSet<>();
+        jdbc.query("""
+                SELECT k.id, k.code, EXISTS (SELECT 1 FROM students s WHERE s.class_id = k.id) AS filled
+                FROM school_classes k WHERE k.school_id = ? AND k.school_year_id = ?""", rs -> {
+            targets.put(rs.getString("code"), rs.getLong("id"));
+            if (rs.getBoolean("filled")) {
+                filled.add(rs.getLong("id"));
+            }
+        }, school, year);
         int moved = 0;
+        int repeated = 0;
         int graduated = 0;
+        int left = 0;
+        int created = 0;
+        Set<Long> touched = new HashSet<>();
         Long user = CurrentUser.id().orElse(null);
-        for (Map<String, Object> c : source) {
-            int learners = ((Number) c.get("learners")).intValue();
-            if (learners == 0) {
+        for (Source r : source) {
+            StudentDecision d = decisions.get(r.id());
+            Outcome o = d == null ? defaultOutcome(r) : d.outcome();
+            if (o == Outcome.PROMOTE && r.lastGrade()) {
+                throw new FieldValidationException("students",
+                        "Học sinh " + r.name() + " (" + r.classCode() + ") học lớp cuối cấp, không lên lớp được — chọn ra trường hoặc lưu ban");
+            }
+            if (o == Outcome.GRADUATE && !r.lastGrade()) {
+                throw new FieldValidationException("students",
+                        "Học sinh " + r.name() + " (" + r.classCode() + ") chưa học lớp cuối cấp, không ra trường được");
+            }
+            if (o == Outcome.GRADUATE) {
+                graduated++;
                 continue;
             }
-            boolean last = Boolean.TRUE.equals(jdbc.queryForObject("""
-                    SELECT NOT EXISTS (SELECT 1 FROM grades WHERE education_level_id = ? AND sort_order > ?)""",
-                    Boolean.class, c.get("education_level_id"), c.get("grade_sort")));
-            if (last) {
-                graduated += learners;
+            if (o == Outcome.LEAVE) {
+                left++;
                 continue;
             }
-            Long target = jdbc.queryForList("""
-                    SELECT k.id FROM school_classes k
-                    WHERE k.school_id = ? AND k.school_year_id = ? AND k.code = ?
-                      AND NOT EXISTS (SELECT 1 FROM students s WHERE s.class_id = k.id)""", Long.class, school, year,
-                    promote((String) c.get("code"))).stream().findFirst().orElse(null);
+            String code = targetCode(r, o);
+            if (d != null && d.toClass() != null && !d.toClass().isBlank() && !d.toClass().strip().equals(code)) {
+                String wanted = d.toClass().strip();
+                Set<String> same = gradeClasses.getOrDefault(r.gradeId(), Set.of());
+                Set<String> allowed = o == Outcome.PROMOTE
+                        ? same.stream().map(SchoolYearInitService::promote).collect(Collectors.toSet())
+                        : same;
+                if (!allowed.contains(wanted)) {
+                    throw new FieldValidationException("students", "Học sinh " + r.name() + " (" + r.classCode()
+                            + ") không xếp được vào lớp " + wanted + " — chọn lớp " + (o == Outcome.PROMOTE
+                                    ? "của khối trên" : "cùng khối"));
+                }
+                code = wanted;
+            }
+            Long target = targets.get(code);
             if (target == null) {
+                // Lưu ban vào lớp cùng khối cũ; lên lớp vào khối kế tiếp. Lớp chưa có thì tạo, chủ nhiệm để trống.
+                Long grade = o == Outcome.REPEAT ? r.gradeId() : nextGrade.get(r.gradeId());
+                if (grade == null) {
+                    continue;
+                }
+                target = jdbc.queryForObject("""
+                        INSERT INTO school_classes (school_id, code, name, sort_order, active, grade_id, school_year_id,
+                            student_count, created_at, created_by_id)
+                        VALUES (?, ?, ?, NULL, TRUE, ?, ?, 0, now(), ?) RETURNING id""", Long.class, school, code,
+                        "Lớp " + code, grade, year, user);
+                targets.put(code, target);
+                created++;
+            }
+            if (target == null || filled.contains(target)) {
                 continue;
             }
-            moved += jdbc.update("""
+            int n = jdbc.update("""
                     INSERT INTO students (school_id, class_id, code, full_name, birth_date, gender, sort_order, active,
                         note, created_at, created_by_id)
                     SELECT school_id, ?, code, full_name, birth_date, gender, sort_order, TRUE, note, now(), ?
-                    FROM students WHERE class_id = ? AND active
-                    ON CONFLICT (class_id, code) DO NOTHING""", target, user, c.get("id"));
+                    FROM students WHERE id = ?
+                    ON CONFLICT (class_id, code) DO NOTHING""", target, user, r.id());
+            moved += n;
+            if (o == Outcome.REPEAT) {
+                repeated += n;
+            }
+            touched.add(target);
+        }
+        for (Long k : touched) {
             jdbc.update("""
                     UPDATE school_classes k
                     SET student_count = (SELECT count(*) FROM students s WHERE s.class_id = k.id AND s.active),
                         updated_at = now()
-                    WHERE k.id = ?""", target);
+                    WHERE k.id = ?""", k);
         }
-        return new int[] {moved, graduated};
+        return new int[] {moved, repeated, graduated, left, created};
+    }
+
+    private Long previousYear(Long year) {
+        return jdbc.queryForList("""
+                SELECT p.id FROM school_years p, school_years y WHERE y.id = ? AND p.start_date < y.start_date
+                ORDER BY p.start_date DESC LIMIT 1""", Long.class, year).stream().findFirst()
+                .orElseThrow(() -> new FieldValidationException("schoolYearId", "Không có năm học trước để chép"));
     }
 
     /**
