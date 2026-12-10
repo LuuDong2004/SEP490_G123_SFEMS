@@ -20,7 +20,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Khởi tạo năm học mới (§4): lên lớp tự động, khối cuối cấp ra trường; phân công chép, bỏ người đã nghỉ. */
+/** Khởi tạo năm học mới (§4): lên lớp tự động cả lớp lẫn học sinh, khối cuối cấp ra trường; phân công chép, bỏ người đã nghỉ. */
 @SpringBootTest
 @Transactional
 class SchoolYearInitTest {
@@ -65,6 +65,8 @@ class SchoolYearInitTest {
                 INSERT INTO school_years (code, name, start_date, end_date, created_at)
                 VALUES ('TEST-2099', 'Năm học thử 2099', DATE '2099-09-05', DATE '2100-05-31', now()) RETURNING id""",
                 Long.class));
+        jdbc.update("DELETE FROM students WHERE class_id IN (SELECT id FROM school_classes WHERE school_id = ?"
+                + " AND school_year_id = ?)", school, target);
         jdbc.update("DELETE FROM school_classes WHERE school_id = ? AND school_year_id = ?", school, target);
         jdbc.update("DELETE FROM staff_assignments WHERE school_id = ? AND school_year_id = ?", school, target);
         int notLast = jdbc.queryForObject("""
@@ -76,10 +78,31 @@ class SchoolYearInitTest {
                 SELECT count(*)::int FROM staff_assignments a JOIN staff st ON st.id = a.staff_id
                 WHERE a.school_id = ? AND a.school_year_id = ? AND st.active AND st.staff_type = 'TEACHER'""",
                 Integer.class, school, current);
+        // Học sinh thử (giao dịch test hoàn tác): một em đang học và một em đã nghỉ ở lớp dưới khối 12, một em lớp 12.
+        addStudent(school, current, "<> 'Lớp 12'", "TEST-HS-1", true);
+        addStudent(school, current, "<> 'Lớp 12'", "TEST-HS-2", false);
+        addStudent(school, current, "= 'Lớp 12'", "TEST-HS-3", true);
+        // Học sinh đang học: lớp dưới khối 12 lên lớp, khối 12 ra trường. Em đã nghỉ không chuyển.
+        int movable = jdbc.queryForObject("SELECT count(*)::int FROM students s JOIN school_classes k ON k.id = s.class_id"
+                + " JOIN grades g ON g.id = k.grade_id WHERE k.school_id = ? AND k.school_year_id = ? AND k.active"
+                + " AND s.active AND g.name <> 'Lớp 12'", Integer.class, school, current);
+        int leaving = jdbc.queryForObject("SELECT count(*)::int FROM students s JOIN school_classes k ON k.id = s.class_id"
+                + " JOIN grades g ON g.id = k.grade_id WHERE k.school_id = ? AND k.school_year_id = ? AND k.active"
+                + " AND s.active AND g.name = 'Lớp 12'", Integer.class, school, current);
         SchoolYearInitService.InitResult r = init.init(new SchoolYearInitService.InitRequest(target,
-                SchoolYearInitService.Classes.PROMOTE, true, true));
+                SchoolYearInitService.Classes.PROMOTE, true, true, true));
         assertThat(r.classes()).isEqualTo(notLast);
         assertThat(r.assignments()).isEqualTo(teachers);
+        assertThat(r.students()).isEqualTo(movable).isPositive();
+        assertThat(jdbc.queryForObject("SELECT count(*)::int FROM students s JOIN school_classes k ON k.id = s.class_id"
+                + " WHERE k.school_id = ? AND k.school_year_id = ? AND s.code LIKE 'TEST-HS-%'", Integer.class, school,
+                target)).isEqualTo(1);
+        assertThat(r.graduated()).isEqualTo(leaving);
+        // Sĩ số lớp mới có học sinh bằng số học sinh của lớp.
+        assertThat(jdbc.queryForObject("SELECT count(*)::int FROM school_classes k WHERE k.school_id = ?"
+                + " AND k.school_year_id = ? AND EXISTS (SELECT 1 FROM students s WHERE s.class_id = k.id)"
+                + " AND k.student_count <> (SELECT count(*) FROM students s WHERE s.class_id = k.id AND s.active)",
+                Integer.class, school, target)).isZero();
         // Không còn lớp khối 10 (khối đầu chưa có ai lên). "11A1" năm trước thành "12A1" khối 12.
         List<String> codes = jdbc.queryForList("SELECT k.code || ':' || g.name FROM school_classes k JOIN grades g"
                 + " ON g.id = k.grade_id WHERE k.school_id = ? AND k.school_year_id = ?", String.class, school, target);
@@ -90,8 +113,20 @@ class SchoolYearInitTest {
             assertThat(codes).contains("12A1:Lớp 12");
         }
         // Chạy lại không nhân đôi lớp.
-        assertThat(init.init(new SchoolYearInitService.InitRequest(target,
-                SchoolYearInitService.Classes.PROMOTE, true, true)).classes()).isZero();
+        SchoolYearInitService.InitResult again = init.init(new SchoolYearInitService.InitRequest(target,
+                SchoolYearInitService.Classes.PROMOTE, true, true, true));
+        assertThat(again.classes()).isZero();
+        assertThat(again.students()).isZero();
+    }
+
+    /** Thêm một học sinh thử vào lớp đầu tiên của năm {@code year} có tên khối thoả {@code grade} (VD "= 'Lớp 12'"). */
+    private void addStudent(Long school, Long year, String grade, String code, boolean active) {
+        Long klass = jdbc.queryForList("SELECT k.id FROM school_classes k JOIN grades g ON g.id = k.grade_id"
+                + " WHERE k.school_id = ? AND k.school_year_id = ? AND k.active AND g.name " + grade
+                + " ORDER BY k.code LIMIT 1", Long.class, school, year).stream().findFirst().orElse(null);
+        Assumptions.assumeTrue(klass != null, "Trường mẫu thiếu lớp khối " + grade);
+        jdbc.update("INSERT INTO students (school_id, class_id, code, full_name, active, created_at)"
+                + " VALUES (?, ?, ?, 'Học sinh thử', ?, now())", school, klass, code, active);
     }
 
     private void signIn(String username) {

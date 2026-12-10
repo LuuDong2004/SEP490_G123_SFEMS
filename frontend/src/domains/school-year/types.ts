@@ -91,7 +91,16 @@ export type ProgressRow = {
 
 export type InitClasses = "PROMOTE" | "COPY" | "EMPTY";
 
-export type InitResult = { schools: number; classes: number; assignments: number; adjustments: number; skippedAdjustments: number };
+/** `students`: học sinh chuyển lên lớp mới. `graduated`: học sinh lớp cuối cấp ra trường, không chuyển. */
+export type InitResult = {
+  schools: number;
+  classes: number;
+  students: number;
+  graduated: number;
+  assignments: number;
+  adjustments: number;
+  skippedAdjustments: number;
+};
 
 /** Kiểu điều chỉnh của trường trên một dòng (bước 3). `OUTSIDE` = nhu cầu ngoài thông tư trên dòng "Không được phép". */
 export type SchoolAdjustKind = "REDUCE" | "SUBSTITUTE" | "SHARED" | "CHOOSE_IN_GROUP" | "OUTSIDE";

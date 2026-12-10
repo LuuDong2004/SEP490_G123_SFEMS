@@ -18,7 +18,8 @@ const CLASS_OPTIONS: { value: InitClasses; label: string; hint: string }[] = [
 ];
 
 /**
- * Khai dữ liệu năm học mới (năm vừa thành hiện hành) cho trường của người dùng: lớp, phân công giáo viên, điều chỉnh chuẩn chép từ năm liền trước.
+ * Khai dữ liệu năm học mới (năm vừa thành hiện hành) cho trường của người dùng: lớp, học sinh (khi lên lớp tự động), phân công giáo viên,
+ * điều chỉnh chuẩn chép từ năm liền trước.
  * Việc của từng trường — Sở không khởi tạo thay.
  */
 export function InitYearDialog({ fromYear, target, onClose, onDone }: {
@@ -30,6 +31,7 @@ export function InitYearDialog({ fromYear, target, onClose, onDone }: {
   const { open: notify } = useNotification();
   const qc = useQueryClient();
   const [classes, setClasses] = useState<InitClasses>("PROMOTE");
+  const [students, setStudents] = useState(true);
   const [assignments, setAssignments] = useState(true);
   const [adjustments, setAdjustments] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -40,13 +42,21 @@ export function InitYearDialog({ fromYear, target, onClose, onDone }: {
     setError(null);
     try {
       const r = await kyInstance.post("school_year_profiles/init", {
-        json: { schoolYearId: target.id, classes, copyAssignments: assignments, copyAdjustments: adjustments },
+        json: {
+          schoolYearId: target.id,
+          classes,
+          copyAssignments: assignments,
+          copyAdjustments: adjustments,
+          copyStudents: classes === "PROMOTE" && students,
+        },
         timeout: 120_000,
       }).json<InitResult>();
       notify?.({
         type: "success",
         message: `Đã khai dữ liệu ${target.name.toLowerCase()}, rà soát rồi xác nhận đã khai`,
-        description: `${r.classes} lớp · ${r.assignments} phân công · ${r.adjustments} điều chỉnh`,
+        description: `${r.classes} lớp · ${r.students} học sinh lên lớp`
+          + (r.graduated > 0 ? ` (${r.graduated} học sinh cuối cấp ra trường)` : "")
+          + ` · ${r.assignments} phân công · ${r.adjustments} điều chỉnh`,
       });
       await qc.invalidateQueries();
       onDone(target.id);
@@ -78,6 +88,18 @@ export function InitYearDialog({ fromYear, target, onClose, onDone }: {
               </label>
             ))}
           </fieldset>
+          <label className={cn("flex items-start gap-3", classes !== "PROMOTE" && "text-muted-foreground")}>
+            <Checkbox className="mt-0.5" checked={classes === "PROMOTE" && students} disabled={classes !== "PROMOTE"}
+              onCheckedChange={(v) => setStudents(v === true)} />
+            <span>
+              <span className="block">Chuyển học sinh lên lớp mới</span>
+              <span className="text-muted-foreground text-xs">
+                {classes === "PROMOTE"
+                  ? "Học sinh lớp 10A1 sang 11A1, lớp cuối cấp ra trường. Học sinh lưu ban, chuyển đi sửa sau ở màn Học sinh"
+                  : "Chỉ áp dụng khi chọn lên lớp tự động"}
+              </span>
+            </span>
+          </label>
           <label className="flex items-center gap-3">
             <Checkbox checked={assignments} onCheckedChange={(v) => setAssignments(v === true)} />
             Chép phân công giáo viên (bỏ cán bộ đã nghỉ)
