@@ -327,7 +327,20 @@ public class ReportService {
      * khoản cả trường / Sở / UBND là cơ sở đang chọn, không chọn = cả trường (số nộp Sở).
      */
     Params resolve(Params params) {
-        return params.withCampus(campuses.effectiveFilter(params.campusId()));
+        Params resolved = params.withCampus(campuses.effectiveFilter(params.campusId()));
+        // Trường / cơ sở ngoài phạm vi người xem: 404 như màn mức đáp ứng (PQ-15) — trước đây trả bảng toàn số 0 mà phụ
+        // đề lại mang tên trường được hỏi, vừa lộ tên vừa cho số sai.
+        Set<Long> scope = visible.current();
+        if (scope != null) {
+            if (resolved.schoolId() != null && !scope.contains(resolved.schoolId())) {
+                throw new ResourceNotFoundException("School", resolved.schoolId());
+            }
+            Long campusSchool = resolved.campusId() == null ? null : campuses.schoolOfCampus(resolved.campusId());
+            if (resolved.campusId() != null && (campusSchool == null || !scope.contains(campusSchool))) {
+                throw new ResourceNotFoundException("Campus", resolved.campusId());
+            }
+        }
+        return resolved;
     }
 
     private Report compute(String name, Params params) {
@@ -778,7 +791,13 @@ public class ReportService {
                     " LEFT JOIN equipment_catalogs gc ON gc.id = l.catalog_id ", "gc.id, gc.name", "Thiết bị");
             default -> dim(group);
         };
-        String amount = "l.quantity * COALESCE(l.planned_unit_price, l.unit_price, 0)";
+        // Cùng luật với màn Tổng hợp kế hoạch (ProcurementPlanService.summary — XS-02): "Dự toán" = số TRƯỜNG XIN × đơn
+        // giá; "Dự toán đã duyệt" = số ĐƯA VÀO KẾ HOẠCH (chưa vào kế hoạch thì số xin) × đơn giá — phần Sở bớt không phải
+        // thứ sẽ mua. Đơn giá kế hoạch chỉ tính khi kế hoạch đã duyệt (đề xuất hoàn tất).
+        String price = "CASE WHEN " + PLANNED + " THEN COALESCE(l.planned_unit_price, l.unit_price, 0)"
+                + " ELSE COALESCE(l.unit_price, 0) END";
+        String amount = "l.quantity * " + price;
+        String approvedAmount = "COALESCE(l.planned_quantity, l.quantity) * " + price;
         String approved = "p.status IN ('APPROVED', 'COMPLETED')";
         String counts = " COUNT(DISTINCT p.id) AS proposals,"
                 + " COUNT(DISTINCT p.id) FILTER (WHERE p.status = 'PENDING') AS pending,"
@@ -796,7 +815,7 @@ public class ReportService {
                 + " COALESCE(SUM(done.received), 0) AS received,"
                 + " COALESCE(SUM(done.planned_quantity - done.received), 0) AS remaining,"
                 + " COALESCE(SUM(" + amount + "), 0) AS amount,"
-                + " COALESCE(SUM(" + amount + ") FILTER (WHERE " + approved + "), 0) AS approved_amount"
+                + " COALESCE(SUM(" + approvedAmount + ") FILTER (WHERE " + approved + "), 0) AS approved_amount"
                 + from + d.joins() + where + " GROUP BY " + d.groupBy() + " ORDER BY amount DESC, name", year, year);
         // Gộp theo loại, theo thiết bị: một đề xuất có ở nhiều nhóm, cộng các dòng lại ra số không có thật.
         Map<String, Object> totals = jdbc.queryForMap("SELECT" + counts + from + where, year, year);

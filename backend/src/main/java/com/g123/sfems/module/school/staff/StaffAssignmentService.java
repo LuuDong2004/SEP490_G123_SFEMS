@@ -1,5 +1,6 @@
 package com.g123.sfems.module.school.staff;
 
+import com.g123.sfems.shared.web.ListParams;
 import com.g123.sfems.domain.catalog.subject.Subject;
 import com.g123.sfems.domain.school.staff.Staff;
 import com.g123.sfems.domain.school.staff.StaffType;
@@ -114,7 +115,7 @@ public class StaffAssignmentService {
         }
         if (q != null && !q.isBlank()) {
             where.append(" AND (lower(st.name) LIKE ? OR lower(st.code) LIKE ?)");
-            String like = "%" + q.trim().toLowerCase() + "%";
+            String like = "%" + ListParams.escapeLike(q.trim().toLowerCase()) + "%";
             args.add(like);
             args.add(like);
         }

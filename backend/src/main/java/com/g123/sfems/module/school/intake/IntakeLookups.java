@@ -1,5 +1,6 @@
 package com.g123.sfems.module.school.intake;
 
+import com.g123.sfems.shared.web.ListParams;
 import com.g123.sfems.domain.catalog.enums.FundingSource;
 import com.g123.sfems.domain.school.intake.EquipmentIntakeDocument;
 import com.g123.sfems.domain.school.intake.EquipmentIntakeLine;
@@ -64,7 +65,7 @@ public class IntakeLookups {
     /** Nhà cung cấp trường đã mua, lần gần nhất trước; {@code q} lọc theo tên, mã số thuế hoặc liên hệ (điện thoại / email). Tối đa 20. */
     public List<SupplierHint> suppliers(Long schoolId, String q) {
         Long school = school(schoolId);
-        String like = "%" + (q == null ? "" : q.trim().toLowerCase(Locale.ROOT)) + "%";
+        String like = "%" + ListParams.escapeLike(q == null ? "" : q.trim().toLowerCase(Locale.ROOT)) + "%";
         List<EquipmentIntakeDocument> rows = entityManager.createQuery("""
                         select d from EquipmentIntakeDocument d join fetch d.intake i
                         where i.school.id = :school and d.supplier is not null and i.status in :live

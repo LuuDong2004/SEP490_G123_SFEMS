@@ -103,7 +103,13 @@ public class EquipmentItemsController {
         return o instanceof Map<?, ?> m ? m.get("name") : null;
     }
 
-    private static final Map<String, String> STATUS = Map.of("IN_STOCK", "Trong kho", "IN_USE", "Đang dùng");
+    // Đủ mọi trạng thái (BC-X01): thiếu "LOST" thì tệp xuất ghi mã thô thay cho "Mất".
+    private static final Map<String, String> STATUS = Map.of("IN_STOCK", "Trong kho", "IN_USE", "Đang dùng", "LOST", "Mất");
+
+    /** Chữ của cột Trạng thái trong tệp xuất; mã lạ thì để nguyên. */
+    static String statusLabel(Object status) {
+        return STATUS.getOrDefault(String.valueOf(status), String.valueOf(status));
+    }
 
     private static final Map<String, Col> COLUMNS = new java.util.LinkedHashMap<>();
 
@@ -115,7 +121,7 @@ public class EquipmentItemsController {
         COLUMNS.put("campus", new Col("Cơ sở", "text", r -> nameOf(r.get("campus"))));
         COLUMNS.put("quantity", new Col("SL", "number", r -> r.get("quantity")));
         COLUMNS.put("status", new Col("Trạng thái", "text",
-                r -> STATUS.getOrDefault(String.valueOf(r.get("status")), String.valueOf(r.get("status")))));
+                r -> statusLabel(r.get("status"))));
         COLUMNS.put("expiryDate", new Col("Hạn sử dụng", "text", r -> r.get("expiryDate")));
         COLUMNS.put("intake", new Col("Phiếu ghi tăng", "text",
                 r -> r.get("intake") instanceof Map<?, ?> m ? m.get("code") : null));

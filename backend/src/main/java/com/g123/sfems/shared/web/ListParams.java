@@ -82,7 +82,18 @@ public final class ListParams {
         int page = start / size;
 
         Sort sort = sort(sortable);
-        return PageRequest.of(page, size, sort.isSorted() ? sort : fallback);
+        return PageRequest.of(page, size, stable(sort.isSorted() ? sort : fallback));
+    }
+
+    /**
+     * Thêm {@code id} làm khoá phụ cuối cùng (BL-07): sắp theo cột có giá trị trùng (trạng thái, tên…) thì PostgreSQL trả
+     * thứ tự tuỳ ý giữa các trang — dòng lặp ở trang sau, dòng khác không bao giờ hiện. Mọi thực thể đều có {@code id}.
+     */
+    static Sort stable(Sort sort) {
+        if (sort.isUnsorted() || sort.getOrderFor("id") != null) {
+            return sort;
+        }
+        return sort.and(Sort.by(Sort.Order.asc("id")));
     }
 
     /** {@code _sort=a,b} + {@code _order=asc,desc} as a {@link Sort}. */
@@ -186,9 +197,20 @@ public final class ListParams {
         }
     }
 
-    /** Case-insensitive {@code LIKE} pattern for a {@code _like} value. */
+    /** Ký tự thoát của mọi mẫu {@code LIKE} dựng từ ô tìm — cũng là ký tự thoát mặc định của PostgreSQL. */
+    public static final char LIKE_ESCAPE = '\\';
+
+    /**
+     * Thoát {@code %}, {@code _} và {@code \} trong chữ người dùng gõ (PQ-20): không thì "%" hay "_" thành ký tự đại
+     * diện, tìm "%" ra toàn bộ danh sách.
+     */
+    public static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    /** Case-insensitive {@code LIKE} pattern for a {@code _like} value — dùng với {@link #LIKE_ESCAPE}. */
     public static String likePattern(String value) {
-        return "%" + value.toLowerCase(Locale.ROOT) + "%";
+        return "%" + escapeLike(value.toLowerCase(Locale.ROOT)) + "%";
     }
 
     // Chữ tiếng Việt có dấu (chữ thường, dạng dựng sẵn NFC) và chữ không dấu tương ứng,
@@ -213,6 +235,6 @@ public final class ListParams {
     public static Predicate foldedLike(CriteriaBuilder cb, Expression<String> expr, String term) {
         Expression<String> folded = cb.function("translate", String.class,
                 cb.lower(expr), cb.literal(VN_ACCENTED), cb.literal(VN_PLAIN));
-        return cb.like(folded, "%" + fold(term) + "%");
+        return cb.like(folded, "%" + escapeLike(fold(term)) + "%", LIKE_ESCAPE);
     }
 }

@@ -102,6 +102,23 @@ class PurchaseReportTest {
     }
 
     @Test
+    void approvedAmountFollowsThePlannedQuantity() {
+        // XS-02: trường xin 4 (600.000 đ), kế hoạch duyệt đưa 2; xin 3 (900.000 đ), kế hoạch bỏ (0).
+        long done = proposal("COMPLETED", null);
+        line(done, 1, catalog, 4, 2);
+        line(done, 2, other, 3, 0);
+        jdbc.update("UPDATE purchase_proposal_lines SET unit_price = CASE line_no WHEN 1 THEN 600000 ELSE 900000 END"
+                + " WHERE proposal_id = ?", done);
+
+        Map<String, Object> row = build("school").rows().get(0);
+        assertThat(((Number) row.get("amount")).longValue()).isEqualTo(4 * 600_000L + 3 * 900_000L);
+        assertThat(((Number) row.get("approved_amount")).longValue()).isEqualTo(2 * 600_000L);
+        Map<String, Object> dropped = build("catalog").rows().stream()
+                .filter(r -> number(r, "planned_quantity") == 0).findFirst().orElseThrow();
+        assertThat(((Number) dropped.get("approved_amount")).longValue()).isZero();
+    }
+
+    @Test
     void neverReceivesMoreThanPlanned() {
         long done = proposal("COMPLETED", null);
         line(done, 1, catalog, 2, null);

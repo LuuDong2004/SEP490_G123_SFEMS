@@ -270,9 +270,10 @@ public class DashboardService {
                 }, w.getValue()))
                 .toList();
 
-        List<Count> statuses = jdbc.query("""
-                SELECT e.status, COUNT(*) FROM equipment e WHERE TRUE""" + eq + " GROUP BY 1 ORDER BY 2 DESC",
-                (rs, i) -> new Count(rs.getString(1), rs.getString(1), rs.getLong(2)));
+        List<Count> statuses = jdbc.query("SELECT e.status, " + ReportService.statusLabel("e.status")
+                + ", COUNT(*) FROM equipment e WHERE TRUE" + eq + " GROUP BY 1, 2 ORDER BY 3 DESC",
+                // Nhãn tiếng Việt như báo cáo (BC-X01) — trước đây nhãn là mã thô IN_STOCK / IN_USE / LOST.
+                (rs, i) -> new Count(rs.getString(1), rs.getString(2), rs.getLong(3)));
 
         // 12 tháng gần nhất, màn hình chọn xem 3 / 6 / 12 tháng. Chỉ đọc lịch sử của các tháng đang vẽ (chỉ mục created_at, 171), không gộp cả bảng rồi mới bỏ bớt. Lùi
         // thêm một ngày vì mốc so ở UTC còn tháng thì tính theo giờ Việt Nam; dòng lọt sang tháng trước không
