@@ -142,6 +142,57 @@ class SchoolNormAdjustmentTest {
         assertThat(row(reduceCatalog).adjustment()).isNotNull();
     }
 
+    @Test
+    void adjustmentOfOneSchoolNeverTouchesAnotherSchool() {
+        // NH-X01: hai trường cùng cấp, đều không có điểm trường (campus trống), cùng điều chỉnh một dòng danh mục.
+        Long other = jdbc.queryForList("""
+                SELECT o.id FROM schools o JOIN schools s ON s.id = ? AND o.education_level_id = s.education_level_id
+                WHERE o.id <> s.id ORDER BY o.id LIMIT 1""", Long.class, school).stream().findFirst().orElse(null);
+        Assumptions.assumeTrue(other != null, "Thiếu trường thứ hai cùng cấp");
+        jdbc.update("UPDATE campuses SET active = FALSE WHERE school_id IN (?, ?)", school, other);
+        Long theirs = jdbc.queryForObject("""
+                INSERT INTO school_norm_adjustments (school_id, school_year_id, campus_id, norm_id, norm_code, catalog_id,
+                    kind, status, reason, created_at)
+                SELECT ?, ?, NULL, n.id, n.code, n.catalog_id, 'REDUCE', 'ACTIVE', 'Lý do của trường kia', now()
+                FROM equipment_norms n WHERE n.id = ? RETURNING id""", Long.class, other, year, reduceNorm);
+
+        adjustments.save(new SchoolNormAdjustmentService.Input(year, null, reduceNorm, "REDUCE", null, null, null,
+                "Lý do của trường mình"));
+
+        assertThat(jdbc.queryForObject("SELECT reason FROM school_norm_adjustments WHERE id = ?", String.class, theirs))
+                .isEqualTo("Lý do của trường kia");
+        assertThat(jdbc.queryForList("""
+                SELECT reason FROM school_norm_adjustments
+                WHERE school_id = ? AND school_year_id = ? AND norm_id = ? AND status <> 'EXPIRED'""", String.class,
+                school, year, reduceNorm)).containsExactly("Lý do của trường mình");
+    }
+
+    @Test
+    void copyToNewYearIgnoresAnotherSchoolsLine() {
+        // NH-X01 (copy): trường khác đã có dòng cùng danh mục ở năm mới thì điều chỉnh của trường mình vẫn được chép.
+        Long other = jdbc.queryForList("""
+                SELECT o.id FROM schools o JOIN schools s ON s.id = ? AND o.education_level_id = s.education_level_id
+                WHERE o.id <> s.id ORDER BY o.id LIMIT 1""", Long.class, school).stream().findFirst().orElse(null);
+        Long next = jdbc.queryForList("SELECT id FROM school_years WHERE id <> ? ORDER BY start_date DESC LIMIT 1",
+                Long.class, year).stream().findFirst().orElse(null);
+        Assumptions.assumeTrue(other != null && next != null, "Thiếu trường thứ hai hoặc năm học thứ hai");
+        jdbc.update("UPDATE campuses SET active = FALSE WHERE school_id IN (?, ?)", school, other);
+        adjustments.save(new SchoolNormAdjustmentService.Input(year, null, reduceNorm, "REDUCE", null, null, null,
+                "Chưa đủ phòng"));
+        jdbc.update("""
+                INSERT INTO school_norm_adjustments (school_id, school_year_id, campus_id, norm_id, norm_code, catalog_id,
+                    kind, status, reason, created_at)
+                SELECT ?, ?, NULL, n.id, n.code, n.catalog_id, 'REDUCE', 'ACTIVE', 'Trường kia', now()
+                FROM equipment_norms n WHERE n.id = ?""", other, next, reduceNorm);
+
+        int[] result = adjustments.copy(school, year, next);
+
+        assertThat(result[0]).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*)::int FROM school_norm_adjustments WHERE school_id = ? AND school_year_id = ? AND norm_id = ?""",
+                Integer.class, school, next, reduceNorm)).isEqualTo(1);
+    }
+
     private SchoolNormAdjustmentService.Input input(Long norm, String kind, Integer outside, String reason) {
         Long campus = jdbc.queryForList("SELECT id FROM campuses WHERE school_id = ? AND is_primary AND active",
                 Long.class, school).stream().findFirst().orElse(null);
