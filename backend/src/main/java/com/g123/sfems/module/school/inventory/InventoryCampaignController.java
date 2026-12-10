@@ -125,6 +125,19 @@ public class InventoryCampaignController {
         return respond(service.returnToDraft(id, request == null ? null : request.note()));
     }
 
+    /** Đóng đợt đã phát động: trường không lập phiếu mới theo đợt (KK-T16). */
+    @PostMapping("/{id}/close")
+    @PreAuthorize("hasAuthority('inventory_campaigns:write')")
+    public Response close(@PathVariable Long id) {
+        return respond(service.close(id));
+    }
+
+    @PostMapping("/{id}/reopen")
+    @PreAuthorize("hasAuthority('inventory_campaigns:write')")
+    public Response reopen(@PathVariable Long id) {
+        return respond(service.reopen(id));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('inventory_campaigns:delete')")
     public Response delete(@PathVariable Long id) {
@@ -148,6 +161,7 @@ public class InventoryCampaignController {
                 !c.isClosed() && c.getDeadline().isBefore(LocalDate.now()), c.getCreatedAt(),
                 c.getStatus().name(), c.getApprovalNote(), c.getSubmittedAt(), c.getApprovedAt(),
                 Map.of("write", actions.contains("write"), "delete", actions.contains("delete"),
-                        "submit", actions.contains("submit"), "approve", actions.contains("approve")));
+                        "submit", actions.contains("submit"), "approve", actions.contains("approve"),
+                        "close", actions.contains("close"), "reopen", actions.contains("reopen")));
     }
 }

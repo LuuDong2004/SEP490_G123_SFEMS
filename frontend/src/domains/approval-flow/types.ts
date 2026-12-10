@@ -11,6 +11,8 @@ export type ApprovalFlow = {
   steps: ApprovalStep[];
   /** `false`: luồng cố định theo nghiệp vụ (đề xuất mua sắm: trường rồi Sở), chỉ xem, không sửa được. */
   configurable: boolean;
+  /** Các cấp đặt được vào luồng (biên bản kiểm kê chỉ có cấp trường). */
+  allowedSteps: ApprovalStep[];
   customized: boolean;
   note: string | null;
   updatedAt: string | null;

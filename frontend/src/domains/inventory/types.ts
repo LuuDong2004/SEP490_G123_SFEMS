@@ -24,7 +24,7 @@ export type InventoryCampaign = {
   approvalNote: string | null;
   submittedAt: string | null;
   approvedAt: string | null;
-  _can?: { write?: boolean; delete?: boolean; submit?: boolean; approve?: boolean };
+  _can?: { write?: boolean; delete?: boolean; submit?: boolean; approve?: boolean; close?: boolean; reopen?: boolean };
 };
 
 export type CampaignApproval = "DRAFT" | "PENDING" | "APPROVED";
