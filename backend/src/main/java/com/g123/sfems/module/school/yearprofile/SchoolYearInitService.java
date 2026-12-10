@@ -101,6 +101,17 @@ public class SchoolYearInitService {
             throw new FieldValidationException("schoolYearId", "Chọn năm học");
         }
         Long year = request.schoolYearId();
+        // Chỉ khai cho năm học HIỆN HÀNH (NH-X02) — cùng luật màn hình hiện nút (SchoolYearProfileService.initYear). Khai
+        // vào năm đã qua hay năm chưa tới sinh lớp, học sinh, phân công làm lệch số liệu năm đó.
+        Boolean current = jdbc.queryForList("SELECT is_current FROM school_years WHERE id = ?", Boolean.class, year)
+                .stream().findFirst().orElse(null);
+        if (current == null) {
+            throw new FieldValidationException("schoolYearId", "Năm học không tồn tại");
+        }
+        if (!current) {
+            throw new FieldValidationException("schoolYearId",
+                    "Chỉ khai dữ liệu được cho năm học hiện hành — năm học này đã qua hoặc chưa bắt đầu");
+        }
         Long from = previousYear(year);
         List<Long> schools = List.of(ownSchool());
         Classes mode = request.classes() == null ? Classes.PROMOTE : request.classes();

@@ -111,6 +111,7 @@ class SchoolYearInitTest {
         int leaving = jdbc.queryForObject("SELECT count(*)::int FROM students s JOIN school_classes k ON k.id = s.class_id"
                 + " JOIN grades g ON g.id = k.grade_id WHERE k.school_id = ? AND k.school_year_id = ? AND k.active"
                 + " AND s.active AND g.name " + last, Integer.class, school, current);
+        makeCurrent(target);
         SchoolYearInitService.InitResult r = init.init(new SchoolYearInitService.InitRequest(target,
                 SchoolYearInitService.Classes.PROMOTE, true, true, true));
         assertThat(r.classes()).isEqualTo(notLast);
@@ -173,6 +174,7 @@ class SchoolYearInitTest {
                 Integer.class, school, target)).isZero();
 
         // Trường sửa: một em lưu ban, một em chuyển trường, em lớp 12 lưu ban.
+        makeCurrent(target);
         SchoolYearInitService.InitResult r = init.init(new SchoolYearInitService.InitRequest(target,
                 SchoolYearInitService.Classes.PROMOTE, false, false, true, List.of(
                         new SchoolYearInitService.StudentDecision(repeat.studentId(), SchoolYearInitService.Outcome.REPEAT),
@@ -218,6 +220,7 @@ class SchoolYearInitTest {
                 .findFirst().orElse(null);
         Assumptions.assumeTrue(other != null, "Trường mẫu chỉ có một lớp trong khối");
         String wanted = SchoolYearInitService.promote(other);
+        makeCurrent(target);
         init.init(new SchoolYearInitService.InitRequest(target, SchoolYearInitService.Classes.PROMOTE, false, false, true,
                 List.of(new SchoolYearInitService.StudentDecision(me.studentId(), SchoolYearInitService.Outcome.PROMOTE,
                         wanted))));
@@ -244,6 +247,7 @@ class SchoolYearInitTest {
         SchoolYearInitService.StudentPlan me = init.preview(target).stream().filter(p -> p.code().equals("TEST-HS-SAI"))
                 .findFirst().orElseThrow();
         // Lên lớp mà xếp vào lớp cùng khối cũ (không phải khối trên) thì bị chặn.
+        makeCurrent(target);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> init.init(new SchoolYearInitService.InitRequest(target,
                 SchoolYearInitService.Classes.PROMOTE, false, false, true,
                 List.of(new SchoolYearInitService.StudentDecision(me.studentId(), SchoolYearInitService.Outcome.PROMOTE,
@@ -267,6 +271,7 @@ class SchoolYearInitTest {
         jdbc.update("DELETE FROM school_classes WHERE school_id = ? AND school_year_id = ?", school, target);
         addStudent(school, current, "= 'Lớp 12'", "TEST-HS-12", true);
         Long id = jdbc.queryForObject("SELECT id FROM students WHERE code = 'TEST-HS-12' AND school_id = ?", Long.class, school);
+        makeCurrent(target);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> init.init(new SchoolYearInitService.InitRequest(target,
                 SchoolYearInitService.Classes.PROMOTE, false, false, true,
                 List.of(new SchoolYearInitService.StudentDecision(id, SchoolYearInitService.Outcome.PROMOTE)))))
@@ -274,6 +279,25 @@ class SchoolYearInitTest {
     }
 
     /** Thêm một học sinh thử vào lớp đầu tiên của năm {@code year} có tên khối thoả {@code grade} (VD "= 'Lớp 12'"). */
+    /** Khai dữ liệu chỉ cho năm học hiện hành (NH-X02): năm thử thành năm hiện hành, trong giao dịch của test. */
+    private void makeCurrent(Long year) {
+        // Hai lệnh: chỉ mục duy nhất trên năm hiện hành kiểm từng dòng, bật năm mới trước khi tắt năm cũ là trùng.
+        jdbc.update("UPDATE school_years SET is_current = FALSE WHERE is_current");
+        jdbc.update("UPDATE school_years SET is_current = TRUE WHERE id = ?", year);
+    }
+
+    @Test
+    void onlyTheCurrentYearCanBeInitialised() {
+        signIn(TestAccounts.schoolLeader(jdbc));
+        Long notCurrent = jdbc.queryForList("SELECT id FROM school_years WHERE NOT is_current ORDER BY start_date LIMIT 1",
+                Long.class).stream().findFirst().orElse(null);
+        Assumptions.assumeTrue(notCurrent != null, "Danh mục chỉ có một năm học");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> init.init(new SchoolYearInitService.InitRequest(notCurrent,
+                SchoolYearInitService.Classes.PROMOTE, false, false, false, null)))
+                .isInstanceOf(com.g123.sfems.shared.exception.FieldValidationException.class)
+                .hasMessageContaining("năm học hiện hành");
+    }
+
     private void addStudent(Long school, Long year, String grade, String code, boolean active) {
         // "Lớp 12" trong ca thử nghĩa là khối cuối cấp — đổi sang khối cuối thật theo cấp học của trường thử.
         String lastGrade = jdbc.queryForObject("""

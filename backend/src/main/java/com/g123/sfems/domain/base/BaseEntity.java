@@ -78,6 +78,14 @@ public abstract class BaseEntity {
         }
     }
 
+    /**
+     * Đánh dấu bản ghi vừa đổi dù chỉ bảng con (dòng phiếu) đổi — {@code @PreUpdate} không chạy khi chính hàng này
+     * không bẩn, mà dấu {@code updatedAt} là thứ kiểm xung đột khi hai người cùng sửa (BL-11).
+     */
+    public void touch() {
+        onUpdate();
+    }
+
     @PreUpdate
     void onUpdate() {
         updatedAt = Instant.now();

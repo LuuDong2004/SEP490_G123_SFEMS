@@ -1,5 +1,8 @@
 package com.g123.sfems.module.school.voucher;
 
+import com.g123.sfems.shared.exception.ConflictException;
+import java.time.temporal.ChronoUnit;
+import java.time.Instant;
 import com.g123.sfems.domain.organization.School;
 import com.g123.sfems.domain.school.voucher.SchoolVoucher;
 import com.g123.sfems.domain.school.voucher.VoucherStatus;
@@ -256,10 +259,25 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
 
     @Transactional
     public V update(Long id, P request, IdRef school) {
+        return update(id, request, school, null);
+    }
+
+    /**
+     * {@code seenUpdatedAt}: dấu {@code updatedAt} của bản người sửa đã đọc (tiêu đề {@code If-Match}). Khác bản đang
+     * khoá — người khác đã lưu sau khi mình mở — thì 409, không ghi đè im lặng (BL-11). Vắng thì không kiểm (gọi API
+     * trực tiếp, bản cũ của màn hình).
+     */
+    @Transactional
+    public V update(Long id, P request, IdRef school, Instant seenUpdatedAt) {
         V voucher = writable(id);
         // Khoá trước khi kiểm nháp: không có @Version và UPDATE ghi mọi cột, nên một lần lưu đọc phiếu lúc còn nháp mà
         // commit sau lần Trình sẽ kéo phiếu về nháp (mất số phiếu, bước duyệt) dù nhật ký ghi đã trình.
         lockAndReread(voucher);
+        if (seenUpdatedAt != null && voucher.getUpdatedAt() != null
+                && !seenUpdatedAt.truncatedTo(ChronoUnit.MILLIS).equals(voucher.getUpdatedAt().truncatedTo(ChronoUnit.MILLIS))) {
+            throw new ConflictException("Phiếu vừa được người khác sửa sau khi bạn mở. Tải lại phiếu để xem bản mới rồi "
+                    + "sửa tiếp — thay đổi của bạn chưa được lưu.");
+        }
         requireDraft(voucher);
         if (school != null && school.id() != null && !school.id().equals(voucher.getSchool().getId())) {
             throw new FieldValidationException("school", "Không đổi được trường sau khi tạo phiếu");
@@ -274,7 +292,11 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
         validate(voucher);
         campus.requireWritable(campusShape(), voucher, anchored);
         rowLevel.checkWritable(voucher);
-        return initialize(repository.persist(voucher));
+        voucher.touch();
+        V saved = repository.persist(voucher);
+        // Ghi ngay để dấu updatedAt trả về đúng là dấu đã lưu — lần lưu sau gửi lại nó (If-Match).
+        repository.flush();
+        return initialize(saved);
     }
 
     @Transactional

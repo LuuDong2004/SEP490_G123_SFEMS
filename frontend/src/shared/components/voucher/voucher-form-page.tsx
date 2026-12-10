@@ -121,12 +121,16 @@ export function VoucherFormPage({
   }
   // Lưu rồi trình / ghi nhận ngay: chỉ báo một câu nói điều đã xảy ra ("Đã trình phiếu"), không kèm câu lưu.
   const silentSave = useRef(false);
+  // Dấu "đã sửa lúc" của bản đang mở — gửi kèm lần lưu (If-Match); người khác lưu trước thì máy chủ trả 409 thay vì
+  // ghi đè im lặng (BL-11).
+  const [seenAt, setSeenAt] = useState<string>();
   const {
     refineCore: { onFinish, query },
     ...form
   } = useForm({
     refineCoreProps: {
       redirect: "show",
+      mutationMeta: mode === "edit" && seenAt ? { headers: { "If-Match": `"${seenAt}"` } } : undefined,
       successNotification: () => (silentSave.current ? false : { type: "success", message: "Đã lưu phiếu" }),
     },
     defaultValues: { ...defaults, ...presets, details: {} } as Record<string, any>,
@@ -157,6 +161,7 @@ export function VoucherFormPage({
   const dismiss = () => confirmDiscard(() => go({ to: listUrl, type: "replace" }));
   useEffect(() => {
     if (mode === "edit" && record && toForm) form.reset({ ...toForm(record), details: record.details ?? {} });
+    if (mode === "edit") setSeenAt(record?.updatedAt ?? undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, record?.id, record?.updatedAt]);
   // Ô bắt buộc lúc trình được đánh dấu lỗi khi bấm mục đó ở "Cần hoàn thiện" (viền đỏ + câu nhắc); điền xong thì tự gỡ.

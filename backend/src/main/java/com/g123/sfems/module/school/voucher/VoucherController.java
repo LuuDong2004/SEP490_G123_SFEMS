@@ -21,6 +21,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -166,9 +167,22 @@ public abstract class VoucherController<V extends SchoolVoucher, C extends Vouch
     }
 
     @RequestMapping(value = "/{id}", method = {RequestMethod.PATCH, RequestMethod.PUT})
-    public Object update(@PathVariable Long id, @Valid @RequestBody P request) {
+    public Object update(@PathVariable Long id, @Valid @RequestBody P request,
+            @RequestHeader(value = "If-Match", required = false) String ifMatch) {
         require("write");
-        return respond(service.update(id, request, request.school()));
+        return respond(service.update(id, request, request.school(), seenAt(ifMatch)));
+    }
+
+    /** {@code If-Match: "2026-12-10T08:00:00.123Z"} — dấu updatedAt màn hình đã đọc (BL-11). Không đọc được thì bỏ qua. */
+    private static java.time.Instant seenAt(String ifMatch) {
+        if (ifMatch == null || ifMatch.isBlank()) {
+            return null;
+        }
+        try {
+            return java.time.Instant.parse(ifMatch.trim().replaceFirst("^W/", "").replace("\"", ""));
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
     }
 
     @PostMapping("/{id}/submit")
