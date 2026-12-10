@@ -3,6 +3,7 @@ package com.g123.sfems.module.school.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -146,15 +147,17 @@ class InventorySessionApproveTest {
     }
 
     @Test
-    @DisplayName("UTCID07 - B: lô Sodium chloride (NaCl) đếm 95 / 99 g → chỉ ghi trên biên bản, sổ giữ 99")
+    @DisplayName("UTCID07 - B: lô Sodium chloride (NaCl) đếm 95 / 99 g → số lượng trên sổ thành 95 (KK-T20)")
     void utcid07() {
         Equipment lot = f.naclLot();
         InventoryLine line = InventoryFixture.counted(InventoryFixture.line(52754L, 1, lot), true, f.roomChemistry,
                 EquipmentCondition.TOT);
+        line.setExpectedQuantity(new BigDecimal("99"));
         line.setCountedQuantity(new BigDecimal("95"));
         approve(pending(line), "Đồng ý");
-        verifyNoInteractions(f.lifecycle);
-        assertThat(lot.getQuantity()).isEqualByComparingTo("99");
+        verify(f.lifecycle).quantity(eq(lot), argThat(q -> q.compareTo(new BigDecimal("95")) == 0),
+                eq(com.g123.sfems.domain.school.equipment.EquipmentHistory.Action.KIEM_KE), any(),
+                eq("Kiểm kê: đếm được 95, sổ ghi 99"));
     }
 
     @Test

@@ -418,7 +418,8 @@ public class InventorySessionService
      * Biên bản được duyệt: ghi kết quả vào hồ sơ từng tài sản (đúng như hộp duyệt nói) — khớp thì một dòng lịch sử;
      * thiếu → "Mất"; sai vị trí → chuyển về phòng thực tế thấy, kèm trạng thái theo phòng mới (kho → Trong kho, phòng
      * khác → Đang sử dụng, cùng luật với {@code EquipmentService.isStoreroom}); tình trạng thấy khác sổ → ghi tình trạng
-     * thấy (hồ sơ không cho sửa tay tình trạng, kiểm kê là đường đổi nó). Thiếu số lượng chỉ ghi trong biên bản.
+     * thấy (hồ sơ không cho sửa tay tình trạng, kiểm kê là đường đổi nó); lô theo số lượng đếm thiếu → số lượng trên sổ
+     * thành số đếm được (KK-T20).
      * Thừa → phiếu ghi tăng nháp. Tài sản đã ở trạng thái khác (vd. đã mất từ trước) thì chỉ ghi lịch sử.
      */
     @Override
@@ -454,6 +455,15 @@ public class InventorySessionService
                     if (item.getStatus() != status) {
                         lifecycle.status(item, status, Action.KIEM_KE, ref, note);
                     }
+                } else {
+                    lifecycle.event(item, Action.KIEM_KE, ref, note);
+                }
+            }
+            if (found.contains(Discrepancy.SHORTAGE)) {
+                String note = "Kiểm kê: đếm được " + EquipmentLifecycle.quantityLabel(line.getCountedQuantity())
+                        + ", sổ ghi " + EquipmentLifecycle.quantityLabel(line.getExpectedQuantity());
+                if (onBook) {
+                    lifecycle.quantity(item, line.getCountedQuantity(), Action.KIEM_KE, ref, note);
                 } else {
                     lifecycle.event(item, Action.KIEM_KE, ref, note);
                 }
