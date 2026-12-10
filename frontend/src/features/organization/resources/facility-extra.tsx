@@ -1,4 +1,5 @@
 import { canWriteRecord } from "@/shared/lib/can-write";
+import { useSchoolYear } from "@/shared/hooks/use-school-year";
 import { FormHint } from "@/shared/components/form/help-hint";
 import { useList, useOne, type CrudFilter } from "@refinedev/core";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -1268,11 +1269,18 @@ function RoomInfo({ record: r }: { record: any }) {
   const area = r?.roomType?.kind === "AREA";
   const params = Object.entries((r?.params ?? {}) as Record<string, string>);
   // Lớp đang học ở phòng — thay thông số "Dành cho khối lớp" gõ tay (241): khối của phòng suy từ lớp, không khai.
+  // Chỉ lớp của năm học đang làm việc (chọn trên header): lên lớp giữ phòng của lớp năm trước, không lọc thì phòng hiện
+  // cả 10A1 năm cũ lẫn 11A1 năm mới.
+  const { id: yearId } = useSchoolYear();
   const { result: classResult } = useList<any>({
     resource: "school_classes",
-    filters: [{ field: "school.id", operator: "eq", value: r?.school?.id }, { field: "room.id", operator: "eq", value: r?.id }],
+    filters: [
+      { field: "school.id", operator: "eq", value: r?.school?.id },
+      { field: "room.id", operator: "eq", value: r?.id },
+      ...(yearId != null ? [{ field: "schoolYear.id", operator: "eq" as const, value: yearId }] : []),
+    ],
     pagination: { currentPage: 1, pageSize: 50 },
-    queryOptions: { enabled: !!r?.id && !!r?.school?.id && !area },
+    queryOptions: { enabled: !!r?.id && !!r?.school?.id && !area && yearId != null },
   });
   const classes = (classResult?.data ?? []).map((c: any) => (c.grade?.name ? `${c.code ?? c.name} (${c.grade.name.toLowerCase()})` : c.code ?? c.name)).join(", ");
   const days = r?.openDays?.length ? OPEN_DAYS.filter((d) => r.openDays.includes(d.value)).map((d) => d.short).join(", ") : "Mọi ngày";
