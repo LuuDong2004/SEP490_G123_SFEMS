@@ -16,6 +16,7 @@ import com.g123.sfems.shared.exception.ConflictException;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import java.math.BigDecimal;
 import com.g123.sfems.shared.exception.ResourceNotFoundException;
+import com.g123.sfems.shared.security.AuthoritiesChanged;
 import com.g123.sfems.shared.security.rowlevel.Action;
 import com.g123.sfems.shared.web.ListParams;
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -51,6 +53,7 @@ public class SchoolService {
     private final WardService wards;
     private final RowLevelSecurity rowLevel;
     private final ManagedSchoolsCache managedSchools;
+    private final ApplicationEventPublisher events;
     private CodeGenerator codes;
 
     /** Tiêm qua setter — sinh mã trường theo quy tắc "schools" (Quy tắc sinh mã của Sở). */
@@ -65,8 +68,10 @@ public class SchoolService {
             EducationLevelService educationLevels,
             WardService wards,
             RowLevelSecurity rowLevel,
-            ManagedSchoolsCache managedSchools) {
+            ManagedSchoolsCache managedSchools,
+            ApplicationEventPublisher events) {
         this.repository = repository;
+        this.events = events;
         this.managedSchools = managedSchools;
         this.departments = departments;
         this.educationLevels = educationLevels;
@@ -219,18 +224,23 @@ public class SchoolService {
             // sửa tay sẽ gọi một dữ liệu đã đúng là đáng ngờ.
             school.setDepartmentSource(null);
         }
-        // Ba trạng thái: vắng mặt là để nguyên, {"id": null} là xoá,
-        // {"id": n} là gán. Xem javadoc của EducationLevelRef.
+        // Vắng mặt là để nguyên, {"id": n} là đổi. Không gỡ về trống được (TC-X01): như lúc tạo, cấp học quyết định khối
+        // lớp, danh mục tối thiểu, chuẩn CSVC của trường.
         if (request.educationLevel() != null) {
             Long levelId = request.educationLevel().id();
-            EducationLevel level = levelId == null ? null : educationLevels.get(levelId);
+            if (levelId == null) {
+                throw new FieldValidationException("educationLevel", "Chọn cấp học — trường phải có cấp học");
+            }
+            EducationLevel level = educationLevels.get(levelId);
             school.setEducationLevel(level);
         }
         if (request.shortCode() != null) {
             String shortCode = SchoolShortCodes.normalize(trimToNull(request.shortCode()));
-            if (shortCode != null) {
-                requireShortCodeAvailable(shortCode, school.getId());
+            // Mã hai ký tự là phần TR của mã thiết bị — trống thì không cấp được mã chuẩn (TC-X01).
+            if (shortCode == null) {
+                throw new FieldValidationException("shortCode", "Nhập mã hai ký tự của trường — đây là phần mã trường trong mã thiết bị");
             }
+            requireShortCodeAvailable(shortCode, school.getId());
             school.setShortCode(shortCode);
         }
         if (request.moetCode() != null) {
@@ -255,8 +265,11 @@ public class SchoolService {
         if (request.landArea() != null || request.constructionArea() != null) {
             requireAreasFit(school.getLandArea(), school.getConstructionArea());
         }
-        if (request.status() != null) {
+        if (request.status() != null && request.status() != school.getStatus()) {
             school.setStatus(request.status());
+            // Tài khoản của trường ngưng hoạt động chỉ còn quyền xem (TC-T03, UserService.authorityFacts): xoá bộ nhớ
+            // đệm quyền để có hiệu lực ngay, không đợi hết hạn.
+            events.publishEvent(new AuthoritiesChanged.ForEveryone());
         }
 
         rowLevel.checkWritable(school);

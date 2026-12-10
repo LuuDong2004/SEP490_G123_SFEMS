@@ -231,6 +231,10 @@ public class StaffAssignmentService {
         if (!"TEACHER".equals(staff.get("staff_type"))) {
             throw new FieldValidationException("staff", "Chỉ phân công giáo viên");
         }
+        if (!Boolean.TRUE.equals(staff.get("active"))) {
+            // Cán bộ đã nghỉ không nhận phân công mới (TC-T10) — danh sách ứng viên đã lọc, API cũng phải chặn.
+            throw new FieldValidationException("staff", staff.get("name") + " đã nghỉ việc — không phân công được");
+        }
         Long campus = campusOf(school, in.campus(), staff.get("campus_id") == null ? null
                 : ((Number) staff.get("campus_id")).longValue());
         guard(school, year, campus);

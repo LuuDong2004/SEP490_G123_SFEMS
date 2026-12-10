@@ -4,6 +4,7 @@ import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.domain.security.user.UserType;
 import com.g123.sfems.shared.security.PasswordPolicy;
 import com.g123.sfems.domain.organization.DepartmentOfEducation;
+import com.g123.sfems.domain.organization.OrgStatus;
 import com.g123.sfems.domain.organization.School;
 import com.g123.sfems.domain.security.role.Role;
 import com.g123.sfems.domain.security.user.AgencyUser;
@@ -153,6 +154,11 @@ public class UserService {
             roleCodes.add((String) role[1]);
         }
         Set<String> permissions = new TreeSet<>(repository.authorityPermissionCodes(id));
+        if (h.length > 6 && h[6] == OrgStatus.INACTIVE) {
+            // Trường đã ngưng hoạt động (TC-T03): tài khoản của trường chỉ còn xem / xuất — không lập phiếu, không sửa
+            // dữ liệu. Đổi trạng thái trường xoá bộ nhớ đệm quyền (SchoolService.update) nên có hiệu lực ngay.
+            permissions.removeIf(code -> !code.endsWith(":read") && !code.endsWith(":export"));
+        }
         return Optional.of(new AuthorityFacts(
                 h[0] == UserStatus.ACTIVE, roleCodes, roleIds, permissions,
                 h[1] == null ? null : ((Number) h[1]).longValue(),

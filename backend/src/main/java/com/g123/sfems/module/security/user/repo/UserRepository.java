@@ -62,7 +62,8 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
             + " (select su.school.id from SchoolUser su where su.id = u.id),"
             + " (select so.managingBody.id from SoUser so where so.id = u.id),"
             + " u.passwordChangedAt, u.mfaEmail,"
-            + " (select su.campus.id from SchoolUser su where su.id = u.id)"
+            + " (select su.campus.id from SchoolUser su where su.id = u.id),"
+            + " (select su.school.status from SchoolUser su where su.id = u.id)"
             + " from User u where u.id = :id")
     List<Object[]> authorityHeader(@Param("id") Long id);
 

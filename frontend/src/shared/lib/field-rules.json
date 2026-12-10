@@ -120,9 +120,24 @@
       "max" : 1000000,
       "scale" : 2
     },
+    "POSITIVE_AREA" : {
+      "min" : 0.01,
+      "max" : 1000000,
+      "scale" : 2
+    },
+    "ROOM_AREA" : {
+      "min" : 0.01,
+      "max" : 10000,
+      "scale" : 2
+    },
     "COUNT" : {
       "min" : 0,
       "max" : 99999,
+      "scale" : 0
+    },
+    "CAPACITY" : {
+      "min" : 1,
+      "max" : 2000,
       "scale" : 0
     },
     "WARRANTY_MONTHS" : {

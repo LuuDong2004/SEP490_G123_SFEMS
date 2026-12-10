@@ -22,8 +22,17 @@ public enum NumberRule {
     PERCENT("0", "100", 2),
     /** Diện tích (m²) của phòng, khu vực: không âm, hai số lẻ, tới một triệu m². */
     AREA("0", "1000000", 2),
+    /**
+     * Diện tích PHẢI CÓ của phòng, khu vực, sàn khối nhà: lớn hơn 0 (TC-X02 — câu "phải từ 0" mà nhập 0 lại bị chặn).
+     * Hai số lẻ nên mức thấp nhất là 0,01 m².
+     */
+    POSITIVE_AREA("0.01", "1000000", 2),
+    /** Diện tích một phòng, khu vực: 0,01 – 10.000 m² (cùng trần {@code RoomService.MAX_AREA}). */
+    ROOM_AREA("0.01", "10000", 2),
     /** Số đếm không âm: sĩ số, số lớp, số tháng bảo hành, thứ tự. */
     COUNT("0", "99999", 0),
+    /** Sức chứa của phòng: 1 – 2.000 chỗ (TC-X02; cùng trần {@code RoomService.MAX_CAPACITY}). */
+    CAPACITY("1", "2000", 0),
     /** Số tháng bảo hành: 0–600 (50 năm) — đầu phiếu, từng dòng, từng thiết bị cùng một trần (rà soát 27/11/2026). */
     WARRANTY_MONTHS("0", "600", 0),
     /** Năm (sản xuất, đưa vào sử dụng, ngân sách). Trần là năm nay + 1, tính lúc kiểm. */

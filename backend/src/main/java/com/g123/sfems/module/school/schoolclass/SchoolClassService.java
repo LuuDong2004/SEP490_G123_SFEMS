@@ -314,6 +314,13 @@ public class SchoolClassService
             throw new FieldValidationException("homeroomTeacher",
                     "%s không phải giáo viên — chủ nhiệm phải là giáo viên".formatted(teacher.getName()));
         }
+        // Cán bộ đã nghỉ không nhận chủ nhiệm mới (TC-T10). Lớp đã có chủ nhiệm đó từ trước vẫn sửa được ô khác.
+        boolean unchanged = teacher != null && item.getHomeroomTeacher() != null
+                && teacher.getId().equals(item.getHomeroomTeacher().getId());
+        if (teacher != null && !unchanged && !Boolean.TRUE.equals(teacher.getActive())) {
+            throw new FieldValidationException("homeroomTeacher",
+                    "%s đã nghỉ việc — không chọn làm chủ nhiệm được".formatted(teacher.getName()));
+        }
         item.setHomeroomTeacher(teacher);
     }
 
