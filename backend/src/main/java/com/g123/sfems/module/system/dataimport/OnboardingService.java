@@ -6,6 +6,7 @@ import com.g123.sfems.domain.catalog.enums.StaffPosition;
 import com.g123.sfems.domain.catalog.equipmentcatalog.CatalogOrigin;
 import com.g123.sfems.domain.catalog.equipmentcatalog.TrackingType;
 import com.g123.sfems.domain.catalog.originsource.OriginRule;
+import com.g123.sfems.domain.school.equipment.Equipment;
 import com.g123.sfems.domain.school.staff.StaffType;
 import com.g123.sfems.module.catalog.base.dto.IdRef;
 import com.g123.sfems.module.catalog.equipmentcatalog.EquipmentCatalogService;
@@ -475,6 +476,9 @@ public class OnboardingService {
     // ------------------------------------------------------------------ tải lên, sửa
 
     /** Tệp chỉ có trang Thiết bị mà trường đã khoá khai thiết bị ban đầu. */
+    static final String EQUIPMENT_LOCKED_COMMIT = "Trường đã chốt số dư đầu kỳ — trang Thiết bị không còn nhận: %d dòng"
+            + " Thiết bị của lô đã được bỏ qua, không vào sổ. Thiết bị mới lập phiếu ghi tăng. Bấm Ghi lại để ghi phần còn lại";
+
     static final String EQUIPMENT_LOCKED_FILE = "Trường đã khoá khai thiết bị ban đầu — trang Thiết bị không nhận nữa, "
             + "tệp không còn trang nào khác. Thiết bị mới lập phiếu ghi tăng";
 
@@ -734,6 +738,16 @@ public class OnboardingService {
         }
         long schoolId = requireDraft(id);
         List<Staged> staged = staged(id);
+        // KK-X02: trường đã chốt số dư đầu kỳ thì trang Thiết bị không còn nhận. Lô tải trước lúc chốt còn dòng Thiết bị:
+        // đánh dấu bỏ qua (giữ lại, không rollback) và báo rõ, không ghi phần còn lại một cách im lặng.
+        if (equipmentLocked(schoolId)) {
+            long dropped = staged.stream().filter(r -> r.sheet().equipment() && !r.skipped()).count();
+            if (dropped > 0) {
+                jdbc.update("UPDATE data_import_rows SET skipped = TRUE WHERE batch_id = ? AND sheet IN (?, ?)", id,
+                        OnboardingSheet.EQUIPMENT.name(), OnboardingSheet.EQUIPMENT_OUTSIDE.name());
+                throw new RowsInError(EQUIPMENT_LOCKED_COMMIT.formatted(dropped));
+            }
+        }
         Map<Long, Result> results = validator.validate(schoolId, staged);
         persist(results);
         long errors = results.values().stream().filter(r -> OnboardingValidator.ERROR.equals(r.status())).count();
@@ -830,6 +844,11 @@ public class OnboardingService {
             created.computeIfAbsent(rs.getString("resource"), k -> new ArrayList<>()).add(rs.getLong("record_id"));
         }, id);
         Long[] equipmentIds = ids(created, "equipment");
+        // KK-X01: sau khi chốt số dư đầu kỳ, thiết bị trên sổ chỉ ra khỏi sổ qua kiểm kê — hoàn tác lô không được xoá.
+        if (equipmentIds.length > 0 && equipmentLocked(((Number) batch.get("school_id")).longValue())) {
+            throw new ConflictException("Trường đã chốt số dư đầu kỳ — thiết bị của lô đã vào sổ, không hoàn tác được."
+                    + " Thiết bị chỉ ra khỏi sổ qua biên bản kiểm kê");
+        }
         Integer historyAtCommit = (Integer) batch.get("history_count");
         if (equipmentIds.length > 0) {
             Integer history = jdbc.queryForObject("SELECT COUNT(*) FROM equipment_history WHERE equipment_id = ANY (?)",
@@ -1074,14 +1093,20 @@ public class OnboardingService {
             if (catalog == null) {
                 catalog = newItems.computeIfAbsent(c.newItem().key(), k -> createItem(c));
             }
-            EquipmentRequest request = new EquipmentRequest(c.legacy(), c.name(), null, true, c.note(), school,
+            // Mã cũ là mã CŨ (legacy_code): mỗi bản sao được hệ thống cấp mã chuẩn riêng, nhập lại tệp nhận ra dòng đã
+            // có qua legacy_code (TS-T18, TS-T20). Trước đây mã cũ thành mã hiện hành — bản sao thứ hai trùng mã.
+            EquipmentRequest request = new EquipmentRequest(null, c.name(), null, true, c.note(), school,
                     new IdRef(catalog), null, null, c.serial(), null, null, null, c.quantity(),
                     c.originSource() == null ? null : new IdRef(c.originSource()), null, c.funding(), null, c.year(),
                     c.receivedDate(), c.receivedDate(), c.originalValue(), null, null,
                     ref(OnboardingSheet.ROOM, c.room()), ref(OnboardingSheet.STAFF, c.manager()),
                     c.condition(), null);
             for (int i = 0; i < c.copies(); i++) {
-                Long id = equipment.create(request).getId();
+                Equipment created = equipment.create(request);
+                if (c.legacy() != null && created.getLegacyCode() == null) {
+                    created.setLegacyCode(c.legacy());
+                }
+                Long id = created.getId();
                 equipmentIds.add(id);
                 record("equipment", id);
                 tick();

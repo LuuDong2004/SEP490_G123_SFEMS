@@ -1,5 +1,6 @@
 package com.g123.sfems.module.report;
 
+import com.g123.sfems.shared.web.ListParams;
 import com.g123.sfems.module.organization.school.service.VisibleSchools;
 import com.g123.sfems.module.security.rowlevel.service.RowLevelPrincipalResolver;
 import com.g123.sfems.shared.exception.FieldValidationException;
@@ -175,7 +176,7 @@ public class ReportSnapshotService {
         }
         if (q != null && !q.isBlank()) {
             parts.add("(lower(r.title) LIKE ? OR lower(coalesce(r.note, '')) LIKE ? OR lower(coalesce(r.created_by_name, '')) LIKE ?)");
-            String like = "%" + q.trim().toLowerCase() + "%";
+            String like = "%" + ListParams.escapeLike(q.trim().toLowerCase()) + "%";
             args.add(like);
             args.add(like);
             args.add(like);

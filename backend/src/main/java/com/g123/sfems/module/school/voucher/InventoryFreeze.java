@@ -77,6 +77,26 @@ public class InventoryFreeze {
         }
     }
 
+    /**
+     * Từ chối (422) nếu SỬA hồ sơ một tài sản đang nằm trong {@code (trường, phòng)} đang kiểm kê (KK-T08, TS-T14): hồ sơ
+     * sửa giữa chừng làm biên bản lệch với bản sổ tổ kiểm kê đã chụp. Đổi tài sản qua kiểm kê thì chờ phiếu hoàn tất.
+     */
+    public void requireItemNotFrozen(Long schoolId, Long roomId, String field) {
+        if (schoolId == null) {
+            return;
+        }
+        Map<String, Object> session = countingSession("SELECT CAST(? AS BIGINT), CAST(? AS BIGINT)",
+                new Object[] {schoolId, roomId});
+        if (session != null) {
+            throw new FieldValidationException(field, editMessage(session));
+        }
+    }
+
+    static String editMessage(Map<String, Object> session) {
+        return "Đang kiểm kê %s theo %s — số liệu đang khoá. Sửa hồ sơ thiết bị sau khi phiếu kiểm kê hoàn tất"
+                .formatted(scope(session), which(session));
+    }
+
     /** Phiếu kiểm kê đang kiểm động tới một trong các cặp (trường, phòng) mà câu {@code touched} trả về. */
     private Map<String, Object> countingSession(String touched, Object[] touchedArgs) {
         // Kiểm kê toàn cơ sở (271) chỉ khoá phòng / tài sản của cơ sở đó (tài sản chưa có phòng → cơ sở chính).

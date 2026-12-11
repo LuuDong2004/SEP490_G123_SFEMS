@@ -109,6 +109,7 @@ export const EQUIPMENT_HISTORY_FIELD_LABELS: Record<string, string> = {
   school: "Trường",
   code: "Mã thiết bị",
   remainingValue: "Giá trị còn lại",
+  quantity: "Số lượng",
 };
 
 /** Đường dẫn màn phiếu theo tên tài nguyên — để lịch sử và thông báo mở được phiếu gốc. */

@@ -34,6 +34,13 @@ public class SchoolYearProfileController {
         return init.init(request);
     }
 
+    /** Bảng xem trước học sinh trước khi khai (chưa ghi gì): kết quả mặc định từng em, để trường rà và sửa rồi mới nâng lớp. */
+    @GetMapping("/init/students")
+    @PreAuthorize("hasAuthority('school_year_profiles:write')")
+    public List<SchoolYearInitService.StudentPlan> initStudents(@RequestParam Long schoolYearId) {
+        return init.preview(schoolYearId);
+    }
+
     @GetMapping
     @PreAuthorize("hasAuthority('school_year_profiles:read')")
     public SchoolYearProfileService.YearProfile profile(@RequestParam(required = false) Long schoolId,

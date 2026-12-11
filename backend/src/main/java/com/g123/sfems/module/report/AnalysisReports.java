@@ -24,6 +24,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 final class AnalysisReports {
 
+    /** Trần dòng của sổ thiết bị (BC-T05) — đủ cho trường lớn nhất; danh sách khác vẫn theo {@code ReportService.LIST_LIMIT}. */
+    static final int LEDGER_LIMIT = 20_000;
+
     /** Tài sản còn dùng được — cùng tập với {@code AdequacyService.USABLE}. */
     private static final String USABLE = " ('IN_STOCK', 'IN_USE') ";
     private static final String LOCAL_DATE = " AT TIME ZONE 'Asia/Ho_Chi_Minh')::date";
@@ -176,7 +179,7 @@ final class AnalysisReports {
      */
     Report ledger(Params p, String choice) {
         String[] ledger = LEDGERS.getOrDefault(choice, LEDGERS.get("all"));
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM (SELECT e.id AS equipment_id, s.name AS school, e.code, e.name,"
+        String body = " FROM (SELECT e.id AS equipment_id, s.name AS school, e.code, e.name,"
                 + " c.name AS catalog, u.name AS unit, e.quantity, ei.code AS voucher, e.received_date,"
                 + " e.original_value, r.name AS room, st.name AS manager,"
                 + " " + ReportService.statusLabel("e.status") + " AS status,"
@@ -187,9 +190,20 @@ final class AnalysisReports {
                 + " LEFT JOIN equipment_intakes ei ON ei.id = il.intake_id"
                 + " LEFT JOIN rooms r ON r.id = e.room_id LEFT JOIN staff st ON st.id = e.manager_id"
                 + " WHERE e.status NOT IN" + ReportService.OFF_BOOK + reports.assets("e", p) + ") l"
-                + " WHERE " + ledger[1] + " ORDER BY school, received_date NULLS LAST, code LIMIT " + ReportService.LIST_LIMIT);
+                + " WHERE " + ledger[1];
+        // Sổ là hồ sơ phải ĐỦ (BC-T05): trần riêng đủ cho mọi trường; vượt trần (xem nhiều trường một lúc) thì phụ đề nói
+        // rõ đang hiện bao nhiêu trên bao nhiêu — trước đây cắt ở 5.000 dòng mà không báo.
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT *" + body
+                + " ORDER BY school, received_date NULLS LAST, code, equipment_id LIMIT " + (LEDGER_LIMIT + 1));
+        String subtitle = reports.subtitle(p, null);
+        if (rows.size() > LEDGER_LIMIT) {
+            rows = new java.util.ArrayList<>(rows.subList(0, LEDGER_LIMIT));
+            Long total = jdbc.queryForObject("SELECT COUNT(*)" + body, Long.class);
+            subtitle += " · Chỉ hiện " + String.format(java.util.Locale.ROOT, "%,d", LEDGER_LIMIT).replace(',', '.') + " dòng đầu trên "
+                    + String.format(java.util.Locale.ROOT, "%,d", total).replace(',', '.') + " — chọn một trường để xem đủ sổ";
+        }
         rows.forEach(r -> r.remove("cat"));
-        return new Report("equipment-ledger", ledger[0], reports.subtitle(p, null),
+        return new Report("equipment-ledger", ledger[0], subtitle,
                 List.of(col("school", "Trường", "text"), col("code", "Mã thiết bị", "text"),
                         col("name", "Tên thiết bị", "text"), col("catalog", "DM thiết bị", "text"),
                         col("unit", "Đơn vị tính", "text"), col("quantity", "Số lượng", "number"),

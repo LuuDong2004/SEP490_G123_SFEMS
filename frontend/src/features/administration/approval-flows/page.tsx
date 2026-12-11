@@ -69,7 +69,7 @@ function EditFlowDialog({ flow, onClose }: { flow: ApprovalFlow | null; onClose:
         </DialogHeader>
 
         <div className="flex min-h-0 flex-col gap-4">
-          <FlowDesigner value={draft} onChange={setDraft} />
+          <FlowDesigner value={draft} onChange={setDraft} allowed={flow.allowedSteps} />
 
           {/* Panel cài đặt: tóm tắt luồng bằng lời, căn cứ. */}
           <aside className="grid items-start gap-4 md:grid-cols-2">

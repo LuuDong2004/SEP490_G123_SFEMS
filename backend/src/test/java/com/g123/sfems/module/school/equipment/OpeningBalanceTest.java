@@ -109,6 +109,22 @@ class OpeningBalanceTest {
     }
 
     @Test
+    void openingBalanceCountsOnlyEquipmentStillOnTheBook() throws Exception {
+        // KK-X03: thiết bị đã ghi Mất không còn trên sổ — số lúc chốt và số hiện tại không tính nó.
+        long school = TestAccounts.school(jdbc);
+        Long lost = jdbc.queryForObject("SELECT id FROM equipment WHERE school_id = ? AND status <> 'LOST' ORDER BY id LIMIT 1",
+                Long.class, school);
+        jdbc.update("UPDATE equipment SET status = 'LOST' WHERE id = ?", lost);
+        int onBook = jdbc.queryForObject("SELECT count(*)::int FROM equipment WHERE school_id = ? AND status <> 'LOST'",
+                Integer.class, school);
+
+        JsonNode state = body(call(leader, post("/api/school/equipment/opening-balance/close")), 200);
+
+        assertThat(state.path("equipmentCount").asInt()).isEqualTo(onBook);
+        assertThat(state.path("equipmentNow").asInt()).isEqualTo(onBook);
+    }
+
+    @Test
     void countingInventoryBlocksManualEntry() throws Exception {
         String session = json.writeValueAsString(Map.of("title", "Kiểm kê thử khoá khai tay",
                 "inventoryDate", LocalDate.now().toString(), "council", "Tổ kiểm kê thử"));

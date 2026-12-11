@@ -236,7 +236,8 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         item.setManufacturer(blankToNull(request.manufacturer()));
         // Vắng thì lấy của thiết bị trong danh mục, như phiếu nhập — tệp nhập số dư không có cột đơn vị,
         // và thiếu đơn vị là hồ sơ chưa chuẩn, không vào được phiếu nào.
-        item.setUnit(request.unit() != null && request.unit().id() != null ? units.get(request.unit().id())
+        item.setUnit(request.unit() != null && request.unit().id() != null
+                ? usableUnit(units.get(request.unit().id()), null)
                 : item.getCatalog().getUnit());
         item.setQuantity(request.quantity());
         requireQuantityFitsUnit(item);
@@ -443,6 +444,9 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         // phòng / trạng thái phiếu vừa đặt bị ghi đè bằng bản cũ, và "giá trị gửi lên = giá trị đang có" so trên
         // bản cũ nên không chặn được. Sau khoá, bản so là bản mới nhất — gửi lại giá trị cũ thì bị 422 như sửa tay.
         em.refresh(item, LockModeType.PESSIMISTIC_WRITE);
+        // Tài sản đang nằm trong chỗ đang kiểm kê: không sửa hồ sơ giữa chừng (TS-T14).
+        inventoryFreeze.requireItemNotFrozen(item.getSchool().getId(),
+                item.getRoom() == null ? null : item.getRoom().getId(), "room");
         requireVoucherOwnedUnchanged(item, request);
         requireRecordFieldsKept(item, request);
         requireCatalogFits(item, request);
@@ -565,6 +569,10 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         requireSameSchool(item);
         // Xếp chỗ lần đầu: trạng thái theo chỗ vừa xếp, như lúc khai tay (kho → trong kho,
         // phòng → đang sử dụng) — chỉ khi tài sản đang ở một trong hai trạng thái đó.
+        // Xếp vào phòng đang kiểm kê: tài sản không có trong danh sách phiếu đã chụp — chặn như khai tay (KK-T08).
+        if (unplaced && item.getRoom() != null) {
+            inventoryFreeze.requirePlaceNotFrozen(item.getSchool().getId(), item.getRoom().getId(), "room");
+        }
         if (unplaced && item.getRoom() != null
                 && (item.getStatus() == AssetStatus.IN_STOCK || item.getStatus() == AssetStatus.IN_USE)) {
             item.setStatus(isStoreroom(item.getRoom()) ? AssetStatus.IN_STOCK : AssetStatus.IN_USE);
@@ -667,7 +675,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
             item.setManufacturer(blankToNull(request.manufacturer()));
         }
         if (request.unit() != null) {
-            item.setUnit(ref(request.unit(), units::get));
+            item.setUnit(usableUnit(ref(request.unit(), units::get), item.getUnit()));
         }
         if (request.quantity() != null) {
             item.setQuantity(request.quantity());
@@ -1185,5 +1193,19 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
     @Override
     protected CampusRule<Equipment> campusRule() {
         return campusScope.byRoom(Equipment::getRoom, Equipment::getSchool);
+    }
+
+    /**
+     * Đơn vị tính vừa CHỌN phải còn dùng (DM-X01) — giao diện đã lọc, API cũng chặn. Hồ sơ đang mang một đơn vị đã ngừng
+     * vẫn sửa được ô khác; đơn vị lấy theo danh mục (không chọn) thì không kiểm.
+     */
+    private static Unit usableUnit(Unit chosen, Unit current) {
+        if (chosen == null || (current != null && java.util.Objects.equals(current.getId(), chosen.getId()))) {
+            return chosen;
+        }
+        if (!Boolean.TRUE.equals(chosen.getActive())) {
+            throw new FieldValidationException("unit", "Đơn vị tính \"" + chosen.getName() + "\" đã ngừng dùng — chọn đơn vị khác");
+        }
+        return chosen;
     }
 }

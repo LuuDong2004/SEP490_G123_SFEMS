@@ -45,9 +45,9 @@ public final class RowLevelPolicySpecifications {
         params.search().ifPresent(term -> specs.add((root, query, cb) -> {
             String pattern = ListParams.likePattern(term);
             return cb.or(
-                    cb.like(cb.lower(root.get("name")), pattern),
-                    cb.like(cb.lower(root.get("resource")), pattern),
-                    cb.like(cb.lower(root.get("description")), pattern));
+                    cb.like(cb.lower(root.get("name")), pattern, ListParams.LIKE_ESCAPE),
+                    cb.like(cb.lower(root.get("resource")), pattern, ListParams.LIKE_ESCAPE),
+                    cb.like(cb.lower(root.get("description")), pattern, ListParams.LIKE_ESCAPE));
         }));
 
         List<Long> ids = params.ids();

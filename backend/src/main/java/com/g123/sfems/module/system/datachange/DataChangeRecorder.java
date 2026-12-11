@@ -202,9 +202,19 @@ class DataChangeRecorder implements PostUpdateEventListener, PostInsertEventList
         });
     }
 
-    /** Tên bảng của entity nếu nó được theo dõi, không thì {@code null}. */
-    private static String resourceOf(Object entity) {
-        Table table = entity.getClass().getAnnotation(Table.class);
+    /**
+     * Tên bảng của entity nếu nó được theo dõi, không thì {@code null}. Lấy {@code @Table} của lớp GỐC có bảng: tài khoản
+     * là kế thừa JOINED — thực thể thật là SchoolUser / SoUser / SystemUser mang bảng con (user_schools...), còn bảng
+     * được theo dõi là {@code users}; đọc bảng của lớp con thì mọi lần khoá, đổi vai, đổi mật khẩu đều mất vết (PQ-23).
+     */
+    static String resourceOf(Object entity) {
+        Table table = null;
+        for (Class<?> type = entity.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            Table own = type.getAnnotation(Table.class);
+            if (own != null) {
+                table = own;
+            }
+        }
         if (table == null) {
             return null;
         }

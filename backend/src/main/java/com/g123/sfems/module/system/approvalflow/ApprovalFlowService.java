@@ -66,6 +66,8 @@ public class ApprovalFlowService {
             List<ApprovalStep> steps,
             /** {@code false}: luồng cố định theo nghiệp vụ, màn cấu hình chỉ hiện để xem. */
             boolean configurable,
+            /** Các cấp đặt được vào luồng (biên bản kiểm kê chỉ cấp trường — KK-T21). */
+            List<ApprovalStep> allowedSteps,
             boolean customized,
             String note,
             Instant updatedAt,
@@ -85,7 +87,7 @@ public class ApprovalFlowService {
             return voucher.approvalChain();
         }
         ApprovalFlow flow = type.configurable() ? current().get(type.resource()) : null;
-        return flow == null ? type.defaultSteps() : parse(flow.getSteps());
+        return flow == null ? type.defaultSteps() : effective(type, flow);
     }
 
     /**
@@ -97,7 +99,7 @@ public class ApprovalFlowService {
     public Optional<List<ApprovalStep>> stepsOf(String resource) {
         return ApprovalFlowType.of(resource).map(type -> {
             ApprovalFlow flow = type.configurable() ? current().get(type.resource()) : null;
-            return flow == null ? type.defaultSteps() : parse(flow.getSteps());
+            return flow == null ? type.defaultSteps() : effective(type, flow);
         });
     }
 
@@ -114,6 +116,11 @@ public class ApprovalFlowService {
     public FlowView save(String resource, FlowRequest request) {
         ApprovalFlowType type = configurableType(resource);
         List<ApprovalStep> steps = normalize(request.steps());
+        List<ApprovalStep> refused = steps.stream().filter(st -> !type.allowedSteps().contains(st)).toList();
+        if (!refused.isEmpty()) {
+            throw new FieldValidationException("steps", "%s chỉ có cấp duyệt của trường — cổng Sở không duyệt loại phiếu này"
+                    .formatted(type.label()));
+        }
         ApprovalFlow flow = flows.findByResource(type.resource()).orElseGet(() -> {
             ApprovalFlow created = new ApprovalFlow();
             created.setResource(type.resource());
@@ -140,12 +147,21 @@ public class ApprovalFlowService {
     private FlowView view(ApprovalFlowType type, ApprovalFlow flow) {
         return new FlowView(
                 type.resource(), type.label(), type.module(), type.defaultSteps(),
-                flow == null ? type.defaultSteps() : parse(flow.getSteps()),
+                flow == null ? type.defaultSteps() : effective(type, flow),
                 type.configurable(),
+                type.allowedSteps(),
                 flow != null,
                 flow == null ? null : flow.getNote(),
                 flow == null ? null : (flow.getUpdatedAt() != null ? flow.getUpdatedAt() : flow.getCreatedAt()),
                 flow == null ? null : actorName(flow.getUpdatedById() != null ? flow.getUpdatedById() : flow.getCreatedById()));
+    }
+
+    /**
+     * Luồng đang lưu, bỏ cấp loại phiếu không nhận (cấu hình cũ lưu trước khi có luật — KK-T21): phiếu mới không bị đưa
+     * tới một cấp không ai duyệt được.
+     */
+    private static List<ApprovalStep> effective(ApprovalFlowType type, ApprovalFlow flow) {
+        return parse(flow.getSteps()).stream().filter(type.allowedSteps()::contains).toList();
     }
 
     private static ApprovalFlowType typeOf(String resource) {

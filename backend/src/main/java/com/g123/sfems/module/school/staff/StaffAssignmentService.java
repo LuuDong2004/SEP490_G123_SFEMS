@@ -1,5 +1,6 @@
 package com.g123.sfems.module.school.staff;
 
+import com.g123.sfems.shared.web.ListParams;
 import com.g123.sfems.domain.catalog.subject.Subject;
 import com.g123.sfems.domain.school.staff.Staff;
 import com.g123.sfems.domain.school.staff.StaffType;
@@ -114,7 +115,7 @@ public class StaffAssignmentService {
         }
         if (q != null && !q.isBlank()) {
             where.append(" AND (lower(st.name) LIKE ? OR lower(st.code) LIKE ?)");
-            String like = "%" + q.trim().toLowerCase() + "%";
+            String like = "%" + ListParams.escapeLike(q.trim().toLowerCase()) + "%";
             args.add(like);
             args.add(like);
         }
@@ -230,6 +231,10 @@ public class StaffAssignmentService {
         Map<String, Object> staff = staffOf(school, in.staff().id());
         if (!"TEACHER".equals(staff.get("staff_type"))) {
             throw new FieldValidationException("staff", "Chỉ phân công giáo viên");
+        }
+        if (!Boolean.TRUE.equals(staff.get("active"))) {
+            // Cán bộ đã nghỉ không nhận phân công mới (TC-T10) — danh sách ứng viên đã lọc, API cũng phải chặn.
+            throw new FieldValidationException("staff", staff.get("name") + " đã nghỉ việc — không phân công được");
         }
         Long campus = campusOf(school, in.campus(), staff.get("campus_id") == null ? null
                 : ((Number) staff.get("campus_id")).longValue());

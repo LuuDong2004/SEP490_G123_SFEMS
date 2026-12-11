@@ -148,11 +148,13 @@ function StepCard({ step, index, onRemove }: { step: ApprovalStep; index: number
  * KHÔNG kéo đổi được, và đó là cố ý: phiếu không thể lên Sở trước khi trường duyệt, nên bước thả vào tự đứng đúng chỗ
  * của cấp nó.
  */
-export function FlowDesigner({ value, onChange }: {
+export function FlowDesigner({ value, onChange, allowed }: {
   value: FlowDraft;
   onChange: (next: FlowDraft) => void;
+  /** Các cấp loại phiếu này nhận; không truyền thì mọi cấp. */
+  allowed?: ApprovalStep[];
 }) {
-  const palette = APPROVAL_STEP_ORDER;
+  const palette = allowed ? APPROVAL_STEP_ORDER.filter((s) => allowed.includes(s)) : APPROVAL_STEP_ORDER;
   const available = palette.filter((s) => !value.steps.includes(s));
   const add = (step: ApprovalStep) => onChange({ steps: withStep(value.steps, step) });
   const remove = (step: ApprovalStep) => onChange({ steps: value.steps.filter((x) => x !== step) });

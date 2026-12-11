@@ -1,3 +1,4 @@
+import { watchSignOutElsewhere } from "@/shared/api/session";
 import { Refine, type I18nProvider, type ResourceProps } from "@refinedev/core";
 import { portalBase } from "@/shared/api/portal";
 import { useEffect, useState } from "react";
@@ -41,6 +42,10 @@ function App() {
       alive = false;
     };
   }, []);
+  // Tab khác đăng xuất: về màn đăng nhập ngay, tải lại trang để bỏ hết tên, menu, quyền cũ trong bộ nhớ (BL-22).
+  useEffect(() => watchSignOutElsewhere(() => {
+    if (window.location.pathname !== "/login") window.location.replace("/login");
+  }), []);
 
   /**
    * Refine gọi `translate` theo HAI chữ ký, và cả hai đều có thật trong nền

@@ -8,7 +8,7 @@ import { Sidebar } from "@/shared/components/layout/sidebar";
 import { ModuleTabs } from "@/shared/components/layout/module-tabs";
 import { HubShell } from "@/shared/components/layout/hub-shell";
 import { Breadcrumb } from "@/shared/components/layout/breadcrumb";
-import { ScreenErrorBoundary, ServerDownGate } from "@/shared/components/layout/error-guards";
+import { RecordNotFoundGate, ScreenErrorBoundary, ServerDownGate } from "@/shared/components/layout/error-guards";
 // import { SecurityReminder } from "@/shared/components/layout/security-reminder";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { cn } from "@/shared/lib/utils";
@@ -82,10 +82,13 @@ export function Layout({ children }: PropsWithChildren) {
           {/* Tạm tắt dải nhắc bảo mật (xác thực qua email, đổi mật khẩu) — giai đoạn này chưa cần. Bật lại: bỏ comment. */}
           {/* <SecurityReminder /> */}
           <ModuleTabs />
-          {/* Màn lỗi thay cho trang trắng (500) và cho vùng "Đang tải…" mãi khi máy chủ không phản hồi (503). */}
+          {/* Màn lỗi thay cho trang trắng (500), cho vùng "Đang tải…" mãi khi máy chủ không phản hồi (503), và cho bản ghi
+              trên đường dẫn không có (404). */}
           <ScreenErrorBoundary>
             <ServerDownGate>
-              <HubShell>{children}</HubShell>
+              <RecordNotFoundGate>
+                <HubShell>{children}</HubShell>
+              </RecordNotFoundGate>
             </ServerDownGate>
           </ScreenErrorBoundary>
         </main>

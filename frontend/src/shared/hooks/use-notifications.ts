@@ -33,6 +33,13 @@ const RECENT_KEY = ["notifications", "recent"];
 const UNREAD_KEY = ["notifications", "unread"];
 
 /**
+ * Báo các TAB khác của cùng trình duyệt rằng tin đã được đánh dấu đọc (HT-T19): kênh live chỉ đẩy tin MỚI, nên tab kia
+ * giữ số cũ tới khi tải lại trang. Trình duyệt không có BroadcastChannel thì thôi — vẫn còn đọc lại khi tab được focus.
+ */
+const READ_CHANNEL = "sfems-notifications-read";
+const readChannel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(READ_CHANNEL);
+
+/**
  * Goes through the shared ky instance rather than `fetch`, so these requests
  * get the bearer token, the 401-refresh-and-retry, and the `X-Auth-Version`
  * check that every other data request gets.
@@ -72,11 +79,21 @@ export function useNotifications({ live = false }: { live?: boolean } = {}) {
     queryKey: UNREAD_KEY,
     queryFn: () => get<{ unread: number }>("unread-count"),
     enabled,
+    // Đọc ở thiết bị / tab khác: quay lại tab này thì số trên chuông đọc lại (HT-T19). Một câu đếm nhỏ.
+    refetchOnWindowFocus: true,
   });
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["notifications"] });
   }, [queryClient]);
+
+  // Tab khác vừa đánh dấu đã đọc: đọc lại ngay (HT-T19). Chỉ chuông (live) nghe — một lần đọc lại cho cả trang.
+  useEffect(() => {
+    if (!enabled || !live || !readChannel) return;
+    const onMessage = () => refresh();
+    readChannel.addEventListener("message", onMessage);
+    return () => readChannel.removeEventListener("message", onMessage);
+  }, [enabled, live, refresh]);
 
   useEffect(() => {
     if (!enabled || !live) return;
@@ -118,6 +135,7 @@ export function useNotifications({ live = false }: { live?: boolean } = {}) {
     async (id: number) => {
       await kyInstance.post(`notifications/${id}/read`);
       refresh();
+      readChannel?.postMessage("read");
     },
     [refresh]
   );
@@ -125,6 +143,7 @@ export function useNotifications({ live = false }: { live?: boolean } = {}) {
   const markAllRead = useCallback(async () => {
     await kyInstance.post(`notifications/read-all`);
     refresh();
+    readChannel?.postMessage("read");
   }, [refresh]);
 
   return {

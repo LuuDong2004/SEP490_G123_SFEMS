@@ -251,6 +251,21 @@ export function clearSession() {
 }
 
 /**
+ * Đăng xuất ở MỘT tab thì các tab khác cùng trình duyệt cũng về màn đăng nhập ngay (BL-22): phiên nằm ở localStorage
+ * nên tab kia nhận sự kiện `storage` khi khoá phiên bị xoá. Không nghe thì tab kia vẫn mang tên, menu, quyền cũ trong
+ * bộ nhớ, bấm một mục là ra màn "không có quyền" khó hiểu. Trả về hàm gỡ.
+ */
+export function watchSignOutElsewhere(onSignedOut: () => void): () => void {
+  const handler = (e: StorageEvent) => {
+    // key null = cả localStorage bị xoá (xoá dữ liệu trang).
+    const ended = e.key === null || (e.key === STORAGE_KEYS.refreshToken && !e.newValue);
+    if (ended && !getRefreshToken()) onSignedOut();
+  };
+  window.addEventListener("storage", handler);
+  return () => window.removeEventListener("storage", handler);
+}
+
+/**
  * GÓC NHÌN của giao diện: `school` — vận hành một trường (phân hệ, phiếu);
  * `management` — quản lý tập trung của Sở / UBND (tổng quan địa bàn, trường học,
  * thiết bị, mua sắm, kiểm kê, báo cáo); `full` — ADMIN thấy TẤT CẢ (phân hệ nghiệp

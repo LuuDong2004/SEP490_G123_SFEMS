@@ -297,10 +297,38 @@ public class ApiExceptionHandler {
         String field = jsonField(e.getMostSpecificCause());
         if (field != null) {
             return body(HttpStatus.BAD_REQUEST, "Có ô mang giá trị không hợp lệ — xem ô tô đỏ",
-                    Map.of(field, "Giá trị không hợp lệ — chọn lại trong danh sách"));
+                    Map.of(field, fieldMessage(e.getMostSpecificCause())));
         }
         return body(HttpStatus.BAD_REQUEST,
                 "Dữ liệu gửi lên không đúng định dạng — kiểm tra lại các ô số, ngày và ô chọn", Map.of());
+    }
+
+    /**
+     * Câu báo theo KIỂU của ô (BL-04): ô số vượt kiểu (2147483648, 10^30) hay số lẻ vào ô số nguyên không phải "chọn lại
+     * trong danh sách" — câu đó chỉ dành cho ô chọn.
+     */
+    private static String fieldMessage(Throwable cause) {
+        Class<?> target = null;
+        if (cause instanceof tools.jackson.databind.exc.MismatchedInputException mi) {
+            target = mi.getTargetType();
+        } else if (cause instanceof tools.jackson.core.exc.InputCoercionException ic) {
+            target = ic.getTargetType();
+        }
+        if (target != null) {
+            boolean integral = target == Integer.class || target == int.class || target == Long.class
+                    || target == long.class || target == Short.class || target == short.class
+                    || target == java.math.BigInteger.class;
+            if (integral) {
+                return "Nhập số nguyên trong khoảng cho phép — số quá lớn hoặc có phần lẻ";
+            }
+            if (Number.class.isAssignableFrom(target) || (target.isPrimitive() && target != boolean.class)) {
+                return "Nhập một số hợp lệ trong khoảng cho phép";
+            }
+            if (java.time.temporal.Temporal.class.isAssignableFrom(target)) {
+                return "Ngày giờ không hợp lệ";
+            }
+        }
+        return "Giá trị không hợp lệ — chọn lại trong danh sách";
     }
 
     /** Đường dẫn ô trong thân JSON ({@code structure}, {@code building.id}); bỏ chỉ số mảng. Không biết thì {@code null}. */

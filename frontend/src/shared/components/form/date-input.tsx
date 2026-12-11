@@ -146,7 +146,10 @@ export function DateInput({
         </PopoverTrigger>
       </div>
       </PopoverAnchor>
-      <PopoverContent className="w-auto p-0" align="start" sideOffset={6}>
+      {/* Màn thấp, ô ngày nằm giữa hộp thoại: trên lẫn dưới đều không đủ chỗ cho lịch. Giới hạn lịch theo chỗ còn trống
+          trong màn hình và cho cuộn bên trong, để đầu lịch (tháng, nút ‹ ›) không bị đẩy ra ngoài mép màn hình. */}
+      <PopoverContent className="w-auto max-h-(--radix-popover-content-available-height) overflow-y-auto p-0"
+        align="start" sideOffset={6} collisionPadding={8}>
         {/* Cùng một khung cho ba lớp (ngày / tháng / năm) — đổi lớp lịch không co giãn. */}
         <div className="h-[21.75rem] w-[15.5rem]">
           {view === "days" ? (

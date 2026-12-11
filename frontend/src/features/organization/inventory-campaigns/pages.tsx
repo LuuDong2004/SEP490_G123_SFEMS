@@ -3,7 +3,7 @@ import { useCan, useCustom, useCustomMutation, useInvalidate, useNotification, u
 import { useTable } from "@refinedev/react-table";
 import { usePagedRows } from "@/shared/components/data-table/use-paged-rows";
 import { createColumnHelper } from "@tanstack/react-table";
-import { Check, CornerUpLeft, Search, Send } from "lucide-react";
+import { Check, CornerUpLeft, Lock, LockOpen, Search, Send } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, Outlet, useNavigate, useParams } from "react-router";
 
@@ -119,6 +119,8 @@ function CampaignStateBadge({ campaign }: { campaign: InventoryCampaign }) {
   if (campaign.status !== "APPROVED") {
     return <Badge variant={VOUCHER_STATUS_VARIANTS[campaign.status]}>{CAMPAIGN_APPROVAL_LABELS[campaign.status]}</Badge>;
   }
+  // Đã đóng (KK-T16): trường không lập phiếu mới theo đợt — nói rõ thay cho tình trạng theo ngày.
+  if (campaign.closed) return <Badge variant={CAMPAIGN_STATE_VARIANTS.ended}>Đã đóng</Badge>;
   const state = campaignStateOf(campaign, todayLocal());
   return <Badge variant={CAMPAIGN_STATE_VARIANTS[state]}>{CAMPAIGN_STATE_LABELS[state]}</Badge>;
 }
@@ -138,7 +140,10 @@ function Fact({ label, value, className }: { label: string; value?: React.ReactN
  * Trình / duyệt / trả lại đợt (308) — một hộp xác nhận; trả lại bắt buộc ghi lý do, duyệt ghi ý kiến nếu muốn. Duyệt xong
  * đợt được phát động: các trường thấy đợt và nhận thông báo.
  */
-function CampaignStepButton({ campaign, step }: { campaign: InventoryCampaign; step: "submit" | "approve" | "return" }) {
+function CampaignStepButton({ campaign, step }: {
+  campaign: InventoryCampaign;
+  step: "submit" | "approve" | "return" | "close" | "reopen";
+}) {
   const { open: notify } = useNotification();
   const invalidate = useInvalidate();
   const { mutateAsync, mutation } = useCustomMutation();
@@ -151,12 +156,18 @@ function CampaignStepButton({ campaign, step }: { campaign: InventoryCampaign; s
       desc: "Các trường thấy đợt và nhận thông báo để lập phiếu kiểm kê. Đã duyệt thì không sửa, xoá được nữa.", ok: "Đã duyệt, phát động đợt kiểm kê" },
     return: { label: "Trả lại", icon: <CornerUpLeft />, title: "Trả lại đợt kiểm kê?",
       desc: "Ghi rõ cần sửa gì để chuyên viên biết.", ok: "Đã trả lại đợt kiểm kê" },
+    close: { label: "Đóng đợt", icon: <Lock />, title: "Đóng đợt kiểm kê?",
+      desc: "Các trường không lập phiếu mới theo đợt này nữa. Phiếu đang dở của đợt không trình, không duyệt được: người lập trả lại hoặc từ chối, hoặc mở lại đợt khi cần.",
+      ok: "Đã đóng đợt kiểm kê" },
+    reopen: { label: "Mở lại đợt", icon: <LockOpen />, title: "Mở lại đợt kiểm kê?",
+      desc: "Các trường lập, trình và duyệt biên bản theo đợt này được tiếp.", ok: "Đã mở lại đợt kiểm kê" },
   }[step];
+  const withNote = step === "approve" || step === "return";
   const busy = mutation.isPending;
   async function run() {
     try {
       await mutateAsync({ url: `${API_URL}/inventory_campaigns/${campaign.id}/${step}`, method: "post",
-        values: step === "submit" ? {} : { note: note.trim() || null }, successNotification: false, errorNotification: false });
+        values: withNote ? { note: note.trim() || null } : {}, successNotification: false, errorNotification: false });
       notify?.({ type: "success", message: text.ok });
       setOpen(false);
       await invalidate({ resource: "inventory_campaigns", invalidates: ["list", "detail"], id: campaign.id });
@@ -166,7 +177,8 @@ function CampaignStepButton({ campaign, step }: { campaign: InventoryCampaign; s
   }
   return (
     <>
-      <Button type="button" variant={step === "return" ? "outline" : "default"} onClick={() => { setNote(""); setOpen(true); }}>
+      <Button type="button" variant={step === "approve" || step === "submit" ? "default" : "outline"}
+        onClick={() => { setNote(""); setOpen(true); }}>
         {text.icon}
         {text.label}
       </Button>
@@ -174,7 +186,7 @@ function CampaignStepButton({ campaign, step }: { campaign: InventoryCampaign; s
         <ConfirmContent tone={step === "return" ? "warning" : "neutral"} icon={text.icon} title={text.title} description={text.desc}
           cancelLabel="Chưa, để sau" confirmLabel={text.label} busy={busy} keepOpen
           confirmDisabled={step === "return" && !!textError("REASON", "Lý do", note.trim() || "", 500, 5) || (step === "return" && !note.trim())} onConfirm={() => void run()}>
-          {step === "submit" ? null : (
+          {!withNote ? null : (
             <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={maxLengthOf("NOTE")}
               placeholder={step === "return" ? "Lý do trả lại (bắt buộc)" : "Ý kiến (không bắt buộc)"} />
           )}
@@ -344,6 +356,8 @@ export const InventoryCampaignShow = () => {
           {record._can?.submit ? <CampaignStepButton campaign={record} step="submit" /> : null}
           {record._can?.approve ? <CampaignStepButton campaign={record} step="return" /> : null}
           {record._can?.approve ? <CampaignStepButton campaign={record} step="approve" /> : null}
+          {record._can?.close ? <CampaignStepButton campaign={record} step="close" /> : null}
+          {record._can?.reopen ? <CampaignStepButton campaign={record} step="reopen" /> : null}
         </>
       ) : <></>} />
       {record?.status === "DRAFT" && record.approvalNote ? (

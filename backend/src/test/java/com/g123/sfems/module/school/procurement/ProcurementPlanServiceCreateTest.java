@@ -155,4 +155,17 @@ class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
         assertThat(plan.getPlanDate()).isEqualTo(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
         assertThat(plan.getNote()).isEqualTo("Ưu tiên phòng thí nghiệm Vật lý");
     }
+
+    @Test
+    @DisplayName("UTCID15 - A: chỉ gửi năm ngân sách đã qua, có năm học trong danh mục → chặn, câu báo nêu khoảng ngày (NC-T24)")
+    void utcid15() {
+        int past = LocalDate.now().getYear() - 2;
+        SchoolYear year = new SchoolYear();
+        year.setName("Năm học " + (past - 1) + "-" + past);
+        year.setStartDate(LocalDate.of(past - 1, 9, 5));
+        year.setEndDate(LocalDate.of(past, 5, 31));
+        when(jdbc.queryForList(contains("FROM school_years"), eq(Long.class), eq(past))).thenReturn(List.of(77L));
+        when(schoolYears.get(77L)).thenReturn(year);
+        expectError(input(TITLE, past, null), "không hợp với năm học " + (past - 1) + "-" + past + " — kế hoạch lập trong năm học đó");
+    }
 }

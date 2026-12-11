@@ -238,6 +238,35 @@ public class InventoryCampaignService {
         return saved;
     }
 
+    /**
+     * Đóng đợt đã phát động (KK-T16): trường không lập phiếu mới theo đợt; phiếu dở của đợt không trình, không duyệt được
+     * nữa ({@code InventorySessionService.requireCampaignOpen}) — người lập trả lại / từ chối, hoặc cơ quan mở lại đợt.
+     */
+    @Transactional
+    public InventoryCampaign close(Long id) {
+        InventoryCampaign campaign = owned(id);
+        if (campaign.getStatus() != Status.APPROVED) {
+            throw new FieldValidationException("status", "Chỉ đóng được đợt đã duyệt, phát động tới các trường");
+        }
+        if (campaign.isClosed()) {
+            throw new FieldValidationException("closed", "Đợt kiểm kê đã đóng");
+        }
+        campaign.setClosed(true);
+        return repository.save(campaign);
+    }
+
+    /** Mở lại đợt đã đóng — trường lập, trình, duyệt biên bản của đợt tiếp được. */
+    @Transactional
+    public InventoryCampaign reopen(Long id) {
+        InventoryCampaign campaign = owned(id);
+        if (campaign.getStatus() != Status.APPROVED || !campaign.isClosed()) {
+            throw new FieldValidationException("closed", "Đợt kiểm kê đang mở");
+        }
+        campaign.setClosed(false);
+        requireNoOpenTwin(campaign);
+        return repository.save(campaign);
+    }
+
     /** Các nút người gọi bấm được trên đợt này. */
     public Set<String> actions(InventoryCampaign campaign) {
         Set<String> actions = new java.util.LinkedHashSet<>();
@@ -251,6 +280,9 @@ public class InventoryCampaignService {
         }
         if (campaign.getStatus() == Status.PENDING && manage && CurrentUser.has("inventory_campaigns:approve")) {
             actions.add("approve");
+        }
+        if (campaign.getStatus() == Status.APPROVED && manage && CurrentUser.has("inventory_campaigns:write")) {
+            actions.add(campaign.isClosed() ? "reopen" : "close");
         }
         return actions;
     }
@@ -365,6 +397,9 @@ public class InventoryCampaignService {
                     SELECT COUNT(*) FILTER (WHERE l.checked) AS checked, COUNT(*) AS total
                     FROM inventory_facility_lines l WHERE l.session_id = x.id) f ON TRUE
                 WHERE (? OR s.department_of_education_id = ?)
+                  -- Trường đã ngưng không tính vào đợt (cùng số với bảng điều khiển Sở — KK-T17), trừ khi nó đã có
+                  -- biên bản của đợt.
+                  AND (s.status = 'ACTIVE' OR x.id IS NOT NULL)
                 ORDER BY s.name""",
                 (rs, n) -> new ProgressRow(rs.getLong(1), rs.getString(2), rs.getString(3),
                         (Long) rs.getObject(4), rs.getString(5), rs.getString(6), false, rs.getInt(7), rs.getInt(8)),

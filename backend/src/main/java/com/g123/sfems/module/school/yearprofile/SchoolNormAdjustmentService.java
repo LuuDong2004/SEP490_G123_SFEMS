@@ -134,9 +134,9 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
                 continue;
             }
             Integer taken = jdbc.queryForObject("""
-                    SELECT count(*)::int FROM school_norm_adjustments WHERE school_year_id = ? AND norm_id = ?
-                      AND COALESCE(campus_id, 0) = COALESCE(?::bigint, 0) AND status <> 'EXPIRED'""", Integer.class,
-                    toYearId, a.get("norm_id"), a.get("campus_id"));
+                    SELECT count(*)::int FROM school_norm_adjustments WHERE school_id = ? AND school_year_id = ?
+                      AND norm_id = ? AND COALESCE(campus_id, 0) = COALESCE(?::bigint, 0) AND status <> 'EXPIRED'""",
+                    Integer.class, schoolId, toYearId, a.get("norm_id"), a.get("campus_id"));
             if (taken != null && taken > 0) {
                 skipped++;
                 continue;
@@ -277,10 +277,10 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
                     Integer pick = (Integer) n.get("adjust_group_pick");
                     Integer already = jdbc.queryForObject("""
                             SELECT count(*)::int FROM school_norm_adjustments a JOIN equipment_norms m ON m.id = a.norm_id
-                            WHERE a.school_year_id = ? AND COALESCE(a.campus_id, 0) = COALESCE(?::bigint, 0)
+                            WHERE a.school_id = ? AND a.school_year_id = ? AND COALESCE(a.campus_id, 0) = COALESCE(?::bigint, 0)
                               AND a.status <> 'EXPIRED' AND a.kind = 'CHOOSE_IN_GROUP' AND a.chosen AND a.norm_id <> ?
                               AND m.standard_id = ? AND m.subject_id IS NOT DISTINCT FROM ? AND m.adjust_group = ?""",
-                            Integer.class, year, campus, in.normId(), n.get("standard_id"), n.get("subject_id"),
+                            Integer.class, school, year, campus, in.normId(), n.get("standard_id"), n.get("subject_id"),
                             n.get("adjust_group"));
                     if (pick != null && already != null && already >= pick) {
                         throw new FieldValidationException("chosen", "Nhóm chỉ chọn " + pick + " thiết bị — bỏ một nhánh đã chọn trước");
@@ -292,9 +292,9 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
             }
         }
         Long existing = jdbc.queryForList("""
-                SELECT id FROM school_norm_adjustments WHERE school_year_id = ? AND norm_id = ?
-                  AND COALESCE(campus_id, 0) = COALESCE(?::bigint, 0) AND status <> 'EXPIRED'""", Long.class, year,
-                in.normId(), campus).stream().findFirst().orElse(null);
+                SELECT id FROM school_norm_adjustments WHERE school_id = ? AND school_year_id = ? AND norm_id = ?
+                  AND COALESCE(campus_id, 0) = COALESCE(?::bigint, 0) AND status <> 'EXPIRED'""", Long.class, school,
+                year, in.normId(), campus).stream().findFirst().orElse(null);
         Long user = CurrentUser.id().orElse(null);
         Long id;
         if (existing != null) {

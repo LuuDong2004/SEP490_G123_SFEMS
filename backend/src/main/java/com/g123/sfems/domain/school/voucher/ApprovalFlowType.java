@@ -68,6 +68,15 @@ public enum ApprovalFlowType {
         return defaultSteps;
     }
 
+    /**
+     * Các cấp đặt được vào luồng của loại phiếu này. Biên bản kiểm kê chỉ có cấp trường: cổng Sở không mở lối duyệt biên
+     * bản và vai Sở không mang quyền {@code inventory_sessions:approve} — cấu hình thêm cấp Sở thì phiếu kẹt vĩnh viễn ở
+     * bước Sở, phòng khoá mãi (KK-T21).
+     */
+    public List<ApprovalStep> allowedSteps() {
+        return this == INVENTORY_SESSIONS ? List.of(ApprovalStep.SCHOOL) : List.of(ApprovalStep.values());
+    }
+
     /** Quản trị viên đổi được luồng; {@code false} = luôn chạy {@link #defaultSteps()}. */
     public boolean configurable() {
         return configurable;

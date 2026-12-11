@@ -21,7 +21,9 @@ export function useAcquisitionMethods(): Method[] {
  * rõ ngay trong ô (`ChoiceWithNote`), không có ô "Ghi rõ hình thức mua sắm" riêng. Dùng ở đầu phiếu ghi tăng và ở
  * chi tiết từng dòng.
  */
-export function AcquisitionChoice({ label, hint, value, onChange, note, onNoteChange, clearable, exclude }: {
+export function AcquisitionChoice({ label, hint, value, onChange, note, onNoteChange, clearable, exclude, required }: {
+  /** Bắt buộc lúc trình (hàng tự mua — PN-T01): nhãn có dấu *. */
+  required?: boolean;
   /** `systemKey` của hình thức không chọn được với nguồn hình thành đang chọn (`OriginRule.excludedAcquisitionMethods`). */
   exclude?: string[];
   label: string;
@@ -48,7 +50,7 @@ export function AcquisitionChoice({ label, hint, value, onChange, note, onNoteCh
   const other = methods.find((m) => m.systemKey === OTHER_ACQUISITION_KEY);
   return (
     <FormItem>
-      <FormLabel>{label}</FormLabel>
+      <FormLabel required={required || undefined}>{label}</FormLabel>
       {hint ? <FormHint>{hint}</FormHint> : null}
       <ChoiceWithNote value={value?.id ? String(value.id) : ""} options={options} otherValue={other ? String(other.id) : "__"}
         clearable={clearable} placeholder="Vui lòng chọn hình thức mua sắm" notePlaceholder="Hình thức khác: ghi rõ"

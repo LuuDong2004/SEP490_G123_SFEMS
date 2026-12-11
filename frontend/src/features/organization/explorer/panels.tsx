@@ -456,11 +456,13 @@ export function SchoolFacilityTabs({
     queryOptions: { enabled: mayStudents },
   });
   // Lớp học ở phòng nào: bảng hạng mục có cột "Lớp" — mở Phòng học tập là thấy phòng của lớp nào. Một trường vài chục
-  // lớp, đọc một lần.
+  // lớp, đọc một lần. Chỉ lớp của năm học đang làm việc: lên lớp giữ phòng của lớp năm trước, không lọc thì phòng hiện cả
+  // 10A1 năm cũ lẫn 11A1 năm mới.
   const { result: classResult } = useList<any>({
     resource: "school_classes",
-    filters: bySchool(schoolId),
+    filters: [...bySchool(schoolId), ...(workingYear != null ? [{ field: "schoolYear.id", operator: "eq" as const, value: workingYear }] : [])],
     pagination: { pageSize: 500 },
+    queryOptions: { enabled: workingYear != null },
   });
   const classesByRoom = useMemo(() => {
     const map = new Map<number, string[]>();

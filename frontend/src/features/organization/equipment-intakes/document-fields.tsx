@@ -296,7 +296,7 @@ export function DocumentFields({ control, index, schoolId, intakeId }: {
               rules={methodKey === OTHER_ACQUISITION_KEY ? textRules("SHORT_TEXT", "Ghi rõ hình thức mua sắm", { max: 200, min: 5 }) : undefined}
               render={({ fieldState }) => (
                 <>
-                  <AcquisitionChoice label="Hình thức mua sắm" clearable exclude={rule?.excludedAcquisitionMethods}
+                  <AcquisitionChoice label="Hình thức mua sắm" required exclude={rule?.excludedAcquisitionMethods}
                     value={doc?.acquisitionMethod?.id ? doc.acquisitionMethod : null}
                     onChange={(m) => {
                       setValue(name("acquisitionMethod"), m ? { id: m.id, code: m.code, name: m.name, systemKey: m.systemKey } : { id: null }, { shouldDirty: true });

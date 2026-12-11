@@ -594,3 +594,5 @@ databaseChangeLog:
       file: db/changelog/changes/316-nguoi-ket-luan-kiem-ke.sql
   - include:
       file: db/changelog/changes/317-bo-dich-quy-tac-ma-cong-trinh.sql
+  - include:
+      file: db/changelog/changes/318-dieu-chinh-chuan-theo-truong.sql

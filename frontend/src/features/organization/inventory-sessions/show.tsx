@@ -925,18 +925,53 @@ function SurplusPanel({ record, editable }: { record: InventorySession; editable
  */
 const REPORT_HEADERS = ["STT", "Mã thiết bị", "Tên thiết bị", "Hệ thống ghi", "Thực tế", "Kết quả", "Ghi chú"];
 
-function reportRows(record: InventorySession): (string | number)[][] {
-  return record.lines.map((l, i) => [
-    i + 1,
-    l.equipmentCode,
-    l.equipmentName,
-    `${l.expectedRoom?.name ?? "Kho"}${l.expectedQuantity != null ? ` · SL ${number.format(l.expectedQuantity)}` : ""}`,
-    l.found == null ? "Chưa kiểm" : l.found
-      ? `${l.foundRoom?.name ?? "Như hệ thống"}${l.expectedQuantity != null ? ` · SL ${number.format(l.countedQuantity ?? l.expectedQuantity)}` : ""}`
-      : "Không thấy",
-    l.discrepancies.map((x) => DISCREPANCY_LABELS[x]).join(", ") || (l.found != null ? "Khớp" : ""),
-    l.note ?? "",
-  ]);
+/** Dòng đầu nhóm trong bảng biên bản: tên phòng / "Thiết bị thừa", đậm ở cột mã thiết bị. */
+const groupRow = (label: string): ReactNode[] => ["", <strong key="g">{label}</strong>, "", "", "", "", ""];
+
+/**
+ * Bảng biên bản (KK-T18): chia theo phòng sổ ghi (kho để cuối), trong mỗi phòng giữ thứ tự dòng kiểm; cuối bảng là thiết
+ * bị thừa — không có trên sổ nhưng tổ kiểm kê thấy — để bản ký có đủ mọi chênh lệch.
+ */
+function reportRows(record: InventorySession): ReactNode[][] {
+  const byRoom = new Map<string, InventorySession["lines"]>();
+  for (const l of record.lines) {
+    const key = l.expectedRoom?.name ?? "";
+    byRoom.set(key, [...(byRoom.get(key) ?? []), l]);
+  }
+  const rooms = [...byRoom.keys()].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "vi", { numeric: true })));
+  const rows: ReactNode[][] = [];
+  let stt = 0;
+  for (const room of rooms) {
+    rows.push(groupRow(room || "Kho"));
+    for (const l of byRoom.get(room)!) {
+      rows.push([
+        ++stt,
+        l.equipmentCode,
+        l.equipmentName,
+        `${l.expectedRoom?.name ?? "Kho"}${l.expectedQuantity != null ? ` · SL ${number.format(l.expectedQuantity)}` : ""}`,
+        l.found == null ? "Chưa kiểm" : l.found
+          ? `${l.foundRoom?.name ?? "Như hệ thống"}${l.expectedQuantity != null ? ` · SL ${number.format(l.countedQuantity ?? l.expectedQuantity)}` : ""}`
+          : "Không thấy",
+        l.discrepancies.map((x) => DISCREPANCY_LABELS[x]).join(", ") || (l.found != null ? "Khớp" : ""),
+        l.note ?? "",
+      ]);
+    }
+  }
+  if (record.surplus.length) {
+    rows.push(groupRow("Thiết bị thừa (không có trên sổ)"));
+    for (const x of record.surplus) {
+      rows.push([
+        ++stt,
+        x.catalog.code ?? "",
+        x.name || x.catalog.name,
+        "Không có trên sổ",
+        `${x.room?.name ?? "Chưa rõ phòng"} · SL ${number.format(x.quantity)}`,
+        "Thừa",
+        x.note ?? "",
+      ]);
+    }
+  }
+  return rows;
 }
 
 /** Phiếu kiểm kê ở các trạng thái này khoá số liệu (máy chủ: `InventoryFreeze.COUNTING`). */

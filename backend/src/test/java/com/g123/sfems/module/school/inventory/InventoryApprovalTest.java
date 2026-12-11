@@ -148,6 +148,38 @@ class InventoryApprovalTest {
     }
 
     @Test
+    void shortageLowersTheQuantityOnTheBook() throws Exception {
+        // KK-T20: lô theo số lượng đếm thiếu một phần — duyệt xong số trên sổ giảm đúng, có dòng lịch sử.
+        long room = roomWithInUseItems(1);
+        Long item = jdbc.queryForObject("SELECT id FROM equipment WHERE room_id = ? AND status = 'IN_USE' ORDER BY id LIMIT 1",
+                Long.class, room);
+        jdbc.update("UPDATE equipment_catalogs SET tracking_type = 'BULK' WHERE id = (SELECT catalog_id FROM equipment WHERE id = ?)",
+                item);
+        jdbc.update("UPDATE equipment SET quantity = 500 WHERE id = ?", item);
+        reset();
+        JsonNode session = open(room, null);
+        long id = session.path("id").asLong();
+        JsonNode bulk = null;
+        for (JsonNode line : session.path("lines")) {
+            if (line.path("equipment").path("id").asLong() == item) {
+                bulk = line;
+            }
+        }
+        assertThat(bulk).as("dòng của lô trên biên bản").isNotNull();
+        long lineId = bulk.path("id").asLong();
+        JsonNode counted = count(id, session, line -> line.path("id").asLong() == lineId
+                ? Map.of("countedQuantity", 450) : Map.of());
+        assertThat(lineOf(counted, lineId).path("discrepancies").toString()).contains("SHORTAGE");
+
+        submitAndApprove(id);
+
+        assertThat(jdbc.queryForObject("SELECT quantity FROM equipment WHERE id = ?", java.math.BigDecimal.class, item))
+                .isEqualByComparingTo("450");
+        assertThat(history(item, id, "quantity")).as("một dòng lịch sử giảm số lượng theo biên bản").singleElement()
+                .satisfies(h -> assertThat((String) h.get("note")).startsWith("Kiểm kê: đếm được 450"));
+    }
+
+    @Test
     void lostItemCanBeDeletedAndTheReportKeepsItsLine() throws Exception {
         long room = roomWithInUseItems(1);
         JsonNode session = open(room, null);

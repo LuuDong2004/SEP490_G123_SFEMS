@@ -1,4 +1,5 @@
 import { canWriteRecord } from "@/shared/lib/can-write";
+import { useSchoolYear } from "@/shared/hooks/use-school-year";
 import { FormHint } from "@/shared/components/form/help-hint";
 import { useList, useOne, type CrudFilter } from "@refinedev/core";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -386,7 +387,7 @@ function buildingInputs(control: Control<any>, record?: any) {
           notFuture: (v: unknown) => v == null || v === "" || Number(v) <= new Date().getFullYear() || "Năm đưa vào sử dụng không được sau năm nay",
         } }} />
     ),
-    floorArea: <TextField control={control} name="floorArea" label="Diện tích sàn (m²)" number numberRule="AREA"
+    floorArea: <TextField control={control} name="floorArea" label="Diện tích sàn (m²)" number numberRule="POSITIVE_AREA"
       rules={{ validate: { positive: (v: unknown) => v == null || v === "" || Number(v) > 0 || "Diện tích sàn phải lớn hơn 0" } }} />,
     condition: <EnumSelect control={control} name="condition" label="Hiện trạng" hint="Tình trạng hiện tại. “Cần sửa chữa” và “Xuống cấp” sẽ có trong báo cáo cơ sở vật chất." options={CONDITION_LABELS} />,
     structure: <EnumSelect control={control} name="structure" label="Kết cấu" hint="Kiên cố, bán kiên cố, tạm hay nhờ, mượn, thuê — theo biểu CSVC của Sở." options={STRUCTURE_LABELS} />,
@@ -761,7 +762,7 @@ function roomInputs(control: Control<any>, record: any, buildingId: unknown, flo
     condition: <EnumSelect control={control} name="condition" label="Hiện trạng" hint="Tình trạng hiện tại. “Cần sửa chữa” và “Xuống cấp” sẽ có trong báo cáo cơ sở vật chất." options={CONDITION_LABELS} />,
     usageStatus: <EnumSelect control={control} name="usageStatus" label="Tình trạng sử dụng" options={USAGE_STATUS_LABELS} />,
     location: <TextField control={control} name="location" label="Vị trí" placeholder="Dãy A, cạnh cầu thang" rule="SHORT_TEXT" max={100} />,
-    area: <TextField control={control} name="area" label="Diện tích (m²)" number numberRule="AREA"
+    area: <TextField control={control} name="area" label="Diện tích (m²)" number numberRule="ROOM_AREA"
       // > 0 và ≤ 10.000 m² (chốt 12/11/2026, máy chủ kiểm cùng trần); phòng > 500 m² vẫn nhắc kiểm lại.
       rules={{ required: "Nhập diện tích", validate: {
         positive: (v: unknown) => v == null || v === "" || Number(v) > 0 || "Diện tích phải lớn hơn 0",
@@ -769,7 +770,7 @@ function roomInputs(control: Control<any>, record: any, buildingId: unknown, flo
       } }}
       warn={(v) => (!isArea && Number(v) > 500 && Number(v) <= 10000 ? "Diện tích lớn bất thường, kiểm tra lại số m²" : null)} />,
     // Bắt buộc với phòng học, nhà ăn, thư viện (dùng để xếp lớp, cộng chỗ nhà ăn / thư viện); > 0, ≤ 2.000.
-    capacity: <TextField control={control} name="capacity" label="Sức chứa" hint="Số chỗ ngồi tối đa." number numberRule="COUNT"
+    capacity: <TextField control={control} name="capacity" label="Sức chứa" hint="Số chỗ ngồi tối đa." number numberRule="CAPACITY"
       // `required` (không phải validate) để nhãn tự có dấu * khi loại phòng bắt buộc sức chứa (M2-07, 13/11/2026).
       rules={{ required: CAPACITY_REQUIRED.has(roomType?.systemKey) ? "Nhập sức chứa" : false, validate: {
         positive: (v: unknown) => v == null || v === "" || Number(v) > 0 || "Sức chứa phải lớn hơn 0",
@@ -1268,11 +1269,18 @@ function RoomInfo({ record: r }: { record: any }) {
   const area = r?.roomType?.kind === "AREA";
   const params = Object.entries((r?.params ?? {}) as Record<string, string>);
   // Lớp đang học ở phòng — thay thông số "Dành cho khối lớp" gõ tay (241): khối của phòng suy từ lớp, không khai.
+  // Chỉ lớp của năm học đang làm việc (chọn trên header): lên lớp giữ phòng của lớp năm trước, không lọc thì phòng hiện
+  // cả 10A1 năm cũ lẫn 11A1 năm mới.
+  const { id: yearId } = useSchoolYear();
   const { result: classResult } = useList<any>({
     resource: "school_classes",
-    filters: [{ field: "school.id", operator: "eq", value: r?.school?.id }, { field: "room.id", operator: "eq", value: r?.id }],
+    filters: [
+      { field: "school.id", operator: "eq", value: r?.school?.id },
+      { field: "room.id", operator: "eq", value: r?.id },
+      ...(yearId != null ? [{ field: "schoolYear.id", operator: "eq" as const, value: yearId }] : []),
+    ],
     pagination: { currentPage: 1, pageSize: 50 },
-    queryOptions: { enabled: !!r?.id && !!r?.school?.id && !area },
+    queryOptions: { enabled: !!r?.id && !!r?.school?.id && !area && yearId != null },
   });
   const classes = (classResult?.data ?? []).map((c: any) => (c.grade?.name ? `${c.code ?? c.name} (${c.grade.name.toLowerCase()})` : c.code ?? c.name)).join(", ");
   const days = r?.openDays?.length ? OPEN_DAYS.filter((d) => r.openDays.includes(d.value)).map((d) => d.short).join(", ") : "Mọi ngày";

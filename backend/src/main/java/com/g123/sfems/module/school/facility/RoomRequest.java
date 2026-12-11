@@ -38,9 +38,9 @@ public record RoomRequest(
         String location,
         @Text(value = FieldRule.SHORT_TEXT, label = "Tầng", max = 50)
         String floor,
-        @Num(value = NumberRule.AREA, label = "Diện tích")
+        @Num(value = NumberRule.ROOM_AREA, label = "Diện tích")
         BigDecimal area,
-        @Num(value = NumberRule.COUNT, label = "Sức chứa")
+        @Num(value = NumberRule.CAPACITY, label = "Sức chứa")
         Integer capacity,
         FacilityCondition condition,
         RoomUsageStatus usageStatus,

@@ -33,7 +33,7 @@ public record BuildingPatchRequest(
         // Trần là năm nay: kiểm ở BuildingService (chú thích không đọc được năm hiện tại).
         @Min(value = 1900, message = "Năm đưa vào sử dụng phải từ 1900")
         Integer builtYear,
-        @Num(value = NumberRule.AREA, label = "Diện tích sàn")
+        @Num(value = NumberRule.POSITIVE_AREA, label = "Diện tích sàn")
         BigDecimal floorArea,
         FacilityCondition condition,
         IdRef managingStaff,

@@ -91,7 +91,46 @@ export type ProgressRow = {
 
 export type InitClasses = "PROMOTE" | "COPY" | "EMPTY";
 
-export type InitResult = { schools: number; classes: number; assignments: number; adjustments: number; skippedAdjustments: number };
+/** Kết quả của một học sinh khi sang năm mới: lên lớp, lưu ban, ra trường (lớp cuối cấp), không chuyển (nghỉ, chuyển trường). */
+export type StudentOutcome = "PROMOTE" | "REPEAT" | "GRADUATE" | "LEAVE";
+
+export const STUDENT_OUTCOME_LABELS: Record<StudentOutcome, string> = {
+  PROMOTE: "Lên lớp",
+  REPEAT: "Lưu ban",
+  GRADUATE: "Ra trường",
+  LEAVE: "Không chuyển",
+};
+
+/** Một dòng bảng xem trước khi khai: học sinh năm trước, kết quả mặc định, lớp mới theo kết quả đó. */
+export type StudentPlan = {
+  studentId: number;
+  code: string;
+  name: string;
+  birthDate: string | null;
+  gender: "MALE" | "FEMALE" | null;
+  fromClass: string;
+  grade: string;
+  lastGrade: boolean;
+  active: boolean;
+  outcome: StudentOutcome;
+  toClass: string | null;
+};
+
+/**
+ * `students`: học sinh chuyển sang năm mới (lên lớp và lưu ban), `repeated`: trong đó lưu ban. `graduated`: học sinh lớp
+ * cuối cấp ra trường. `left`: không chuyển (đã nghỉ, chuyển trường).
+ */
+export type InitResult = {
+  schools: number;
+  classes: number;
+  students: number;
+  repeated: number;
+  graduated: number;
+  left: number;
+  assignments: number;
+  adjustments: number;
+  skippedAdjustments: number;
+};
 
 /** Kiểu điều chỉnh của trường trên một dòng (bước 3). `OUTSIDE` = nhu cầu ngoài thông tư trên dòng "Không được phép". */
 export type SchoolAdjustKind = "REDUCE" | "SUBSTITUTE" | "SHARED" | "CHOOSE_IN_GROUP" | "OUTSIDE";

@@ -35,6 +35,10 @@ export const queryClient = new QueryClient({
         return failureCount < 1;
       },
     },
+    // Mặc định react-query TẠM DỪNG lệnh ghi khi trình duyệt báo mất mạng rồi tự gửi khi có mạng lại: nút treo "Đang
+    // lưu…" không một lời báo (BL-18). Gửi luôn — mất mạng thì hỏng ngay, thông báo MSG04 "Không kết nối được máy chủ" hiện ra, chữ đang gõ
+    // còn nguyên để bấm lưu lại.
+    mutations: { networkMode: "always" },
   },
 });
 

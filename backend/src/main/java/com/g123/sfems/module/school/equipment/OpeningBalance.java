@@ -48,7 +48,7 @@ public class OpeningBalance {
     public State close(Long schoolId, Long userId) {
         int inserted = jdbc.update("""
                 INSERT INTO school_opening_balances (school_id, closed_by_id, equipment_count)
-                VALUES (?, ?, (SELECT COUNT(*) FROM equipment WHERE school_id = ?))
+                VALUES (?, ?, (SELECT COUNT(*) FROM equipment WHERE school_id = ? AND status <> 'LOST'))
                 ON CONFLICT (school_id) DO NOTHING""", schoolId, userId, schoolId);
         if (inserted == 0) {
             throw new FieldValidationException("school", "Trường đã chốt số dư đầu kỳ");
@@ -78,8 +78,10 @@ public class OpeningBalance {
         return at.isEmpty() ? null : at.get(0);
     }
 
+    /** Số thiết bị còn trên sổ — thiết bị đã ghi Mất không tính, khớp bảng điều khiển (KK-X03). */
     private long count(Long schoolId) {
-        Long n = jdbc.queryForObject("SELECT COUNT(*) FROM equipment WHERE school_id = ?", Long.class, schoolId);
+        Long n = jdbc.queryForObject("SELECT COUNT(*) FROM equipment WHERE school_id = ? AND status <> 'LOST'", Long.class,
+                schoolId);
         return n == null ? 0 : n;
     }
 }
