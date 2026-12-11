@@ -118,7 +118,8 @@ export type StudentPlan = {
 
 /**
  * `students`: học sinh chuyển sang năm mới (lên lớp và lưu ban), `repeated`: trong đó lưu ban. `graduated`: học sinh lớp
- * cuối cấp ra trường. `left`: không chuyển (đã nghỉ, chuyển trường).
+ * cuối cấp ra trường. `left`: không chuyển (đã nghỉ, chuyển trường). `unplaced`: học sinh trường chọn lên lớp hoặc lưu
+ * ban mà chưa chuyển được vì lớp mới đã có học sinh từ trước (`unplacedClasses`), trường thêm tay ở màn Học sinh.
  */
 export type InitResult = {
   schools: number;
@@ -127,6 +128,8 @@ export type InitResult = {
   repeated: number;
   graduated: number;
   left: number;
+  unplaced: number;
+  unplacedClasses: string[];
   assignments: number;
   adjustments: number;
   skippedAdjustments: number;
