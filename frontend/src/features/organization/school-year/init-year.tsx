@@ -125,6 +125,14 @@ export function InitYearDialog({ fromYear, target, onClose, onDone }: {
           + (r.left > 0 ? ` · ${r.left} không chuyển` : "")
           + ` · ${r.assignments} phân công · ${r.adjustments} điều chỉnh`,
       });
+      // Em chưa chuyển được (lớp mới đã có học sinh từ trước): báo riêng để trường không tưởng đã đủ.
+      if (r.unplaced > 0) {
+        notify?.({
+          type: "error",
+          message: `${r.unplaced} học sinh chưa chuyển sang năm mới`,
+          description: `Lớp ${r.unplacedClasses.join(", ")} đã có học sinh từ trước nên hệ thống không thêm vào. Thêm các em ở màn Học sinh`,
+        });
+      }
       await qc.invalidateQueries();
       onDone(target.id);
     } catch (e) {

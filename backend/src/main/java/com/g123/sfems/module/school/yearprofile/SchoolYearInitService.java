@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -69,9 +70,15 @@ public class SchoolYearInitService {
     /**
      * {@code students}: học sinh chuyển sang năm mới (lên lớp và lưu ban). {@code repeated}: trong đó lưu ban.
      * {@code graduated}: học sinh lớp cuối cấp ra trường. {@code left}: không chuyển (đã nghỉ, chuyển trường).
+     * {@code unplaced}: học sinh trường chọn lên lớp hoặc lưu ban mà chưa chuyển được vì lớp mới đã có học sinh từ trước
+     * ({@code unplacedClasses}), để trường thêm tay ở màn Học sinh.
      */
     public record InitResult(int schools, int classes, int students, int repeated, int graduated, int left,
-            int assignments, int adjustments, int skippedAdjustments) {
+            int unplaced, List<String> unplacedClasses, int assignments, int adjustments, int skippedAdjustments) {
+    }
+
+    /** Kết quả kết chuyển học sinh của một trường. */
+    record Moved(int moved, int repeated, int graduated, int left, int created, int unplaced, Set<String> unplacedClasses) {
     }
 
     /** Chép điều chỉnh của trường sang năm mới — bảng điều chỉnh của trường cài (279). */
@@ -128,6 +135,8 @@ public class SchoolYearInitService {
         int repeated = 0;
         int graduated = 0;
         int left = 0;
+        int unplaced = 0;
+        Set<String> unplacedClasses = new TreeSet<>();
         int staff = 0;
         int adjusted = 0;
         int skipped = 0;
@@ -136,12 +145,14 @@ public class SchoolYearInitService {
                 classes += copyClasses(school, from, year, mode);
             }
             if (mode == Classes.PROMOTE && !Boolean.FALSE.equals(request.copyStudents())) {
-                int[] r = promoteStudents(school, from, year, decisions);
-                students += r[0];
-                repeated += r[1];
-                graduated += r[2];
-                left += r[3];
-                classes += r[4];
+                Moved r = promoteStudents(school, from, year, decisions);
+                students += r.moved();
+                repeated += r.repeated();
+                graduated += r.graduated();
+                left += r.left();
+                classes += r.created();
+                unplaced += r.unplaced();
+                unplacedClasses.addAll(r.unplacedClasses());
             }
             if (!Boolean.FALSE.equals(request.copyAssignments())) {
                 staff += assignments.copy(school, year, null).copied();
@@ -154,7 +165,8 @@ public class SchoolYearInitService {
                 }
             }
         }
-        return new InitResult(schools.size(), classes, students, repeated, graduated, left, staff, adjusted, skipped);
+        return new InitResult(schools.size(), classes, students, repeated, graduated, left, unplaced,
+                List.copyOf(unplacedClasses), staff, adjusted, skipped);
     }
 
     /**
@@ -215,11 +227,12 @@ public class SchoolYearInitService {
      * Kết chuyển học sinh theo kết quả từng em ({@code decisions}; em không có trong đó theo mặc định): lên lớp sang lớp
      * lên khối tương ứng của năm mới ("10A1" → "11A1"), lưu ban sang lớp cùng tên năm mới (chưa có thì tạo, cùng khối,
      * chủ nhiệm để trống), giữ mã, họ tên, ngày sinh, giới tính. Ra trường, không chuyển thì thôi. Lớp mới đã có học sinh
-     * TỪ TRƯỚC thì bỏ qua: chạy lại không nhân đôi, không đè danh sách trường đã sửa. Sĩ số lớp mới đếm lại theo danh sách.
-     *
-     * @return {chuyển (lên lớp + lưu ban), lưu ban, ra trường, không chuyển, lớp tạo thêm cho lưu ban}
+     * TỪ TRƯỚC thì không thêm (chạy lại không nhân đôi, không đè danh sách trường đã sửa), các em đó đếm vào "chưa chuyển"
+     * kèm mã lớp để trường biết mà thêm tay. Sĩ số đếm lại theo danh sách cho lớp có em chuyển vào và cho mọi lớp lên lớp
+     * từ một lớp năm trước có danh sách học sinh: cả lớp không ai lên thì sĩ số về 0, không giữ sĩ số năm trước chép sang.
+     * Lớp năm trước không có danh sách (trường chỉ khai sĩ số) thì giữ sĩ số chép sang.
      */
-    int[] promoteStudents(Long school, Long from, Long year, Map<Long, StudentDecision> decisions) {
+    Moved promoteStudents(Long school, Long from, Long year, Map<Long, StudentDecision> decisions) {
         List<Source> source = sourceStudents(school, from);
         // Lớp năm trước theo khối: lớp mới chọn được = lớp lên khối của các lớp cùng khối (lên lớp), hoặc chính các lớp
         // cùng khối (lưu ban). Khối kế tiếp để tạo lớp lên lớp còn thiếu.
@@ -254,6 +267,8 @@ public class SchoolYearInitService {
         int graduated = 0;
         int left = 0;
         int created = 0;
+        int unplaced = 0;
+        Set<String> unplacedClasses = new TreeSet<>();
         Set<Long> touched = new HashSet<>();
         Long user = CurrentUser.id().orElse(null);
         for (Source r : source) {
@@ -294,6 +309,8 @@ public class SchoolYearInitService {
                 // Lưu ban vào lớp cùng khối cũ; lên lớp vào khối kế tiếp. Lớp chưa có thì tạo, chủ nhiệm để trống.
                 Long grade = o == Outcome.REPEAT ? r.gradeId() : nextGrade.get(r.gradeId());
                 if (grade == null) {
+                    unplaced++;
+                    unplacedClasses.add(code);
                     continue;
                 }
                 target = jdbc.queryForObject("""
@@ -304,7 +321,9 @@ public class SchoolYearInitService {
                 targets.put(code, target);
                 created++;
             }
-            if (target == null || filled.contains(target)) {
+            if (filled.contains(target)) {
+                unplaced++;
+                unplacedClasses.add(code);
                 continue;
             }
             int n = jdbc.update("""
@@ -314,10 +333,22 @@ public class SchoolYearInitService {
                     FROM students WHERE id = ?
                     ON CONFLICT (class_id, code) DO NOTHING""", target, user, r.id());
             moved += n;
+            if (n == 0) {
+                // Trùng mã học sinh trong lớp mới (hai em cùng mã xếp chung một lớp).
+                unplaced++;
+                unplacedClasses.add(code);
+            }
             if (o == Outcome.REPEAT) {
                 repeated += n;
             }
             touched.add(target);
+        }
+        // Lớp lên lớp từ lớp năm trước có danh sách: sĩ số theo danh sách, kể cả khi không em nào chuyển vào.
+        for (Source r : source) {
+            Long k = r.lastGrade() ? null : targets.get(promote(r.classCode()));
+            if (k != null && !filled.contains(k)) {
+                touched.add(k);
+            }
         }
         for (Long k : touched) {
             jdbc.update("""
@@ -326,7 +357,7 @@ public class SchoolYearInitService {
                         updated_at = now()
                     WHERE k.id = ?""", k);
         }
-        return new int[] {moved, repeated, graduated, left, created};
+        return new Moved(moved, repeated, graduated, left, created, unplaced, unplacedClasses);
     }
 
     private Long previousYear(Long year) {

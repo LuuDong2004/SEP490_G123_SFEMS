@@ -139,6 +139,78 @@ class SchoolYearInitTest {
                 SchoolYearInitService.Classes.PROMOTE, true, true, true));
         assertThat(again.classes()).isZero();
         assertThat(again.students()).isZero();
+        // Chạy lại: lớp mới đã có học sinh, các em lên lớp được báo "chưa chuyển", không bị lờ đi.
+        assertThat(again.unplaced()).isEqualTo(movable);
+    }
+
+    @Test
+    void studentsOfAClassAlreadyFilledAreReportedAsUnplaced() {
+        Long school = TestAccounts.school(jdbc);
+        signIn(TestAccounts.schoolLeader(jdbc));
+        Long current = jdbc.queryForObject("SELECT id FROM school_years WHERE is_current", Long.class);
+        Long target = nextYear();
+        clearYear(school, target);
+        addStudent(school, current, "<> 'Lớp 12'", "TEST-HS-DAY", true);
+        SchoolYearInitService.StudentPlan me = init.preview(target).stream().filter(p -> p.code().equals("TEST-HS-DAY"))
+                .findFirst().orElseThrow();
+        String code = SchoolYearInitService.promote(me.fromClass());
+        // Trường đã tự tạo lớp mới và nhập học sinh trước khi khai.
+        Long klass = jdbc.queryForObject("""
+                INSERT INTO school_classes (school_id, code, name, active, grade_id, school_year_id, student_count, created_at)
+                SELECT ?, ?, ?, TRUE, n.id, ?, 1, now()
+                FROM school_classes k JOIN grades g ON g.id = k.grade_id
+                JOIN grades n ON n.education_level_id = g.education_level_id AND n.sort_order > g.sort_order
+                WHERE k.school_id = ? AND k.school_year_id = ? AND k.code = ?
+                ORDER BY n.sort_order LIMIT 1 RETURNING id""", Long.class, school, code, "Lớp " + code, target, school,
+                current, me.fromClass());
+        jdbc.update("INSERT INTO students (school_id, class_id, code, full_name, active, created_at)"
+                + " VALUES (?, ?, 'TEST-HS-CO-SAN', 'Học sinh có sẵn', TRUE, now())", school, klass);
+        int expected = jdbc.queryForObject("SELECT count(*)::int FROM students s JOIN school_classes k ON k.id = s.class_id"
+                + " WHERE k.school_id = ? AND k.school_year_id = ? AND k.code = ? AND s.active", Integer.class, school,
+                current, me.fromClass());
+        SchoolYearInitService.InitResult r = init.init(new SchoolYearInitService.InitRequest(target,
+                SchoolYearInitService.Classes.PROMOTE, false, false, true));
+        assertThat(r.unplaced()).isEqualTo(expected);
+        assertThat(r.unplacedClasses()).contains(code);
+        assertThat(jdbc.queryForObject("SELECT count(*)::int FROM students WHERE class_id = ?", Integer.class, klass))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void promotedClassWithNobodyMovingUpCountsZero() {
+        Long school = TestAccounts.school(jdbc);
+        signIn(TestAccounts.schoolLeader(jdbc));
+        Long current = jdbc.queryForObject("SELECT id FROM school_years WHERE is_current", Long.class);
+        Long target = nextYear();
+        clearYear(school, target);
+        addStudent(school, current, "<> 'Lớp 12'", "TEST-HS-NGHI", true);
+        List<SchoolYearInitService.StudentPlan> plan = init.preview(target);
+        String from = plan.stream().filter(p -> p.code().equals("TEST-HS-NGHI")).findFirst().orElseThrow().fromClass();
+        // Sĩ số năm trước khác 0 (lớp mới chép sang), rồi cả lớp không chuyển.
+        jdbc.update("UPDATE school_classes SET student_count = 99 WHERE school_id = ? AND school_year_id = ? AND code = ?",
+                school, current, from);
+        List<SchoolYearInitService.StudentDecision> leave = plan.stream().filter(p -> p.fromClass().equals(from))
+                .map(p -> new SchoolYearInitService.StudentDecision(p.studentId(), SchoolYearInitService.Outcome.LEAVE))
+                .toList();
+        init.init(new SchoolYearInitService.InitRequest(target, SchoolYearInitService.Classes.PROMOTE, false, false, true,
+                leave));
+        assertThat(jdbc.queryForObject("SELECT student_count FROM school_classes WHERE school_id = ? AND school_year_id = ?"
+                + " AND code = ?", Integer.class, school, target, SchoolYearInitService.promote(from))).isZero();
+    }
+
+    private Long nextYear() {
+        return jdbc.queryForList("""
+                SELECT n.id FROM school_years n, school_years c WHERE c.is_current AND n.start_date > c.start_date
+                ORDER BY n.start_date LIMIT 1""", Long.class).stream().findFirst().orElseGet(() -> jdbc.queryForObject("""
+                INSERT INTO school_years (code, name, start_date, end_date, created_at)
+                VALUES ('TEST-2099', 'Năm học thử 2099', DATE '2099-09-05', DATE '2100-05-31', now()) RETURNING id""",
+                Long.class));
+    }
+
+    private void clearYear(Long school, Long year) {
+        jdbc.update("DELETE FROM students WHERE class_id IN (SELECT id FROM school_classes WHERE school_id = ?"
+                + " AND school_year_id = ?)", school, year);
+        jdbc.update("DELETE FROM school_classes WHERE school_id = ? AND school_year_id = ?", school, year);
     }
 
     @Test
