@@ -12,6 +12,9 @@ import static org.mockito.Mockito.when;
 
 import com.g123.sfems.domain.school.procurement.ProcurementPlan;
 import com.g123.sfems.domain.school.procurement.ProcurementPlan.Status;
+import com.g123.sfems.domain.school.voucher.ApprovalStep;
+import com.g123.sfems.domain.school.voucher.VoucherEvent;
+import com.g123.sfems.domain.school.voucher.VoucherStatus;
 import com.g123.sfems.domain.system.notification.NotificationLevel;
 import com.g123.sfems.domain.system.notification.NotificationType;
 import com.g123.sfems.shared.exception.FieldValidationException;
@@ -44,6 +47,7 @@ class ProcurementPlanServiceSubmitTest extends ProcurementPlanServiceTestBase {
                 .hasMessageContaining(message);
         verify(repository, never()).save(any());
         verify(notifications, never()).notify(any(), anyLong(), any(), anyString(), anyString(), anyString());
+        verify(workflow, never()).log(anyString(), anyLong(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -56,6 +60,8 @@ class ProcurementPlanServiceSubmitTest extends ProcurementPlanServiceTestBase {
         assertThat(result.getStatus()).isEqualTo(Status.PENDING);
         assertThat(result.getApprovalNote()).isNull();
         verify(repository).save(plan);
+        verify(workflow).log(ProcurementPlanService.RESOURCE, 1L, VoucherEvent.Action.SUBMIT, VoucherStatus.DRAFT,
+                VoucherStatus.PENDING, null, null);
         verify(notifications).notify(NotificationType.VOUCHER_PENDING, VO_THI_THU, NotificationLevel.INFO,
                 "Kế hoạch mua sắm chờ duyệt: Kế hoạch mua sắm thiết bị năm 2027",
                 "Chuyên viên đã trình kế hoạch mua sắm năm 2027 — duyệt hoặc trả lại.", "/procurement-plans/show/1");

@@ -14,6 +14,7 @@ import static com.g123.sfems.module.school.procurement.ProcurementFixtures.schoo
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -25,6 +26,7 @@ import com.g123.sfems.domain.school.procurement.ProcurementPlan.Status;
 import com.g123.sfems.domain.school.procurement.PurchaseProposal;
 import com.g123.sfems.domain.school.voucher.VoucherEvent;
 import com.g123.sfems.domain.school.voucher.VoucherStatus;
+import com.g123.sfems.domain.school.voucher.ApprovalStep;
 import com.g123.sfems.domain.system.notification.NotificationLevel;
 import com.g123.sfems.domain.system.notification.NotificationType;
 import com.g123.sfems.shared.exception.FieldValidationException;
@@ -73,16 +75,19 @@ class ProcurementPlanServiceApproveTest extends ProcurementPlanServiceTestBase {
                 .hasMessageContaining(message);
         verify(workflow, never()).complete(any(), anyString(), any());
         verify(repository, never()).save(any());
+        verify(workflow, never()).log(anyString(), anyLong(), any(), any(), any(), any(), any());
     }
 
     @Test
-    @DisplayName("UTCID01 - N: duyệt kế hoạch 2 đề xuất → Đã duyệt, 2 đề xuất Hoàn tất, báo trường và người lập (MSG11)")
+    @DisplayName("UTCID01 - N: duyệt kế hoạch 2 đề xuất → Đã duyệt, 2 đề xuất Hoàn tất, ghi quá trình duyệt, báo trường và người lập (MSG11)")
     void utcid01() {
         inPlan.addAll(List.of(p1, p2));
         ProcurementPlan result = service.approve(1L, "  Đồng ý mua sắm  ");
         assertThat(result.getStatus()).isEqualTo(Status.APPROVED);
         assertThat(result.getApprovedAt()).isNotNull();
         assertThat(result.getApprovalNote()).isEqualTo("Đồng ý mua sắm");
+        verify(workflow).log(ProcurementPlanService.RESOURCE, 1L, VoucherEvent.Action.APPROVE, VoucherStatus.PENDING,
+                VoucherStatus.APPROVED, ApprovalStep.MANAGING_BODY, "Đồng ý mua sắm");
         verify(workflow).complete(p1, PurchaseProposalService.RESOURCE, MESSAGE);
         verify(workflow).complete(p2, PurchaseProposalService.RESOURCE, MESSAGE);
         verify(notifications).notify(NotificationType.VOUCHER_RESULT, U_HUNG, NotificationLevel.SUCCESS,

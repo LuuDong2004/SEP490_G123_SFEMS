@@ -15,13 +15,15 @@ import com.g123.sfems.domain.organization.DepartmentOfEducation;
 import com.g123.sfems.domain.school.procurement.ProcurementPlan;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet "createPlan" — ProcurementPlanService.create(ProcurementPlanService.Input input) (NC-05: lập kế hoạch). */
+/**
+ * Sheet "createPlan" — ProcurementPlanService.create(ProcurementPlanService.Input input) (NC-05: lập kế hoạch). Ngày lập
+ * do hệ thống đặt = ngày hệ thống 23/11/2026; kế hoạch chỉ lập được trong năm học của nó hoặc năm học liền trước.
+ */
 class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
 
     static final String TITLE = "Kế hoạch mua sắm thiết bị năm 2027";
@@ -55,7 +57,7 @@ class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
         assertThat(plan.getStatus()).isEqualTo(ProcurementPlan.Status.DRAFT);
         assertThat(plan.getCode()).isEqualTo("KHMS-2027-001");
         assertThat(plan.getManagingBody()).isSameAs(soHcm);
-        assertThat(plan.getPlanDate()).isEqualTo(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        assertThat(plan.getPlanDate()).isEqualTo(ProcurementFixtures.HOM_NAY);
         verify(repository).save(plan);
     }
 
@@ -152,7 +154,43 @@ class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
         ProcurementPlan plan = service.create(in);
         assertThat(plan.getTitle()).isEqualTo(TITLE);
         // Ngày lập do hệ thống đặt: ngày gửi lên bị bỏ qua.
-        assertThat(plan.getPlanDate()).isEqualTo(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        assertThat(plan.getPlanDate()).isEqualTo(ProcurementFixtures.HOM_NAY);
         assertThat(plan.getNote()).isEqualTo("Ưu tiên phòng thí nghiệm Vật lý");
+    }
+
+    SchoolYear schoolYear(long id, String name, LocalDate start, LocalDate end) {
+        SchoolYear year = new SchoolYear();
+        year.setName(name);
+        year.setStartDate(start);
+        year.setEndDate(end);
+        when(schoolYears.get(id)).thenReturn(year);
+        return year;
+    }
+
+    @Test
+    @DisplayName("UTCID15 - A: chọn năm học 2024-2025 đã qua → ngày lập 23/11/2026 không hợp với năm học")
+    void utcid15() {
+        schoolYear(5L, "Năm học 2024-2025", LocalDate.of(2024, 9, 5), LocalDate.of(2025, 5, 31));
+        expectError(input("Kế hoạch mua sắm năm học 2024-2025", null, 5L),
+                "Ngày lập 23/11/2026 không hợp với năm học 2024-2025 — kế hoạch lập trong năm học đó hoặc năm học liền"
+                        + " trước (từ 05/09/2023 đến 31/05/2025)");
+    }
+
+    @Test
+    @DisplayName("UTCID16 - B: chọn năm học 2027-2028 (năm học liền sau) → lập được, năm ngân sách 2028")
+    void utcid16() {
+        schoolYear(8L, "Năm học 2027-2028", LocalDate.of(2027, 9, 5), LocalDate.of(2028, 5, 31));
+        ProcurementPlan plan = service.create(input("Kế hoạch mua sắm năm học 2027-2028", null, 8L));
+        assertThat(plan.getBudgetYear()).isEqualTo(2028);
+        assertThat(plan.getPlanDate()).isEqualTo(ProcurementFixtures.HOM_NAY);
+    }
+
+    @Test
+    @DisplayName("UTCID17 - B: chọn năm học 2028-2029 (còn xa) → ngày lập 23/11/2026 không hợp với năm học")
+    void utcid17() {
+        schoolYear(9L, "Năm học 2028-2029", LocalDate.of(2028, 9, 5), LocalDate.of(2029, 5, 31));
+        expectError(input("Kế hoạch mua sắm năm học 2028-2029", null, 9L),
+                "Ngày lập 23/11/2026 không hợp với năm học 2028-2029 — kế hoạch lập trong năm học đó hoặc năm học liền"
+                        + " trước (từ 05/09/2027 đến 31/05/2029)");
     }
 }

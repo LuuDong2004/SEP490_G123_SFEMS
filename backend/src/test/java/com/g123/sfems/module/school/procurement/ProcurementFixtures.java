@@ -56,6 +56,8 @@ public final class ProcurementFixtures {
     public static final long BANG_TUONG_TAC = 12L;
     public static final long U_HUNG = 1201L;
     public static final long U_THANH = 1302L;
+    /** Ngày hệ thống trong mọi test (ngày đề xuất / ngày lập kế hoạch do hệ thống đặt theo ngày này). */
+    public static final LocalDate HOM_NAY = LocalDate.of(2026, 11, 23);
     public static final String PLAN_TITLE = "Kế hoạch mua sắm thiết bị năm 2027";
 
     private static final Map<Long, String> BODY_NAMES = Map.of(SO_HCM, "Sở GD&ĐT TP.HCM", SO_HN, "Sở GD&ĐT Hà Nội");
@@ -117,7 +119,7 @@ public final class ProcurementFixtures {
         p.setSchool(school);
         p.setStatus(status);
         p.setCode("MS-2027-" + String.format("%03d", id));
-        p.setProposalDate(LocalDate.of(2026, 11, 23));
+        p.setProposalDate(HOM_NAY);
         p.setBudgetYear(2027);
         p.replaceLines(List.of(lines));
         return p;

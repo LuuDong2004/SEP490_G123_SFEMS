@@ -28,11 +28,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Sheet "createProposal" — PurchaseProposalService.create(PurchaseProposalApi.Request request, IdRef school)
- * (NC-02: lập đề xuất mua sắm, lưu nháp). Ngày đề xuất 23/11/2026 → năm ngân sách hợp lệ 2026 – 2031.
+ * (NC-02: lập đề xuất mua sắm, lưu nháp). Ngày đề xuất do hệ thống đặt = ngày hệ thống 23/11/2026 (ngày gửi lên bị bỏ
+ * qua) → năm ngân sách hợp lệ 2026 – 2031.
  */
 class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase {
 
-    static final LocalDate PROPOSAL_DATE = LocalDate.of(2026, 11, 23);
     static final String REASON = "Phòng Vật lý thiếu máy chiếu so với định mức tối thiểu";
     static final BigDecimal PRICE = new BigDecimal("15500000");
 
@@ -52,7 +52,7 @@ class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase 
     }
 
     static PurchaseProposalApi.Request request(Integer budgetYear, String reason, PurchaseProposalApi.LineInput... lines) {
-        return new PurchaseProposalApi.Request(new IdRef(NTMK), PROPOSAL_DATE, budgetYear, reason, null,
+        return new PurchaseProposalApi.Request(new IdRef(NTMK), null, budgetYear, reason, null,
                 lines == null ? null : Arrays.asList(lines), null);
     }
 
@@ -76,6 +76,7 @@ class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase 
     void utcid01() {
         PurchaseProposal p = create(request(null, line(MAY_CHIEU, 5)));
         assertThat(p.getStatus()).isEqualTo(VoucherStatus.DRAFT);
+        assertThat(p.getProposalDate()).isEqualTo(ProcurementFixtures.HOM_NAY);
         assertThat(p.getBudgetYear()).isEqualTo(2027);
         assertThat(p.getCode()).isNull();
         assertThat(p.getLines()).hasSize(1);
@@ -192,5 +193,15 @@ class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase 
         PurchaseProposal p = create(request(null, line(MAY_CHIEU, "  Máy chiếu laser 4K  ", 5)));
         assertThat(p.getLines().get(0).getName()).isEqualTo("Máy chiếu laser 4K");
         assertThat(p.getCampus()).isNull();
+    }
+
+    @Test
+    @DisplayName("UTCID17 - A: gửi ngày đề xuất 01/01/1951 → bị bỏ qua, ngày đề xuất là ngày hệ thống 23/11/2026")
+    void utcid17() {
+        PurchaseProposalApi.Request req = new PurchaseProposalApi.Request(new IdRef(NTMK), LocalDate.of(1951, 1, 1),
+                null, REASON, null, Arrays.asList(line(MAY_CHIEU, 5)), null);
+        PurchaseProposal p = create(req);
+        assertThat(p.getProposalDate()).isEqualTo(ProcurementFixtures.HOM_NAY);
+        assertThat(p.getBudgetYear()).isEqualTo(2027);
     }
 }

@@ -11,6 +11,9 @@ import static org.mockito.Mockito.verify;
 
 import com.g123.sfems.domain.school.procurement.ProcurementPlan;
 import com.g123.sfems.domain.school.procurement.ProcurementPlan.Status;
+import com.g123.sfems.domain.school.voucher.ApprovalStep;
+import com.g123.sfems.domain.school.voucher.VoucherEvent;
+import com.g123.sfems.domain.school.voucher.VoucherStatus;
 import com.g123.sfems.domain.system.notification.NotificationLevel;
 import com.g123.sfems.domain.system.notification.NotificationType;
 import com.g123.sfems.shared.exception.FieldValidationException;
@@ -43,15 +46,18 @@ class ProcurementPlanServiceReturnTest extends ProcurementPlanServiceTestBase {
                 .hasMessageContaining(message);
         verify(repository, never()).save(any());
         verify(notifications, never()).notify(any(), anyLong(), any(), anyString(), anyString(), anyString());
+        verify(workflow, never()).log(anyString(), anyLong(), any(), any(), any(), any(), any());
     }
 
     @Test
-    @DisplayName("UTCID01 - N: trả lại có lý do → về Nháp, lưu lý do đã trim, báo người lập")
+    @DisplayName("UTCID01 - N: trả lại có lý do → về Nháp, lưu lý do đã trim, ghi quá trình duyệt, báo người lập")
     void utcid01() {
         ProcurementPlan result = service.returnToDraft(1L, "  Giảm số máy chiếu còn 3  ");
         assertThat(result.getStatus()).isEqualTo(Status.DRAFT);
         assertThat(result.getApprovalNote()).isEqualTo("Giảm số máy chiếu còn 3");
         verify(repository).save(plan);
+        verify(workflow).log(ProcurementPlanService.RESOURCE, 1L, VoucherEvent.Action.RETURN, VoucherStatus.PENDING,
+                VoucherStatus.DRAFT, ApprovalStep.MANAGING_BODY, "Giảm số máy chiếu còn 3");
         verify(notifications).notify(NotificationType.VOUCHER_RESULT, TRAN_QUOC_BAO, NotificationLevel.WARNING,
                 "Kế hoạch mua sắm bị trả lại: Kế hoạch mua sắm thiết bị năm 2027", "Giảm số máy chiếu còn 3",
                 "/procurement-plans/show/1");
