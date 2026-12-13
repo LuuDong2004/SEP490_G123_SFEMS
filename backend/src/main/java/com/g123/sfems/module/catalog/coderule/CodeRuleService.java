@@ -40,7 +40,10 @@ public class CodeRuleService
 
     @Override
     protected void applyUpdate(CodeRule item, CodeRulePatchRequest request) {
-        String before = shape(item);
+        // So với số form nhận được (CodeRuleResponse: số ngay trước mã tiếp theo), không với bộ đếm thô — form gửi lại
+        // nguyên số đó khi chỉ sửa tên, ghi chú.
+        long shown = shownNumber(item);
+        String before = shape(item, shown);
         if (request.target() != null) {
             item.setTarget(requireTarget(request.target(), item.getId()));
         }
@@ -59,14 +62,21 @@ public class CodeRuleService
         }
         // Chỉ kiểm khi khuôn hay số THẬT SỰ đổi: sửa tên, ghi chú của một quy tắc cũ (số đang lùi sau mã gõ tay) không
         // bị chặn vì lỗi nó không gây ra — máy cấp vẫn bỏ qua mã đã có.
-        if (!before.equals(shape(item))) {
+        Long after = request.currentNumber() != null ? item.getCurrentNumber() : Long.valueOf(shown);
+        if (!before.equals(shape(item, after))) {
             requireNumberFits(item);
         }
     }
 
-    private static String shape(CodeRule r) {
-        return r.getTarget() + "|" + r.getPrefix() + "|" + r.getSuffix() + "|" + r.getNumberLength() + "|"
-                + r.getCurrentNumber();
+    private static String shape(CodeRule r, Long current) {
+        return r.getTarget() + "|" + r.getPrefix() + "|" + r.getSuffix() + "|" + r.getNumberLength() + "|" + current;
+    }
+
+    /** "Đã cấp đến số" mà màn quy tắc hiện — xem {@link CodeRuleResponse#from}. */
+    private long shownNumber(CodeRule r) {
+        long current = r.getCurrentNumber() == null ? 0L : r.getCurrentNumber();
+        return generator.nextFree(r.getTarget(), r.getPrefix(), r.getSuffix(), r.getNumberLength(), current).number()
+                - 1;
     }
 
     /**

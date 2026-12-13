@@ -157,7 +157,7 @@ public class SchoolImportService {
             }
             if (school == null) {
                 // Mã trường = mã Sở: người dùng tra trường bằng mã Sở cấp, không bằng mã nội bộ.
-                String code = row.moet != null ? row.moet : codes.reserve("schools").orElseGet(this::fallbackCode);
+                String code = row.moet != null ? row.moet : codes.reserveFree("schools").orElseGet(this::fallbackCode);
                 school = new School(departments.get(row.departmentId), code, row.name);
             } else {
                 snapshots.add(new Snapshot(school.getId(), "UPDATE", before(school)));

@@ -1,8 +1,11 @@
 package com.g123.sfems.module.catalog.coderule;
 
 import com.g123.sfems.domain.catalog.coderule.CodeRule;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -39,9 +42,6 @@ public class CodeGenerator {
     private static final Pattern TABLE = Pattern.compile("^[a-z][a-z0-9_]*$");
 
     private record Rule(String prefix, String suffix, int numberLength, long current) {
-        String format(long number) {
-            return CodeRule.format(prefix, suffix, numberLength, number);
-        }
     }
 
     private Optional<Rule> rule(String target) {
@@ -55,16 +55,31 @@ public class CodeGenerator {
     /** Mã kế tiếp CÒN TRỐNG trong bảng — không tăng bộ đếm. */
     @Transactional(readOnly = true)
     public Optional<String> peek(String target) {
-        return rule(target).map(r -> {
-            boolean checkable = hasCodeColumn(target);
-            for (long n = r.current() + 1; n <= r.current() + MAX_SKIP; n++) {
-                String code = r.format(n);
-                if (!checkable || !taken(target, code)) {
-                    return code;
-                }
+        return rule(target).map(r -> nextFree(target, r.prefix(), r.suffix(), r.numberLength(), r.current()).code());
+    }
+
+    /** Số và mã kế tiếp mà {@link #resolveOnCreate} sẽ cấp. */
+    public record Next(long number, String code) {
+    }
+
+    /**
+     * Số kế tiếp CÒN TRỐNG tính từ bộ đếm {@code current}, bỏ qua mã đã có trong bảng — cùng cách
+     * {@link #reserveFree} cấp thật, nên "Mã tiếp theo" ở màn quy tắc và mã điền sẵn ở form tạo mới luôn khớp mã
+     * được cấp. Đọc mã đã có MỘT lần rồi dò trong bộ nhớ: danh sách quy tắc tính cho mọi dòng.
+     */
+    @Transactional(readOnly = true)
+    public Next nextFree(String target, String prefix, String suffix, Integer numberLength, long current) {
+        Set<String> taken = hasCodeColumn(target)
+                ? new HashSet<>(jdbc.queryForList(
+                        "SELECT LOWER(code) FROM " + target + " WHERE code IS NOT NULL", String.class))
+                : Set.of();
+        for (long n = current + 1; n <= current + MAX_SKIP; n++) {
+            String code = CodeRule.format(prefix, suffix, numberLength, n);
+            if (!taken.contains(code.toLowerCase(Locale.ROOT))) {
+                return new Next(n, code);
             }
-            return r.format(r.current() + 1);
-        });
+        }
+        return new Next(current + 1, CodeRule.format(prefix, suffix, numberLength, current + 1));
     }
 
     @Transactional
@@ -99,8 +114,13 @@ public class CodeGenerator {
         return code;
     }
 
-    /** Chốt số kế tiếp, bỏ qua các số mà mã của nó đã có người gõ tay. */
-    private Optional<String> reserveFree(String target) {
+    /**
+     * Chốt số kế tiếp, bỏ qua các số mà mã của nó đã có người gõ tay. Nơi tự cấp mã không qua form (thêm trường để
+     * trống mã, nhập trường từ tệp) gọi hàm này thay cho {@link #reserve}: bộ đếm lùi sau mã đã có thì
+     * {@link #reserve} trả đúng mã đã có và lần lưu vấp trùng.
+     */
+    @Transactional
+    public Optional<String> reserveFree(String target) {
         boolean checkable = hasCodeColumn(target);
         for (int i = 0; i < MAX_SKIP; i++) {
             Optional<String> code = reserve(target);

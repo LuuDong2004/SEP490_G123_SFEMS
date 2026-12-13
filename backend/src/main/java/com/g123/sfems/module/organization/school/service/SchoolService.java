@@ -126,7 +126,7 @@ public class SchoolService {
         // Mã trường và mã hai ký tự do hệ thống cấp; người khai báo chỉ nhập mã định danh của Bộ.
         String requested = request.code() == null ? "" : request.code().trim();
         String code = requested.isEmpty()
-                ? codes.reserve("schools").orElseGet(this::fallbackCode)
+                ? codes.reserveFree("schools").orElseGet(this::fallbackCode)
                 : codes.resolveOnCreate("schools", requested);
         requireCodeAvailable(code, null);
 
@@ -144,7 +144,7 @@ public class SchoolService {
         // được chạm tới vẫn gửi cả đối tượng lên.
         // Cấp học quyết định khối lớp, danh mục tối thiểu, chuẩn CSVC của trường — trường không cấp học thì các màn đó trống.
         if (request.educationLevel() == null || request.educationLevel().id() == null) {
-            throw new FieldValidationException("educationLevel", "Chọn cấp học");
+            throw new FieldValidationException("educationLevel", "Vui lòng chọn cấp học");
         }
         school.setEducationLevel(educationLevels.get(request.educationLevel().id()));
         String shortCode = SchoolShortCodes.normalize(trimToNull(request.shortCode()));

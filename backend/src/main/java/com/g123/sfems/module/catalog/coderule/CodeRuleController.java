@@ -32,7 +32,7 @@ public class CodeRuleController
 
     @Override
     protected Object respond(CodeRule item, RowLevelSecurity rowLevel) {
-        return CodeRuleResponse.from(item, rowLevel);
+        return CodeRuleResponse.from(item, rowLevel, generator);
     }
 
     /**
