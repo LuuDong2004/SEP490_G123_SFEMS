@@ -64,7 +64,7 @@ export function PrintSheet(props: PrintSheetProps) {
     };
   }, []);
   return (
-    <div className="hidden print:block">
+    <div data-print-doc className="hidden print:block">
       {printing ? <PrintSheetBody {...props} /> : null}
     </div>
   );

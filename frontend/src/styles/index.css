@@ -495,7 +495,12 @@
     font-size: 11pt;
   }
 
+  /* `data-slot="app-sidebar"` chỉ nằm trên khung cố định của thanh bên. Khối giữ chỗ bên cạnh nó
+     (`sidebar-gap`, bề ngang bằng thanh bên) nằm trong `data-slot="sidebar"` và vẫn chiếm chỗ khi in:
+     bản in bị đẩy sang phải khoảng 210 pt, bảng bị bóp (KK-TC-18). Ẩn cả khối thanh bên. */
   [data-print="hide"],
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
   [data-slot="app-sidebar"],
   [data-slot="app-header"],
   [data-sidebar="rail"] {
@@ -531,6 +536,19 @@
   /* A long table may span pages, but every page repeats its header row. */
   thead {
     display: table-header-group;
+  }
+
+  /* Văn bản in (biên bản, phiếu — `data-print-doc`) dài hơn một trang: nó và mọi khối bao quanh phải được ngắt
+     trang. Giữ "nguyên khối" thì trình duyệt đẩy cả văn bản sang trang 2, trang 1 trắng (Báo cáo 5.4 USA-06). */
+  [data-print-doc],
+  [data-print-doc] table,
+  :is(section, article, [data-slot="card"], div):has([data-print-doc]) {
+    break-inside: auto !important;
+  }
+
+  /* Văn bản đã có tên và số của nó: tiêu đề màn hình (tên + trạng thái) không in đè lên đầu trang. */
+  body:has([data-print-doc]) [data-slot="show-header"] {
+    display: none !important;
   }
 }
 

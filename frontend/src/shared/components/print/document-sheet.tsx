@@ -347,7 +347,7 @@ export function DocumentSheet({
       {/* In: một bản liền, trình duyệt tự ngắt trang theo khổ giấy (dòng tiêu đề bảng tự lặp lại). */}
       {/* Khổ ngang khi in: chỉ đè `@page` lúc văn bản này đang mở. */}
       {landscape ? <style>{"@media print { @page { size: A4 landscape; } }"}</style> : null}
-      <article style={{ fontFamily: DOCUMENT_FONT }} className="hidden text-[13pt] leading-[1.5] text-black print:block">
+      <article data-print-doc style={{ fontFamily: DOCUMENT_FONT }} className="hidden text-[13pt] leading-[1.5] text-black print:block">
         {introBlock}
         {table ? <div className="mt-6">{tableBlock(table, null, true)}</div> : null}
         {children}
