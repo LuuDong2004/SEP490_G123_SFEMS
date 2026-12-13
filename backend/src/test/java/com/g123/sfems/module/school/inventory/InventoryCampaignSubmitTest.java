@@ -45,7 +45,7 @@ class InventoryCampaignSubmitTest {
     void setUp() {
         f = new InventoryFixture();
         f.soSpecialist();
-        campaign = f.campaign(20L, Status.DRAFT, false);
+        campaign = f.campaign(20L, Status.DRAFT);
         leaders(129L);
     }
 
@@ -131,14 +131,16 @@ class InventoryCampaignSubmitTest {
     @DisplayName("UTCID08 - A: Sở đã có đợt khác đang mở cùng ngày hiệu lực 26/11/2026 → không trình được")
     void utcid08() {
         f.openTwins(1);
-        assertRefused("Cơ quan đã có một đợt kiểm kê đang mở có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
+        assertRefused("Cơ quan đã có một đợt kiểm kê có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
     }
 
     @Test
-    @DisplayName("UTCID09 - N: quản trị viên admin (Quản trị viên hệ thống) trình thay → Chờ duyệt")
+    @DisplayName("UTCID09 - A: quản trị viên admin trình thay → không trình được (HTTP 403 ở InventoryAdminForbiddenTest)")
     void utcid09() {
+        // Ma trận 4.4: quản trị viên không trình đợt. Service cũng không coi quản trị viên là người của cơ quan lập đợt.
         f.admin();
-        assertPending();
+        assertRefused("Chỉ cơ quan đã lập đợt mới sửa được đợt kiểm kê này");
+        assertThat(campaign.getStatus()).isEqualTo(Status.DRAFT);
     }
 
     @Test

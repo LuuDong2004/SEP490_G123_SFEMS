@@ -136,14 +136,14 @@ class InventorySessionCreateTest {
     @DisplayName("UTCID05 - A: chưa chọn tổ kiểm kê → MSG52")
     void utcid05() {
         council = null;
-        assertRefused("Chọn người trong tổ kiểm kê");
+        assertRefused("Vui lòng chọn người trong tổ kiểm kê");
     }
 
     @Test
     @DisplayName("UTCID06 - B: tổ kiểm kê chỉ khoảng trắng → MSG52")
     void utcid06() {
         council = "   ";
-        assertRefused("Chọn người trong tổ kiểm kê");
+        assertRefused("Vui lòng chọn người trong tổ kiểm kê");
     }
 
     @Test
@@ -163,11 +163,13 @@ class InventorySessionCreateTest {
     }
 
     @Test
-    @DisplayName("UTCID09 - A: đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" đã đóng → không lập phiếu cho đợt được nữa")
+    @DisplayName("UTCID09 - B: đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" đã quá hạn nộp 01/12/2026 → vẫn lập được phiếu theo đợt")
     void utcid09() {
-        campaign.setClosed(true);
+        // Đợt không có cờ đóng: hạn nộp là mốc mềm (GBR-12), quá hạn vẫn lập phiếu được.
+        campaign.setDeadline(LocalDate.of(2026, 12, 1));
         campaignId = 20L;
-        assertRefused("Đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" đã đóng, không lập phiếu cho đợt này được nữa");
+        InventorySession saved = assertDraft(3);
+        assertThat(saved.getCampaign()).isSameAs(campaign);
     }
 
     @Test
@@ -205,9 +207,9 @@ class InventorySessionCreateTest {
     }
 
     @Test
-    @DisplayName("UTCID13 - A: chuyên viên Sở Lưu Văn Đông 2 không chọn trường → \"Chọn trường\"")
+    @DisplayName("UTCID13 - A: chuyên viên Sở Lưu Văn Đông 2 không chọn trường → \"Vui lòng chọn trường\"")
     void utcid13() {
         f.soSpecialist();
-        assertRefused("Chọn trường");
+        assertRefused("Vui lòng chọn trường");
     }
 }

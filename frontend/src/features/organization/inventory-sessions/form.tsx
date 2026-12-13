@@ -109,7 +109,7 @@ function InventoryFormBody({ control, record, setValue, creating, submitting, ca
           <div className="form-flow">
             {creating ? <VoucherSchoolField control={control} record={record} setValue={setValue} /> : null}
             <DateField control={control} name="inventoryDate" label="Ngày kiểm kê" dateRule="PAST_OR_TODAY"
-              rules={{ required: "Chọn ngày kiểm kê", validate: { recent: (v: unknown) => (campaignId || record?.campaign?.id ? true : recentDateIssue("Ngày kiểm kê", v, record?.inventoryDate) ?? true) } }} />
+              rules={{ required: "Vui lòng chọn ngày kiểm kê", validate: { recent: (v: unknown) => (campaignId || record?.campaign?.id ? true : recentDateIssue("Ngày kiểm kê", v, record?.inventoryDate) ?? true) } }} />
             {creating && pinned ? (
               <div className="flex flex-col gap-1.5">
                 <ReadOnlyCell label="Đợt của Sở" value={null} placeholder="Trường tự kiểm kê" />
@@ -130,11 +130,11 @@ function InventoryFormBody({ control, record, setValue, creating, submitting, ca
                 hint="Chọn một phòng nếu chỉ kiểm kê phòng đó."
                 filters={scoped} disabledHint={schoolId ? undefined : "Chọn trường trước"} />
             ) : null}
-            <TextField control={control} name="title" label="Tên phiếu" rule="NAME" rules={{ required: "Nhập tên phiếu kiểm kê" }}
+            <TextField control={control} name="title" label="Tên phiếu" rule="NAME" rules={{ required: "Vui lòng nhập tên phiếu kiểm kê" }}
               placeholder="VD: Kiểm kê cuối năm" className="col-span-2" />
             {/* Tổ kiểm kê chọn từ nhân sự của trường, không gõ tay họ tên — rộng như ô Tên phiếu, thu gọn thành một dòng tóm tắt. */}
             <StaffListField control={control} name="council" label="Tổ kiểm kê" schoolId={schoolId} required
-              mustFill="Chọn người trong tổ kiểm kê" className="col-span-2" />
+              mustFill="Vui lòng chọn người trong tổ kiểm kê" className="col-span-2" />
             <TextareaField control={control} name="note" label="Ghi chú" rule="NOTE" inGrid />
           </div>
         </CardContent>
@@ -219,11 +219,11 @@ export const InventorySessionCreate = () => {
   const { result: openCampaigns } = useList<any>({
     resource: "inventory_campaigns",
     pagination: { currentPage: 1, pageSize: 50 },
-    // Chỉ đợt đang mở, lọc ở máy chủ — lấy một trang rồi lọc ở đây là mất đợt mới khi có nhiều đợt cũ.
-    filters: [{ field: "closed", operator: "eq", value: false }],
+    // Chỉ đợt đã duyệt, lọc ở máy chủ — lấy một trang rồi lọc ở đây là mất đợt mới khi có nhiều đợt cũ.
+    filters: [{ field: "status", operator: "eq", value: "APPROVED" }],
     queryOptions: { enabled: campaignId == null && !pinned },
   });
-  const onlyOpen = pinned ? [] : (openCampaigns?.data ?? []).filter((c: any) => !c.closed);
+  const onlyOpen = pinned ? [] : (openCampaigns?.data ?? []);
   const soleOpen = onlyOpen.length === 1 ? onlyOpen[0] : null;
   useEffect(() => {
     if (!soleOpen?.id || form.getValues("campaign.id" as any)) return;

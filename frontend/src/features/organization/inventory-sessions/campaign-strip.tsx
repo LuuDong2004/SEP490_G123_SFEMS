@@ -37,14 +37,11 @@ export function CampaignStrip() {
     resource: "inventory_campaigns",
     pagination: { currentPage: 1, pageSize: 20 },
     sorters: [{ field: "deadline", order: "asc" }],
-    // Chỉ đợt đã duyệt, còn mở, lọc ở máy chủ — lấy một trang rồi lọc ở đây là mất đợt mới khi có nhiều đợt cũ.
+    // Chỉ đợt đã duyệt, lọc ở máy chủ — lấy một trang rồi lọc ở đây là mất đợt mới khi có nhiều đợt cũ.
     // Đợt nháp / chờ duyệt chưa phát động tới trường nên không phải "đợt đang mở" (Sở xem chúng ở màn Đợt kiểm kê).
-    filters: [
-      { field: "closed", operator: "eq", value: false },
-      { field: "status", operator: "eq", value: "APPROVED" },
-    ],
+    filters: [{ field: "status", operator: "eq", value: "APPROVED" }],
   });
-  const open = (result?.data ?? []).filter((c) => !c.closed && c.status === "APPROVED");
+  const open = (result?.data ?? []).filter((c) => c.status === "APPROVED");
   const progress = useQueries({
     queries: open.map((c) => ({
       queryKey: ["inventory_campaigns", c.id, "progress"],

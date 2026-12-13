@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.g123.sfems.domain.security.user.User;
+import com.g123.sfems.module.security.auth.service.AuthorityCache;
 import com.g123.sfems.module.security.user.repo.UserRepository;
 import com.g123.sfems.shared.security.JwtService;
 import jakarta.persistence.EntityManager;
@@ -36,7 +37,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Duyệt biên bản kiểm kê ghi kết quả vào hồ sơ thiết bị (KK-06): tình trạng thấy khác sổ thì ghi tình trạng mới; thấy ở
  * kho thì chuyển phòng và thành "Trong kho"; không thấy thì "Mất", và hồ sơ Mất xoá được mà biên bản vẫn giữ dòng (296).
- * Đợt đã đóng thì không trình biên bản; tài khoản một cơ sở không lập phiếu theo đợt.
+ * Đợt quá hạn nộp vẫn nhận biên bản (đợt không có cờ đóng); tài khoản một cơ sở không lập phiếu theo đợt.
  *
  * <p>Đi trọn đường HTTP như người dùng: cán bộ thiết bị lập, kiểm đếm, trình; hiệu trưởng duyệt. Giữa hai lần gọi xoá
  * bộ nhớ đệm của Hibernate để mỗi lần gọi đọc lại CSDL như một yêu cầu riêng.
@@ -70,6 +71,9 @@ class InventoryApprovalTest {
 
     @Autowired
     InventorySessionService sessions;
+
+    @Autowired
+    AuthorityCache authorities;
 
     MockMvc mvc;
     long school;
@@ -190,30 +194,56 @@ class InventoryApprovalTest {
         assertThat(refused.getContentAsString()).contains("phiếu kiểm kê").contains("chưa hoàn tất");
     }
 
+    /**
+     * Đợt không có cờ đóng / mở lại (quyết định 13/12/2026, JOB-04): đợt đã quá hạn nộp vẫn nhận biên bản của trường —
+     * lập, kiểm đếm, trình, duyệt tới khi ghi sổ (GBR-12, KK-06) — và tiến độ đợt đếm trường là đã hoàn tất.
+     */
     @Test
-    void closedCampaignBlocksSubmit() throws Exception {
-        long campaign = campaign();
+    void overdueCampaignStillTakesTheReport() throws Exception {
+        long campaign = campaign(LocalDate.now().minusDays(30), LocalDate.now().minusDays(1));
         JsonNode session = open(null, campaign);
-        reset();
-        jdbc.update("UPDATE inventory_campaigns SET closed = TRUE WHERE id = ?", campaign);
-        MockHttpServletResponse refused = call(maker, post(API + "/" + session.path("id").asLong() + "/submit"));
-        assertThat(refused.getStatus()).as(refused.getContentAsString()).isEqualTo(422);
-        assertThat(refused.getContentAsString()).contains("đã đóng").contains("không trình");
+        long id = session.path("id").asLong();
+        count(id, session, line -> Map.of());
+        submitAndApprove(id);
+
+        JsonNode shown = body(call(maker, get("/api/school/inventory_campaigns/" + campaign)), 200);
+        assertThat(shown.has("closed")).as("đợt không còn cờ đóng").isFalse();
+        assertThat(shown.path("overdue").asBoolean()).isTrue();
+        JsonNode progress = body(call(maker, get("/api/school/inventory_campaigns/" + campaign + "/progress")), 200);
+        assertThat(progress.path("completed").asInt()).isEqualTo(1);
+        assertThat(progress.path("schools").toString()).contains("\"sessionId\":" + id);
     }
 
+    /** inventoryApproval UTCID05. */
     @Test
     void campusPinnedAccountCannotOpenCampaignSession() throws Exception {
-        List<String> pinned = jdbc.queryForList("SELECT u.username FROM users u JOIN user_schools us ON us.id = u.id"
-                + " WHERE us.campus_id IS NOT NULL AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = u.id AND p.code = 'inventory_sessions:write') ORDER BY (u.username = 'thcs.canbo2') DESC, u.id LIMIT 1",
-                String.class);
-        Assumptions.assumeTrue(!pinned.isEmpty(), "Thiếu tài khoản chỉ quản lý một cơ sở");
-        long campaign = campaign();
-        MockHttpServletResponse refused = call(pinned.get(0), post(API).contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("title", "Kiểm kê theo đợt thử", "inventoryDate",
-                        LocalDate.now().toString(), "council", "Tổ kiểm kê thử", "campaign", Map.of("id", campaign)))));
-        Assumptions.assumeTrue(refused.getStatus() != 403, "Tài khoản một cơ sở không có quyền lập phiếu kiểm kê");
-        assertThat(refused.getStatus()).as(refused.getContentAsString()).isEqualTo(422);
-        assertThat(refused.getContentAsString()).contains("quản lý cả trường");
+        // CSDL demo không có tài khoản một cơ sở: ghim tạm cán bộ lập phiếu vào một cơ sở của trường (giao dịch thử lùi
+        // lại), để ca chạy thật thay vì bị bỏ qua.
+        long makerId = users.findByUsernameOrEmail(maker).orElseThrow().getId();
+        jdbc.update("UPDATE user_schools SET campus_id = ? WHERE id = ?", campusOf(school), makerId);
+        authorities.evict(makerId);
+        try {
+            long campaign = campaign();
+            MockHttpServletResponse refused = call(maker, post(API).contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of("title", "Kiểm kê theo đợt thử", "inventoryDate",
+                            LocalDate.now().toString(), "council", "Tổ kiểm kê thử", "campaign", Map.of("id", campaign)))));
+            assertThat(refused.getStatus()).as(refused.getContentAsString()).isEqualTo(422);
+            assertThat(refused.getContentAsString()).contains("quản lý cả trường");
+        } finally {
+            // Bộ nhớ đệm quyền sống ngoài giao dịch: bỏ bản ghim cơ sở để ca khác đọc lại tài khoản như cũ.
+            authorities.evict(makerId);
+        }
+    }
+
+    /** Một cơ sở còn dùng của trường; trường chưa khai cơ sở nào thì thêm một cơ sở phụ (trong giao dịch thử). */
+    private long campusOf(long schoolId) {
+        Long campus = jdbc.query("SELECT id FROM campuses WHERE school_id = ? AND active ORDER BY is_primary, id LIMIT 1",
+                rs -> rs.next() ? rs.getLong(1) : null, schoolId);
+        if (campus != null) {
+            return campus;
+        }
+        return jdbc.queryForObject("INSERT INTO campuses (school_id, code, name, active, is_primary, created_at)"
+                + " VALUES (?, 'ZT-CS-PHU', 'Cơ sở phụ thử', TRUE, FALSE, now()) RETURNING id", Long.class, schoolId);
     }
 
     // ------------------------------------------------------------------ dựng dữ liệu
@@ -231,13 +261,17 @@ class InventoryApprovalTest {
         return room;
     }
 
-    /** Đợt kiểm kê đã duyệt, đang mở của Sở — trường nào cũng thấy. */
+    /** Đợt kiểm kê đã duyệt của Sở — trường nào cũng thấy. */
     private long campaign() {
+        return campaign(LocalDate.of(2099, 12, 1), LocalDate.of(2099, 12, 31));
+    }
+
+    private long campaign(LocalDate cutoff, LocalDate deadline) {
         Long id = jdbc.query("""
-                INSERT INTO inventory_campaigns (managing_body_id, title, cutoff_date, deadline, closed, status, created_at)
-                SELECT id, 'Đợt kiểm kê thử', DATE '2099-12-01', DATE '2099-12-31', FALSE, 'APPROVED', now()
+                INSERT INTO inventory_campaigns (managing_body_id, title, cutoff_date, deadline, status, created_at)
+                SELECT id, 'Đợt kiểm kê thử', ?, ?, 'APPROVED', now()
                 FROM departments_of_education WHERE type = 'SO' ORDER BY id LIMIT 1
-                RETURNING id""", rs -> rs.next() ? rs.getLong(1) : null);
+                RETURNING id""", rs -> rs.next() ? rs.getLong(1) : null, cutoff, deadline);
         Assumptions.assumeTrue(id != null, "Thiếu Sở GD&ĐT trong dữ liệu nền");
         return id;
     }

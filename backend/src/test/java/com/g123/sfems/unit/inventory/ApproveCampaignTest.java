@@ -60,6 +60,6 @@ class ApproveCampaignTest extends CampaignFixture {
     void u08() {
         twins = 1;
         fails(Status.PENDING,
-                "Cơ quan đã có một đợt kiểm kê đang mở có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
+                "Cơ quan đã có một đợt kiểm kê có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
     }
 }

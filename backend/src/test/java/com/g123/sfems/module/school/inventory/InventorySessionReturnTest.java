@@ -73,8 +73,9 @@ class InventorySessionReturnTest {
     }
 
     @Test
-    @DisplayName("UTCID04 - A: hiệu trưởng THPT An Lạc Lê Bảo Nam trả lại biên bản của THPT An Nghĩa → MSG10")
-    void utcid04() {
+    @DisplayName("Phòng thủ ở service (phiếu lọt qua phạm vi dòng): hiệu trưởng THPT An Lạc trả lại biên bản của THPT An Nghĩa → MSG10")
+    // Ca UTCID04 của sheet ("Không tìm thấy phiếu kiểm kê") — InventorySessionScopeTest.returnSessionUtcid04.
+    void serviceGuardOtherSchoolLeader() {
         f.leaderOfSchool(InventoryFixture.OTHER_SCHOOL);
         assertRefused(() -> f.sessionService.returnToDraft(84L, "  Kiểm đếm lại Phòng Tin học 2  "), NOT_MY_TIER);
     }

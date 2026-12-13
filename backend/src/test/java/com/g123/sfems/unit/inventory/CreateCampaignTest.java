@@ -22,7 +22,7 @@ class CreateCampaignTest extends CampaignFixture {
     static final String OUT_OF_YEAR = "Ngày hiệu lực phải trong Năm học 2026-2027 (từ 05/09/2026 đến trước 05/09/2027)";
 
     static Input in(Long body, Long yearId, String title, String doc, LocalDate cut, LocalDate end, String note) {
-        return new Input(body, yearId, title, doc, cut, end, note, null);
+        return new Input(body, yearId, title, doc, cut, end, note);
     }
 
     static Input ok() {
@@ -83,38 +83,38 @@ class CreateCampaignTest extends CampaignFixture {
     @Test @DisplayName("createCampaign UTCID06")
     void u06() {
         loginSo(130L);
-        fails(in(null, 4L, null, DOC, CUT, END, NOTE), "Nhập tên đợt kiểm kê");
+        fails(in(null, 4L, null, DOC, CUT, END, NOTE), "Vui lòng nhập tên đợt kiểm kê");
     }
 
     @Test @DisplayName("createCampaign UTCID07")
     void u07() {
         loginSo(130L);
-        fails(in(null, 4L, "   ", DOC, CUT, END, NOTE), "Nhập tên đợt kiểm kê");
+        fails(in(null, 4L, "   ", DOC, CUT, END, NOTE), "Vui lòng nhập tên đợt kiểm kê");
     }
 
     @Test @DisplayName("createCampaign UTCID08")
     void u08() {
         loginSo(130L);
-        fails(in(null, 4L, TITLE, DOC, null, END, NOTE), "Chọn ngày hiệu lực");
+        fails(in(null, 4L, TITLE, DOC, null, END, NOTE), "Vui lòng chọn ngày hiệu lực");
     }
 
     @Test @DisplayName("createCampaign UTCID09")
     void u09() {
         loginSo(130L);
-        fails(in(null, 4L, TITLE, DOC, CUT, null, NOTE), "Chọn ngày kết thúc");
+        fails(in(null, 4L, TITLE, DOC, CUT, null, NOTE), "Vui lòng chọn ngày kết thúc");
     }
 
     @Test @DisplayName("createCampaign UTCID10")
     void u10() {
         loginSo(130L);
         twins = 1;
-        fails(ok(), "Cơ quan đã có một đợt kiểm kê đang mở có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
+        fails(ok(), "Cơ quan đã có một đợt kiểm kê có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
     }
 
     @Test @DisplayName("createCampaign UTCID11")
     void u11() {
         loginSo(130L);
-        twins = 0; // đợt trùng ngày đã đóng: câu đếm chỉ tính NOT closed
+        twins = 0; // không có đợt nào khác cùng ngày hiệu lực
         draft(ok());
     }
 

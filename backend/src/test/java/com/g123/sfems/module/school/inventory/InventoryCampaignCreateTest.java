@@ -25,7 +25,7 @@ import org.junit.jupiter.api.TestMethodOrder;
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventoryCampaignCreateTest {
 
-    static final String NO_TITLE = "Nhập tên đợt kiểm kê";
+    static final String NO_TITLE = "Vui lòng nhập tên đợt kiểm kê";
     static final String NOT_SO = "Chỉ Sở phát động được đợt kiểm kê";
     static final String OUT_OF_YEAR = "Ngày hiệu lực phải trong Năm học 2026-2027 (từ 05/09/2026 đến trước 05/09/2027)";
 
@@ -54,7 +54,7 @@ class InventoryCampaignCreateTest {
 
     private InventoryCampaign create() {
         return f.campaignService.create(new InventoryCampaignService.Input(managingBodyId, schoolYearId, title,
-                documentNo, cutoffDate, deadline, note, null));
+                documentNo, cutoffDate, deadline, note));
     }
 
     private InventoryCampaign assertDraft() {
@@ -62,7 +62,6 @@ class InventoryCampaignCreateTest {
         assertThat(saved.getStatus()).isEqualTo(InventoryCampaign.Status.DRAFT);
         assertThat(saved.getManagingBody()).isSameAs(f.so10);
         assertThat(saved.getSchoolYear()).isSameAs(f.schoolYear);
-        assertThat(saved.isClosed()).isFalse();
         verify(f.campaignRepository).save(saved);
         // Nháp chưa phát động: không báo trường, không báo lãnh đạo.
         assertThat(f.publishedEvents()).isEmpty();
@@ -121,53 +120,55 @@ class InventoryCampaignCreateTest {
     }
 
     @Test
-    @DisplayName("UTCID06 - A: thiếu tên đợt → \"Nhập tên đợt kiểm kê\"")
+    @DisplayName("UTCID06 - A: thiếu tên đợt → \"Vui lòng nhập tên đợt kiểm kê\"")
     void utcid06() {
         title = null;
         assertRefused(NO_TITLE);
     }
 
     @Test
-    @DisplayName("UTCID07 - B: tên đợt chỉ khoảng trắng → \"Nhập tên đợt kiểm kê\"")
+    @DisplayName("UTCID07 - B: tên đợt chỉ khoảng trắng → \"Vui lòng nhập tên đợt kiểm kê\"")
     void utcid07() {
         title = "   ";
         assertRefused(NO_TITLE);
     }
 
     @Test
-    @DisplayName("UTCID08 - A: thiếu ngày hiệu lực → \"Chọn ngày hiệu lực\"")
+    @DisplayName("UTCID08 - A: thiếu ngày hiệu lực → \"Vui lòng chọn ngày hiệu lực\"")
     void utcid08() {
         cutoffDate = null;
-        assertRefused("Chọn ngày hiệu lực");
+        assertRefused("Vui lòng chọn ngày hiệu lực");
     }
 
     @Test
-    @DisplayName("UTCID09 - A: thiếu ngày kết thúc → \"Chọn ngày kết thúc\"")
+    @DisplayName("UTCID09 - A: thiếu ngày kết thúc → \"Vui lòng chọn ngày kết thúc\"")
     void utcid09() {
         deadline = null;
-        assertRefused("Chọn ngày kết thúc");
+        assertRefused("Vui lòng chọn ngày kết thúc");
     }
 
     @Test
-    @DisplayName("UTCID10 - A: Sở đã có đợt đang mở cùng ngày hiệu lực 26/11/2026 → không lập đợt trùng")
+    @DisplayName("UTCID10 - A: Sở đã có đợt cùng ngày hiệu lực 26/11/2026 → không lập đợt trùng")
     void utcid10() {
         f.openTwins(1);
-        assertRefused("Cơ quan đã có một đợt kiểm kê đang mở có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
+        assertRefused("Cơ quan đã có một đợt kiểm kê có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
     }
 
     @Test
-    @DisplayName("UTCID11 - N: đợt cùng ngày hiệu lực đã đóng (không tính) → lưu được")
+    @DisplayName("UTCID11 - N: Sở chưa có đợt nào khác cùng ngày hiệu lực 26/11/2026 → lưu được")
     void utcid11() {
         f.openTwins(0);
         assertDraft();
     }
 
     @Test
-    @DisplayName("UTCID12 - N: quản trị viên admin (Quản trị viên hệ thống) chọn Sở GD&ĐT TP.HCM → đợt của Sở")
+    @DisplayName("UTCID12 - A: quản trị viên admin chọn Sở GD&ĐT TP.HCM → không lập thay được (HTTP 403 ở InventoryAdminForbiddenTest)")
     void utcid12() {
+        // Ma trận 4.4: quản trị viên không lập đợt. Lời gọi API bị chặn 403 trước service; service vẫn từ chối nếu bị
+        // gọi thẳng, không lập đợt cho Sở được chọn.
         f.admin();
         managingBodyId = 1L;
-        assertDraft();
+        assertRefused(NOT_SO);
     }
 
     @Test

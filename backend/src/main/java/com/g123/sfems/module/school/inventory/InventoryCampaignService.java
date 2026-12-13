@@ -88,7 +88,7 @@ public class InventoryCampaignService {
     }
 
     public record Input(Long managingBodyId, Long schoolYearId, String title, String documentNo, LocalDate cutoffDate,
-            LocalDate deadline, String note, Boolean closed) {
+            LocalDate deadline, String note) {
     }
 
     /**
@@ -118,8 +118,8 @@ public class InventoryCampaignService {
             String term = params.search().get();
             spec = spec.and((root, q, cb) -> ListParams.foldedLike(cb, root.get("title"), term));
         }
-        // Năm học trên header; {@code closed=false}: chỉ đợt đang mở — ô chọn đợt khi lập phiếu không được lọc ở
-        // máy người dùng (lấy 20 đợt rồi lọc là mất đợt mới khi có nhiều đợt cũ).
+        // Năm học trên header; trạng thái duyệt — dải đợt của trường chỉ lấy đợt đã duyệt, lọc ở máy chủ (lấy 20 đợt
+        // rồi lọc ở máy người dùng là mất đợt mới khi có nhiều đợt cũ).
         for (ListParams.Criterion c : params.filters()) {
             if (c.field().equals("schoolYear.id")) {
                 long yearId = Long.parseLong(c.value().trim());
@@ -127,9 +127,6 @@ public class InventoryCampaignService {
             } else if (c.field().equals("status")) {
                 Status value = Status.valueOf(c.value().trim());
                 spec = spec.and((root, q, cb) -> cb.equal(root.get("status"), value));
-            } else if (c.field().equals("closed")) {
-                boolean value = Boolean.parseBoolean(c.value().trim());
-                spec = spec.and((root, q, cb) -> cb.equal(root.get("closed"), value));
             }
         }
         return repository.findAll(spec, params.pageable(SORTABLE, Sort.by(Sort.Order.desc("cutoffDate"))));
@@ -143,10 +140,10 @@ public class InventoryCampaignService {
     @Transactional
     public InventoryCampaign create(Input input) {
         InventoryCampaign campaign = new InventoryCampaign();
-        campaign.setManagingBody(ownBody(input.managingBodyId()));
+        campaign.setManagingBody(ownBody());
         apply(campaign, input);
         campaign.setSchoolYear(schoolYearOf(input.schoolYearId(), campaign.getCutoffDate()));
-        requireNoOpenTwin(campaign);
+        requireNoTwin(campaign);
         // Lập là NHÁP (308): chưa tới trường, chưa báo ai — trình rồi Lãnh đạo Sở duyệt mới phát động.
         campaign.setStatus(Status.DRAFT);
         return repository.save(campaign);
@@ -157,7 +154,7 @@ public class InventoryCampaignService {
     public InventoryCampaign submit(Long id) {
         requireNotOver(owned(id));
         InventoryCampaign campaign = draft(owned(id));
-        requireNoOpenTwin(campaign);
+        requireNoTwin(campaign);
         campaign.setStatus(Status.PENDING);
         campaign.setSubmittedAt(Instant.now());
         campaign.setApprovalNote(null);
@@ -184,7 +181,7 @@ public class InventoryCampaignService {
     public InventoryCampaign approve(Long id, String note) {
         requireNotOver(get(id));
         InventoryCampaign campaign = pendingForApprover(id);
-        requireNoOpenTwin(campaign);
+        requireNoTwin(campaign);
         campaign.setStatus(Status.APPROVED);
         campaign.setApprovedAt(Instant.now());
         campaign.setApprovedById(CurrentUser.id().orElse(null));
@@ -256,22 +253,20 @@ public class InventoryCampaignService {
     }
 
     /**
-     * Một cơ quan không phát động hai đợt ĐANG MỞ cùng ngày chốt số liệu: trường không biết lập
-     * phiếu theo đợt nào, và tiến độ bị chia đôi. Bấm Lưu hai lần, hay lập lại cho chắc, là cách
-     * danh sách ra mười bốn dòng giống hệt nhau.
+     * Một cơ quan không phát động hai đợt cùng ngày chốt số liệu: trường không biết lập phiếu theo
+     * đợt nào, và tiến độ bị chia đôi. Bấm Lưu hai lần, hay lập lại cho chắc, là cách danh sách ra
+     * mười bốn dòng giống hệt nhau. Đợt không có cờ đóng / mở lại (quyết định 13/12/2026), nên mọi
+     * đợt của cơ quan đều tính.
      */
-    private void requireNoOpenTwin(InventoryCampaign campaign) {
-        if (campaign.isClosed()) {
-            return;
-        }
+    private void requireNoTwin(InventoryCampaign campaign) {
         Integer twins = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM inventory_campaigns
-                WHERE managing_body_id = ? AND cutoff_date = ? AND NOT closed AND id <> ?
+                WHERE managing_body_id = ? AND cutoff_date = ? AND id <> ?
                 """, Integer.class, campaign.getManagingBody().getId(), campaign.getCutoffDate(),
                 campaign.getId() == null ? -1L : campaign.getId());
         if (twins != null && twins > 0) {
             throw new FieldValidationException("cutoffDate",
-                    "Cơ quan đã có một đợt kiểm kê đang mở có ngày hiệu lực %s — mở đợt đó thay vì lập đợt mới"
+                    "Cơ quan đã có một đợt kiểm kê có ngày hiệu lực %s — mở đợt đó thay vì lập đợt mới"
                             .formatted(campaign.getCutoffDate().format(DAY)));
         }
     }
@@ -291,8 +286,8 @@ public class InventoryCampaignService {
                     : campaign.getSchoolYear() == null ? null : campaign.getSchoolYear().getId(),
                     campaign.getCutoffDate()));
         }
-        // Mở lại hay đổi ngày chốt cũng không được thành hai đợt đang mở cùng ngày chốt.
-        requireNoOpenTwin(campaign);
+        // Đổi ngày chốt cũng không được thành hai đợt cùng ngày chốt.
+        requireNoTwin(campaign);
         return repository.save(campaign);
     }
 
@@ -409,9 +404,14 @@ public class InventoryCampaignService {
         return sessions.findAll(spec).stream().map(InventorySession::getId).collect(Collectors.toSet());
     }
 
+    /**
+     * Người gọi thuộc cơ quan đã lập đợt. Quản trị viên chỉ xem đợt (Báo cáo 3 mục 4.4), không lập, trình, duyệt thay —
+     * nên không tính là người quản lý đợt.
+     */
     public boolean canManage(InventoryCampaign campaign) {
         return principals.current()
-                .map(p -> isAdmin(p) || Objects.equals(p.managingBodyId(), campaign.getManagingBody().getId()))
+                .map(p -> p.managingBodyId() != null
+                        && Objects.equals(p.managingBodyId(), campaign.getManagingBody().getId()))
                 .orElse(false);
     }
 
@@ -489,12 +489,10 @@ public class InventoryCampaignService {
         return campaign;
     }
 
-    private DepartmentOfEducation ownBody(Long requested) {
+    private DepartmentOfEducation ownBody() {
         RowLevelPrincipal principal = principals.current().orElseThrow();
+        // Đợt luôn thuộc cơ quan của người lập; quản trị viên không chọn Sở để lập thay (chỉ xem, 284).
         Long body = principal.managingBodyId();
-        if (body == null && isAdmin(principal)) {
-            body = requested;
-        }
         if (body == null) {
             throw new FieldValidationException("managingBody", "Chỉ Sở phát động được đợt kiểm kê");
         }
@@ -526,18 +524,15 @@ public class InventoryCampaignService {
         if (input.note() != null) {
             campaign.setNote(input.note().isBlank() ? null : input.note().trim());
         }
-        if (input.closed() != null) {
-            campaign.setClosed(input.closed());
-        }
         // Mỗi lỗi gắn đúng ô của nó để form tô đỏ đúng chỗ.
         if (campaign.getTitle() == null) {
-            throw new FieldValidationException("title", "Nhập tên đợt kiểm kê");
+            throw new FieldValidationException("title", "Vui lòng nhập tên đợt kiểm kê");
         }
         if (campaign.getCutoffDate() == null) {
-            throw new FieldValidationException("cutoffDate", "Chọn ngày hiệu lực");
+            throw new FieldValidationException("cutoffDate", "Vui lòng chọn ngày hiệu lực");
         }
         if (campaign.getDeadline() == null) {
-            throw new FieldValidationException("deadline", "Chọn ngày kết thúc");
+            throw new FieldValidationException("deadline", "Vui lòng chọn ngày kết thúc");
         }
         if (campaign.getDeadline().isBefore(campaign.getCutoffDate())) {
             throw new FieldValidationException("deadline", "Ngày kết thúc không được trước ngày hiệu lực");

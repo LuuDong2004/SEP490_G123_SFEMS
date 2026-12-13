@@ -34,7 +34,7 @@ class InventoryCampaignApproveTest {
     void setUp() {
         f = new InventoryFixture();
         f.soLeader();
-        campaign = f.campaign(20L, Status.PENDING, false);
+        campaign = f.campaign(20L, Status.PENDING);
     }
 
     private InventoryCampaign assertLaunched(String note) {
@@ -110,13 +110,15 @@ class InventoryCampaignApproveTest {
     void utcid08() {
         f.openTwins(1);
         assertRefused("Đồng ý phát động",
-                "Cơ quan đã có một đợt kiểm kê đang mở có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
+                "Cơ quan đã có một đợt kiểm kê có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
     }
 
     @Test
-    @DisplayName("UTCID09 - N: quản trị viên admin (Quản trị viên hệ thống) duyệt → Đã duyệt, phát động")
+    @DisplayName("UTCID09 - A: quản trị viên admin duyệt → không duyệt được (HTTP 403 ở InventoryAdminForbiddenTest)")
     void utcid09() {
+        // Ma trận 4.4: quản trị viên không duyệt đợt. Service cũng từ chối như với người ngoài cơ quan lập đợt (MSG65).
         f.admin();
-        assertLaunched("Đồng ý phát động");
+        assertRefused("Đồng ý phát động", "Chỉ lãnh đạo cơ quan đã lập đợt mới duyệt được đợt này");
+        assertThat(campaign.getStatus()).isEqualTo(Status.PENDING);
     }
 }

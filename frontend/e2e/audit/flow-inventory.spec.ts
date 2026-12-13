@@ -75,7 +75,7 @@ test("K2 cán bộ trường nhận thông báo, lập phiếu kiểm kê theo �
   const defaultMode = (await m.innerText()).includes("Trường tự kiểm kê");
   const sOpen = await apiLogin(request, "thptCanbo");
   const camps = await call(request, sOpen, "GET", "inventory_campaigns?_start=0&_end=50");
-  const openCount = Array.isArray(camps.body) ? camps.body.filter((c: any) => !c.closed).length : 0;
+  const openCount = Array.isArray(camps.body) ? camps.body.filter((c: any) => c.status === "APPROVED").length : 0;
   rec.check("K2:default-campaign", "UI/UX", "Sở mở đúng một đợt thì form chọn sẵn đợt đó", openCount !== 1 || !defaultMode, "low",
     "chọn sẵn khi chỉ có một đợt mở", `${openCount} đợt đang mở · ${defaultMode ? "mặc định 'Trường tự kiểm kê'" : "đã chọn sẵn đợt"}`, { role: "thptCanbo" });
   await m.getByRole("button", { name: /^Đợt của Sở/ }).click();

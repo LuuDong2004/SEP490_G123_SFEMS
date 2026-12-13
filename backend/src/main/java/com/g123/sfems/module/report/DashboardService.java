@@ -296,7 +296,7 @@ public class DashboardService {
                            (SELECT COUNT(*) FROM equipment e WHERE e.school_id = s.id),
                            (SELECT COUNT(*) FROM rooms r WHERE r.school_id = s.id),
                            EXISTS (SELECT 1 FROM inventory_campaigns c
-                                   WHERE NOT c.closed AND c.managing_body_id = s.department_of_education_id
+                                   WHERE c.status = 'APPROVED' AND c.managing_body_id = s.department_of_education_id
                                      AND NOT EXISTS (SELECT 1 FROM inventory_sessions x WHERE x.campaign_id = c.id
                                                      AND x.school_id = s.id AND x.status = 'COMPLETED'))
                     FROM schools s WHERE s.status = 'ACTIVE'""" + visible.sqlFilter("s.id") + " ORDER BY s.name",

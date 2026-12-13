@@ -40,7 +40,7 @@ class InventoryCampaignReturnTest {
     void setUp() {
         f = new InventoryFixture();
         f.soLeader();
-        campaign = f.campaign(20L, Status.PENDING, false);
+        campaign = f.campaign(20L, Status.PENDING);
         author(130L);
     }
 

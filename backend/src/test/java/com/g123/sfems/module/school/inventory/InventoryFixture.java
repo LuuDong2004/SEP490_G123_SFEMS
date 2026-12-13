@@ -212,7 +212,7 @@ class InventoryFixture {
     }
 
     // ----------------------------------------------------------------- đợt kiểm kê: câu SQL của service
-    /** Đã có {@code count} đợt ĐANG MỞ khác của cùng cơ quan, cùng ngày hiệu lực (câu đếm của requireNoOpenTwin). */
+    /** Đã có {@code count} đợt khác của cùng cơ quan, cùng ngày hiệu lực (câu đếm của requireNoTwin). */
     void openTwins(int count) {
         when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(count);
     }
@@ -288,11 +288,11 @@ class InventoryFixture {
      * Đợt kiểm kê "Kiểm kê toàn địa bàn năm học 2026-2027" của Sở GD&amp;ĐT TP.HCM, Năm học 2026-2027, công văn
      * 4125/SGDĐT-KHTC, hiệu lực 26/11/2026, kết thúc 31/12/2026. Repository trả về đợt này khi service đọc theo id.
      */
-    InventoryCampaign campaign(long id, boolean closed) {
-        return campaign(id, InventoryCampaign.Status.APPROVED, closed);
+    InventoryCampaign campaign(long id) {
+        return campaign(id, InventoryCampaign.Status.APPROVED);
     }
 
-    InventoryCampaign campaign(long id, InventoryCampaign.Status status, boolean closed) {
+    InventoryCampaign campaign(long id, InventoryCampaign.Status status) {
         InventoryCampaign campaign = new InventoryCampaign();
         ReflectionTestUtils.setField(campaign, "id", id);
         campaign.setManagingBody(so10);
@@ -302,7 +302,6 @@ class InventoryFixture {
         campaign.setCutoffDate(LocalDate.of(2026, 11, 26));
         campaign.setDeadline(LocalDate.of(2026, 12, 31));
         campaign.setStatus(status);
-        campaign.setClosed(closed);
         when(campaignRepository.findOne(Mockito.<Specification<InventoryCampaign>>any()))
                 .thenReturn(Optional.of(campaign));
         return campaign;

@@ -43,15 +43,14 @@ public class InventoryCampaignController {
             @Text(value = FieldRule.DOC_NO, label = "Số công văn") String documentNo,
             @DateValue(value = DateRule.ANY, label = "Ngày hiệu lực") LocalDate cutoffDate,
             @DateValue(value = DateRule.ANY, label = "Ngày kết thúc") LocalDate deadline,
-            @Text(value = FieldRule.LONG_TEXT, label = "Nội dung", max = 1000) String note,
-            Boolean closed) {
+            @Text(value = FieldRule.LONG_TEXT, label = "Nội dung", max = 1000) String note) {
     }
 
     /** {@code name} lặp lại {@code title} để ô chọn tham chiếu dùng chung (hiển thị theo "name") đọc được. */
     public record Response(Long id, RefSummary managingBody, RefSummary schoolYear, String title, String name,
             String documentNo, LocalDate cutoffDate,
             LocalDate deadline,
-            String note, boolean closed, boolean overdue, Instant createdAt,
+            String note, boolean overdue, Instant createdAt,
             String status, String approvalNote, Instant submittedAt, Instant approvedAt,
             @JsonProperty("_can") Map<String, Boolean> can) {
     }
@@ -133,8 +132,7 @@ public class InventoryCampaignController {
 
     private static InventoryCampaignService.Input input(Request r) {
         return new InventoryCampaignService.Input(r.managingBody() == null ? null : r.managingBody().id(),
-                r.schoolYear() == null ? null : r.schoolYear().id(), r.title(), r.documentNo(), r.cutoffDate(), r.deadline(), r.note(),
-                r.closed());
+                r.schoolYear() == null ? null : r.schoolYear().id(), r.title(), r.documentNo(), r.cutoffDate(), r.deadline(), r.note());
     }
 
     private Response respond(InventoryCampaign c) {
@@ -144,8 +142,8 @@ public class InventoryCampaignController {
         var year = c.getSchoolYear();
         return new Response(c.getId(), new RefSummary(body.getId(), body.getCode(), body.getName()),
                 year == null ? null : new RefSummary(year.getId(), year.getCode(), year.getName()), c.getTitle(),
-                c.getTitle(), c.getDocumentNo(), c.getCutoffDate(), c.getDeadline(), c.getNote(), c.isClosed(),
-                !c.isClosed() && c.getDeadline().isBefore(LocalDate.now()), c.getCreatedAt(),
+                c.getTitle(), c.getDocumentNo(), c.getCutoffDate(), c.getDeadline(), c.getNote(),
+                c.getDeadline().isBefore(LocalDate.now()), c.getCreatedAt(),
                 c.getStatus().name(), c.getApprovalNote(), c.getSubmittedAt(), c.getApprovedAt(),
                 Map.of("write", actions.contains("write"), "delete", actions.contains("delete"),
                         "submit", actions.contains("submit"), "approve", actions.contains("approve")));

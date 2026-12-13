@@ -596,3 +596,5 @@ databaseChangeLog:
       file: db/changelog/changes/317-bo-dich-quy-tac-ma-cong-trinh.sql
   - include:
       file: db/changelog/changes/318-thong-bao-bo-duong-dan-man-da-go.sql
+  - include:
+      file: db/changelog/changes/319-bo-co-dong-dot-kiem-ke.sql

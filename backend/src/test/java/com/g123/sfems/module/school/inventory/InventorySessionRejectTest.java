@@ -66,8 +66,9 @@ class InventorySessionRejectTest {
     }
 
     @Test
-    @DisplayName("UTCID03 - A: từ chối biên bản còn Nháp → không từ chối được")
-    void utcid03() {
+    @DisplayName("Phòng thủ ở service (phiếu lọt qua phạm vi dòng): từ chối biên bản còn Nháp → không từ chối được")
+    // Ca UTCID03 của sheet ("Không tìm thấy phiếu kiểm kê") — InventorySessionScopeTest.rejectSessionUtcid03.
+    void serviceGuardDraft() {
         session.setStatus(VoucherStatus.DRAFT);
         session.setApprovalStep(null);
         assertRefused(() -> f.sessionService.reject(84L, "Kiểm đếm sai phạm vi, lập biên bản mới"),

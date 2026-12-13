@@ -55,13 +55,15 @@ export const InventoryCampaignList = () => {
     const h = createColumnHelper<InventoryCampaign>();
     return [
       h.accessor("title", { id: "title", header: "Đợt kiểm kê", enableSorting: true }),
-      h.accessor("documentNo", { id: "documentNo", header: "Số công văn", cell: ({ getValue }) => getValue() ?? <span className="text-muted-foreground">Chưa có số</span> }),
-      h.display({ id: "body", header: "Cơ quan phát động", cell: ({ row }) => row.original.managingBody.name }),
-      h.accessor("cutoffDate", { id: "cutoffDate", header: "Ngày hiệu lực", enableSorting: true, cell: ({ getValue }) => formatPlainDate(getValue()) }),
+      // Tệp Excel (BC-06) ghi đúng chữ trên màn: ngày dd/mm/yyyy, tình trạng bằng nhãn, không để ô trống.
+      h.accessor("documentNo", { id: "documentNo", header: "Số công văn", meta: { exportValue: (r: InventoryCampaign) => r.documentNo ?? "Chưa có số" }, cell: ({ getValue }) => getValue() ?? <span className="text-muted-foreground">Chưa có số</span> }),
+      h.display({ id: "body", header: "Cơ quan phát động", meta: { exportValue: (r: InventoryCampaign) => r.managingBody.name }, cell: ({ row }) => row.original.managingBody.name }),
+      h.accessor("cutoffDate", { id: "cutoffDate", header: "Ngày hiệu lực", enableSorting: true, meta: { exportValue: (r: InventoryCampaign) => formatPlainDate(r.cutoffDate) }, cell: ({ getValue }) => formatPlainDate(getValue()) }),
       h.accessor("deadline", {
         id: "deadline",
         header: "Ngày kết thúc",
         enableSorting: true,
+        meta: { exportValue: (r: InventoryCampaign) => formatPlainDate(r.deadline) },
         cell: ({ row }) => (
           <span className={row.original.overdue ? "text-destructive" : undefined}>{formatPlainDate(row.original.deadline)}</span>
         ),
@@ -69,6 +71,7 @@ export const InventoryCampaignList = () => {
       h.display({
         id: "state",
         header: "Tình trạng",
+        meta: { exportValue: (r: InventoryCampaign) => campaignStateText(r) },
         cell: ({ row }) => <CampaignStateBadge campaign={row.original} />,
       }),
       h.display({
@@ -111,6 +114,13 @@ export const InventoryCampaignList = () => {
     </ListView>
   );
 };
+
+/** Chữ tình trạng của đợt (tệp Excel) — cùng luật với {@link CampaignStateBadge}. */
+function campaignStateText(campaign: InventoryCampaign): string {
+  if (campaign.status === "DRAFT" && campaign.approvalNote) return voucherStatusText("DRAFT", null, true);
+  if (campaign.status !== "APPROVED") return CAMPAIGN_APPROVAL_LABELS[campaign.status];
+  return CAMPAIGN_STATE_LABELS[campaignStateOf(campaign, todayLocal())];
+}
 
 /** Nhãn tình trạng của đợt — chữ ở `domains/inventory`, màu ở `status-variants`. */
 function CampaignStateBadge({ campaign }: { campaign: InventoryCampaign }) {
@@ -201,19 +211,19 @@ function CampaignFields({ control, yearName, yearStart, nextStart, files }: {
   return (
     <div className="grid gap-y-5">
       <TextField control={control} name="documentNo" label="Số công văn" rule="DOC_NO" placeholder="VD: 1234/SGDĐT-KHTC" className="max-w-64" />
-      <TextField control={control} name="title" label="Tên đợt" rule="NAME" rules={{ required: "Nhập tên đợt kiểm kê" }}
+      <TextField control={control} name="title" label="Tên đợt" rule="NAME" rules={{ required: "Vui lòng nhập tên đợt kiểm kê" }}
         placeholder={`VD: Kiểm kê cuối ${yearName ? yearName.toLowerCase() : "năm học"}`} />
       <div className="flex flex-wrap items-start gap-x-6 gap-y-5">
         <DateField control={control} name="cutoffDate" label="Ngày hiệu lực"
           rules={{
-            required: "Chọn ngày hiệu lực",
+            required: "Vui lòng chọn ngày hiệu lực",
             deps: ["deadline"],
             // Cùng luật với máy chủ: ngày hiệu lực (ngày chốt số liệu đối chiếu sổ) thuộc năm học của đợt.
             validate: (v: string) => !v || !yearStart || (v >= yearStart && (!nextStart || v < nextStart))
               || `Ngày hiệu lực phải trong ${yearName ?? "năm học"} (${day(yearStart)} – trước ${day(nextStart)})`,
           }} />
         <DateField control={control} name="deadline" label="Ngày kết thúc"
-          rules={{ required: "Chọn ngày kết thúc", validate: {
+          rules={{ required: "Vui lòng chọn ngày kết thúc", validate: {
             order: notBefore("cutoffDate", "Ngày kết thúc không được trước ngày hiệu lực"),
             // Cùng luật InventoryCampaignService.MAX_MONTHS: một đợt kéo dài tối đa 12 tháng.
             span: (v: unknown, values: any) => {

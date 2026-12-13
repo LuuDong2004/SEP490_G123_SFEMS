@@ -39,10 +39,11 @@ export function CampaignPickerField({ control, name, label, hint, current, onPic
     resource: "inventory_campaigns",
     pagination: { currentPage: 1, pageSize: 50 },
     sorters: [{ field: "deadline", order: "asc" }],
-    // Chỉ đợt đang mở, lọc ở máy chủ — lấy một trang rồi lọc ở đây là mất đợt mới khi có nhiều đợt cũ.
-    filters: [{ field: "closed", operator: "eq", value: false }],
+    // Chỉ đợt đã duyệt (đã phát động tới trường), lọc ở máy chủ — lấy một trang rồi lọc ở đây là mất đợt mới khi có
+    // nhiều đợt cũ.
+    filters: [{ field: "status", operator: "eq", value: "APPROVED" }],
   });
-  const rows = (result?.data ?? []).filter((c) => !c.closed);
+  const rows = result?.data ?? [];
 
   return (
     <FormField

@@ -109,9 +109,6 @@ public class InventoryCampaign extends BaseEntity {
     @Column(name = "document_no", length = 100)
     private String documentNo;
 
-    @Column(nullable = false)
-    private boolean closed;
-
     /** Năm học của đợt (306) — đợt cũ chưa gán thì trống. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "school_year_id")
@@ -171,13 +168,5 @@ public class InventoryCampaign extends BaseEntity {
 
     public void setNote(String note) {
         this.note = note;
-    }
-
-    public boolean isClosed() {
-        return closed;
-    }
-
-    public void setClosed(boolean closed) {
-        this.closed = closed;
     }
 }

@@ -210,18 +210,15 @@ public class InventorySessionService
     /**
      * Hai kiểu kiểm kê: trường TỰ kiểm kê định kỳ (không gắn đợt — cả trường hoặc một phòng, các lần
      * cùng phạm vi phải hoàn tất lần lượt), và kiểm kê THEO ĐỢT của cấp trên. Đợt của Sở / UBND là kiểm kê TOÀN BỘ và
-     * mỗi trường nộp MỘT biên bản, nên phiếu gắn đợt phải là cả trường, đợt phải còn mở, và trường chưa
-     * có phiếu còn hiệu lực nào cho đợt đó (phiếu đã huỷ / bị từ chối thì lập lại được).
+     * mỗi trường nộp MỘT biên bản, nên phiếu gắn đợt phải là cả trường, và trường chưa có phiếu còn hiệu
+     * lực nào cho đợt đó (phiếu đã huỷ / bị từ chối thì lập lại được). Đợt không có cờ đóng: hạn nộp là mốc
+     * mềm, quá hạn vẫn lập, trình, duyệt (GBR-12).
      *
      * <p>"Cả trường" là mọi cơ sở: tài khoản bị giới hạn trong một cơ sở chỉ chụp được thiết bị của cơ sở mình
      * ({@code onRegister}), mà phiếu đó lại chặn phiếu thứ hai của đợt — biên bản đợt của trường thiếu các cơ sở kia. Nên
      * phiếu theo đợt do tài khoản quản lý cả trường lập. Tài khoản một cơ sở vẫn tự kiểm kê cơ sở / phòng của mình.
      */
     private void requireFitsCampaign(InventorySession voucher, InventoryCampaign campaign, Room room) {
-        if (campaign.isClosed()) {
-            throw new FieldValidationException("campaign",
-                    "Đợt \"%s\" đã đóng, không lập phiếu cho đợt này được nữa".formatted(campaign.getTitle()));
-        }
         if (campusScope.pinnedCampusIn(voucher.getSchool().getId()) != null) {
             throw new FieldValidationException("campaign",
                     "Kiểm kê theo đợt của cấp trên là kiểm kê toàn bộ các cơ sở của trường, mỗi trường một biên bản. "
@@ -347,14 +344,13 @@ public class InventorySessionService
     private static String requireCouncil(String council) {
         String value = trimToNull(council);
         if (value == null) {
-            throw new FieldValidationException("council", "Chọn người trong tổ kiểm kê");
+            throw new FieldValidationException("council", "Vui lòng chọn người trong tổ kiểm kê");
         }
         return value;
     }
 
     @Override
     protected void validateSubmit(InventorySession voucher) {
-        requireCampaignOpen(voucher, "trình", "Huỷ phiếu nháp này, hoặc đề nghị cơ quan phát động mở lại đợt.");
         long unchecked = voucher.getLines().stream().filter(l -> l.getFound() == null).count();
         if (unchecked > 0) {
             throw new FieldValidationException("lines",
@@ -368,10 +364,10 @@ public class InventorySessionService
         }
         // Biên bản kiểm kê phải có kết luận của tổ kiểm kê.
         if (voucher.getConclusion() == null || voucher.getConclusion().isBlank()) {
-            throw new FieldValidationException("conclusion", "Nhập kết luận của tổ kiểm kê trước khi trình");
+            throw new FieldValidationException("conclusion", "Vui lòng nhập kết luận của tổ kiểm kê trước khi trình");
         }
         if (voucher.getConcludedBy() == null || voucher.getConcludedBy().isBlank()) {
-            throw new FieldValidationException("concludedBy", "Chọn người kết luận trước khi trình");
+            throw new FieldValidationException("concludedBy", "Vui lòng chọn người kết luận trước khi trình");
         }
         // Ngày kiểm kê không trước ngày hiệu lực của đợt.
         if (voucher.getCampaign() != null && voucher.getInventoryDate() != null
@@ -387,30 +383,6 @@ public class InventorySessionService
     private static void requireInventoryDate(InventorySession voucher) {
         if (voucher.getCampaign() == null) {
             VoucherDates.requireRecent("inventoryDate", "Ngày kiểm kê", voucher.getInventoryDate());
-        }
-    }
-
-    /**
-     * Duyệt từng bước cũng phải còn đợt: đợt đóng khi biên bản đang chờ duyệt thì người duyệt trả lại / từ chối, hoặc
-     * cơ quan phát động mở lại đợt. Bước cuối ghi kết quả vào sổ ({@link #onApproved}).
-     */
-    @Override
-    @Transactional
-    public InventorySession approve(Long id, String note) {
-        requireCampaignOpen(readable(id), "duyệt",
-                "Trả lại hoặc từ chối biên bản, hoặc đề nghị cơ quan phát động mở lại đợt.");
-        return super.approve(id, note);
-    }
-
-    /**
-     * Đợt của cấp trên đã đóng thì không trình, không duyệt biên bản của đợt nữa (trước đây chỉ kiểm lúc lập phiếu).
-     * Hạn nộp chỉ là mốc mềm — danh sách đợt báo "quá hạn" mà vẫn cho chọn — nên quá hạn không chặn.
-     */
-    private static void requireCampaignOpen(InventorySession voucher, String action, String advice) {
-        InventoryCampaign campaign = voucher.getCampaign();
-        if (campaign != null && campaign.isClosed()) {
-            throw new FieldValidationException("campaign", "Đợt \"%s\" đã đóng, không %s biên bản của đợt này được nữa. %s"
-                    .formatted(campaign.getTitle(), action, advice));
         }
     }
 

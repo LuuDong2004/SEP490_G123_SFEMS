@@ -15,7 +15,6 @@ export type InventoryCampaign = {
   cutoffDate: string;
   deadline: string;
   note: string | null;
-  closed: boolean;
   overdue: boolean;
   createdAt: string;
   /** Duyệt đợt (308): nháp → chờ Lãnh đạo Sở duyệt → đã duyệt (phát động tới trường). */
