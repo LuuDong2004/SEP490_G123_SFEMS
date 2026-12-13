@@ -1,0 +1,8 @@
+# Không đưa vào ngữ cảnh build: node_modules của máy (Windows) sẽ đè node_modules cài cho Linux ở bước deps,
+# còn .env* là cấu hình máy mình, không được nướng vào bản build.
+node_modules
+dist
+e2e-results
+e2e-audit
+.env*
+*.log
