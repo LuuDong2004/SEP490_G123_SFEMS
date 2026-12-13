@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
@@ -64,6 +65,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Ghép DTO với bảng theo tên: thành phần {@code fullName} ↔ cột {@code full_name}, record ↔ bảng có nhiều cột
  * trùng tên nhất (ưu tiên bảng mang tên tài nguyên của controller). Cột không có DTO nào ghi là cột máy tự điền.
  */
+@Tag("tool")
 class DataDictionaryGenerator {
 
     private static final Path OUT = Path.of("..", "docs", "tu-dien-du-lieu");

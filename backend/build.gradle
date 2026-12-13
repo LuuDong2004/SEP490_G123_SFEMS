@@ -66,5 +66,13 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    // Không sao lưu bù trong lúc chạy test: ngữ cảnh test sống lâu hơn độ trễ thì pg_dump chạy và báo lỗi cho quản trị.
+    systemProperty 'app.backup.catch-up', 'false'
+    useJUnitPlatform {
+        // Công cụ (gắn @Tag("tool"): DataDictionaryGenerator, R5AccountSetup) không phải ca kiểm thử: chỉ chạy khi
+        // đặt GENERATE_DICTIONARY hoặc R5_ACCOUNTS, không tính là ca bỏ qua trong lượt test thường.
+        if (!System.getenv('GENERATE_DICTIONARY') && !System.getenv('R5_ACCOUNTS')) {
+            excludeTags 'tool'
+        }
+    }
 }
