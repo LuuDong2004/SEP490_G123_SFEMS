@@ -80,7 +80,7 @@ type IntakeLine = {
   planned: number;
   received: number;
   remaining: number;
-  /** Phần của `received` còn ở phiếu ghi tăng chưa hoàn tất — giữ chỗ (B13). */
+  /** Phần của `received` còn ở phiếu ghi tăng chưa hoàn tất — giữ chỗ (B13), hiện là "đang lập", không phải "đã nhập". */
   pending?: number;
   unitPrice: number | null;
 };
@@ -153,8 +153,10 @@ function ProposalLinesStep({ row, busy, onBack, onConfirm }: {
                   <TableCell className="truncate px-3 font-medium" title={l.name}>{l.name}</TableCell>
                   <TableCell className="px-3 text-end tabular-nums">{l.planned} {l.unitName ?? ""}</TableCell>
                   <TableCell className="px-3 text-end tabular-nums">
-                    {l.received}
-                    {l.pending ? <div className="text-warning-text text-xs">{l.pending} ở phiếu đang lập</div> : null}
+                    {/* D-007 (NC-07): "Đã nhập" chỉ tính phiếu đã hoàn tất. Phần ở phiếu chưa duyệt là "đang lập",
+                        vẫn giữ chỗ nên không nhập trùng được. */}
+                    {l.received - (l.pending ?? 0)}
+                    {l.pending ? <div className="text-warning-text text-xs">{l.pending} đang lập</div> : null}
                   </TableCell>
                   <TableCell className="px-3 text-end">
                     {done ? (l.pending ? "Đang lập phiếu" : "Đã nhập đủ") : (

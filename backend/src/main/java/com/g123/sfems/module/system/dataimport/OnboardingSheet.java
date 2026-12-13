@@ -114,7 +114,8 @@ public enum OnboardingSheet {
             col("note", "Ghi chú", false, ""))),
 
     EQUIPMENT("Thiết bị", List.of(
-            col("legacy", "Mã cũ", false, "Mã cũ trên tem hoặc phần mềm cũ — giữ để tra cứu; mã chuẩn do hệ thống cấp",
+            col("legacy", "Mã cũ", false, "Mã cũ trên tem hoặc phần mềm cũ — giữ để tra cứu; mã chuẩn do hệ thống cấp. "
+                    + "Chỉ ghi khi số lượng là 1",
                     "Mã tài sản", "Mã TS", "Mã số tài sản", "Số hiệu", "Số hiệu tài sản", "Mã cá biệt", "Số thẻ",
                     "Mã quản lý", "Mã vạch"),
             col("name", "Tên thiết bị", true, "Tên gọi trên sổ", "Tên tài sản", "Tên TB", "Tên TS",

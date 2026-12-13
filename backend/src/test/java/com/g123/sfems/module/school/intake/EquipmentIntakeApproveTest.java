@@ -182,6 +182,9 @@ class EquipmentIntakeApproveTest {
     @DisplayName("UTCID11 - A: đang có phiếu kiểm kê nháp \"Kiểm kê Phòng thiết bị giáo dục\" → số liệu đang khoá")
     void utcid11() {
         f.frozenBy(null, "Kiểm kê Phòng thiết bị giáo dục", "Phòng thiết bị giáo dục");
+        // D-03: đúng nguyên văn, không chỉ phần đầu câu.
+        assertThatThrownBy(() -> f.service.approve(311L, "Đồng ý ghi tăng")).isInstanceOf(FieldValidationException.class)
+                .hasMessage("Đang kiểm kê phòng Phòng thiết bị giáo dục theo phiếu kiểm kê nháp \"Kiểm kê Phòng thiết bị giáo dục\" — số liệu đang khoá.");
         assertRefused("Đang kiểm kê phòng Phòng thiết bị giáo dục theo phiếu kiểm kê nháp \"Kiểm kê Phòng thiết bị giáo dục\" — số liệu đang khoá.");
         assertThat(intake.getStatus()).isEqualTo(VoucherStatus.PENDING);
     }

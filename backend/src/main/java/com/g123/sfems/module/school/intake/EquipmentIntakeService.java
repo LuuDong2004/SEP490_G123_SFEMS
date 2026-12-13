@@ -12,6 +12,7 @@ import com.g123.sfems.domain.school.facility.Room;
 import com.g123.sfems.domain.school.intake.EquipmentIntake;
 import com.g123.sfems.domain.school.intake.EquipmentIntakeDocument;
 import com.g123.sfems.domain.school.intake.EquipmentIntakeLine;
+import com.g123.sfems.domain.school.staff.Staff;
 import com.g123.sfems.domain.school.voucher.VoucherStatus;
 import com.g123.sfems.module.catalog.acquisitionmethod.AcquisitionMethodService;
 import com.g123.sfems.module.catalog.base.CatalogSpecifications;
@@ -58,6 +59,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
+import com.g123.sfems.shared.security.CurrentUser;
 import com.g123.sfems.shared.validation.FieldRule;
 
 /**
@@ -562,6 +564,8 @@ public class EquipmentIntakeService implements RecordAccess {
         if (deliveringUnit != null) {
             details.put("deliveringUnit", deliveringUnit);
         }
+        // D-006: phiếu lập từ đề xuất / kế hoạch mở thẳng màn Sửa, form không điền người nhận như lúc lập tay — điền ở đây.
+        details.putAll(currentReceiver(schoolId));
         draft.setDetails(forms.header(RESOURCE_NAME, details, null, schoolId));
         List<EquipmentIntakeLine> result = new ArrayList<>();
         int lineNo = 1;
@@ -584,6 +588,43 @@ public class EquipmentIntakeService implements RecordAccess {
         repository.flush();
         rowLevel.checkWritable(saved);
         return saved;
+    }
+
+    /** Chức vụ khi người nhận không có hồ sơ cán bộ hoặc hồ sơ chưa khai chức vụ — như form. */
+    private static final String UNKNOWN_POSITION = "Chưa xác định";
+
+    /**
+     * Người nhận mặc định là người đang lập, cùng luật với ô Người nhận của form: hồ sơ cán bộ nối với tài khoản trước,
+     * không có thì tên tài khoản. Tên không qua luật họ tên thì để trống cho người dùng gõ.
+     */
+    private Map<String, Object> currentReceiver(Long schoolId) {
+        Long userId = CurrentUser.id().orElse(null);
+        if (userId == null) {
+            return Map.of();
+        }
+        List<Staff> staff = entityManager.createQuery(
+                        "select s from Staff s where s.account.id = :user and s.school.id = :school order by s.id", Staff.class)
+                .setParameter("user", userId)
+                .setParameter("school", schoolId)
+                .setMaxResults(1)
+                .getResultList();
+        String name;
+        String position;
+        if (staff != null && !staff.isEmpty()) {
+            name = staff.get(0).getName();
+            position = staff.get(0).getPosition() == null ? UNKNOWN_POSITION : staff.get(0).getPosition().label();
+        } else {
+            List<String> accounts = entityManager.createQuery(
+                            "select coalesce(u.fullName, u.username) from User u where u.id = :user", String.class)
+                    .setParameter("user", userId)
+                    .getResultList();
+            name = accounts == null || accounts.isEmpty() ? null : accounts.get(0);
+            position = UNKNOWN_POSITION;
+        }
+        if (name == null || name.isBlank() || FieldRule.PERSON_NAME.violation(name.strip(), 100, 2) != null) {
+            return Map.of();
+        }
+        return Map.of("receiverName", name.strip(), "receiverPosition", position);
     }
 
     /**
@@ -1016,7 +1057,7 @@ public class EquipmentIntakeService implements RecordAccess {
     private static void requireSources(EquipmentIntake intake) {
         OriginRule rule = OriginRule.of(intake.getOriginSource()).orElseThrow(() -> new FieldValidationException(
                 "originSource",
-                "Chọn nguồn hình thành của phiếu: kế hoạch mua sắm, được cấp phát, bàn giao, được tặng, kiểm kê thừa, tự làm hay khác"));
+                "Vui lòng chọn nguồn hình thành của phiếu: kế hoạch mua sắm, được cấp phát, bàn giao, được tặng, kiểm kê thừa, tự làm hay khác"));
         if (rule.noteRequired() && intake.getOriginNote() == null) {
             throw new FieldValidationException("originNote",
                     "Nguồn hình thành \"%s\": ghi rõ là nguồn gì".formatted(rule.label()));
@@ -1534,7 +1575,7 @@ public class EquipmentIntakeService implements RecordAccess {
     private static void requireSchoolYear(EquipmentIntake intake) {
         if (intake.getSchoolYear() == null) {
             throw new FieldValidationException("schoolYear",
-                    "Chọn năm học của phiếu. Chưa có năm học nào thì khai ở danh mục Năm học trước.");
+                    "Vui lòng chọn năm học của phiếu. Chưa có năm học nào thì khai ở danh mục Năm học trước.");
         }
     }
 
@@ -1563,7 +1604,7 @@ public class EquipmentIntakeService implements RecordAccess {
             }
             if (line.getCatalog().getUnit() == null) {
                 throw new FieldValidationException("lines",
-                        ("%s: nhóm thiết bị \"%s\" chưa khai đơn vị tính. Khai ở danh mục Nhóm thiết bị rồi trình lại — "
+                        ("%s: thiết bị \"%s\" trong danh mục chưa khai đơn vị tính. Khai ở Danh mục thiết bị rồi trình lại — "
                                 + "thiết bị không có đơn vị tính thì không vào được phiếu nào sau này.")
                                 .formatted(where, line.getCatalog().getName()));
             }
@@ -1577,7 +1618,7 @@ public class EquipmentIntakeService implements RecordAccess {
         }
         Long own = principals.current().map(RowLevelPrincipal::schoolId).orElse(null);
         if (own == null) {
-            throw new FieldValidationException("school", "Chọn trường");
+            throw new FieldValidationException("school", "Vui lòng chọn trường");
         }
         return schools.get(own);
     }

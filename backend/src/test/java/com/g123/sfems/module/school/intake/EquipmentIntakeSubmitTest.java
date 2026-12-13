@@ -193,7 +193,7 @@ class EquipmentIntakeSubmitTest {
     @Test
     @DisplayName("UTCID15 - A: trường chưa có mã EMIS → MSG36")
     void utcid15() {
-        String message = "Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của nhóm "
+        String message = "Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của "
                 + "thiết bị chưa có mã dạy học";
         doThrow(new FieldValidationException("lines", message)).when(f.equipment).checkCodeCapacity(intake);
         assertRefused(message);
@@ -204,7 +204,7 @@ class EquipmentIntakeSubmitTest {
     void utcid16() {
         String message = "Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): cần 5 mã thiết bị nhưng bộ mã 79.D2.00.TB.xxxx.26 chỉ còn 4. Số thứ tự trong "
                 + "mã có bốn chữ số nên mỗi bộ chứa tối đa 9.999 thiết bị một năm. Tách bớt số lượng sang phiếu khác, "
-                + "hoặc khai mã dạy học của môn cho nhóm thiết bị để nhóm có bộ đếm riêng.";
+                + "hoặc khai mã dạy học cho môn của thiết bị để môn đó có bộ đếm riêng.";
         doThrow(new FieldValidationException("lines", message)).when(f.equipment).checkCodeCapacity(intake);
         assertRefused(message);
     }
@@ -213,8 +213,9 @@ class EquipmentIntakeSubmitTest {
     @DisplayName("UTCID17 - A: đang có phiếu kiểm kê nháp cả trường \"Kiểm kê toàn địa bàn năm học 2026-2027\" → số liệu đang khoá")
     void utcid17() {
         f.frozenBy(null, "Kiểm kê toàn địa bàn năm học 2026-2027", null);
+        // D-03: đúng nguyên văn kết quả mong đợi, không thêm câu nào sau "số liệu đang khoá."
         assertThatThrownBy(() -> f.service.submit(311L)).isInstanceOf(FieldValidationException.class)
-                .hasMessageStartingWith("Đang kiểm kê cả trường theo phiếu kiểm kê nháp \"Kiểm kê toàn địa bàn năm học 2026-2027\""
+                .hasMessage("Đang kiểm kê cả trường theo phiếu kiểm kê nháp \"Kiểm kê toàn địa bàn năm học 2026-2027\""
                         + " — số liệu đang khoá.");
         assertThat(intake.getStatus()).isEqualTo(VoucherStatus.DRAFT);
         verifyNoInteractions(f.numbers, f.events);

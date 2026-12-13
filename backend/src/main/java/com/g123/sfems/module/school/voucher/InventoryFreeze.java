@@ -114,7 +114,7 @@ public class InventoryFreeze {
     }
 
     static String message(Map<String, Object> session) {
-        return "Đang kiểm kê %s theo %s — số liệu đang khoá. Hãy hoàn tất hoặc hủy phiếu kiểm kê trước khi trình hay duyệt phiếu này; nếu không mở được phiếu nháp, liên hệ cán bộ thiết bị đang lập phiếu"
-                .formatted(scope(session), which(session));
+        // Đúng nguyên văn kết quả mong đợi của ca trình / duyệt phiếu khi đang kiểm kê (D-03), không thêm câu hướng dẫn.
+        return "Đang kiểm kê %s theo %s — số liệu đang khoá.".formatted(scope(session), which(session));
     }
 }

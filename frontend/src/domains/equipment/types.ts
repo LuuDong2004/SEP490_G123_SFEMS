@@ -108,6 +108,9 @@ export const EQUIPMENT_HISTORY_FIELD_LABELS: Record<string, string> = {
   condition: "Tình trạng",
   school: "Trường",
   code: "Mã thiết bị",
+  serialNumber: "Số serial",
+  model: "Model",
+  manufacturer: "Hãng sản xuất",
   remainingValue: "Giá trị còn lại",
 };
 

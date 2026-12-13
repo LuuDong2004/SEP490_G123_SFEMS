@@ -1,8 +1,8 @@
-import { useCan, useInvalidate, useList, useMany, useNavigation, useNotification } from "@refinedev/core";
+import { useCan, useInvalidate, useList, useMany, useNavigation, useNotification, useWarnAboutChange } from "@refinedev/core";
 import { Check, CircleAlert, Loader2, Save, Send, TriangleAlert } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { useFormContext, useWatch } from "react-hook-form";
+import { useFormContext, useFormState, useWatch } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { kyInstance } from "@/shared/api/data";
@@ -90,6 +90,16 @@ export function IntakeFormBody({ record, onFinish, header }: {
   const [freshAtOpen] = useState(() => params.get("fresh") === "1");
   const isFresh = () => openedFresh.current && record?.status === "DRAFT" && !saved.current;
   const values = useWatch({ control }) as any;
+  // D-018 (PN-01, MSG07): Refine chỉ bật hỏi khi rời màn lúc một ô bắn sự kiện "change". Chọn nguồn hình thành, thêm
+  // dòng từ danh mục, tách / gộp dòng… ghi bằng setValue / insert nên không bật, rời màn là mất. Bật theo isDirty của
+  // form, chỉ sau khi người dùng đã thao tác trên form: hiệu ứng tự điền lúc nạp phiếu không phải thay đổi của họ.
+  const { isDirty, submitCount } = useFormState({ control });
+  const { setWarnWhen } = useWarnAboutChange();
+  const userActed = useRef(false);
+  const markActed = () => { userActed.current = true; };
+  useEffect(() => {
+    if (isDirty && userActed.current && !saved.current) setWarnWhen(true);
+  }, [isDirty, values, submitCount, setWarnWhen]);
   const lines = (values.lines ?? []) as any[];
   const { origins, ruleOf } = useOriginRules();
   const originId = values.originSource?.id;
@@ -389,6 +399,9 @@ export function IntakeFormBody({ record, onFinish, header }: {
 
   return (
     <form
+      // Sự kiện React đi qua cả portal: bấm trong hộp chọn thiết bị, chọn nguồn cũng tính là thao tác trên form.
+      onPointerDownCapture={markActed}
+      onKeyDownCapture={markActed}
       onSubmit={(e) => { e.preventDefault(); void save(); }}
       // Enter trong một ô không lưu phiếu: lưu là việc của nút, gõ dở một ô số mà phiếu đã đi là mất chỗ.
       onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault(); }}

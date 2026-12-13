@@ -344,7 +344,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         var parts = codes.parts(item.getSchool(), item.getCatalog(), item.getPhysicalOrDigital(),
                         item.getReceivedDate(), item.getPurchaseDate())
                 .orElseThrow(() -> new FieldValidationException("catalog",
-                        "Chưa cấp được mã chuẩn: trường chưa có mã EMIS hoặc môn của nhóm thiết bị chưa có mã dạy học"));
+                        "Chưa cấp được mã chuẩn: trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học"));
         item.setCode(codes.reserve(item.getSchool(), parts).orElseThrow(() -> new FieldValidationException(
                 "catalog", "Đã hết số thứ tự 0001-9999 cho bộ mã %s.%s.%s.%s.xxx.%s trong năm".formatted(
                         parts.province(), parts.school(), parts.subject(), parts.type(), parts.year()))));
@@ -554,6 +554,10 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         String statusBefore = EquipmentLifecycle.statusLabel(item.getStatus());
         String conditionBefore = EquipmentLifecycle.conditionLabel(item.getCondition());
         boolean unplaced = item.getRoom() == null;
+        // Serial, model, hãng là thông tin nhận diện: sửa thì trường phải thấy trên dòng thời gian (TS-04).
+        String rawSerialBefore = item.getSerialNumber();
+        String modelBefore = item.getModel();
+        String manufacturerBefore = item.getManufacturer();
         String serialBefore = normalizeSerial(item.getSerialNumber());
         DateFacts datesBefore = DateFacts.of(item);
         applyPatch(item, request);
@@ -578,6 +582,11 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
                 EquipmentLifecycle.statusLabel(item.getStatus()), null, note);
         history.change(item, EquipmentHistory.Action.CAP_NHAT, "condition", conditionBefore,
                 EquipmentLifecycle.conditionLabel(item.getCondition()), null, note);
+        history.change(item, EquipmentHistory.Action.CAP_NHAT, "serialNumber", rawSerialBefore,
+                item.getSerialNumber(), null, note);
+        history.change(item, EquipmentHistory.Action.CAP_NHAT, "model", modelBefore, item.getModel(), null, note);
+        history.change(item, EquipmentHistory.Action.CAP_NHAT, "manufacturer", manufacturerBefore,
+                item.getManufacturer(), null, note);
     }
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -947,7 +956,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
             var parts = codes.parts(intake.getSchool(), line.getCatalog(), line.getPhysicalOrDigital(),
                             intake.getIntakeDate(), line.effectiveDocumentDate())
                     .orElseThrow(() -> new FieldValidationException("lines",
-                            "Dòng %d (%s): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của nhóm thiết bị chưa có mã dạy học"
+                            "Dòng %d (%s): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học"
                                     .formatted(line.getLineNo(), line.getName())));
             String key = parts.counterKey();
             byKey.putIfAbsent(key, parts);
@@ -961,8 +970,8 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
                 throw new FieldValidationException("lines",
                         ("%s: cần %d mã thiết bị nhưng bộ mã %s chỉ còn %d. "
                                 + "Số thứ tự trong mã có bốn chữ số nên mỗi bộ chứa tối đa 9.999 thiết bị một năm. "
-                                + "Tách bớt số lượng sang phiếu khác, hoặc khai mã dạy học của môn cho nhóm thiết bị "
-                                + "để nhóm có bộ đếm riêng.")
+                                + "Tách bớt số lượng sang phiếu khác, hoặc khai mã dạy học cho môn của thiết bị "
+                                + "để môn đó có bộ đếm riêng.")
                                 .formatted(firstLine.get(e.getKey()), e.getValue(), parts.mask(), left));
             }
         }
@@ -982,7 +991,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         var parts = codes.parts(school, line.getCatalog(), line.getPhysicalOrDigital(),
                         line.getIntake().getIntakeDate(), line.effectiveDocumentDate())
                 .orElseThrow(() -> new FieldValidationException("lines",
-                        "Dòng %d: chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của nhóm thiết bị chưa có mã dạy học"
+                        "Dòng %d: chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học"
                                 .formatted(line.getLineNo())));
         return codes.reserveBlock(school, parts, count)
                 .orElseThrow(() -> new FieldValidationException("lines",
@@ -994,7 +1003,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         var parts = codes.parts(school, line.getCatalog(), line.getPhysicalOrDigital(),
                         line.getIntake().getIntakeDate(), line.effectiveDocumentDate())
                 .orElseThrow(() -> new FieldValidationException("lines",
-                        "Dòng %d: chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của nhóm thiết bị chưa có mã dạy học"
+                        "Dòng %d: chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học"
                                 .formatted(line.getLineNo())));
         return codes.reserve(school, parts)
                 .orElseThrow(() -> new FieldValidationException("lines",

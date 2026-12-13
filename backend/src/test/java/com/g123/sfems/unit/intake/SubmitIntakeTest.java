@@ -181,14 +181,14 @@ class SubmitIntakeTest {
     void utcid15() {
         f.anNghia.setShortCode(null);
         when(f.codes.parts(any(), any(), any(), any(), any())).thenReturn(Optional.empty());
-        assertRefused("MSG36 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của nhóm thiết bị chưa có mã dạy học");
+        assertRefused("MSG36 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học");
     }
 
     @Test
     @DisplayName("submitIntake UTCID16")
     void utcid16() {
         f.codesLeft = 4;
-        assertRefused("MSG37 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): cần 5 mã thiết bị nhưng bộ mã 79.D2.00.TB.xxx.26 chỉ còn 4. Số thứ tự trong mã có bốn chữ số nên mỗi bộ chứa tối đa 9.999 thiết bị một năm. Tách bớt số lượng sang phiếu khác, hoặc khai mã dạy học của môn cho nhóm thiết bị để nhóm có bộ đếm riêng.");
+        assertRefused("MSG37 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): cần 5 mã thiết bị nhưng bộ mã 79.D2.00.TB.xxx.26 chỉ còn 4. Số thứ tự trong mã có bốn chữ số nên mỗi bộ chứa tối đa 9.999 thiết bị một năm. Tách bớt số lượng sang phiếu khác, hoặc khai mã dạy học cho môn của thiết bị để môn đó có bộ đếm riêng.");
     }
 
     @Test

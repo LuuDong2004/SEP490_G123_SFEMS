@@ -952,6 +952,8 @@ public class OnboardingValidator {
         equipmentNameHints(r, name);
         String cell = r.text("catalog", 64);
         String legacy = r.text("legacy", 64);
+        // Mã cũ ghi tay ở cột Mã cũ (khác mã phần mềm cũ ở cột Mã DM, là mã của cả loại thiết bị).
+        boolean legacyTyped = legacy != null;
         if (r.staged.sheet() == OnboardingSheet.EQUIPMENT_OUTSIDE && r.text("subject", 255) == null) {
             r.error("subject", "Ghi môn của thiết bị — dùng cho mọi môn thì ghi Dùng chung");
         }
@@ -1131,6 +1133,15 @@ public class OnboardingValidator {
         }
         if (serial != null && copies > 1) {
             r.error("serial", "Số serial chỉ ghi khi số lượng là 1");
+        }
+        // Mã cũ là mã của một cái: để lọt thì lúc ghi cái thứ hai trùng mã cái đầu, báo sai thành "đã tồn tại".
+        if (legacy != null && copies > 1) {
+            if (legacyTyped) {
+                r.error("legacy", "Mã cũ chỉ ghi được khi số lượng là 1 — mỗi cái một mã, khai thành từng dòng");
+            } else {
+                // Mã phần mềm cũ ở cột Mã DM là mã của cả loại, không gán làm mã riêng cho từng cái.
+                legacy = null;
+            }
         }
         if (serial != null) {
             List<Integer> same = ctx.batchSerials.getOrDefault(serialKey(serial), List.of());

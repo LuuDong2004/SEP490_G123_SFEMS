@@ -87,6 +87,31 @@ class OpeningBalanceTest {
         assertThat(history.toString()).contains("Vào sổ: số dư đầu kỳ").contains("Cấp mã chuẩn thay mã cũ SOCU-TEST-01");
     }
 
+    /** BUG-01 / D-004 (IT-TS04-03): sửa serial, model trên hồ sơ phải hiện trên dòng thời gian của trường (TS-04). */
+    @Test
+    void editingSerialAndModelLeavesHistoryForSchool() throws Exception {
+        long id = body(create(staff, null), 201).path("id").asLong();
+        String serial = "SERIAL-LS-" + System.nanoTime();
+        MockHttpServletResponse patched = call(staff, org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .patch("/api/school/equipment/" + id).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("serialNumber", serial, "model", "EB-X51"))));
+        body(patched, 200);
+
+        JsonNode history = body(call(staff, get("/api/school/equipment/" + id + "/history")), 200);
+        JsonNode serialRow = null;
+        JsonNode modelRow = null;
+        for (JsonNode row : history) {
+            if ("serialNumber".equals(row.path("field").asText())) serialRow = row;
+            if ("model".equals(row.path("field").asText())) modelRow = row;
+        }
+        assertThat(serialRow).as(history.toString()).isNotNull();
+        assertThat(serialRow.path("toValue").asText()).isEqualTo(serial);
+        assertThat(serialRow.path("actorName").asText()).isNotBlank();
+        assertThat(serialRow.path("createdAt").asText()).isNotBlank();
+        assertThat(modelRow).as(history.toString()).isNotNull();
+        assertThat(modelRow.path("toValue").asText()).isEqualTo("EB-X51");
+    }
+
     @Test
     void mistakenRecordWithoutVoucherCanBeDeletedWhileOpeningBalanceIsOpen() throws Exception {
         long id = body(create(staff, null), 201).path("id").asLong();

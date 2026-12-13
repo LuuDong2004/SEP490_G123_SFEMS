@@ -54,6 +54,31 @@ class OpeningBalanceImportTest {
         assertThat(results.get(1L).status()).isNotEqualTo(OnboardingValidator.SKIPPED);
     }
 
+    /**
+     * D-005 (TS07-05, USA-04): dòng ghi Mã cũ mà số lượng lớn hơn 1 phải bị bắt ngay ở bước kiểm tra, đúng cột Mã cũ,
+     * đúng nguyên nhân — không để lọt tới lúc ghi rồi báo "mã đã tồn tại".
+     */
+    @Test
+    void legacyCodeWithSeveralCopiesFailsAtCheckOnLegacyColumn() {
+        Map<Long, Result> results = validator.validate(school, List.of(new Staged(1L, OnboardingSheet.EQUIPMENT, 6,
+                Map.of("legacy", "P1-OLD-03", "name", "Bàn thí nghiệm thử", "quantity", "3"), false)));
+        Result row = results.get(1L);
+        assertThat(row.status()).isEqualTo(OnboardingValidator.ERROR);
+        assertThat(row.messages()).anySatisfy(m -> {
+            assertThat(m.level()).isEqualTo("error");
+            assertThat(m.field()).isEqualTo("legacy");
+            assertThat(m.text()).contains("Mã cũ chỉ ghi được khi số lượng là 1");
+        });
+    }
+
+    /** Cùng dòng nhưng số lượng 1 thì mã cũ hợp lệ. */
+    @Test
+    void legacyCodeWithOneCopyPasses() {
+        Map<Long, Result> results = validator.validate(school, List.of(new Staged(1L, OnboardingSheet.EQUIPMENT, 6,
+                Map.of("legacy", "P1-OLD-03-" + System.nanoTime(), "name", "Bàn thí nghiệm thử", "quantity", "1"), false)));
+        assertThat(results.get(1L).messages()).noneSatisfy(m -> assertThat(m.field()).isEqualTo("legacy"));
+    }
+
     private static List<Staged> rows() {
         return List.of(
                 new Staged(1L, OnboardingSheet.EQUIPMENT, 2, Map.of("name", "Bàn thí nghiệm thử", "quantity", "1"), false),
