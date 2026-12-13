@@ -45,6 +45,13 @@ export const PermissionList = () => {
       columnHelper.display({
         id: "resource",
         header: "Tài nguyên",
+        // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn thay cho mã enum, không để ô trống.
+        meta: {
+          exportValue: (r: Permission) => {
+            const { resource, action } = splitPermissionCode(r.code);
+            return `${humanizeResource(resource)} · ${ACTION_LABELS[action] ?? action}`;
+          },
+        },
         // Derived from the code rather than sent by the API, which is why it
         // does not sort: there is no column behind it to sort on. Sorting by
         // `code` groups by resource anyway, since the resource is its prefix.
@@ -86,6 +93,7 @@ export const PermissionList = () => {
         enableResizing: true,
         header: "Mô tả",
         enableSorting: false,
+        meta: { exportValue: (r: Permission) => r.description ?? "Không có mô tả" },
         cell: ({ getValue }) => (
           <span className="text-muted-foreground text-sm">
             {getValue() ?? "Không có mô tả"}

@@ -22,7 +22,6 @@ import {
   UploadIcon,
 } from "lucide-react";
 
-import { describeFilters } from "@/shared/api/export-log";
 import { downloadXlsx } from "@/shared/api/xlsx-export";
 import { Button } from "@/shared/ui/button";
 import { useColumnsKey, writeColumnPrefs } from "@/shared/components/data-table/column-prefs";
@@ -45,6 +44,8 @@ import {
 } from "@/shared/ui/tooltip";
 import { cn } from "@/shared/lib/utils";
 import { safeDownloadName } from "@/shared/lib/download-filename";
+import { formatDateTime, formatPlainDate } from "@/shared/lib/format";
+import { useSchoolYear, yearLabel } from "@/shared/hooks/use-school-year";
 
 /* --------------------------------------------------------------------------
    Refresh
@@ -220,6 +221,54 @@ function neutralize(field: string): string {
   return /^[=+\-@\t\r]/.test(field) && !/^-\d+([.,]\d+)?$/.test(field) ? `'${field}` : field;
 }
 
+/** Ngày ISO trong tệp Excel ghi như trên màn: "2026-12-13" → "13/12/2026", thời điểm thêm giờ phút. */
+function readableDate(field: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(field)) return formatPlainDate(field);
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(field)) return formatDateTime(field);
+  return field;
+}
+
+/** Đọc `a.b.c` trên một dòng. */
+function at(record: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>((o, k) => (o == null ? undefined : (o as Record<string, unknown>)[k]), record);
+}
+
+/** Bộ lọc không gắn với cột nào trên bảng nhưng hay gặp. */
+const FILTER_LABELS: Record<string, string> = { schoolYear: "Năm học", school: "Trường", room: "Phòng", campus: "Cơ sở" };
+
+/**
+ * Một bộ lọc của bảng thành chữ người đọc được, lấy nhãn và giá trị từ chính các dòng xuất ra (mọi dòng đều khớp bộ
+ * lọc): "school.id = 3" → "Trường: THCS Lê Lợi", "status = COMPLETED" → "Trạng thái: Hoàn tất". Không đọc được (mã
+ * nội bộ, không có dòng nào) thì bỏ — phụ đề ghi "school.id=3" chẳng nói gì với người mở tệp.
+ */
+function describeFilter<TData>(
+  filter: CrudFilter,
+  records: TData[],
+  columns: Column<TData, unknown>[],
+  valueOf: (c: Column<TData, unknown>, r: TData) => unknown,
+  year: { id: number | null; label: string | null },
+): string | null {
+  if (!("field" in filter)) return null;
+  const { field, value } = filter;
+  const values = (Array.isArray(value) ? value : [value]).filter((v) => v != null && v !== "");
+  if (!values.length) return null;
+  if (field === "q") return `Tìm: "${values.join(", ")}"`;
+  if (field === "awaiting") return values[0] === true || values[0] === "true" ? "Chờ tôi duyệt" : null;
+  // Năm học trên header: dòng danh sách thường không mang năm, lấy tên từ ô năm học.
+  if (field === "schoolYear.id" && year.label && String(values[0]) === String(year.id)) return `Năm học: ${year.label}`;
+  const key = field.replace(/\.id$/, "");
+  const column = columns.find((c) => c.id === key || (c.columnDef as { accessorKey?: string }).accessorKey === key);
+  const label = column ? columnLabel(column) : FILTER_LABELS[key];
+  if (!label) return null;
+  const names = values.map((v) => {
+    const hit = records.find((r) => String(at(r, field)) === String(v));
+    if (hit == null) return null;
+    const shown = column ? valueOf(column, hit) : toField(at(hit, key));
+    return shown == null || shown === "" ? null : String(shown);
+  });
+  return names.every(Boolean) ? `${label}: ${[...new Set(names)].join(", ")}` : null;
+}
+
 /**
  * Export the table.
  *
@@ -245,7 +294,12 @@ export function useTableExport<TData extends BaseRecord>(
   // cả" đi đọc tài nguyên của trang với bộ lọc của bảng kia.
   const override = (table.reactTable.options.meta as { exportResource?: string } | undefined)?.exportResource;
   const name = override ?? identifier ?? resource?.name ?? "export";
-  const title = override === "equipment_items" ? "Danh sách thiết bị" : String(resource?.meta?.label ?? "Dữ liệu");
+  // Tên tệp và tiêu đề trang tính = tên màn (như `ListViewHeader`), không phải chữ chung "Dữ liệu" (BC-TC-19).
+  const translate = useTranslate();
+  const { id: yearId, year } = useSchoolYear();
+  const metaTitle = (table.reactTable.options.meta as { exportTitle?: string } | undefined)?.exportTitle;
+  const title = metaTitle ?? (override === "equipment_items" ? "Danh sách thiết bị"
+    : translate(`${name}.titles.list`, String(resource?.meta?.label ?? resource?.meta?.mgmtLabel ?? "Dữ liệu")));
   const filename = safeDownloadName(title);
   const { filters, sorters } = table.refineCore;
   const dataProvider = useDataProvider();
@@ -258,8 +312,8 @@ export function useTableExport<TData extends BaseRecord>(
    */
   const build = (records: TData[]) => {
     const columns = table.reactTable.getVisibleLeafColumns().filter((c) => {
-      const meta = c.columnDef.meta as { exportValue?: unknown } | undefined;
-      return c.id !== "actions" && c.id !== "select" && (c.accessorFn || meta?.exportValue);
+      const meta = c.columnDef.meta as { exportValue?: unknown; export?: boolean } | undefined;
+      return c.id !== "actions" && c.id !== "select" && meta?.export !== false && (c.accessorFn || meta?.exportValue);
     });
     const valueOf = (c: (typeof columns)[number], r: TData) => {
       const meta = c.columnDef.meta as { exportValue?: (row: TData) => unknown } | undefined;
@@ -267,10 +321,11 @@ export function useTableExport<TData extends BaseRecord>(
       if (v == null || v === "") return null;
       if (typeof v === "number") return v;
       if (typeof v === "boolean") return v ? "Có" : "Không";
-      return neutralize(toField(v)) || null;
+      return neutralize(readableDate(toField(v))) || null;
     };
     const cells = records.map((r) => columns.map((c) => valueOf(c, r)));
     return {
+      describe: (filter: CrudFilter) => describeFilter(filter, records, columns, valueOf, { id: yearId, label: yearLabel(year) || null }),
       columns: columns.map((c, i) => ({
         key: `c${i}`,
         label: columnLabel(c),
@@ -279,9 +334,10 @@ export function useTableExport<TData extends BaseRecord>(
       rows: cells.map((row) => Object.fromEntries(row.map((v, i) => [`c${i}`, v]))),
     };
   };
-  const describe = (what: string) => [what, describeFilters(filters)].filter(Boolean).join(" · ");
   const save = async (records: TData[], what: string, suffix: string, groupBy?: (r: TData) => string | null | undefined) => {
-    const { columns, rows } = build(records);
+    const { columns, rows, describe: describeOne } = build(records);
+    // Phụ đề: bộ lọc bằng chữ của màn ("Năm học: 2026-2027 · Trạng thái: Hoàn tất"), không lộ "schoolYear.id=4".
+    const describe = (w: string) => [w, ...filters.map(describeOne)].filter(Boolean).join(" · ");
     // Mỗi nhóm (trường) một trang tính, theo tên; trang đầu là tổng hợp.
     const parts = groupBy ? [...new Set(records.map((r) => groupBy(r) ?? "Không rõ"))].sort((a, b) => a.localeCompare(b, "vi"))
       .map((g) => ({ name: g, title: `${title} · ${g}`, rows: rows.filter((_, i) => (groupBy(records[i]) ?? "Không rõ") === g) })) : undefined;

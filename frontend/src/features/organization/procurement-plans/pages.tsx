@@ -23,6 +23,7 @@ import { ListToolbar, ListView, ListViewHeader } from "@/shared/components/views
 import { RefreshItem, ShowView, ShowViewHeader } from "@/shared/components/views/show-view";
 import { DEFAULT_PAGE_SIZE } from "@/shared/lib/format";
 import { PLAN_STATUS_LABELS, type ProcurementPlan } from "@/domains/procurement/types";
+import { voucherStatusText } from "@/domains/voucher/types";
 import { ExportButton, PlanEditor, PlanReviewButton, PlanStatusBadge, RESOURCE } from "./plan-editor";
 import { StandardTraceBlock } from "../school-year/standard-trace";
 
@@ -43,9 +44,11 @@ export const ProcurementPlanList = () => {
     return [
       h.accessor("code", { id: "code", header: "Mã", size: 140, cell: ({ getValue }) => <span className="font-mono text-xs">{getValue()}</span> }),
       h.accessor("title", { id: "title", header: "Kế hoạch", enableSorting: true }),
-      h.display({ id: "body", header: "Sở", cell: ({ row }) => row.original.managingBody.name }),
-      h.display({ id: "schoolYear", header: "Năm học", cell: ({ row }) => row.original.schoolYear?.name.replace(/^Năm học\s*/i, "") ?? row.original.budgetYear }),
-      h.accessor("status", { id: "status", header: "Trạng thái", enableSorting: false, cell: ({ row }) => <PlanStatusBadge plan={row.original} /> }),
+      // Tệp Excel (BC-06) ghi đúng chữ trên màn: trạng thái bằng nhãn, không để mã enum.
+      h.display({ id: "body", header: "Sở", meta: { exportValue: (r: ProcurementPlan) => r.managingBody.name }, cell: ({ row }) => row.original.managingBody.name }),
+      h.display({ id: "schoolYear", header: "Năm học", meta: { exportValue: (r: ProcurementPlan) => r.schoolYear?.name.replace(/^Năm học\s*/i, "") ?? r.budgetYear }, cell: ({ row }) => row.original.schoolYear?.name.replace(/^Năm học\s*/i, "") ?? row.original.budgetYear }),
+      h.accessor("status", { id: "status", header: "Trạng thái", enableSorting: false,
+        meta: { exportValue: (r: ProcurementPlan) => r.status === "DRAFT" && r.approvalNote ? voucherStatusText("DRAFT", null, true) : PLAN_STATUS_LABELS[r.status] }, cell: ({ row }) => <PlanStatusBadge plan={row.original} /> }),
       h.display({
         id: "actions",
         header: () => <span className="sr-only">Thao tác</span>,

@@ -55,6 +55,8 @@ export const RoleList = () => {
         id: "roleType",
         header: "Dùng cho",
         enableSorting: true,
+        // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn thay cho mã enum, không để ô trống.
+        meta: { exportValue: (r: Role) => USER_TYPE_LABELS[r.roleType] ?? r.roleType },
         cell: ({ getValue }) => USER_TYPE_LABELS[getValue()] ?? getValue(),
         size: 160,
       }),
@@ -63,6 +65,7 @@ export const RoleList = () => {
         enableResizing: true,
         header: "Mô tả",
         enableSorting: false,
+        meta: { exportValue: (r: Role) => r.description ?? "Không có mô tả" },
         cell: ({ getValue }) => (
           <span className="text-muted-foreground text-sm">
             {getValue() ?? "Không có mô tả"}
@@ -73,6 +76,7 @@ export const RoleList = () => {
         id: "permissions",
         header: "Quyền",
         enableSorting: false,
+        meta: { exportValue: (r: Role) => r.permissions.length },
         // The count rather than the codes: a role can grant a dozen, and the
         // full list belongs on the show page where there is room for it.
         cell: ({ row }) => (

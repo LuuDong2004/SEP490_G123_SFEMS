@@ -451,8 +451,18 @@ function PlanCell({ proposal, small }: { proposal: PurchaseProposal; small?: boo
   );
 }
 
+/** Chữ của ô "Kế hoạch" trong tệp Excel — cùng luật xem với {@link PlanCell}. */
+function planText(proposal: PurchaseProposal, perspective: string): string {
+  const plan = proposal.plan;
+  if (!plan || !(plan.status === "APPROVED" || perspective !== "school")) {
+    return proposal.status === "APPROVED" ? "Chờ Sở đưa vào kế hoạch" : "Chưa có kế hoạch";
+  }
+  return plan.code ?? plan.title;
+}
+
 /** Màn danh sách đề xuất mua sắm. */
 export const PurchaseProposalList = () => {
+  const { perspective } = usePerspective();
   const { data: canPlan } = useCan({ resource: "procurement_plans", action: "create" });
   const navigate = useNavigate();
   const columns = useMemo(() => {
@@ -463,6 +473,8 @@ export const PurchaseProposalList = () => {
       h.display({
         id: "amount",
         header: "Tổng giá tham khảo",
+        // Tệp Excel (BC-06): số tiền là số, chưa có giá ghi chữ như màn.
+        meta: { exportValue: (r: PurchaseProposal) => r.totalAmount > 0 ? Number(r.totalAmount) : "Chưa có giá" },
         cell: ({ row }) => row.original.totalAmount > 0
           ? <span className="tabular-nums">{money.format(row.original.totalAmount)} đ</span>
           : <span className="text-muted-foreground text-xs">Chưa có giá</span>,
@@ -470,11 +482,12 @@ export const PurchaseProposalList = () => {
       h.display({
         id: "plan",
         header: "Kế hoạch",
+        meta: { exportValue: (r: PurchaseProposal) => planText(r, perspective) },
         // Mã kế hoạch (gọn, không bị cắt như tên dài); tên kế hoạch hiện khi rê chuột.
         cell: ({ row }) => <PlanCell proposal={row.original} small />,
       }),
     ];
-  }, []);
+  }, [perspective]);
   return (
     <VoucherList<PurchaseProposal>
       resource={RESOURCE}

@@ -151,7 +151,8 @@ export const DepartmentOfEducationShow = () => {
         id: "educationLevel",
         header: "Cấp học",
         size: 110,
-        meta: { fixed: true },
+        // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn thay cho mã enum.
+        meta: { fixed: true, exportValue: (r: School) => r.educationLevel ? (r.educationLevel.shortName ?? r.educationLevel.name) : null },
         cell: (c) => {
           const level = c.row.original.educationLevel;
           return level ? (
@@ -163,6 +164,7 @@ export const DepartmentOfEducationShow = () => {
         id: "ward",
         header: "Phường/Xã",
         size: 180,
+        meta: { exportValue: (r: School) => r.ward?.name ?? r.wardText ?? null },
         cell: (c) => c.row.original.ward?.name ?? c.row.original.wardText ?? null,
       }),
       col.accessor("address", { id: "address", header: "Địa chỉ", size: 340, meta: { fill: true } }),
@@ -170,7 +172,7 @@ export const DepartmentOfEducationShow = () => {
         id: "status",
         header: "Trạng thái",
         size: 170,
-        meta: { fixed: true },
+        meta: { fixed: true, exportValue: (r: School) => STATUS_LABELS[r.status] ?? r.status },
         cell: (c) => (
           <Badge variant={STATUS_VARIANTS[c.getValue()] ?? "secondary"}>
             {STATUS_LABELS[c.getValue()] ?? c.getValue()}

@@ -70,6 +70,8 @@ export const NotificationList = () => {
         id: "level",
         header: "Mức",
         enableSorting: true,
+        // Tệp Excel (BC-06) ghi nhãn như màn, không để mã INFO / ERROR.
+        meta: { exportValue: (r: Notification) => LEVEL_LABELS[r.level] },
         cell: ({ getValue }) => {
           const level = getValue();
           return (
@@ -102,6 +104,7 @@ export const NotificationList = () => {
         id: "createdAt",
         header: "Thời điểm nhận",
         enableSorting: true,
+        meta: { exportValue: (r: Notification) => formatDateTime(r.createdAt) },
         cell: ({ getValue }) => (
           <span className="text-sm text-muted-foreground">
             {formatDateTime(getValue())}

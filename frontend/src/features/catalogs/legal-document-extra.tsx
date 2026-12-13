@@ -80,11 +80,12 @@ export const LEGAL_DOCUMENT_EXTRA: CatalogExtra = {
       accessorKey: "issuedOn",
       header: "Ngày ban hành",
       size: 175,
-      meta: { fixed: true },
+      // Tệp Excel (BC-06): ngày dd/mm/yyyy, hiệu lực bằng chữ như màn.
+      meta: { fixed: true, exportValue: (r: any) => formatPlainDate(r.issuedOn) },
       enableSorting: true,
       cell: ({ getValue }) => formatPlainDate(getValue() as string),
     },
-    { id: "effective", header: "Hiệu lực", size: 150, meta: { fixed: true }, enableSorting: false, cell: ({ row }) => effectiveBadge(row.original) },
+    { id: "effective", header: "Hiệu lực", size: 150, meta: { fixed: true, exportValue: (r: any) => r.effective ? "Đang hiệu lực" : "Hết hiệu lực" }, enableSorting: false, cell: ({ row }) => effectiveBadge(row.original) },
   ],
   show: (r) => [
     { label: "Ngày ban hành", value: formatPlainDate(r?.issuedOn) },

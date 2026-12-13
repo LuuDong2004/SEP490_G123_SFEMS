@@ -83,6 +83,8 @@ const levelColumn: ColumnDef<any, any> = {
   // Không sắp xếp được: API sắp theo thuộc tính của chính danh mục, không theo
   // tên của bảng liên kết.
   enableSorting: false,
+  // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn, chip xuất thành chữ, không để ô trống.
+  meta: { exportValue: (r: any) => r.educationLevel?.name ?? "Chưa gắn cấp học" },
   cell: ({ row }) => {
     const level = row.original.educationLevel;
     return level ? (
@@ -177,6 +179,10 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         id: "educationLevels",
         header: "Cấp học giảng dạy",
         enableSorting: false,
+        meta: {
+          exportValue: (r: any) => ((r.educationLevels ?? []) as SubjectLevelRow[])
+            .map((l) => `${l.educationLevel.code} · ${SUBJECT_TYPE_LABELS[l.subjectType] ?? l.subjectType}`).join(", ") || "Chưa gắn cấp học",
+        },
         cell: ({ row }) => {
           const levels: SubjectLevelRow[] = row.original.educationLevels ?? [];
           if (levels.length === 0) return <span className="text-muted-foreground">Chưa gắn cấp học</span>;
@@ -249,6 +255,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         accessorKey: "startDate",
         header: "Bắt đầu",
         enableSorting: false,
+        meta: { exportValue: (r: any) => formatPlainDate(r.startDate) },
         cell: ({ getValue }) => formatPlainDate(getValue() as string),
       },
       {
@@ -256,6 +263,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         accessorKey: "endDate",
         header: "Kết thúc",
         enableSorting: false,
+        meta: { exportValue: (r: any) => formatPlainDate(r.endDate) },
         cell: ({ getValue }) => formatPlainDate(getValue() as string),
       },
       {
@@ -263,6 +271,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         accessorKey: "current",
         header: "Hiện hành",
         enableSorting: false,
+        meta: { exportValue: (r: any) => r.current ? "Hiện hành" : null },
         cell: ({ getValue }) =>
           getValue() ? <Badge variant="success">Hiện hành</Badge> : null,
       },
@@ -301,6 +310,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         accessorKey: "teachingCode",
         header: "Mã khối",
         enableSorting: false,
+        meta: { exportValue: (r: any) => r.teachingCode ?? "Chưa có mã" },
         cell: ({ getValue }) => (
           <span className="font-mono text-xs">{(getValue() as string) ?? <span className="text-muted-foreground font-sans">Chưa có mã</span>}</span>
         ),
@@ -332,6 +342,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         id: "allowsFraction",
         header: "Số lẻ",
         enableSorting: false,
+        meta: { exportValue: (r: any) => r.allowsFraction ? "Cho phép" : "Không" },
         cell: ({ row }) => (row.original.allowsFraction ? <Badge variant="success">Cho phép</Badge> : <span className="text-muted-foreground">Không</span>),
       },
     ] as ColumnDef<any, any>[],

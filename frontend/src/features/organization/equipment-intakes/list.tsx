@@ -12,7 +12,7 @@ import { ShowButton } from "@/shared/components/buttons/show";
 import { DataTable, RESIZABLE_COLUMN_DEFAULTS } from "@/shared/components/data-table/data-table";
 import { DataTableQuickFilter } from "@/shared/components/data-table/data-table-quick-filter";
 import { IconFilter } from "@/shared/components/data-table/icon-filter";
-import { VOUCHER_STATUS_LABELS } from "@/domains/voucher/types";
+import { VOUCHER_STATUS_LABELS, voucherStatusText } from "@/domains/voucher/types";
 import { RowActions, ROW_ACTIONS_COLUMN } from "@/shared/components/data-table/row-actions";
 import { ListToolbar, ListView, ListViewHeader } from "@/shared/components/views/list-view";
 import { useResetPageOnYear, useYearScope } from "@/shared/hooks/use-year-scope";
@@ -51,6 +51,8 @@ export const EquipmentIntakeList = () => {
       }),
       h.accessor("code", {
         id: "code", header: "Số phiếu", size: 210, enableSorting: false,
+        // Tệp Excel (BC-06) ghi đúng chữ trên màn, không để ô trống ở phiếu chưa có số.
+        meta: { exportValue: (r: EquipmentIntake) => r.code ?? (r.status !== "DRAFT" ? "Không cấp số" : "Chưa cấp số") },
         cell: ({ getValue, row }) => {
           const code = getValue();
           const number = code ? (
@@ -72,13 +74,22 @@ export const EquipmentIntakeList = () => {
       }),
       h.accessor("intakeDate", {
         id: "intakeDate", header: "Ngày ghi tăng", size: 112, enableSorting: false,
+        meta: { exportValue: (r: EquipmentIntake) => r.status === "COMPLETED" ? formatPlainDate(r.intakeDate) : "Chưa ghi tăng" },
         // Ngày ghi tăng = ngày duyệt; phiếu chưa duyệt chưa có (cùng kiểu "Chưa cấp số" của cột số phiếu).
         cell: ({ getValue, row }) => row.original.status === "COMPLETED"
           ? <span className="tabular-nums">{formatPlainDate(getValue())}</span>
           : <span className="text-muted-foreground text-xs">Chưa ghi tăng</span>,
       }),
       h.display({
-        id: "supplier", header: "Nhà cung cấp / nội dung", size: 220, meta: { fill: true },
+        id: "supplier", header: "Nhà cung cấp / nội dung", size: 220,
+        meta: {
+          fill: true,
+          exportValue: (r: EquipmentIntake) => {
+            const names = [...new Set([...(r.documents ?? []).map((d) => d.supplier), ...(r.lines ?? []).map((l) => l.supplier)]
+              .filter(Boolean))].join(", ");
+            return r.supplier ?? (names || r.note || "Chưa khai nhà cung cấp");
+          },
+        },
         // Phiếu lập tự động (từ đề xuất mua sắm, từ biên bản kiểm kê) chưa có nhà cung cấp — khi
         // đó nội dung phiếu là thứ phân biệt nó; hiện "—" thì mọi phiếu nháp trông như một.
         cell: ({ row }) => {
@@ -103,11 +114,22 @@ export const EquipmentIntakeList = () => {
         },
       }),
       h.display({
-        id: "lines", header: "Số loại thiết bị", size: 150, meta: { numeric: true },
+        id: "lines", header: "Số loại thiết bị", size: 150,
+        meta: { numeric: true, exportValue: (r: EquipmentIntake) => r.kindCount ?? r.lineCount },
         cell: ({ row }) => <span className="tabular-nums">{row.original.kindCount ?? row.original.lineCount}</span>,
       }),
       h.display({
-        id: "received", header: "SL thực nhận", size: 150, meta: { numeric: true },
+        id: "received", header: "SL thực nhận", size: 150,
+        meta: {
+          numeric: true,
+          // Một đơn vị tính: số; nhiều đơn vị: ghi từng đơn vị (không cộng cái với gam).
+          exportValue: (r: EquipmentIntake) => {
+            const byUnit = new Map<string, number>();
+            for (const l of r.lines ?? []) byUnit.set(l.unit?.name ?? "", (byUnit.get(l.unit?.name ?? "") ?? 0) + Number(l.receivedQuantity ?? 0));
+            if (byUnit.size <= 1) return [...byUnit.values()][0] ?? 0;
+            return [...byUnit].map(([u, n]) => `${money.format(n)} ${u}`.trim()).join(", ");
+          },
+        },
         // Một đơn vị tính: "20 cái". Nhiều đơn vị: chữ "Nhiều đơn vị tính", số từng đơn vị khi rê chuột — không hiện "—".
         cell: ({ row }) => {
           const byUnit = new Map<string, number>();
@@ -133,7 +155,12 @@ export const EquipmentIntakeList = () => {
         },
       }),
       h.display({
-        id: "totalAmount", header: "Tổng tiền", size: 140, meta: { numeric: true },
+        id: "totalAmount", header: "Tổng tiền", size: 140,
+        meta: {
+          numeric: true,
+          exportValue: (r: EquipmentIntake) => !(r.lines ?? []).some((l) => l.unitPrice != null) && !r.totalAmount
+            ? "Chưa có đơn giá" : Number(r.totalAmount ?? 0),
+        },
         // Không để "—": phiếu chưa dòng nào có đơn giá (được tặng, kiểm kê thừa, chưa khai giá) ghi "Chưa có đơn giá";
         // có giá mà tổng bằng 0 thì "0 đ" (trưởng nhóm 15/11/2026).
         cell: ({ row }) => {
@@ -147,14 +174,18 @@ export const EquipmentIntakeList = () => {
       h.accessor("status", {
         // Vừa chip "Chờ duyệt" — rộng hơn thì thành khoảng trống trước nút ⋯ (trưởng nhóm 15/11/2026).
         id: "status", header: "Trạng thái", size: 116, enableSorting: false,
+        // Nhãn tiếng Việt như badge, không xuất mã COMPLETED.
+        meta: { exportValue: (r: EquipmentIntake) => voucherStatusText(r.status, r.approvalStep, !!r.returnNote) },
         cell: ({ row }) => <VoucherStatusBadge status={row.original.status} step={row.original.approvalStep} returned={!!row.original.returnNote} short />,
       }),
       h.display({
         id: "campus", header: "Cơ sở", size: 150,
+        meta: { exportValue: (r: EquipmentIntake) => r.campuses?.map((c) => c.name).join(", ") || "Chưa gắn cơ sở" },
         cell: ({ row }) => <CampusesCell campuses={row.original.campuses} />,
       }),
       h.display({
         id: "school", header: "Trường", size: 160,
+        meta: { exportValue: (r: EquipmentIntake) => r.school?.name ?? "Chưa gắn trường" },
         cell: ({ row }) => row.original.school?.name ?? <span className="text-muted-foreground">Chưa gắn trường</span>,
       }),
       h.display({

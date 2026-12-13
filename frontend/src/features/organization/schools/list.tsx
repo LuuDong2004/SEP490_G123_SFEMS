@@ -54,7 +54,8 @@ export const SchoolList = () => {
         enableResizing: true,
         header: "Cơ quan quản lý",
         size: 380,
-        meta: { fill: true },
+        // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn thay cho mã enum, không để ô trống.
+        meta: { fill: true, exportValue: (r: School) => r.departmentOfEducation?.name ?? "Chưa gán" },
         // Không sắp xếp được: API sắp theo thuộc tính của chính trường, không
         // theo tên của bảng liên kết. Bật cờ này lên sẽ cho một cột trông như
         // sắp được mà thật ra bị bỏ qua.
@@ -77,7 +78,7 @@ export const SchoolList = () => {
         header: "Cấp học",
         enableSorting: false,
         size: 110,
-        meta: { fixed: true },
+        meta: { fixed: true, exportValue: (r: School) => r.educationLevel ? (r.educationLevel.shortName ?? r.educationLevel.name) : "Chưa khai" },
         cell: ({ row }) => {
           const level = row.original.educationLevel;
           if (!level) return <span className="text-muted-foreground">Chưa khai</span>;
@@ -89,7 +90,7 @@ export const SchoolList = () => {
         header: "Trạng thái",
         enableSorting: true,
         size: 170,
-        meta: { fixed: true },
+        meta: { fixed: true, exportValue: (r: School) => STATUS_LABELS[r.status] ?? r.status },
         cell: ({ getValue }) => {
           const status = getValue();
           return (

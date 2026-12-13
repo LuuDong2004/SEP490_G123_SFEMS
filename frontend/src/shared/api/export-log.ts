@@ -41,14 +41,3 @@ export function logExport(event: ExportEvent) {
     .catch(() => undefined);
 }
 
-/** Bộ lọc của bảng thành chữ cho nhật ký: "status=IN_USE; school.id=3". */
-export function describeFilters(filters: unknown[]): string {
-  return filters
-    .flatMap((f) => {
-      const { field, operator, value } = (f ?? {}) as { field?: string; operator?: string; value?: unknown };
-      if (!field || value == null || value === "" || (Array.isArray(value) && value.length === 0)) return [];
-      const op = operator && operator !== "eq" ? ` ${operator} ` : "=";
-      return [`${field}${op}${Array.isArray(value) ? value.join(",") : String(value)}`];
-    })
-    .join("; ");
-}

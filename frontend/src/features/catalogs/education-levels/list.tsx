@@ -83,13 +83,15 @@ export const EducationLevelList = () => {
         id: "shortName",
         header: "Tên viết tắt",
         enableSorting: true,
+        // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn thay cho mã enum, không để ô trống.
+        meta: { exportValue: (r: EducationLevel) => r.shortName ?? "Chưa khai" },
         cell: ({ getValue }) => (
           <span className="text-sm">{getValue() ?? <span className="text-muted-foreground">Chưa khai</span>}</span>
         ),
       }),
       columnHelper.accessor("active", {
         id: "active",
-        meta: { fill: true },
+        meta: { fill: true, exportValue: (r: EducationLevel) => ACTIVE_LABELS[r.active ? "true" : "false"] },
         header: "Trạng thái",
         enableSorting: true,
         cell: ({ getValue }) => {

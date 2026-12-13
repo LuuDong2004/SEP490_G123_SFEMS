@@ -56,6 +56,8 @@ export const UserList = () => {
         enableResizing: true,
         header: "Trường công tác",
         enableSorting: false,
+        // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn thay cho mã enum, không để ô trống.
+        meta: { exportValue: (r: User) => r.school?.name ?? "Không thuộc trường nào" },
         cell: ({ row }) => {
           const school = row.original.school;
           if (!school) {
@@ -74,6 +76,7 @@ export const UserList = () => {
         size: 130,
         header: "Trạng thái",
         enableSorting: true,
+        meta: { exportValue: (r: User) => STATUS_LABELS[r.status] ?? r.status },
         cell: ({ getValue }) => {
           const status = getValue();
           return (
@@ -89,6 +92,7 @@ export const UserList = () => {
         header: "Vai trò",
         // Not sortable: the value is a collection, and sorting a row by "its
         // roles" has no meaning the API could implement.
+        meta: { exportValue: (r: User) => r.roles.map((role) => role.name).join(", ") },
         enableSorting: false,
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-1">
@@ -104,6 +108,7 @@ export const UserList = () => {
         id: "lastLoginAt",
         size: 140,
         header: "Đăng nhập lần cuối",
+        meta: { exportValue: (r: User) => formatDate(r.lastLoginAt) },
         enableSorting: true,
         cell: ({ getValue }) => (
           <span className="text-muted-foreground text-sm">

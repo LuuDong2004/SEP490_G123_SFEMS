@@ -827,6 +827,8 @@ declare module "@tanstack/react-table" {
      * Vắng: lấy giá trị accessor của cột. Cột không có cả hai (STT, thao tác) không vào tệp.
      */
     exportValue?: (row: TData) => unknown;
+    /** `false`: cột không vào tệp Excel dù có accessor (vd. STT là số thứ tự hàng trên màn, không phải giá trị của dòng). */
+    export?: boolean;
     /** Giữ mở cho meta riêng của từng màn. */
     [key: string]: unknown;
   }

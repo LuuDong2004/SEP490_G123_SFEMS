@@ -22,6 +22,7 @@ import { useFillHeight } from "@/shared/hooks/use-fill-height";
 import { DEFAULT_PAGE_SIZE, formatPlainDate } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 import type { InventorySession } from "@/domains/inventory/types";
+import { voucherStatusText } from "@/domains/voucher/types";
 import { CampaignStrip } from "./campaign-strip";
 import { autoVisible, useColumnsKey } from "@/shared/components/data-table/column-prefs";
 
@@ -61,6 +62,8 @@ export const InventorySessionList = () => {
       }),
       h.accessor("code", {
         id: "code", header: "Số phiếu", size: 160, enableSorting: true,
+        // Tệp Excel (BC-06) ghi đúng chữ trên màn: cột nhãn, chip, thanh tiến độ xuất thành chữ, ngày dd/mm/yyyy.
+        meta: { exportValue: (r: InventorySession) => r.code ?? "Chưa cấp số" },
         cell: ({ getValue, row }) => (
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             {getValue() ? (
@@ -74,6 +77,7 @@ export const InventorySessionList = () => {
       }),
       h.accessor("inventoryDate", {
         id: "inventoryDate", header: "Ngày kiểm kê", size: 125, enableSorting: true,
+        meta: { exportValue: (r: InventorySession) => formatPlainDate(r.inventoryDate) },
         cell: ({ getValue }) => <span className="tabular-nums">{formatPlainDate(getValue())}</span>,
       }),
       h.accessor("title", {
@@ -82,18 +86,22 @@ export const InventorySessionList = () => {
       }),
       h.display({
         id: "scope", header: "Phạm vi", size: 120,
+        meta: { exportValue: (r: InventorySession) => r.room?.name ?? "Cả trường" },
         cell: ({ row }) => <span className="block truncate">{row.original.room?.name ?? "Cả trường"}</span>,
       }),
       h.display({
         id: "progress", header: "Tiến độ", size: 150,
+        meta: { exportValue: (r: InventorySession) => `${r.summary.checked}/${r.summary.total}` },
         cell: ({ row }) => <Progress checked={row.original.summary.checked} total={row.original.summary.total} />,
       }),
       h.accessor("status", {
         id: "status", header: "Trạng thái", size: 115, enableSorting: false,
+        meta: { exportValue: (r: InventorySession) => voucherStatusText(r.status, r.approvalStep, !!r.returnNote) },
         cell: ({ row }) => <VoucherStatusBadge status={row.original.status} step={row.original.approvalStep} returned={!!row.original.returnNote} short />,
       }),
       h.display({
         id: "school", header: "Trường", size: 160,
+        meta: { exportValue: (r: InventorySession) => r.school?.name ?? "Chưa gắn trường" },
         cell: ({ row }) => row.original.school?.name ?? <span className="text-muted-foreground">Chưa gắn trường</span>,
       }),
       h.display({

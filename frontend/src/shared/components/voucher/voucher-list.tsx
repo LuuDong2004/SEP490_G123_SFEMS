@@ -26,7 +26,7 @@ import { Checkbox } from "@/shared/ui/checkbox";
 import { usePerspective } from "@/shared/hooks/use-perspective";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { InventoryFreezeNotice } from "@/shared/components/voucher/inventory-freeze-notice";
-import { APPROVAL_STEP_LABELS, VOUCHER_STATUS_LABELS, type ApprovalStep, type VoucherBase } from "@/domains/voucher/types";
+import { APPROVAL_STEP_LABELS, VOUCHER_STATUS_LABELS, voucherStatusText, type ApprovalStep, type VoucherBase } from "@/domains/voucher/types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -47,6 +47,14 @@ function ApproverRoleCell({ voucher, chain }: { voucher: VoucherBase; chain: App
   }
   if ((voucher.status === "APPROVED" || voucher.status === "COMPLETED") && chain.length) return <span>{role(chain[chain.length - 1])}</span>;
   return <span className="text-muted-foreground text-xs">Không còn chờ duyệt</span>;
+}
+
+/** Chữ của cột "Người duyệt" trong tệp Excel — cùng luật với {@link ApproverRoleCell}. */
+function approverRoleText(voucher: VoucherBase, chain: ApprovalStep[]): string {
+  if (voucher.status === "PENDING" && voucher.approvalStep) return role(voucher.approvalStep);
+  if (voucher.status === "DRAFT" && chain.length) return `${role(chain[0])} (khi trình)`;
+  if ((voucher.status === "APPROVED" || voucher.status === "COMPLETED") && chain.length) return role(chain[chain.length - 1]);
+  return "Không còn chờ duyệt";
 }
 
 /**
@@ -122,6 +130,8 @@ export function VoucherList<T extends VoucherBase>({
       // không thì mọi cột 150px rồi giãn đều, cột ngắn thừa chỗ còn cột tên bị cắt.
       size: 210,
       enableSorting: true,
+      // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn, chip xuất thành chữ, không để mã enum.
+      meta: { exportValue: (r: T) => r.code ?? (r.status !== "DRAFT" ? "Không cấp số" : "Chưa cấp số") },
       cell: ({ row }) => (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           {row.original.code ? (
@@ -143,7 +153,7 @@ export function VoucherList<T extends VoucherBase>({
           id: "school",
           header: "Trường",
           size: 220,
-          meta: { fill: !ownFill },
+          meta: { fill: !ownFill, exportValue: (r: T) => r.school?.name ?? "Chưa gắn trường" },
           enableSorting: false,
           cell: ({ row }) => row.original.school?.name ?? <span className="text-muted-foreground">Chưa gắn trường</span>,
         } satisfies ColumnDef<T, any>]),
@@ -154,6 +164,7 @@ export function VoucherList<T extends VoucherBase>({
       header: "Cơ sở",
       size: 150,
       enableSorting: false,
+      meta: { exportValue: (r: T) => r.campuses?.map((c) => c.name).join(", ") || "Chưa gắn cơ sở" },
       cell: ({ row }) => <CampusesCell campuses={row.original.campuses} />,
     },
     {
@@ -163,6 +174,7 @@ export function VoucherList<T extends VoucherBase>({
       size: 150,
       // Lưu tên enum: sắp theo chữ cái, không theo thứ tự xử lý.
       enableSorting: false,
+      meta: { exportValue: (r: T) => voucherStatusText(r.status, r.approvalStep, !!r.returnNote) },
       cell: ({ row }) => <VoucherStatusBadge status={row.original.status} step={row.original.approvalStep} returned={!!row.original.returnNote} short />,
     },
     ...(approvalChain ? [{
@@ -170,6 +182,7 @@ export function VoucherList<T extends VoucherBase>({
       header: "Người duyệt",
       size: 190,
       enableSorting: false,
+      meta: { exportValue: (r: T) => approverRoleText(r, approvalChain) },
       cell: ({ row }) => <ApproverRoleCell voucher={row.original} chain={approvalChain} />,
     } satisfies ColumnDef<T, any>] : []),
     {

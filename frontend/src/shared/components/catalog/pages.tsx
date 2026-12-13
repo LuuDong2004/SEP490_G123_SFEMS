@@ -114,6 +114,8 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
         minSize: 64,
         maxSize: 64,
         enableResizing: false,
+        // Ô là số thứ tự hàng trên màn, không phải `sortOrder`: tệp Excel không ghi cột này (như STT của danh sách phiếu).
+        meta: { export: false },
         // Số thứ tự của hàng trong danh sách (nối tiếp qua các trang), không phải
         // trường `sortOrder`: nhiều danh mục — thiết bị trước hết — không đặt thứ
         // tự, và một cột toàn "—" chẳng nói gì. Danh sách vẫn SẮP theo `sortOrder`.
@@ -164,6 +166,8 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
         size: 160,
         header: "Trạng thái",
         enableSorting: true,
+        // Tệp Excel (BC-06): "Đang dùng" / "Ngừng dùng" như màn, không phải "Có" / "Không".
+        meta: { exportValue: (r: CatalogItem) => ACTIVE_LABELS[r.active ? "true" : "false"] },
         cell: ({ getValue }) => {
           const active = getValue();
           return (

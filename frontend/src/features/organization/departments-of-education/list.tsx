@@ -61,6 +61,8 @@ export const DepartmentOfEducationList = () => {
         id: "type",
         header: "Loại",
         enableSorting: true,
+        // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn thay cho mã enum, không để ô trống.
+        meta: { exportValue: (r: DepartmentOfEducation) => MANAGING_BODY_TYPE_SHORT_LABELS[r.type] ?? r.type },
         // Nhãn ngắn: "UBND" đứng cạnh "Sở" trong một cột hẹp, và loại là thứ
         // người đọc quét mắt để biết cơ quan này quản trường cấp nào.
         cell: ({ getValue }) => (
@@ -73,12 +75,14 @@ export const DepartmentOfEducationList = () => {
         id: "province",
         header: "Tỉnh/Thành phố",
         enableSorting: true,
+        meta: { exportValue: (r: DepartmentOfEducation) => r.province ?? "Chưa khai" },
         cell: ({ getValue }) => <span className="text-sm">{getValue() ?? <span className="text-muted-foreground">Chưa khai</span>}</span>,
       }),
       columnHelper.accessor("status", {
         id: "status",
         header: "Trạng thái",
         enableSorting: true,
+        meta: { exportValue: (r: DepartmentOfEducation) => STATUS_LABELS[r.status] ?? r.status },
         cell: ({ getValue }) => {
           const status = getValue();
           return (

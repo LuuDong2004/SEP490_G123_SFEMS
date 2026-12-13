@@ -288,6 +288,8 @@ export const EQUIPMENT_CATALOG_EXTRA = {
       header: "Nguồn",
       size: 200,
       enableSorting: false,
+      // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn, chip xuất thành chữ, không để ô trống.
+      meta: { exportValue: (r: any) => r.ownerSchool ? `Ngoài DM · ${r.ownerSchool.name}` : "Danh mục Sở" },
       cell: ({ row }) =>
         row.original.ownerSchool ? (
           <Badge variant="warning" title={CATALOG_ORIGIN_LABELS[row.original.origin] ?? undefined}>
@@ -301,18 +303,21 @@ export const EQUIPMENT_CATALOG_EXTRA = {
       id: "parent",
       header: "Thuộc nhóm",
       enableSorting: false,
+      meta: { exportValue: (r: any) => r.parent?.name ?? "Nhóm gốc" },
       cell: ({ row }) => row.original.parent?.name ?? <span className="text-muted-foreground">Nhóm gốc</span>,
     },
     {
       id: "equipmentType",
       header: "Loại thiết bị",
       enableSorting: false,
+      meta: { exportValue: (r: any) => r.equipmentType?.name ?? "Chưa phân loại" },
       cell: ({ row }) => row.original.equipmentType?.name ?? <span className="text-muted-foreground">Chưa phân loại</span>,
     },
     {
       id: "minimumRequired",
       header: "Tối thiểu",
       enableSorting: false,
+      meta: { exportValue: (r: any) => r.minimumRequired ? "Tối thiểu" : "Ngoài thông tư" },
       cell: ({ row }) => (row.original.minimumRequired ? <Badge variant="info">Tối thiểu</Badge> : <Badge variant="neutral">Ngoài thông tư</Badge>),
     },
   ] as ColumnDef<any, any>[],

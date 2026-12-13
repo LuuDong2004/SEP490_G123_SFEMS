@@ -201,6 +201,8 @@ const refColumn = (key: string, header: string, empty: string): ColumnDef<any, a
   id: key,
   header,
   enableSorting: false,
+  // Tệp Excel (BC-06) ghi đúng chữ trên màn, không để ô trống.
+  meta: { exportValue: (r: any) => r[key]?.name ?? empty },
   cell: ({ row }) => row.original[key]?.name ?? <span className="text-muted-foreground">{empty}</span>,
 });
 
@@ -225,6 +227,7 @@ export const NORM_EXTRA = {
       id: "minQuantity",
       header: "Số lượng",
       enableSorting: false,
+      meta: { exportValue: (r: any) => quantityLabel(r) === "—" ? "Không ghi số" : `${quantityLabel(r)} ${r.unit?.name ?? ""}`.trim() },
       cell: ({ row }) => quantityLabel(row.original) === "—" ? (
         <span className="text-muted-foreground">Không ghi số</span>
       ) : (

@@ -217,6 +217,8 @@ const levelsColumn: ColumnDef<any, any> = {
   id: "levels",
   header: "Cấp áp dụng",
   enableSorting: false,
+  // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn, chip xuất thành chữ, không để ô trống.
+  meta: { exportValue: (r: any) => levelsText(r.levels) },
   cell: ({ row }) => <span className="text-sm whitespace-nowrap">{levelsText(row.original.levels)}</span>,
 };
 
@@ -274,12 +276,14 @@ export const ROOM_TYPE_EXTRA: CatalogExtra = {
       id: "group",
       header: "Khối",
       enableSorting: false,
+      meta: { exportValue: (r: any) => r.group?.name ?? "Chưa xếp khối" },
       cell: ({ row }) => <span className="text-sm">{row.original.group?.name ?? <span className="text-muted-foreground">Chưa xếp khối</span>}</span>,
     },
     {
       id: "kind",
       header: "Dạng",
       enableSorting: false,
+      meta: { exportValue: (r: any) => FACILITY_KIND_LABELS[r.kind as FacilityKind] ?? "Chưa khai" },
       cell: ({ row }) => <span className="text-sm whitespace-nowrap">{FACILITY_KIND_LABELS[row.original.kind as FacilityKind] ?? <span className="text-muted-foreground">Chưa khai</span>}</span>,
     },
     levelsColumn,
@@ -287,6 +291,7 @@ export const ROOM_TYPE_EXTRA: CatalogExtra = {
       id: "standard",
       header: "Danh mục",
       enableSorting: false,
+      meta: { exportValue: (r: any) => r.schoolId ? "Của trường" : r.standard ? "Chuẩn" : "Ngoài danh mục" },
       cell: ({ row }) => row.original.schoolId
         ? <Badge variant="warning">Của trường</Badge>
         : row.original.standard ? <Badge variant="success">Chuẩn</Badge> : <Badge variant="neutral">Ngoài danh mục</Badge>,
