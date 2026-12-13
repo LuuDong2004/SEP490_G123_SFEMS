@@ -645,10 +645,10 @@ public class EquipmentNormService
             throw new FieldValidationException("standard", "Chỉ ngừng được dòng của bộ đang áp dụng");
         }
         if (legalRef == null || legalRef.id() == null) {
-            throw new FieldValidationException("legalDocument", "Chọn văn bản căn cứ");
+            throw new FieldValidationException("legalDocument", "Vui lòng chọn văn bản căn cứ");
         }
         if (yearRef == null || yearRef.id() == null) {
-            throw new FieldValidationException("schoolYear", "Chọn năm học");
+            throw new FieldValidationException("schoolYear", "Vui lòng chọn năm học");
         }
         SchoolYear year = schoolYears.get(yearRef.id());
         if (year.getStartDate() == null) {
@@ -724,7 +724,7 @@ public class EquipmentNormService
         if (kind != AdjustKind.NONE) {
             String basisText = blankToNull(a.basisText());
             if (basisText == null) {
-                throw new FieldValidationException("adjustment.basisText", "Nhập câu căn cứ trong thông tư");
+                throw new FieldValidationException("adjustment.basisText", "Vui lòng nhập câu căn cứ trong thông tư");
             }
             item.setAdjustBasisText(basisText.trim());
         }
@@ -735,7 +735,7 @@ public class EquipmentNormService
                         a.quantity(), a.basis(), a.basisSize());
                 String condition = blankToNull(a.condition());
                 if (condition == null) {
-                    throw new FieldValidationException("adjustment.condition", "Nhập khi nào được giảm");
+                    throw new FieldValidationException("adjustment.condition", "Vui lòng nhập khi nào được giảm");
                 }
                 item.setAdjustQuantity(a.quantity());
                 item.setAdjustBasis(a.basis());
@@ -747,7 +747,7 @@ public class EquipmentNormService
                 String text = blankToNull(a.substituteText());
                 if (by == null && text == null) {
                     throw new FieldValidationException("adjustment.substituteCatalog",
-                            "Chọn thiết bị hoặc ghi hình thức thay thế");
+                            "Vui lòng chọn thiết bị hoặc ghi hình thức thay thế");
                 }
                 if (by != null && text != null) {
                     throw new FieldValidationException("adjustment.substituteText",
@@ -771,13 +771,13 @@ public class EquipmentNormService
                     shared.add(catalogs.get(r.id()));
                 }
                 if (shared.isEmpty()) {
-                    throw new FieldValidationException("adjustment.shared", "Chọn ít nhất một thiết bị dùng chung");
+                    throw new FieldValidationException("adjustment.shared", "Vui lòng chọn ít nhất một thiết bị dùng chung");
                 }
             }
             case CHOOSE_IN_GROUP -> {
                 String group = blankToNull(a.group());
                 if (group == null) {
-                    throw new FieldValidationException("adjustment.group", "Chọn hoặc đặt tên nhóm");
+                    throw new FieldValidationException("adjustment.group", "Vui lòng chọn hoặc đặt tên nhóm");
                 }
                 if (a.groupPick() == null || a.groupPick() < 1) {
                     throw new FieldValidationException("adjustment.groupPick", "Số được chọn ít nhất là 1");
@@ -840,7 +840,7 @@ public class EquipmentNormService
     public EquipmentNorm remove(Long id, IdRef legalRef) {
         EquipmentNorm item = getWritable(id);
         if (legalRef == null || legalRef.id() == null) {
-            throw new FieldValidationException("legalDocument", "Chọn văn bản căn cứ của lần xoá");
+            throw new FieldValidationException("legalDocument", "Vui lòng chọn văn bản căn cứ của lần xoá");
         }
         LegalDocument legal = legalDocuments.get(legalRef.id());
         item.setEndDocument(standardDocumentFor(item.getStandard(), legal));
@@ -851,15 +851,20 @@ public class EquipmentNormService
     }
 
     /**
-     * Thêm / sửa ở bộ đang áp dụng phải có văn bản căn cứ (danh mục Văn bản quy định): văn bản thành căn cứ của dòng,
-     * ngày hiệu lực của văn bản thành ngày áp dụng của dòng. Bộ nháp (nhập phụ lục) không bắt.
+     * Văn bản căn cứ chọn ở form thêm / sửa dòng (danh mục Văn bản quy định): văn bản thành căn cứ của dòng, ngày hiệu
+     * lực của văn bản thành ngày áp dụng của dòng. Bộ đang áp dụng bắt buộc chọn văn bản. Bộ nháp không bắt, nhưng có
+     * chọn thì cũng ghi (trước đây chỉ bộ đang áp dụng ghi, nên dòng thêm vào bản nháp vẫn hiện "Chưa có căn cứ" dù đã
+     * chọn văn bản). Bộ nháp không gửi văn bản (nhập Excel, đọc phụ lục) thì giữ căn cứ sẵn có.
      */
     private void applyBasis(EquipmentNorm item, IdRef legalRef) {
-        if (item.getStandard() == null || item.getStandard().getStatus() != StandardStatus.ACTIVE) {
+        if (item.getStandard() == null) {
             return;
         }
         if (legalRef == null || legalRef.id() == null) {
-            throw new FieldValidationException("legalDocument", "Chọn văn bản căn cứ");
+            if (item.getStandard().getStatus() == StandardStatus.ACTIVE) {
+                throw new FieldValidationException("legalDocument", "Vui lòng chọn văn bản căn cứ");
+            }
+            return;
         }
         LegalDocument legal = legalDocuments.get(legalRef.id());
         item.setSourceDocument(standardDocumentFor(item.getStandard(), legal));

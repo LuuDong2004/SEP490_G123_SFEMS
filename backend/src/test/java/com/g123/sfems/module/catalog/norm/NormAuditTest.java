@@ -1,11 +1,13 @@
 package com.g123.sfems.module.catalog.norm;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.g123.sfems.domain.catalog.standard.AdjustKind;
 import com.g123.sfems.domain.catalog.standard.EquipmentNorm;
 import com.g123.sfems.domain.catalog.standard.NormBasis;
 import com.g123.sfems.module.catalog.base.dto.IdRef;
+import com.g123.sfems.shared.exception.FieldValidationException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.math.BigDecimal;
@@ -102,6 +104,37 @@ class NormAuditTest {
         assertThat(stopped.getEffectiveTo()).isEqualTo(start);
         assertThat(stopped.getEndDocument()).isNotNull();
         assertThat(norms.inUse(n.getId())).isFalse();
+    }
+
+    @Test
+    void activeStandardRowNeedsALegalDocument() {
+        Long standard = jdbc.queryForObject(
+                "SELECT id FROM equipment_standards WHERE status = 'ACTIVE' ORDER BY id LIMIT 1", Long.class);
+        assertThatThrownBy(() -> norms.create(row(standard, "Thiết bị thử thiếu căn cứ", null)))
+                .isInstanceOf(FieldValidationException.class).hasMessageContaining("văn bản căn cứ");
+    }
+
+    /** Bản nháp: văn bản căn cứ chọn ở form cũng ghi lên dòng (trước đây dòng mới hiện "Chưa có căn cứ"). */
+    @Test
+    void draftRowTakesTheChosenLegalDocumentAsBasis() {
+        Long standard = jdbc.queryForObject(
+                "SELECT id FROM equipment_standards WHERE status = 'ACTIVE' ORDER BY id LIMIT 1", Long.class);
+        // Đổi bộ thành nháp trong giao dịch thử (rollback sau ca); bộ chưa nạp vào phiên JPA nên service đọc trạng thái mới.
+        jdbc.update("UPDATE equipment_standards SET status = 'DRAFT', active = false WHERE id = ?", standard);
+        Long legal = jdbc.queryForObject("SELECT id FROM legal_documents ORDER BY id LIMIT 1", Long.class);
+        String code = jdbc.queryForObject("SELECT code FROM legal_documents WHERE id = ?", String.class, legal);
+        EquipmentNorm n = norms.create(row(standard, "Thiết bị thử căn cứ bản nháp", legal));
+        assertThat(n.getSourceDocument()).isNotNull();
+        assertThat(n.getSourceDocument().getDocumentNo()).isEqualToIgnoringCase(code.trim());
+        // Bản nháp không chọn văn bản (nhập Excel, đọc phụ lục): dòng vẫn thêm được.
+        assertThat(norms.create(row(standard, "Thiết bị thử không căn cứ", null)).getId()).isNotNull();
+    }
+
+    private static EquipmentNormRequest row(Long standard, String name, Long legal) {
+        return new EquipmentNormRequest(null, name, null, true, null,
+                new IdRef(standard), null, null, null, null, null, BigDecimal.ONE, null, NormBasis.PER_TEACHER, null,
+                null, null, null, null, null, null, null, null, true, false, false, null,
+                legal == null ? null : new IdRef(legal), null);
     }
 
     private static EquipmentNormPatchRequest patch(Long legal, NormAdjustmentRequest adjustment) {
