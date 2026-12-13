@@ -128,7 +128,7 @@ public class AuthController {
 
     /**
      * IP và trình duyệt của request — ghi lên phiên. Sau proxy, {@code getRemoteAddr()} đã là IP thật do Tomcat
-     * đọc {@code X-Forwarded-For} từ proxy tin cậy ({@code server.forward-headers-strategy}); đọc thẳng phần đầu
+     * đọc {@code X-Forwarded-For} từ proxy tin cậy ({@code server.tomcat.remoteip.internal-proxies}); đọc thẳng phần đầu
      * của header là tin chữ client tự khai.
      */
     static Client client(HttpServletRequest http) {

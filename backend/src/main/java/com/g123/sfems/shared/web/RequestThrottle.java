@@ -1,16 +1,19 @@
 package com.g123.sfems.shared.web;
 
+import com.g123.sfems.shared.cache.SharedCache;
 import com.g123.sfems.shared.security.CurrentUser;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -31,7 +34,13 @@ import org.springframework.web.servlet.HandlerInterceptor;
  * </ul>
  *
  * <p>Mọi giới hạn tính riêng từng người — không có trần chung toàn hệ thống: người này bấm nhiều không làm người
- * khác bị chặn. Bộ đếm nằm trong bộ nhớ từng node, đủ cho mục đích chống nghẽn (giống {@code LoginRateLimitFilter}).
+ * khác bị chặn.
+ *
+ * <p>Nhịp chung đếm ở Redis, chung mọi node: nginx chia request của một người cho nhiều node mà mỗi node đếm riêng thì
+ * giới hạn thực tế nhân theo số node. Redis đếm theo cửa sổ {@code burst / perSecond} giây (mặc định 2 giây, tối đa
+ * {@code burst} request): vẫn cho dồn cả cụm lúc mở màn, trung bình không quá {@code perSecond}. Không có Redis hoặc
+ * Redis lỗi thì dùng xô token trong bộ nhớ node như trước. Hàng chờ truy vấn nặng giữ trong từng node: nó giữ luồng và
+ * kết nối CSDL của CHÍNH node đó, nên giới hạn đúng là theo node.
  */
 @Component
 public class RequestThrottle implements HandlerInterceptor {
@@ -47,13 +56,24 @@ public class RequestThrottle implements HandlerInterceptor {
 
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
     private final Map<String, Semaphore> heavy = new ConcurrentHashMap<>();
+    private final SharedCache shared;
+    private final long windowMs;
 
+    /** Chỉ đếm trong máy — cho test đơn vị. */
+    public RequestThrottle(boolean enabled, int burst, int perSecond, int heavyPerUser, int heavyWaitSeconds) {
+        this(enabled, burst, perSecond, heavyPerUser, heavyWaitSeconds, null);
+    }
+
+    @Autowired
     public RequestThrottle(
             @Value("${app.throttle.enabled:true}") boolean enabled,
             @Value("${app.throttle.burst:40}") int burst,
             @Value("${app.throttle.per-second:20}") int perSecond,
             @Value("${app.throttle.heavy-per-user:3}") int heavyPerUser,
-            @Value("${app.throttle.heavy-wait-seconds:20}") int heavyWaitSeconds) {
+            @Value("${app.throttle.heavy-wait-seconds:20}") int heavyWaitSeconds,
+            SharedCache shared) {
+        this.shared = shared;
+        this.windowMs = Math.max(1000L, burst * 1000L / Math.max(1, perSecond));
         this.enabled = enabled;
         this.burst = burst;
         this.perSecond = perSecond;
@@ -70,8 +90,7 @@ public class RequestThrottle implements HandlerInterceptor {
             return true;
         }
         String key = CurrentUser.id().map(id -> "u" + id).orElseGet(() -> "ip" + request.getRemoteAddr());
-        Bucket bucket = buckets.computeIfAbsent(key, k -> new Bucket(burst));
-        double wait = bucket.take(burst, perSecond);
+        double wait = take(key);
         if (wait > 0) {
             return reject(response, Math.max(1, (int) Math.ceil(wait)), key, "nhịp chung");
         }
@@ -98,6 +117,18 @@ public class RequestThrottle implements HandlerInterceptor {
             request.removeAttribute(HELD);
             mine.release();
         }
+    }
+
+    /** Lấy một lượt của nhịp chung: 0 là được đi, số dương là số giây phải đợi. */
+    private double take(String key) {
+        long now = System.currentTimeMillis();
+        long window = now / windowMs;
+        Long used = shared == null ? null
+                : shared.increment("throttle:" + key + ":" + window, Duration.ofMillis(windowMs * 2));
+        if (used != null) {
+            return used <= burst ? 0 : ((window + 1) * windowMs - now) / 1000.0;
+        }
+        return buckets.computeIfAbsent(key, k -> new Bucket(burst)).take(burst, perSecond);
     }
 
     private static boolean isHeavy(HttpServletRequest request, Object handler) {

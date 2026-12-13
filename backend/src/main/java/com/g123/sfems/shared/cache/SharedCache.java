@@ -133,6 +133,26 @@ public class SharedCache {
     }
 
     /**
+     * Bộ đếm chung mọi node (INCR, lần đầu đặt hạn {@code ttl}) — cho giới hạn tần suất. Trả {@code null} khi không dùng
+     * được Redis: người gọi tự đếm trong máy, không chặn người dùng vì Redis hỏng.
+     */
+    public Long increment(String key, Duration ttl) {
+        if (!available()) {
+            return null;
+        }
+        try {
+            Long value = redis.opsForValue().increment(PREFIX + key);
+            if (value != null && value == 1) {
+                redis.expire(PREFIX + key, ttl);
+            }
+            return value;
+        } catch (RuntimeException e) {
+            failed(e);
+            return null;
+        }
+    }
+
+    /**
      * Chạy sau khi giao dịch hiện tại commit (ngay nếu không có giao dịch). Ghi Redis nằm ngoài giao dịch: ghi trước
      * commit mà giao dịch lùi lại thì Redis nói một điều CSDL không có.
      */

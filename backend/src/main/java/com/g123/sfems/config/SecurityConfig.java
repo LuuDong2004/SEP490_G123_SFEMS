@@ -15,7 +15,9 @@ import com.g123.sfems.shared.security.JwtService;
 import com.g123.sfems.shared.security.RestAuthenticationEntryPoint;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Collection;
+import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -36,6 +38,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -220,10 +224,13 @@ public class SecurityConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        // The default validator covers expiry and not-before; adding the issuer
-        // makes a token minted by some other service holding the same secret
-        // fail here rather than being accepted as one of ours.
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.issuer()));
+        // The issuer makes a token minted by some other service holding the same
+        // secret fail here rather than being accepted as one of ours.
+        // Hạn token không cho lệch đồng hồ (mặc định của Spring là 60 giây): token do chính hệ thống ký và kiểm, các
+        // node chạy cùng đồng hồ (NTP), nên hết hạn là từ chối ngay (Báo cáo 3 mục IV.2.3, 5.4 SEC-03).
+        decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(List.of(
+                new JwtTimestampValidator(Duration.ZERO),
+                new JwtIssuerValidator(properties.issuer()))));
         return decoder;
     }
 

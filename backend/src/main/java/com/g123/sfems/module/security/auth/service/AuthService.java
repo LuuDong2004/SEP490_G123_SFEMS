@@ -79,6 +79,7 @@ public class AuthService {
 
     private final EmailMfaService emailMfa;
     private final LoginGuard loginGuard;
+    private final UnknownLoginGuard unknownLogins;
 
     // Which resources this account is genuinely narrowed on, so that an empty
     // list can say why it is empty rather than looking like a system with no
@@ -99,8 +100,10 @@ public class AuthService {
                        RowLevelSecurity rowLevel,
                        EmailMfaService emailMfa,
                        LoginGuard loginGuard,
+                       UnknownLoginGuard unknownLogins,
                        PlatformTransactionManager transactionManager,
                        AdminPortalPolicy adminPortal) {
+        this.unknownLogins = unknownLogins;
         this.tx = new TransactionTemplate(transactionManager);
         this.adminPortal = adminPortal;
         this.emailMfa = emailMfa;
@@ -139,17 +142,27 @@ public class AuthService {
         // không đếm vào khoá tạm.
         Optional<User> found = userService.findForAuthentication(request.username())
                 .filter(candidate -> inArea(candidate, request));
+        // Tài khoản có bộ đếm khoá tạm ở CSDL. Tên không có (hoặc không hoạt động, sai khu) đếm ở UnknownLoginGuard
+        // để nhận đúng chuỗi câu báo đó — khác nhau là dò được tên nào tồn tại.
+        Optional<User> guarded = found.filter(User::canSignIn);
         Instant now = Instant.now();
 
         // Đang khoá tạm (sai mật khẩu 5 lần): từ chối trước khi so mật khẩu, kể cả mật khẩu đúng.
-        found.filter(User::canSignIn).ifPresent(candidate -> loginGuard.requireNotLocked(candidate, now));
+        if (guarded.isPresent()) {
+            loginGuard.requireNotLocked(guarded.get(), now);
+        } else {
+            unknownLogins.requireNotLocked(request.username(), now);
+        }
 
         String hash = found.map(User::getPasswordHash).orElse(DUMMY_HASH);
         boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
 
-        if (found.isPresent() && found.get().canSignIn() && !passwordMatches) {
+        if (guarded.isPresent() && !passwordMatches) {
             // Đếm trong giao dịch riêng; lần thứ 5 thì khoá 15 phút và câu báo nói rõ điều đó.
-            loginGuard.recordFailure(found.get().getId(), INVALID_CREDENTIALS);
+            loginGuard.recordFailure(guarded.get().getId(), INVALID_CREDENTIALS);
+        }
+        if (guarded.isEmpty() && (found.isEmpty() || !passwordMatches)) {
+            unknownLogins.recordFailure(request.username(), INVALID_CREDENTIALS, now);
         }
         User user = found
                 .filter(candidate -> passwordMatches)
@@ -262,12 +275,15 @@ public class AuthService {
     @Transactional
     public TokenResponse changePassword(ChangePasswordRequest request, Client client) {
         User user = currentUser();
+        // Lấy mốc mở phiên TRƯỚC khi đổi (đổi xong mọi token đã thu hồi): hạn phiên tối đa của quản trị vẫn tính từ
+        // lúc đăng nhập.
+        Instant startedAt = startOfCurrentSession(user.getId());
         User updated = userService.changeOwnPassword(
                 user.getId(), request.currentPassword(), request.newPassword());
         Instant now = Instant.now();
-        // Giữ mã phiên đang dùng: đổi mật khẩu đăng xuất các phiên KHÁC, không phải phiên này.
-        Session session = CurrentUser.sessionId().map(id -> new Session(id, now)).orElseGet(() -> Session.open(now));
-        return issue(updated, now, session, client);
+        // Phiên này đi tiếp dưới mã phiên MỚI: đổi mật khẩu đóng mọi mã phiên cũ, kể cả mã đang dùng (sổ phiên ở Redis
+        // ghi "đã đóng" và không cho mở lại), nên giữ mã cũ là access token mới bị 401 ngay (D-001).
+        return issue(updated, now, new Session(Session.open(now).id(), startedAt == null ? now : startedAt), client);
     }
 
     /** Các phiên đang mở của chính mình; phiên của request này được đánh dấu. */
@@ -294,6 +310,17 @@ public class AuthService {
     public int endOtherSessions() {
         return refreshTokenService.revokeOtherSessions(currentUser().getId(),
                 CurrentUser.sessionId().orElse(""), Instant.now());
+    }
+
+    private Instant startOfCurrentSession(Long userId) {
+        String current = CurrentUser.sessionId().orElse(null);
+        if (current == null) {
+            return null;
+        }
+        return refreshTokenService.sessions(userId, Instant.now()).stream()
+                .filter(s -> s.sessionId().equals(current))
+                .map(SessionView::startedAt)
+                .findFirst().orElse(null);
     }
 
     private TokenResponse issue(User user, Instant now, Session session, Client client) {

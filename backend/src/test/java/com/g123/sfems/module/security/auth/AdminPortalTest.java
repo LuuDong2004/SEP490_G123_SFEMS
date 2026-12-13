@@ -1,5 +1,7 @@
 package com.g123.sfems.module.security.auth;
 
+import com.g123.sfems.support.TempAccount;
+import com.g123.sfems.support.TempPassword;
 import com.g123.sfems.support.TestAccounts;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -20,6 +22,7 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,12 +77,23 @@ class AdminPortalTest {
 
     MockMvc mvc;
     String staff;
+    // Quản trị tạm có mật khẩu đã biết: test đăng nhập thật không phụ thuộc mật khẩu của admin trên CSDL này.
+    TempAccount tmpAdmin;
+    TempPassword staffPassword;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
         // Tài khoản trường chọn theo vai (cán bộ thiết bị của trường THPT thử), không gắn tên demo cũ.
         staff = TestAccounts.schoolStaff(jdbc);
+        tmpAdmin = TempAccount.create(users, encoder, jdbc);
+        staffPassword = TempPassword.set(jdbc, encoder, staff);
+    }
+
+    @AfterEach
+    void tearDown() {
+        staffPassword.close();
+        tmpAdmin.drop();
     }
 
     // ------------------------------------------------------------------ khu đăng nhập
@@ -87,21 +101,22 @@ class AdminPortalTest {
     @Test
     void systemAccountSignsInAtBusinessLoginButStillIpGated() throws Exception {
         // Một màn /login cho mọi loại: quản trị không phải nhớ /admin/login.
-        String password = passwordOf("admin");
-        MockHttpServletResponse business = login("admin", password, null, "127.0.0.1");
+        String admin = tmpAdmin.username;
+        String password = TempAccount.PASSWORD;
+        MockHttpServletResponse business = login(admin, password, null, "127.0.0.1");
         assertThat(business.getStatus()).isNotEqualTo(401);
         assertThat(message(business)).isNotEqualTo(INVALID);
 
         // Danh sách IP của khu quản trị vẫn áp — kể cả khi vào từ màn chung.
-        MockHttpServletResponse blocked = login("admin", password, "business", BLOCKED_IP);
+        MockHttpServletResponse blocked = login(admin, password, "business", BLOCKED_IP);
         assertThat(blocked.getStatus()).isEqualTo(403);
         // Sai mật khẩu từ IP bị chặn: vẫn câu chung, không lộ đây là tài khoản quản trị.
-        assertThat(message(login("admin", "sai-mat-khau", null, BLOCKED_IP))).isEqualTo(INVALID);
+        assertThat(message(login(admin, "sai-mat-khau", null, BLOCKED_IP))).isEqualTo(INVALID);
     }
 
     @Test
     void schoolAccountIsRejectedAtAdminLogin() throws Exception {
-        String password = passwordOf(staff);
+        String password = TempPassword.VALUE;
         MockHttpServletResponse admin = login(staff, password, "admin", "127.0.0.1");
         assertThat(admin.getStatus()).isEqualTo(401);
         // Cùng câu với sai mật khẩu: không lộ tài khoản có tồn tại ở khu kia.
@@ -121,8 +136,9 @@ class AdminPortalTest {
 
     @Test
     void adminSignsInAtAdminAreaWithShortSession() throws Exception {
-        MockHttpServletResponse response = login("admin", passwordOf("admin"), "admin", ALLOWED_IP);
-        Assumptions.assumeTrue(response.getStatus() == 200, "admin bật xác thực qua email ở CSDL này — bỏ qua");
+        // Quản trị tạm chưa bật xác thực qua email: đăng nhập được, phải thiết lập (mfaSetupRequired).
+        MockHttpServletResponse response = login(tmpAdmin.username, TempAccount.PASSWORD, "admin", ALLOWED_IP);
+        assertThat(response.getStatus()).isEqualTo(200);
         JsonNode body = read(response);
         assertThat(body.path("expiresIn").asLong()).isEqualTo(Duration.ofMinutes(5).toSeconds());
         assertThat(body.path("user").path("userType").asString()).isEqualTo("SYSTEM");
@@ -153,7 +169,7 @@ class AdminPortalTest {
 
     @Test
     void adminLoginFromDisallowedIpIsBlocked() throws Exception {
-        MockHttpServletResponse response = login("admin", passwordOf("admin"), "admin", BLOCKED_IP);
+        MockHttpServletResponse response = login(tmpAdmin.username, TempAccount.PASSWORD, "admin", BLOCKED_IP);
         assertThat(response.getStatus()).isEqualTo(403);
         assertThat(message(response)).isEqualTo(AdminAccessDeniedException.IP_MESSAGE);
         assertThat(read(response).path("adminBlock").asString()).isEqualTo("ip");
@@ -232,14 +248,6 @@ class AdminPortalTest {
         return user;
     }
 
-    /** Mật khẩu thử của tài khoản: biến môi trường SFEMS_TEST_PASSWORD, rồi mật khẩu demo của seed cũ. */
-    private String passwordOf(String username) {
-        String hash = user(username).getPasswordHash();
-        String found = TestAccounts.passwordCandidates().stream()
-                .filter(candidate -> encoder.matches(candidate, hash)).findFirst().orElse(null);
-        Assumptions.assumeTrue(found != null, "Không biết mật khẩu thử của " + username);
-        return found;
-    }
 
     private MockHttpServletResponse login(String username, String password, String area, String ip) throws Exception {
         Map<String, Object> body = area == null

@@ -1,5 +1,6 @@
 package com.g123.sfems.module.security.auth.api;
 
+import com.g123.sfems.shared.cache.SharedCache;
 import com.g123.sfems.shared.security.MfaRequiredException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -30,8 +31,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * không phải lần sai, nên không đếm. "Quên mật khẩu" luôn trả 200 nên đếm mọi lần. Làm mới token cũng đếm: token cũ
  * bị trình lại là thứ máy chủ phải khoá dòng và đóng phiên để trả lời.
  *
- * <p>Bộ đếm nằm trong bộ nhớ từng node — đủ cho mục đích này: kẻ dò bị chặn ở node nó đang gọi, và nhiều node chỉ
- * nhân ngưỡng lên vài lần chứ không bỏ nó.
+ * <p>Bộ đếm nằm ở Redis, chung mọi node: chạy nhiều node sau nginx thì ngưỡng vẫn là 30 lần mỗi máy, không nhân lên
+ * theo số node. Cửa sổ 10 phút gắn theo đồng hồ (khoá có số thứ tự cửa sổ), nên khoá lỡ mất hạn vẫn không chặn máy mãi.
+ * Không có Redis hoặc Redis lỗi thì đếm trong bộ nhớ node như trước — không chặn người dùng chỉ vì Redis hỏng.
+ *
+ * <p>IP là {@code getRemoteAddr()}: Tomcat chỉ thay nó bằng {@code X-Forwarded-For} khi request đến từ proxy tin cậy
+ * ({@code server.tomcat.remoteip.internal-proxies}), nên client nối thẳng không tự khai IP để có bộ đếm mới.
  */
 @Component
 public class LoginRateLimitFilter extends OncePerRequestFilter {
@@ -49,6 +54,11 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
     }
 
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
+    private final SharedCache shared;
+
+    public LoginRateLimitFilter(SharedCache shared) {
+        this.shared = shared;
+    }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -60,9 +70,7 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String ip = request.getRemoteAddr();
         Instant now = Instant.now();
-        Window window = windows.compute(ip, (k, w) ->
-                w == null || w.start().plus(WINDOW).isBefore(now) ? new Window(now, new AtomicInteger()) : w);
-        if (window.failures().get() >= MAX_FAILURES) {
+        if (failures(ip, now) >= MAX_FAILURES) {
             reject(response);
             return;
         }
@@ -70,11 +78,37 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
         int status = response.getStatus();
         boolean prompted = request.getAttribute(MfaRequiredException.PROMPTED) != null;
         if (FORGOT.equals(request.getRequestURI()) || (status >= 400 && status < 500 && !prompted)) {
-            if (window.failures().incrementAndGet() == MAX_FAILURES) {
+            if (recordFailure(ip, now) == MAX_FAILURES) {
                 log.warn("IP {} bị tạm chặn ở {} sau {} lần thử bị từ chối trong {} phút", ip,
                         request.getRequestURI(), MAX_FAILURES, WINDOW.toMinutes());
             }
         }
+    }
+
+    /** Số lần bị từ chối của máy trong cửa sổ hiện tại: Redis nếu trả lời được, không thì bộ nhớ node. */
+    private int failures(String ip, Instant now) {
+        if (shared.available()) {
+            String raw = shared.getRaw(sharedKey(ip, now));
+            // Vẫn "available" sau lời gọi = Redis đã trả lời (null là chưa đếm lần nào).
+            if (shared.available()) {
+                return raw == null ? 0 : Integer.parseInt(raw);
+            }
+        }
+        return local(ip, now).failures().get();
+    }
+
+    private int recordFailure(String ip, Instant now) {
+        Long count = shared.increment(sharedKey(ip, now), WINDOW);
+        return count != null ? count.intValue() : local(ip, now).failures().incrementAndGet();
+    }
+
+    private static String sharedKey(String ip, Instant now) {
+        return "ratelimit:login:" + ip + ":" + now.toEpochMilli() / WINDOW.toMillis();
+    }
+
+    private Window local(String ip, Instant now) {
+        return windows.compute(ip, (k, w) ->
+                w == null || w.start().plus(WINDOW).isBefore(now) ? new Window(now, new AtomicInteger()) : w);
     }
 
     private static void reject(HttpServletResponse response) throws IOException {
