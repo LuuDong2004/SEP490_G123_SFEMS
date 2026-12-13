@@ -72,7 +72,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdequacyService {
 
     private static final String USABLE = "('IN_STOCK', 'IN_USE')";
-    static final Map<String, int[]> LEVEL_GRADES = Map.of(
+    /** Các khối lớp của từng cấp học (mã cấp → số khối). Báo cáo BC-03 dùng để biết dòng định mức áp cho mọi khối. */
+    public static final Map<String, int[]> LEVEL_GRADES = Map.of(
             "TH", new int[] {1, 2, 3, 4, 5},
             "THCS", new int[] {6, 7, 8, 9},
             "THPT", new int[] {10, 11, 12});
@@ -221,6 +222,22 @@ public class AdequacyService {
             return pinned;
         }
         return requested != null && Objects.equals(campuses.schoolOfCampus(requested), schoolId) ? requested : null;
+    }
+
+    /**
+     * Từng trường trong {@code schoolIds} mà người xem thấy, KÈM từng dòng định mức — giao lần lượt cho {@code sink},
+     * không giữ cả tập. Cho báo cáo BC-03 gộp theo môn học, khối lớp: cùng phép tính với tab Định mức &amp; nhu cầu
+     * (NC-01), không qua bộ nhớ đệm. {@code campusId} như {@link #summary(Long)}: tài khoản bị giới hạn luôn là cơ sở
+     * của mình.
+     */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public void eachSchool(Set<Long> schoolIds, Long campusId, Consumer<SchoolAdequacy> sink) {
+        Set<Long> ids = new HashSet<>(schoolIds);
+        Set<Long> visible = visibleSchools();
+        if (visible != null) {
+            ids.retainAll(visible);
+        }
+        computeEach(ids, campuses.effectiveFilter(campusId), sink);
     }
 
     /** Tổng hợp cả trường cho mọi trường người xem được thấy (điều chỉnh chuẩn đọc số này). */

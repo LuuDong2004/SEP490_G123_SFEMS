@@ -291,6 +291,8 @@ export function ReportVisual({ report, part, filter, onDrill }: {
             <StatTile flat icon={<Boxes />} label="Thiết bị trong hệ thống" value={count.format(sum(rows, "total"))} />
             <StatTile flat icon={<ShieldCheck />} tone="success" label="Đang dùng" value={count.format(sum(rows, "in_use"))} />
             <StatTile flat icon={<Package />} label="Trong kho" value={count.format(sum(rows, "in_stock"))} />
+            {/* Mất sau kiểm kê: ra khỏi sổ nên không vào tổng, nhưng còn trên danh sách thiết bị tới khi xoá. */}
+            <StatTile flat icon={<TrendingDown />} tone="destructive" label="Mất (ra khỏi sổ)" value={count.format(sum(rows, "lost"))} />
           </Tiles>
         </>
       ) : (
@@ -330,6 +332,7 @@ export function ReportVisual({ report, part, filter, onDrill }: {
           <StatTile flat icon={<Boxes />} label="Thiết bị trong hệ thống" value={count.format(sum(rows, "total"))} />
           <StatTile flat icon={<ShieldCheck />} tone="success" label="Đang dùng" value={count.format(sum(rows, "in_use"))} />
           <StatTile flat icon={<Package />} label="Trong kho" value={count.format(sum(rows, "in_stock"))} />
+          <StatTile flat icon={<TrendingDown />} tone="destructive" label="Mất (ra khỏi sổ)" value={count.format(sum(rows, "lost"))} />
         </Tiles>
       ) : data.length ? (
         <Breakdown rows={data} labelKey="name" unit="thiết bị" donutTitle="Trạng thái sử dụng"
@@ -545,6 +548,14 @@ export function ReportVisual({ report, part, filter, onDrill }: {
       );
     }
     case "adequacy": {
+      // Gộp theo đơn vị, môn học hoặc khối lớp: cột "name" là nhóm, nhãn cột nói nhóm là gì.
+      const noun = (report.columns.find((c) => c.key === "name")?.label ?? "nhóm").toLowerCase();
+      // Mọi số đều là số LOẠI thiết bị — không cộng số lượng (gam, ml với bộ, cái).
+      const items = sum(rows, "required");
+      const met = sum(rows, "met");
+      const unknown = sum(rows, "unknown");
+      // Tỷ lệ đáp ứng: số loại đủ trên số loại theo định mức (như tab Định mức & nhu cầu) — không cộng % của các dòng.
+      const rate = pct(met, items);
       const known = rows.filter((r) => r.percent != null && r.percent !== "");
       const bands: Slice[] = [
         { key: "full", label: "Đạt từ 80%", count: known.filter((r) => n(r.percent) >= 80).length },
@@ -552,43 +563,54 @@ export function ReportVisual({ report, part, filter, onDrill }: {
         { key: "low", label: "Dưới 50%", count: known.filter((r) => n(r.percent) < 50).length },
         { key: "unknown", label: "Chưa tính được", count: rows.length - known.length },
       ];
-      const avg = known.length ? Math.round(known.reduce((s, r) => s + n(r.percent), 0) / known.length) : 0;
+      const lowest = [...known].sort((a, b) => n(a.percent) - n(b.percent)).map((x) => ({ ...x, percent: n(x.percent) }));
+      const byShortage = [...rows].sort((a, b) => n(b.shortage) - n(a.shortage)).slice(0, TOP);
       return part === "stats" ? (
         <>
           <Tiles>
-            <StatTile flat icon={<School />} label="Trường" value={count.format(rows.length)} />
-            <StatTile flat icon={<Gauge />} tone={avg >= 80 ? "success" : "warning"} label="Đáp ứng trung bình" value={`${avg}%`}
-              info="Trung bình tỷ lệ đạt của các trường. Trường thiếu số lớp, số học sinh thì chưa tính." />
-            <StatTile flat icon={<CircleAlert />} tone="destructive" label="Trường còn thiếu thiết bị"
-              value={count.format(rows.filter((r) => n(r.shortage) > 0).length)} hint="Có ít nhất một loại chưa đủ số lượng" />
-            <StatTile flat icon={<ClipboardList />} label="Định mức chưa tính được" value={count.format(sum(rows, "unknown"))}
-              hint="Thiếu số lớp / số học sinh" />
+            <StatTile flat icon={<ClipboardList />} label="Số loại theo định mức" value={count.format(items)}
+              hint={`${count.format(unknown)} loại chưa tính được`}
+              info="Số loại thiết bị phải có theo danh mục tối thiểu. Chưa tính được: thiếu số lớp, sĩ số, giáo viên nên chưa biết phải có bao nhiêu. Thiết bị phòng bộ môn tính cho một phòng 45 học sinh, nhân số phòng bộ môn của môn." />
+            <StatTile flat icon={<Package />} label="Số loại hiện có" value={count.format(sum(rows, "current"))}
+              hint="Có ít nhất một thiết bị dùng được" />
+            <StatTile flat icon={<TrendingDown />} tone="destructive" label="Số loại thiếu" value={count.format(sum(rows, "shortage"))}
+              hint="Dưới số phải có" />
+            <StatTile flat icon={<TrendingUp />} tone="success" label="Số loại thừa" value={count.format(sum(rows, "surplus"))}
+              hint="Nhiều hơn số phải có" />
+            <StatTile flat icon={<Gauge />} tone={rate != null && rate >= 80 ? "success" : "warning"} label="Tỷ lệ đáp ứng"
+              value={rate == null ? "—" : `${rate}%`} hint={`${count.format(met)} / ${count.format(items)} loại đủ`}
+              info="Số loại đủ trên số loại theo định mức, cùng cách tính với tab Định mức & nhu cầu. Loại chưa tính được vẫn nằm trong số loại theo định mức." />
           </Tiles>
         </>
       ) : (
         <>
           <Pair>
-            <ChartCard bare title="Đáp ứng trung bình" description="Định mức tối thiểu đã đủ">
-              <Meter percent={known.length ? avg : null} label={`${count.format(known.length)} trường tính được`}
-                hint={`${count.format(rows.filter((r) => n(r.shortage) > 0).length)} trường còn thiếu thiết bị`} />
+            <ChartCard bare title="Tỷ lệ đáp ứng" description="Số loại đủ trên số loại theo định mức">
+              <Meter percent={rate} label={`${count.format(met)} / ${count.format(items)} loại thiết bị`}
+                hint={`${count.format(unknown)} loại chưa tính được định mức`} />
             </ChartCard>
-            <ChartCard bare title="Phân bố mức đáp ứng" description="Số trường theo tỷ lệ định mức đạt">
-              <DonutBreakdown items={bands} unit="trường" onPick={pickList("trường", (r, s) => {
+            <ChartCard bare title="Phân bố mức đáp ứng" description={`Số ${noun} theo tỷ lệ đáp ứng`}>
+              <DonutBreakdown items={bands} unit={noun} onPick={pickList(noun, (r, s) => {
                 const known2 = r.percent != null && r.percent !== "";
                 const p = n(r.percent);
                 return s.key === "unknown" ? !known2 : known2 && (s.key === "full" ? p >= 80 : s.key === "mid" ? p >= 50 && p < 80 : p < 50);
               })} />
             </ChartCard>
           </Pair>
-          {known.length > 1 ? (
-            <div className="border-t">
-              <ChartCard bare title="Trường đáp ứng thấp nhất" description="% định mức đạt">
-                <ColumnChart rows={[...known].sort((a, b) => n(a.percent) - n(b.percent)).map((x) => ({ ...x, percent: n(x.percent) }))}
-                  labelKey={report.columns.find((c) => c.type === "text" && !c.key.endsWith("code"))?.key ?? "school"}
-                  unit="%" series={[{ key: "percent", label: "Đạt" }]}
-                  onPick={pickRecord(report.columns.find((c) => c.type === "text" && !c.key.endsWith("code"))?.key ?? "school")} />
+          {rows.length > 1 ? (
+            <Pair className="border-t">
+              <ChartCard bare title={`${noun.charAt(0).toUpperCase()}${noun.slice(1)} đáp ứng thấp nhất`} description="% số loại đủ">
+                <ColumnChart rows={lowest} labelKey="name" unit="%" series={[{ key: "percent", label: "Đáp ứng" }]}
+                  onPick={pickRecord("name")} />
               </ChartCard>
-            </div>
+              <ChartCard bare title={`Thiếu, thừa theo ${noun}`}
+                description={rows.length > TOP ? `Số loại · ${TOP} ${noun} thiếu nhiều loại nhất, trên tổng ${count.format(rows.length)}` : "Số loại thiết bị"}>
+                <GroupedBars data={byShortage} xKey="name" height="h-[var(--chart-h,18rem)]" onPick={pickRecord("name")} series={[
+                  { key: "shortage", label: "Số loại thiếu" },
+                  { key: "surplus", label: "Số loại thừa" },
+                ]} />
+              </ChartCard>
+            </Pair>
           ) : null}
         </>
       );
