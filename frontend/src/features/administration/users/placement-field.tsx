@@ -12,8 +12,8 @@ type Mode = PlacementMode;
 
 /** Chỗ làm việc đã chọn mà thiếu trường / cơ quan thì trả câu báo lỗi; đủ thì `null`. */
 export function placementProblem(mode: PlacementMode, school?: { id: number | null } | null, body?: { id: number | null } | null) {
-  if (mode === "school" && !school?.id) return "Chọn trường công tác";
-  if (mode === "body" && !body?.id) return "Chọn cơ quan quản lý";
+  if (mode === "school" && !school?.id) return "Vui lòng chọn trường công tác";
+  if (mode === "body" && !body?.id) return "Vui lòng chọn cơ quan quản lý";
   return null;
 }
 

@@ -173,7 +173,7 @@ export const RoleEdit = () => {
                   control={form.control}
                   name="code"
                   rules={{
-                    required: "Bắt buộc nhập mã",
+                    required: "Vui lòng nhập mã",
                     maxLength: { value: 64, message: "Mã tối đa 64 ký tự" },
                     pattern: {
                       value: /^[A-Z][A-Z0-9_]*$/,
@@ -204,7 +204,7 @@ export const RoleEdit = () => {
                 <FormField
                   control={form.control}
                   name="name"
-                  rules={mergeRules(textRules("NAME", "Tên"), { required: "Bắt buộc nhập tên" })}
+                  rules={mergeRules(textRules("NAME", "Tên"), { required: "Vui lòng nhập tên" })}
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Tên</FormLabel>

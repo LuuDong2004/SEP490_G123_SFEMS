@@ -312,7 +312,7 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
             <Label>Mã kế hoạch</Label>
             <Input readOnly tabIndex={-1} value={plan?.code ?? "Cấp khi lưu"} className={cn("bg-muted/60", !plan && "text-muted-foreground")} />
           </div>
-          <TextField control={control} name="title" label="Tên kế hoạch" rule="NAME" rules={{ required: "Nhập tên kế hoạch" }}
+          <TextField control={control} name="title" label="Tên kế hoạch" rule="NAME" rules={{ required: "Vui lòng nhập tên kế hoạch" }}
             className="sm:col-span-2" placeholder="VD: Kế hoạch mua sắm thiết bị dạy học năm học 2026-2027" />
           {/* Hệ thống tự đặt lúc lập và giữ nguyên, như "Ngày lập phiếu" của ghi tăng. */}
           <LockedField label="Ngày lập" value={formatPlainDate(planDate)} />
@@ -372,10 +372,10 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
   };
   const firstUnpriced = unpriced[0];
   const checklist: ChecklistItem[] = [
-    { key: "title", label: "Tên kế hoạch", ok: !!values.title?.trim(), onClick: () => mark("title", "Nhập tên kế hoạch") },
+    { key: "title", label: "Tên kế hoạch", ok: !!values.title?.trim(), onClick: () => mark("title", "Vui lòng nhập tên kế hoạch") },
     {
       key: "schoolYear", label: "Năm học", ok: !!values.schoolYear?.id && !yearIssue, hint: yearIssue,
-      onClick: () => mark("schoolYear", yearIssue ?? "Chọn năm học"),
+      onClick: () => mark("schoolYear", yearIssue ?? "Vui lòng chọn năm học"),
     },
     {
       key: "lines", label: "Thiết bị đưa vào kế hoạch", ok: included.length > 0,

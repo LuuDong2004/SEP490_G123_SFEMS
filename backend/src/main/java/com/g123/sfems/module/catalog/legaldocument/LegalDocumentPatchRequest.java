@@ -15,11 +15,11 @@ import java.time.LocalDate;
 
 /** Payload sửa văn bản quy định. {@code null} là để nguyên; {@code effectiveTo} luôn được ghi (form gửi đủ). */
 public record LegalDocumentPatchRequest(
-        @Size(min = 1, message = "Số hiệu không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập số hiệu")
         @Text(value = FieldRule.SHORT_TEXT, label = "Số hiệu", max = 50)
         @Pattern(regexp = LegalDocumentService.NUMBER_PATTERN, message = LegalDocumentService.NUMBER_MESSAGE)
         String code,
-        @Size(min = 1, message = "Tên văn bản không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên văn bản")
         @Text(value = FieldRule.NAME, label = "Tên văn bản")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
@@ -27,7 +27,7 @@ public record LegalDocumentPatchRequest(
         @Text(value = FieldRule.NOTE, label = "Ghi chú")
         String note,
         LegalDocumentType docType,
-        @Size(min = 1, message = "Cơ quan ban hành không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập cơ quan ban hành")
         @Text(value = FieldRule.NAME, label = "Cơ quan ban hành")
         String issuer,
         @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày ban hành")

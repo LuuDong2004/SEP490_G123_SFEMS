@@ -89,19 +89,19 @@ class CreatePlanTest extends PlanUnitFixtures {
     @Test
     @DisplayName("createPlan UTCID04")
     void utcid04() {
-        expectError(input(null, null, 2027, null, null, null), "Nhập tên kế hoạch và chọn năm học");
+        expectError(input(null, null, 2027, null, null, null), "Vui lòng nhập tên kế hoạch và chọn năm học");
     }
 
     @Test
     @DisplayName("createPlan UTCID05")
     void utcid05() {
-        expectError(input(null, "   ", 2027, null, null, null), "Nhập tên kế hoạch và chọn năm học");
+        expectError(input(null, "   ", 2027, null, null, null), "Vui lòng nhập tên kế hoạch và chọn năm học");
     }
 
     @Test
     @DisplayName("createPlan UTCID06")
     void utcid06() {
-        expectError(input(null, TITLE, null, null, null, null), "Nhập tên kế hoạch và chọn năm học");
+        expectError(input(null, TITLE, null, null, null, null), "Vui lòng nhập tên kế hoạch và chọn năm học");
     }
 
     @Test

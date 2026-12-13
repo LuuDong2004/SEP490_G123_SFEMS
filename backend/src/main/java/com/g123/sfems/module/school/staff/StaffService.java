@@ -283,7 +283,7 @@ public class StaffService extends SchoolOwnedService<Staff, StaffRequest, StaffP
         }
         // Chức vụ, môn chính bắt buộc (12/11/2026): xét giá trị SAU khi sửa, gồm cả phần không gửi lên.
         if (newPosition == null) {
-            throw new FieldValidationException("position", "Chức vụ là bắt buộc");
+            throw new FieldValidationException("position", "Vui lòng chọn chức vụ");
         }
         boolean hasMain = request.mainSubject() != null
                 ? request.mainSubject().id() != null

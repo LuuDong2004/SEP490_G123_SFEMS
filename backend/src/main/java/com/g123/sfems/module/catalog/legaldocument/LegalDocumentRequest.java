@@ -18,26 +18,26 @@ import java.time.LocalDate;
 /** Payload thêm văn bản quy định: số hiệu ({@code code}), tên văn bản — trích yếu ({@code name}) + phần riêng. */
 @DateRange(from = "effectiveFrom", to = "effectiveTo", message = "Hết hiệu lực phải sau ngày có hiệu lực")
 public record LegalDocumentRequest(
-        @NotBlank(message = "Số hiệu là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập số hiệu")
         @Text(value = FieldRule.SHORT_TEXT, label = "Số hiệu", max = 50)
         @Pattern(regexp = LegalDocumentService.NUMBER_PATTERN, message = LegalDocumentService.NUMBER_MESSAGE)
         String code,
-        @NotBlank(message = "Tên văn bản là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên văn bản")
         @Text(value = FieldRule.NAME, label = "Tên văn bản")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
         Boolean active,
         @Text(value = FieldRule.NOTE, label = "Ghi chú")
         String note,
-        @NotNull(message = "Loại văn bản là bắt buộc")
+        @NotNull(message = "Vui lòng chọn loại văn bản")
         LegalDocumentType docType,
-        @NotBlank(message = "Cơ quan ban hành là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập cơ quan ban hành")
         @Text(value = FieldRule.NAME, label = "Cơ quan ban hành")
         String issuer,
-        @NotNull(message = "Ngày ban hành là bắt buộc")
+        @NotNull(message = "Vui lòng nhập ngày ban hành")
         @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày ban hành")
         LocalDate issuedOn,
-        @NotNull(message = "Ngày có hiệu lực là bắt buộc")
+        @NotNull(message = "Vui lòng nhập ngày có hiệu lực")
         @DateValue(value = DateRule.ANY, label = "Ngày có hiệu lực")
         LocalDate effectiveFrom,
         @DateValue(value = DateRule.ANY, label = "Hết hiệu lực")

@@ -105,7 +105,7 @@ public class SchoolYearInitService {
     @Transactional
     public InitResult init(InitRequest request) {
         if (request == null || request.schoolYearId() == null) {
-            throw new FieldValidationException("schoolYearId", "Chọn năm học");
+            throw new FieldValidationException("schoolYearId", "Vui lòng chọn năm học");
         }
         Long year = request.schoolYearId();
         Long from = previousYear(year);
@@ -165,7 +165,7 @@ public class SchoolYearInitService {
     @Transactional(readOnly = true)
     public List<StudentPlan> preview(Long schoolYearId) {
         if (schoolYearId == null) {
-            throw new FieldValidationException("schoolYearId", "Chọn năm học");
+            throw new FieldValidationException("schoolYearId", "Vui lòng chọn năm học");
         }
         Long from = previousYear(schoolYearId);
         return sourceStudents(ownSchool(), from).stream().map(r -> {

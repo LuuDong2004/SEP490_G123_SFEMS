@@ -12,7 +12,7 @@ import java.util.List;
 public record FacilityGroupRequest(
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

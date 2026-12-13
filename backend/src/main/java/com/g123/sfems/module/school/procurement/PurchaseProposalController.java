@@ -102,7 +102,7 @@ public class PurchaseProposalController
         }
         Set<Long> visible = adequacy.visibleSchools();
         if (visible == null || visible.size() != 1) {
-            throw new FieldValidationException("schoolId", "Chọn trường");
+            throw new FieldValidationException("schoolId", "Vui lòng chọn trường");
         }
         return visible.iterator().next();
     }

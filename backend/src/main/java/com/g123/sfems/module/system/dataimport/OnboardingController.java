@@ -247,7 +247,7 @@ public class OnboardingController {
 
     private static byte[] bytes(MultipartFile file) {
         if (file.isEmpty()) {
-            throw new FieldValidationException("file", "Chọn tệp để nhập");
+            throw new FieldValidationException("file", "Vui lòng chọn tệp để nhập");
         }
         if (file.getSize() > MAX_UPLOAD) {
             throw new FieldValidationException("file", "Tệp tối đa 10 MB");

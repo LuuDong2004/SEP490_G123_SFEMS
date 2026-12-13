@@ -215,7 +215,7 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
     public Item save(Input in) {
         Long school = ownSchool();
         if (in == null || in.normId() == null) {
-            throw new FieldValidationException("normId", "Chọn thiết bị");
+            throw new FieldValidationException("normId", "Vui lòng chọn thiết bị");
         }
         Long year = in.schoolYearId() != null ? in.schoolYearId() : currentYear();
         Long campus = campusOf(school, in.campusId());
@@ -288,7 +288,7 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
                 }
                 case "REDUCE" -> {
                 }
-                default -> throw new FieldValidationException("kind", "Chọn kiểu điều chỉnh");
+                default -> throw new FieldValidationException("kind", "Vui lòng chọn kiểu điều chỉnh");
             }
         }
         Long existing = jdbc.queryForList("""
@@ -448,7 +448,7 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
             if (active.size() == 1) {
                 return active.get(0);
             }
-            throw new FieldValidationException("campusId", "Chọn điểm trường");
+            throw new FieldValidationException("campusId", "Vui lòng chọn điểm trường");
         }
         if (!active.contains(picked)) {
             throw new FieldValidationException("campusId", "Điểm trường không thuộc trường hoặc đã ngừng dùng");

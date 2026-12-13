@@ -282,10 +282,10 @@ public class EquipmentStandardService extends CatalogService<
      */
     private static void requireComplete(EquipmentStandard item, List<StandardDocumentInput> documents) {
         if (item.getEducationLevel() == null) {
-            throw new FieldValidationException("educationLevel", "Chọn cấp học");
+            throw new FieldValidationException("educationLevel", "Vui lòng chọn cấp học");
         }
         if (item.getStandardVersion() == null || item.getStandardVersion().isBlank()) {
-            throw new FieldValidationException("standardVersion", "Nhập phiên bản");
+            throw new FieldValidationException("standardVersion", "Vui lòng nhập phiên bản");
         }
         if (documents == null) {
             return;
@@ -297,7 +297,7 @@ public class EquipmentStandardService extends CatalogService<
             StandardDocumentInput d = documents.get(i);
             String at = "documents." + i + ".";
             if (d.documentRole() == null) {
-                throw new FieldValidationException(at + "documentRole", "Chọn vai trò");
+                throw new FieldValidationException(at + "documentRole", "Vui lòng chọn vai trò");
             }
             if (d.documentRole() == DocumentRole.MAIN) {
                 main++;
@@ -306,16 +306,16 @@ public class EquipmentStandardService extends CatalogService<
                 throw new FieldValidationException(at + "documentNo", "Số hiệu trùng với văn bản khác trong bộ");
             }
             if (d.documentName() == null || d.documentName().isBlank()) {
-                throw new FieldValidationException(at + "documentName", "Nhập trích yếu");
+                throw new FieldValidationException(at + "documentName", "Vui lòng nhập trích yếu");
             }
             if (d.issueDate() == null) {
-                throw new FieldValidationException(at + "issueDate", "Nhập ngày ban hành");
+                throw new FieldValidationException(at + "issueDate", "Vui lòng nhập ngày ban hành");
             }
             if (d.issueDate().isAfter(today)) {
                 throw new FieldValidationException(at + "issueDate", "Ngày ban hành không được sau hôm nay");
             }
             if (d.effectiveDate() == null && d.documentRole() != DocumentRole.REFERENCE) {
-                throw new FieldValidationException(at + "effectiveDate", "Nhập ngày hiệu lực");
+                throw new FieldValidationException(at + "effectiveDate", "Vui lòng nhập ngày hiệu lực");
             }
             if (d.effectiveDate() != null && d.effectiveDate().isBefore(d.issueDate())) {
                 throw new FieldValidationException(at + "effectiveDate", "Ngày hiệu lực không được trước ngày ban hành");
@@ -408,7 +408,7 @@ public class EquipmentStandardService extends CatalogService<
     public List<EquipmentStandard> reviseMany(List<Long> ids, StandardReviseRequest request) {
         List<Long> distinct = ids == null ? List.of() : ids.stream().filter(java.util.Objects::nonNull).distinct().toList();
         if (distinct.isEmpty()) {
-            throw new FieldValidationException("standardIds", "Chọn thông tư cần điều chỉnh");
+            throw new FieldValidationException("standardIds", "Vui lòng chọn thông tư cần điều chỉnh");
         }
         List<String> busy = new ArrayList<>();
         for (Long id : distinct) {
@@ -448,13 +448,13 @@ public class EquipmentStandardService extends CatalogService<
     public EquipmentStandard revise(Long id, StandardReviseRequest request) {
         RevisionKind kind = request.kind();
         if (kind == null) {
-            throw new FieldValidationException("kind", "Chọn sửa đổi, bổ sung hay đính chính");
+            throw new FieldValidationException("kind", "Vui lòng chọn sửa đổi, bổ sung hay đính chính");
         }
         StandardReviseRequest.Document doc = request.document();
         boolean hasDoc = doc != null && doc.documentNo() != null && !doc.documentNo().isBlank();
         String reason = request.reason() == null || request.reason().isBlank() ? null : request.reason().trim();
         if (kind == RevisionKind.CORRECTION && reason == null) {
-            throw new FieldValidationException("reason", "Nhập lý do đính chính");
+            throw new FieldValidationException("reason", "Vui lòng nhập lý do đính chính");
         }
         // Cả sửa đổi lẫn đính chính đều phải có văn bản (trưởng nhóm 16/11/2026): đính chính khai số, ngày ban hành
         // của văn bản đính chính, kèm lý do bằng chữ.
@@ -715,19 +715,19 @@ public class EquipmentStandardService extends CatalogService<
      */
     private static void requireRevisionDocument(StandardReviseRequest.Document doc, boolean amendment) {
         if (doc == null || doc.documentNo() == null || doc.documentNo().isBlank()) {
-            throw new FieldValidationException("document.documentNo", "Nhập số hiệu văn bản");
+            throw new FieldValidationException("document.documentNo", "Vui lòng nhập số hiệu văn bản");
         }
         if (amendment && (doc.documentName() == null || doc.documentName().isBlank())) {
-            throw new FieldValidationException("document.documentName", "Nhập trích yếu");
+            throw new FieldValidationException("document.documentName", "Vui lòng nhập trích yếu");
         }
         if (doc.issueDate() == null) {
-            throw new FieldValidationException("document.issueDate", "Nhập ngày ban hành");
+            throw new FieldValidationException("document.issueDate", "Vui lòng nhập ngày ban hành");
         }
         if (doc.issueDate().isAfter(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))) {
             throw new FieldValidationException("document.issueDate", "Ngày ban hành không được sau hôm nay");
         }
         if (amendment && doc.effectiveDate() == null) {
-            throw new FieldValidationException("document.effectiveDate", "Nhập ngày hiệu lực");
+            throw new FieldValidationException("document.effectiveDate", "Vui lòng nhập ngày hiệu lực");
         }
         if (doc.effectiveDate() != null && doc.effectiveDate().isBefore(doc.issueDate())) {
             throw new FieldValidationException("document.effectiveDate", "Không được trước ngày ban hành");

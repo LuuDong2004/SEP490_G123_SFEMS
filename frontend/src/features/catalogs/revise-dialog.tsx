@@ -127,7 +127,7 @@ export function ReviseDialog({ targets, initialId, open, onOpenChange, onCreated
               ))}
             </RadioGroup>
 
-            <FormField control={control} name="standardIds" rules={{ validate: (ids: number[]) => ids?.length > 0 || "Chọn thông tư cần điều chỉnh" }}
+            <FormField control={control} name="standardIds" rules={{ validate: (ids: number[]) => ids?.length > 0 || "Vui lòng chọn thông tư cần điều chỉnh" }}
               render={() => (
                 <FormItem>
                   <FormLabel required>Thông tư điều chỉnh</FormLabel>

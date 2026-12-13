@@ -18,10 +18,10 @@ import com.g123.sfems.shared.validation.Text;
  */
 @DateRange(from = "startDate", to = "endDate", message = "Ngày kết thúc phải sau ngày bắt đầu")
 public record SchoolYearPatchRequest(
-        @Size(min = 1, message = "Mã không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @Size(min = 1, message = "Tên không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

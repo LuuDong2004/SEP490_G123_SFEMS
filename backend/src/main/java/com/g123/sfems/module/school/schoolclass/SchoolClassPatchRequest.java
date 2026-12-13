@@ -15,12 +15,12 @@ import jakarta.validation.constraints.Size;
  * được bằng {@code {"id": null}}.
  */
 public record SchoolClassPatchRequest(
-        @Size(min = 1, message = "Tên lớp không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên lớp")
         @Text(value = FieldRule.SHORT_TEXT, label = "Tên lớp", max = 64)
         @Pattern(regexp = "^[\\p{L}\\p{N}._-][\\p{L}\\p{N}._ /-]*$",
                 message = "Tên lớp chỉ gồm chữ, số, khoảng trắng, dấu chấm, gạch dưới và gạch nối")
         String code,
-        @Size(min = 1, message = "Tên hiển thị không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên hiển thị")
         @Text(value = FieldRule.NAME, label = "Tên hiển thị")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

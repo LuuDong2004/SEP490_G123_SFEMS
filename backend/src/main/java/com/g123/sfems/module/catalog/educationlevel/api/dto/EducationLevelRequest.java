@@ -13,13 +13,13 @@ import com.g123.sfems.shared.validation.Text;
  * trị mặc định của form vẫn gửi lên.
  */
 public record EducationLevelRequest(
-        @NotBlank(message = "Mã là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập mã")
         // Cùng hình dạng với mã vai trò và mã tổ chức: thứ gõ được vào ô lọc
         // hay dán vào bảng tính mà không phải nghĩ đến quy tắc trích dẫn.
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
 
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
 

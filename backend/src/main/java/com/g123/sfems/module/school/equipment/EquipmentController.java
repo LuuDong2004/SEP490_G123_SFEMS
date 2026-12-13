@@ -145,7 +145,7 @@ public class EquipmentController extends CatalogController<Equipment, EquipmentR
         Long own = principals.current().map(RowLevelPrincipal::schoolId).orElse(null);
         Long sid = own != null ? own : schoolId;
         if (sid == null) {
-            throw new FieldValidationException("schoolId", "Chọn trường");
+            throw new FieldValidationException("schoolId", "Vui lòng chọn trường");
         }
         return openingBalance.state(schools.get(sid).getId());
     }
@@ -214,7 +214,7 @@ public class EquipmentController extends CatalogController<Equipment, EquipmentR
         var parts = codes.parts(school, catalogs.get(catalogId), physicalOrDigital, receivedDate, purchaseDate);
         if (parts.isEmpty()) {
             body.put("code", null);
-            body.put("reason", "Trường chưa có mã EMIS hoặc môn của nhóm thiết bị chưa có mã dạy học");
+            body.put("reason", "Trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học");
             return body;
         }
         String code = codes.peek(school, parts.get()).orElse(null);

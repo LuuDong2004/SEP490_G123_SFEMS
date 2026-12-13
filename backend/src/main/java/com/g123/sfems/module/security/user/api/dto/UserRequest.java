@@ -19,16 +19,16 @@ import java.util.List;
  * ({@code PasswordResetService#invite}).
  */
 public record UserRequest(
-        @NotBlank(message = "Nhập tên đăng nhập")
+        @NotBlank(message = "Vui lòng nhập tên đăng nhập")
         @Size(min = 3, message = "Tên đăng nhập tối thiểu 3 ký tự")
         @Text(value = FieldRule.USERNAME, label = "Tên đăng nhập", max = 100)
         String username,
 
-        @NotBlank(message = "Nhập email")
+        @NotBlank(message = "Vui lòng nhập email")
         @Text(value = FieldRule.EMAIL, label = "Email")
         String email,
 
-        @NotBlank(message = "Nhập họ tên")
+        @NotBlank(message = "Vui lòng nhập họ tên")
         @Text(value = FieldRule.PERSON_NAME, label = "Họ tên", min = 2)
         String fullName,
 
@@ -60,7 +60,7 @@ public record UserRequest(
         @Valid
         ManagingBodyRef managingBody,
 
-        @NotEmpty(message = "Chọn ít nhất một vai trò")
+        @NotEmpty(message = "Vui lòng chọn ít nhất một vai trò")
         @Valid
         List<RoleRef> roles,
 

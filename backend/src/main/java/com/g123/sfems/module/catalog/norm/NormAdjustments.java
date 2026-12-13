@@ -115,13 +115,13 @@ public final class NormAdjustments {
             throw new FieldValidationException("adjustment.kind", "Dòng chưa ghi số lượng cần có — không giảm được");
         }
         if (quantity == null || quantity.signum() <= 0) {
-            throw new FieldValidationException("adjustment.quantity", "Nhập số còn lại");
+            throw new FieldValidationException("adjustment.quantity", "Vui lòng nhập số còn lại");
         }
         if (basis == null) {
-            throw new FieldValidationException("adjustment.basis", "Chọn đối tượng");
+            throw new FieldValidationException("adjustment.basis", "Vui lòng chọn đối tượng");
         }
         if (size == null || size < 1) {
-            throw new FieldValidationException("adjustment.basisSize", "Nhập số đối tượng");
+            throw new FieldValidationException("adjustment.basisSize", "Vui lòng nhập số đối tượng");
         }
         NormBasis from = baseBasis == null ? NormBasis.PER_SCHOOL : baseBasis;
         int fromSize = baseSize == null || baseSize < 1 ? 1 : baseSize;

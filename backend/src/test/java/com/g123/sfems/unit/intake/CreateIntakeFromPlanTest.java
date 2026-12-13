@@ -261,7 +261,7 @@ class CreateIntakeFromPlanTest {
     @Test
     @DisplayName("createIntakeFromPlan UTCID05")
     void utcid05() {
-        expectFieldError(List.of(new IntakePick(543L, 0)), "Chọn ít nhất một thiết bị để nhập");
+        expectFieldError(List.of(new IntakePick(543L, 0)), "Vui lòng chọn ít nhất một thiết bị để nhập");
     }
 
     @Test

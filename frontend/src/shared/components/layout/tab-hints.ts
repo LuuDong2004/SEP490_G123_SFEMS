@@ -37,7 +37,7 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   subjects: "Môn học dùng cho thiết bị và tổ bộ môn",
   // Thiết bị
   equipment_catalogs: "Tất cả thiết bị trong danh mục chung",
-  equipment_types: "Nhóm thiết bị: dùng chung, vật tư, hoá chất…",
+  equipment_types: "Loại thiết bị: dùng chung, vật tư, hoá chất…",
   units: "Cái, bộ, chiếc, lít…",
   equipment_standards: "Danh mục thiết bị tối thiểu theo thông tư",
   equipment_norms: "Số lượng tối thiểu từng thiết bị theo cấp, khối",

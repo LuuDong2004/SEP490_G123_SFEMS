@@ -16,7 +16,7 @@ import jakarta.validation.constraints.Size;
  * current one.
  */
 public record SetPasswordRequest(
-        @NotBlank(message = "Nhập mật khẩu")
+        @NotBlank(message = "Vui lòng nhập mật khẩu")
         @Size(max = 128, message = "Mật khẩu tối đa 128 ký tự")
         String password) {
 

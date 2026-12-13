@@ -372,7 +372,7 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
           <FormField
             control={control}
             name={`${path}.receivedQuantity`}
-            rules={mergeRules(numberRules(line?.differs ? "QUANTITY_OR_ZERO" : "QUANTITY", "Số lượng"), { required: "Nhập số lượng" })}
+            rules={mergeRules(numberRules(line?.differs ? "QUANTITY_OR_ZERO" : "QUANTITY", "Số lượng"), { required: "Vui lòng nhập số lượng" })}
             render={({ field, fieldState }) => (
               <IntInput value={field.value} name={field.name} onBlur={field.onBlur} aria-label={`Số lượng dòng ${index + 1}`}
                 aria-invalid={!!fieldState.error || undefined} title={fieldState.error?.message} className={CELL_INPUT}

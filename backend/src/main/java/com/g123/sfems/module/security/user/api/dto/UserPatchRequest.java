@@ -22,11 +22,11 @@ public record UserPatchRequest(
         String username,
 
         // Gửi "" là xoá email — tài khoản nào cũng phải có email (thư mời, mã đăng nhập), nên chặn thay vì lưu rỗng.
-        @Size(min = 1, message = "Email là bắt buộc")
+        @Size(min = 1, message = "Vui lòng nhập email")
         @Text(value = FieldRule.EMAIL, label = "Email")
         String email,
 
-        @Size(min = 1, message = "Họ tên là bắt buộc")
+        @Size(min = 1, message = "Vui lòng nhập họ tên")
         @Text(value = FieldRule.PERSON_NAME, label = "Họ tên", min = 2)
         String fullName,
 
@@ -50,7 +50,7 @@ public record UserPatchRequest(
         // An account with no role can sign in and do nothing, which reads as a
         // broken system rather than a deliberate one -- disabling the account
         // is what that is for.
-        @Size(min = 1, message = "Chọn ít nhất một vai trò")
+        @Size(min = 1, message = "Vui lòng chọn ít nhất một vai trò")
         @Valid
         List<RoleRef> roles,
 

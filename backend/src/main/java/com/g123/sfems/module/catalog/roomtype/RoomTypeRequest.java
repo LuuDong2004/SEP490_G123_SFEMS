@@ -18,7 +18,7 @@ public record RoomTypeRequest(
         // Để trống (hoặc vắng) là để máy chủ cấp theo quy tắc mã; danh mục không có quy tắc thì báo thiếu.
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

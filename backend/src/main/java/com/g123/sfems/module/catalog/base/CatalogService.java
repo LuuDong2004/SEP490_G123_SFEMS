@@ -252,7 +252,7 @@ public abstract class CatalogService<
         applyCreate(item, request);
         if (item.getCode() == null || item.getCode().isBlank()) {
             // Để trống mà không quy tắc mã nào cấp thay (Sở hay của trường — móc tạo vừa chạy): mã vẫn phải khai.
-            throw new FieldValidationException("code", "Mã là bắt buộc");
+            throw new FieldValidationException("code", "Vui lòng nhập mã");
         }
         if (item.getSortOrder() == null) {
             // Không ai gõ thứ tự nữa (form không còn ô này): mục mới xếp cuối danh sách.

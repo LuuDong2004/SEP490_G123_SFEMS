@@ -89,7 +89,7 @@ class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase 
     @Test
     @DisplayName("UTCID02 - A: dòng chưa chọn thiết bị (MSG19)")
     void utcid02() {
-        expectError(request(null, line(null, 5)), "Dòng 1: chưa chọn nhóm thiết bị");
+        expectError(request(null, line(null, 5)), "Dòng 1: chưa chọn thiết bị");
     }
 
     @Test
@@ -120,7 +120,7 @@ class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase 
     @DisplayName("UTCID07 - A: một thiết bị chọn hai lần (MSG18)")
     void utcid07() {
         expectError(request(null, line(MAY_CHIEU, 5), line(MAY_CHIEU, 2)),
-                "Nhóm thiết bị Máy chiếu đa năng xuất hiện hai lần");
+                "Thiết bị Máy chiếu đa năng xuất hiện hai lần");
     }
 
     @Test
@@ -154,7 +154,7 @@ class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase 
         PurchaseProposalApi.Request req = request(null, line(MAY_CHIEU, 5));
         assertThatThrownBy(() -> service.create(req, null))
                 .isInstanceOf(FieldValidationException.class)
-                .hasMessageContaining("Chọn trường");
+                .hasMessageContaining("Vui lòng chọn trường");
         verify(repository, never()).persist(any());
     }
 

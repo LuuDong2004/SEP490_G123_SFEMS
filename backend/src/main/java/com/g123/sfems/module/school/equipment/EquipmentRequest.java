@@ -21,10 +21,10 @@ import java.time.LocalDate;
 
 /** Payload tạo thiết bị. Mã giữ nguyên mã gợi ý thì chốt số của bộ đếm. */
 public record EquipmentRequest(
-        @NotBlank(message = "Mã thiết bị là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập mã thiết bị")
         @Text(value = FieldRule.CODE, label = "Mã thiết bị")
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên thiết bị", max = 200, min = 2)
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
@@ -32,7 +32,7 @@ public record EquipmentRequest(
         @Text(value = FieldRule.NOTE, label = "Ghi chú")
         String note,
         IdRef school,
-        @NotNull(message = "Chọn nhóm thiết bị")
+        @NotNull(message = "Vui lòng chọn thiết bị trong danh mục")
         IdRef catalog,
         PhysicalDigitalType physicalOrDigital,
         AssetCategory assetCategory,

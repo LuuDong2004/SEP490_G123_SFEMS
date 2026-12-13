@@ -272,7 +272,7 @@ function SharedField({ control, standard, ownId }: { control: Control<any>; stan
     <FormField
       control={control}
       name="adjustment.shared"
-      rules={{ validate: (v: any) => (Array.isArray(v) && v.length > 0) || "Chọn ít nhất một thiết bị dùng chung" }}
+      rules={{ validate: (v: any) => (Array.isArray(v) && v.length > 0) || "Vui lòng chọn ít nhất một thiết bị dùng chung" }}
       render={({ field, fieldState }) => {
         const list: { id: number; code?: string | null; name: string }[] = Array.isArray(field.value) ? field.value : [];
         return (

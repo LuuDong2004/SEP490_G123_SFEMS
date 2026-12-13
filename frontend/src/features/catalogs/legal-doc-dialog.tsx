@@ -127,7 +127,7 @@ function EffectAction({ record }: { record: any }) {
   const ended = !!record.effectiveTo;
   const run = async () => {
     if (!ended && !date) {
-      setError("Chọn ngày hết hiệu lực");
+      setError("Vui lòng chọn ngày hết hiệu lực");
       return;
     }
     // Cùng luật `LegalDocumentService.end`: hết hiệu lực đúng ngày có hiệu lực là văn bản chưa từng có hiệu lực ngày nào.

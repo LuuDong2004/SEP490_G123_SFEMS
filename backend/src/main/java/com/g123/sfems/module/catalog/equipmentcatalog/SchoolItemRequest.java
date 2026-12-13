@@ -19,10 +19,10 @@ import com.g123.sfems.shared.validation.Text;
  * Môn học để trống là "dùng chung".
  */
 public record SchoolItemRequest(
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
-        @NotNull(message = "Chọn loại thiết bị")
+        @NotNull(message = "Vui lòng chọn loại thiết bị")
         IdRef equipmentType,
         IdRef subject,
         /**
@@ -32,13 +32,13 @@ public record SchoolItemRequest(
          */
         @Size(max = 6, message = "Chọn tối đa 6 môn")
         List<IdRef> subjects,
-        @NotNull(message = "Chọn đơn vị tính")
+        @NotNull(message = "Vui lòng chọn đơn vị tính")
         IdRef unit,
-        @NotNull(message = "Chọn phân loại kế toán")
+        @NotNull(message = "Vui lòng chọn phân loại kế toán")
         AssetCategory assetCategory,
         TrackingType trackingType,
         PhysicalDigitalType physicalOrDigital,
-        @NotNull(message = "Chọn nguồn gốc")
+        @NotNull(message = "Vui lòng chọn nguồn gốc")
         CatalogOrigin origin,
         @Text(value = FieldRule.SHORT_TEXT, label = "Model")
         String model,

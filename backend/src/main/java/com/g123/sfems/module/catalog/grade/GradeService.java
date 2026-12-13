@@ -50,7 +50,7 @@ public class GradeService extends CatalogService<Grade, GradeRequest, GradePatch
         IdRef level = request.educationLevel();
         // Khối lớp không cấp học thì không trường nào thấy (lọc theo cấp của trường) — vô dụng ngay từ lúc tạo.
         if (level == null || level.id() == null) {
-            throw new FieldValidationException("educationLevel", "Chọn cấp học");
+            throw new FieldValidationException("educationLevel", "Vui lòng chọn cấp học");
         }
         item.setEducationLevel(educationLevels.get(level.id()));
         requireNameFreeInLevel(item, null);
@@ -65,7 +65,7 @@ public class GradeService extends CatalogService<Grade, GradeRequest, GradePatch
         IdRef level = request.educationLevel();
         if (level != null) {
             if (level.id() == null) {
-                throw new FieldValidationException("educationLevel", "Chọn cấp học");
+                throw new FieldValidationException("educationLevel", "Vui lòng chọn cấp học");
             }
             item.setEducationLevel(educationLevels.get(level.id()));
         }

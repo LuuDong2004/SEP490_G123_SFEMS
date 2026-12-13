@@ -176,7 +176,7 @@ public class FacilityStandardRuleService
             try {
                 if (x.blank()) {
                     if (x.largeClassFrom() != null || x.largeMinCount() != null || x.studentPercent() != null) {
-                        throw new FieldValidationException("minCount", "Nhập ít nhất một điều kiện");
+                        throw new FieldValidationException("minCount", "Vui lòng nhập ít nhất một điều kiện");
                     }
                     // Bỏ trống một mức: chuẩn của mức ấy ngừng dùng, không xoá (310 — danh mục chỉ ngừng dùng).
                     if (existing != null && Boolean.TRUE.equals(existing.getActive())) {
@@ -252,7 +252,7 @@ public class FacilityStandardRuleService
     private static void requireCondition(FacilityStandardRule item) {
         if (item.getMinCount() == null && item.getCountPerClass() == null && item.getMinRoomArea() == null
                 && item.getAreaPerStudent() == null && item.getMinTotalArea() == null) {
-            throw new FieldValidationException("minCount", "Nhập ít nhất một điều kiện");
+            throw new FieldValidationException("minCount", "Vui lòng nhập ít nhất một điều kiện");
         }
         if ((item.getLargeClassFrom() == null) != (item.getLargeMinCount() == null)) {
             throw new FieldValidationException(item.getLargeClassFrom() == null ? "largeClassFrom" : "largeMinCount",

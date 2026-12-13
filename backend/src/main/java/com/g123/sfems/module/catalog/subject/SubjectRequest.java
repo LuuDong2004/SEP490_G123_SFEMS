@@ -17,14 +17,14 @@ public record SubjectRequest(
         // ("" của form ẩn ô Mã) hay vắng hẳn đều là "máy chủ cấp".
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
         Boolean active,
         @Text(value = FieldRule.NOTE, label = "Ghi chú")
         String note,
-        @NotBlank(message = "Mã môn dạy học là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập mã môn dạy học")
         @Pattern(regexp = "^\\d{2}$", message = "Mã môn dạy học gồm đúng hai chữ số")
         String teachingCode,
         @Valid

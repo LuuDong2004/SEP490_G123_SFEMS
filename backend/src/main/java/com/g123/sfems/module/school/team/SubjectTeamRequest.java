@@ -13,7 +13,7 @@ import java.util.List;
 public record SubjectTeamRequest(
         @Text(value = FieldRule.CODE, label = "Mã tổ")
         String code,
-        @NotBlank(message = "Tên tổ là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên tổ")
         @Text(value = FieldRule.NAME, label = "Tên tổ")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

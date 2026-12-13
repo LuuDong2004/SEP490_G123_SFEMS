@@ -82,19 +82,19 @@ class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
     @Test
     @DisplayName("UTCID04 - A: thiếu tên kế hoạch (MSG23)")
     void utcid04() {
-        expectError(input(null, 2027, null), "Nhập tên kế hoạch và chọn năm học");
+        expectError(input(null, 2027, null), "Vui lòng nhập tên kế hoạch và chọn năm học");
     }
 
     @Test
     @DisplayName("UTCID05 - B: tên kế hoạch chỉ có khoảng trắng (MSG23)")
     void utcid05() {
-        expectError(input("   ", 2027, null), "Nhập tên kế hoạch và chọn năm học");
+        expectError(input("   ", 2027, null), "Vui lòng nhập tên kế hoạch và chọn năm học");
     }
 
     @Test
     @DisplayName("UTCID06 - A: không chọn năm học / năm ngân sách (MSG23)")
     void utcid06() {
-        expectError(input(TITLE, null, null), "Nhập tên kế hoạch và chọn năm học");
+        expectError(input(TITLE, null, null), "Vui lòng nhập tên kế hoạch và chọn năm học");
     }
 
     @Test

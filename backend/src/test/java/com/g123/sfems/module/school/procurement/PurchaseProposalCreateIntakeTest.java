@@ -221,9 +221,9 @@ class PurchaseProposalCreateIntakeTest {
     }
 
     @Test
-    @DisplayName("UTCID05 - B: chọn dòng 543 với số lượng 0 → \"Chọn ít nhất một thiết bị để nhập\"")
+    @DisplayName("UTCID05 - B: chọn dòng 543 với số lượng 0 → \"Vui lòng chọn ít nhất một thiết bị để nhập\"")
     void utcid05() {
-        assertRefused(List.of(pick(543L, 0)), "Chọn ít nhất một thiết bị để nhập");
+        assertRefused(List.of(pick(543L, 0)), "Vui lòng chọn ít nhất một thiết bị để nhập");
     }
 
     @Test

@@ -188,7 +188,7 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
     public RoomType createForSchool(long schoolId, String name, Long groupId, String kind) {
         String clean = blankToNull(name);
         if (clean == null) {
-            throw new FieldValidationException("name", "Tên là bắt buộc");
+            throw new FieldValidationException("name", "Vui lòng nhập tên");
         }
         requireNameFree(clean, null, schoolId);
         RoomType item = new RoomType();
@@ -288,7 +288,7 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
 
     private static String kind(String value) {
         if (!KINDS.contains(value)) {
-            throw new FieldValidationException("kind", "Chọn Phòng, nhà hoặc Khu vực, công trình");
+            throw new FieldValidationException("kind", "Vui lòng chọn Phòng, nhà hoặc Khu vực, công trình");
         }
         return value;
     }

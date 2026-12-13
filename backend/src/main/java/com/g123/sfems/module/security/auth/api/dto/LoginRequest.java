@@ -14,11 +14,11 @@ import jakarta.validation.constraints.Size;
  * someone their guess was too short only helps them guess better.
  */
 public record LoginRequest(
-        @NotBlank(message = "Nhập tên đăng nhập hoặc email")
+        @NotBlank(message = "Vui lòng nhập tên đăng nhập hoặc email")
         @Size(max = 254, message = "Tên đăng nhập hoặc email tối đa 254 ký tự")
         String username,
 
-        @NotBlank(message = "Nhập mật khẩu")
+        @NotBlank(message = "Vui lòng nhập mật khẩu")
         @Size(max = 128, message = "Mật khẩu tối đa 128 ký tự")
         String password,
 

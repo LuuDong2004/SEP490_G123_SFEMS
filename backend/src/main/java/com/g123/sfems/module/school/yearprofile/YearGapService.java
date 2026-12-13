@@ -87,7 +87,7 @@ public class YearGapService {
     public ProposalResult toProposal(ProposalRequest in) {
         Long school = ownSchool();
         if (in == null || in.lines() == null || in.lines().isEmpty()) {
-            throw new FieldValidationException("lines", "Chọn thiết bị còn thiếu");
+            throw new FieldValidationException("lines", "Vui lòng chọn thiết bị còn thiếu");
         }
         Year year = adequacy.year(in.schoolYearId());
         SchoolYearResult r = standards.result(school, year);
@@ -168,7 +168,7 @@ public class YearGapService {
     @Transactional(readOnly = true)
     public List<Trace> traces(Long proposalId, Long planId) {
         if (proposalId == null && planId == null) {
-            throw new FieldValidationException("proposalId", "Chọn đề xuất hoặc kế hoạch");
+            throw new FieldValidationException("proposalId", "Vui lòng chọn đề xuất hoặc kế hoạch");
         }
         String where = proposalId != null ? "p.id = ?" : "p.plan_id = ?";
         return jdbc.query("""

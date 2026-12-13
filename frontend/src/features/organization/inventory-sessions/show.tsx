@@ -1010,8 +1010,8 @@ function ConclusionPanel({ record }: { record: InventorySession }) {
   }, [canEdit, record.conclusion]);
 
   if (!editable && !record.conclusion) return null;
-  const byError = !by.trim() ? "Chọn người kết luận" : textError("PERSON_NAME", "Người kết luận", by, 100, 2);
-  const textErr = !text.trim() ? "Nhập nội dung kết luận" : textError("LONG_TEXT", "Nội dung kết luận", text, 2000, 10);
+  const byError = !by.trim() ? "Vui lòng chọn người kết luận" : textError("PERSON_NAME", "Người kết luận", by, 100, 2);
+  const textErr = !text.trim() ? "Vui lòng nhập nội dung kết luận" : textError("LONG_TEXT", "Nội dung kết luận", text, 2000, 10);
   const dirty = by.trim() !== (record.concludedBy ?? "") || text.trim() !== (record.conclusion ?? "");
 
   async function save() {

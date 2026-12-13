@@ -185,7 +185,7 @@ export function SchoolFields({
           <FormField
             control={control}
             name="name"
-            rules={mergeRules(textRules("NAME", "Tên trường"), { required: "Tên trường là bắt buộc" })}
+            rules={mergeRules(textRules("NAME", "Tên trường"), { required: "Vui lòng nhập tên trường" })}
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Tên trường</FormLabel>
@@ -219,7 +219,7 @@ export function SchoolFields({
           <FormField
             control={control}
             name="departmentOfEducation.id"
-            rules={{ required: "Cơ quan quản lý là bắt buộc" }}
+            rules={{ required: "Vui lòng chọn cơ quan quản lý" }}
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Cơ quan quản lý</FormLabel>

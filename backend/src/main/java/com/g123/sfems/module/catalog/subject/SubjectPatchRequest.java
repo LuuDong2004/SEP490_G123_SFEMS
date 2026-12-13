@@ -20,7 +20,7 @@ public record SubjectPatchRequest(
         // môn dạy học hai chữ số vì {@code code} luôn bằng {@code teaching_code}.
         @Pattern(regexp = "^\\d{2}$", message = "Mã môn gồm đúng hai chữ số")
         String code,
-        @Size(min = 1, message = "Tên không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

@@ -10,10 +10,10 @@ import jakarta.validation.constraints.Size;
 
 /** Payload sửa cơ sở. {@code null} là để nguyên. */
 public record CampusPatchRequest(
-        @Size(min = 1, message = "Mã cơ sở không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã cơ sở")
         @Text(value = FieldRule.CODE, label = "Mã cơ sở")
         String code,
-        @Size(min = 1, message = "Tên cơ sở không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên cơ sở")
         @Text(value = FieldRule.NAME, label = "Tên cơ sở")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

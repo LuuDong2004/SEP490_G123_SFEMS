@@ -83,7 +83,7 @@ function EnumSelect({
     <FormField
       control={control}
       name={name}
-      rules={required ? { required: `Chọn ${lowerLabel(label)}` } : undefined}
+      rules={required ? { required: `Vui lòng chọn ${lowerLabel(label)}` } : undefined}
       render={({ field }) => (
         <FormItem>
           <FormLabel>{label}</FormLabel>
@@ -721,7 +721,7 @@ function roomInputs(control: Control<any>, record: any, buildingId: unknown, flo
       <FormField
         control={control}
         name="floor"
-        rules={{ validate: (v: unknown) => isArea || (v != null && v !== "") || "Chọn tầng" }}
+        rules={{ validate: (v: unknown) => isArea || (v != null && v !== "") || "Vui lòng chọn tầng" }}
         render={({ field }) => (
           <FormItem>
             <FormLabel required={!isArea}>Tầng</FormLabel>
@@ -764,7 +764,7 @@ function roomInputs(control: Control<any>, record: any, buildingId: unknown, flo
     location: <TextField control={control} name="location" label="Vị trí" placeholder="Dãy A, cạnh cầu thang" rule="SHORT_TEXT" max={100} />,
     area: <TextField control={control} name="area" label="Diện tích (m²)" number numberRule="AREA"
       // > 0 và ≤ 10.000 m² (chốt 12/11/2026, máy chủ kiểm cùng trần); phòng > 500 m² vẫn nhắc kiểm lại.
-      rules={{ required: "Nhập diện tích", validate: {
+      rules={{ required: "Vui lòng nhập diện tích", validate: {
         positive: (v: unknown) => v == null || v === "" || Number(v) > 0 || "Diện tích phải lớn hơn 0",
         max: (v: unknown) => v == null || v === "" || Number(v) <= 10000 || "Diện tích tối đa 10.000 m² — kiểm tra lại đơn vị",
       } }}
@@ -772,7 +772,7 @@ function roomInputs(control: Control<any>, record: any, buildingId: unknown, flo
     // Bắt buộc với phòng học, nhà ăn, thư viện (dùng để xếp lớp, cộng chỗ nhà ăn / thư viện); > 0, ≤ 2.000.
     capacity: <TextField control={control} name="capacity" label="Sức chứa" hint="Số chỗ ngồi tối đa." number numberRule="COUNT"
       // `required` (không phải validate) để nhãn tự có dấu * khi loại phòng bắt buộc sức chứa (M2-07, 13/11/2026).
-      rules={{ required: CAPACITY_REQUIRED.has(roomType?.systemKey) ? "Nhập sức chứa" : false, validate: {
+      rules={{ required: CAPACITY_REQUIRED.has(roomType?.systemKey) ? "Vui lòng nhập sức chứa" : false, validate: {
         positive: (v: unknown) => v == null || v === "" || Number(v) > 0 || "Sức chứa phải lớn hơn 0",
         max: (v: unknown) => v == null || v === "" || Number(v) <= 2000 || "Sức chứa tối đa 2.000 chỗ",
       } }} />,

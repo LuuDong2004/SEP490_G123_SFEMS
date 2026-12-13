@@ -12,7 +12,7 @@ public record CatalogRequest(
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
 
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
 

@@ -125,7 +125,7 @@ public class PurchaseProposalService
         for (PurchaseProposalLine line : voucher.getLines()) {
             if (!seen.add(line.getCatalog().getId())) {
                 throw new FieldValidationException("lines",
-                        "Nhóm thiết bị %s xuất hiện hai lần — gộp thành một dòng".formatted(line.getCatalog().getName()));
+                        "Thiết bị %s xuất hiện hai lần — gộp thành một dòng".formatted(line.getCatalog().getName()));
             }
         }
         // Từ năm của ngày đề xuất tới 5 năm sau: không xin kinh phí cho năm đã qua, xa hơn là gõ nhầm (cùng form).
@@ -146,11 +146,11 @@ public class PurchaseProposalService
             throw new FieldValidationException("lines", "Đề xuất chưa có dòng nào");
         }
         if (voucher.getReason() == null) {
-            throw new FieldValidationException("reason", "Nhập lý do đề xuất trước khi trình");
+            throw new FieldValidationException("reason", "Vui lòng nhập lý do đề xuất trước khi trình");
         }
         // Kế hoạch của Sở chỉ nhận đề xuất cùng năm ngân sách: trống năm thì đề xuất duyệt xong không vào được kế hoạch nào.
         if (voucher.getBudgetYear() == null) {
-            throw new FieldValidationException("budgetYear", "Nhập năm ngân sách trước khi trình");
+            throw new FieldValidationException("budgetYear", "Vui lòng nhập năm ngân sách trước khi trình");
         }
         // Đề xuất xin kinh phí Sở nên luôn qua bước Sở; trường chưa gán Sở thì vòng duyệt sẽ bỏ qua bước đó — chặn ở đây.
         if (voucher.getSchool().getDepartmentOfEducation() == null) {
@@ -270,7 +270,7 @@ public class PurchaseProposalService
             throw new FieldValidationException("lines", lines.isEmpty()
                     ? "Kế hoạch không đưa thiết bị nào của đề xuất này vào mua — không có gì để nhập"
                     : lines.stream().allMatch(l -> l.remaining() == 0)
-                            ? "Đề xuất này đã nhập đủ hàng" : "Chọn ít nhất một thiết bị để nhập");
+                            ? "Đề xuất này đã nhập đủ hàng" : "Vui lòng chọn ít nhất một thiết bị để nhập");
         }
         // Đơn vị giao mặc định (Sở mua tập trung): Sở lập kế hoạch.
         String deliveringUnit = voucher.getPlan() == null || voucher.getPlan().getManagingBody() == null ? null
@@ -435,7 +435,7 @@ public class PurchaseProposalService
         int lineNo = 1;
         for (PurchaseProposalApi.LineInput input : inputs) {
             if (input.catalog() == null || input.catalog().id() == null) {
-                throw new FieldValidationException("lines", "Dòng %d: chưa chọn nhóm thiết bị".formatted(lineNo));
+                throw new FieldValidationException("lines", "Dòng %d: chưa chọn thiết bị".formatted(lineNo));
             }
             if (input.quantity() == null || input.quantity() <= 0) {
                 throw new FieldValidationException("lines", "Dòng %d: số lượng phải lớn hơn 0".formatted(lineNo));

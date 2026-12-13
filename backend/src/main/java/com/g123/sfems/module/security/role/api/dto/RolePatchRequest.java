@@ -22,7 +22,7 @@ public record RolePatchRequest(
                 message = "Mã chỉ gồm chữ in hoa không dấu, chữ số và dấu gạch dưới, bắt đầu bằng chữ")
         String code,
 
-        @Size(min = 1, message = "Tên vai trò là bắt buộc")
+        @Size(min = 1, message = "Vui lòng nhập tên vai trò")
         @Text(value = FieldRule.NAME, label = "Tên vai trò")
         String name,
 

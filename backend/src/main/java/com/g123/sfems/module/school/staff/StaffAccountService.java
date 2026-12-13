@@ -63,7 +63,7 @@ public class StaffAccountService {
         }
         String role = requestedRole == null || requestedRole.isBlank() ? defaultRole(person) : requestedRole.trim().toUpperCase(Locale.ROOT);
         if (role == null) {
-            throw new FieldValidationException("role", "Chọn vai cho tài khoản");
+            throw new FieldValidationException("role", "Vui lòng chọn vai cho tài khoản");
         }
         Long roleId = roles.getByCode(role, UserType.SCHOOL).getId();
         String username = requestedUsername == null || requestedUsername.isBlank()

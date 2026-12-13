@@ -148,7 +148,7 @@ export const UserCreate = () => {
           <FormField
             control={form.control}
             name="fullName"
-            rules={mergeRules(textRules("PERSON_NAME", "Họ tên", { min: 2 }), { required: "Họ tên là bắt buộc" })}
+            rules={mergeRules(textRules("PERSON_NAME", "Họ tên", { min: 2 }), { required: "Vui lòng nhập họ tên" })}
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Họ tên</FormLabel>
@@ -164,7 +164,7 @@ export const UserCreate = () => {
             control={form.control}
             name="username"
             rules={mergeRules(textRules("USERNAME", "Tên đăng nhập", { max: 100 }), {
-              required: "Tên đăng nhập là bắt buộc",
+              required: "Vui lòng nhập tên đăng nhập",
               minLength: { value: 3, message: "Tên đăng nhập tối thiểu 3 ký tự" },
             })}
             render={({ field }) => (
@@ -195,7 +195,7 @@ export const UserCreate = () => {
           <FormField
             control={form.control}
             name="email"
-            rules={mergeRules(textRules("EMAIL", "Email"), { required: "Email là bắt buộc" })}
+            rules={mergeRules(textRules("EMAIL", "Email"), { required: "Vui lòng nhập email" })}
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Email</FormLabel>

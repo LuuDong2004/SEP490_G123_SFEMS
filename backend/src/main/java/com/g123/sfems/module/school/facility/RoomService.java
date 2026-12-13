@@ -175,7 +175,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         Long school = schoolId != null ? schoolId
                 : principals.current().map(RowLevelPrincipal::schoolId).orElse(null);
         if (school == null) {
-            throw new FieldValidationException("school", "Chọn trường");
+            throw new FieldValidationException("school", "Vui lòng chọn trường");
         }
         Set<Long> visible = visibleSchools.current();
         if (visible != null && !visible.contains(school)) {
@@ -444,7 +444,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
             return;
         }
         if (item.getBuilding() == null) {
-            throw new FieldValidationException("floor", "Chọn khối nhà trước khi chọn tầng");
+            throw new FieldValidationException("floor", "Vui lòng chọn khối nhà trước khi chọn tầng");
         }
         if (!floor.matches("\\d{1,4}") || Integer.parseInt(floor) < 1) {
             throw new FieldValidationException("floor", "Tầng là số nguyên từ 1");

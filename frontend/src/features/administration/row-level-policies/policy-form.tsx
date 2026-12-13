@@ -218,7 +218,7 @@ export function PolicyForm({
               <FormField
                 control={form.control}
                 name="resource"
-                rules={{ required: "Chọn tài nguyên" }}
+                rules={{ required: "Vui lòng chọn tài nguyên" }}
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Tài nguyên</FormLabel>
@@ -253,7 +253,7 @@ export function PolicyForm({
               <FormField
                 control={form.control}
                 name="action"
-                rules={{ required: "Bắt buộc chọn hành động" }}
+                rules={{ required: "Vui lòng chọn hành động" }}
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Hành động</FormLabel>
@@ -351,7 +351,7 @@ export function PolicyForm({
             <FormField
               control={form.control}
               name="name"
-              rules={mergeRules(textRules("NAME", "Tên", { max: 160 }), { required: "Bắt buộc nhập tên" })}
+              rules={mergeRules(textRules("NAME", "Tên", { max: 160 }), { required: "Vui lòng nhập tên" })}
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Tên</FormLabel>

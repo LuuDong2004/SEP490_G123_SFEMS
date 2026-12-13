@@ -58,7 +58,7 @@ function TextInput({
   /** Mã của bộ đã lưu: khoá, máy chủ cũng từ chối đổi mã. */
   readOnly?: boolean;
 }) {
-  const own = required ? { required: `Nhập ${label.toLowerCase()}` } : undefined;
+  const own = required ? { required: `Vui lòng nhập ${label.toLowerCase()}` } : undefined;
   return (
     <FormField
       control={control}

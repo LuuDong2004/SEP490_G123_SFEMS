@@ -420,7 +420,7 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
         }
         Long own = principals.current().map(RowLevelPrincipal::schoolId).orElse(null);
         if (own == null) {
-            throw new FieldValidationException("school", "Chọn trường");
+            throw new FieldValidationException("school", "Vui lòng chọn trường");
         }
         return schools.get(own);
     }

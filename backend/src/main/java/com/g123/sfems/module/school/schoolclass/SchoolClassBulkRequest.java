@@ -18,19 +18,19 @@ import jakarta.validation.constraints.Pattern;
  */
 public record SchoolClassBulkRequest(
         IdRef school,
-        @NotNull(message = "Chọn khối lớp")
+        @NotNull(message = "Vui lòng chọn khối lớp")
         IdRef grade,
-        @NotNull(message = "Chọn năm học")
+        @NotNull(message = "Vui lòng chọn năm học")
         IdRef schoolYear,
-        @NotBlank(message = "Nhập tiền tố tên lớp")
+        @NotBlank(message = "Vui lòng nhập tiền tố tên lớp")
         @Text(value = FieldRule.SHORT_TEXT, label = "Tiền tố", max = 20)
         @Pattern(regexp = "^[\\p{L}\\p{N}._-][\\p{L}\\p{N}._ /-]*$", message = "Tiền tố chỉ gồm chữ, số, khoảng trắng, dấu chấm, gạch dưới và gạch nối")
         String prefix,
-        @NotNull(message = "Nhập số bắt đầu")
+        @NotNull(message = "Vui lòng nhập số bắt đầu")
         @Min(value = 0, message = "Số bắt đầu không được âm")
         @Max(value = 999, message = "Số bắt đầu tối đa 999")
         Integer start,
-        @NotNull(message = "Nhập số lớp")
+        @NotNull(message = "Vui lòng nhập số lớp")
         @Min(value = 1, message = "Ít nhất 1 lớp")
         @Max(value = 30, message = "Tối đa 30 lớp một lần")
         Integer count,

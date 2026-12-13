@@ -82,7 +82,7 @@ public class EquipmentCatalogService extends CatalogService<
             VisibleSchools visibleSchools,
             CallerSchoolLevel callerLevel) {
         super(repository, rowLevel, EquipmentCatalog.class, EquipmentCatalog::new,
-                "Nhóm thiết bị");
+                "Thiết bị trong danh mục");
         this.equipmentTypes = equipmentTypes;
         this.subjects = subjects;
         this.educationLevels = educationLevels;

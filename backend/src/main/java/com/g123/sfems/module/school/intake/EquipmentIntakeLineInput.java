@@ -27,17 +27,17 @@ import java.util.Map;
  * gắn theo dòng ({@code equipment_intake_lines}) bám vào id đó.
  */
 public record EquipmentIntakeLineInput(
-        @NotNull(message = "Chọn nhóm thiết bị")
+        @NotNull(message = "Vui lòng chọn thiết bị trong danh mục")
         IdRef catalog,
         @Text(value = FieldRule.NAME, label = "Tên thiết bị", max = 200, min = 2)
         String name,
         PhysicalDigitalType physicalOrDigital,
         AssetCategory assetCategory,
-        @NotNull(message = "Nhập số lượng theo chứng từ")
+        @NotNull(message = "Vui lòng nhập số lượng theo chứng từ")
         @Min(value = 1, message = "Số lượng theo chứng từ tối thiểu là 1")
         @Num(value = NumberRule.QUANTITY, label = "Số lượng theo chứng từ")
         Integer documentQuantity,
-        @NotNull(message = "Nhập số lượng thực nhận")
+        @NotNull(message = "Vui lòng nhập số lượng thực nhận")
         @Min(value = 0, message = "Số lượng thực nhận không được âm")
         @Num(value = NumberRule.QUANTITY_OR_ZERO, label = "Số lượng thực nhận")
         Integer receivedQuantity,

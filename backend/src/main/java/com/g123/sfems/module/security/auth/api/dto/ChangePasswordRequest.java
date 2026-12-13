@@ -14,11 +14,11 @@ import jakarta.validation.constraints.Size;
  * exactly what an attacker on an unattended machine would do first.
  */
 public record ChangePasswordRequest(
-        @NotBlank(message = "Nhập mật khẩu hiện tại")
+        @NotBlank(message = "Vui lòng nhập mật khẩu hiện tại")
         @Size(max = 128, message = "Mật khẩu tối đa 128 ký tự")
         String currentPassword,
 
-        @NotBlank(message = "Nhập mật khẩu mới")
+        @NotBlank(message = "Vui lòng nhập mật khẩu mới")
         @Size(max = 128, message = "Mật khẩu tối đa 128 ký tự")
         String newPassword) {
 

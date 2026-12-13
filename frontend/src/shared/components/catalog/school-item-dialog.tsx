@@ -427,7 +427,7 @@ export function SchoolItemDialog({
   const check = useNameCheck(name, open, record?.id);
   const touch = (k: string) => () => setTouched((t) => (t[k] ? t : { ...t, [k]: true }));
   const errors = {
-    name: !name.trim() ? "Nhập tên thiết bị" : nameError ?? nameConflict ?? undefined,
+    name: !name.trim() ? "Vui lòng nhập tên thiết bị" : nameError ?? nameConflict ?? undefined,
     origin: origin ? undefined : "Vui lòng chọn nguồn gốc",
     type: typeId ? undefined : "Vui lòng chọn loại thiết bị",
     category: category ? undefined : "Vui lòng chọn phân loại kế toán",

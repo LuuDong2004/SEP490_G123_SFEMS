@@ -88,6 +88,6 @@ public class SchoolCodeRuleController {
         }
         return principals.current()
                 .map(RowLevelPrincipal::schoolId)
-                .orElseThrow(() -> new FieldValidationException("school", "Chọn trường"));
+                .orElseThrow(() -> new FieldValidationException("school", "Vui lòng chọn trường"));
     }
 }

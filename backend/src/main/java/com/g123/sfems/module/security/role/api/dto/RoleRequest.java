@@ -18,7 +18,7 @@ import java.util.List;
  * admin can confer on a role they just invented.
  */
 public record RoleRequest(
-        @NotBlank(message = "Mã là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập mã")
         @Size(max = 64, message = "Mã tối đa 64 ký tự")
         // Upper snake case keeps the code usable as a ROLE_ authority and stops
         // two roles differing only by punctuation or case.
@@ -26,14 +26,14 @@ public record RoleRequest(
                 message = "Mã chỉ gồm chữ in hoa không dấu, chữ số và dấu gạch dưới, bắt đầu bằng chữ")
         String code,
 
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên vai trò")
         String name,
 
         @Text(value = FieldRule.NOTE, label = "Mô tả")
         String description,
 
-        @NotNull(message = "Chọn loại tài khoản dùng vai")
+        @NotNull(message = "Vui lòng chọn loại tài khoản dùng vai")
         UserType roleType,
 
         @NotNull(message = "Thiếu danh sách quyền")

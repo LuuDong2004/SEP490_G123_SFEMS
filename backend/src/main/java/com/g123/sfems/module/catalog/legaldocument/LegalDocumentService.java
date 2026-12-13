@@ -118,7 +118,7 @@ public class LegalDocumentService
     public LegalDocument end(Long id, LocalDate endDate) {
         LegalDocument item = getWritable(id);
         if (endDate == null) {
-            throw new FieldValidationException("endDate", "Chọn ngày hết hiệu lực");
+            throw new FieldValidationException("endDate", "Vui lòng chọn ngày hết hiệu lực");
         }
         if (!endDate.isAfter(item.getEffectiveFrom())) {
             throw new FieldValidationException("endDate", "Ngày hết hiệu lực phải sau ngày có hiệu lực");

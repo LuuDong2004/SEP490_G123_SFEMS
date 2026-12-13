@@ -256,7 +256,7 @@ public class UserService {
         if (request.email() != null) {
             String email = FieldRule.EMAIL.normalize(request.email().trim());
             if (email.isEmpty()) {
-                throw new FieldValidationException("email", "Email là bắt buộc");
+                throw new FieldValidationException("email", "Vui lòng nhập email");
             }
             requireEmailAvailable(email, user.getId());
             user.setEmail(email);

@@ -224,7 +224,9 @@ public class ApiExceptionHandler {
                 String field = column == null ? null : camel(column);
                 return body(HttpStatus.UNPROCESSABLE_CONTENT,
                         "Thiếu thông tin bắt buộc" + (column == null ? "" : ": " + label(column)),
-                        field == null ? Map.of() : Map.of(field, "Bắt buộc nhập"));
+                        // MSG01: cột khoá ngoại (…_id) là ô chọn, còn lại là ô gõ.
+                        field == null ? Map.of() : Map.of(field, (column.endsWith("_id") ? "Vui lòng chọn " : "Vui lòng nhập ")
+                                + label(column).toLowerCase(java.util.Locale.ROOT)));
             }
             case "23505": {
                 Matcher m = DUPLICATE.matcher(server == null || server.getDetail() == null ? text : server.getDetail());

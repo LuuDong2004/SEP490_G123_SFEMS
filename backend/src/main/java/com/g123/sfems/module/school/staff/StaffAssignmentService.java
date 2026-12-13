@@ -225,7 +225,7 @@ public class StaffAssignmentService {
         Long year = in == null || in.schoolYear() == null || in.schoolYear().id() == null ? currentYearId()
                 : yearOf(in.schoolYear().id());
         if (in == null || in.staff() == null || in.staff().id() == null) {
-            throw new FieldValidationException("staff", "Chọn cán bộ");
+            throw new FieldValidationException("staff", "Vui lòng chọn cán bộ");
         }
         Map<String, Object> staff = staffOf(school, in.staff().id());
         if (!"TEACHER".equals(staff.get("staff_type"))) {
@@ -443,7 +443,7 @@ public class StaffAssignmentService {
 
     private Long mainOf(IdRef ref) {
         if (ref == null || ref.id() == null) {
-            throw new FieldValidationException("mainSubject", "Chọn môn chính");
+            throw new FieldValidationException("mainSubject", "Vui lòng chọn môn chính");
         }
         Integer n = jdbc.queryForObject("SELECT count(*)::int FROM subjects WHERE id = ?", Integer.class, ref.id());
         if (n == null || n == 0) {

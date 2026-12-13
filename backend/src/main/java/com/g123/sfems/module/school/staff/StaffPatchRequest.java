@@ -13,10 +13,10 @@ import java.util.List;
 
 /** Payload sửa cán bộ. {@code null} là để nguyên. */
 public record StaffPatchRequest(
-        @Size(min = 1, message = "Mã cán bộ không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã cán bộ")
         @Text(value = FieldRule.CODE, label = "Mã cán bộ", max = 20)
         String code,
-        @Size(min = 1, message = "Họ tên không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập họ tên")
         @Size(min = 2, message = "Họ tên tối thiểu 2 ký tự")
         @Text(value = FieldRule.PERSON_NAME, label = "Họ tên", max = 50)
         String name,

@@ -22,12 +22,12 @@ import jakarta.validation.constraints.Size;
  * @param level       null means {@code INFO}
  */
 public record NotificationRequest(
-        @NotNull(message = "Chọn người nhận")
+        @NotNull(message = "Vui lòng chọn người nhận")
         Long recipientId,
 
         NotificationLevel level,
 
-        @NotBlank(message = "Nhập tiêu đề")
+        @NotBlank(message = "Vui lòng nhập tiêu đề")
         @Text(value = FieldRule.SHORT_TEXT, label = "Tiêu đề")
         String title,
 

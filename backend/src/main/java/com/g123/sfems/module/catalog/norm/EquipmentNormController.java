@@ -84,7 +84,7 @@ public class EquipmentNormController extends CatalogController<
     public Map<String, Integer> importFile(@RequestParam("file") MultipartFile file,
             @RequestParam("standardId") Long standardId) {
         if (file.isEmpty()) {
-            throw new FieldValidationException("file", "Chọn tệp để nhập");
+            throw new FieldValidationException("file", "Vui lòng chọn tệp để nhập");
         }
         if (file.getSize() > MAX_UPLOAD) {
             throw new FieldValidationException("file", "Tệp tối đa 10 MB");
@@ -120,7 +120,7 @@ public class EquipmentNormController extends CatalogController<
             @RequestParam("standardId") Long standardId,
             @RequestParam(value = "dryRun", defaultValue = "false") boolean dryRun) {
         if (file.isEmpty()) {
-            throw new FieldValidationException("file", "Chọn tệp để đọc");
+            throw new FieldValidationException("file", "Vui lòng chọn tệp để đọc");
         }
         if (file.getSize() > MAX_UPLOAD) {
             throw new FieldValidationException("file", "Tệp tối đa 10 MB");
@@ -165,8 +165,8 @@ public class EquipmentNormController extends CatalogController<
     }
 
     /** Văn bản căn cứ và năm học bắt đầu ngừng. */
-    public record StopRequest(@NotNull(message = "Chọn văn bản căn cứ") IdRef legalDocument,
-            @NotNull(message = "Chọn năm học") IdRef schoolYear) {
+    public record StopRequest(@NotNull(message = "Vui lòng chọn văn bản căn cứ") IdRef legalDocument,
+            @NotNull(message = "Vui lòng chọn năm học") IdRef schoolYear) {
     }
 
     /**

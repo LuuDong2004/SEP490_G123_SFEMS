@@ -65,7 +65,7 @@ class CreateProposalTest extends ProposalUnitFixtures {
     void utcid02() {
         assertThatThrownBy(() -> service.create(oneLine(null, null, 5), SCHOOL_REF))
                 .isInstanceOf(FieldValidationException.class)
-                .hasMessageContaining("Dòng 1: chưa chọn nhóm thiết bị");
+                .hasMessageContaining("Dòng 1: chưa chọn thiết bị");
         verify(repository, never()).persist(any());
     }
 
@@ -165,7 +165,7 @@ class CreateProposalTest extends ProposalUnitFixtures {
 
         assertThatThrownBy(() -> service.create(req, null))
                 .isInstanceOf(FieldValidationException.class)
-                .hasMessageContaining("Chọn trường");
+                .hasMessageContaining("Vui lòng chọn trường");
         verify(repository, never()).persist(any());
     }
 

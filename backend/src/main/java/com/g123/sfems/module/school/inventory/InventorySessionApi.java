@@ -37,9 +37,9 @@ public final class InventorySessionApi {
     public record Request(
             IdRef school,
             IdRef campaign,
-            @NotBlank(message = "Nhập tên phiếu kiểm kê")
+            @NotBlank(message = "Vui lòng nhập tên phiếu kiểm kê")
             @Text(value = FieldRule.NAME, label = "Tên phiếu kiểm kê") String title,
-            @NotNull(message = "Chọn ngày kiểm kê")
+            @NotNull(message = "Vui lòng chọn ngày kiểm kê")
             @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày kiểm kê") LocalDate inventoryDate,
             IdRef room,
             @Text(value = FieldRule.LONG_TEXT, label = "Tổ kiểm kê", max = 1000) String council,
@@ -62,7 +62,7 @@ public final class InventorySessionApi {
 
     public record SurplusInput(@NotNull IdRef catalog,
             @Text(value = FieldRule.NAME, label = "Tên thiết bị thừa") String name,
-            @NotNull(message = "Nhập số lượng thừa")
+            @NotNull(message = "Vui lòng nhập số lượng thừa")
             @Num(value = NumberRule.QUANTITY, label = "Số lượng") Integer quantity,
             IdRef room,
             @Text(value = FieldRule.NOTE, label = "Ghi chú", max = 255) String note) {

@@ -211,7 +211,7 @@ public class ImportService {
         if (requested == null) {
             Long own = principals.current().map(RowLevelPrincipal::schoolId).orElse(null);
             if (own == null) {
-                throw new FieldValidationException("schoolId", "Chọn trường nhận dữ liệu");
+                throw new FieldValidationException("schoolId", "Vui lòng chọn trường nhận dữ liệu");
             }
             return own;
         }

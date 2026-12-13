@@ -16,10 +16,10 @@ import com.g123.sfems.shared.validation.Text;
 
 /** Payload sửa nhóm thiết bị. {@code null} là để nguyên. */
 public record EquipmentCatalogPatchRequest(
-        @Size(min = 1, message = "Mã DM thiết bị không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã DM thiết bị")
         @Text(value = FieldRule.CODE, label = "Mã DM thiết bị", max = 64)
         String code,
-        @Size(min = 1, message = "Tên không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

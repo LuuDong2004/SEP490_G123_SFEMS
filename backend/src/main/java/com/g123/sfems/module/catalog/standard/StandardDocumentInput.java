@@ -16,7 +16,7 @@ import com.g123.sfems.shared.validation.Text;
 public record StandardDocumentInput(
         Long id,
         DocumentRole documentRole,
-        @NotBlank(message = "Nhập số hiệu văn bản")
+        @NotBlank(message = "Vui lòng nhập số hiệu văn bản")
         @Text(value = FieldRule.SHORT_TEXT, label = "Số hiệu", max = 50, min = 3)
         String documentNo,
         @Text(value = FieldRule.NOTE, label = "Trích yếu", min = 10)

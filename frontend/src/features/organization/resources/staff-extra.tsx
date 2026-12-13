@@ -63,7 +63,7 @@ function EnumSelect({
     <FormField
       control={control}
       name={name}
-      rules={required ? { required: `Chọn ${label.toLowerCase()}` } : undefined}
+      rules={required ? { required: `Vui lòng chọn ${label.toLowerCase()}` } : undefined}
       render={({ field }) => (
         <FormItem>
           <FormLabel>

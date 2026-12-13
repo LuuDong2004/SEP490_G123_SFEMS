@@ -619,7 +619,7 @@ function EquipmentFormBody({ control, record, config }: { control: Control<any>;
     <LockedValue label="Tên thiết bị" value={record.name} why="Theo danh mục thiết bị, không sửa tên." />
   ) : (
     <FormField control={control} name="name"
-      rules={mergeRules(textRules("NAME", "Tên thiết bị", { max: NAME_MAX, min: 2 }), { required: "Nhập tên thiết bị" })}
+      rules={mergeRules(textRules("NAME", "Tên thiết bị", { max: NAME_MAX, min: 2 }), { required: "Vui lòng nhập tên thiết bị" })}
       render={({ field }) => (
         <FormItem>
           <FormLabel>Tên thiết bị</FormLabel>

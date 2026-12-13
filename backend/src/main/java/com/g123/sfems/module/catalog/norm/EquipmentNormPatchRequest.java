@@ -19,10 +19,10 @@ import com.g123.sfems.shared.validation.Text;
  * số lượng và căn cứ (dòng phụ lục không ghi số vốn là trường hợp hiếm, do bộ nạp đặt).
  */
 public record EquipmentNormPatchRequest(
-        @Size(min = 1, message = "Mã không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @Size(min = 1, message = "Tên không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

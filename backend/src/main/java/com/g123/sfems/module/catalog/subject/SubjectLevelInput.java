@@ -14,7 +14,7 @@ import com.g123.sfems.shared.validation.NumberRule;
  * chiếu khác, để màn sửa gửi lại nguyên bản ghi nó đã nhận.
  */
 public record SubjectLevelInput(
-        @NotNull(message = "Cấp học là bắt buộc")
+        @NotNull(message = "Vui lòng chọn cấp học")
         @Valid
         IdRef educationLevel,
         SubjectType subjectType,

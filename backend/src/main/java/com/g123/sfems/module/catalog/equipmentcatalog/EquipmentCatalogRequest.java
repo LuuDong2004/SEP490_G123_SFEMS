@@ -16,10 +16,10 @@ import com.g123.sfems.shared.validation.Text;
 
 /** Payload tạo nhóm thiết bị. */
 public record EquipmentCatalogRequest(
-        @NotBlank(message = "Mã DM thiết bị là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập mã DM thiết bị")
         @Text(value = FieldRule.CODE, label = "Mã DM thiết bị", max = 64)
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

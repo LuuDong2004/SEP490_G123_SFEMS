@@ -42,12 +42,12 @@ public class SchoolUserController {
     }
 
     public record CreateRequest(
-            @NotBlank(message = "Nhập tên đăng nhập")
+            @NotBlank(message = "Vui lòng nhập tên đăng nhập")
             @Size(min = 3, message = "Tên đăng nhập tối thiểu 3 ký tự")
             @Text(value = FieldRule.USERNAME, label = "Tên đăng nhập", max = 100)
             String username,
 
-            @NotBlank(message = "Nhập họ tên")
+            @NotBlank(message = "Vui lòng nhập họ tên")
             @Text(value = FieldRule.PERSON_NAME, label = "Họ tên", min = 2)
             String fullName,
 

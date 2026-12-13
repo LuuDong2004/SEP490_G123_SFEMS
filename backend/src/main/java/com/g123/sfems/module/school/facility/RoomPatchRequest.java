@@ -16,10 +16,10 @@ import java.math.BigDecimal;
 
 /** Payload sửa phòng. {@code null} là để nguyên. */
 public record RoomPatchRequest(
-        @Size(min = 1, message = "Mã phòng không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã phòng")
         @Text(value = FieldRule.CODE, label = "Mã phòng")
         String code,
-        @Size(min = 1, message = "Tên phòng không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên phòng")
         @Text(value = FieldRule.NAME, label = "Tên phòng")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

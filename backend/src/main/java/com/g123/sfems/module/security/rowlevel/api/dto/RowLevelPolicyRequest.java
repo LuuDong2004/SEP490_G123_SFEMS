@@ -24,11 +24,11 @@ import tools.jackson.databind.JsonNode;
  *              error about a field nobody wrote
  */
 public record RowLevelPolicyRequest(
-        @NotBlank(message = "Chọn loại phạm vi") String kind,
+        @NotBlank(message = "Vui lòng chọn loại phạm vi") String kind,
         RoleRef role,
-        @NotBlank(message = "Chọn chức năng áp dụng") @Size(max = 64) String resource,
-        @NotBlank(message = "Chọn thao tác") @Size(max = 16) String action,
-        @NotBlank(message = "Nhập tên") @Text(value = FieldRule.NAME, label = "Tên", max = 160) String name,
+        @NotBlank(message = "Vui lòng chọn chức năng áp dụng") @Size(max = 64) String resource,
+        @NotBlank(message = "Vui lòng chọn thao tác") @Size(max = 16) String action,
+        @NotBlank(message = "Vui lòng nhập tên") @Text(value = FieldRule.NAME, label = "Tên", max = 160) String name,
         @Text(value = FieldRule.SHORT_TEXT, label = "Nhóm", max = 64) String policyGroup,
         @Text(value = FieldRule.NOTE, label = "Mô tả") String description,
         @NotNull(message = "Chưa khai điều kiện") JsonNode scope,

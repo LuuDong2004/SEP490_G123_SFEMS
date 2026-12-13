@@ -15,10 +15,10 @@ import java.math.BigDecimal;
 
 /** Payload sửa khối nhà. {@code null} là để nguyên. */
 public record BuildingPatchRequest(
-        @Size(min = 1, message = "Mã khối nhà không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã khối nhà")
         @Text(value = FieldRule.CODE, label = "Mã khối nhà")
         String code,
-        @Size(min = 1, message = "Tên khối nhà không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên khối nhà")
         @Text(value = FieldRule.NAME, label = "Tên khối nhà")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

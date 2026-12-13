@@ -177,7 +177,7 @@ class SubmitProposalTest extends ProposalUnitFixtures {
 
         assertThatThrownBy(() -> service.submit(1L))
                 .isInstanceOf(FieldValidationException.class)
-                .hasMessageContaining("Nhập năm ngân sách trước khi trình");
+                .hasMessageContaining("Vui lòng nhập năm ngân sách trước khi trình");
         assertNotSubmitted(p);
     }
 

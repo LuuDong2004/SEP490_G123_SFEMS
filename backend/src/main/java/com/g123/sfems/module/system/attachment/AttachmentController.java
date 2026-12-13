@@ -119,7 +119,7 @@ public class AttachmentController {
         if (!allowed.contains(extension) || !ALLOWED_EXTENSIONS.contains(extension)) {
             throw new FieldValidationException("file", rules.allowedExtensions() != null
                     ? "Chỉ nhận tệp " + String.join(", ", allowed.stream().sorted().map(e -> e.toUpperCase(Locale.ROOT)).toList())
-                    : "Chỉ nhận PDF, ảnh, tài liệu văn phòng, CSV, ZIP hoặc XML hoá đơn điện tử");
+                    : "Chỉ nhận PDF, ảnh, tài liệu văn phòng, TXT, CSV, ZIP hoặc XML hoá đơn điện tử");
         }
         // Đuôi do người gửi đặt; nội dung thì không giả được bằng cách đổi tên.
         byte[] head;

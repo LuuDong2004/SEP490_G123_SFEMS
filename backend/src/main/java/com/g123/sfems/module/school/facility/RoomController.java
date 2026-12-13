@@ -37,7 +37,7 @@ public class RoomController extends CatalogController<Room, RoomRequest, RoomPat
     /** Loại CSVC ngoài danh mục do trường thêm. */
     public record CustomTypeRequest(
             Long schoolId,
-            @NotBlank(message = "Tên là bắt buộc")
+            @NotBlank(message = "Vui lòng nhập tên")
             @Text(value = FieldRule.NAME, label = "Tên")
             String name,
             Long groupId,

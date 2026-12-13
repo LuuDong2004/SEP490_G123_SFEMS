@@ -12,10 +12,10 @@ import com.g123.sfems.shared.validation.Text;
 
 /** Payload sửa bộ tiêu chuẩn. {@code null} là để nguyên; {@code documents} gửi lên là thay cả danh sách. */
 public record EquipmentStandardPatchRequest(
-        @Size(min = 1, message = "Mã không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @Size(min = 1, message = "Tên không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên bộ", min = 5)
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

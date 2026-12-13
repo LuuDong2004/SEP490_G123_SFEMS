@@ -75,7 +75,7 @@ export function RoomPickerField({
   const { field, fieldState } = useController({
     control,
     name,
-    rules: required ? { validate: (v: { id?: number | null } | null) => (v?.id ? true : `Chọn ${label.toLowerCase()}`) } : undefined,
+    rules: required ? { validate: (v: { id?: number | null } | null) => (v?.id ? true : `Vui lòng chọn ${label.toLowerCase()}`) } : undefined,
   });
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");

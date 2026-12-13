@@ -14,11 +14,11 @@ import jakarta.validation.constraints.Size;
  * điều đó.
  */
 public record DepartmentOfEducationPatchRequest(
-        @Size(min = 1, message = "Mã là bắt buộc")
+        @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã")
         String code,
 
-        @Size(min = 1, message = "Tên đơn vị là bắt buộc")
+        @Size(min = 1, message = "Vui lòng nhập tên đơn vị")
         @Text(value = FieldRule.NAME, label = "Tên đơn vị")
         String name,
 

@@ -1416,10 +1416,10 @@ function NormFields({ control, record, standard }: { control: Control<any>; reco
             rules={{ validate: (v: any) => v === null || v === undefined || String(v).trim() === "" || Number(v) > 0 || "Phải lớn hơn 0" }} />
           <RefField control={control} name="unit" resource="units" label="ĐVT" current={record?.unit} className="w-36"
             required={hasQty} disabledHint={!hasQty ? "Ghi Cần có trước" : undefined}
-            validate={(v: any) => !hasQty || v != null || "Chọn ĐVT"} />
+            validate={(v: any) => !hasQty || v != null || "Vui lòng chọn ĐVT"} />
           <fieldset disabled={!hasQty} className="contents">
             <SelectField control={control} name="normBasis" label="Đối tượng" options={BASIS_OPTIONS} className="w-48"
-              rules={{ validate: (v: any) => !hasQty || !!v || "Chọn đối tượng" }} />
+              rules={{ validate: (v: any) => !hasQty || !!v || "Vui lòng chọn đối tượng" }} />
             {perGroup ? (
               <TextField control={control} name="basisSize" label="Số đối tượng" type="number" numberRule="COUNT" className="w-28"
                 placeholder="1"
@@ -1500,7 +1500,7 @@ function AudienceField({ control }: { control: Control<any> }) {
             control={control}
             name={name}
             rules={name === "forTeacher"
-              ? { validate: (v: any, values: any) => !!v || !!values?.forStudent || "Chọn giáo viên hoặc học sinh" }
+              ? { validate: (v: any, values: any) => !!v || !!values?.forStudent || "Vui lòng chọn giáo viên hoặc học sinh" }
               : undefined}
             render={({ field }) => (
               <label className="flex items-center gap-1.5 text-sm">

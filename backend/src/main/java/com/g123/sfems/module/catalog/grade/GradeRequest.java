@@ -15,7 +15,7 @@ public record GradeRequest(
         // Để trống (hoặc vắng) là để máy chủ cấp theo quy tắc mã; danh mục không có quy tắc thì báo thiếu.
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
@@ -25,6 +25,6 @@ public record GradeRequest(
         // Mã khối theo chương trình (1–12): đi vào mã tài sản, chữ ở đây là gõ nhầm.
         @Pattern(regexp = "^$|^\\d{1,2}$", message = "Mã khối dạy học gồm 1–2 chữ số, vd. 10")
         String teachingCode,
-        @NotNull(message = "Chọn cấp học")
+        @NotNull(message = "Vui lòng chọn cấp học")
         IdRef educationLevel) implements CatalogInput {
 }

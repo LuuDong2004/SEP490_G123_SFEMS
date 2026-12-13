@@ -24,7 +24,7 @@ public record SchoolRequest(
         @Text(value = FieldRule.CODE, label = "Mã trường")
         String code,
 
-        @NotBlank(message = "Tên trường là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên trường")
         @Text(value = FieldRule.NAME, label = "Tên trường")
         String name,
 
