@@ -149,11 +149,8 @@ public class RoleService {
     }
 
     /**
-     * Deletes a role.
-     *
-     * <p>A role that users still hold is refused by the {@code RESTRICT}
-     * foreign key on {@code user_roles}, which surfaces as the same 409 a
-     * category still in use produces.
+     * Xoá vai trò. Vai còn gán cho tài khoản thì từ chối (409) và nói rõ số tài khoản đang mang — khoá ngoại
+     * {@code RESTRICT} của {@code user_roles} vẫn giữ phòng khi có người gán vai đúng lúc này.
      */
     @Transactional
     public Role delete(Long id) {
@@ -162,9 +159,13 @@ public class RoleService {
             throw new ConflictException(
                     "%s là vai trò hệ thống, không xoá được".formatted(role.getCode()));
         }
+        long holders = repository.countHolders(role.getId());
+        if (holders > 0) {
+            throw new ConflictException(("Vai trò %s đang được gán cho %d tài khoản — gỡ vai trò khỏi các tài khoản đó"
+                    + " ở màn Người dùng rồi xoá lại").formatted(role.getCode(), holders));
+        }
         repository.delete(role);
-        // The RESTRICT foreign key means nobody still held it, so strictly
-        // nothing cached can be wrong. Published anyway: the cost is one reload
+        // Nobody still held it, so strictly nothing cached can be wrong. Published anyway: the cost is one reload
         // per active account, and an eviction that turns out to be unnecessary
         // is a far better failure than one that turns out to be missing.
         events.publishEvent(new AuthoritiesChanged.ForEveryone());

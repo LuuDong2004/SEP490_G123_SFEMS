@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.g123.sfems.support.TempPassword;
 import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.security.user.repo.UserRepository;
@@ -114,13 +115,13 @@ class PortalGateTest {
         User user = users.findByUsernameOrEmail(staff).orElse(null);
         Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + staff);
         // Đăng nhập thật để token mang phiên còn sống — phiên bịa ra giờ bị từ chối (401) như phiên đã đăng xuất.
-        String password = TestAccounts.passwordCandidates().stream()
-                .filter(candidate -> encoder.matches(candidate, user.getPasswordHash())).findFirst().orElse(null);
-        Assumptions.assumeTrue(password != null, "Không biết mật khẩu thử của " + staff);
-        var login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("username", staff, "password", password))))
-                .andReturn().getResponse();
-        Assumptions.assumeTrue(login.getStatus() == 200, "Không đăng nhập được tài khoản " + staff);
+        org.springframework.mock.web.MockHttpServletResponse login;
+        try (TempPassword ignored = TempPassword.set(jdbc, encoder, staff)) {
+            login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of("username", staff, "password", TempPassword.VALUE))))
+                    .andReturn().getResponse();
+        }
+        assertThat(login.getStatus()).isEqualTo(200);
         String signedIn = com.jayway.jsonpath.JsonPath.read(login.getContentAsString(), "$.accessToken");
         assertThat(status(get("/api/school/rooms"), jwt.issueAccessToken(user, Instant.now(), "phien-khong-co-that")))
                 .isEqualTo(401);

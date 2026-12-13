@@ -5,6 +5,7 @@ import com.g123.sfems.domain.security.user.UserType;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
 
 /** Truy cập vai trò. */
 public interface RoleRepository extends JpaRepository<Role, Long>, JpaSpecificationExecutor<Role> {
@@ -22,12 +23,10 @@ public interface RoleRepository extends JpaRepository<Role, Long>, JpaSpecificat
     boolean existsByRoleTypeAndNameIgnoreCaseAndIdNot(UserType roleType, String name, Long selfId);
 
     /**
-     * Deleting a role that users still hold is refused by the {@code RESTRICT}
-     * foreign key on {@code user_roles}, not by a count query here: asking how
-     * many users hold a role from inside the role feature would mean reading
-     * the user feature's table directly, which is the coupling this package
-     * layout exists to prevent. The database answers it instead, and
-     * {@code ApiExceptionHandler} turns that into the same 409 a category in
-     * use produces.
+     * Số tài khoản đang mang vai. Khoá ngoại {@code RESTRICT} của {@code user_roles} vẫn là lớp chặn cuối, nhưng lỗi của nó
+     * chỉ ra câu chung "vi phạm ràng buộc" (D-002) — đếm trước để báo rõ vai đang gán cho bao nhiêu tài khoản. Đọc bảng nối
+     * vai – tài khoản, không đọc bảng của lát người dùng.
      */
+    @Query(value = "SELECT count(*) FROM user_roles WHERE role_id = :roleId", nativeQuery = true)
+    long countHolders(Long roleId);
 }

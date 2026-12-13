@@ -7,7 +7,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -72,6 +76,32 @@ public class PortalHandlerMapping extends RequestMappingHandlerMapping {
             return null;
         }
         return info.mutate().paths(new LinkedHashSet<>(paths).toArray(String[]::new)).build();
+    }
+
+    /**
+     * Cổng Admin không có đường ghi dữ liệu nghiệp vụ, nên quản trị viên lập / sửa / duyệt phiếu sẽ rơi vào 404 / 405 —
+     * câu "không tìm thấy đường dẫn" làm người dùng tưởng lỗi hệ thống. Báo 403 như mọi lần thiếu quyền (Báo cáo 3 mục
+     * 4.4: quản trị viên chỉ xem, xuất dữ liệu nghiệp vụ).
+     */
+    @Override
+    protected HandlerMethod handleNoMatch(Set<RequestMappingInfo> infos, String lookupPath, HttpServletRequest request)
+            throws ServletException {
+        if (adminWriteOfBusinessData(request.getMethod(), lookupPath)) {
+            throw new AccessDeniedException("Cổng Admin chỉ xem dữ liệu nghiệp vụ");
+        }
+        return super.handleNoMatch(infos, lookupPath, request);
+    }
+
+    /** Ghi qua cổng Admin vào tài nguyên mà cổng khác ghi được nhưng cổng Admin thì không. */
+    static boolean adminWriteOfBusinessData(String method, String lookupPath) {
+        String adminRoot = "/api/" + Portal.ADMIN.prefix();
+        if (method == null || "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method)
+                || !lookupPath.startsWith(adminRoot + "/")) {
+            return false;
+        }
+        String segment = segment("/api" + lookupPath.substring(adminRoot.length()));
+        PortalRoutes.Rule rule = segment == null ? null : PortalRoutes.rule(segment);
+        return rule != null && !rule.write().isEmpty() && !rule.write().contains(Portal.ADMIN);
     }
 
     /** {@code /api/equipment/{id}} → {@code equipment}; ngoài {@code /api/} → null. */

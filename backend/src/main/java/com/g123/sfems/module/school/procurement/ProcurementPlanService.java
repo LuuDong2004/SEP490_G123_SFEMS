@@ -46,8 +46,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -346,7 +344,7 @@ public class ProcurementPlanService {
         // Ngày lập do hệ thống đặt và giữ nguyên, như ngày lập phiếu ghi tăng — ngày gửi lên bị bỏ qua.
         plan.setPlanDate(VoucherDates.today());
         requirePlanDate(plan);
-        plan.setCode(nextCode(plan.getBudgetYear()));
+        plan.setCode(PlanCodes.next(jdbc, plan.getBudgetYear()));
         plan.setDetails(forms.header("procurement_plans", input.details(), null, null));
         ProcurementPlan saved = repository.save(plan);
         if (input.lines() != null) {
@@ -425,22 +423,6 @@ public class ProcurementPlanService {
             }
             proposals.persist(p);
         }
-    }
-
-    private static final Pattern CODE_NUMBER = Pattern.compile("-(\\d+)$");
-
-    /** Mã kế hoạch kế tiếp trong năm ngân sách: {@code KHMS-2027-001}… — số lớn nhất đang có + 1. */
-    private String nextCode(int year) {
-        String prefix = "KHMS-" + year + "-";
-        int max = 0;
-        for (String code : jdbc.queryForList("SELECT code FROM procurement_plans WHERE code LIKE ?", String.class,
-                prefix + "%")) {
-            Matcher m = CODE_NUMBER.matcher(code);
-            if (m.find()) {
-                max = Math.max(max, Integer.parseInt(m.group(1)));
-            }
-        }
-        return prefix + String.format("%03d", max + 1);
     }
 
     @Transactional
@@ -911,7 +893,7 @@ public class ProcurementPlanService {
             plan.setNote(trimToNull(input.note()));
         }
         if (plan.getTitle() == null || plan.getBudgetYear() == null) {
-            throw new FieldValidationException("title", "Nhập tên kế hoạch và chọn năm học");
+            throw new FieldValidationException("title", "Vui lòng nhập tên kế hoạch và chọn năm học");
         }
         if (plan.getBudgetYear() < 2000 || plan.getBudgetYear() > 2100) {
             throw new FieldValidationException("budgetYear", "Năm ngân sách không hợp lệ");
