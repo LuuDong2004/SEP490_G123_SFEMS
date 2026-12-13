@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCan, useNotification } from "@refinedev/core";
+import { useCan, useInvalidate, useNotification } from "@refinedev/core";
 
 import { NOTIFICATIONS, subscribe } from "@/shared/api/live";
 import { refreshOnNotification } from "@/shared/api/live-refresh";
@@ -114,18 +114,28 @@ export function useNotifications({ live = false }: { live?: boolean } = {}) {
     });
   }, [enabled, live, queryClient, open]);
 
+  // Bảng ở màn Thông báo là truy vấn của Refine (khoá ["data", …, "notifications", "list"]), không nằm dưới khoá
+  // ["notifications"] của chuông: đánh dấu đã đọc mà chỉ làm mới chuông thì dòng trong bảng vẫn hiện nút "Đánh dấu
+  // đã đọc" tới khi tải lại trang. Chỉ đọc lại bảng sau khi đánh dấu — `refresh` được màn Thông báo gọi mỗi lần bảng
+  // đọc xong, cho nó đọc lại bảng là vòng lặp.
+  const invalidate = useInvalidate();
+  const afterMark = useCallback(() => {
+    refresh();
+    void invalidate({ resource: "notifications", invalidates: ["list"] });
+  }, [refresh, invalidate]);
+
   const markRead = useCallback(
     async (id: number) => {
       await kyInstance.post(`notifications/${id}/read`);
-      refresh();
+      afterMark();
     },
-    [refresh]
+    [afterMark]
   );
 
   const markAllRead = useCallback(async () => {
     await kyInstance.post(`notifications/read-all`);
-    refresh();
-  }, [refresh]);
+    afterMark();
+  }, [afterMark]);
 
   return {
     enabled,
