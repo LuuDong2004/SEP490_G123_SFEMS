@@ -8,15 +8,9 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Table;
 
 /**
- * Một tệp gắn vào một bản ghi — hoá đơn của phiếu nhập, quyết định giao, biên
- * bản bàn giao, văn bản kế hoạch, ảnh thiết bị.
- *
- * <p>Gắn bằng cặp {@code (resource, recordId)}, không bằng khoá ngoại: cùng một
- * bảng phục vụ mọi loại phiếu và cả hồ sơ thiết bị. Ai đọc, ai sửa được tệp do
- * chính bản ghi gốc quyết định ({@code RecordAccess}), không phải bảng này.
- *
- * <p>{@link #data} là LAZY và danh sách tệp không bao giờ chạm tới nó — danh sách
- * đọc bằng projection, nội dung chỉ đọc khi tải về.
+ * Một tệp gắn vào một bản ghi (hoá đơn, biên bản, ảnh thiết bị…) bằng cặp {@code (resource, recordId)}.
+ * Ai đọc, ai sửa được tệp do bản ghi gốc quyết định, xem {@code RecordAccess}.
+ * Danh sách tệp đọc bằng projection, không nạp {@link #data}.
  */
 @Entity
 @Table(name = "attachments")
@@ -37,22 +31,22 @@ public class Attachment extends BaseEntity {
     @Column(name = "size_bytes", nullable = false)
     private Long sizeBytes;
 
-    /** Nội dung cũ, trước khi chuyển sang MinIO. Dòng mới để NULL — xem {@link #storageKey}. */
+    /** Nội dung của tệp cũ, lưu trước khi dùng MinIO. Tệp mới để null và dùng {@link #storageKey}. */
     @Basic(fetch = FetchType.LAZY)
     private byte[] data;
 
-    /** Khoá đối tượng trong bucket tệp đính kèm (MinIO). */
+    /** Khoá của tệp trong bucket MinIO. */
     @Column(name = "storage_key", length = 300)
     private String storageKey;
 
     @Column(length = 255)
     private String note;
 
-    /** Ảnh đại diện của bản ghi — mỗi bản ghi tối đa một (chỉ mục duy nhất có điều kiện). */
+    /** Ảnh đại diện của bản ghi, mỗi bản ghi tối đa một (database có unique index). */
     @Column(name = "is_cover", nullable = false)
     private boolean cover;
 
-    /** Cách đóng khung vuông của ảnh đại diện: "x,y,zoom" (tâm theo %, zoom >= 1). Ảnh gốc giữ nguyên. */
+    /** Khung cắt vuông của ảnh đại diện: "x,y,zoom", tâm tính theo %, zoom từ 1. Ảnh gốc giữ nguyên. */
     @Column(name = "cover_crop", length = 100)
     private String coverCrop;
 

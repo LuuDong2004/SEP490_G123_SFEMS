@@ -4,17 +4,9 @@ import java.text.Normalizer;
 import java.util.regex.Pattern;
 
 /**
- * Chuẩn hoá MỌI chuỗi đi vào qua JSON, trước khi kiểm tra và trước khi lưu:
- *
- * <ul>
- *   <li>Unicode dạng dựng sẵn (NFC). Chữ có dấu gõ từ Word, macOS hay dán từ PDF thường ở dạng tổ hợp ("e" +
- *       dấu): nhìn giống hệt nhưng là chuỗi khác, nên tìm kiếm, chống trùng và sắp xếp hụt.</li>
- *   <li>Bỏ ký tự vô hình (zero-width, BOM, gạch mềm) — dán từ web hay kéo theo, làm "P101" ≠ "P101".</li>
- *   <li>Bỏ khoảng trắng hai đầu.</li>
- * </ul>
- *
- * <p>Chuỗi rỗng vẫn là chuỗi rỗng, KHÔNG thành {@code null}: ở PATCH, {@code null} là "giữ nguyên" còn
- * {@code ""} là "xoá ô này".
+ * Chuẩn hoá mọi chuỗi nhận qua JSON trước khi kiểm tra và lưu: đưa về Unicode NFC, bỏ ký tự vô hình (zero-width, BOM,
+ * gạch mềm), bỏ khoảng trắng hai đầu. Chữ dán từ Word, PDF, web hay có các lỗi này làm tìm kiếm và kiểm trùng bị sai.
+ * Chuỗi rỗng giữ nguyên, không đổi thành {@code null}, vì khi PATCH {@code null} là để nguyên còn {@code ""} là xoá.
  */
 public final class TextNormalizer {
 

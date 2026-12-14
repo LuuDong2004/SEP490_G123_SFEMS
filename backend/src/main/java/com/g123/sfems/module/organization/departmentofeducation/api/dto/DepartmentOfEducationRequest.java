@@ -7,7 +7,7 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
-/** Payload của {@code POST /departments_of_education}. */
+/** Payload tạo cơ quan quản lý. */
 public record DepartmentOfEducationRequest(
         @NotBlank(message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã")
@@ -24,9 +24,7 @@ public record DepartmentOfEducationRequest(
         String address,
 
         /**
-         * Sở, UBND hay cơ quan khác. Bắt buộc, không có mặc định: loại quyết
-         * định phạm vi dữ liệu của mọi tài khoản thuộc cơ quan này, nên đoán
-         * hộ người dùng ở đây là đoán hộ họ quyền truy cập.
+         * Sở, UBND hay cơ quan khác. Không có mặc định, vì loại này quyết định phạm vi dữ liệu của các tài khoản thuộc cơ quan.
          */
         @NotNull(message = "Vui lòng chọn loại cơ quan")
         ManagingBodyType type,

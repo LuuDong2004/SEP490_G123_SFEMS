@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/legal_documents} — Văn bản quy định: Sở, quản trị ghi; mọi cổng nghiệp vụ đọc. */
+/** API văn bản quy định {@code /api/legal_documents}. */
 @RestController
 @RequestMapping("/api/legal_documents")
 public class LegalDocumentController extends CatalogController<
@@ -29,14 +29,14 @@ public class LegalDocumentController extends CatalogController<
         this.rowLevel = rowLevel;
     }
 
-    /** {@code POST /api/legal_documents/{id}/end} {@code {"endDate": "2026-12-01"}} — cho văn bản hết hiệu lực. */
+    /** Cho văn bản hết hiệu lực từ ngày {@code endDate}. */
     @PostMapping("/{id}/end")
     @PreAuthorize("hasAuthority(#root.this.authority('write'))")
     public Object end(@PathVariable Long id, @Valid @RequestBody EndRequest body) {
         return respond(documents.end(id, body.endDate()), rowLevel);
     }
 
-    /** {@code POST /api/legal_documents/{id}/reinstate} — bỏ ngày hết hiệu lực, văn bản còn hiệu lực lại. */
+    /** Bỏ ngày hết hiệu lực, văn bản có hiệu lực trở lại. */
     @PostMapping("/{id}/reinstate")
     @PreAuthorize("hasAuthority(#root.this.authority('write'))")
     public Object reinstate(@PathVariable Long id) {

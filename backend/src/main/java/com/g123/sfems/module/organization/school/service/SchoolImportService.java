@@ -40,24 +40,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cập nhật DANH SÁCH TRƯỜNG từ tệp Excel của Sở — chạy qua lô nhập (vùng chờ) ở màn Nhập dữ liệu.
+ * Cập nhật danh sách trường từ tệp Excel của Sở ở màn Nhập dữ liệu. Chỉ Sở và quản trị viên dùng được.
+ * Chỉ xử lý trường công lập TH, THCS, THPT, dòng khác đếm là ngoài phạm vi chứ không báo lỗi.
  *
- * <p><b>Phạm vi:</b> trường công lập Tiểu học, THCS, THPT. Dòng tư thục, ngoài công lập, GDTX, mầm non đếm là
- * "ngoài phạm vi" và bỏ qua, không phải lỗi, nên tải nguyên tệp của Sở lên được.
+ * <p>Ghép trường theo mã Sở ({@code moet_code}), rồi cột "Mã trường hiện có", rồi theo tên + cấp học
+ * ({@link #nameKey}, {@link #narrow}). Không ghép được thì thêm mới, ghép được nhiều trường thì báo lỗi.
+ * Mã trường lấy theo mã Sở, không ảnh hưởng mã thiết bị vì mã thiết bị dùng mã hai ký tự.
  *
- * <p><b>Ghép trường:</b> theo mã Sở ({@code moet_code}). Trường cũ chưa có mã Sở thì ghi mã trường hiện có vào cột
- * "Mã trường hiện có" để gắn đúng trường, giữ id và mã hai ký tự, nên dữ liệu đã gắn và mã tài sản đã in không đổi.
- * Cột đó trống thì ghép THEO TÊN ({@link #nameKey}: bỏ dấu, chữ "Trường" / cụm chỉ cấp ở đầu) + cấp học, chỉ khi còn
- * khớp cơ quan quản lý hoặc phường/xã ({@link #narrow}) và tên không lặp trong tệp — khớp thì cập nhật / bỏ qua, không
- * khớp thì thêm mới, mơ hồ thì báo để ghi "Mã trường hiện có". Không còn ghi thêm bản trùng của trường đã có.
- * <b>Mã trường lấy theo mã Sở</b> (thêm mới và cập nhật) — mã tài sản dùng mã hai ký tự, không dùng mã trường. Không
- * ghép được thì là trường mới; mã hai ký tự để trống chờ chốt quy tắc.
- *
- * <p><b>Toàn vẹn với dữ liệu cũ:</b> trường đã có dữ liệu (tài khoản, cán bộ, cơ sở, phòng, lớp, tài sản) không đổi
- * cấp học qua tệp và không bị ngừng; một lần không ngừng quá {@link #MAX_DEACTIVATE_SHARE} số trường đang hoạt động.
- * Ghi giữ giá trị cũ ({@link Snapshot}) để hoàn tác.
- *
- * <p>Chỉ tài khoản thấy toàn bộ trường (Sở, quản trị) mới dùng được.
+ * <p>Trường đã có dữ liệu thì không đổi cấp học qua tệp và không bị ngừng. Một lần không ngừng quá
+ * {@link #MAX_DEACTIVATE_SHARE} số trường. Giá trị cũ lưu vào {@link Snapshot} để hoàn tác.
  */
 @Service
 @Transactional(readOnly = true)
@@ -80,10 +71,9 @@ public class SchoolImportService {
 
     public static final int MAX_ROWS = 5_000;
 
-    /** Không ngừng quá tỷ lệ này số trường đang hoạt động trong một lần: tệp thiếu dòng thì dừng, không ngừng hàng loạt. */
+    /** Tỷ lệ trường đang hoạt động tối đa được ngừng trong một lần, để tệp thiếu dòng không ngừng hàng loạt. */
     private static final double MAX_DEACTIVATE_SHARE = 0.3;
 
-    /** Mã Sở: chữ số, chữ cái không dấu, gạch nối. */
     private static final Pattern MOET = Pattern.compile("^[0-9A-Za-z-]{4,20}$");
 
     private static final Set<String> SCHOOL_DATA_TABLES =
@@ -114,14 +104,13 @@ public class SchoolImportService {
         this.jdbc = jdbc;
     }
 
-    /** Chỉ Sở và quản trị — người thấy toàn bộ trường. */
     public void requireCityWide() {
         if (visibleSchools.current() != null) {
             throw new AccessDeniedException("Chỉ Sở và quản trị cập nhật được danh sách trường");
         }
     }
 
-    /** Giá trị chọn được trên lưới của lô: cấp học, cơ quan quản lý, phường/xã. */
+    /** Giá trị chọn được trên lưới của lô nhập. */
     public Map<String, List<String>> choices() {
         Map<String, List<String>> out = new LinkedHashMap<>();
         out.put("level", jdbc.queryForList("SELECT name FROM education_levels WHERE active ORDER BY sort_order", String.class));
@@ -136,7 +125,7 @@ public class SchoolImportService {
         return plan(inputs, deactivateMissing).checked();
     }
 
-    /** Ghi cả lô. Còn lỗi thì không ghi gì. Trả bản ghi tạo mới và giá trị cũ của bản ghi đã sửa / ngừng. */
+    /** Ghi cả lô, còn lỗi thì không ghi gì. Trả id bản ghi tạo mới và giá trị cũ của bản ghi đã sửa / ngừng. */
     @Transactional
     public Applied apply(List<Input> inputs, boolean deactivateMissing) {
         requireCityWide();
@@ -147,8 +136,7 @@ public class SchoolImportService {
         }
         List<Long> created = new ArrayList<>();
         List<Snapshot> snapshots = new ArrayList<>();
-        // Mã hai ký tự (TR của mã tài sản): trường chưa có thì cấp luôn, để trường nhập từ tệp Sở cấp được mã tài
-        // sản ngay. Cấp một lần, hoàn tác lô KHÔNG thu lại (có thể đã in tem).
+        // Cấp luôn mã hai ký tự để trường có thể cấp mã thiết bị ngay. Hoàn tác lô không thu lại mã này.
         Set<String> takenShortCodes = new HashSet<>(repository.findAllShortCodes());
         for (Row row : plan.rows) {
             School school = row.school;
@@ -156,7 +144,7 @@ public class SchoolImportService {
                 continue;
             }
             if (school == null) {
-                // Mã trường = mã Sở: người dùng tra trường bằng mã Sở cấp, không bằng mã nội bộ.
+                // Mã trường lấy theo mã Sở vì người dùng tra trường bằng mã này.
                 String code = row.moet != null ? row.moet : codes.reserveFree("schools").orElseGet(this::fallbackCode);
                 school = new School(departments.get(row.departmentId), code, row.name);
             } else {
@@ -198,8 +186,8 @@ public class SchoolImportService {
     }
 
     /**
-     * Hoàn tác một lô đã ghi: trả trường đã sửa / ngừng về giá trị cũ, xoá trường lô tạo mới. Từ chối khi trường đã bị
-     * sửa sau lúc ghi, hoặc trường mới đã có dữ liệu — gỡ lúc đó là xoá cả việc người khác đã làm.
+     * Hoàn tác một lô đã ghi: trả trường đã sửa / ngừng về giá trị cũ, xoá trường lô tạo mới.
+     * Từ chối khi trường đã bị sửa sau lúc ghi hoặc trường mới đã có dữ liệu.
      */
     @Transactional
     public void undo(List<Long> created, List<Snapshot> snapshots, Instant committedAt) {
@@ -248,7 +236,7 @@ public class SchoolImportService {
         managedSchools.invalidateAfterCommit();
     }
 
-    // ------------------------------------------------------------------ nội bộ
+    // --- nội bộ ---
 
     private static Map<String, Object> before(School s) {
         Map<String, Object> b = new HashMap<>();
@@ -343,8 +331,7 @@ public class SchoolImportService {
             byCode.put(upper(s.getCode()), s);
         }
 
-        // Tên + cấp xuất hiện mấy lần trong tệp: tên lặp (vd. hai "THPT Nguyễn Huệ") thì không ghép theo tên được —
-        // hai dòng sẽ tranh một trường cũ.
+        // Tên + cấp lặp trong tệp (ví dụ hai "THPT Nguyễn Huệ") thì không ghép theo tên, vì hai dòng sẽ tranh một trường cũ.
         Map<String, Integer> fileNames = new HashMap<>();
         for (Input in : inputs) {
             Map<String, String> v = clean(in.values());
@@ -423,8 +410,7 @@ public class SchoolImportService {
             String matchedBy = null;
             if (school == null && existing == null && row.name != null && row.levelId != null
                     && fileNames.getOrDefault(nameKey(row.name, row.levelId), 0) == 1) {
-                // Trường cũ chưa có mã Sở (946 trường của 050) và tệp không ghi "Mã trường hiện có": ghép theo tên
-                // + cấp học, để tệp của Sở cập nhật trường đã có thay vì thêm một bản trùng.
+                // Trường cũ chưa có mã Sở và tệp không ghi "Mã trường hiện có" thì ghép theo tên + cấp để không thêm bản trùng.
                 List<School> candidates = narrow(byName.getOrDefault(nameKey(row.name, row.levelId), List.of()), row);
                 if (candidates.size() == 1) {
                     school = candidates.get(0);
@@ -442,15 +428,15 @@ public class SchoolImportService {
                 }
             }
             row.school = school;
-            // Mã trường sẽ là mã Sở: trường khác đang giữ đúng mã đó thì không ghi được (mã trường là duy nhất).
+            // Mã trường sẽ lấy theo mã Sở và phải duy nhất, nên trường khác đang giữ mã này là lỗi.
             School holder = row.moet == null ? null : byCode.get(upper(row.moet));
             if (holder != null && holder != school) {
                 errors.add("Mã " + row.moet + " đang là mã trường của " + holder.getName() + " — đổi mã trường đó trước");
             }
             if (school != null && errors.isEmpty()) {
                 diff(row, school);
-                // Toàn vẹn với dữ liệu cũ: trường đã có lớp, phòng, tài sản, tài khoản thì không đổi cấp học qua tệp
-                // (lớp và định mức theo cấp sẽ lệch); đổi cơ quan quản lý thì đổi phạm vi thấy của tài khoản UBND.
+                // Đổi cấp học của trường đã có dữ liệu sẽ làm lệch lớp và định mức. Đổi cơ quan quản lý thì chỉ cảnh báo,
+                // vì tài khoản UBND cũ không còn thấy trường.
                 if (withData.contains(school.getId()) && row.fields.contains("cấp học")) {
                     errors.add("Trường " + school.getCode() + " đã có dữ liệu — không đổi cấp học qua tệp, sửa tay ở màn Trường");
                 }
@@ -511,14 +497,13 @@ public class SchoolImportService {
     }
 
     /**
-     * Cụm chữ đầu tên chỉ loại / cấp trường — bỏ khi so tên ("Trường Tiểu học X" ↔ "Tiểu Học X" ↔ "TH X";
-     * "Tiểu học, THCS và THPT X" ↔ "X"). Bỏ theo CỤM, không theo chữ lẻ: "Tiểu học Số 1", "THCS Trường Sơn"
-     * giữ nguyên phần tên.
+     * Cụm chữ đầu tên chỉ loại / cấp trường, bỏ khi so tên: "Tiểu học X" và "TH X" là một.
+     * Bỏ theo cụm, không theo chữ lẻ, để "Tiểu học Số 1", "THCS Trường Sơn" giữ đúng phần tên.
      */
     private static final Pattern NAME_PREFIX = Pattern.compile(
             "^(trung hoc pho thong|trung hoc co so|tieu hoc|pho thong|lien cap|thpt|thcs|th|va)( |$)");
 
-    /** Khoá so tên: bỏ dấu, dấu câu, chữ "Trường" đứng đầu rồi các cụm chỉ cấp ở đầu tên; kèm cấp học. */
+    /** Khoá so tên: bỏ dấu, dấu câu, chữ "Trường" và các cụm chỉ cấp ở đầu, kèm cấp học. */
     static String nameKey(String name, Long levelId) {
         String folded = SheetImport.fold(name);
         if (folded == null) {
@@ -535,9 +520,8 @@ public class SchoolImportService {
     }
 
     /**
-     * Trường cùng tên và cấp chỉ là MỘT trường khi còn khớp cơ quan quản lý hoặc phường/xã: TP.HCM mới gộp cả Bình
-     * Dương, Bà Rịa – Vũng Tàu, nên "TH Kim Đồng" ở Bến Cát không phải "TH Kim Đồng" ở Quận 7. Không còn ai thì là
-     * trường mới; còn nhiều thì ưu tiên trường cùng cơ quan, rồi cùng phường/xã.
+     * Lọc các trường cùng tên và cấp theo cơ quan quản lý rồi phường/xã, vì TP.HCM sau khi gộp có nhiều trường trùng tên.
+     * Không khớp trường nào thì coi là trường mới.
      */
     private static List<School> narrow(List<School> candidates, Row row) {
         List<School> byDepartment = candidates.stream()
@@ -557,7 +541,7 @@ public class SchoolImportService {
         return byWard;
     }
 
-    /** Trường công lập TH, THCS, THPT; dòng khác đếm là ngoài phạm vi. */
+    /** Không phải trường công lập TH, THCS, THPT. */
     private static boolean outOfScope(Map<String, String> v) {
         String type = SheetImport.fold(v.get("type"));
         if (type != null && !type.equals("cong lap")) {
@@ -598,7 +582,7 @@ public class SchoolImportService {
         }
     }
 
-    /** Cấp học theo mã (TH, THCS, THPT) hoặc tên (Tiểu học…), không phân biệt dấu. */
+    /** Cấp học theo mã hoặc tên, không phân biệt dấu. */
     private Map<String, Long> levelLookup() {
         Map<String, Long> map = new HashMap<>();
         jdbc.query("SELECT id, code, name, short_name FROM education_levels WHERE active", rs -> {
@@ -613,7 +597,7 @@ public class SchoolImportService {
         return map;
     }
 
-    /** Cột 1 là id, cột 2 là tên. */
+    /** Câu SQL trả cột 1 là id, cột 2 là tên. */
     private SheetImport.NameIndex names(String sql) {
         SheetImport.NameIndex index = new SheetImport.NameIndex();
         jdbc.query(sql, rs -> {

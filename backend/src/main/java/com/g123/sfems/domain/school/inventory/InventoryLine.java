@@ -20,25 +20,21 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Một tài sản trên sổ lúc mở phiếu: sổ nói gì ({@code expected*}) và tổ kiểm kê
- * thấy gì ({@code found*}).
- *
- * <p>Không kế thừa {@code VoucherEquipmentLine}: dòng kiểm kê phải sống lâu hơn hồ sơ thiết bị (296). Thiết bị kiểm kê
- * ghi Mất thì hồ sơ xoá được, khoá ngoại thành {@code NULL}, còn biên bản đọc mã và tên từ bản chụp lúc lập phiếu. Liên
- * kết thiết bị vì thế phải {@code optional} — liên kết bắt buộc làm Hibernate nối INNER JOIN và dòng mất thiết bị biến
- * khỏi biên bản.
+ * Một dòng kiểm kê: sổ ghi gì ({@code expected*}) và tổ kiểm kê thấy gì ({@code found*}).
+ * Hồ sơ thiết bị đã mất có thể bị xoá sau khi duyệt, khi đó {@link #equipment} thành {@code null} và biên bản đọc
+ * mã, tên chụp lúc lập phiếu. Không để {@code optional = false}: INNER JOIN sẽ làm mất các dòng này.
  */
 @Entity
 @Table(name = "inventory_lines")
 public class InventoryLine {
 
-    /** Loại chênh lệch. Một dòng có thể vừa sai vị trí vừa sai tình trạng vừa thiếu số lượng. */
+    /** Loại chênh lệch. Một dòng có thể có nhiều loại cùng lúc. */
     public enum Discrepancy {
         MISSING,
         WRONG_ROOM,
-        /** Thấy, nhưng tình trạng thực tế khác tình trạng trên sổ — duyệt biên bản ghi tình trạng mới vào hồ sơ. */
+        /** Tình trạng thực tế khác trên sổ. Duyệt biên bản thì ghi tình trạng mới vào hồ sơ. */
         CONDITION,
-        /** Hoá chất, vật tư theo lô: đếm được ít hơn số trên sổ. */
+        /** Hoá chất, vật tư theo lô đếm được ít hơn số trên sổ. */
         SHORTAGE
     }
 
@@ -53,15 +49,12 @@ public class InventoryLine {
     @JoinColumn(name = "session_id", nullable = false)
     private InventorySession session;
 
-    /**
-     * Thiết bị trên sổ. Nạp EAGER cùng dòng: đọc được phiếu thì đọc được những thiết bị phiếu nói tới. {@code null}:
-     * hồ sơ đã bị xoá sau khi biên bản duyệt xong (chỉ thiết bị đã Mất mới xoá được).
-     */
+    /** Thiết bị trên sổ, {@code null} khi hồ sơ đã bị xoá sau khi biên bản duyệt xong. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "equipment_id")
     private Equipment equipment;
 
-    /** Mã thiết bị chụp lúc lập phiếu — biên bản vẫn đọc được khi hồ sơ đã xoá. */
+    /** Mã thiết bị chụp lúc lập phiếu, để biên bản vẫn đọc được khi hồ sơ đã xoá. */
     @Column(name = "equipment_code", length = 64)
     private String equipmentCode;
 
@@ -71,7 +64,7 @@ public class InventoryLine {
     @Column(length = 255)
     private String note;
 
-    /** Trường chứng từ riêng của loại phiếu, JSON — hình dạng do {@code voucher-forms/*.json} quyết định. */
+    /** Trường chứng từ riêng của loại phiếu, JSON theo {@code voucher-forms}. */
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private String details = "{}";
@@ -84,7 +77,7 @@ public class InventoryLine {
     @Column(name = "expected_condition", length = 20)
     private EquipmentCondition expectedCondition;
 
-    /** {@code null}: chưa kiểm tới. */
+    /** Có thấy thiết bị không, {@code null} là chưa kiểm tới. */
     @Column
     private Boolean found;
 
@@ -96,18 +89,18 @@ public class InventoryLine {
     @Column(name = "found_condition", length = 20)
     private EquipmentCondition foundCondition;
 
-    /** Số lượng trên sổ lúc lập phiếu — chỉ có ở tài sản quản lý theo số lượng (hoá chất, vật tư theo lô). */
+    /** Số lượng trên sổ lúc lập phiếu, chỉ có ở hoá chất, vật tư quản lý theo lô. */
     @Column(name = "expected_quantity", precision = 18, scale = 3)
     private BigDecimal expectedQuantity;
 
-    /** Số đếm được; {@code null} = chưa đếm (coi như đủ khi đã ghi "có"). */
+    /** Số đếm được, {@code null} là chưa đếm (coi như đủ khi đã ghi có). */
     @Column(name = "counted_quantity", precision = 18, scale = 3)
     private BigDecimal countedQuantity;
 
     /**
-     * Chênh lệch giữa sổ và thực tế. Rỗng là khớp (hoặc chưa kiểm). Cùng phép đếm với SQL của
-     * {@code InventorySessionService.summaries}, {@code InventoryDiscrepancies} và báo cáo kiểm kê — đổi một bên thì
-     * đổi các bên kia.
+     * Các chênh lệch giữa sổ và thực tế, rỗng là khớp hoặc chưa kiểm.
+     * Cùng phép đếm với SQL của {@code InventorySessionService.summaries}, {@code InventoryDiscrepancies} và báo cáo
+     * kiểm kê, sửa một chỗ phải sửa các chỗ kia.
      */
     public Set<Discrepancy> discrepancies() {
         Set<Discrepancy> result = EnumSet.noneOf(Discrepancy.class);
@@ -159,7 +152,7 @@ public class InventoryLine {
         }
     }
 
-    /** Mã thiết bị: của hồ sơ khi còn, không thì bản chụp lúc lập phiếu. */
+    /** Mã thiết bị của hồ sơ, hồ sơ đã xoá thì lấy bản chụp lúc lập phiếu. */
     public String getEquipmentCode() {
         return equipment != null ? equipment.getCode() : equipmentCode;
     }

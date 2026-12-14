@@ -14,12 +14,9 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 
 /**
- * Một HOÁ ĐƠN (chứng từ) của phiếu ghi tăng (254): nhà cung cấp, mã số thuế, số, ngày, nguồn kinh phí, hình thức mua
- * sắm. Thiết bị của phiếu nằm dưới hoá đơn của nó ({@link EquipmentIntakeLine#getDocument()}); tệp hoá đơn gắn vào đây
- * ({@code attachments.resource = equipment_intake_documents}).
- *
- * <p>Giá trị của hoá đơn được CHÉP xuống các dòng của nó mỗi lần lưu — sinh tài sản, báo cáo đọc dòng
- * ({@code EquipmentIntakeLine.effective*}) như trước.
+ * Một hoá đơn của phiếu ghi tăng, gom các dòng thiết bị qua {@link EquipmentIntakeLine#getDocument()}.
+ * Tệp hoá đơn gắn vào đây với {@code attachments.resource = equipment_intake_documents}.
+ * Mỗi lần lưu, giá trị hoá đơn được chép xuống các dòng nên chỗ khác vẫn đọc {@code EquipmentIntakeLine.effective*}.
  */
 @Entity
 @Table(name = "equipment_intake_documents")
@@ -36,11 +33,11 @@ public class EquipmentIntakeDocument extends BaseEntity {
     @Column(length = 255)
     private String supplier;
 
-    /** Mã số thuế của nhà cung cấp — 10 hoặc 13 số (chi nhánh: 10 số, gạch, 3 số). */
+    /** Mã số thuế của nhà cung cấp: 10 số, hoặc 13 số với chi nhánh (10 số, gạch, 3 số). */
     @Column(name = "tax_code", length = 20)
     private String taxCode;
 
-    /** Liên hệ của nhà cung cấp — số điện thoại HOẶC email, để liên hệ khi hàng có vấn đề (256, 257). */
+    /** Số điện thoại hoặc email của nhà cung cấp. */
     @Column(length = 254)
     private String contact;
 

@@ -11,32 +11,17 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
 /**
- * Mints the access tokens the API authorises requests with.
- *
- * <p>The token identifies the caller and nothing more: a subject, a username
- * and a lifetime. It deliberately carries <em>no</em> roles and no permission
- * codes.
- *
- * <p>Stamping them in used to make authorising a request a pure signature
- * check, but it also made the token grow with the permission model — an
- * application with a few hundred codes ends up sending kilobytes of header on
- * every request, and every request is where it hurts. Authorities are therefore
- * resolved per request from the database instead; see
- * {@code AuthorizationService}.
- *
- * <p>Two things follow from that, both improvements. A permission taken away
- * takes effect on the next request rather than at the next token expiry, and a
- * disabled account stops being able to use the token it already holds. What it
- * costs is one indexed read per request, which is the price of not being stale.
+ * Cấp access token. Token không chứa vai trò hay mã quyền, quyền được {@code AuthorizationService} nạp theo từng request,
+ * nên thu hồi quyền hoặc khoá tài khoản có hiệu lực ngay.
  */
 @Service
 public class JwtService {
 
-    /** Claim holding the username, for messages and audit text. */
+    /** Tên đăng nhập. */
     public static final String CLAIM_USERNAME = "username";
     /** Phiên đăng nhập của access token. */
     public static final String CLAIM_SESSION = "sid";
-    /** Loại tài khoản (docs/kien-truc/11) — cổng API chặn theo nó trước mọi kiểm quyền. */
+    /** Loại tài khoản, dùng để chặn theo cổng trước khi kiểm quyền. */
     public static final String CLAIM_USER_TYPE = "userType";
 
     private final JwtEncoder encoder;
@@ -49,18 +34,12 @@ public class JwtService {
         this.adminPortal = adminPortal;
     }
 
-    /**
-     * An access token for {@code user}, valid from now for the configured TTL.
-     *
-     * <p>{@code sub} is the user id as a string: it is what
-     * {@link CurrentUser#id()} reads back and what the authorities are resolved
-     * from, so it has to stay parseable as a {@code long}.
-     */
+    /** Cấp access token cho {@code user}. {@code sub} là id người dùng, {@link CurrentUser#id()} đọc lại từ đó. */
     public String issueAccessToken(User user, Instant issuedAt) {
         return issueAccessToken(user, issuedAt, null);
     }
 
-    /** @param sessionId phiên đăng nhập của token (claim {@code sid}) — để biết "phiên đang dùng". */
+    /** @param sessionId phiên đăng nhập của token (claim {@code sid}) */
     public String issueAccessToken(User user, Instant issuedAt, String sessionId) {
         JwtClaimsSet.Builder builder = JwtClaimsSet.builder()
                 .issuer(properties.issuer())
@@ -78,12 +57,12 @@ public class JwtService {
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
-    /** Seconds until an access token issued now for {@code user} expires — the {@code expiresIn} the client is told. */
+    /** Số giây còn hiệu lực của token cấp lúc này cho {@code user}, trả về client ở {@code expiresIn}. */
     public long accessTokenTtlSeconds(User user) {
         return accessTokenTtl(user).toSeconds();
     }
 
-    /** Tài khoản SYSTEM có hạn ngắn riêng ({@code app.portal.admin-access-token-ttl}, cổng Admin cách ly). */
+    /** Tài khoản SYSTEM có hạn riêng ({@code app.portal.admin-access-token-ttl}). */
     private Duration accessTokenTtl(User user) {
         return adminPortal.accessTokenTtl(user.getUserType(), properties.accessTokenTtl());
     }

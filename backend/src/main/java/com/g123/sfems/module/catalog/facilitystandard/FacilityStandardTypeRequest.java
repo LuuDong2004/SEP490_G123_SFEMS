@@ -13,8 +13,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Chuẩn của MỘT loại CSVC ở một cấp học, đủ ba mức trong một lần lưu (291). Mức không có điều kiện nào = không có yêu cầu
- * riêng: theo mức dưới.
+ * Chuẩn của một loại CSVC ở một cấp học, gửi đủ ba mức trong một lần lưu.
+ * Mức không có điều kiện nào là không có yêu cầu riêng, theo mức dưới.
  */
 public record FacilityStandardTypeRequest(
         @NotBlank(message = "Vui lòng chọn cấp học") String levelCode,

@@ -13,12 +13,9 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 
 /**
- * Đọc thân một tệp Word .docx thành dãy KHỐI theo đúng thứ tự trong văn bản: đoạn văn và bảng. Bảng được trải
- * thành lưới chữ nhật — ô gộp cột ({@code gridSpan}) chép sang mọi cột nó phủ, ô gộp hàng ({@code vMerge}) chép
- * xuống mọi hàng nó phủ — để người đọc lấy ô theo chỉ số cột như một bảng tính.
- *
- * <p>Tự viết trên StAX như {@link SpreadsheetReader}, cùng các chốt an toàn: kiểm chữ ký zip, trần kích thước sau
- * giải nén, tắt DTD và thực thể ngoài (tệp tải lên là dữ liệu không tin cậy).
+ * Đọc tệp Word .docx thành các khối theo đúng thứ tự: đoạn văn và bảng. Bảng có ô gộp được trải ra, chữ của ô gộp chép
+ * sang mọi ô nó phủ, để đọc theo chỉ số cột.
+ * Tệp tải lên không tin cậy nên phải giới hạn kích thước sau giải nén, tắt DTD và external entity.
  */
 public final class DocxReader {
 
@@ -31,15 +28,15 @@ public final class DocxReader {
     private DocxReader() {
     }
 
-    /** Một khối của thân văn bản. */
+    /** Một khối của văn bản. */
     public sealed interface Block permits Paragraph, Table {
     }
 
-    /** Đoạn văn ngoài bảng — chữ đã gộp khoảng trắng. */
+    /** Đoạn văn ngoài bảng, đã gộp khoảng trắng. */
     public record Paragraph(String text) implements Block {
     }
 
-    /** Bảng đã trải ô gộp: mỗi hàng cùng số cột; chữ trong ô giữ xuống dòng giữa các đoạn. */
+    /** Bảng đã trải ô gộp, chữ trong ô giữ xuống dòng giữa các đoạn. */
     public record Table(List<List<String>> rows) implements Block {
     }
 
@@ -70,7 +67,7 @@ public final class DocxReader {
         throw new FieldValidationException("file", "Tệp .docx không có nội dung văn bản (thiếu word/document.xml)");
     }
 
-    /** Một ô đang đọc: chữ, số cột nó phủ, và có phải ô nối tiếp của một ô gộp hàng. */
+    /** Một ô đang đọc: chữ, số cột nó phủ, có phải ô nối tiếp của ô gộp hàng không. */
     private static final class Cell {
         final StringBuilder text = new StringBuilder();
         int span = 1;
@@ -130,7 +127,7 @@ public final class DocxReader {
                             }
                         }
                         case "vMerge" -> {
-                            // <w:vMerge/> (không val) hoặc val="continue" là ô nối tiếp; val="restart" là ô đầu.
+                            // <w:vMerge/> không có val hoặc val="continue" là ô nối tiếp, val="restart" là ô đầu.
                             if (tableDepth == 1 && cell != null) {
                                 String v = x.getAttributeValue(W, "val");
                                 cell.continued = v == null || v.equals("continue");
@@ -231,7 +228,7 @@ public final class DocxReader {
         return out;
     }
 
-    /** Mỗi đoạn trong ô một dòng, khoảng trắng gộp lại, bỏ dòng trống. */
+    /** Mỗi đoạn trong ô một dòng, gộp khoảng trắng, bỏ dòng trống. */
     private static String cellText(String raw) {
         StringBuilder sb = new StringBuilder();
         for (String part : raw.split("\n")) {

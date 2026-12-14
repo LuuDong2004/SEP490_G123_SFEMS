@@ -8,15 +8,9 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MappedSuperclass;
 
 /**
- * Dữ liệu THUỘC MỘT TRƯỜNG (cán bộ, cơ sở, khối nhà, phòng...): cùng năm trường
- * chung của danh mục, cộng trường sở hữu.
- *
- * <p>Phân quyền dòng dựa trên {@link #school}: cán bộ trường chỉ thấy dòng có
- * {@code school.id = user.schoolId}. Trường là khoá ngoại BẮT BUỘC, nên không có dòng
- * "vô chủ" nào để rò sang trường khác.
- *
- * <p>Mã chỉ cần duy nhất TRONG một trường — hai trường cùng có cán bộ "CB0001"
- * là bình thường. Database giữ bằng unique {@code (school_id, code)}.
+ * Dữ liệu thuộc một trường (cán bộ, cơ sở, khối nhà, phòng…). Trường bắt buộc, phân quyền dòng dựa trên
+ * {@code school.id = user.schoolId}.
+ * Mã chỉ cần duy nhất trong một trường: unique {@code (school_id, code)}.
  */
 @MappedSuperclass
 public abstract class SchoolOwnedEntity extends CatalogEntity {

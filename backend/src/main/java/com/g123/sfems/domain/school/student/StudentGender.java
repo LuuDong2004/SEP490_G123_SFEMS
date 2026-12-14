@@ -1,6 +1,6 @@
 package com.g123.sfems.domain.school.student;
 
-/** Giới tính của học sinh — lưu tên hằng ({@code MALE} / {@code FEMALE}), trống là chưa khai. */
+/** Giới tính của học sinh, trống là chưa khai. */
 public enum StudentGender {
 
     MALE("Nam"),

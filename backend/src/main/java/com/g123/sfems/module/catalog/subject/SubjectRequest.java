@@ -10,11 +10,9 @@ import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 
-/** Payload tạo môn học: năm trường chung + mã dạy học + danh sách cấp học. */
+/** Payload tạo môn học. */
 public record SubjectRequest(
-        // Mã danh mục không còn nhập tay: máy chủ gán bằng mã môn dạy học —
-        // hai ô mã trên form làm người nhập không biết ô nào là thật. Để trống
-        // ("" của form ẩn ô Mã) hay vắng hẳn đều là "máy chủ cấp".
+        // Máy chủ gán bằng mã môn dạy học, giá trị gửi lên bị bỏ qua.
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
         @NotBlank(message = "Vui lòng nhập tên")

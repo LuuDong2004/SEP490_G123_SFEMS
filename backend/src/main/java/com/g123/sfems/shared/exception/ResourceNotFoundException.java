@@ -2,13 +2,11 @@ package com.g123.sfems.shared.exception;
 
 import java.util.Map;
 
-/** Raised when a resource is addressed by an id that does not exist. */
+/** Không tìm thấy bản ghi theo id. */
 public class ResourceNotFoundException extends RuntimeException {
 
     /**
-     * Tên loại bản ghi cho người dùng đọc. Nơi ném ngoại lệ truyền tên lớp ("EquipmentIntake") vì đó
-     * là thứ nó có trong tay; câu trả lời thì tới thẳng màn hình, nên dịch ở MỘT chỗ này thay vì ở
-     * hơn trăm chỗ ném. Tên chưa có trong bảng thì dùng câu chung, không lộ tên lớp Java.
+     * Tên loại bản ghi hiện cho người dùng, tra theo tên lớp. Tên không có ở đây thì dùng câu chung, không lộ tên lớp Java.
      */
     private static final Map<String, String> LABELS = Map.ofEntries(
             Map.entry("School", "trường"), Map.entry("User", "tài khoản"), Map.entry("Role", "vai trò"),
@@ -37,7 +35,7 @@ public class ResourceNotFoundException extends RuntimeException {
     private static String message(String resource, Object id) {
         String label = LABELS.get(resource);
         if (label == null) {
-            // Nơi ném đã truyền sẵn tên tiếng Việt ("Trường") thì dùng luôn; tên lớp Java thì không.
+            // Nơi ném có thể đã truyền sẵn tên tiếng Việt thì dùng luôn.
             label = resource != null && resource.chars().anyMatch(c -> c > 127) ? resource.toLowerCase() : "bản ghi";
         }
         return "Không tìm thấy %s (mã số %s) — có thể đã bị xoá hoặc nằm ngoài phạm vi dữ liệu của bạn"

@@ -13,7 +13,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
-/** Payload sửa văn bản quy định. {@code null} là để nguyên; {@code effectiveTo} luôn được ghi (form gửi đủ). */
+/** Payload sửa văn bản quy định. {@code null} là để nguyên, riêng {@code effectiveTo} luôn được ghi vì form gửi đủ. */
 public record LegalDocumentPatchRequest(
         @Size(min = 1, message = "Vui lòng nhập số hiệu")
         @Text(value = FieldRule.SHORT_TEXT, label = "Số hiệu", max = 50)

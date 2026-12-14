@@ -21,21 +21,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * One row-level policy, editable at runtime.
- *
- * <p>The other half of the design lives in source code, as a
- * {@code RowLevelPolicySet} bean, and can express anything Java can. This half
- * is data: a closed vocabulary, an admin screen, an audit trail, and a switch
- * to turn it off. The split is what lets policies be both expressive and
- * editable-by-a-person without an expression language anywhere near the
- * runtime.
- *
- * <p>{@link #getScope()} holds a {@code ScopeTree} as JSON. It is kept as a
- * string rather than mapped to the record hierarchy, because the entity is
- * storage and the tree is a compiled artefact: parsing and type-checking it
- * needs the resource's field declarations, which are not the persistence
- * layer's business. A tree that no longer compiles is quarantined at load
- * rather than making the row unreadable.
+ * Một chính sách phân quyền dòng sửa được trên màn quản trị. Phần khai trong code nằm ở các bean
+ * {@code RowLevelPolicySet}.
+ * {@link #getScope()} giữ JSON của {@code ScopeTree}. Cây không biên dịch được thì bị tắt lúc nạp, dòng vẫn đọc được.
  */
 @Entity
 @Table(name = "row_level_policy")
@@ -49,55 +37,38 @@ public class RowLevelPolicy {
     @Column(nullable = false, length = 8)
     private PolicyKind kind;
 
-    /**
-     * The role this widens — null, and only null, for a {@link PolicyKind#FILTER}.
-     *
-     * <p>{@code ON DELETE CASCADE}, which is the deliberate exception to the
-     * {@code RESTRICT} the rest of this schema uses. An orphaned scope is not
-     * data worth keeping; it is a fragment of a rule about nobody.
-     */
+    /** Vai được mở rộng phạm vi, chỉ {@code null} với {@link PolicyKind#FILTER}. Xoá vai thì xoá luôn chính sách. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "role_id")
     private Role role;
 
-    /** The resource name, verbatim: {@code tasks}, {@code blog_posts}. */
+    /** Tên resource, ví dụ {@code schools}. */
     @Column(nullable = false, length = 64)
     private String resource;
 
-    /** {@code read}, {@code write} or {@code delete}. Checked against the registry in code, not by a constraint. */
+    /** {@code read}, {@code write} hoặc {@code delete}, kiểm trong code chứ không bằng ràng buộc database. */
     @Column(nullable = false, length = 16)
     private String action;
 
     @Column(nullable = false, length = 160)
     private String name;
 
-    /** Free-form grouping, for the admin screen only. */
+    /** Tên nhóm tự do, chỉ để màn quản trị gom nhóm. */
     @Column(name = "policy_group", length = 64)
     private String policyGroup;
 
     @Column(length = 500)
     private String description;
 
-    /** The condition tree as JSON. {@code {"all":[]}} is the empty tree — the full scope. */
+    /** Cây điều kiện dạng JSON. {@code {"all":[]}} là cây rỗng, tức không giới hạn. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private String scope;
 
     /**
-     * The {@code WITH CHECK} clause: what the row is allowed to look like
-     * <em>after</em> a write. Null means "the same as {@link #scope}", which is
-     * both Postgres's default and the safe one — a condition applied to the
-     * resulting state is what stops a row being pushed out of its writer's own
-     * sight.
-     *
-     * <p>It has to be separable, though, because the two clauses answer
-     * different questions once the condition is about workflow state rather
-     * than ownership. "You may edit drafts" is a statement about which rows may
-     * be touched; applied to the state after the save it also forbids
-     * publishing one, which makes the only meaningful edit impossible.
-     *
-     * <p>Only meaningful for {@code write}: {@code read} and {@code delete}
-     * leave no new state to check.
+     * Điều kiện trên trạng thái của dòng sau khi ghi, {@code null} là dùng lại {@link #scope}.
+     * Tách riêng cho trường hợp như "được sửa bản nháp": nếu áp cả sau khi ghi thì không ai chuyển được nháp sang
+     * trạng thái khác. Chỉ có nghĩa với {@code write}.
      */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "check_scope", columnDefinition = "jsonb")
@@ -106,23 +77,11 @@ public class RowLevelPolicy {
     @Column(nullable = false)
     private boolean enabled = true;
 
-    /**
-     * Why this policy was disabled at load, when it was.
-     *
-     * <p>Filled by the quarantine path: a schema that moved under an existing
-     * policy, a hand-run migration, a restore from an old backup. Refusing to
-     * start over one row of data would turn a configuration error into an
-     * outage, at an arbitrary later restart, with nobody able to connect the
-     * two events.
-     */
+    /** Lý do chính sách bị tắt lúc nạp (ví dụ cột đã đổi). Tắt riêng dòng lỗi để ứng dụng vẫn khởi động được. */
     @Column(name = "invalid_reason", length = 500)
     private String invalidReason;
 
-    /**
-     * Who wrote it. {@code ON DELETE SET NULL}, the same call as
-     * {@code tasks.created_by_id}: worth keeping, not worth refusing to delete
-     * a leaver's account over.
-     */
+    /** Người tạo. Xoá tài khoản thì cột này về {@code null}. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "created_by_id")
     private User createdBy;
@@ -230,7 +189,7 @@ public class RowLevelPolicy {
         this.scope = scope;
     }
 
-    /** Null when the write check reuses {@link #getScope()}. */
+    /** {@code null} khi kiểm sau khi ghi dùng lại {@link #getScope()}. */
     public String getCheckScope() {
         return checkScope;
     }
@@ -239,7 +198,7 @@ public class RowLevelPolicy {
         this.checkScope = checkScope;
     }
 
-    /** The tree that actually governs the state after a write. */
+    /** Cây điều kiện thực sự áp cho trạng thái sau khi ghi. */
     public String effectiveCheckScope() {
         return checkScope == null ? scope : checkScope;
     }

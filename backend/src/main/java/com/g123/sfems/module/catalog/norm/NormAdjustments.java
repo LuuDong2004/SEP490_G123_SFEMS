@@ -9,17 +9,10 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Luật thuần của điều chỉnh một dòng danh mục tối thiểu (changelog 276) — không chạm CSDL, để kiểm riêng được:
- * <ul>
- *   <li>{@link #checkReduce}: định mức sau giảm phải ÍT HƠN định mức gốc;</li>
- *   <li>{@link #suggest}: đọc câu ghi chú của phụ lục, đoán kiểu điều chỉnh — chỉ là gợi ý, form có nút "Dùng gợi ý",
- *       không tự áp.</li>
- * </ul>
- */
+/** Kiểm và gợi ý điều chỉnh của một dòng danh mục tối thiểu, không truy cập database. */
 public final class NormAdjustments {
 
-    /** Gợi ý từ ghi chú. {@code kind == null}: ghi chú không có câu điều chỉnh nào nhận ra được. */
+    /** Gợi ý từ ghi chú, {@code kind == null} là không nhận ra câu điều chỉnh nào. */
     public record Suggestion(AdjustKind kind, BigDecimal quantity, NormBasis basis, Integer basisSize, String condition,
             String substituteText, Boolean substituteRequired, String group, Integer groupPick, String basisText) {
 
@@ -27,8 +20,7 @@ public final class NormAdjustments {
     }
 
     /**
-     * Độ "lớn" của đối tượng tính: một học sinh < một lớp / một giáo viên / một phòng < cả trường. Đổi sang đối tượng
-     * lớn hơn với số không nhiều hơn là giảm; đổi ngang (lớp → giáo viên) không so được.
+     * Thứ bậc của đối tượng tính. Đổi sang đối tượng bậc cao hơn với số không nhiều hơn là giảm, cùng bậc thì không so được.
      */
     private static final Map<NormBasis, Integer> RANK = Map.of(
             NormBasis.PER_STUDENT, 0,
@@ -47,8 +39,8 @@ public final class NormAdjustments {
             NormBasis.PER_SCHOOL, "trường");
 
     /**
-     * "01 bộ/02HS", "1 bộ/2 HS", "01/2HS", "01 bộ/ lớp", "01 cái/5 lớp". So bằng lookingAt ở đầu từng dãy số
-     * ({@link #findRatio}), lượng từ chiếm hữu: các đoạn không nhả ký tự cho nhau, không thử lui bậc hai.
+     * Khớp "01 bộ/02HS", "1 bộ/2 HS", "01/2HS", "01 bộ/ lớp", "01 cái/5 lớp". Dùng lượng từ chiếm hữu để không thử lui,
+     * gọi qua {@link #findRatio}.
      */
     private static final Pattern RATIO = Pattern.compile(
             "(\\d++)\\s*+(?:\\p{L}++\\s*+)?/\\s*+(\\d++)?\\s*+(HS|học sinh|lớp|GV|giáo viên|phòng|trường)",
@@ -66,7 +58,7 @@ public final class NormAdjustments {
     private static final Pattern SHARED = Pattern.compile("(?:dùng|sử dụng) chung",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
-    // Số 0 đứng đầu nằm luôn trong nhóm số (Integer.parseInt tự bỏ). Chiếm hữu để không thử lui giữa các đoạn.
+    // Lượng từ chiếm hữu để không thử lui giữa các đoạn.
     private static final Pattern CHOOSE = Pattern.compile("(?:lựa )?chọn\\s++(\\d++)\\s++trong\\s++(\\d++)\\s*+([^.;,()\\n]*+)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
@@ -74,9 +66,8 @@ public final class NormAdjustments {
     }
 
     /**
-     * Như {@code RATIO.matcher(text).find(from)} nhưng chỉ thử ở {@code from} và ở đầu mỗi dãy chữ số sau đó. Thử từ
-     * giữa một dãy số không bao giờ khớp khi đầu dãy đã hỏng (phần sau dãy vẫn y nguyên), nên kết quả như find();
-     * find() thử lại ở mọi vị trí thì mất thời gian bậc hai trên dãy số dài.
+     * Như {@code RATIO.matcher(text).find(from)} nhưng chỉ thử ở đầu mỗi dãy chữ số. Kết quả như find() mà không mất thời
+     * gian bậc hai trên dãy số dài.
      */
     private static Matcher findRatio(String text, int from) {
         Matcher m = RATIO.matcher(text);
@@ -95,7 +86,7 @@ public final class NormAdjustments {
         return c >= '0' && c <= '9';
     }
 
-    /** Bỏ các ký tự trong {@code chars} ở cuối chuỗi — thay regex "[,:)]+$" vốn thử lui bậc hai khi gọi replaceAll. */
+    /** Bỏ các ký tự trong {@code chars} ở cuối chuỗi. Không dùng regex "[,:)]+$" vì bị thử lui bậc hai. */
     private static String stripTrailing(String s, String chars) {
         int end = s.length();
         while (end > 0 && chars.indexOf(s.charAt(end - 1)) >= 0) {
@@ -105,9 +96,8 @@ public final class NormAdjustments {
     }
 
     /**
-     * Định mức sau giảm ({@code quantity} / {@code size} {@code basis}) phải ít hơn định mức gốc. Cùng đối tượng thì so
-     * tỉ lệ (1 bộ / 2 HS &lt; 1 bộ / 1 HS); đối tượng lớn hơn (lớp → trường) thì số không được nhiều hơn; đổi ngang không
-     * nhận.
+     * Định mức sau giảm phải ít hơn định mức gốc. Cùng đối tượng thì so tỉ lệ (1 bộ / 2 HS &lt; 1 bộ / 1 HS).
+     * Đổi sang đối tượng lớn hơn (lớp → trường) thì số không được nhiều hơn, đổi ngang thì không nhận.
      */
     public static void checkReduce(BigDecimal baseQuantity, NormBasis baseBasis, Integer baseSize,
             BigDecimal quantity, NormBasis basis, Integer size) {
@@ -142,7 +132,7 @@ public final class NormAdjustments {
         }
     }
 
-    /** Đọc câu ghi chú của phụ lục, đoán kiểu điều chỉnh. Không nhận ra thì {@link Suggestion#NONE}. */
+    /** Đoán kiểu điều chỉnh từ ghi chú của phụ lục, không nhận ra thì trả {@link Suggestion#NONE}. */
     public static Suggestion suggest(String note) {
         if (note == null || note.isBlank()) {
             return Suggestion.NONE;

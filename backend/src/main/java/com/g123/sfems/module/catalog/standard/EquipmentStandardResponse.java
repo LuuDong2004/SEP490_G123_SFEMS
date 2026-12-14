@@ -13,14 +13,14 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một bộ tiêu chuẩn, kèm văn bản căn cứ. */
+/** Phản hồi của một bộ tiêu chuẩn, kèm văn bản căn cứ. */
 public record EquipmentStandardResponse(
         Long id,
         String code,
         String name,
         Integer sortOrder,
         Boolean active,
-        /** DRAFT / ACTIVE / RETIRED — nháp, đang áp dụng, hết hiệu lực. */
+        /** DRAFT là nháp, ACTIVE là đang áp dụng, RETIRED là hết hiệu lực. */
         StandardStatus status,
         String note,
         RefSummary educationLevel,
@@ -29,12 +29,12 @@ public record EquipmentStandardResponse(
         String standardVersion,
         RefSummary previousStandard,
         List<Document> documents,
-        /** Lần sửa: AMENDMENT (sửa đổi, bổ sung) / CORRECTION (đính chính); trống với bộ gốc. */
+        /** AMENDMENT là sửa đổi, bổ sung, CORRECTION là đính chính, trống với bộ gốc. */
         RevisionKind revisionKind,
-        /** Văn bản của lần sửa — id một dòng trong {@code documents}. */
+        /** Id văn bản của lần sửa trong {@code documents}. */
         Long revisionDocumentId,
         String revisionNote,
-        /** Lúc xác nhận áp dụng / lúc hết hiệu lực (bộ mới thay nó được áp dụng). */
+        /** Lúc áp dụng và lúc hết hiệu lực. */
         Instant appliedAt,
         Instant retiredAt,
         Instant createdAt,

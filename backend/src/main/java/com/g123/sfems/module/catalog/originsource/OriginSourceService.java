@@ -10,10 +10,8 @@ import com.g123.sfems.shared.exception.FieldValidationException;
 import org.springframework.stereotype.Service;
 
 /**
- * Nguồn hình thành — danh mục CỐ ĐỊNH: sáu dòng mang mã của {@link OriginRule}, đặt bởi changelog
- * {@code 109}. Đọc như mọi danh mục; thêm - sửa - xoá bị từ chối, vì luật nghiệp vụ rẽ nhánh theo
- * từng giá trị (nguồn kinh phí nào đi kèm, có hình thức mua sắm không) và một dòng tự thêm sẽ không
- * có luật nào. Feature khác cần phân giải một mục thì gọi {@code get(id)} hoặc {@link #of(OriginRule)}.
+ * Nguồn hình thành. Danh mục cố định theo {@link OriginRule} nên không cho thêm, sửa, xoá, vì code rẽ nhánh theo từng
+ * giá trị và dòng tự thêm sẽ không có quy tắc nào.
  */
 @Service
 public class OriginSourceService extends CatalogService<OriginSource, CatalogRequest, CatalogPatchRequest> {
@@ -35,7 +33,7 @@ public class OriginSourceService extends CatalogService<OriginSource, CatalogReq
         return true;
     }
 
-    /** Dòng danh mục của một nguồn hình thành cố định — cho phiếu ghi tăng sinh từ phiếu nghiệp vụ khác. */
+    /** Dòng danh mục của một nguồn hình thành, dùng khi phiếu ghi tăng sinh từ phiếu nghiệp vụ khác. */
     public OriginSource of(OriginRule rule) {
         return repository.findBySystemKey(rule.name())
                 .orElseThrow(() -> new IllegalStateException("Thiếu nguồn hình thành " + rule.name() + " trong danh mục"));

@@ -8,7 +8,7 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import org.springframework.stereotype.Service;
 
-/** Nghiệp vụ danh mục phường/xã — dùng nguyên khuôn chung của danh mục. */
+/** Nghiệp vụ danh mục phường/xã. */
 @Service
 public class WardService extends CatalogService<Ward, CatalogRequest, CatalogPatchRequest> {
 
@@ -21,13 +21,13 @@ public class WardService extends CatalogService<Ward, CatalogRequest, CatalogPat
         super(repository, rowLevel, Ward.class, Ward::new, "Phường/Xã");
     }
 
-    /** Hai phường cùng tên thì ô chọn địa chỉ trường không phân biệt được (dữ liệu TP.HCM 2025 không trùng tên). */
+    /** Phường trùng tên thì ô chọn địa chỉ của trường không phân biệt được. */
     @Override
     protected boolean uniqueName() {
         return true;
     }
 
-    /** Mã phường/xã theo danh mục hành chính quốc gia: 5 chữ số (vd. 26734). Tệp nhập đi lối riêng (WardImportService). */
+    /** Mã phường/xã nhập tay phải đúng 5 chữ số theo danh mục hành chính quốc gia. */
     @Override
     protected void applyCreate(Ward item, CatalogRequest request) {
         if (item.getCode() != null && !item.getCode().isBlank() && !item.getCode().matches("^[0-9]{5}$")) {

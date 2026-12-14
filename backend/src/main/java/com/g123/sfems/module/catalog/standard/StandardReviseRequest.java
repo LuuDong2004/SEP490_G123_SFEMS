@@ -11,12 +11,11 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.Valid;
 
 /**
- * Thân của {@code POST /equipment_standards/{id}/revise} — lập bộ nháp từ bộ đang áp dụng. Một lần sửa phải có căn cứ:
- * {@code kind} là sửa đổi, bổ sung (bắt buộc {@code document}) hay đính chính (bắt buộc {@code reason}, văn bản đính
- * chính có thì kèm). Luật bắt buộc kiểm ở {@code EquipmentStandardService.revise} để báo đúng ô.
+ * Payload lập bản nháp từ bộ đang áp dụng. {@code kind} là sửa đổi, bổ sung hay đính chính (bắt buộc {@code reason}).
+ * Các ô bắt buộc kiểm ở {@code EquipmentStandardService.revise} để báo đúng ô.
  */
 public record StandardReviseRequest(
-        /** Lập cho nhiều bộ (`POST /equipment_standards/revise`): các bộ đang áp dụng mà văn bản điều chỉnh. */
+        /** Các bộ cần lập bản nháp, chỉ dùng cho {@code POST /equipment_standards/revise}. */
         List<Long> standardIds,
         RevisionKind kind,
         @Valid Document document,
@@ -25,7 +24,7 @@ public record StandardReviseRequest(
         @Text(value = FieldRule.SHORT_TEXT, label = "Phiên bản", max = 50)
         String standardVersion) {
 
-    /** Văn bản của lần sửa — thành một dòng trong danh sách văn bản căn cứ của bộ nháp. */
+    /** Văn bản của lần sửa, thành một văn bản căn cứ của bản nháp. */
     public record Document(
             @Text(value = FieldRule.SHORT_TEXT, label = "Số hiệu", max = 50, min = 3)
             String documentNo,

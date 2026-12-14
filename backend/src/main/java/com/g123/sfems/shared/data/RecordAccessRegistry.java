@@ -9,12 +9,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 /**
- * Tra {@link RecordAccess} theo tên tài nguyên, và kiểm cả hai tầng quyền một
- * lượt: mã quyền {@code <resource>:read|write} rồi phạm vi dữ liệu của bản ghi.
- *
- * <p>Một tài nguyên không có bean nào thì bị từ chối như không tồn tại — tệp
- * đính kèm không được thành đường vòng để đọc thứ mà chính tài nguyên đó không
- * cho đọc.
+ * Tra {@link RecordAccess} theo tên resource và kiểm cả hai tầng: mã quyền {@code <resource>:read|write} rồi phạm vi
+ * dữ liệu của bản ghi. Resource không có bean thì từ chối như không tồn tại.
  */
 @Component
 public class RecordAccessRegistry {
@@ -41,14 +37,14 @@ public class RecordAccessRegistry {
         access.checkWritable(id);
     }
 
-    /** Như {@link #checkWritable} rồi hỏi bản ghi gốc có cho THÊM / XOÁ tệp không (phiếu đã trình thì không). */
+    /** Như {@link #checkWritable}, rồi kiểm bản ghi có cho thêm / xoá tệp không. */
     public void checkAttachmentsEditable(String resource, Long id) {
         RecordAccess access = access(resource, id);
         requireAuthority(access.permission() + ":write");
         access.checkAttachmentsEditable(id);
     }
 
-    /** Luật tệp riêng của tài nguyên (đuôi nhận, trần dung lượng) — gọi SAU {@link #checkWritable}. */
+    /** Quy định riêng về tệp của resource (đuôi, dung lượng). Gọi sau {@link #checkWritable}. */
     public RecordAccess rulesOf(String resource) {
         return access(resource, null);
     }

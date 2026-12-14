@@ -52,8 +52,7 @@ public record EquipmentCatalogRequest(
         Boolean selfMade,
         Boolean minimumRequired,
         /**
-         * Chọn NHIỀU: mục đầu là cái CHÍNH (ghi vào cột chính), các mục sau là thêm. Có danh sách thì nó thay
-         * cho trường đơn cùng nghĩa; vắng ({@code null}) thì trường đơn vẫn dùng như trước.
+         * Chọn nhiều: mục đầu là mục chính, các mục sau là mục thêm. Có danh sách thì nó thay cho trường đơn cùng nghĩa.
          */
         List<IdRef> educationLevels,
         List<IdRef> subjects,

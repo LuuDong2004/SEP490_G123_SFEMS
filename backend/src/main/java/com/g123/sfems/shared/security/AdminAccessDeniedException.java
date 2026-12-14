@@ -3,12 +3,11 @@ package com.g123.sfems.shared.security;
 import org.springframework.security.access.AccessDeniedException;
 
 /**
- * Khu quản trị từ chối: máy không nằm trong danh sách IP được phép, hoặc tài khoản SYSTEM chưa bật lớp xác thực thứ
- * hai. Vẫn là 403 như mọi lần thiếu quyền; thân trả lời có câu riêng và {@code adminBlock} để màn hình biết vì sao.
+ * Khu quản trị từ chối: IP không được phép hoặc tài khoản SYSTEM chưa bật xác thực hai lớp. Trả 403 kèm
+ * {@code adminBlock} để frontend biết lý do.
  */
 public class AdminAccessDeniedException extends AccessDeniedException {
 
-    /** Lý do: {@code ip} hoặc {@code mfa}. */
     public enum Reason { IP, MFA }
 
     public static final String IP_MESSAGE = "Máy này không được phép vào khu quản trị";

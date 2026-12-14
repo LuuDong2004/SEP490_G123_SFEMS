@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một quy tắc chuẩn CSVC. */
+/** Phản hồi của một quy tắc chuẩn CSVC. */
 public record FacilityStandardRuleResponse(
         Long id,
         String code,
@@ -36,7 +36,7 @@ public record FacilityStandardRuleResponse(
         Instant updatedAt,
         @JsonProperty("_can") Map<String, Boolean> can) {
 
-    /** Loại CSVC rút gọn, kèm tên khối — cột "Khối" của danh sách. */
+    /** Loại CSVC rút gọn, kèm tên khối. */
     public record RoomTypeSummary(Long id, String code, String name, String groupName) {
     }
 

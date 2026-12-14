@@ -10,9 +10,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * Cách MỘT trường đặt mã cho một loại dữ liệu nó tự lập (phòng, khối nhà, cơ sở, cán bộ): ký hiệu
- * đầu, độ dài phần số, số bắt đầu. Không giữ bộ đếm — số kế tiếp đọc từ dữ liệu đang có
- * (xem {@code SchoolCodeService}).
+ * Cách một trường đặt mã cho dữ liệu tự lập (phòng, khối nhà, cơ sở, cán bộ): ký hiệu đầu, độ dài phần số.
+ * Không giữ bộ đếm, số kế tiếp đọc từ dữ liệu đang có (xem {@code SchoolCodeService}).
  */
 @Entity
 @Table(name = "school_code_rules")

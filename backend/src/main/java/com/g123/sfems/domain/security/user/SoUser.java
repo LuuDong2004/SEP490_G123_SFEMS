@@ -6,7 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.PrimaryKeyJoinColumn;
 import jakarta.persistence.Table;
 
-/** Tài khoản Sở GD&ĐT ({@link UserType#SO}) — bảng con {@code user_sos}, phần chung ở {@link AgencyUser}. */
+/** Tài khoản Sở GD&amp;ĐT ({@link UserType#SO}), bảng con {@code user_sos}. Phần chung ở {@link AgencyUser}. */
 @Entity
 @Table(name = "user_sos")
 @DiscriminatorValue("SO")

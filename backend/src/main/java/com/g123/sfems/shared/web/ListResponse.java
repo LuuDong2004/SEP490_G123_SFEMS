@@ -4,13 +4,9 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 
 /**
- * The list half of the {@code simple-rest} contract.
- *
- * <p>The provider reads the rows straight off the response body as a bare JSON
- * array and takes the unpaged total from the {@code X-Total-Count} header. That
- * header is not a simple response header, so it also has to be named in
- * {@code Access-Control-Expose-Headers} — see {@code WebMvcConfig} — or the browser
- * hides it and every list renders as a single page.
+ * Phản hồi danh sách theo data provider {@code simple-rest}: body là mảng JSON, tổng số dòng ở header
+ * {@code X-Total-Count}. Header này phải khai trong {@code Access-Control-Expose-Headers} ({@code WebMvcConfig}), nếu
+ * không trình duyệt không đọc được và danh sách chỉ có một trang.
  */
 public final class ListResponse {
 

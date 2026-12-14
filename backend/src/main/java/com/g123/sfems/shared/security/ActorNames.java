@@ -4,14 +4,7 @@ import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-/**
- * Tên hiển thị của người đang thao tác, để GHI kèm vào các vết (nhật ký duyệt,
- * lịch sử thiết bị, nhật ký hoạt động).
- *
- * <p>Ghi tên chứ không chỉ ghi id: vết phải đọc được cả khi tài khoản đã bị xoá
- * — khoá ngoại {@code actor_id} là {@code ON DELETE SET NULL}, và một vết chỉ
- * còn "người dùng không xác định" là vết không trả lời được câu "ai".
- */
+/** Tên hiển thị của người đang thao tác, ghi kèm id vào các nhật ký để vẫn đọc được khi tài khoản đã bị xoá. */
 @Component
 public class ActorNames {
 

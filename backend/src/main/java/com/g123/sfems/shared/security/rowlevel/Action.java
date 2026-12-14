@@ -2,36 +2,27 @@ package com.g123.sfems.shared.security.rowlevel;
 
 import java.util.Locale;
 
-/**
- * The three things a policy can be written about.
- *
- * <p>Exactly the three the resource-permission layer already collapses Refine's
- * six actions into — {@code list}/{@code show} to {@code read},
- * {@code create}/{@code edit}/{@code clone} to {@code write}, {@code delete} to
- * {@code delete}. One vocabulary across both layers, so a policy's action is
- * the same word as the second half of the permission code that had to pass
- * before this layer was ever reached.
- */
+/** Các hành động của chính sách phân quyền dòng, trùng với nửa sau của mã quyền. */
 public enum Action {
 
-    /** Which rows are visible: list, show and getMany. Contributes a {@code USING} clause. */
+    /** Dòng nào được xem, tạo mệnh đề {@code USING}. */
     READ,
 
-    /** Which rows may be written, and which end states are allowed. Both {@code USING} and {@code WITH CHECK}. */
+    /** Dòng nào được ghi và trạng thái nào được phép sau khi ghi, tạo cả {@code USING} và {@code WITH CHECK}. */
     WRITE,
 
-    /** Which rows may be removed. {@code USING} only — there is no new state to check. */
+    /** Dòng nào được xoá, chỉ có {@code USING}. */
     DELETE;
 
-    /** The lower-case form stored in {@code row_level_policy.action} and sent on the wire. */
+    /** Dạng chữ thường lưu ở {@code row_level_policy.action} và dùng trong API. */
     public String code() {
         return name().toLowerCase(Locale.ROOT);
     }
 
     /**
-     * Parses the wire form, case-insensitively.
+     * Đọc từ chuỗi, không phân biệt hoa thường.
      *
-     * @throws IllegalArgumentException on anything that is not one of the three
+     * @throws IllegalArgumentException nếu không phải một trong ba hành động
      */
     public static Action from(String value) {
         if (value == null || value.isBlank()) {

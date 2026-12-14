@@ -17,14 +17,8 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
 /**
- * Một học sinh của trường (304), thuộc MỘT lớp — năm học suy ra từ lớp.
- *
- * <p>Dùng chung khuôn dữ liệu của trường ({@link SchoolOwnedEntity}): {@code code} là mã học sinh, {@code name} là
- * họ và tên (cột {@code full_name}). Mã chỉ duy nhất trong một lớp: unique {@code (class_id, code)} ở database, và
- * service kiểm cùng phạm vi để nói bằng tiếng Việt.
- *
- * <p>Dữ liệu cá nhân của trẻ vị thành niên: chỉ vai loại trường có quyền {@code students:*} (Sở, quản trị viên thấy
- * sĩ số qua lớp, không thấy danh sách). Lớp có học sinh thì {@code school_classes.student_count} tự đếm từ đây.
+ * Một học sinh của trường, thuộc một lớp, năm học suy ra từ lớp. {@code code} là mã học sinh, duy nhất trong lớp.
+ * Dữ liệu cá nhân của trẻ em nên chỉ vai của trường có quyền {@code students:*}. Sở và quản trị viên chỉ thấy sĩ số.
  */
 @RowLevelResource("students")
 @Entity

@@ -18,16 +18,10 @@ import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Bộ nhớ đệm DÙNG CHUNG giữa các node ứng dụng (Redis) — mức 2, sau bộ nhớ đệm trong từng node.
- *
- * <p>Một node tính xong một bảng tổng hợp nặng thì các node khác lấy lại, không mỗi node tự quét CSDL; và sổ phiên
- * đăng nhập nằm ở một chỗ mọi node cùng thấy ({@code SessionRegistry}). CSDL vẫn là nguồn sự thật: mất Redis —
- * chưa khai, sập, đầy rồi bỏ khoá, khởi động lại mất dữ liệu — thì mọi lời gọi ở đây trả "không có", người gọi
- * tính / đọc lại từ CSDL. Không chỗ nào ĐỢI Redis lâu hơn {@code app.cache.redis.timeout}, và gọi lỗi một lần thì
- * bỏ qua Redis {@value #BACKOFF_SECONDS} giây — nếu không mỗi yêu cầu lại chờ hết thời gian chờ rồi mới đọc CSDL.
- *
- * <p>Giá trị lưu dạng JSON, khoá có tiền tố {@value #PREFIX}. Kiểu đọc ra do người gọi nói, nên đừng lưu gì mà
- * Jackson không dựng lại được (thực thể JPA, đối tượng có vòng).
+ * Cache Redis dùng chung giữa các node, lớp thứ hai sau cache trong từng node. Database vẫn là nguồn dữ liệu chính.
+ * Redis chưa khai hoặc lỗi thì mọi hàm trả "không có" để nơi gọi đọc lại từ database. Gọi lỗi một lần thì bỏ qua Redis
+ * {@value #BACKOFF_SECONDS} giây, để các yêu cầu sau không phải chờ hết {@code app.cache.redis.timeout}.
+ * Giá trị lưu dạng JSON nên không lưu entity JPA hay đối tượng có vòng.
  */
 @Component
 public class SharedCache {
@@ -49,7 +43,7 @@ public class SharedCache {
         this.json = json;
     }
 
-    /** Có Redis để dùng ngay lúc này: đã khai, và không trong thời gian bỏ qua sau một lần lỗi. */
+    /** Redis đã khai và không trong thời gian bỏ qua sau lỗi. */
     public boolean available() {
         return redis != null && System.currentTimeMillis() >= downUntil;
     }
@@ -74,7 +68,7 @@ public class SharedCache {
         try {
             return Optional.of(json.readValue(raw, type));
         } catch (JacksonException e) {
-            // Khuôn dữ liệu đổi giữa hai bản phát hành: coi như không có, lần tính sau ghi đè.
+            // Cấu trúc dữ liệu đổi giữa hai bản phát hành thì coi như không có, lần tính sau ghi đè.
             log.debug("Bỏ giá trị cache không đọc được {}: {}", key, e.getMessage());
             return Optional.empty();
         }
@@ -94,7 +88,7 @@ public class SharedCache {
         putRaw(key, raw, ttl);
     }
 
-    /** Chuỗi thô — cho giá trị nhỏ, đọc nhiều (cờ phiên). */
+    /** Đọc chuỗi thô, dùng cho giá trị nhỏ đọc nhiều như cờ phiên. */
     public String getRaw(String key) {
         if (!available()) {
             return null;
@@ -120,7 +114,7 @@ public class SharedCache {
         }
     }
 
-    /** Chỉ ghi khi khoá chưa có — để một cờ cũ ghi sau không đè lên cờ mới hơn. */
+    /** Chỉ ghi khi khoá chưa có, để giá trị cũ ghi sau không đè lên giá trị mới. */
     public void putRawIfAbsent(String key, String value, Duration ttl) {
         if (!available()) {
             return;
@@ -133,8 +127,8 @@ public class SharedCache {
     }
 
     /**
-     * Bộ đếm chung mọi node (INCR, lần đầu đặt hạn {@code ttl}) — cho giới hạn tần suất. Trả {@code null} khi không dùng
-     * được Redis: người gọi tự đếm trong máy, không chặn người dùng vì Redis hỏng.
+     * Bộ đếm chung cho mọi node, hết hạn sau {@code ttl} tính từ lần đếm đầu, dùng cho giới hạn tần suất.
+     * Trả {@code null} khi không dùng được Redis, nơi gọi tự đếm trong bộ nhớ.
      */
     public Long increment(String key, Duration ttl) {
         if (!available()) {
@@ -153,8 +147,8 @@ public class SharedCache {
     }
 
     /**
-     * Chạy sau khi giao dịch hiện tại commit (ngay nếu không có giao dịch). Ghi Redis nằm ngoài giao dịch: ghi trước
-     * commit mà giao dịch lùi lại thì Redis nói một điều CSDL không có.
+     * Chạy sau khi transaction hiện tại commit, hoặc ngay nếu không có transaction. Ghi Redis trước commit mà transaction
+     * rollback thì cache sẽ sai với database.
      */
     public void afterCommit(Runnable work) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -169,7 +163,7 @@ public class SharedCache {
         });
     }
 
-    /** Cho màn Giám sát hệ thống: trúng / trượt / lỗi của node này từ lúc khởi động, và bộ nhớ của Redis. */
+    /** Số liệu cho màn Giám sát hệ thống: trúng / trượt / lỗi của node này và bộ nhớ của Redis. */
     public Stats stats() {
         Long used = null;
         Long max = null;
@@ -192,7 +186,7 @@ public class SharedCache {
         return new Stats(configured(), up, h, m, errors.get(), hitRate, used, max, keys);
     }
 
-    /** {@code maxMemory} 0 nghĩa là Redis không đặt giới hạn. */
+    /** {@code maxMemory} bằng 0 là Redis không đặt giới hạn. */
     public record Stats(boolean configured, boolean up, long hits, long misses, long errors, Double hitRate,
                         Long usedMemory, Long maxMemory, Long keys) {
     }

@@ -14,20 +14,17 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 /**
- * Cổng gửi thư duy nhất của hệ thống: link đặt lại mật khẩu, thư mời tài khoản, mã đăng nhập, thông báo. Mọi thư dựng
- * từ {@link MailContent} theo khung chung {@link MailTemplate} và đi dưới dạng HTML kèm bản chữ thuần.
- *
- * <p>Máy chủ thư CHỈ lấy theo màn Cài đặt máy chủ thư của quản trị viên ({@link MailServer}, bảng
- * {@code mail_config}) — không đọc {@code spring.mail.*} trong tệp cấu hình. Công tắc "Gửi thư" tắt hoặc chưa khai máy
- * chủ thì không gửi: bản dev ghi thư ra log ở mức WARN (thử được luồng đăng nhập không cần SMTP); bản chính thức KHÔNG
- * ghi nội dung — thư mang link đặt lại mật khẩu và mã đăng nhập, ai đọc được log là chiếm được tài khoản.
+ * Nơi gửi mọi thư của hệ thống, gồm bản HTML và bản chữ thuần dựng từ {@link MailContent}.
+ * Máy chủ thư lấy từ màn Cài đặt máy chủ thư ({@link MailServer}), không đọc {@code spring.mail.*}.
+ * Chưa bật gửi thư thì bản dev ghi nội dung ra log. Bản chính thức không ghi nội dung, vì thư chứa link đặt lại mật khẩu
+ * và mã đăng nhập.
  */
 @Service
 public class MailService {
 
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
 
-    /** Địa chỉ gửi dự phòng khi màn quản trị chưa khai địa chỉ gửi lẫn tài khoản SMTP (máy chủ không xác thực). */
+    /** Địa chỉ gửi dự phòng khi chưa khai địa chỉ gửi lẫn tài khoản SMTP. */
     private static final String FALLBACK_FROM = "no-reply@sfems.local";
 
     private final MailServer dbConfig;
@@ -43,14 +40,13 @@ public class MailService {
         this.stack = stack;
     }
 
-    /** Gửi được thư không: công tắc "Gửi thư" trên màn quản trị bật và đã khai máy chủ SMTP ở đó. */
+    /** Đã bật gửi thư và khai máy chủ SMTP. */
     public boolean configured() {
         return dbConfig.hasDbConfig();
     }
 
     /**
-     * Gửi một thư cho người dùng đang chờ nó (link đặt lại mật khẩu, mã đăng nhập). Chưa khai máy chủ thư thì chỉ ghi
-     * log; gửi hỏng thì ném lỗi lên trên — người dùng phải biết thư không đi.
+     * Gửi thư mà người dùng đang chờ (link đặt lại mật khẩu, mã đăng nhập). Gửi lỗi thì ném exception để người dùng biết.
      */
     public void send(String to, String subject, MailContent content) {
         if (!deliver(to, subject, content) && stack.production()) {
@@ -59,10 +55,7 @@ public class MailService {
         }
     }
 
-    /**
-     * Gửi một thư; trả {@code false} (không gửi, không lỗi) khi chưa khai máy chủ thư — người gọi tự ghi lại là bỏ
-     * qua. Gửi hỏng thì ném {@link IllegalStateException}.
-     */
+    /** Gửi một thư, trả {@code false} khi chưa khai máy chủ thư. Gửi lỗi thì ném {@link IllegalStateException}. */
     public boolean deliver(String to, String subject, MailContent content) {
         String fullSubject = subjectPrefix + subject.replaceAll("[\\r\\n]+", " ");
         String text = MailTemplate.text(content);
@@ -96,7 +89,7 @@ public class MailService {
         }
     }
 
-    /** {@code nguyenvana@truong.edu.vn} → {@code n*******a@truong.edu.vn}: đủ để người dùng nhận ra hộp thư của mình. */
+    /** Che email để người dùng vẫn nhận ra: {@code nguyenvana@truong.edu.vn} → {@code n*******a@truong.edu.vn}. */
     public static String mask(String email) {
         return email == null || !email.contains("@") ? "email của tài khoản" : PersonalData.email(email);
     }

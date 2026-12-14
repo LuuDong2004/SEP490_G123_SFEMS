@@ -1,13 +1,13 @@
 package com.g123.sfems.domain.security.user;
 
 /**
- * Chức vụ của tài khoản đơn vị (Sở, UBND, trường): lãnh đạo hay chuyên viên / cán bộ. Suy từ vai hệ thống mỗi lần lưu
- * ({@code *_LEADER} → {@link #LEADER}), không gõ tay — vai là nguồn của quyền, chức vụ là cột để lọc và hiển thị.
+ * Chức vụ của tài khoản Sở hoặc trường, suy từ vai mỗi lần lưu ({@code *_LEADER} là {@link #LEADER}).
+ * Chỉ để lọc và hiển thị, quyền vẫn theo vai.
  */
 public enum UserPosition {
-    /** Lãnh đạo Sở / lãnh đạo UBND / hiệu trưởng. */
+    /** Lãnh đạo Sở, hiệu trưởng. */
     LEADER,
-    /** Chuyên viên Sở / chuyên viên UBND / cán bộ trường. */
+    /** Chuyên viên Sở, cán bộ trường. */
     STAFF;
 
     static UserPosition fromRoles(Iterable<String> roleCodes) {

@@ -27,12 +27,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Loại CSVC. Phần chung ở {@link CatalogService}; lớp này gán khối, phòng / khu vực, cấp áp dụng, chuẩn, văn bản và
- * hai cờ hành vi.
- *
- * <p>Hai nguồn loại: danh mục của Sở ({@code school_id} trống — qua màn danh mục, quyền {@code room_types:write}) và
- * loại NGOÀI DANH MỤC của một trường ({@link #createForSchool}, gọi từ feature phòng dưới quyền {@code rooms:write}).
- * Danh sách chỉ cho người xem thấy loại của Sở và loại của các trường họ thấy.
+ * Loại CSVC. Có hai nguồn: danh mục của Sở ({@code school_id} trống, quyền {@code room_types:write}) và loại ngoài danh
+ * mục của một trường ({@link #createForSchool}, quyền {@code rooms:write}).
  */
 @Service
 public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, RoomTypePatchRequest> {
@@ -94,7 +90,7 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
         if (request.roomGroup() != null) {
             item.setRoomGroup(blankToNull(request.roomGroup()));
         }
-        // Ba trạng thái: vắng mặt là để nguyên, id null là xoá, id n là gán.
+        // Không gửi là để nguyên, id null là xoá.
         IdRef level = request.educationLevel();
         if (level != null) {
             item.setEducationLevel(level.id() == null ? null : educationLevels.get(level.id()));
@@ -143,7 +139,7 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
         }
     }
 
-    /** Loại đang dùng trước lần sửa này (lớp cha đã gán cờ mới lên bản ghi). */
+    /** Trạng thái trong database trước lần sửa này, vì lớp nền đã gán cờ mới lên bản ghi. */
     private boolean wasActive(Long id) {
         Object v = entityManager().createNativeQuery("SELECT active FROM room_types WHERE id = :id")
                 .setFlushMode(FlushModeType.COMMIT)
@@ -152,7 +148,7 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
         return Boolean.TRUE.equals(v);
     }
 
-    /** Số hạng mục (bảng {@code rooms}) dùng loại này theo điều kiện {@code where} (bí danh {@code r}, tham số :id). */
+    /** Số hạng mục (bảng {@code rooms}) thoả điều kiện {@code where}, dùng bí danh {@code r} và tham số :id. */
     private long countRooms(Long id, String where) {
         return ((Number) entityManager().createNativeQuery("SELECT count(*) FROM rooms r WHERE " + where)
                 .setFlushMode(FlushModeType.COMMIT)
@@ -161,8 +157,8 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
     }
 
     /**
-     * Danh sách thông số của loại đổi: hạng mục dùng loại này (chính hoặc kết hợp) bỏ khoá không còn trong loại chính
-     * lẫn loại kết hợp, và bỏ giá trị không còn hợp ô số (ô chữ đổi thành ô số).
+     * Khi danh sách thông số của loại đổi, xoá ở các hạng mục những khoá không còn trong loại chính lẫn loại kết hợp,
+     * và những giá trị không hợp ô số (ô chữ đổi thành ô số).
      */
     private void stripRoomParams(RoomType item) {
         entityManager().flush();
@@ -180,10 +176,7 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
                 .executeUpdate();
     }
 
-    /**
-     * Loại ngoài danh mục của một trường: chỉ trường đó dùng, không thuộc danh mục chuẩn.
-     * Người gọi (feature phòng) đã kiểm quyền {@code rooms:write} và trường nằm trong phạm vi.
-     */
+    /** Tạo loại ngoài danh mục cho một trường. Nơi gọi phải kiểm quyền {@code rooms:write} và phạm vi trường trước. */
     @Transactional
     public RoomType createForSchool(long schoolId, String name, Long groupId, String kind) {
         String clean = blankToNull(name);
@@ -211,10 +204,7 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
         return repository.persist(item);
     }
 
-    /**
-     * Tên không trùng trong phạm vi người dùng nhìn thấy: loại của Sở và loại của cùng trường. Hai trường khác nhau
-     * cùng tự thêm "Phòng robot" thì được.
-     */
+    /** Tên không được trùng với loại của Sở và loại của cùng trường. Hai trường khác nhau thì được trùng. */
     private void requireNameFree(String name, Long selfId, Long schoolId) {
         repository.findByNameIgnoreCase(name).stream()
                 .filter(other -> !other.getId().equals(selfId))
@@ -227,8 +217,8 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
     }
 
     /**
-     * Danh sách thông số của loại: nhãn bắt buộc, đơn vị tuỳ ý, kiểu số hoặc chữ; khoá tự sinh từ nhãn nếu
-     * thiếu, và giữ nguyên khi sửa nhãn (phòng đã khai giữ được giá trị). Tối đa 20 ô.
+     * Chuẩn hoá danh sách thông số, tối đa 20 ô. Thiếu khoá thì sinh từ nhãn. Khoá cũ giữ nguyên khi sửa nhãn để phòng đã
+     * khai không mất giá trị.
      */
     private static List<Map<String, String>> params(List<Map<String, String>> input) {
         List<Map<String, String>> out = new ArrayList<>();
@@ -306,7 +296,7 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
                 case "level" -> specs.add((root, q, cb) -> cb.or(cb.isNull(root.get("levels")),
                         cb.like(cb.concat(cb.concat(",", root.get("levels")), ","), "%," + value + ",%")));
                 case "schoolId" -> {
-                    // Ô chọn loại ở form phòng: loại của Sở + loại riêng của đúng trường đó.
+                    // Ô chọn loại ở form phòng: loại của Sở và loại riêng của đúng trường đó.
                     Long id = parseId(value);
                     specs.add((root, q, cb) -> id == null ? cb.isNull(root.get("schoolId"))
                             : cb.or(cb.isNull(root.get("schoolId")), cb.equal(root.get("schoolId"), id)));
@@ -320,7 +310,7 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
             specs.add((root, q, cb) -> visible.isEmpty() ? cb.isNull(root.get("schoolId"))
                     : cb.or(cb.isNull(root.get("schoolId")), root.get("schoolId").in(visible)));
         }
-        // Tài khoản của MỘT trường: loại của Sở chỉ hiện loại áp cho cấp học của trường (cột levels trống = mọi cấp);
+        // Tài khoản trường chỉ thấy loại của Sở áp cho cấp học của trường (levels trống là mọi cấp),
         // loại ngoài danh mục của chính trường luôn hiện.
         String level = callerLevel.educationLevelCode();
         if (level != null) {

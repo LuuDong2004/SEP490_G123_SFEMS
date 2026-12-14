@@ -24,20 +24,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Logic chung của mọi danh mục cùng hình dạng — cùng khuôn với
- * {@code EducationLevelService}, viết một lần.
- *
- * <p>Mỗi danh mục khai một lớp con {@code @Service} gần như rỗng, chỉ để truyền
- * vào kiểu entity, cách dựng một bản ghi mới và nhãn tiếng Việt dùng trong
- * thông báo. Lớp con cũng là cửa vào mà feature khác gọi khi cần phân giải một
- * mục danh mục — đi qua {@link #get(Long)} thì id lạ sinh ra đúng lỗi 404 của
- * chính resource danh mục đó.
- *
- * <p>Vẫn đi qua {@link RowLevelSecurity} dù danh mục là dữ liệu toàn cục: với
- * entity chưa đưa vào diện quản lý, {@code scope()} trả về phạm vi không giới
- * hạn, nên không có ngoại lệ nào phải nhớ — và ngày một danh mục cần phạm vi
- * theo trường, việc phải làm là thêm một policy set chứ không phải đi tìm những
- * đường đọc đã lỡ bỏ qua phạm vi.
+ * Logic chung của mọi danh mục: danh sách, xem, tạo, sửa, xoá, kiểm trùng mã và tên.
+ * Lớp con chỉ truyền kiểu entity, cách dựng bản ghi mới, nhãn tiếng Việt và ghi đè các móc khi có quy tắc riêng.
+ * Feature khác lấy một mục thì gọi {@link #get(Long)}, id lạ sẽ ra 404 của đúng danh mục đó.
  */
 @Transactional(readOnly = true)
 public abstract class CatalogService<
@@ -46,11 +35,7 @@ public abstract class CatalogService<
     private static final Set<String> SORTABLE =
             Set.of("id", "code", "name", "sortOrder", "active", "createdAt", "updatedAt");
 
-    /**
-     * Theo {@code sortOrder} trước, rồi mới tới tên: danh mục có trật tự nghiệp
-     * vụ mà tên không nói lên được ("Khác" phải đứng cuối). {@code id} chốt ở
-     * cuối để thứ tự ổn định giữa các trang.
-     */
+    /** {@code id} đứng cuối để thứ tự ổn định giữa các trang. */
     private static final Sort DEFAULT_SORT =
             Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.asc("name"), Sort.Order.asc("id"));
 
@@ -62,9 +47,8 @@ public abstract class CatalogService<
     private CodeGenerator codeGenerator;
 
     /**
-     * @param factory dựng một bản ghi trống — entity danh mục có constructor
-     *                không tham số, nên thường là {@code Unit::new}
-     * @param label   tên danh mục bằng tiếng Việt, cho thông báo trùng mã
+     * @param factory dựng một bản ghi trống, thường là {@code Unit::new}
+     * @param label   tên danh mục bằng tiếng Việt, dùng trong câu báo trùng
      */
     protected CatalogService(
             CatalogRepository<T> repository,
@@ -79,36 +63,27 @@ public abstract class CatalogService<
         this.label = label;
     }
 
-    /**
-     * Tiêm qua setter để lớp con không phải truyền thêm tham số constructor —
-     * mọi danh mục đều có sinh mã, không danh mục nào phải nhớ nối nó.
-     */
     @PersistenceContext
     private EntityManager entityManager;
 
+    /** Tiêm qua setter để lớp con không phải truyền thêm tham số constructor. */
     @Autowired
     void setCodeGenerator(CodeGenerator codeGenerator) {
         this.codeGenerator = codeGenerator;
     }
 
-    /**
-     * Tên danh mục trong quy tắc sinh mã — mặc định là tên bảng, trùng tên
-     * resource. {@code null} là danh mục không sinh mã.
-     */
-    /**
-     * Móc: mã đã cấp thì khoá, sửa bản ghi không đổi được mã. Danh mục dùng chung ghi đè {@code true} — mục khác,
-     * dữ liệu của trường và quy tắc sinh mã dựa vào mã.
-     */
+    /** Mã có bị khoá sau khi tạo không. Danh mục dùng chung trả {@code true} vì dữ liệu khác dựa vào mã. */
     protected boolean codeLocked() {
         return false;
     }
 
+    /** Khoá để tìm quy tắc sinh mã, mặc định là tên bảng. {@code null} là danh mục không sinh mã. */
     protected String codeTarget() {
         Table table = type.getAnnotation(Table.class);
         return table == null ? null : table.name();
     }
 
-    /** Các trường được sắp theo ({@code _sort}); loại nào có thêm cột sắp được thì ghi đè. */
+    /** Các trường được phép sắp xếp. Danh mục có thêm cột thì ghi đè. */
     protected Set<String> sortable() {
         return SORTABLE;
     }
@@ -120,20 +95,15 @@ public abstract class CatalogService<
     }
 
     /**
-     * Móc: chạm các liên kết LAZY mà phản hồi API của loại này đọc, trong lúc phiên còn mở.
-     *
-     * <p>Controller dựng phản hồi SAU khi giao dịch của service đã đóng ({@code open-in-view=false}),
-     * nên một liên kết LAZY chưa nạp mà phản hồi đọc tới là {@code LazyInitializationException}. Mọi
-     * bản ghi service này trả cho controller (danh sách, xem, tạo, sửa, xoá) đi qua đây. Mặc định không
-     * làm gì — loại nào khai liên kết LAZY mà phản hồi cần thì ghi đè (vd. thiết bị: dòng phiếu nhập).
+     * Nạp các liên kết LAZY mà phản hồi API cần. Controller dựng phản hồi sau khi transaction đã đóng, nên danh mục có
+     * liên kết LAZY phải ghi đè hàm này, nếu không sẽ gặp {@code LazyInitializationException}.
      */
     protected void loadForResponse(T item) {
     }
 
     /**
-     * Điều kiện của danh sách — phạm vi trước, bộ lọc của người gọi sau: Specification.and không
-     * có phép trừ, nên không query string nào nới rộng được. Tách riêng để các truy vấn gộp (đếm
-     * theo nhóm) lọc đúng như danh sách.
+     * Điều kiện của danh sách: phạm vi dòng và cơ sở ghép AND với bộ lọc, nên query string không nới rộng được.
+     * Tách riêng để các truy vấn đếm theo nhóm lọc đúng như danh sách.
      */
     protected Specification<T> listSpecification(ListParams params) {
         return rowLevel.scope(type, Action.READ)
@@ -144,20 +114,20 @@ public abstract class CatalogService<
     }
 
     /**
-     * Móc: phạm vi cơ sở của loại này ({@link CampusRule}). Mặc định {@code null} — không chia theo cơ sở (danh
-     * mục, cán bộ, tổ chuyên môn). Dữ liệu CSVC / thiết bị ghi đè bằng rule của {@code CampusScope}.
+     * Phạm vi cơ sở của loại dữ liệu này, {@code null} là không chia theo cơ sở.
+     * Dữ liệu CSVC và thiết bị ghi đè bằng rule của {@code CampusScope}.
      */
     protected CampusRule<T> campusRule() {
         return null;
     }
 
-    /** Dòng thuộc cơ sở của người gọi (không bị giới hạn thì mọi dòng) — ghép vào mọi đường đọc. */
+    /** Điều kiện "dòng thuộc cơ sở của người gọi", ghép vào mọi đường đọc. */
     protected Specification<T> campusRead() {
         CampusRule<T> rule = campusRule();
         return rule == null ? Specification.unrestricted() : rule.pinned();
     }
 
-    /** Từ chối (422) bản ghi ngoài cơ sở của người gọi — mọi đường ghi gọi nó. */
+    /** Từ chối (422) bản ghi ngoài cơ sở của người gọi, mọi đường ghi đều gọi. */
     protected void requireCampus(T item) {
         CampusRule<T> rule = campusRule();
         if (rule != null) {
@@ -165,7 +135,7 @@ public abstract class CatalogService<
         }
     }
 
-    /** {@code campus=<id>}: dòng có cơ sở thực là cơ sở đó (dòng chưa gán cơ sở tính vào cơ sở chính). */
+    /** Bộ lọc {@code campus=<id>}. Dòng chưa gán cơ sở tính vào cơ sở chính. */
     private Specification<T> campusFilter(ListParams params) {
         CampusRule<T> rule = campusRule();
         if (rule == null) {
@@ -185,7 +155,7 @@ public abstract class CatalogService<
         return Specification.allOf(specs);
     }
 
-    /** Các cột ô tìm kiếm ({@code q}) dò trong — mặc định mã và tên. */
+    /** Các cột mà ô tìm kiếm {@code q} dò, mặc định mã và tên. */
     protected List<String> searchFields() {
         return List.of("code", "name");
     }
@@ -194,7 +164,7 @@ public abstract class CatalogService<
         return entityManager;
     }
 
-    /** Thứ tự lớn nhất đang có + 10 — chừa khoảng để chèn giữa nếu cần. */
+    /** Thứ tự lớn nhất đang có cộng 10, chừa khoảng để chèn giữa. */
     private int nextSortOrder() {
         Integer max = entityManager
                 .createQuery("SELECT max(e.sortOrder) FROM " + type.getSimpleName() + " e", Integer.class)
@@ -210,8 +180,8 @@ public abstract class CatalogService<
     }
 
     /**
-     * Như {@link #get} nhưng không lọc theo CƠ SỞ (vẫn theo phạm vi dòng) — cho phiếu: phiếu chạm hai cơ sở vẫn nạp
-     * lại được dòng của cơ sở kia, còn thêm mới thì phạm vi cơ sở của phiếu ({@code VoucherCampus}) kiểm và báo 422.
+     * Như {@link #get} nhưng không lọc theo cơ sở. Dùng cho phiếu, vì phiếu chạm hai cơ sở vẫn phải nạp lại được dòng
+     * của cơ sở kia. Khi thêm mới, {@code VoucherCampus} kiểm cơ sở của phiếu.
      */
     public T getAcrossCampuses(Long id) {
         T item = repository.findOne(rowLevel.byId(type, Action.READ, id))
@@ -220,7 +190,7 @@ public abstract class CatalogService<
         return item;
     }
 
-    /** Bản ghi trong phạm vi GHI của người gọi — cho những việc làm đổi nó ngoài form sửa (tệp đính kèm…). */
+    /** Bản ghi trong phạm vi ghi của người gọi, cho các thao tác ngoài form sửa như tệp đính kèm. */
     public T getWritable(Long id) {
         T item = repository.findOne(rowLevel.byId(type, Action.WRITE, id))
                 .orElseThrow(() -> new ResourceNotFoundException(type.getSimpleName(), id));
@@ -236,7 +206,7 @@ public abstract class CatalogService<
 
     @Transactional
     public T create(C request) {
-        // Vắng `code` cũng là "để máy chủ cấp" như chuỗi rỗng — form gửi "", còn một client API thì bỏ hẳn khoá.
+        // Không gửi `code` hay gửi chuỗi rỗng đều là để máy chủ cấp mã.
         String code = request.code() == null ? "" : request.code().trim();
         String target = codeTarget();
         if (target != null) {
@@ -251,21 +221,19 @@ public abstract class CatalogService<
         item.setNote(trimToNull(request.note()));
         applyCreate(item, request);
         if (item.getCode() == null || item.getCode().isBlank()) {
-            // Để trống mà không quy tắc mã nào cấp thay (Sở hay của trường — móc tạo vừa chạy): mã vẫn phải khai.
+            // Không có quy tắc sinh mã nào cấp thay thì người dùng phải nhập mã.
             throw new FieldValidationException("code", "Vui lòng nhập mã");
         }
         if (item.getSortOrder() == null) {
-            // Không ai gõ thứ tự nữa (form không còn ô này): mục mới xếp cuối danh sách.
+            // Form không có ô thứ tự, mục mới xếp cuối danh sách.
             item.setSortOrder(nextSortOrder());
         }
-        // Kiểm trùng SAU móc tạo: phạm vi trùng mã có thể phụ thuộc trường riêng
-        // mà móc vừa gán (mã cán bộ chỉ cần duy nhất trong một trường).
+        // Kiểm trùng sau applyCreate, vì phạm vi trùng mã có thể phụ thuộc trường vừa gán ở đó.
         requireCodeAvailable(item, item.getCode(), null);
         requireNameAvailable(item.getName(), null);
 
         T saved = repository.persist(item);
-        // Đẩy xuống DB trước: khoá định danh và dấu @PrePersist chỉ tồn tại sau
-        // đó, và kiểm chính sách trên bản ghi chưa dựng xong thì sai.
+        // Flush trước để có id và thời điểm tạo, rồi mới kiểm phân quyền dòng trên bản ghi đầy đủ.
         repository.flush();
         rowLevel.checkWritable(saved);
         requireCampus(saved);
@@ -277,13 +245,12 @@ public abstract class CatalogService<
     public T update(Long id, P request) {
         T item = repository.findOne(rowLevel.byId(type, Action.WRITE, id))
                 .orElseThrow(() -> new ResourceNotFoundException(type.getSimpleName(), id));
-        // Cơ sở: vế USING (bản đang có) ở đây, vế WITH CHECK (bản sau khi gán) cạnh checkWritable bên dưới.
+        // Kiểm cơ sở hai lần: bản đang có ở đây, bản sau khi gán ở cuối hàm.
         requireCampus(item);
 
         if (request.code() != null) {
-            // Kiểm TRƯỚC khi gán: truy vấn kiểm trùng làm Hibernate đẩy bản ghi
-            // đang sửa xuống DB, và mã trùng sẽ vấp unique index trước khi ta kịp
-            // trả 409 có nghĩa.
+            // Kiểm trước khi gán, vì truy vấn kiểm trùng làm Hibernate flush bản ghi đang sửa và mã trùng sẽ vấp
+            // unique index trước khi kịp báo lỗi rõ ràng.
             String code = request.code().trim();
             if (codeLocked() && !code.equalsIgnoreCase(item.getCode())) {
                 throw new FieldValidationException("code", "Mã không sửa được sau khi tạo — dữ liệu khác đang dùng mã này");
@@ -293,8 +260,7 @@ public abstract class CatalogService<
         }
         if (request.name() != null) {
             String name = request.name().trim();
-            // Chỉ kiểm khi tên THẬT SỰ đổi: sửa ghi chú của một mục vốn trùng tên từ trước không nên
-            // bị chặn vì một lỗi nó không gây ra. Và kiểm trước khi gán, như với mã.
+            // Chỉ kiểm khi tên thật sự đổi, để mục vốn đã trùng tên vẫn sửa được ghi chú.
             if (!name.equalsIgnoreCase(item.getName())) {
                 requireNameAvailable(name, item.getId());
             }
@@ -318,54 +284,37 @@ public abstract class CatalogService<
         return saved;
     }
 
-    /**
-     * Xoá một mục. Mục còn được bản ghi khác trỏ vào sẽ bị khoá ngoại
-     * {@code RESTRICT} từ chối thành lỗi 409 — với danh mục, thao tác đúng
-     * thường là ngưng dùng bằng cờ {@code active}.
-     */
+    /** Xoá một mục. Mục còn được bản ghi khác trỏ tới thì khoá ngoại từ chối (409), khi đó dùng ngưng sử dụng. */
     @Transactional
     public T delete(Long id) {
         T item = repository.findOne(rowLevel.byId(type, Action.DELETE, id))
                 .orElseThrow(() -> new ResourceNotFoundException(type.getSimpleName(), id));
         requireCampus(item);
         beforeDelete(item);
-        // Trước khi xoá: phản hồi của lệnh xoá vọng lại chính bản ghi này.
+        // Nạp trước khi xoá vì phản hồi trả lại chính bản ghi này.
         loadForResponse(item);
         repository.remove(item);
         return item;
     }
 
-    /**
-     * Luật nghiệp vụ trước khi xoá (ném lỗi để từ chối). Mặc định không có luật nào — khoá
-     * ngoại vẫn chặn mục đang được trỏ tới. Thiết bị ghi đè: chỉ tài sản đã ra khỏi sổ.
-     */
+    /** Quy tắc nghiệp vụ trước khi xoá, ném lỗi để từ chối. Mặc định không có. */
     protected void beforeDelete(T item) {
     }
 
-    /**
-     * Gán các trường RIÊNG của danh mục khi tạo. Năm trường chung đã được gán
-     * trước khi móc này chạy. Mặc định không làm gì.
-     */
+    /** Gán các trường riêng của danh mục khi tạo, chạy sau khi năm trường chung đã được gán. */
     protected void applyCreate(T item, C request) {
     }
 
-    /**
-     * Gán các trường riêng khi sửa, theo ngữ nghĩa patch: {@code null} là để
-     * nguyên. Mặc định không làm gì.
-     */
+    /** Gán các trường riêng khi sửa, {@code null} là để nguyên. */
     protected void applyUpdate(T item, P request) {
     }
 
-    /**
-     * Bộ lọc cho các trường RIÊNG của danh mục, ví dụ {@code educationLevel.id}.
-     * Ghép SAU phạm vi và năm trường chung, nên cũng không nới rộng được gì.
-     * Mặc định không lọc thêm.
-     */
+    /** Bộ lọc cho các trường riêng của danh mục, ví dụ {@code educationLevel.id}. */
     protected Specification<T> extraFilters(ListParams params) {
         return Specification.unrestricted();
     }
 
-    /** Trim, và chuỗi rỗng thành {@code null} — cho lớp con dùng lại. */
+    /** Bỏ khoảng trắng hai đầu, chuỗi rỗng thành {@code null}. */
     protected static String blankToNull(String value) {
         return trimToNull(value);
     }
@@ -373,7 +322,7 @@ public abstract class CatalogService<
     private void requireCodeAvailable(T item, String code, Long selfId) {
         findSameCode(item, code).ifPresent(existing -> {
             if (!existing.getId().equals(selfId)) {
-                // Danh mục có quy tắc sinh mã: nói luôn mã kế tiếp còn trống, như mã của trường.
+                // Danh mục có quy tắc sinh mã thì báo luôn mã kế tiếp còn trống.
                 String target = codeTarget();
                 Optional<String> next = target == null ? Optional.empty() : codeGenerator.peek(target);
                 if (next.isPresent()) {
@@ -385,16 +334,14 @@ public abstract class CatalogService<
         });
     }
 
-    /** Câu báo mã {@code code} đã có ở bản ghi khác — lớp con đổi khi mã có tên riêng. */
+    /** Câu báo trùng mã, lớp con ghi đè khi mã có tên gọi riêng. */
     protected String codeTakenMessage(String code) {
         return "%s có mã %s đã tồn tại".formatted(label, code);
     }
 
     /**
-     * Danh mục này có đòi TÊN duy nhất không. Mặc định không: dữ liệu của trường lặp tên là chuyện
-     * thường (mỗi khối nhà một "Phòng 101"), danh mục thiết bị cùng tên ở nhiều cấp học, học kỳ lặp
-     * theo năm. Các danh mục lựa chọn đơn giản (đơn vị tính, loại phòng, lý do tăng giảm…) bật lên:
-     * ở đó hai dòng cùng tên là hai lựa chọn không ai phân biệt được trong ô chọn.
+     * Danh mục này có đòi tên duy nhất không. Mặc định không, vì dữ liệu của trường thường lặp tên (nhiều "Phòng 101").
+     * Các danh mục lựa chọn đơn giản bật lên để ô chọn không có hai mục giống nhau.
      */
     protected boolean uniqueName() {
         return false;
@@ -415,8 +362,7 @@ public abstract class CatalogService<
     }
 
     /**
-     * Bản ghi đang giữ mã {@code code}. Mặc định: trùng trong cả bảng. Dữ liệu
-     * thuộc trường ghi đè để chỉ tìm trong cùng trường với {@code item}.
+     * Bản ghi đang giữ mã {@code code}. Mặc định tìm cả bảng, dữ liệu thuộc trường ghi đè để chỉ tìm trong cùng trường.
      */
     protected Optional<T> findSameCode(T item, String code) {
         return repository.findByCodeIgnoreCase(code);

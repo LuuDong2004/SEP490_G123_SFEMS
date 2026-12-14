@@ -8,10 +8,8 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
- * Phạm vi trường cho RLS của PostgreSQL — cùng câu trả lời với {@link VisibleSchools} (báo cáo, tổng hợp) để lớp CSDL
- * không nói khác lớp ứng dụng: không đăng nhập → cho qua; quản trị hệ thống, Sở → mọi trường; trường → đúng trường
- * mình. Quản trị viên XEM được dữ liệu nghiệp vụ để hỗ trợ (Báo cáo 3 mục 4.4); việc ghi do cổng Admin và mã quyền
- * chặn (PortalRoutes, PermissionGrants), không phải tầng này.
+ * Phạm vi trường cho row-level security của PostgreSQL, lấy từ {@link VisibleSchools} để khớp với tầng ứng dụng.
+ * Không có người đăng nhập thì cho qua. Quản trị viên xem được mọi trường, việc ghi bị chặn ở cổng Admin và mã quyền.
  */
 @Component
 public class SchoolDbRowScope implements DbRowScopeSource {

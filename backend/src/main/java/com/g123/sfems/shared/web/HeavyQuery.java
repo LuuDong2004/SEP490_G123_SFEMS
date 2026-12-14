@@ -7,9 +7,9 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Đánh dấu endpoint chạy truy vấn gộp nặng (báo cáo, trang chủ, tổng hợp toàn ngành). {@link RequestThrottle} cho
- * mỗi người chỉ chạy vài cái cùng lúc — phần dư của chính người đó xếp hàng chờ, không làm nghẽn kết nối CSDL của
- * người khác. Xuất tệp ({@code /export}, {@code .xlsx}) tự được tính là nặng, không cần gắn.
+ * Đánh dấu endpoint chạy truy vấn nặng (báo cáo, trang chủ, tổng hợp toàn ngành). {@link RequestThrottle} giới hạn số
+ * truy vấn nặng chạy cùng lúc của mỗi người.
+ * Đường dẫn xuất tệp ({@code /export}, {@code .xlsx}) tự được tính là nặng, không cần gắn.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

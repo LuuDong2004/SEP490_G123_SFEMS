@@ -10,7 +10,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một trường học. */
+/** Phản hồi của một trường. */
 public record SchoolResponse(
         Long id,
         String code,
@@ -18,11 +18,7 @@ public record SchoolResponse(
         String moetCode,
         String name,
         DepartmentSummary departmentOfEducation,
-        /**
-         * Cơ quan quản lý được xác định bằng cách nào. CHỈ ĐỌC — không có ô
-         * nào trên form ghi vào đây; nó nói về xuất xứ của dữ liệu, không phải
-         * một thuộc tính của trường.
-         */
+        /** Cơ quan quản lý được xác định bằng cách nào, chỉ đọc. */
         DepartmentSource departmentSource,
         EducationLevelSummary educationLevel,
         WardSummary ward,
@@ -37,33 +33,19 @@ public record SchoolResponse(
         Instant updatedAt,
         @JsonProperty("_can") Map<String, Boolean> can) {
 
-    /**
-     * Cơ quan quản lý, rút gọn.
-     *
-     * <p>Khai ngay trong feature này chứ không import
-     * {@code DepartmentOfEducationResponse}: một feature không dùng {@code
-     * api/dto} của feature khác, kể cả khi hình dạng hôm nay giống hệt. Nhờ
-     * vậy nới rộng payload của endpoint Sở không lặng lẽ nới rộng payload của
-     * endpoint trường.
-     */
+    /** Cơ quan quản lý rút gọn. */
     public record DepartmentSummary(Long id, String code, String name, ManagingBodyType type) {
     }
 
-    /**
-     * Phường/xã, rút gọn. Cùng lý do như trên.
-     *
-     * <p>Đi kèm {@code wardText} ở mức trên: dòng chưa ghép được với danh mục
-     * thì {@code ward} rỗng còn {@code wardText} giữ chữ người dùng đã gõ, nên
-     * màn hình nói được "chưa chuẩn hoá" thay vì hiển thị ô trống.
-     */
+    /** Phường/xã rút gọn. Trường chưa khớp với danh mục thì {@code ward} trống và {@code wardText} giữ chữ đã nhập. */
     public record WardSummary(Long id, String code, String name) {
     }
 
-    /** Cấp học, rút gọn. Cùng lý do như trên. */
+    /** Cấp học rút gọn. */
     public record EducationLevelSummary(Long id, String code, String name, String shortName) {
     }
 
-    /** Không kèm cờ dòng — dùng cho tiếng vọng của bản ghi vừa xoá. */
+    /** Không kèm quyền trên dòng, dùng khi trả lại bản ghi vừa xoá. */
     public static SchoolResponse from(School school) {
         return from(school, null);
     }

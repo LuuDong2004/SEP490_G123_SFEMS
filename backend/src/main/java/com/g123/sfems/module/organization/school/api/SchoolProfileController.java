@@ -17,10 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api/school_profile} — trường tự sửa phần hồ sơ của CHÍNH MÌNH (mã quyền {@code school_profile:write}, 239):
- * địa chỉ, mã định danh Bộ GD&ĐT; ảnh trường đi qua tệp đính kèm ({@code SchoolAttachmentAccess}). Trường lấy từ người
- * gọi, không nhận từ request — cùng lối với {@code school_users}. Các ô còn lại của hồ sơ trường vẫn chỉ UBND / Sở sửa
- * qua {@code /api/schools}.
+ * Trường tự sửa địa chỉ và mã định danh Bộ GD&ĐT của mình ({@code /api/school_profile}).
+ * Trường lấy từ tài khoản đăng nhập, không nhận từ request. Các ô khác chỉ UBND / Sở sửa qua {@code /api/schools}.
  */
 @RestController
 @RequestMapping("/api/school_profile")
@@ -37,12 +35,12 @@ public class SchoolProfileController {
         this.rowLevel = rowLevel;
     }
 
-    /** Ô vắng (null) là để nguyên, chuỗi rỗng là xoá. */
+    /** Ô {@code null} là để nguyên, chuỗi rỗng là xoá. */
     public record ProfileRequest(
             @Text(value = FieldRule.ADDRESS, label = "Địa chỉ")
             String address,
 
-            /** Mã định danh cơ sở giáo dục của Bộ GD&ĐT, 20 ký tự — cùng luật với {@code SchoolPatchRequest}. */
+            /** Cùng ràng buộc với {@code SchoolPatchRequest}. */
             @Text(value = FieldRule.CODE, label = "Mã định danh Bộ GD&ĐT", max = 20)
             String moetCode) {
     }

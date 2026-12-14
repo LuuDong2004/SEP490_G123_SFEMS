@@ -7,10 +7,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 /**
- * Thay bean DataSource bằng {@link RowSecurityDataSource} trước khi JPA, JdbcTemplate, Liquibase nhận nó — mọi
- * đường đọc ghi CSDL đều đi qua một chỗ. {@code app.db-rls.enabled=false} để tắt (công tắc khẩn).
- *
- * <p>Nguồn phạm vi lấy qua {@link ObjectProvider}: nó phụ thuộc chuỗi bean cần chính DataSource này.
+ * Thay bean DataSource bằng {@link RowSecurityDataSource} trước khi JPA, JdbcTemplate, Liquibase dùng tới.
+ * Tắt bằng {@code app.db-rls.enabled=false}.
+ * Nguồn phạm vi lấy qua {@link ObjectProvider} vì chính nó cũng cần DataSource này.
  */
 @Component
 public class RowSecurityDataSourceWrapper implements BeanPostProcessor {

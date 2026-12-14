@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/equipment_standards} — mã quyền {@code equipment_standards:*}. */
+/** API bộ tiêu chuẩn thiết bị {@code /api/equipment_standards}. */
 @RestController
 @RequestMapping("/api/equipment_standards")
 public class EquipmentStandardController extends CatalogController<
@@ -31,8 +31,7 @@ public class EquipmentStandardController extends CatalogController<
     private final RowLevelSecurity rowLevel;
 
     /**
-     * Lập bộ mới cho các thông tư Sở chọn (TT 37 / 38 / 39 — một, hai hay cả ba) theo cùng một văn bản: mỗi bộ một
-     * bản nháp, tất cả hoặc không gì. Trả các bản nháp vừa lập.
+     * Lập bản nháp cho nhiều bộ theo cùng một văn bản, mỗi bộ một bản nháp. Một bộ không hợp lệ thì không lập bộ nào.
      */
     @PostMapping("/revise")
     @PreAuthorize("hasAuthority('equipment_standards:write')")
@@ -40,27 +39,21 @@ public class EquipmentStandardController extends CatalogController<
         return standards.reviseMany(body.standardIds(), body).stream().map(s -> respond(s, rowLevel)).toList();
     }
 
-    /**
-     * Lập bộ mới — chép bộ đang áp dụng thành bản NHÁP (văn bản + mọi dòng thiết bị), kèm CĂN CỨ của lần sửa: sửa đổi,
-     * bổ sung theo văn bản nào, hay đính chính vì sao ({@link StandardReviseRequest}).
-     */
+    /** Lập bản nháp từ bộ đang áp dụng, kèm căn cứ của lần sửa ({@link StandardReviseRequest}). */
     @PostMapping("/{id}/revise")
     @PreAuthorize("hasAuthority('equipment_standards:write')")
     public Object revise(@PathVariable Long id, @Valid @RequestBody StandardReviseRequest body) {
         return respond(standards.revise(id, body), rowLevel);
     }
 
-    /**
-     * Dòng phụ lục khác bộ trước: thêm / đổi / bỏ. Bộ đã áp dụng đọc danh sách ghi lúc áp dụng; bộ nháp tính ngay (xem
-     * trước khi áp dụng).
-     */
+    /** Các dòng phụ lục khác bộ trước: thêm / đổi / bỏ. */
     @GetMapping("/{id}/changes")
     @PreAuthorize("hasAuthority('equipment_standards:read')")
     public List<StandardChange> changes(@PathVariable Long id) {
         return standards.changes(id);
     }
 
-    /** Áp dụng bộ nháp: bộ đang áp dụng cùng cấp học chuyển hết hiệu lực. */
+    /** Áp dụng bộ nháp, bộ đang áp dụng cùng cấp học chuyển hết hiệu lực. */
     @PostMapping("/{id}/apply")
     @PreAuthorize("hasAuthority('equipment_standards:write')")
     public Object apply(@PathVariable Long id) {

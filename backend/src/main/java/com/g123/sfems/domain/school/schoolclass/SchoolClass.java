@@ -16,11 +16,8 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
 /**
- * Lớp học của trường — "6A1", "10C2".
- *
- * <p>{@code code} là tên ngắn của lớp (6A1), {@code name} là tên hiển thị (Lớp 6A1). Mỗi năm học
- * một bộ lớp, nên mã chỉ duy nhất trong (trường, năm học): unique {@code (school_id,
- * school_year_id, code)} ở database, và service kiểm cùng phạm vi ấy để nói bằng tiếng Việt.
+ * Lớp học của trường. {@code code} là tên ngắn (6A1), {@code name} là tên hiển thị (Lớp 6A1).
+ * Mỗi năm học một bộ lớp, mã duy nhất trong {@code (school_id, school_year_id, code)}.
  */
 @RowLevelResource("school_classes")
 @Entity
@@ -37,22 +34,19 @@ public class SchoolClass extends SchoolOwnedEntity {
     @JoinColumn(name = "school_year_id", nullable = false)
     private SchoolYear schoolYear;
 
-    /** Giáo viên chủ nhiệm — cán bộ cùng trường. */
+    /** Giáo viên chủ nhiệm, là cán bộ cùng trường. */
     @ManyToOne(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
     @JoinColumn(name = "homeroom_teacher_id")
     private Staff homeroomTeacher;
 
-    /** Phòng học của lớp — phòng cùng trường. */
+    /** Phòng học của lớp, cùng trường. */
     @ManyToOne(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
     @JoinColumn(name = "room_id")
     private Room room;
 
-    /**
-     * Sĩ số. Lớp đã có danh sách học sinh ({@code students}, 304) thì tự đếm = số học sinh đang hoạt động, không
-     * sửa tay; lớp chưa có học sinh nào giữ số nhập tay.
-     */
+    /** Sĩ số. Lớp đã có danh sách học sinh thì bằng số học sinh đang hoạt động, chưa có thì nhập tay. */
     @Column(name = "student_count")
     private Integer studentCount;
 

@@ -13,10 +13,8 @@ import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.validation.Text;
 
 /**
- * Trường thêm một thiết bị NGOÀI danh mục của Sở. Không có mã (hệ thống cấp) và không có trường
- * (lấy từ tài khoản đăng nhập). Bắt buộc đúng những nhãn mà báo cáo của Sở cộng theo — loại, đơn
- * vị tính, phân loại tài sản, nguồn gốc — để thiết bị này được tính đủ dù không có trong danh mục.
- * Môn học để trống là "dùng chung".
+ * Payload trường thêm thiết bị ngoài danh mục của Sở. Mã do hệ thống cấp, trường lấy từ tài khoản đăng nhập.
+ * Môn học để trống là dùng chung.
  */
 public record SchoolItemRequest(
         @NotBlank(message = "Vui lòng nhập tên")
@@ -25,11 +23,7 @@ public record SchoolItemRequest(
         @NotNull(message = "Vui lòng chọn loại thiết bị")
         IdRef equipmentType,
         IdRef subject,
-        /**
-         * Các môn dùng thiết bị này, theo thứ tự chọn: môn ĐẦU là môn chính (quyết định mã dạy học
-         * trong mã tài sản), các môn sau là môn thêm. Có danh sách này thì {@code subject} bị bỏ qua;
-         * rỗng / vắng cả hai = thiết bị dùng chung.
-         */
+        /** Các môn dùng thiết bị này, môn đầu là môn chính. Có danh sách thì bỏ qua {@code subject}. */
         @Size(max = 6, message = "Chọn tối đa 6 môn")
         List<IdRef> subjects,
         @NotNull(message = "Vui lòng chọn đơn vị tính")

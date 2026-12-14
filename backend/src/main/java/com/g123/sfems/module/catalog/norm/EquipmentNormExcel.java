@@ -28,24 +28,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Xuất / nhập Excel của danh mục thiết bị tối thiểu, theo ĐÚNG hình phụ lục thông tư: STT · Môn học ·
- * Chủ đề dạy học · Tên thiết bị · Mục đích sử dụng · Mô tả chi tiết · Đối tượng sử dụng · Đơn vị ·
- * Số lượng · Ghi chú. Tệp xuất ra nhập lại được (cùng tiêu đề cột), nên "xuất — sửa trong Excel —
- * nhập vào bộ nháp" là một vòng khép kín.
- *
- * <p>Nhập: tất cả hoặc không gì. Mọi dòng lỗi được gom lại báo một lần ("Dòng 12: không có môn …"),
- * chưa dòng nào được ghi. Môn, đơn vị, thiết bị trong danh mục tra theo TÊN không dấu — giống tệp nhập
- * của các loại dữ liệu khác (`module/system/dataimport`, đọc bằng SQL thuần cho các bảng tham chiếu).
- * Thiết bị chưa có trong danh mục thì dòng định mức không gắn thiết bị (tên nằm trên dòng) — tạo thiết
- * bị mới cần mã theo chuẩn của bộ sinh phụ lục, để người khai danh mục làm có chủ đích.
+ * Xuất / nhập Excel danh mục thiết bị tối thiểu theo các cột của phụ lục thông tư. Tệp xuất ra nhập lại được.
+ * Khi nhập, gom mọi dòng lỗi báo một lần và chưa ghi dòng nào. Môn, đơn vị, thiết bị tra theo tên không dấu.
+ * Không tìm thấy thiết bị thì dòng để trống thiết bị.
  */
 @Component
 public class EquipmentNormExcel {
 
     private static final int MAX_REPORTED = 20;
-    /** "01/lớp", "01 bộ/5 lớp", "01/GV", "01/6HS", "03/trường", "01/phòng". */
-    // Lượng từ chiếm hữu (*+, ++): các đoạn liền nhau không chồng ký tự cần nhả lại, nên không thử lui. Số 0 đứng đầu
-    // nằm trong nhóm 1 ("01"), new BigDecimal tự bỏ. Nhóm 3 có thể kèm dấu cách cuối, fold() trim lại.
+    // Khớp "01/lớp", "01 bộ/5 lớp", "01/GV", "01/6HS", "03/trường", "01/phòng".
+    // Dùng lượng từ chiếm hữu (*+, ++) để không thử lui. Nhóm 3 có thể dư dấu cách cuối, fold() sẽ trim.
     private static final Pattern QUANTITY = Pattern.compile(
             "^\\s*+(\\d++)\\s*+[\\p{L} ]*+/\\s*+(\\d+)?\\s*+([\\p{L} ]++)\\s*+$");
     private static final Pattern GRADES = Pattern.compile("lớp\\s*([0-9][0-9 ,;và\\-]*)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -72,7 +64,7 @@ public class EquipmentNormExcel {
             new XlsxWriter.Column("quantity", "Số lượng", "string"),
             new XlsxWriter.Column("note", "Ghi chú", "text"));
 
-    /** Tệp Excel của mọi dòng khớp bộ lọc (không phân trang). */
+    /** Tệp Excel của mọi dòng khớp bộ lọc, không phân trang. */
     @Transactional(readOnly = true)
     public Export export(ListParams params, Long standardId) {
         EquipmentStandard standard = standards.get(standardId);
@@ -107,7 +99,7 @@ public class EquipmentNormExcel {
 
     public record Export(byte[] body, String filename) {
 
-        // Record mặc định so mảng theo tham chiếu: hai bản xuất cùng nội dung bị coi là khác nhau.
+        // equals mặc định của record so mảng theo tham chiếu nên phải tự viết.
         @Override
         public boolean equals(Object o) {
             return o instanceof Export other && Arrays.equals(body, other.body) && Objects.equals(filename, other.filename);
@@ -124,7 +116,7 @@ public class EquipmentNormExcel {
         }
     }
 
-    /** Nhập tệp vào bộ NHÁP {@code standardId}; trả số dòng đã tạo. */
+    /** Nhập tệp vào bộ {@code standardId}, trả số dòng đã tạo. */
     @Transactional
     public int importFile(Long standardId, String filename, byte[] content) {
         EquipmentStandard standard = standards.get(standardId);
@@ -211,9 +203,9 @@ public class EquipmentNormExcel {
         return norms.importRows(standardId, requests);
     }
 
-    // ------------------------------------------------------------------ đọc tiêu đề, giá trị
+    // --- đọc tiêu đề, giá trị ---
 
-    /** Cột theo tiêu đề không dấu — nhận cả tiêu đề của tệp xuất và các cách viết của phụ lục. */
+    /** Vị trí các cột theo tiêu đề không dấu, nhận cả tiêu đề của tệp xuất và các cách viết của phụ lục. */
     private static Map<String, Integer> headerColumns(List<String> cells) {
         Map<String, Integer> found = new HashMap<>();
         for (int i = 0; i < cells.size(); i++) {
@@ -240,9 +232,8 @@ public class EquipmentNormExcel {
     }
 
     /**
-     * Phần hiểu được của số lượng nguyên văn — cùng cách hiểu với bộ sinh phụ lục: "01/lớp" theo lớp,
-     * "01 bộ/5 lớp" theo lớp cỡ 5, "01/GV" theo giáo viên, "01/6HS" theo học sinh cỡ 6, "03/trường",
-     * "01/phòng". Không hiểu thì để trống — không tính tự động, như dòng phụ lục không ghi số.
+     * Đọc số lượng nguyên văn: "01/lớp", "01 bộ/5 lớp" (lớp, cỡ 5), "01/GV", "01/6HS" (học sinh, cỡ 6), "03/trường",
+     * "01/phòng". Không đọc được thì để trống và không tính tự động.
      */
     static Quantity parseQuantity(String text) {
         if (text == null) {
@@ -269,7 +260,7 @@ public class EquipmentNormExcel {
         return new Quantity(min, basis, size == null || size <= 1 ? null : size);
     }
 
-    /** "Dùng cho lớp 1, 2" → "1,2"; không ghi lớp thì để trống (mọi lớp). */
+    /** "Dùng cho lớp 1, 2" → "1,2". Không ghi lớp thì trả {@code null}, tức mọi lớp. */
     static String parseGrades(String note) {
         if (note == null) {
             return null;

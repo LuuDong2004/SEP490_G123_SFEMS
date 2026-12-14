@@ -15,26 +15,20 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Đọc PHỤ LỤC danh mục thiết bị dạy học tối thiểu (thông tư 37 / 38 / 39 và văn bản hợp nhất) từ dãy khối của một
- * tệp Word thành các dòng đã HỆ THỐNG HOÁ: số lượng, tính theo, cỡ nhóm, khối lớp, tự chọn — cạnh nguyên văn.
- *
- * <p>Cùng cách hiểu với bộ sinh {@code backend/tools/tbdh_toi_thieu.py} (đã kiểm trên 1.777 dòng thật), thêm một
- * chỗ bộ sinh bỏ sót: câu "Danh mục thiết bị được tính cho 01 phòng học bộ môn" nằm ở GHI CHÚ CUỐI BẢNG (THPT:
- * Vật lý, Hoá học, Sinh học, Công nghệ, Tin học, Mĩ thuật), không chỉ ở dòng ngay trên bảng (THCS). Thiếu nó, mọi
- * dòng chỉ ghi một con số ("07") bị hiểu là "cả trường".
- *
- * <p>Không đoán: số lượng không đọc được thì để trống phần hiểu (dòng hiện "Chưa có số lượng" để người sửa).
+ * Đọc phụ lục danh mục thiết bị dạy học tối thiểu từ tệp Word (thông tư 37 / 38 / 39, văn bản hợp nhất) thành các dòng
+ * có số lượng, tính theo, cỡ nhóm, khối lớp, tự chọn, kèm nguyên văn.
+ * Số lượng không đọc được thì để trống để người dùng sửa, không đoán.
  */
 final class AppendixParser {
 
     private AppendixParser() {
     }
 
-    /** Một bảng phụ lục đã đọc: môn (khoá bí danh), có tính theo phòng bộ môn không, và lý do. */
+    /** Một bảng phụ lục: môn (khoá trong {@link #SUBJECTS}), có tính theo phòng bộ môn không và câu chữ làm căn cứ. */
     record Section(int index, String heading, String subjectKey, boolean perRoom, String perRoomSource, int rows) {
     }
 
-    /** Một dòng phụ lục đã hệ thống hoá. {@code subjectKey} là khoá trong {@link #SUBJECTS}. */
+    /** Một dòng phụ lục. {@code subjectKey} là khoá trong {@link #SUBJECTS}. */
     record Row(int section, String subjectKey, String itemNo, String sectionName, String topic, String name,
             String purpose, String description, boolean forTeacher, boolean forStudent, boolean optional,
             String unitText, String quantityText, BigDecimal minQuantity, NormBasis normBasis, Integer basisSize,
@@ -44,7 +38,7 @@ final class AppendixParser {
     record Result(List<Section> sections, List<Row> rows) {
     }
 
-    /** Tiêu đề phụ lục (không dấu) → khoá môn. Thứ tự quan trọng: "khoa hoc tu nhien" trước "khoa hoc". */
+    /** Tiêu đề phụ lục (không dấu) → khoá môn. Thứ tự quan trọng: "khoa hoc tu nhien" phải đứng trước "khoa hoc". */
     static final List<String[]> SUBJECTS = List.of(
             new String[] {"tieng viet", "TIENG_VIET"}, new String[] {"ngu van", "NGU_VAN"},
             new String[] {"toan", "TOAN"}, new String[] {"ngoai ngu", "TIENG_ANH"},
@@ -61,7 +55,7 @@ final class AppendixParser {
             new String[] {"vat li", "VAT_LY"}, new String[] {"hoa hoc", "HOA_HOC"},
             new String[] {"sinh hoc", "SINH_HOC"}, new String[] {"thiet bi dung chung", "CHUNG"});
 
-    /** Khoá môn → tên môn trong danh mục Môn học (không dấu) — để tra id. */
+    /** Khoá môn → tên môn không dấu trong danh mục Môn học, dùng để tra id. */
     static final Map<String, String> SUBJECT_NAMES = Map.ofEntries(
             Map.entry("TIENG_VIET", "tieng viet"), Map.entry("NGU_VAN", "ngu van"), Map.entry("TOAN", "toan"),
             Map.entry("TIENG_ANH", "tieng anh"), Map.entry("DAO_DUC", "dao duc"),
@@ -81,7 +75,9 @@ final class AppendixParser {
     private static final Pattern LETTER = Pattern.compile("^[A-ZĐ]\\.?$");
     private static final Pattern QTY = Pattern.compile(
             "^(\\d+(?:,\\d+)?)(?:den\\d+)?(?:to|bo|tep|chiec|bo\\(hoacchiec\\))?(?:/(.*))?$");
-    /** "(Danh mục tính cho 01 phòng học bộ môn)", "Thiết bị được tính cho 01 phòng học bộ môn". */
+    /**
+     * Ghi chú cuối bảng cho biết bảng tính theo phòng bộ môn. Thiếu nó, dòng chỉ ghi "07" sẽ bị hiểu là của cả trường.
+     */
     private static final Pattern PER_ROOM_NOTE = Pattern.compile("tinh cho (0?1|mot) phong hoc bo mon");
     private static final int BEFORE = 8;
     private static final int AFTER = 20;
@@ -100,7 +96,7 @@ final class AppendixParser {
             if (!m.containsKey("name")) {
                 continue;
             }
-            // Đoạn văn ngay trên bảng (từ sau bảng trước, tối đa BEFORE đoạn) và ghi chú ngay sau bảng.
+            // Đoạn văn ngay trên bảng (tối đa BEFORE đoạn) và ghi chú ngay sau bảng.
             List<String> heads = paragraphs(blocks, Math.max(lastTable + 1, bi - BEFORE), bi);
             List<String> after = notesAfter(blocks, bi + 1);
             lastTable = bi;
@@ -116,8 +112,8 @@ final class AppendixParser {
             String perRoomSource = null;
             for (String h : heads) {
                 String fh = fold(h);
-                // Câu dẫn "Căn cứ vào điều kiện… trang bị cho giáo viên… hoặc lắp đặt trong phòng học bộ môn" thì
-                // không: thiết bị lựa chọn 1 dành cho giáo viên, "01" là của trường.
+                // Bỏ câu "Căn cứ vào điều kiện… trang bị cho giáo viên… hoặc lắp đặt trong phòng học bộ môn",
+                // vì thiết bị này dành cho giáo viên, "01" là của cả trường.
                 if (fh.contains("phong hoc bo mon") && (fh.contains("tinh cho") || fh.contains("trang bi")
                         || fh.contains("lap dat")) && !fh.startsWith("can cu vao")) {
                     perRoom = true;
@@ -145,9 +141,9 @@ final class AppendixParser {
         return new Result(sections, build(raws, level));
     }
 
-    // ------------------------------------------------------------------ đọc bảng
+    // --- đọc bảng ---
 
-    /** Một dòng phụ lục chưa hiểu — các ô nguyên văn và ngữ cảnh tiêu đề. */
+    /** Một dòng phụ lục chưa phân tích: các ô nguyên văn và tiêu đề phía trên. */
     private static final class Raw {
         int section;
         String subject;
@@ -223,7 +219,7 @@ final class AppendixParser {
                 continue;
             }
             String purpose = get(line, m, "purpose");
-            // Một thiết bị nhiều thành phần chiếm nhiều hàng cùng TT + tên: gộp lại, nối mô tả.
+            // Một thiết bị nhiều thành phần chiếm nhiều hàng cùng TT và tên thì gộp lại, nối mô tả.
             if (prev != null && prev.section == section && prev.tt.equals(tt) && prev.name.equals(name)
                     && prev.purpose.equals(purpose)) {
                 String d = get(line, m, "desc");
@@ -269,7 +265,7 @@ final class AppendixParser {
         }
     }
 
-    // ------------------------------------------------------------------ hiểu từng dòng
+    // --- phân tích từng dòng ---
 
     private static List<Row> build(List<Raw> raws, String level) {
         List<Row> rows = new ArrayList<>();
@@ -290,7 +286,7 @@ final class AppendixParser {
             String name = r.name.replaceAll("\\s+", " ").trim().replaceAll("^[a-zđ][.)]\\s+", "");
             String desc = r.desc;
             if (name.length() > 250) {
-                // Cột lệch: ô tên chứa cả mô tả — tên là phần trước "được / gồm / có".
+                // Cột lệch nên ô tên chứa cả mô tả: lấy phần trước "được / gồm / có" làm tên.
                 desc = (name + "\n" + desc).trim();
                 name = name.split("\\s(?:được|gồm|có)\\s", 2)[0];
                 if (name.length() > 250) {
@@ -298,7 +294,7 @@ final class AppendixParser {
                 }
             }
             String part = r.part;
-            // Ngoại ngữ THPT ghi "I. Thiết bị … (lựa chọn 1): …" trong CỘT chủ đề: đó là phương án, không phải chủ đề.
+            // Ngoại ngữ THPT ghi "I. Thiết bị … (lựa chọn 1): …" ở cột chủ đề, đó là phương án chứ không phải chủ đề.
             String topic = (!r.topic.isEmpty() ? r.topic : r.topicHead == null ? "" : r.topicHead).replace("\n", " ");
             Matcher choice = Pattern.compile("lua chon (\\d)").matcher(fold(topic));
             if (topic.matches("^(I|II|III)\\.\\s.*") && choice.find()) {
@@ -333,7 +329,7 @@ final class AppendixParser {
     record Quantity(BigDecimal min, NormBasis basis, Integer size) {
     }
 
-    /** "01/4 đến 6HS" → (1, PER_STUDENT, 6). Không hiểu thì để trống cả ba. */
+    /** "01/4 đến 6HS" → (1, PER_STUDENT, 6). Không đọc được thì để trống cả ba. */
     static Quantity parseQty(String text, boolean perRoom) {
         String t = fold(text).replace(" ", "");
         Matcher m = QTY.matcher(t);
@@ -359,13 +355,13 @@ final class AppendixParser {
             return new Quantity(qty, NormBasis.PER_CLASS, lop.group(1) == null ? null : sizeOrNull(Integer.parseInt(lop.group(1))));
         }
         if (rest.contains("hs") && rest.matches("[0-9a-z/-]*") && rest.matches("(?:\\d|den|-|hs|/|phbm)*+")) {
-            // 01/HS · 01/6HS · 01/4 đến 6HS · 01/4HS- 6HS: một bộ cho nhóm đông nhất được phép.
+            // 01/HS, 01/6HS, 01/4 đến 6HS, 01/4HS- 6HS: lấy cỡ nhóm lớn nhất.
             int size = 0;
             Matcher d = Pattern.compile("\\d+").matcher(rest);
             while (d.find()) {
                 size = Math.max(size, Integer.parseInt(d.group()));
             }
-            // Mục "tính cho 01 phòng học bộ môn": "01/HS" là mỗi em TRONG phòng đó (305), không phải cả trường.
+            // Bảng tính cho 01 phòng bộ môn thì "01/HS" là mỗi học sinh trong phòng đó, không phải cả trường.
             return new Quantity(qty, perRoom ? NormBasis.PER_ROOM_STUDENT : NormBasis.PER_STUDENT, sizeOrNull(size));
         }
         return new Quantity(null, null, null);
@@ -441,15 +437,15 @@ final class AppendixParser {
 
     /** "THIẾT BỊ DẠY HỌC TỐI THIỂU CẤP THPT - MÔN HÓA HỌC(Kèm theo …)" → "MÔN HÓA HỌC". */
     static String subjectTitle(String heading) {
-        // Cắt từ "(Kèm theo" tới cuối rồi trim, thay cho replaceAll("\\s*\\(Kèm theo.*$"): \s* đầu mẫu khiến
-        // replaceAll thử lại ở mọi vị trí trong dãy khoảng trắng. UNICODE_CASE để "KÈM THEO" viết hoa cũng khớp.
+        // Cắt từ "(Kèm theo" tới cuối rồi trim, vì replaceAll("\\s*\\(Kèm theo.*$") bị thử lui bậc hai trên dãy khoảng trắng.
+        // UNICODE_CASE để khớp cả "KÈM THEO" viết hoa.
         Matcher attached = ATTACHED.matcher(heading);
         String h = (attached.find() ? heading.substring(0, attached.start()) : heading).trim();
         Matcher m = Pattern.compile("\\s[-–]\\s").matcher(h);
         return m.find() ? h.substring(m.end()).trim() : h;
     }
 
-    // ------------------------------------------------------------------ tiện ích
+    // --- tiện ích ---
 
     private static Map<String, Integer> colmap(List<String> header) {
         Map<String, Integer> m = new LinkedHashMap<>();
@@ -491,7 +487,7 @@ final class AppendixParser {
         return out;
     }
 
-    /** Ghi chú ngay sau bảng: các đoạn tới bảng kế tiếp hoặc tới tiêu đề phụ lục kế tiếp. */
+    /** Ghi chú ngay sau bảng: các đoạn tới bảng kế tiếp hoặc tiêu đề phụ lục kế tiếp. */
     private static List<String> notesAfter(List<DocxReader.Block> blocks, int from) {
         List<String> out = new ArrayList<>();
         for (int i = from; i < blocks.size() && out.size() < AFTER; i++) {
@@ -523,7 +519,7 @@ final class AppendixParser {
         return trim(s.substring(start, Math.min(s.length(), m.end() + 10)).trim(), 160);
     }
 
-    /** Hạ chữ IN HOA của tiêu đề nhóm ("THIẾT BỊ DÙNG CHUNG") thành chữ thường, giữ chữ đầu. */
+    /** Đổi tiêu đề nhóm viết hoa ("THIẾT BỊ DÙNG CHUNG") thành chữ thường, giữ hoa chữ đầu. */
     private static String label(String text) {
         String t = text.replaceAll("\\s+", " ").trim();
         if (!t.equals(t.toUpperCase()) || t.length() < 4) {
@@ -533,7 +529,7 @@ final class AppendixParser {
         return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
     }
 
-    /** Bỏ dấu, chữ thường, gộp khoảng trắng — "Đ" thành "d". */
+    /** Bỏ dấu, đổi chữ thường, gộp khoảng trắng. */
     static String fold(String s) {
         if (s == null) {
             return "";

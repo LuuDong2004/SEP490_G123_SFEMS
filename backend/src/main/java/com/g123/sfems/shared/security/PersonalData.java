@@ -1,12 +1,9 @@
 package com.g123.sfems.shared.security;
 
 /**
- * Che bớt dữ liệu cá nhân trên đường truyền: số điện thoại giữ 2 số đầu và 3 số cuối
- * ({@code 09*****123}), email giữ ký tự đầu, ký tự cuối của phần tên và nguyên tên miền ({@code n*****a@truong.edu.vn}).
- * Đủ để người xem nhận ra "đúng người này", không đủ để gọi điện hay gửi thư.
- *
- * <p>Che ở MÁY CHỦ, không ở màn hình: dữ liệu không đến trình duyệt thì không lộ qua công cụ dev, qua xuất Excel
- * "tất cả" hay qua API. Ai được che, ai được xem đủ là việc của nơi dựng response (vd. {@code StaffResponse}).
+ * Che bớt dữ liệu cá nhân: số điện thoại {@code 09*****123}, email {@code n*****a@truong.edu.vn}.
+ * Phải che ở máy chủ để dữ liệu đầy đủ không tới trình duyệt. Ai được xem đủ do nơi dựng phản hồi quyết định, ví dụ
+ * {@code StaffResponse}.
  */
 public final class PersonalData {
 

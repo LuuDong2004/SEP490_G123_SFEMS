@@ -6,11 +6,10 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
 /**
- * Luồng phê duyệt Sở cấu hình cho MỘT loại phiếu. Không có dòng = loại phiếu đó chạy luồng mặc định trong
- * code ({@code ApprovalFlowType}).
- *
- * <p>Các bước lưu thành chuỗi mã ngăn bằng dấu phẩy, theo thứ tự cấp ({@code SCHOOL,MANAGING_BODY}); chuỗi
- * rỗng là "trình xong là duyệt xong".
+ * Luồng phê duyệt quản trị viên cấu hình cho một loại phiếu. Không có dòng thì dùng luồng mặc định ở
+ * {@code ApprovalFlowType}.
+ * {@code steps} là các bước theo thứ tự, cách nhau dấu phẩy ({@code SCHOOL,MANAGING_BODY}). Rỗng là trình xong thì
+ * duyệt xong.
  */
 @Entity
 @Table(name = "approval_flows")

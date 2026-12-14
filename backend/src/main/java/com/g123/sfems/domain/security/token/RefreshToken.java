@@ -14,17 +14,9 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * One issued refresh token, recorded so that it can be taken away again.
- *
- * <p>Access tokens are deliberately unrevocable — that is what makes
- * authorising a request a signature check rather than a query. The refresh
- * token is where revocation lives instead: signing out, rotating on use, or
- * an admin disabling an account all end up here, and the longest a revoked
- * session can outlive the decision is one access token lifetime.
- *
- * <p>{@link #getTokenHash()} is a SHA-256 hex digest of the token that was
- * handed to the client. The token itself is never stored, so a dump of this
- * table cannot be replayed against the refresh endpoint.
+ * Một refresh token đã cấp, lưu lại để thu hồi được khi đăng xuất, xoay vòng hay khoá tài khoản.
+ * Access token không thu hồi được nên phiên đã thu hồi còn sống tối đa bằng thời hạn một access token.
+ * Chỉ lưu {@link #getTokenHash()} là băm SHA-256, không lưu token.
  */
 @Entity
 @Table(name = "refresh_tokens")
@@ -50,14 +42,14 @@ public class RefreshToken {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    /** Phiên đăng nhập: giữ nguyên qua mỗi lần xoay vòng — token mới của một lần làm mới thuộc cùng phiên. */
+    /** Phiên đăng nhập, giữ nguyên qua mỗi lần làm mới token. */
     @Column(name = "session_id", nullable = false, length = 36)
     private String sessionId;
 
     @Column(name = "session_started_at", nullable = false)
     private Instant sessionStartedAt;
 
-    /** IP và trình duyệt của lần dùng gần nhất — để người dùng nhận ra phiên nào là của mình. */
+    /** IP và trình duyệt của lần dùng gần nhất, để người dùng nhận ra phiên của mình. */
     @Column(name = "ip", length = 64)
     private String ip;
 
@@ -102,7 +94,7 @@ public class RefreshToken {
         }
     }
 
-    /** True while the token may still be exchanged for a new access token. */
+    /** Token còn dùng để đổi access token mới được không. */
     public boolean isUsable(Instant now) {
         return revokedAt == null && expiresAt.isAfter(now);
     }

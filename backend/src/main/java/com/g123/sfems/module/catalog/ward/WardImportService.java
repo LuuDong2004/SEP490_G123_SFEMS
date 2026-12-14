@@ -32,14 +32,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cập nhật danh mục PHƯỜNG/XÃ từ tệp Excel — chạy qua lô nhập (vùng chờ) ở màn Nhập dữ liệu. Ghép theo mã đơn vị
- * hành chính: mã có rồi thì sửa tên, ghi chú, bật lại nếu đang ngừng; mã chưa có thì thêm. Tạo và sửa đi qua
- * {@link WardService}, cùng kiểm tra như thêm tay.
- *
- * <p><b>Ngừng phường không có trong tệp</b> (tuỳ chọn): chỉ tắt cờ đang dùng, không xoá; phường còn trường gắn vào thì
- * giữ. Một lần không ngừng quá {@link #MAX_DEACTIVATE_SHARE} số phường đang dùng. Phường mới hoặc đổi tên mà chưa có
- * "UBND &lt;tên&gt;" thì báo lưu ý: cơ quan quản lý của trường Tiểu học, THCS trên địa bàn phải thêm ở màn Cơ quan
- * quản lý. Ghi giữ giá trị cũ để hoàn tác.
+ * Cập nhật danh mục phường/xã từ tệp Excel ở màn Nhập dữ liệu. Ghép theo mã đơn vị hành chính: có rồi thì sửa và bật lại
+ * nếu đang ngừng, chưa có thì thêm. Ghi qua {@link WardService} để kiểm như thêm tay, giữ giá trị cũ để hoàn tác.
+ * Tuỳ chọn ngừng phường không có trong tệp: bỏ qua phường còn trường, và một lần không ngừng quá
+ * {@link #MAX_DEACTIVATE_SHARE} số phường đang dùng.
+ * Phường mới hoặc đổi tên mà chưa có "UBND &lt;tên&gt;" thì báo lưu ý, vì trường TH, THCS cần cơ quan quản lý này.
  */
 @Service
 @Transactional(readOnly = true)
@@ -54,10 +51,9 @@ public class WardImportService {
 
     public static final int MAX_ROWS = 1_000;
 
-    /** Không ngừng quá tỷ lệ này số phường/xã đang dùng trong một lần. */
+    /** Tỷ lệ phường/xã đang dùng tối đa được ngừng trong một lần. */
     private static final double MAX_DEACTIVATE_SHARE = 0.3;
 
-    /** Mã đơn vị hành chính: chữ số. */
     private static final Pattern CODE = Pattern.compile("^[0-9]{1,10}$");
 
     private record Existing(long id, String code, String name, String note, boolean active) {
@@ -145,7 +141,7 @@ public class WardImportService {
         return new Applied(created, snapshots);
     }
 
-    /** Hoàn tác: trả phường đã sửa / ngừng về giá trị cũ, xoá phường lô thêm khi chưa có trường nào gắn vào. */
+    /** Hoàn tác: trả phường đã sửa / ngừng về giá trị cũ, xoá phường do lô thêm nếu chưa có trường nào gắn vào. */
     @Transactional
     public void undo(List<Long> created, List<Snapshot> snapshots, Instant committedAt) {
         Set<Long> used = new HashSet<>(
@@ -175,7 +171,7 @@ public class WardImportService {
         }
     }
 
-    // ------------------------------------------------------------------ nội bộ
+    // --- nội bộ ---
 
     private static Map<String, Object> before(Existing w) {
         Map<String, Object> b = new HashMap<>();

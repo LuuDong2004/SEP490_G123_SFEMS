@@ -4,10 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Cấp áp dụng của khối / loại CSVC: lưu là chuỗi mã cấp học cách nhau dấu phẩy ({@code "TH,THCS"}), trống là mọi cấp.
- * Dự án chỉ có ba cấp phổ thông (mầm non đã bỏ), nên tập mã cố định ở đây.
- */
+/** Đọc / ghi cấp áp dụng của khối và loại CSVC, lưu dạng {@code "TH,THCS"}, trống là mọi cấp. */
 public final class FacilityLevels {
 
     public static final List<String> ALL = List.of("TH", "THCS", "THPT");
@@ -16,7 +13,7 @@ public final class FacilityLevels {
     private FacilityLevels() {
     }
 
-    /** Danh sách mã → chuỗi lưu; đủ cả ba cấp hoặc trống thì {@code null} (mọi cấp). Mã lạ thì ném lỗi. */
+    /** Danh sách mã thành chuỗi lưu. Đủ ba cấp hoặc trống thì {@code null}, mã lạ thì ném lỗi. */
     public static String join(List<String> codes) {
         if (codes == null || codes.isEmpty()) {
             return null;
@@ -35,7 +32,7 @@ public final class FacilityLevels {
         return out.size() == ALL.size() ? null : String.join(",", out);
     }
 
-    /** Chuỗi lưu → danh sách mã; trống là cả ba cấp. */
+    /** Chuỗi lưu thành danh sách mã, trống là cả ba cấp. */
     public static List<String> split(String stored) {
         if (stored == null || stored.isBlank()) {
             return ALL;

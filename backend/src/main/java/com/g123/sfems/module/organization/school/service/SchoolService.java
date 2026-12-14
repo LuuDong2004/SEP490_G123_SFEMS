@@ -28,14 +28,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Logic riêng của trường học.
- *
- * <p>Hai tham chiếu được phân giải qua {@code service/} của feature tương ứng,
- * không qua {@code repo/} của chúng — nên một id không tồn tại sinh ra đúng
- * lỗi 404 mà endpoint của chính resource đó sinh ra, thay vì một
- * {@code ConstraintViolationException} lúc flush.
- */
+/** Nghiệp vụ trường. Cơ quan quản lý, cấp học, phường lấy qua service của từng feature để id lạ ra đúng lỗi 404. */
 @Service
 @Transactional(readOnly = true)
 public class SchoolService {
@@ -53,7 +46,7 @@ public class SchoolService {
     private final ManagedSchoolsCache managedSchools;
     private CodeGenerator codes;
 
-    /** Tiêm qua setter — sinh mã trường theo quy tắc "schools" (Quy tắc sinh mã của Sở). */
+    /** Tiêm qua setter, dùng để cấp mã trường. */
     @Autowired
     void setCodeGenerator(CodeGenerator codes) {
         this.codes = codes;
@@ -87,14 +80,11 @@ public class SchoolService {
     }
 
     /**
-     * Trường tự sửa phần hồ sơ của CHÍNH MÌNH (239): địa chỉ, mã định danh Bộ. Không qua phạm vi ghi của
-     * {@code schools} — bên gọi đã lấy {@code schoolId} từ người gọi, không nhận từ request. Các ô còn lại (tên, mã,
-     * phường, cơ quan quản lý…) quyết định phạm vi dữ liệu và mã tài sản nên vẫn chỉ đi qua {@link #update}.
-     * Ba trạng thái như {@code SchoolPatchRequest}: null là để nguyên, chuỗi rỗng là xoá.
+     * Trường tự sửa địa chỉ và mã định danh Bộ của mình, {@code null} là để nguyên, chuỗi rỗng là xoá.
+     * Không kiểm phạm vi ghi của {@code schools} nên nơi gọi phải lấy {@code schoolId} từ tài khoản đăng nhập.
      */
     @Transactional
     public void updateOwnProfile(Long schoolId, String address, String moetCode) {
-        // Đọc qua phạm vi ĐỌC (trường luôn thấy chính mình); không qua phạm vi ghi của `schools` — xem javadoc.
         School school = get(schoolId);
         if (address != null) {
             school.setAddress(trimToNull(address));
@@ -104,7 +94,7 @@ public class SchoolService {
         }
     }
 
-    /** Trường mà người gọi được SỬA — 404 nếu ngoài phạm vi ghi. */
+    /** Trường mà người gọi được sửa, ngoài phạm vi ghi thì báo 404. */
     public School getWritable(Long id) {
         return repository.findOne(rowLevel.byId(School.class, Action.WRITE, id))
                 .orElseThrow(() -> new ResourceNotFoundException("School", id));
@@ -114,7 +104,7 @@ public class SchoolService {
         return repository.findAll(rowLevel.byIds(School.class, Action.READ, ids));
     }
 
-    /** Diện tích xây dựng nằm trên đất của trường — lớn hơn diện tích đất là gõ nhầm (thiếu một ô trống thì không so). */
+    /** Diện tích xây dựng không được lớn hơn diện tích đất. Một trong hai ô trống thì không so. */
     public static void requireAreasFit(BigDecimal landArea, BigDecimal constructionArea) {
         if (landArea != null && constructionArea != null && constructionArea.compareTo(landArea) > 0) {
             throw new FieldValidationException("constructionArea", "Diện tích xây dựng không được lớn hơn diện tích đất");
@@ -123,26 +113,20 @@ public class SchoolService {
 
     @Transactional
     public School create(SchoolRequest request) {
-        // Mã trường và mã hai ký tự do hệ thống cấp; người khai báo chỉ nhập mã định danh của Bộ.
         String requested = request.code() == null ? "" : request.code().trim();
         String code = requested.isEmpty()
                 ? codes.reserveFree("schools").orElseGet(this::fallbackCode)
                 : codes.resolveOnCreate("schools", requested);
         requireCodeAvailable(code, null);
 
-        // Không gửi cơ quan quản lý = CHƯA XÁC ĐỊNH, không phải "Sở mặc định".
-        // Mặc định về Sở là cách cũ, từ hồi hệ thống chỉ có một cơ quan; giờ có
-        // 169, và Sở không quản lý trực tiếp cấp 1, cấp 2 nên mặc định ấy sẽ
-        // ghi sai phân cấp cho mọi trường tiểu học tạo mới.
+        // Không gửi cơ quan quản lý thì để chưa xác định. Không tự gán Sở vì Sở không quản lý trực tiếp TH, THCS.
         DepartmentOfEducation department =
                 request.departmentOfEducation() == null || request.departmentOfEducation().id() == null
                         ? null
                         : departments.get(request.departmentOfEducation().id());
 
         School school = new School(department, code, request.name().trim());
-        // Ref có mặt nhưng id rỗng nghĩa là "chưa chọn cấp học" — ô chọn chưa
-        // được chạm tới vẫn gửi cả đối tượng lên.
-        // Cấp học quyết định khối lớp, danh mục tối thiểu, chuẩn CSVC của trường — trường không cấp học thì các màn đó trống.
+        // Bắt buộc có cấp học, vì khối lớp, danh mục tối thiểu và chuẩn CSVC của trường đều lọc theo cấp.
         if (request.educationLevel() == null || request.educationLevel().id() == null) {
             throw new FieldValidationException("educationLevel", "Vui lòng chọn cấp học");
         }
@@ -170,15 +154,12 @@ public class SchoolService {
         return saved;
     }
 
-    /**
-     * Mã hai ký tự kế tiếp còn trống ({@link SchoolShortCodes}). Đây là thành phần TR của mã tài sản in trên
-     * tem, nên chỉ cấp MỘT lần lúc tạo trường — không tự đổi về sau.
-     */
+    /** Mã hai ký tự kế tiếp còn trống. Mã này nằm trong mã thiết bị nên chỉ cấp một lần lúc tạo trường. */
     private String nextShortCode() {
         return SchoolShortCodes.next(new HashSet<>(repository.findAllShortCodes()));
     }
 
-    /** Mã hai ký tự là duy nhất toàn hệ thống: hai trường cùng TR thì sinh trùng mã tài sản (NV-33). */
+    /** Hai trường cùng mã hai ký tự sẽ sinh trùng mã thiết bị. */
     private void requireShortCodeAvailable(String shortCode, Long selfId) {
         for (School existing : repository.findByShortCode(shortCode)) {
             if (!existing.getId().equals(selfId)) {
@@ -187,7 +168,7 @@ public class SchoolService {
         }
     }
 
-    /** Quy tắc "schools" bị tắt: vẫn cấp được mã, TR + số lớn nhất đang có + 1. */
+    /** Mã dự phòng khi quy tắc sinh mã trường bị tắt: số TR0001 trở đi đầu tiên còn trống. */
     private String fallbackCode() {
         int n = 1;
         while (repository.findByCodeIgnoreCase(String.format("TR%04d", n)).isPresent()) {
@@ -209,18 +190,13 @@ public class SchoolService {
         if (request.name() != null) {
             school.setName(request.name().trim());
         }
-        // Ba trạng thái như mọi tham chiếu khác: vắng mặt giữ nguyên,
-        // {"id": null} gỡ về chưa xác định, {"id": n} gán.
         if (request.departmentOfEducation() != null) {
             school.setDepartmentOfEducation(
                     departments.get(request.departmentOfEducation().id()));
-            // Người dùng tự chọn thì chính họ là nguồn, và nó đè lên mọi suy
-            // luận trước đó — giữ lại nhãn "gán theo quận cũ" sau khi có người
-            // sửa tay sẽ gọi một dữ liệu đã đúng là đáng ngờ.
+            // Người dùng đã tự chọn nên bỏ nhãn nguồn suy luận cũ.
             school.setDepartmentSource(null);
         }
-        // Ba trạng thái: vắng mặt là để nguyên, {"id": null} là xoá,
-        // {"id": n} là gán. Xem javadoc của EducationLevelRef.
+        // {"id": null} là xoá cấp học.
         if (request.educationLevel() != null) {
             Long levelId = request.educationLevel().id();
             EducationLevel level = levelId == null ? null : educationLevels.get(levelId);
@@ -265,13 +241,7 @@ public class SchoolService {
     }
 
     /**
-     * Xoá một trường.
-     *
-     * <p>Hôm nay chưa có bảng nào trỏ vào {@code schools}, nên thao tác này
-     * thành công. Ngày thiết bị, phiếu và tài khoản trỏ vào rồi thì khoá ngoại
-     * {@code RESTRICT} sẽ từ chối, và thao tác đúng là chuyển trạng thái sang
-     * {@code INACTIVE} — đó cũng là lý do vai trò Sở không được cấp
-     * {@code schools:delete}.
+     * Xoá một trường. Trường đã có dữ liệu thì khoá ngoại từ chối (409), khi đó chuyển trạng thái sang {@code INACTIVE}.
      */
     @Transactional
     public School delete(Long id) {
@@ -283,8 +253,7 @@ public class SchoolService {
     }
 
     /**
-     * Mã định danh của Bộ là của MỘT trường: hai trường cùng mã thì báo cáo nộp Bộ gộp nhầm. Chỉ kiểm trùng, không kiểm
-     * khuôn — dữ liệu đang có lẫn mã 8 số và mã có chữ ("790007B6").
+     * Mã định danh của Bộ không được trùng giữa hai trường. Không kiểm khuôn mã vì dữ liệu đang có nhiều kiểu mã khác nhau.
      */
     private String requireMoetCodeAvailable(String moetCode, Long selfId) {
         if (moetCode == null) {

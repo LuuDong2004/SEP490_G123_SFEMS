@@ -3,12 +3,12 @@ package com.g123.sfems.shared.validation;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
-/** Khoảng ngày hợp lệ. Hôm nay tính theo giờ Việt Nam, không theo múi giờ của máy chủ. */
+/** Khoảng ngày hợp lệ, hôm nay tính theo giờ Việt Nam. */
 public enum DateRule {
 
-    /** Việc ĐÃ xảy ra: ngày nhập, ngày hoá đơn, ngày kiểm kê, ngày sinh — không sau hôm nay. */
+    /** Việc đã xảy ra: ngày nhập, ngày hoá đơn, ngày sinh… không sau hôm nay. */
     PAST_OR_TODAY,
-    /** Ngày bất kỳ hợp lý: hạn trả, hạn bảo hành, lịch, kế hoạch. */
+    /** Ngày bất kỳ từ 1950 tới 2100: hạn trả, hạn bảo hành, kế hoạch. */
     ANY;
 
     static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");

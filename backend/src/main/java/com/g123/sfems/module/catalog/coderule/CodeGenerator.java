@@ -12,21 +12,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Xem trước và chốt mã theo {@link CodeRule}.
- *
- * <ul>
- *   <li>{@link #peek} — mã kế tiếp, KHÔNG tăng bộ đếm: điền sẵn ô mã ở form
- *       tạo mới, người dùng vẫn sửa được.</li>
- *   <li>{@link #reserve} — tăng bộ đếm và trả về mã mới, gọi lúc lưu.</li>
- * </ul>
- *
- * <p>{@link #reserve} là MỘT lệnh {@code UPDATE ... RETURNING}: database khoá
- * dòng quy tắc trong lúc tăng, nên hai người lưu cùng lúc nhận hai số khác
- * nhau mà không cần optimistic lock + thử lại. Lệnh chạy trong
- * transaction của người gọi — lưu thất bại thì bộ đếm cũng lùi lại.
- *
- * <p>Bộ đếm BỎ QUA mã đã có trong bảng: ai đó gõ tay DVT005 thì tới lượt số 5 máy cấp DVT006 thay vì
- * vấp trùng mã ở lần lưu đó — và mãi mãi về sau, vì bộ đếm cứ dừng ở 5.
+ * Xem trước và cấp mã theo {@link CodeRule}. {@link #peek} chỉ xem mã kế tiếp, {@link #reserve} tăng bộ đếm.
+ * {@link #reserve} là một lệnh {@code UPDATE ... RETURNING} nên hai người lưu cùng lúc nhận hai số khác nhau.
+ * Lệnh chạy trong transaction của người gọi, lưu thất bại thì bộ đếm cũng lùi lại.
  */
 @Component
 public class CodeGenerator {
@@ -37,7 +25,7 @@ public class CodeGenerator {
         this.jdbc = jdbc;
     }
 
-    /** Số lần tối đa bỏ qua mã đã có khi tìm số kế tiếp — chặn vòng lặp vô tận trên một bảng kín số. */
+    /** Số lần tối đa bỏ qua mã đã có khi tìm số kế tiếp, tránh lặp vô tận. */
     private static final int MAX_SKIP = 1000;
     private static final Pattern TABLE = Pattern.compile("^[a-z][a-z0-9_]*$");
 
@@ -52,7 +40,7 @@ public class CodeGenerator {
                 target).stream().findFirst();
     }
 
-    /** Mã kế tiếp CÒN TRỐNG trong bảng — không tăng bộ đếm. */
+    /** Mã kế tiếp còn trống trong bảng, không tăng bộ đếm. */
     @Transactional(readOnly = true)
     public Optional<String> peek(String target) {
         return rule(target).map(r -> nextFree(target, r.prefix(), r.suffix(), r.numberLength(), r.current()).code());
@@ -63,9 +51,8 @@ public class CodeGenerator {
     }
 
     /**
-     * Số kế tiếp CÒN TRỐNG tính từ bộ đếm {@code current}, bỏ qua mã đã có trong bảng — cùng cách
-     * {@link #reserveFree} cấp thật, nên "Mã tiếp theo" ở màn quy tắc và mã điền sẵn ở form tạo mới luôn khớp mã
-     * được cấp. Đọc mã đã có MỘT lần rồi dò trong bộ nhớ: danh sách quy tắc tính cho mọi dòng.
+     * Số kế tiếp còn trống tính từ {@code current}, bỏ qua mã đã có như {@link #reserveFree}, nên mã hiện trên form khớp
+     * với mã được cấp. Đọc mã đã có một lần rồi dò trong bộ nhớ.
      */
     @Transactional(readOnly = true)
     public Next nextFree(String target, String prefix, String suffix, Integer numberLength, long current) {
@@ -96,14 +83,12 @@ public class CodeGenerator {
     }
 
     /**
-     * Mã sẽ lưu cho một bản ghi mới: người dùng giữ nguyên mã gợi ý thì chốt
-     * số (có thể ra số khác nếu vừa có người chốt trước); tự gõ mã khác thì
-     * dùng mã đó và bộ đếm không bị tiêu.
+     * Mã sẽ lưu cho bản ghi mới. Để trống hoặc giữ nguyên mã gợi ý thì cấp số mới, có thể khác số gợi ý nếu vừa có người
+     * lấy trước. Tự nhập mã khác thì dùng mã đó và không tăng bộ đếm.
      */
     @Transactional
     public String resolveOnCreate(String target, String requestedCode) {
         String code = requestedCode == null ? "" : requestedCode.trim();
-        // Để trống là để máy cấp — như một client API bỏ hẳn khoá `code`.
         if (code.isEmpty()) {
             return reserveFree(target).orElse(code);
         }
@@ -115,9 +100,8 @@ public class CodeGenerator {
     }
 
     /**
-     * Chốt số kế tiếp, bỏ qua các số mà mã của nó đã có người gõ tay. Nơi tự cấp mã không qua form (thêm trường để
-     * trống mã, nhập trường từ tệp) gọi hàm này thay cho {@link #reserve}: bộ đếm lùi sau mã đã có thì
-     * {@link #reserve} trả đúng mã đã có và lần lưu vấp trùng.
+     * Cấp số kế tiếp, bỏ qua các mã đã có người nhập tay.
+     * Chỗ tự cấp mã nên gọi hàm này thay cho {@link #reserve}, vì {@link #reserve} có thể trả mã đã tồn tại.
      */
     @Transactional
     public Optional<String> reserveFree(String target) {
@@ -132,8 +116,8 @@ public class CodeGenerator {
     }
 
     /**
-     * Bảng đích có cột {@code code} không. Kiểm trước khi đọc: một câu SQL lỗi trong PostgreSQL làm hỏng cả
-     * giao dịch của người gọi. Tên bảng chỉ nhận chữ thường, số, gạch dưới — nó được nối vào câu SQL.
+     * Bảng đích có cột {@code code} không. Phải kiểm trước vì trong PostgreSQL một câu SQL lỗi làm hỏng cả transaction.
+     * Tên bảng được nối vào câu SQL nên chỉ nhận chữ thường, số, gạch dưới.
      */
     private boolean hasCodeColumn(String target) {
         if (target == null || !TABLE.matcher(target).matches()) {
@@ -145,13 +129,13 @@ public class CodeGenerator {
                 Boolean.class, target));
     }
 
-    /** Mã lớn nhất đã có trong bảng đích theo đúng khuôn tiền tố + số + hậu tố. */
+    /** Một mã đã cấp và phần số của nó. */
     public record Issued(long number, String code) {
     }
 
     /**
-     * Số lớn nhất mà một mã trong bảng {@code target} đang mang theo khuôn {@code prefix<số>suffix} (không phân biệt
-     * hoa thường) — để quy tắc không bị đặt lùi xuống dưới số đã cấp. Bảng không có cột mã thì rỗng.
+     * Mã có số lớn nhất trong bảng {@code target} theo khuôn {@code prefix<số>suffix}, không phân biệt hoa thường.
+     * Dùng để không cho đặt quy tắc lùi xuống dưới số đã cấp.
      */
     @Transactional(readOnly = true)
     public Optional<Issued> largestIssued(String target, String prefix, String suffix) {

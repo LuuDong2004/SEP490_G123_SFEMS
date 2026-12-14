@@ -6,14 +6,9 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
 /**
- * Quy tắc sinh mã tự động cho một danh mục.
- *
- * <p>Mã kế tiếp = {@code prefix + đệm0(currentNumber + 1, numberLength) + suffix}.
- * {@code numberLength} là độ rộng của RIÊNG phần số, không phải cả mã. Bộ đếm
- * tăng liên tục, không bao giờ quay về 0.
- *
- * <p>Mỗi danh mục đích ({@link #target}, tên resource như {@code units}) có tối
- * đa một quy tắc — database giữ bằng unique constraint.
+ * Quy tắc sinh mã tự động cho một danh mục, mỗi danh mục đích ({@link #target}) có tối đa một quy tắc.
+ * Mã kế tiếp = {@code prefix + (currentNumber + 1) đệm 0 cho đủ numberLength + suffix}.
+ * {@code numberLength} chỉ là độ rộng phần số. Bộ đếm không quay về 0.
  */
 @Entity
 @Table(name = "code_rules")

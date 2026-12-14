@@ -19,19 +19,15 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
 /**
- * Tổ bộ môn của trường — "Tổ Toán - Tin", "Tổ Khoa học tự nhiên": tổ trưởng, các môn tổ phụ trách,
- * giáo viên thuộc tổ.
- *
- * <p>Một giáo viên thuộc MỘT tổ ({@code uq_subject_team_members_staff}); thêm vào tổ khác là chuyển
- * tổ, do service gỡ khỏi tổ cũ trước. Thành viên nằm ở phía tổ (bảng nối), không phải một cột trên
- * cán bộ — feature cán bộ không phải biết tổ bộ môn tồn tại.
+ * Tổ bộ môn của trường: tổ trưởng, các môn phụ trách, giáo viên thuộc tổ.
+ * Một giáo viên chỉ thuộc một tổ ({@code uq_subject_team_members_staff}), thêm vào tổ khác thì service gỡ khỏi tổ cũ.
  */
 @RowLevelResource("subject_teams")
 @Entity
 @Table(name = "subject_teams")
 public class SubjectTeam extends SchoolOwnedEntity {
 
-    /** Tổ trưởng — cán bộ cùng trường. */
+    /** Tổ trưởng, là cán bộ cùng trường. */
     @ManyToOne(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
     @JoinColumn(name = "leader_id")

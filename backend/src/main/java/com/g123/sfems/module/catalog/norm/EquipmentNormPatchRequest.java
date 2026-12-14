@@ -14,9 +14,8 @@ import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 
 /**
- * Payload sửa một dòng danh mục tối thiểu. {@code null} là để nguyên; chữ rỗng ở các trường chữ
- * là xoá. {@code minQuantity} không xoá được qua đây — muốn "không tính tự động" thì xoá nguyên văn
- * số lượng và căn cứ (dòng phụ lục không ghi số vốn là trường hợp hiếm, do bộ nạp đặt).
+ * Payload sửa một dòng danh mục tối thiểu. {@code null} là để nguyên, chuỗi rỗng ở ô văn bản là xoá.
+ * Vì vậy {@code minQuantity} không xoá được qua đây.
  */
 public record EquipmentNormPatchRequest(
         @Size(min = 1, message = "Vui lòng nhập mã")
@@ -63,8 +62,8 @@ public record EquipmentNormPatchRequest(
         Boolean forStudent,
         Boolean optional,
         IdRef sourceDocument,
-        /** Văn bản căn cứ của lần sửa — bắt buộc với bộ đang áp dụng. */
+        /** Văn bản căn cứ của lần sửa, bắt buộc với bộ đang áp dụng. */
         IdRef legalDocument,
-        /** Điều chỉnh của dòng (changelog 276) — vắng là để nguyên (sửa) / không được phép (thêm). */
+        /** Điều chỉnh của dòng, không gửi là để nguyên. */
         @Valid NormAdjustmentRequest adjustment) implements CatalogInput {
 }

@@ -8,11 +8,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một loại CSVC. */
+/** Phản hồi của một loại CSVC. */
 public record RoomTypeResponse(
         Long id,
         String code,
-        /** Khoá hệ thống (312): PHONG_HOC, KHO, THU_VIEN… — {@code null} với loại thêm sau. */
+        /** Khoá hệ thống: PHONG_HOC, KHO, THU_VIEN… {@code null} với loại thêm sau. */
         String systemKey,
         String name,
         Integer sortOrder,
@@ -32,10 +32,7 @@ public record RoomTypeResponse(
         Instant updatedAt,
         @JsonProperty("_can") Map<String, Boolean> can) {
 
-    /**
-     * Cấp học rút gọn. Khai ngay ở đây chứ không import DTO của feature cấp học:
-     * nới rộng payload bên đó không được lặng lẽ nới rộng payload bên này.
-     */
+    /** Cấp học rút gọn. */
     public record EducationLevelSummary(Long id, String code, String name) {
     }
 

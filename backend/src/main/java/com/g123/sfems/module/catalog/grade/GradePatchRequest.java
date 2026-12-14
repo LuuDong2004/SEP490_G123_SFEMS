@@ -9,7 +9,7 @@ import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 
-/** Payload sửa khối lớp: năm trường chung + teachingCode + tham chiếu cấp học. */
+/** Payload sửa khối lớp. */
 public record GradePatchRequest(
         @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
@@ -21,7 +21,7 @@ public record GradePatchRequest(
         Boolean active,
         @Text(value = FieldRule.NOTE, label = "Ghi chú")
         String note,
-        // Mã khối theo chương trình (1–12): đi vào mã tài sản, chữ ở đây là gõ nhầm.
+        // Dùng để đối chiếu với số khối trong mã lớp.
         @Pattern(regexp = "^$|^\\d{1,2}$", message = "Mã khối dạy học gồm 1–2 chữ số, vd. 10")
         String teachingCode,
         IdRef educationLevel) implements CatalogInput {

@@ -26,22 +26,9 @@ import java.util.List;
 import org.hibernate.annotations.BatchSize;
 
 /**
- * Phiếu nhập — chứng từ GHI TĂNG tài sản của trường.
- *
- * <p>Không kế thừa {@code SchoolOwnedEntity} dù cũng thuộc một trường: một phiếu
- * không phải một mục danh mục. Nó không có {@code name}, không có thứ tự hiển
- * thị, và {@code active} trên một chứng từ đã xác nhận không có nghĩa gì — thứ
- * quyết định phiếu còn tác dụng hay không là {@link #status}. Cái nó vay của
- * danh mục chỉ có một: mã duy nhất trong trường, và ở đây mã là SỐ PHIẾU.
- *
- * <p>Vòng đời là của mọi phiếu ({@link SchoolVoucher}): nháp → trình → lãnh đạo
- * trường duyệt → hoàn tất. Lần duyệt cuối CHÍNH LÀ thời điểm ghi tăng — cột
- * {@code confirmed_at} giữ tên cũ vì nó vẫn đúng nghĩa: lúc nhận hàng được xác
- * nhận.
- *
- * <p>Thông tin chung ở đây ghi MỘT LẦN và mọi tài sản sinh ra kế thừa: nguồn
- * vốn, nhà cung cấp, nguồn hình thành, hình thức mua sắm, thời hạn bảo hành.
- * Đó là lý do chúng nằm trên phiếu chứ không lặp ở từng dòng.
+ * Phiếu ghi tăng thiết bị của trường. Lãnh đạo trường duyệt xong thì thiết bị vào sổ.
+ * Hai cột {@code confirmed_at}, {@code confirmed_by_id} là thời điểm và người hoàn tất phiếu.
+ * Thông tin chung trên phiếu là mặc định cho các dòng, dòng nào khác thì khai riêng.
  */
 @RowLevelResource("equipment_intakes")
 @Entity
@@ -60,7 +47,7 @@ public class EquipmentIntake extends SchoolVoucher {
         return intakeDate;
     }
 
-    /** Phiếu ghi tăng chỉ duyệt ở cấp trường; Sở chỉ thấy số liệu trên báo cáo. */
+    /** Phiếu ghi tăng chỉ duyệt ở cấp trường. Sở chỉ xem số liệu trên báo cáo. */
     @Override
     public List<ApprovalStep> approvalChain() {
         return ApprovalFlowType.EQUIPMENT_INTAKES.defaultSteps();
@@ -71,7 +58,7 @@ public class EquipmentIntake extends SchoolVoucher {
     @Column(name = "intake_date", nullable = false)
     private LocalDate intakeDate;
 
-    /** Số hoá đơn / hợp đồng / biên bản bàn giao. */
+    /** Số hoá đơn, hợp đồng hoặc biên bản bàn giao. */
     @Column(name = "document_no", length = 100)
     private String documentNo;
 
@@ -86,9 +73,8 @@ public class EquipmentIntake extends SchoolVoucher {
     private FundingSource fundingSource;
 
     /**
-     * Nguồn hình thành của CẢ PHIẾU — một lần ghi tăng là một nguồn (mua sắm, được phân bổ, được
-     * tặng, kiểm kê thừa, tự làm, khác). Nó quyết định nguồn kinh phí nào chọn được ở từng dòng và
-     * dòng có hình thức mua sắm hay không ({@link com.g123.sfems.domain.catalog.originsource.OriginRule}).
+     * Nguồn hình thành của cả phiếu. Quyết định nguồn kinh phí nào chọn được và có hình thức mua sắm hay không,
+     * xem {@link com.g123.sfems.domain.catalog.originsource.OriginRule}.
      */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "origin_source_id")
@@ -99,16 +85,15 @@ public class EquipmentIntake extends SchoolVoucher {
     private String originNote;
 
     /**
-     * Năm học của lần ghi tăng. Mặc định là năm học chứa ngày nhập; sổ tài sản và báo cáo
-     * tăng giảm đọc theo năm học, nên lúc trình phải có.
+     * Năm học của lần ghi tăng, mặc định theo ngày nhập. Bắt buộc có khi trình vì báo cáo tăng giảm đọc theo năm học.
      */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "school_year_id")
     private SchoolYear schoolYear;
 
     /**
-     * Phiếu nghiệp vụ đã sinh ra phiếu này (đề xuất mua sắm, biên bản kiểm kê); cả ba null là phiếu
-     * lập tay. Có phiếu nguồn thì nguồn hình thành do phiếu nguồn quyết định, không đổi được.
+     * Phiếu đã sinh ra phiếu này (đề xuất mua sắm hoặc biên bản kiểm kê), trống cả ba là phiếu lập tay.
+     * Có phiếu nguồn thì không đổi được nguồn hình thành.
      */
     @Column(name = "source_resource", length = 40)
     private String sourceResource;
@@ -123,35 +108,21 @@ public class EquipmentIntake extends SchoolVoucher {
     @JoinColumn(name = "acquisition_method_id")
     private AcquisitionMethod acquisitionMethod;
 
-    /**
-     * Thời hạn bảo hành tính bằng THÁNG, không phải một ngày hết hạn: chứng từ
-     * ghi "bảo hành 24 tháng", và ngày hết hạn của từng tài sản được tính ra từ
-     * ngày nhập lúc ghi tăng.
-     */
+    /** Thời hạn bảo hành tính bằng tháng. Ngày hết hạn của từng thiết bị được tính từ ngày nhập lúc ghi tăng. */
     @Column(name = "warranty_months")
     private Integer warrantyMonths;
 
     /**
-     * Các dòng "loại × số lượng". Quan hệ THÀNH PHẦN: dòng không sống ngoài
-     * phiếu, nên {@code orphanRemoval} — bỏ một dòng khỏi danh sách là xoá nó.
-     *
-     * <p>LAZY, và service nạp nó tường minh trước khi trả về (mọi màn phiếu đều
-     * cần các dòng, kể cả danh sách — tổng tiền và số dòng tính từ chúng). EAGER
-     * sẽ tạo vòng với {@code EquipmentIntakeLine.intake}, khiến mỗi dòng bảng
-     * thiết bị kéo theo cả phiếu VÀ toàn bộ các dòng của phiếu đó.
-     *
-     * <p>{@code @BatchSize} biến N+1 của một trang danh sách thành hai câu truy
-     * vấn: một cho phiếu, một cho tất cả các dòng của chúng.
+     * Các dòng thiết bị của phiếu, bỏ dòng khỏi danh sách là xoá ({@code orphanRemoval}).
+     * LAZY vì {@code EquipmentIntakeLine.intake} đã EAGER, service nạp các dòng trước khi trả về.
+     * {@code @BatchSize} để trang danh sách không tốn một câu truy vấn cho mỗi phiếu.
      */
     @OneToMany(mappedBy = "intake", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("lineNo ASC")
     @BatchSize(size = 50)
     private List<EquipmentIntakeLine> lines = new ArrayList<>();
 
-    /**
-     * Hoá đơn (chứng từ) của phiếu (254) — thiết bị nằm dưới hoá đơn của nó. Thành phần như các dòng: bỏ khỏi danh sách
-     * là xoá. LAZY + nạp tường minh như {@link #lines}.
-     */
+    /** Các hoá đơn của phiếu. Cách nạp và xoá giống {@link #lines}. */
     @OneToMany(mappedBy = "intake", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("docNo ASC")
     @BatchSize(size = 50)
@@ -263,7 +234,7 @@ public class EquipmentIntake extends SchoolVoucher {
         return documents;
     }
 
-    /** Thay toàn bộ các hoá đơn (giữ instance đã có — tệp gắn theo id). */
+    /** Thay toàn bộ hoá đơn. Hoá đơn cũ phải giữ nguyên instance vì tệp đính kèm gắn theo id. */
     public void replaceDocuments(List<EquipmentIntakeDocument> replacement) {
         documents.clear();
         if (replacement != null) {
@@ -274,7 +245,7 @@ public class EquipmentIntake extends SchoolVoucher {
         }
     }
 
-    /** Thay toàn bộ các dòng, giữ đúng một chiều của quan hệ hai chiều. */
+    /** Thay toàn bộ các dòng và gắn chúng về phiếu này. */
     public void replaceLines(List<EquipmentIntakeLine> replacement) {
         lines.clear();
         if (replacement != null) {

@@ -9,7 +9,7 @@ import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 
-/** Payload sửa quy tắc sinh mã. {@code null} là để nguyên. */
+/** Payload sửa quy tắc sinh mã, {@code null} là để nguyên. */
 public record CodeRulePatchRequest(
         @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)

@@ -6,16 +6,7 @@ import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 
-/**
- * Payload của {@code PATCH /education_levels/{id}}.
- *
- * <p>Trường {@code null} nghĩa là "để nguyên". Màn quản trị luôn gửi cả form,
- * nhưng giữ đúng ngữ nghĩa patch là thứ làm endpoint này dùng được từ bất cứ
- * client nào gửi cập nhật một phần thật sự.
- *
- * <p>Các trường văn bản tuỳ chọn là ngoại lệ theo một chiều: chuỗi rỗng sẽ XOÁ
- * giá trị, vì đó là cách duy nhất một ô input vừa bị xoá trắng nói được điều đó.
- */
+/** Payload sửa cấp học. Trường {@code null} là để nguyên, chuỗi rỗng ở ô tuỳ chọn là xoá giá trị. */
 public record EducationLevelPatchRequest(
         @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)

@@ -17,15 +17,8 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Something the application wants one person to know about.
- *
- * <p>Addressed to exactly one account. A notification meant for a group is that
- * many rows, deliberately: read state is per person, so a shared row would have
- * to grow a join table to record who had seen it, and the first feature that
- * wanted to delete one person's copy would be stuck.
- *
- * <p>The row is the record; the WebSocket is only the delivery. Whoever was
- * offline when this was raised finds it here on their next sign-in.
+ * Một thông báo gửi cho đúng một tài khoản. Gửi cho nhiều người là nhiều dòng, vì trạng thái đã đọc là của từng người.
+ * WebSocket chỉ để báo ngay, ai không trực tuyến thì đọc lại ở đây khi đăng nhập.
  */
 @Entity
 @Table(name = "notifications")
@@ -35,10 +28,7 @@ public class Notification {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Lazy, unlike the associations in the security model: nothing that reads a
-    // notification wants the recipient's row. Every query is already filtered
-    // to one account, so loading that account again per row would be N queries
-    // to re-read something the caller supplied.
+    // LAZY: mọi truy vấn đã lọc theo một người nhận, không cần nạp lại tài khoản đó.
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "recipient_id", nullable = false)
     private User recipient;
@@ -47,7 +37,7 @@ public class Notification {
     @Column(nullable = false, length = 32)
     private NotificationLevel level = NotificationLevel.INFO;
 
-    /** Thông báo nói về việc gì — quyết định có gửi email không. */
+    /** Thông báo về việc gì, quyết định có gửi email không. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
     private NotificationType type = NotificationType.ADMIN_MESSAGE;
@@ -58,11 +48,11 @@ public class Notification {
     @Column(length = 2000)
     private String body;
 
-    /** A frontend route to open, or null when there is nothing to open. */
+    /** Đường dẫn trên frontend để mở, null khi không có gì để mở. */
     @Column(length = 500)
     private String link;
 
-    /** Null until read — the timestamp answers both "is it read" and "when". */
+    /** Lúc đọc, null là chưa đọc. */
     @Column(name = "read_at")
     private Instant readAt;
 
@@ -98,13 +88,7 @@ public class Notification {
         return readAt != null;
     }
 
-    /**
-     * Marks this read, once.
-     *
-     * <p>Re-reading something does not move the timestamp: the question it
-     * answers is when it was first seen, and the bell will happily send the
-     * same id again as the list re-renders.
-     */
+    /** Đánh dấu đã đọc. Gọi lại không đổi thời điểm đọc lần đầu. */
     public void markRead(Instant when) {
         if (readAt == null) {
             readAt = when;

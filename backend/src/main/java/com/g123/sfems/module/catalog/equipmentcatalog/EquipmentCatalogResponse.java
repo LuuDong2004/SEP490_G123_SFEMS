@@ -13,7 +13,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một nhóm thiết bị. */
+/** Phản hồi của một nhóm thiết bị. */
 public record EquipmentCatalogResponse(
         Long id,
         String code,
@@ -25,13 +25,13 @@ public record EquipmentCatalogResponse(
         RefSummary parent,
         RefSummary equipmentType,
         RefSummary subject,
-        /** Mọi môn dùng thiết bị này: môn chính đứng đầu, rồi các môn thêm. Rỗng = dùng chung. */
+        /** Mọi môn dùng thiết bị này, môn chính đứng đầu. Rỗng là dùng chung. */
         List<RefSummary> subjects,
         RefSummary educationLevel,
-        /** Mọi cấp học dùng thiết bị này: cấp chính đứng đầu, rồi các cấp thêm. Rỗng = dùng chung mọi cấp. */
+        /** Mọi cấp học dùng thiết bị này, cấp chính đứng đầu. Rỗng là mọi cấp. */
         List<RefSummary> educationLevels,
         RefSummary grade,
-        /** Mọi khối lớp dùng thiết bị này: khối chính đứng đầu, rồi các khối thêm. */
+        /** Mọi khối lớp dùng thiết bị này, khối chính đứng đầu. */
         List<RefSummary> grades,
         RefSummary unit,
         String model,

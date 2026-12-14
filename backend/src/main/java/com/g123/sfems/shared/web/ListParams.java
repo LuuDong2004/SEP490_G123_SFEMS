@@ -17,26 +17,20 @@ import org.springframework.data.domain.Sort;
 import org.springframework.util.MultiValueMap;
 
 /**
- * The query string of Refine's {@code simple-rest} data provider, parsed.
- *
- * <p>That provider is the contract this backend has to satisfy; it sends
+ * Đọc query string do data provider {@code simple-rest} của Refine gửi lên:
  *
  * <pre>
- *   GET /blog_posts?_start=0&amp;_end=10&amp;_sort=title,status&amp;_order=asc,desc
- *                  &amp;title_like=foo&amp;status=published&amp;category.id=3&amp;q=lorem
+ * GET /blog_posts?_start=0&amp;_end=10&amp;_sort=title,status&amp;_order=asc,desc
+ * &amp;title_like=foo&amp;status=published&amp;category.id=3&amp;q=lorem
  * </pre>
  *
- * and, for {@code getMany}, {@code ?ids[0]=1&ids[1]=2} (the bracket form comes
- * from {@code qs.stringify}, so Spring cannot bind it to a {@code List} on its
- * own). Everything that is not one of the {@code _}-prefixed control params,
- * {@code q} or {@code ids} is a filter: a field name with an operator suffix.
- *
- * <p>The response side of the contract lives in {@link ListResponse}: a bare
- * JSON array plus the total row count in {@code X-Total-Count}.
+ * Với {@code getMany} là {@code ?ids[0]=1&ids[1]=2}, Spring không tự bind được dạng này vào {@code List}.
+ * Tham số không bắt đầu bằng {@code _}, không phải {@code q} hay {@code ids} thì là bộ lọc: tên trường kèm hậu tố toán
+ * tử. Phần phản hồi xem {@link ListResponse}.
  */
 public final class ListParams {
 
-    /** Filter operators the provider can emit, keyed by the suffix it appends. */
+    /** Các toán tử lọc, theo hậu tố của tham số. */
     public enum Operator {
         EQ(""),
         NE("_ne"),
@@ -55,7 +49,7 @@ public final class ListParams {
         }
     }
 
-    /** One parsed {@code field[_op]=value} pair. */
+    /** Một bộ lọc {@code field[_op]=value}. */
     public record Criterion(String field, Operator operator, String value) {}
 
     private static final int DEFAULT_PAGE_SIZE = 10;
@@ -68,11 +62,8 @@ public final class ListParams {
     }
 
     /**
-     * {@code _start}/{@code _end} translated to a {@link Pageable}.
-     *
-     * <p>Only the fields in {@code sortable} are accepted as sort properties —
-     * anything else is dropped rather than handed to JPA, which would answer an
-     * unknown property with a 500.
+     * Đổi {@code _start}/{@code _end} thành {@link Pageable}. Chỉ sắp xếp theo các trường trong {@code sortable}, trường khác
+     * bị bỏ qua vì JPA sẽ báo lỗi 500.
      */
     public Pageable pageable(Set<String> sortable, Sort fallback) {
         int start = Math.max(intParam("_start", 0), 0);
@@ -85,7 +76,7 @@ public final class ListParams {
         return PageRequest.of(page, size, sort.isSorted() ? sort : fallback);
     }
 
-    /** {@code _sort=a,b} + {@code _order=asc,desc} as a {@link Sort}. */
+    /** Đổi {@code _sort=a,b} và {@code _order=asc,desc} thành {@link Sort}. */
     private Sort sort(Set<String> sortable) {
         String sortParam = raw.getFirst("_sort");
         if (sortParam == null || sortParam.isBlank()) {
@@ -108,12 +99,7 @@ public final class ListParams {
         return orderList.isEmpty() ? Sort.unsorted() : Sort.by(orderList);
     }
 
-    /**
-     * Every filter param, with its operator suffix stripped off the field name.
-     *
-     * <p>Longest suffix first, so {@code createdAt_gte} is not mistaken for a
-     * field literally called {@code createdAt_gte} matched with {@code EQ}.
-     */
+    /** Mọi bộ lọc, đã tách hậu tố toán tử khỏi tên trường. */
     public List<Criterion> filters() {
         List<Criterion> criteria = new ArrayList<>();
 
@@ -141,16 +127,13 @@ public final class ListParams {
         return criteria;
     }
 
-    /** The {@code q} full-text term, if the quick filter is in use. */
+    /** Từ khoá của ô tìm nhanh ({@code q}). */
     public Optional<String> search() {
         String q = raw.getFirst("q");
         return q == null || q.isBlank() ? Optional.empty() : Optional.of(q.trim());
     }
 
-    /**
-     * The {@code getMany} id list. Accepts {@code ids=1&ids=2}, {@code ids[0]=1}
-     * and {@code ids[]=1}; non-numeric entries are dropped.
-     */
+    /** Danh sách id, nhận {@code ids=1&ids=2}, {@code ids[0]=1} và {@code ids[]=1}. Giá trị không phải số bị bỏ qua. */
     public List<Long> ids() {
         List<Long> ids = new ArrayList<>();
         raw.forEach((key, values) -> {
@@ -161,7 +144,7 @@ public final class ListParams {
                 try {
                     ids.add(Long.valueOf(value.trim()));
                 } catch (NumberFormatException ignored) {
-                    // a non-numeric id simply cannot match a row
+                    // Không phải số thì không khớp dòng nào, bỏ qua.
                 }
             }
         });
@@ -169,8 +152,6 @@ public final class ListParams {
     }
 
     private Map<String, List<String>> sortedByKey() {
-        // LinkedHashMap over the raw entries: iteration order does not matter
-        // for correctness, only for reproducible error messages.
         return new LinkedHashMap<>(raw);
     }
 
@@ -186,29 +167,26 @@ public final class ListParams {
         }
     }
 
-    /** Case-insensitive {@code LIKE} pattern for a {@code _like} value. */
+    /** Mẫu {@code LIKE} không phân biệt hoa thường cho bộ lọc {@code _like}. */
     public static String likePattern(String value) {
         return "%" + value.toLowerCase(Locale.ROOT) + "%";
     }
 
-    // Chữ tiếng Việt có dấu (chữ thường, dạng dựng sẵn NFC) và chữ không dấu tương ứng,
-    // từng ký tự một — cho translate() của Postgres.
+    // Hai chuỗi khớp nhau từng ký tự, dùng cho translate() của PostgreSQL để bỏ dấu.
     public static final String VN_ACCENTED =
             "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
     public static final String VN_PLAIN =
             "aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd";
 
-    /** Bỏ dấu tiếng Việt, về chữ thường — cùng phép với vế SQL của {@link #foldedLike}. */
+    /** Bỏ dấu tiếng Việt và đổi về chữ thường, cho cùng kết quả với {@link #foldedLike}. */
     public static String fold(String value) {
         String nfd = Normalizer.normalize(value.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
         return nfd.replaceAll("\\p{M}", "").replace('đ', 'd');
     }
 
     /**
-     * {@code expr} chứa {@code term}, KHÔNG phân biệt hoa thường và dấu: "may chieu" khớp
-     * "Máy chiếu". Người dùng gõ không dấu rất thường, và một ô tìm phân biệt dấu trả về
-     * "không có" cho thứ đang nằm ngay trong bảng. Làm bằng {@code translate()} có sẵn
-     * thay vì extension {@code unaccent}: tạo extension cần quyền superuser lúc triển khai.
+     * {@code expr} chứa {@code term}, không phân biệt hoa thường và dấu: "may chieu" khớp "Máy chiếu".
+     * Dùng {@code translate()} vì extension {@code unaccent} cần quyền superuser để cài.
      */
     public static Predicate foldedLike(CriteriaBuilder cb, Expression<String> expr, String term) {
         Expression<String> folded = cb.function("translate", String.class,

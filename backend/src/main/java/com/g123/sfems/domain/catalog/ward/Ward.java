@@ -5,9 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
 /**
- * Phường/Xã của TP.HCM theo cấu trúc hành chính từ 2025: KHÔNG còn cấp
- * quận/huyện, địa chỉ chỉ còn phường/xã. Mã là mã đơn vị hành chính của Tổng
- * cục Thống kê, nên nó ổn định giữa các lần nạp dữ liệu.
+ * Phường / xã của TP.HCM theo cấu trúc hành chính từ 2025, không còn cấp quận / huyện.
+ * Mã là mã đơn vị hành chính của Tổng cục Thống kê.
  */
 @Entity
 @Table(name = "wards")

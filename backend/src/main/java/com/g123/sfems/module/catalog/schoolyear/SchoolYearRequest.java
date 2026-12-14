@@ -12,10 +12,10 @@ import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 
-/** Payload tạo năm học: năm trường chung + khoảng ngày + cờ hiện hành. */
+/** Payload tạo năm học. */
 @DateRange(from = "startDate", to = "endDate", message = "Ngày kết thúc phải sau ngày bắt đầu")
 public record SchoolYearRequest(
-        // Để trống (hoặc vắng) là để máy chủ cấp theo quy tắc mã; danh mục không có quy tắc thì báo thiếu.
+        // Để trống thì máy chủ cấp theo quy tắc sinh mã, không có quy tắc thì báo thiếu.
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
         @NotBlank(message = "Vui lòng nhập tên")

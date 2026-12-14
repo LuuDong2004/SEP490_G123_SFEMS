@@ -15,7 +15,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 
-/** Payload thêm văn bản quy định: số hiệu ({@code code}), tên văn bản — trích yếu ({@code name}) + phần riêng. */
+/** Payload thêm văn bản quy định, {@code code} là số hiệu, {@code name} là tên văn bản (trích yếu). */
 @DateRange(from = "effectiveFrom", to = "effectiveTo", message = "Hết hiệu lực phải sau ngày có hiệu lực")
 public record LegalDocumentRequest(
         @NotBlank(message = "Vui lòng nhập số hiệu")

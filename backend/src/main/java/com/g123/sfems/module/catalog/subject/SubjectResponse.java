@@ -9,11 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Hình dạng trên đường truyền của một môn học.
- *
- * <p>{@code educationLevels} có CÙNG hình dạng với {@link SubjectLevelInput}
- * (cấp học lồng, loại, thứ tự) — nên màn sửa gửi lại nguyên danh sách nó nhận
- * mà không phải chuyển đổi.
+ * Phản hồi của một môn học. {@code educationLevels} cùng dạng với {@link SubjectLevelInput} để màn sửa gửi lại được ngay.
  */
 public record SubjectResponse(
         Long id,
@@ -31,7 +27,7 @@ public record SubjectResponse(
     public record Level(LevelSummary educationLevel, SubjectType subjectType, Integer sortOrder) {
     }
 
-    /** Khai ở đây chứ không import DTO của feature cấp học. */
+    /** Cấp học rút gọn. */
     public record LevelSummary(Long id, String code, String name) {
     }
 

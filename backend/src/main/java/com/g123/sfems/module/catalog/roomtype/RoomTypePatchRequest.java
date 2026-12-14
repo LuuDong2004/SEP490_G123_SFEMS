@@ -10,7 +10,7 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
-/** Payload sửa loại CSVC: {@code null} là để nguyên; {@code levels} rỗng là mọi cấp. */
+/** Payload sửa loại CSVC. {@code null} là để nguyên, {@code levels} rỗng là mọi cấp. */
 public record RoomTypePatchRequest(
         @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
@@ -32,6 +32,6 @@ public record RoomTypePatchRequest(
         @Text(value = FieldRule.SHORT_TEXT, label = "Văn bản căn cứ")
         String legalBasis,
         Boolean functional,
-        /** Thông số riêng của loại: [{key, label, unit, type}], type = number | text. */
+        /** Thông số riêng của loại, dạng [{key, label, unit, type}] với type = number | text. */
         List<Map<String, String>> params) implements CatalogInput {
 }

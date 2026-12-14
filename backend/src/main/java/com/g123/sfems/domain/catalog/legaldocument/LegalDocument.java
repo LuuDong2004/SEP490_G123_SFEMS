@@ -12,8 +12,8 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 
 /**
- * Văn bản quy định về hoạt động thiết bị, CSVC — thông tư, quyết định, công văn, hướng dẫn. {@code code} là
- * số hiệu ("37/2021/TT-BGDĐT"), {@code name} là trích yếu. Bản PDF là tệp đính kèm ({@code resource = legal_documents}).
+ * Văn bản quy định về thiết bị, CSVC. {@code code} là số hiệu ("37/2021/TT-BGDĐT"), {@code name} là trích yếu.
+ * Bản PDF là tệp đính kèm có {@code resource = legal_documents}.
  */
 @Entity
 @Table(name = "legal_documents")

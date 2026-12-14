@@ -25,17 +25,9 @@ import java.util.Set;
 import org.hibernate.annotations.BatchSize;
 
 /**
- * Một dòng của Danh mục thiết bị dạy học tối thiểu — đúng một dòng phụ lục của thông tư: thiết bị
- * nào, cho môn nào, chủ đề nào, dùng cho GV hay HS, bao nhiêu (theo lớp / trường / nhóm học sinh /
- * giáo viên / phòng bộ môn), lớp nào.
- *
- * <p>Gắn với MỘT thiết bị trong Danh mục thiết bị ({@link #catalog}) — đó là thứ phần đủ / thiếu
- * đếm. Loại thiết bị chỉ còn là nhãn phân loại (095). Số lượng giữ cả nguyên văn
- * ({@link #quantityText}) lẫn phần đã hiểu ({@link #minQuantity}, {@link #normBasis},
- * {@link #basisSize}); {@code minQuantity} trống là phụ lục không ghi số — không tính tự động.
- *
- * <p>Môn học, loại phòng để trống nghĩa là không ràng buộc theo chiều đó; {@link #gradeLevels}
- * trống là mọi lớp của cấp học.
+ * Một dòng của danh mục thiết bị dạy học tối thiểu, ứng với một dòng phụ lục thông tư. Đủ / thiếu đếm theo {@link #catalog}.
+ * Số lượng giữ cả nguyên văn ({@link #quantityText}) lẫn phần đã hiểu. {@link #minQuantity} trống thì không tính tự động.
+ * Môn học, loại phòng, {@link #gradeLevels} để trống nghĩa là không giới hạn theo chiều đó.
  */
 @Entity
 @Table(name = "equipment_norms")
@@ -80,7 +72,7 @@ public class EquipmentNorm extends CatalogEntity {
     @Column(name = "unit_text", length = 50)
     private String unitText;
 
-    /** "6,7" — các lớp áp dụng; trống là mọi lớp của cấp học. */
+    /** Các lớp áp dụng, dạng "6,7". Trống là mọi lớp của cấp học. */
     @Column(name = "grade_levels", length = 40)
     private String gradeLevels;
 
@@ -92,7 +84,7 @@ public class EquipmentNorm extends CatalogEntity {
     @Column(name = "section_name", length = 500)
     private String sectionName;
 
-    /** Chủ đề / mạch nội dung dạy học. */
+    /** Chủ đề, mạch nội dung dạy học. */
     @Column(length = 500)
     private String topic;
 
@@ -109,8 +101,8 @@ public class EquipmentNorm extends CatalogEntity {
     private boolean forStudent;
 
     /**
-     * Dòng của nhóm tự chọn (ngoại ngữ lựa chọn 2, 3; Công nghệ THPT theo định hướng; dụng cụ môn thể
-     * thao tự chọn) — trường chọn phương án nào thì trang bị phương án đó, nên không vào đủ / thiếu.
+     * Dòng thuộc nhóm tự chọn (ngoại ngữ 2, Công nghệ THPT theo định hướng, môn thể thao tự chọn).
+     * Trường chọn phương án nào thì trang bị phương án đó, nên không tính vào đủ / thiếu.
      */
     @Column(nullable = false)
     private boolean optional;
@@ -128,15 +120,15 @@ public class EquipmentNorm extends CatalogEntity {
     @JoinColumn(name = "source_document_id")
     private EquipmentStandardDocument sourceDocument;
 
-    /** Ngày dòng bắt đầu áp dụng (changelog 267). */
+    /** Ngày dòng bắt đầu áp dụng. */
     @Column(name = "effective_from", nullable = false)
     private LocalDate effectiveFrom;
 
-    /** Ngày dòng thôi áp dụng — không tính ngày này; {@code null} = còn áp dụng. */
+    /** Ngày dòng thôi áp dụng, không tính ngày này. {@code null} là còn áp dụng. */
     @Column(name = "effective_to")
     private LocalDate effectiveTo;
 
-    /** Dòng mà dòng này thay (sửa = đóng dòng cũ, mở dòng mới cùng mã). */
+    /** Dòng cũ mà dòng này thay. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "replaces_norm_id")
     private EquipmentNorm replaces;
@@ -146,7 +138,7 @@ public class EquipmentNorm extends CatalogEntity {
     @JoinColumn(name = "end_document_id")
     private EquipmentStandardDocument endDocument;
 
-    /** Điều chỉnh của dòng (changelog 276) — Sở khai tay; {@link AdjustKind#NONE} là không được phép. */
+    /** Kiểu điều chỉnh của dòng, {@link AdjustKind#NONE} là không được phép. */
     @Enumerated(EnumType.STRING)
     @Column(name = "adjust_kind", nullable = false, length = 20)
     private AdjustKind adjustKind = AdjustKind.NONE;
@@ -189,11 +181,11 @@ public class EquipmentNorm extends CatalogEntity {
     @Column(name = "adjust_group_pick")
     private Integer adjustGroupPick;
 
-    /** Câu căn cứ trong thông tư — bắt buộc với mọi kiểu trừ NONE. */
+    /** Câu căn cứ trong thông tư, bắt buộc với mọi kiểu trừ NONE. */
     @Column(name = "adjust_basis_text", length = 1000)
     private String adjustBasisText;
 
-    /** Dùng chung: các thiết bị dùng chung được. LAZY — chạm ở {@code loadForResponse}. */
+    /** Dùng chung: các thiết bị dùng chung được. LAZY, được nạp ở {@code loadForResponse}. */
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "equipment_norm_adjust_shared",
             joinColumns = @JoinColumn(name = "norm_id"),
@@ -201,7 +193,7 @@ public class EquipmentNorm extends CatalogEntity {
     @BatchSize(size = 50)
     private Set<EquipmentCatalog> adjustShared = new LinkedHashSet<>();
 
-    /** Dòng thay dòng này (nếu có) — điền khi đọc danh sách, không lưu. */
+    /** Dòng đã thay dòng này, điền khi đọc danh sách, không lưu. */
     @Transient
     private Long replacedById;
 
@@ -513,17 +505,16 @@ public class EquipmentNorm extends CatalogEntity {
         this.replacedById = replacedById;
     }
 
-    /** Áp dụng vào ngày {@code day}. */
+    /** Có áp dụng vào ngày {@code day} không. */
     public boolean effectiveOn(LocalDate day) {
         return effectiveFrom != null && !effectiveFrom.isAfter(day) && (effectiveTo == null || effectiveTo.isAfter(day));
     }
 
     /**
-     * Vế SQL "dòng {@code alias} áp dụng HÔM NAY" — mọi truy vấn tính đủ / thiếu, báo cáo đọc định mức phải ghép nó
-     * (dòng sắp áp dụng / đã thôi áp dụng vẫn nằm cùng bộ).
+     * Điều kiện SQL "dòng {@code alias} còn áp dụng hôm nay". Mọi truy vấn tính đủ / thiếu theo định mức phải ghép nó.
      */
     public static String effectiveTodaySql(String alias) {
-        // Ngày áp dụng (theo văn bản căn cứ) chỉ để biết — danh mục là danh sách phẳng, dòng có trong bộ là đang tính.
+        // Không xét effective_from: dòng đã có trong bộ là được tính, ngày bắt đầu chỉ để hiển thị.
         return " (" + alias + ".effective_to IS NULL OR " + alias + ".effective_to > CURRENT_DATE) ";
     }
 }

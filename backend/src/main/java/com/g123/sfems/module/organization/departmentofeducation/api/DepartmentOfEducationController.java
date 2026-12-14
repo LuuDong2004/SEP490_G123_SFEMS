@@ -27,13 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api/departments_of_education} — resource
- * {@code departments_of_education} của màn quản trị.
- *
- * <p>Đoạn đường dẫn phải trùng đúng tên resource khai trong
- * {@code routes.tsx}, vì data provider dựng mọi endpoint thành
- * {@code apiURL + "/" + resource} — và cũng chính tên đó là nửa đầu của các mã
- * quyền kiểm ở dưới.
+ * API cơ quan quản lý {@code /api/departments_of_education}. Đường dẫn phải trùng tên resource trong {@code routes.tsx}.
  */
 @RestController
 @RequestMapping("/api/departments_of_education")
@@ -41,8 +35,7 @@ public class DepartmentOfEducationController {
 
     private final DepartmentOfEducationService service;
 
-    // Chỉ để đóng dấu người gọi được làm gì với từng dòng. Việc lọc đã xảy ra
-    // rồi, bên trong service, như một phần của truy vấn.
+    // Chỉ dùng để ghi quyền trên từng dòng vào phản hồi, việc lọc phạm vi do service làm.
     private final RowLevelSecurity rowLevel;
 
     public DepartmentOfEducationController(
@@ -51,11 +44,7 @@ public class DepartmentOfEducationController {
         this.rowLevel = rowLevel;
     }
 
-    /**
-     * Phục vụ cả {@code getList} lẫn {@code getMany} — hai cái chỉ khác nhau ở
-     * query string, nên dùng chung một endpoint và nhánh tra id trả về không
-     * phân trang.
-     */
+    /** Danh sách có phân trang. Có tham số {@code ids} thì trả đúng các dòng đó, không phân trang. */
     @GetMapping
     @PreAuthorize("hasAuthority('" + Permissions.DEPARTMENTS_OF_EDUCATION_READ + "')")
     public ResponseEntity<List<DepartmentOfEducationResponse>> list(
@@ -99,7 +88,7 @@ public class DepartmentOfEducationController {
         return DepartmentOfEducationResponse.from(service.update(id, request), rowLevel);
     }
 
-    /** Vọng lại bản ghi vừa xoá — data provider có phân tích body trả về. */
+    /** Xoá và trả lại bản ghi vừa xoá, vì frontend đọc body trả về. */
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('" + Permissions.DEPARTMENTS_OF_EDUCATION_DELETE + "')")
     public DepartmentOfEducationResponse delete(@PathVariable Long id) {

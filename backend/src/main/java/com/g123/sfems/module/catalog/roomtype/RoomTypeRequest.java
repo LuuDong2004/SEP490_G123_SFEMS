@@ -10,12 +10,9 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 
-/**
- * Payload tạo loại CSVC (Sở): năm trường chung + khối, phòng hay khu vực, cấp áp dụng, chuẩn / ngoài danh mục, văn
- * bản, cờ phòng bộ môn. {@code roomGroup}, {@code educationLevel} là trường cũ, còn nhận cho client cũ.
- */
+/** Payload tạo loại CSVC của Sở. {@code roomGroup}, {@code educationLevel} là trường cũ, còn nhận cho client cũ. */
 public record RoomTypeRequest(
-        // Để trống (hoặc vắng) là để máy chủ cấp theo quy tắc mã; danh mục không có quy tắc thì báo thiếu.
+        // Để trống thì máy chủ cấp theo quy tắc sinh mã, không có quy tắc thì báo thiếu.
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
         @NotBlank(message = "Vui lòng nhập tên")
@@ -35,6 +32,6 @@ public record RoomTypeRequest(
         @Text(value = FieldRule.SHORT_TEXT, label = "Văn bản căn cứ")
         String legalBasis,
         Boolean functional,
-        /** Thông số riêng của loại: [{key, label, unit, type}], type = number | text. */
+        /** Thông số riêng của loại, dạng [{key, label, unit, type}] với type = number | text. */
         List<Map<String, String>> params) implements CatalogInput {
 }

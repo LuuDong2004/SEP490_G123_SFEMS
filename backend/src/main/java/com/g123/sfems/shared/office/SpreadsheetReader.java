@@ -20,24 +20,16 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 
 /**
- * Đọc trang tính đầu tiên (hoặc mọi trang — {@link #readAll}) của một tệp .xlsx,
- * hoặc một tệp .csv, thành các dòng chữ. Mỗi ô là chuỗi đúng như người dùng thấy: số nguyên không kèm ".0", còn ô
- * ngày của Excel là một SỐ NGÀY — cột nào là ngày thì người gọi tự đổi, vì chỉ
- * người gọi biết.
- *
- * <p>Tự viết trên StAX chứ không dùng Apache POI, cùng lý do với
- * {@link XlsxWriter}. Tắt DTD và thực thể ngoài: tệp do người dùng tải lên là dữ
- * liệu không tin cậy, và một XML có {@code <!DOCTYPE>} là cửa của XXE.
+ * Đọc trang tính đầu tiên (hoặc mọi trang, {@link #readAll}) của tệp .xlsx, hoặc tệp .csv, thành các dòng chữ.
+ * Số nguyên không kèm ".0". Ô ngày của Excel trả về dạng số ngày, nơi gọi tự đổi.
+ * Tệp tải lên không tin cậy nên phải tắt DTD và external entity để tránh XXE.
  */
 public final class SpreadsheetReader {
 
-    /** Trần kích thước sau giải nén — chặn "zip bomb" nở ra hàng GB. */
+    /** Kích thước tối đa sau giải nén, để chặn zip bomb. */
     private static final long MAX_UNCOMPRESSED = 50L * 1024 * 1024;
     private static final int MAX_ROWS = 20_000;
-    /**
-     * Trần số cột và độ dài một ô. Thiếu trần cột, một ô đặt ở cột XFD làm mỗi dòng đệm 16.384 ô trống —
-     * 20.000 dòng như thế là vài GB bộ nhớ từ một tệp vài trăm KB.
-     */
+    /** Giới hạn số cột, vì một ô đặt ở cột XFD làm mỗi dòng phải đệm 16.384 ô trống. */
     private static final int MAX_COLUMNS = 200;
     private static final int MAX_CELL = 2_000;
 
@@ -55,14 +47,11 @@ public final class SpreadsheetReader {
         throw new FieldValidationException("file", "Chỉ nhận tệp .xlsx hoặc .csv");
     }
 
-    /** Một trang tính: tên (như trên thẻ trang của Excel) và các dòng chữ. */
+    /** Một trang tính: tên trang và các dòng chữ. */
     public record NamedSheet(String name, List<List<String>> rows) {
     }
 
-    /**
-     * MỌI trang tính của tệp .xlsx, theo thứ tự trên thanh trang. Tệp .csv là một trang không tên.
-     * Dùng cho tệp nhập nhiều loại dữ liệu cùng lúc (cơ sở, phòng, cán bộ, thiết bị…).
-     */
+    /** Mọi trang tính của tệp .xlsx theo đúng thứ tự. Tệp .csv là một trang không tên. */
     public static List<NamedSheet> readAll(String filename, byte[] content) {
         String name = filename == null ? "" : filename.toLowerCase();
         if (name.endsWith(".csv")) {
@@ -86,7 +75,7 @@ public final class SpreadsheetReader {
         return result;
     }
 
-    // ------------------------------------------------------------------ xlsx
+    // --- xlsx ---
 
     private static List<List<String>> xlsx(byte[] content) {
         Map<String, byte[]> parts = parts(content);
@@ -100,7 +89,7 @@ public final class SpreadsheetReader {
     }
 
     private static Map<String, byte[]> parts(byte[] content) {
-        // .xlsx là tệp zip: bốn byte đầu phải là "PK". Tệp khác đổi đuôi thành .xlsx bị từ chối ngay.
+        // .xlsx là tệp zip nên phải bắt đầu bằng "PK", để từ chối tệp khác đổi đuôi.
         if (content.length < 4 || content[0] != 'P' || content[1] != 'K' || content[2] != 3 || content[3] != 4) {
             throw new FieldValidationException("file", "Tệp không phải Excel .xlsx thật — hãy lưu lại bằng Excel rồi tải lên");
         }
@@ -127,7 +116,7 @@ public final class SpreadsheetReader {
         return parts;
     }
 
-    /** Tên trang → đường dẫn phần XML của trang, theo thứ tự trên thanh trang. */
+    /** Tên trang → đường dẫn XML của trang, theo đúng thứ tự. */
     private static Map<String, String> sheets(Map<String, byte[]> parts) {
         Map<String, String> ids = new LinkedHashMap<>();
         Map<String, String> result = new LinkedHashMap<>();
@@ -158,7 +147,7 @@ public final class SpreadsheetReader {
                 }
             });
         } catch (XMLStreamException e) {
-            // rơi xuống mặc định
+            // Dùng trang mặc định bên dưới.
         }
         if (result.isEmpty()) {
             result.put("", "xl/worksheets/sheet1.xml");
@@ -244,8 +233,7 @@ public final class SpreadsheetReader {
                             row.put(col, checkCell(text, ref));
                         }
                     } else if ("row".equals(x.getLocalName()) && row != null) {
-                        // Excel không ghi dòng trống: chèn lại để vị trí trong danh sách đúng số dòng trên tệp —
-                        // báo lỗi "dòng 134" phải là dòng 134 người dùng thấy.
+                        // Excel không ghi dòng trống nên phải chèn lại, để số dòng trong câu báo lỗi khớp với tệp.
                         while (rows.size() < rowNumber - 1 && rows.size() < MAX_ROWS) {
                             rows.add(new ArrayList<>());
                         }
@@ -287,7 +275,6 @@ public final class SpreadsheetReader {
         return value;
     }
 
-    /** "C12" → 2. */
     private static String checkCell(String text, String where) {
         if (text.length() > MAX_CELL) {
             throw new FieldValidationException("file", "Ô %s dài quá %,d ký tự".formatted(where, MAX_CELL));
@@ -295,7 +282,7 @@ public final class SpreadsheetReader {
         return text;
     }
 
-    /** Văn bản của tệp .csv; tệp có byte 0 là tệp nhị phân đổi đuôi, không phải CSV. */
+    /** Văn bản của tệp .csv, có byte 0 là tệp nhị phân đổi đuôi. */
     private static String csvText(byte[] content) {
         for (byte b : content) {
             if (b == 0) {
@@ -328,7 +315,7 @@ public final class SpreadsheetReader {
         return f.createXMLStreamReader(in, "UTF-8");
     }
 
-    // ------------------------------------------------------------------ csv
+    // --- csv ---
 
     private static List<List<String>> csv(String text) {
         if (text.startsWith("﻿")) {

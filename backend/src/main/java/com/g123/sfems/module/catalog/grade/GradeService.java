@@ -13,14 +13,7 @@ import com.g123.sfems.shared.web.ListParams;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
-/**
- * Khối lớp. Phần chung ở {@link CatalogService}; lớp này gán {@code teachingCode} và
- * cấp học.
- *
- * <p>Cấp học phân giải qua {@link EducationLevelService} chứ không qua
- * repository của nó — id lạ sinh ra đúng lỗi 404 của resource cấp học, thay vì
- * một lỗi ràng buộc lúc flush.
- */
+/** Khối lớp. Phần chung ở {@link CatalogService}, lớp này gán mã dạy học và cấp học. */
 @Service
 public class GradeService extends CatalogService<Grade, GradeRequest, GradePatchRequest> {
 
@@ -48,7 +41,7 @@ public class GradeService extends CatalogService<Grade, GradeRequest, GradePatch
     protected void applyCreate(Grade item, GradeRequest request) {
         item.setTeachingCode(blankToNull(request.teachingCode()));
         IdRef level = request.educationLevel();
-        // Khối lớp không cấp học thì không trường nào thấy (lọc theo cấp của trường) — vô dụng ngay từ lúc tạo.
+        // Bắt buộc có cấp học, vì trường chỉ thấy khối lớp đúng cấp của mình.
         if (level == null || level.id() == null) {
             throw new FieldValidationException("educationLevel", "Vui lòng chọn cấp học");
         }
@@ -61,7 +54,7 @@ public class GradeService extends CatalogService<Grade, GradeRequest, GradePatch
         if (request.teachingCode() != null) {
             item.setTeachingCode(blankToNull(request.teachingCode()));
         }
-        // Ba trạng thái: vắng mặt là để nguyên, id null là xoá, id n là gán.
+        // Không gửi là để nguyên. Gửi id null thì báo lỗi vì cấp học bắt buộc.
         IdRef level = request.educationLevel();
         if (level != null) {
             if (level.id() == null) {
@@ -74,7 +67,7 @@ public class GradeService extends CatalogService<Grade, GradeRequest, GradePatch
         }
     }
 
-    /** Hai "Lớp 10" trong cùng một cấp học là hai lựa chọn không ai phân biệt được; khác cấp thì không sao. */
+    /** Tên khối không được trùng trong cùng một cấp học. */
     private void requireNameFreeInLevel(Grade item, Long selfId) {
         if (item.getEducationLevel() == null || item.getName() == null) {
             return;
@@ -89,7 +82,7 @@ public class GradeService extends CatalogService<Grade, GradeRequest, GradePatch
     @Override
     protected Specification<Grade> extraFilters(ListParams params) {
         Specification<Grade> byParam = CatalogSpecifications.referenceFilter(params, "educationLevel");
-        // Tài khoản của một trường chỉ thấy khối lớp của CẤP HỌC trường mình (xem `CallerSchoolLevel`).
+        // Tài khoản trường chỉ thấy khối lớp của cấp học trường mình.
         Long levelId = callerLevel.educationLevelId();
         return levelId == null ? byParam
                 : byParam.and((root, q, cb) -> cb.equal(root.get("educationLevel").get("id"), levelId));

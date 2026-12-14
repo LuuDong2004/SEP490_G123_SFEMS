@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một quy tắc; {@code nextCode} là mã sẽ cấp tiếp theo. */
+/** Phản hồi của một quy tắc sinh mã, {@code nextCode} là mã sẽ cấp tiếp theo. */
 public record CodeRuleResponse(
         Long id,
         String code,
@@ -25,9 +25,8 @@ public record CodeRuleResponse(
         @JsonProperty("_can") Map<String, Boolean> can) {
 
     /**
-     * "Mã tiếp theo" tính như lúc cấp thật ({@link CodeGenerator#nextFree}): bỏ qua mã đã có trong danh mục. Bộ đếm
-     * lùi sau mã đã có (mã nạp sẵn, mã gõ tay) thì "Đã cấp đến số" hiện số ngay trước mã tiếp theo — số máy sẽ nhảy
-     * qua khi cấp — chứ không phải bộ đếm thô, để hai ô không nói ngược nhau.
+     * Mã tiếp theo tính như lúc cấp thật, bỏ qua mã đã có ({@link CodeGenerator#nextFree}).
+     * {@code currentNumber} trả về là số ngay trước mã tiếp theo, không phải bộ đếm thô, để hai ô trên form khớp nhau.
      */
     public static CodeRuleResponse from(CodeRule item, RowLevelSecurity rowLevel, CodeGenerator generator) {
         long current = item.getCurrentNumber() == null ? 0L : item.getCurrentNumber();

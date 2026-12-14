@@ -18,16 +18,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * What happened to a policy, and who did it.
- *
- * <p>Append-only: nothing updates or deletes a row here.
- *
- * <p>It deliberately has <b>no foreign key to {@code row_level_policy}</b>,
- * which is the opposite of what the rest of this schema does. The trail of a
- * policy that has been deleted is the most important trail there is, and a
- * foreign key would either take it with the policy or refuse the deletion. The
- * actor's name is copied in for the same reason: the record has to stay
- * readable after the account that made the change is gone.
+ * Lịch sử thay đổi của chính sách phân quyền dòng, chỉ thêm.
+ * Không có khoá ngoại tới {@code row_level_policy} và chép luôn tên người làm, để lịch sử còn đọc được sau khi
+ * chính sách hoặc tài khoản bị xoá.
  */
 @Entity
 @Table(name = "row_level_policy_audit")
@@ -39,7 +32,7 @@ public class RowLevelPolicyAudit {
         DELETE,
         ENABLE,
         DISABLE,
-        /** Disabled by the loader because it no longer compiles. Nobody did this; the schema moved. */
+        /** Hệ thống tự tắt lúc nạp vì chính sách không còn biên dịch được. */
         QUARANTINE
     }
 
@@ -66,7 +59,7 @@ public class RowLevelPolicyAudit {
     @JoinColumn(name = "actor_id")
     private User actor;
 
-    /** Captured rather than joined, so the entry survives the account being deleted. */
+    /** Chép lại tên để dòng lịch sử còn đọc được khi tài khoản bị xoá. */
     @Column(name = "actor_name", nullable = false, length = 100)
     private String actorName;
 

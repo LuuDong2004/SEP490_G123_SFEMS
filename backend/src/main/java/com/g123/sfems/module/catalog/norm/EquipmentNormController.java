@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/** {@code /api/equipment_norms} — mã quyền {@code equipment_norms:*}. */
+/** API danh mục thiết bị tối thiểu {@code /api/equipment_norms}. */
 @RestController
 @RequestMapping("/api/equipment_norms")
 public class EquipmentNormController extends CatalogController<
@@ -57,11 +57,7 @@ public class EquipmentNormController extends CatalogController<
         this.dataChanges = dataChanges;
     }
 
-    /**
-     * {@code GET /api/equipment_norms/export.xlsx?standard.id=…} — mọi dòng khớp bộ lọc (cùng tham số
-     * với danh sách: {@code subject.id}, {@code q}, {@code gradeLevel}, {@code target}, {@code topic},
-     * {@code sectionName}), không phân trang, theo hình phụ lục.
-     */
+    /** Xuất Excel theo mẫu phụ lục mọi dòng khớp bộ lọc của danh sách, không phân trang. */
     @GetMapping("/export.xlsx")
     @PreAuthorize("hasAuthority(#root.this.authority('read'))")
     public ResponseEntity<byte[]> export(@RequestParam MultiValueMap<String, String> query,
@@ -75,10 +71,7 @@ public class EquipmentNormController extends CatalogController<
                 .body(file.body());
     }
 
-    /**
-     * {@code POST /api/equipment_norms/import} (multipart {@code file}, {@code standardId}) — nhập tệp
-     * Excel vào một bộ NHÁP, tất cả hoặc không gì. Trả {@code {"created": n}}.
-     */
+    /** Nhập tệp Excel vào một bộ, có dòng lỗi thì không ghi dòng nào. Trả {@code {"created": n}}. */
     @PostMapping("/import")
     @PreAuthorize("hasAuthority(#root.this.authority('write'))")
     public Map<String, Integer> importFile(@RequestParam("file") MultipartFile file,
@@ -98,10 +91,7 @@ public class EquipmentNormController extends CatalogController<
         return Map.of("created", excel.importFile(standardId, file.getOriginalFilename(), content));
     }
 
-    /**
-     * {@code GET /api/equipment_norms/groups?standard.id=…} — số dòng theo môn, cùng bộ lọc với
-     * danh sách. Màn danh mục tối thiểu vẽ đầu nhóm từ đây và chỉ tải dòng của môn đang mở.
-     */
+    /** Số dòng theo môn, cùng bộ lọc với danh sách. Màn danh mục vẽ đầu nhóm từ đây và chỉ tải dòng của môn đang mở. */
     @GetMapping("/groups")
     @PreAuthorize("hasAuthority(#root.this.authority('read'))")
     public List<SubjectGroup> groups(@RequestParam MultiValueMap<String, String> query) {
@@ -109,10 +99,8 @@ public class EquipmentNormController extends CatalogController<
     }
 
     /**
-     * {@code POST /api/equipment_norms/import-document} (multipart {@code file} .docx, {@code standardId},
-     * {@code dryRun}) — đọc phụ lục thông tư từ tệp Word. {@code dryRun=true}: chỉ đọc và so với bộ (Mới / Đổi /
-     * Không đổi / Bỏ theo môn), không ghi gì — bộ nào cũng được. Không xem thử: THAY các môn có trong văn bản của
-     * bộ NHÁP, tất cả hoặc không gì.
+     * Đọc phụ lục thông tư từ tệp Word. {@code dryRun=true} chỉ so với bộ (Mới / Đổi / Không đổi / Bỏ), không ghi gì.
+     * Ngược lại thì thay toàn bộ dòng của các môn có trong văn bản.
      */
     @PostMapping("/import-document")
     @PreAuthorize("hasAuthority(#root.this.authority('write'))")
@@ -133,9 +121,8 @@ public class EquipmentNormController extends CatalogController<
     }
 
     /**
-     * {@code PATCH /api/equipment_norms/batch} — sửa nhiều dòng một lần, tất cả hoặc không gì. Màn Ma trận
-     * định mức lưu cả trăm dòng đổi "tính theo" bằng một yêu cầu thay vì một yêu cầu mỗi dòng (vấp giới
-     * hạn tần suất). Trả {@code {"updated": n}}.
+     * Sửa nhiều dòng trong một transaction, trả {@code {"updated": n}}. Gộp một yêu cầu để màn Ma trận định mức lưu
+     * cả trăm dòng mà không vấp giới hạn tần suất.
      */
     @PatchMapping("/batch")
     @PreAuthorize("hasAuthority(#root.this.authority('write'))")
@@ -143,7 +130,7 @@ public class EquipmentNormController extends CatalogController<
         return Map.of("updated", norms.updateAll(body.items()));
     }
 
-    /** {@code POST /api/equipment_norms/{id}/remove} {@code {"legalDocument": {"id": …}}} — xoá khỏi danh mục theo văn bản. */
+    /** Xoá một dòng khỏi danh mục theo văn bản căn cứ. */
     @PostMapping("/{id}/remove")
     @PreAuthorize("hasAuthority(#root.this.authority('delete'))")
     public Object remove(@PathVariable Long id, @Valid @RequestBody RemoveRequest body) {
@@ -155,8 +142,7 @@ public class EquipmentNormController extends CatalogController<
     }
 
     /**
-     * {@code POST /api/equipment_norms/{id}/stop} {@code {"legalDocument": {"id"}, "schoolYear": {"id"}}} — ngừng áp dụng
-     * dòng từ một năm học theo văn bản căn cứ (dòng đã được trường dùng thì không xoá, chỉ ngừng).
+     * Ngừng áp dụng một dòng từ một năm học theo văn bản căn cứ, dùng cho dòng đã có trường dùng nên không xoá được.
      */
     @PostMapping("/{id}/stop")
     @PreAuthorize("hasAuthority(#root.this.authority('write'))")
@@ -169,10 +155,7 @@ public class EquipmentNormController extends CatalogController<
             @NotNull(message = "Vui lòng chọn năm học") IdRef schoolYear) {
     }
 
-    /**
-     * {@code GET /api/equipment_norms/{id}/usage} — {@code {"inUse": true}} khi thiết bị của dòng đã được trường dùng
-     * (tài sản, phiếu, đề xuất, điều chỉnh…): khi đó không có nút Xoá, chỉ Ngừng áp dụng.
-     */
+    /** Thiết bị của dòng đã được trường dùng chưa. Đã dùng thì màn hình ẩn nút Xoá, chỉ còn Ngừng áp dụng. */
     @GetMapping("/{id}/usage")
     @PreAuthorize("hasAuthority(#root.this.authority('read'))")
     public Map<String, Boolean> usage(@PathVariable Long id) {
@@ -180,8 +163,7 @@ public class EquipmentNormController extends CatalogController<
     }
 
     /**
-     * {@code GET /api/equipment_norms/adjustment-suggestion?note=…} — gợi ý điều chỉnh đọc từ ghi chú của phụ lục
-     * ({@code kind} trống là không nhận ra câu nào). Chỉ là gợi ý: form có nút "Dùng gợi ý", không tự áp.
+     * Gợi ý điều chỉnh đọc từ ghi chú của phụ lục, {@code kind} trống là không nhận ra. Người dùng bấm "Dùng gợi ý" mới áp.
      */
     @GetMapping("/adjustment-suggestion")
     @PreAuthorize("hasAuthority(#root.this.authority('read'))")
@@ -189,7 +171,7 @@ public class EquipmentNormController extends CatalogController<
         return NormAdjustments.suggest(note);
     }
 
-    /** {@code GET /api/equipment_norms/adjust-groups?standard.id=…&subject.id=…} — nhóm "chọn trong nhóm" của một môn. */
+    /** Các nhóm "chọn trong nhóm" của một môn. */
     @GetMapping("/adjust-groups")
     @PreAuthorize("hasAuthority(#root.this.authority('read'))")
     public List<EquipmentNormService.AdjustGroup> adjustGroups(@RequestParam("standard.id") Long standardId,
@@ -197,14 +179,14 @@ public class EquipmentNormController extends CatalogController<
         return norms.adjustGroups(standardId, subjectId);
     }
 
-    /** {@code GET /api/equipment_norms/{id}/changes} — nhật ký của một dòng (thêm / sửa từng trường / xoá), mới trước. */
+    /** Nhật ký của một dòng (thêm / sửa từng trường / xoá), mới trước. */
     @GetMapping("/{id}/changes")
     @PreAuthorize("hasAuthority(#root.this.authority('read'))")
     public List<DataChangeResponse> changes(@PathVariable Long id) {
         return dataChanges.ofRecord("equipment_norms", id);
     }
 
-    /** {@code GET /api/equipment_norms/topics?standard.id=…} — các lựa chọn của ô lọc Chủ đề. */
+    /** Các lựa chọn của ô lọc Chủ đề. */
     @GetMapping("/topics")
     @PreAuthorize("hasAuthority(#root.this.authority('read'))")
     public List<TopicOption> topics(@RequestParam("standard.id") Long standardId) {

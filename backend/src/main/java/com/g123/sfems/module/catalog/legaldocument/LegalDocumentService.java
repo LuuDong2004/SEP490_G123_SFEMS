@@ -18,11 +18,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Văn bản quy định. Phần chung ở {@link CatalogService}; lớp này giữ: có hiệu lực không trước ngày ban hành,
- * hết hiệu lực sau ngày có hiệu lực, "thay thế" không trỏ chính nó / không vòng, không xoá văn bản đang bị văn bản khác
- * thay thế. Lọc {@code docType=…}, {@code effective=true|false}.
- */
+/** Văn bản quy định. Kiểm thứ tự các ngày, không cho quan hệ thay thế tạo vòng, không xoá văn bản đang bị thay thế. */
 @Service
 public class LegalDocumentService
         extends CatalogService<LegalDocument, LegalDocumentRequest, LegalDocumentPatchRequest> {
@@ -32,7 +28,7 @@ public class LegalDocumentService
         return true;
     }
 
-    /** Số hiệu văn bản: chữ (cả Đ), số, / . - — vd. 37/2021/TT-BGDĐT. */
+    /** Số hiệu văn bản: chữ (cả Đ), số và / . -, ví dụ 37/2021/TT-BGDĐT. */
     public static final String NUMBER_PATTERN = "^[0-9A-Za-zĐđ/.\\-]*$";
     public static final String NUMBER_MESSAGE = "Số hiệu chỉ gồm chữ, số và dấu / . - (vd. 37/2021/TT-BGDĐT)";
 
@@ -50,7 +46,7 @@ public class LegalDocumentService
         return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
     }
 
-    /** Số hiệu do người nhập gõ, không sinh theo quy tắc mã. */
+    /** Số hiệu do người dùng nhập, không sinh theo quy tắc mã. */
     @Override
     protected String codeTarget() {
         return null;
@@ -110,10 +106,7 @@ public class LegalDocumentService
         }
     }
 
-    /**
-     * Cho văn bản hết hiệu lực từ {@code endDate} (bị bãi bỏ, không có văn bản thay) — trưởng nhóm 17/11/2026: đổi hiệu
-     * lực là một thao tác riêng, không phải một ô của form sửa.
-     */
+    /** Cho văn bản hết hiệu lực từ {@code endDate}, dùng khi bị bãi bỏ mà không có văn bản thay thế. */
     @Transactional
     public LegalDocument end(Long id, LocalDate endDate) {
         LegalDocument item = getWritable(id);
@@ -128,7 +121,7 @@ public class LegalDocumentService
         return item;
     }
 
-    /** Bỏ ngày hết hiệu lực (ghi nhầm) — văn bản còn hiệu lực lại. */
+    /** Bỏ ngày hết hiệu lực khi ghi nhầm. */
     @Transactional
     public LegalDocument reinstate(Long id) {
         LegalDocument item = getWritable(id);
@@ -162,7 +155,7 @@ public class LegalDocumentService
             throw new FieldValidationException("replaces", "Văn bản không thay thế chính nó");
         }
         LegalDocument target = get(ref.id());
-        // Không vòng: đi theo chuỗi "thay thế" của văn bản được chọn, không được gặp lại văn bản đang sửa.
+        // Đi theo chuỗi thay thế của văn bản được chọn, gặp lại văn bản đang sửa là có vòng.
         Set<Long> seen = new HashSet<>();
         for (LegalDocument d = target; d != null && seen.add(d.getId()); d = d.getReplaces()) {
             if (item.getId() != null && d.getId().equals(item.getId())) {
@@ -170,7 +163,7 @@ public class LegalDocumentService
             }
         }
         item.setReplaces(target);
-        // Thông tư mới thay hẳn thông tư cũ: thông tư cũ hết hiệu lực từ ngày thông tư mới có hiệu lực.
+        // Văn bản cũ hết hiệu lực từ ngày văn bản mới có hiệu lực.
         LocalDate end = item.getEffectiveFrom();
         if (end != null && end.isAfter(target.getEffectiveFrom())
                 && (target.getEffectiveTo() == null || target.getEffectiveTo().isAfter(end))) {

@@ -8,16 +8,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Khoá cho tác vụ hẹn giờ khi chạy nhiều node: mỗi lượt của một tác vụ chỉ một node làm.
- *
- * <p>Cùng cách của ShedLock, trên bảng {@code scheduled_job_locks} (173): node nào đổi được
- * {@code locked_until} từ quá khứ sang tương lai thì được chạy, các node khác bỏ lượt. Mọi mốc
- * giờ là {@code now()} của database nên đồng hồ lệch giữa các node không làm hai node cùng chạy.
- * Chạy xong vẫn giữ khoá tới hết {@code atLeast} — node có đồng hồ cron trễ vài giây không chạy
- * lại lượt vừa xong; node chết giữa chừng thì khoá tự hết sau {@code atMost}.
- *
- * <p>Không dùng {@code pg_try_advisory_lock}: khoá ấy gắn với một phiên, phải giữ riêng một kết
- * nối suốt lượt chạy (sao lưu mất vài phút), và nhả ra ngay khi xong nên không chặn node trễ.
+ * Khoá cho tác vụ hẹn giờ khi chạy nhiều node: mỗi lượt chỉ một node chạy, dùng bảng {@code scheduled_job_locks}.
+ * Node nào cập nhật được {@code locked_until} thì chạy. Mốc giờ lấy theo database nên không phụ thuộc đồng hồ từng node.
+ * Chạy xong vẫn giữ khoá tới hết {@code atLeast} để node bị trễ không chạy lại. Node chết giữa chừng thì khoá tự hết sau
+ * {@code atMost}.
  */
 @Component
 public class JobLock {
@@ -32,8 +26,7 @@ public class JobLock {
     }
 
     /**
-     * Chạy {@code work} nếu lượt này chưa node nào nhận. Gọi NGOÀI giao dịch: khoá phải commit
-     * ngay thì node khác mới thấy.
+     * Chạy {@code work} nếu lượt này chưa node nào nhận. Phải gọi ngoài transaction để khoá commit ngay.
      *
      * @return {@code true} nếu node này đã chạy
      */

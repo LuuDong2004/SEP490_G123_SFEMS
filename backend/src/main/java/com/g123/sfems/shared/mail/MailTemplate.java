@@ -3,16 +3,13 @@ package com.g123.sfems.shared.mail;
 import org.springframework.web.util.HtmlUtils;
 
 /**
- * Khung chung của mọi thư hệ thống gửi: bản HTML (dải đầu thư mang tên hệ thống, thẻ nội dung, nút, chân thư) và bản
- * chữ thuần cùng nội dung cho ứng dụng thư không đọc HTML.
- *
- * <p>Viết theo luật của thư HTML, không phải trang web: CSS nằm thẳng trong thẻ ({@code style="…"}) vì Gmail, Outlook
- * bỏ {@code <style>}; bố cục và nút bằng bảng (Outlook không hiểu {@code display:inline-block}, bo góc của
- * {@code <a>}); màu nền khai cả {@code bgcolor}; một cột rộng tối đa 600px nên đọc được trên điện thoại.
+ * Khung chung của mọi thư hệ thống, gồm bản HTML và bản chữ thuần.
+ * CSS phải viết thẳng trong thẻ vì Gmail, Outlook bỏ {@code <style>}. Bố cục và nút dùng bảng vì Outlook không hiểu
+ * {@code display:inline-block}.
  */
 public final class MailTemplate {
 
-    /** Tên hệ thống ở đầu và chân thư. */
+    /** Tên hệ thống ở đầu và cuối thư. */
     public static final String SYSTEM_NAME = "Hệ thống quản lý cơ sở vật chất và thiết bị trường học";
     static final String FOOTER = "Thư gửi tự động từ " + SYSTEM_NAME + " (SFEMS). Vui lòng không trả lời thư này.";
 
@@ -20,7 +17,7 @@ public final class MailTemplate {
     private static final String BRAND = "#1d4ed8";
     private static final String BRAND_DARK = "#1e3a8a";
 
-    /** Màu của một mức độ: chữ đậm, nền nhạt (nhãn viên), viền (khung ghi chú). */
+    /** Màu của một mức độ: chữ, nền nhãn, viền khung ghi chú. */
     private record Palette(String text, String soft, String line) {
     }
 

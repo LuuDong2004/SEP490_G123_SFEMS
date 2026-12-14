@@ -20,11 +20,9 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
 /**
- * Quy tắc chuẩn CSVC (203): một loại CSVC ở một cấp học và một mức (tối thiểu / mức độ 1 / mức độ 2) theo
- * TT 13/2020 sửa bởi TT 23/2024. Các điều kiện đều tuỳ chọn; quy tắc đạt khi mọi điều kiện đã khai đều đạt.
- *
- * <p>Dựng trên {@link CatalogEntity} để dùng chung màn danh mục: {@code code} và {@code name} do máy chủ sinh từ loại,
- * cấp, mức ({@code FacilityStandardRuleService}), không ai gõ.
+ * Quy tắc chuẩn CSVC của một loại CSVC ở một cấp học và một mức, theo TT 13/2020 sửa bởi TT 23/2024.
+ * Điều kiện nào cũng tuỳ chọn, đạt khi mọi điều kiện đã khai đều đạt.
+ * {@code code} và {@code name} do {@code FacilityStandardRuleService} sinh từ loại, cấp, mức.
  */
 @Entity
 @Table(name = "facility_standard_rules")
@@ -33,7 +31,7 @@ public class FacilityStandardRule extends CatalogEntity {
     public static final String MIN = "MIN";
     public static final String LEVEL1 = "LEVEL1";
     public static final String LEVEL2 = "LEVEL2";
-    /** Ba mức theo thứ tự tăng dần — mức sau gồm cả quy tắc của mức trước. */
+    /** Ba mức tăng dần, mức sau gồm cả quy tắc của mức trước. */
     public static final List<String> TIERS = List.of(MIN, LEVEL1, LEVEL2);
 
     /** {@code EAGER}: phản hồi đọc tên loại sau khi giao dịch đã đóng. */
@@ -69,7 +67,7 @@ public class FacilityStandardRule extends CatalogEntity {
     @Column(name = "min_total_area", precision = 12, scale = 2)
     private BigDecimal minTotalArea;
 
-    /** Trường lớn hơn N lớp thì tối thiểu {@link #largeMinCount} phòng (291) — cả hai cùng khai hoặc cùng trống. */
+    /** Trường lớn hơn N lớp thì cần tối thiểu {@link #largeMinCount} phòng. Hai cột cùng khai hoặc cùng trống. */
     @Column(name = "large_class_from")
     private Integer largeClassFrom;
 
@@ -84,15 +82,15 @@ public class FacilityStandardRule extends CatalogEntity {
     @Column(name = "only_if_present", nullable = false)
     private Boolean onlyIfPresent = false;
 
-    /** Đếm CHUNG mọi phòng học bộ môn (một phòng ghép tính một lần) thay vì đếm phòng của riêng loại này. */
+    /** Đếm chung mọi phòng học bộ môn (phòng ghép tính một lần) thay vì đếm phòng của riêng loại này. */
     @Column(name = "subject_rooms", nullable = false, updatable = false)
     private Boolean subjectRooms = false;
 
-    /** Điều, khoản áp dụng ("Khoản 4 Điều 18 và Phụ lục IV") — văn bản nào thì ở {@link #legalDocuments}. */
+    /** Điều, khoản áp dụng ("Khoản 4 Điều 18 và Phụ lục IV"). Tên văn bản nằm ở {@link #legalDocuments}. */
     @Column(name = "legal_basis", length = 255)
     private String legalBasis;
 
-    /** Văn bản căn cứ, chọn từ danh mục Văn bản căn cứ. {@code SUBSELECT}: cả danh sách một câu, không một câu mỗi quy tắc. */
+    /** Văn bản căn cứ. {@code SUBSELECT} để cả danh sách quy tắc chỉ tốn một câu truy vấn. */
     @ManyToMany(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SUBSELECT)
     @JoinTable(name = "facility_standard_rule_documents",

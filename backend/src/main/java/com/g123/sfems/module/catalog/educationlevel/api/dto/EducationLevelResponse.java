@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một cấp học. */
+/** Phản hồi của một cấp học. */
 public record EducationLevelResponse(
         Long id,
         String code,
@@ -18,19 +18,12 @@ public record EducationLevelResponse(
         Instant createdAt,
         Instant updatedAt,
         /**
-         * Người gọi được làm gì với CHÍNH DÒNG NÀY, dạng
-         * {@code {"write": true, "delete": false}}.
-         *
-         * <p>Rỗng ở đây, và rỗng là đúng: {@code education_levels} không nằm
-         * trong diện quản lý theo dòng, nên câu trả lời hoàn toàn do mã quyền
-         * quyết định và frontend đã biết mã quyền rồi. Vẫn giữ trường này để
-         * hình dạng payload giống mọi resource khác — ngày nào danh mục cần
-         * phạm vi theo dòng thì không phải đổi hợp đồng.
+         * Người gọi được làm gì với dòng này. Luôn rỗng vì cấp học không phân quyền theo dòng, giữ để cùng dạng với API khác.
          */
         @JsonProperty("_can")
         Map<String, Boolean> can) {
 
-    /** Không kèm cờ dòng — dùng cho tiếng vọng của bản ghi vừa xoá. */
+    /** Không kèm quyền trên dòng, dùng khi trả lại bản ghi vừa xoá. */
     public static EducationLevelResponse from(EducationLevel level) {
         return from(level, null);
     }

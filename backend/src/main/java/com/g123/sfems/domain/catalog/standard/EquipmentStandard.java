@@ -19,21 +19,15 @@ import java.util.Set;
 import org.hibernate.annotations.BatchSize;
 
 /**
- * Bộ tiêu chuẩn thiết bị theo cấp học.
- *
- * <p>Một cấp học có nhiều đời văn bản; mỗi đời là một bộ, nối với bộ nó thay
- * thế qua {@link #previousStandard} để tra lịch sử thay vì ghi đè bản cũ.
- * Khoảng áp dụng tính theo NĂM HỌC (bắt đầu/kết thúc), để trống là không giới hạn.
- *
- * <p>Tham chiếu là khoá ngoại thật, không phải chuỗi mã. Tất cả
- * {@code EAGER} vì DTO được ánh xạ sau khi transaction đóng
- * ({@code open-in-view=false}).
+ * Bộ tiêu chuẩn thiết bị của một cấp học. Mỗi đời văn bản là một bộ, nối với bộ cũ qua {@link #previousStandard}.
+ * Khoảng áp dụng tính theo năm học, để trống là không giới hạn.
+ * Các tham chiếu để {@code EAGER} vì DTO được dựng sau khi transaction đã đóng ({@code open-in-view=false}).
  */
 @Entity
 @Table(name = "equipment_standards")
 public class EquipmentStandard extends CatalogEntity {
 
-    /** Cấp học áp dụng; để trống = mọi cấp. */
+    /** Cấp học áp dụng, trống là mọi cấp. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "education_level_id")
     private EducationLevel educationLevel;
@@ -50,20 +44,17 @@ public class EquipmentStandard extends CatalogEntity {
     @Column(name = "standard_version", length = 50)
     private String standardVersion;
 
-    /**
-     * Bộ mà bộ này thay thế. EAGER kéo theo cả chuỗi phiên bản, nhưng chuỗi đó
-     * chỉ vài đời văn bản — đổi lại không phải lo LazyInitialization.
-     */
+    /** Bộ mà bộ này thay thế. EAGER kéo theo cả chuỗi phiên bản nhưng chuỗi này chỉ vài đời. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "previous_standard_id")
     private EquipmentStandard previousStandard;
 
-    /** Nháp / đang áp dụng / hết hiệu lực — xem {@link StandardStatus}. */
+    /** Trạng thái bộ, xem {@link StandardStatus}. */
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
     private StandardStatus status = StandardStatus.DRAFT;
 
-    /** Văn bản căn cứ: ban hành, sửa đổi, hướng dẫn... */
+    /** Văn bản căn cứ: ban hành, sửa đổi, hướng dẫn… */
     @OneToMany(mappedBy = "standard", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.EAGER)
     @OrderBy("sortOrder ASC, id ASC")
@@ -74,7 +65,7 @@ public class EquipmentStandard extends CatalogEntity {
         return status;
     }
 
-    /** Đổi trạng thái và giữ cờ {@code active} của danh mục đúng bằng "đang áp dụng". */
+    /** Đổi trạng thái, đồng thời giữ cờ {@code active} của danh mục khớp với "đang áp dụng". */
     public void setStatus(StandardStatus status) {
         this.status = status;
         setActive(status == StandardStatus.ACTIVE);
@@ -124,16 +115,16 @@ public class EquipmentStandard extends CatalogEntity {
         return documents;
     }
 
-    /** Lần sửa của bộ này (bộ lập bằng "Lập bộ mới"); trống với bộ gốc và bộ lập trước khi có quy định. */
+    /** Loại sửa của bộ lập bằng "Lập bộ mới", trống với bộ gốc. */
     @Enumerated(EnumType.STRING)
     @Column(name = "revision_kind", length = 16)
     private RevisionKind revisionKind;
 
-    /** Văn bản của lần sửa — một dòng trong {@link #documents} của chính bộ này. */
+    /** Văn bản của lần sửa, là id một dòng trong {@link #documents} của chính bộ này. */
     @Column(name = "revision_document_id")
     private Long revisionDocumentId;
 
-    /** Lý do sửa (bắt buộc với đính chính). */
+    /** Lý do sửa, bắt buộc với đính chính. */
     @Column(name = "revision_note", length = 500)
     private String revisionNote;
 
@@ -161,11 +152,11 @@ public class EquipmentStandard extends CatalogEntity {
         this.revisionNote = revisionNote;
     }
 
-    /** Lúc bấm Áp dụng — từ đó bộ này dùng để tính đủ / thiếu và báo cáo. */
+    /** Lúc bấm Áp dụng. Từ đó bộ này dùng để tính đủ / thiếu và báo cáo. */
     @Column(name = "applied_at")
     private java.time.Instant appliedAt;
 
-    /** Lúc bộ mới thay nó được áp dụng — từ đó bộ này chỉ còn để xem lại. */
+    /** Lúc bộ mới thay nó được áp dụng. Từ đó bộ này chỉ để xem lại. */
     @Column(name = "retired_at")
     private java.time.Instant retiredAt;
 

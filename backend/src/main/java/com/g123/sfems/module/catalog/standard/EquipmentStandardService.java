@@ -34,14 +34,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Bộ tiêu chuẩn thiết bị. Phần chung ở {@link CatalogService}; lớp này giữ:
- *
- * <ul>
- *   <li>năm học kết thúc không được trước năm học bắt đầu</li>
- *   <li>bộ không thay thế chính nó</li>
- *   <li>đồng bộ danh sách văn bản căn cứ theo id — sửa văn bản cũ tại chỗ để
- *       các dòng định mức trỏ vào nó không mất liên kết</li>
- * </ul>
+ * Bộ tiêu chuẩn thiết bị theo cấp học. Vòng đời: nháp, đang áp dụng, hết hiệu lực, mỗi cấp học có một bộ đang áp dụng.
+ * Văn bản căn cứ đồng bộ theo id để các dòng định mức trỏ tới văn bản cũ không mất liên kết.
  */
 @Service
 public class EquipmentStandardService extends CatalogService<
@@ -76,10 +70,8 @@ public class EquipmentStandardService extends CatalogService<
     }
 
     /**
-     * Sửa bộ. Bộ ĐANG ÁP DỤNG là căn cứ các trường đang tính đủ / thiếu, và nội dung của nó lấy từ văn bản của
-     * Bộ: chỉ còn sửa được thứ SỞ quyết — năm học áp dụng và ghi chú (tệp văn bản đính kèm đi lối riêng). Mã,
-     * tên, phiên bản, cấp học, bộ được thay, danh sách văn bản và mọi ô của từng văn bản khoá — nhập sai thì Lập
-     * bộ mới. Bộ HẾT HIỆU LỰC chỉ để xem lại. Kiểm TRƯỚC khi lớp cha gán mã.
+     * Sửa bộ. Bộ đang áp dụng chỉ sửa được năm học áp dụng và ghi chú, bộ hết hiệu lực không sửa được.
+     * Phải kiểm trước khi gọi {@code super.update} vì lớp nền sẽ gán giá trị mới.
      */
     @Override
     @Transactional
@@ -93,7 +85,7 @@ public class EquipmentStandardService extends CatalogService<
         } else if (current.getPreviousStandard() != null) {
             requireRevisionDraftLocks(current, request);
         }
-        // Văn bản của lần sửa là căn cứ của cả bản nháp — không xoá được; lập nhầm thì xoá bản nháp.
+        // Văn bản của lần sửa là căn cứ của cả bản nháp nên không xoá được.
         Long revision = current.getRevisionDocumentId();
         if (revision != null && request.documents() != null
                 && request.documents().stream().noneMatch(d -> revision.equals(d.id()))) {
@@ -171,10 +163,8 @@ public class EquipmentStandardService extends CatalogService<
     }
 
     /**
-     * Bộ NHÁP lập từ "Lập bộ mới" (có bộ được thay): những gì hệ thống đã đặt lúc lập thì khoá — mã, cấp học, phiên
-     * bản, bộ được thay, năm học kết thúc (tự đặt khi bộ sau thay bộ này) — và các văn bản căn cứ chép từ bộ cũ
-     * (không sửa, không xoá). Sửa được: tên bộ, năm học bắt đầu, ghi chú, văn bản của lần sửa (giữ vai trò) và văn
-     * bản hướng dẫn / tham khảo thêm vào (không thêm văn bản căn cứ chính).
+     * Bản nháp lập từ bộ trước: khoá mã, cấp học, phiên bản, bộ được thay, năm học kết thúc và các văn bản chép từ bộ cũ.
+     * Còn sửa được tên, năm học bắt đầu, ghi chú, văn bản của lần sửa và văn bản hướng dẫn / tham khảo thêm vào.
      */
     private static void requireRevisionDraftLocks(EquipmentStandard current, EquipmentStandardPatchRequest request) {
         String locked = " do hệ thống đặt khi lập bộ — không sửa.";
@@ -204,8 +194,7 @@ public class EquipmentStandardService extends CatalogService<
         if (request.documents() == null) {
             return;
         }
-        // Văn bản chép từ bộ cũ: văn bản của bản nháp có số hiệu trùng một văn bản của bộ được thay (so trên bản nháp
-        // hiện tại, để bản nháp cũ đã lỡ xoá một văn bản vẫn lưu được).
+        // Văn bản chép từ bộ cũ là văn bản có số hiệu trùng một văn bản của bộ được thay.
         java.util.Set<String> previousNos = new java.util.HashSet<>();
         for (EquipmentStandardDocument d : current.getPreviousStandard().getDocuments()) {
             previousNos.add(d.getDocumentNo().trim().toLowerCase(java.util.Locale.ROOT));
@@ -263,7 +252,7 @@ public class EquipmentStandardService extends CatalogService<
         }
     }
 
-    /** Hai chuỗi như nhau sau khi bỏ khoảng trắng hai đầu; trống và {@code null} là một. */
+    /** Hai chuỗi như nhau sau khi bỏ khoảng trắng hai đầu, trống và {@code null} là một. */
     private static boolean sameText(String a, String b) {
         String x = a == null || a.isBlank() ? null : a.trim();
         String y = b == null || b.isBlank() ? null : b.trim();
@@ -275,10 +264,8 @@ public class EquipmentStandardService extends CatalogService<
     }
 
     /**
-     * Luật của bộ và văn bản căn cứ, kiểm cả lúc thêm lẫn sửa: cấp học và phiên bản bắt buộc; đúng MỘT văn bản
-     * căn cứ chính; mỗi văn bản có vai trò, trích yếu, ngày ban hành (không sau hôm nay), ngày hiệu lực (không
-     * trước ngày ban hành — văn bản hợp nhất / tham khảo không có ngày hiệu lực riêng nên được trống); số hiệu
-     * không trùng trong bộ.
+     * Kiểm bộ và văn bản căn cứ khi thêm và sửa: bắt buộc cấp học, phiên bản, đúng một văn bản căn cứ chính.
+     * Văn bản hợp nhất / tham khảo được để trống ngày hiệu lực. Số hiệu không trùng trong bộ.
      */
     private static void requireComplete(EquipmentStandard item, List<StandardDocumentInput> documents) {
         if (item.getEducationLevel() == null) {
@@ -327,7 +314,7 @@ public class EquipmentStandardService extends CatalogService<
         }
     }
 
-    /** Bộ mới tạo tay luôn là NHÁP: áp dụng là một hành động riêng ({@link #apply}). */
+    /** Bộ tạo tay luôn là nháp, muốn dùng phải gọi {@link #apply}. */
     @Override
     protected void applyCreate(EquipmentStandard item, EquipmentStandardRequest request) {
         item.setStatus(StandardStatus.DRAFT);
@@ -356,7 +343,7 @@ public class EquipmentStandardService extends CatalogService<
         if (request.standardVersion() != null) {
             item.setStandardVersion(blankToNull(request.standardVersion()));
         }
-        // Ba trạng thái: vắng mặt là để nguyên, id null là xoá, id n là gán.
+        // Không gửi là để nguyên, id null là xoá.
         if (request.educationLevel() != null) {
             item.setEducationLevel(request.educationLevel().id() == null
                     ? null : educationLevels.get(request.educationLevel().id()));
@@ -380,15 +367,15 @@ public class EquipmentStandardService extends CatalogService<
         if (request.documents() != null) {
             syncDocuments(item, request.documents());
         }
-        // Bản nháp lập từ "Lập bộ mới": phiên bản đi theo số thông tư của các văn bản — sửa số hiệu thì đổi theo.
+        // Phiên bản của bản nháp đi theo số hiệu các văn bản nên sửa số hiệu thì đổi theo.
         if (item.getStatus() == StandardStatus.DRAFT && item.getPreviousStandard() != null && request.documents() != null) {
             item.setStandardVersion(versionOf(item.getDocuments()));
         }
-        // Cờ "Đang hoạt động" của form không đổi được trạng thái: chỉ Áp dụng / Lập bộ mới đổi nó.
+        // Cờ hoạt động do trạng thái quyết định, bỏ qua giá trị form gửi.
         item.setActive(item.getStatus() == StandardStatus.ACTIVE);
     }
 
-    /** Bộ đã áp dụng (đang hay đã hết hiệu lực) là lịch sử — không xoá; bộ nháp xoá cùng thiết bị của nó. */
+    /** Bộ đã áp dụng là căn cứ của dữ liệu đã có nên không xoá được. Xoá bộ nháp thì xoá luôn các dòng của nó. */
     @Override
     protected void beforeDelete(EquipmentStandard item) {
         if (item.getStatus() != StandardStatus.DRAFT) {
@@ -400,9 +387,8 @@ public class EquipmentStandardService extends CatalogService<
     }
 
     /**
-     * Lập bộ mới cho NHIỀU thông tư cùng một văn bản — Sở chọn thông tư nào điều chỉnh (chỉ 37, hay 38 và 39, hay cả
-     * ba). Mỗi bộ được chọn phải đang áp dụng và chưa có bản nháp; thiếu một điều kiện thì không lập bộ nào (một giao
-     * dịch). Mỗi bản nháp sửa và áp dụng riêng.
+     * Lập bản nháp cho nhiều bộ theo cùng một văn bản, trong một transaction. Bộ nào không đang áp dụng hoặc đã có bản nháp
+     * thì từ chối tất cả.
      */
     @Transactional
     public List<EquipmentStandard> reviseMany(List<Long> ids, StandardReviseRequest request) {
@@ -435,14 +421,9 @@ public class EquipmentStandardService extends CatalogService<
     }
 
     /**
-     * Lập bộ mới: chép bộ {@code id} (văn bản căn cứ và TOÀN BỘ dòng thiết bị) thành một bộ NHÁP, trỏ
-     * {@code previousStandard} về bộ cũ. Sửa thiết bị trong bản nháp rồi {@link #apply} — bộ cũ không bị đụng tới cho
-     * tới lúc đó.
-     *
-     * <p>Một lần sửa phải có CĂN CỨ. Danh mục mỗi cấp chỉ có một thông tư gốc; Bộ chỉ sửa nó bằng thông tư sửa đổi, bổ
-     * sung ({@code AMENDMENT} — bắt buộc khai văn bản: số hiệu, trích yếu, ngày ban hành, ngày hiệu lực) hoặc đính chính
-     * ({@code CORRECTION} — bắt buộc lý do; có quyết định đính chính thì khai kèm). Văn bản khai thành một dòng trong
-     * căn cứ của bản nháp; năm học bắt đầu gợi ý theo ngày hiệu lực.
+     * Chép bộ đang áp dụng {@code id} (văn bản căn cứ và các dòng còn áp dụng) thành bộ nháp, {@code previousStandard} trỏ
+     * về bộ cũ. Bộ cũ giữ nguyên cho tới khi {@link #apply} bản nháp.
+     * Lần sửa phải có văn bản căn cứ, đính chính ({@code CORRECTION}) phải có thêm lý do.
      */
     @Transactional
     public EquipmentStandard revise(Long id, StandardReviseRequest request) {
@@ -456,8 +437,7 @@ public class EquipmentStandardService extends CatalogService<
         if (kind == RevisionKind.CORRECTION && reason == null) {
             throw new FieldValidationException("reason", "Vui lòng nhập lý do đính chính");
         }
-        // Cả sửa đổi lẫn đính chính đều phải có văn bản (trưởng nhóm 16/11/2026): đính chính khai số, ngày ban hành
-        // của văn bản đính chính, kèm lý do bằng chữ.
+        // Đính chính cũng phải có văn bản, chỉ không bắt trích yếu và ngày hiệu lực.
         requireRevisionDocument(doc, kind == RevisionKind.AMENDMENT);
         String standardVersion = request.standardVersion();
         EquipmentStandard source = get(id);
@@ -514,7 +494,7 @@ public class EquipmentStandardService extends CatalogService<
             revision.setSortOrder(order++);
             draft.getDocuments().add(revision);
         }
-        // Năm học áp dụng KHÔNG đặt lúc lập: nó là năm học của ngày bấm Áp dụng (trưởng nhóm 16/11/2026).
+        // Chưa đặt năm học áp dụng ở đây, apply() lấy theo ngày áp dụng.
         draft.setRevisionKind(kind);
         draft.setRevisionNote(reason);
         draft.setStandardVersion(standardVersion == null || standardVersion.isBlank()
@@ -525,8 +505,8 @@ public class EquipmentStandardService extends CatalogService<
             draft.setRevisionDocumentId(revision.getId());
         }
 
-        // Chép mọi dòng thiết bị, giữ nguyên mã (mã chỉ duy nhất trong một bộ); văn bản nguồn của dòng
-        // trỏ sang bản chép của đúng văn bản ấy (khớp theo số hiệu).
+        // Chép các dòng thiết bị, giữ nguyên mã vì mã chỉ duy nhất trong một bộ.
+        // Văn bản nguồn của dòng trỏ sang bản chép có cùng số hiệu.
         entityManager().createNativeQuery("""
                 INSERT INTO equipment_norms (code, name, sort_order, active, note, standard_id, equipment_type_id,
                     subject_id, grade_id, room_type_id, min_quantity, unit_id, norm_basis, source_document_id,
@@ -549,8 +529,8 @@ public class EquipmentStandardService extends CatalogService<
     }
 
     /**
-     * Dòng phụ lục khác bộ trước. Bộ đã áp dụng: danh sách ghi lúc áp dụng (bộ áp dụng trước khi có bảng ghi thì so
-     * lại với bộ trước nó). Bộ nháp: so ngay — xem trước khi áp dụng. Bộ không có bộ trước: rỗng.
+     * Các dòng phụ lục khác bộ trước. Bộ đã áp dụng đọc danh sách ghi lúc áp dụng, không có thì so lại. Bộ nháp so ngay.
+     * Bộ không có bộ trước thì trả rỗng.
      */
     @Transactional(readOnly = true)
     public List<StandardChange> changes(Long id) {
@@ -568,12 +548,9 @@ public class EquipmentStandardService extends CatalogService<
     }
 
     /**
-     * Áp dụng bộ nháp: bộ đang áp dụng của cùng cấp học chuyển HẾT HIỆU LỰC, bộ này thành ĐANG ÁP DỤNG,
-     * và cờ "thuộc danh mục tối thiểu" của danh mục thiết bị tính lại theo các bộ đang áp dụng.
-     *
-     * <p>Bộ lập từ bộ trước phải có căn cứ của lần sửa và phải khác bộ trước. Dòng thêm / đổi của lần sửa đổi, bổ sung
-     * lấy văn bản sửa đổi làm "văn bản quy định"; lần đính chính giữ căn cứ cũ của dòng. Danh sách thêm / đổi / bỏ ghi
-     * lại để tra về sau.
+     * Áp dụng bộ nháp: bộ đang áp dụng cùng cấp học chuyển hết hiệu lực, cờ thuộc danh mục tối thiểu của thiết bị tính lại.
+     * Bản nháp lập từ bộ trước phải có căn cứ và phải khác bộ trước. Dòng thêm / đổi do sửa đổi, bổ sung được gắn văn bản
+     * sửa đổi làm căn cứ, đính chính thì giữ căn cứ cũ.
      */
     @Transactional
     public EquipmentStandard apply(Long id) {
@@ -590,7 +567,7 @@ public class EquipmentStandardService extends CatalogService<
         if (norms == 0) {
             throw new FieldValidationException("status", "Bộ chưa có thiết bị nào.");
         }
-        // Văn bản của lần sửa chưa có hiệu lực thì chưa áp dụng được (đính chính không ghi ngày hiệu lực: ngày ban hành).
+        // Văn bản chưa có hiệu lực thì chưa áp dụng được. Đính chính không ghi ngày hiệu lực thì lấy ngày ban hành.
         EquipmentStandardDocument basis = revisionDocument(draft);
         LocalDate inForce = basis == null ? null
                 : basis.getEffectiveDate() != null ? basis.getEffectiveDate() : basis.getIssueDate();
@@ -599,9 +576,9 @@ public class EquipmentStandardService extends CatalogService<
             throw new FieldValidationException("status", "Văn bản " + basis.getDocumentNo() + " có hiệu lực từ "
                     + inForce.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " — chưa áp dụng được.");
         }
-        // Thời điểm xác nhận: từ đây bộ mới tính đủ / thiếu và báo cáo, bộ cũ hết hiệu lực — một mốc cho cả hai.
+        // Dùng chung một mốc cho lúc bộ mới áp dụng và bộ cũ hết hiệu lực.
         java.time.Instant confirmedAt = java.time.Instant.now();
-        // Năm học áp dụng = năm học chứa ngày bấm Áp dụng. Bộ khai tay từ đầu (không lập từ bộ trước) đã khai thì giữ.
+        // Năm học áp dụng là năm chứa ngày áp dụng. Bộ tạo tay đã khai năm học thì giữ.
         if (draft.getPreviousStandard() != null || draft.getStartSchoolYear() == null) {
             draft.setStartSchoolYear(schoolYearFrom(today));
         }
@@ -627,9 +604,8 @@ public class EquipmentStandardService extends CatalogService<
                 .getResultList()) {
             current.setStatus(StandardStatus.RETIRED);
             current.setRetiredAt(confirmedAt);
-            // Bộ cũ hết áp dụng từ năm học bộ mới bắt đầu: năm kết thúc của nó là năm học liền trước. Bộ đang áp dụng
-            // không tự khai năm kết thúc (form không có ô đó) — nó đặt ở đây. Đã khai tay từ trước thì giữ; năm liền trước
-            // sớm hơn năm bắt đầu của chính nó (hai bộ cùng bắt đầu một năm) thì để trống, không ghi khoảng ngược.
+            // Năm kết thúc của bộ cũ là năm học liền trước năm bộ mới bắt đầu, đã khai tay thì giữ.
+            // Năm đó sớm hơn năm bắt đầu của bộ cũ thì để trống để không ghi khoảng ngược.
             if (current.getEndSchoolYear() == null && draft.getStartSchoolYear() != null) {
                 SchoolYear started = current.getStartSchoolYear();
                 entityManager().createQuery(
@@ -640,13 +616,12 @@ public class EquipmentStandardService extends CatalogService<
                         .ifPresent(current::setEndSchoolYear);
             }
         }
-        // Đẩy "hết hiệu lực" xuống trước: chỉ mục duy nhất "mỗi cấp một bộ đang áp dụng".
+        // Flush trước vì unique index chỉ cho mỗi cấp học một bộ đang áp dụng.
         entityManager().flush();
         draft.setStatus(StandardStatus.ACTIVE);
         draft.setAppliedAt(confirmedAt);
         entityManager().flush();
-        // Dòng chưa gắn thiết bị (thêm tay trong bản nháp, hoặc nhập từ Excel mà danh mục chưa có) sinh ra
-        // thiết bị CHUẨN ngay lúc áp dụng — danh mục thiết bị chỉ thêm thiết bị của thông tư bằng lối này.
+        // Dòng chưa gắn thiết bị (thêm tay hoặc nhập Excel) thì gắn hoặc tạo thiết bị chuẩn lúc áp dụng.
         String legalBasis = draft.getDocuments().stream().map(EquipmentStandardDocument::getDocumentNo)
                 .filter(no -> no != null && !no.isBlank()).collect(Collectors.joining(", "));
         for (EquipmentNorm norm : entityManager().createQuery(
@@ -674,14 +649,12 @@ public class EquipmentStandardService extends CatalogService<
     }
 
 
-    /** Số hiệu thông tư viết gọn: "37/2021/TT-BGDĐT" → "37/2021"; số không theo khuôn ấy giữ nguyên. */
+    /** Rút gọn số hiệu thông tư: "37/2021/TT-BGDĐT" thành "37/2021". Số không theo khuôn này giữ nguyên. */
     private static final Pattern CIRCULAR_NO = Pattern.compile("^(\\d+/\\d{4})(?:/.*)?$");
 
     /**
-     * Phiên bản của bộ = chuỗi số thông tư đã gộp vào nó, theo thứ tự (trưởng nhóm 16/11/2026: "2021, sửa đổi 2023"
-     * khó hiểu, gọi theo số thông tư): căn cứ chính, các văn bản sửa đổi, đính chính (tiền tố "ĐC") —
-     * "TT 37/2021 + 26/2023 + 16/2026". Văn bản hướng dẫn / tham khảo không vào. Cột 50 ký tự. Changelog 268 đặt lại
-     * bộ có sẵn cùng cách.
+     * Phiên bản của bộ là chuỗi số thông tư: căn cứ chính, các văn bản sửa đổi, đính chính (thêm "ĐC"), ví dụ
+     * "TT 37/2021 + 26/2023 + 16/2026". Bỏ văn bản hướng dẫn / tham khảo, cắt còn 50 ký tự theo cột.
      */
     static String versionOf(Collection<EquipmentStandardDocument> docs) {
         String chain = docs.stream()
@@ -710,8 +683,7 @@ public class EquipmentStandardService extends CatalogService<
     }
 
     /**
-     * Văn bản của lần sửa: sửa đổi, bổ sung thì đủ số hiệu, trích yếu, ngày ban hành (không sau hôm nay), ngày hiệu lực
-     * (không trước ngày ban hành); quyết định đính chính khai kèm thì đủ số hiệu, ngày ban hành.
+     * Kiểm văn bản của lần sửa: luôn cần số hiệu và ngày ban hành, sửa đổi, bổ sung cần thêm trích yếu và ngày hiệu lực.
      */
     private static void requireRevisionDocument(StandardReviseRequest.Document doc, boolean amendment) {
         if (doc == null || doc.documentNo() == null || doc.documentNo().isBlank()) {
@@ -734,10 +706,7 @@ public class EquipmentStandardService extends CatalogService<
         }
     }
 
-    /**
-     * Năm học áp dụng một văn bản: năm học chứa ngày hiệu lực; ngày đó rơi vào kỳ nghỉ hè (ngoài mọi năm học) thì năm
-     * học kế tiếp. Không có năm học nào hợp thì để trống — người dùng chọn.
-     */
+    /** Năm học chứa ngày {@code date}. Ngày rơi vào kỳ nghỉ hè thì lấy năm học kế tiếp, không có thì {@code null}. */
     private SchoolYear schoolYearFrom(LocalDate date) {
         if (date == null) {
             return null;
@@ -747,7 +716,7 @@ public class EquipmentStandardService extends CatalogService<
                 .setParameter("d", date).setMaxResults(1).getResultStream().findFirst().orElse(null);
     }
 
-    /** {@code STD-TH} → {@code STD-TH-2}, {@code STD-TH-2} → {@code STD-TH-3}: số nhỏ nhất còn trống. */
+    /** Mã của bản nháp: {@code STD-TH} thành {@code STD-TH-2}, lấy số nhỏ nhất còn trống. */
     private String nextRevisionCode(String code) {
         String base = code.replaceFirst("-\\d+$", "");
         for (int n = 2; ; n++) {
@@ -761,12 +730,10 @@ public class EquipmentStandardService extends CatalogService<
         }
     }
 
-    /** Lọc theo cấp học: {@code educationLevel.id=n}. */
     @Override
     protected Specification<EquipmentStandard> extraFilters(ListParams params) {
         Specification<EquipmentStandard> byParam = CatalogSpecifications.referenceFilter(params, "educationLevel");
-        // Tài khoản của một trường chỉ thấy bộ tiêu chuẩn của CẤP HỌC trường mình — cùng luật với danh
-        // mục thiết bị (`EquipmentCatalogService.levelScope`). Ghép AND nên tham số lọc không nới được.
+        // Tài khoản trường chỉ thấy bộ tiêu chuẩn của cấp học trường mình.
         Long levelId = callerLevel.educationLevelId();
         if (levelId == null) {
             return byParam;
@@ -815,7 +782,7 @@ public class EquipmentStandardService extends CatalogService<
             doc.setSortOrder(order++);
             keep.add(doc);
         }
-        // Sửa trên CHÍNH tập Hibernate đang theo dõi, không gán tập mới.
+        // Phải sửa trên chính tập Hibernate đang theo dõi, không gán tập mới.
         item.getDocuments().retainAll(keep);
     }
 }

@@ -8,10 +8,8 @@ import java.time.Instant;
 import org.hibernate.annotations.Immutable;
 
 /**
- * Một dòng lịch sử thay đổi dữ liệu: một trường của một bản ghi đổi từ giá trị này sang giá trị kia.
- *
- * <p>Chỉ đọc qua JPA ({@link Immutable}): dòng được GHI bằng JDBC trong lúc Hibernate flush
- * ({@code DataChangeRecorder}), và cơ sở dữ liệu chặn mọi lệnh sửa / xoá trên bảng.
+ * Một dòng lịch sử dữ liệu: một trường của một bản ghi đổi từ giá trị nào sang giá trị nào. Chỉ đọc qua JPA.
+ * {@code DataChangeRecorder} ghi bằng JDBC lúc Hibernate flush, database chặn sửa và xoá trên bảng này.
  */
 @Entity
 @Immutable

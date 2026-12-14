@@ -10,7 +10,7 @@ import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 
-/** Payload sửa bộ tiêu chuẩn. {@code null} là để nguyên; {@code documents} gửi lên là thay cả danh sách. */
+/** Payload sửa bộ tiêu chuẩn. {@code null} là để nguyên, gửi {@code documents} là thay cả danh sách. */
 public record EquipmentStandardPatchRequest(
         @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)

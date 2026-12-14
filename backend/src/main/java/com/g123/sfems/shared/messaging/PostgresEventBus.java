@@ -15,59 +15,29 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Carries small messages between application nodes, over the database they
- * already share.
+ * Gửi tin ngắn giữa các node bằng {@code LISTEN}/{@code NOTIFY} của PostgreSQL. Node đang tắt sẽ mất tin và không có
+ * gửi lại, nên chỉ coi tin là dấu hiệu cần đọc lại dữ liệu.
  *
- * <p>Two things in this application are held in one JVM's memory and have to be
- * told when the other nodes change something: the authority cache, and which
- * accounts have a WebSocket open here. Both need a fan-out, and neither needs a
- * message broker — a broker would be a second piece of infrastructure to run,
- * to monitor and to fail independently of the database that is already the
- * hard dependency.
+ * <p>{@code LISTEN} gắn với một session nên phải giữ riêng một kết nối ngoài pool cho mỗi node, nhớ tính thêm khi đặt
+ * {@code maximumPoolSize}.
  *
- * <p>Postgres {@code LISTEN}/{@code NOTIFY} is the whole transport. It is not a
- * queue: a node that is down misses what was sent while it was down, and
- * nothing is retried. That is why both users of it treat a message as a hint to
- * re-read state rather than as the state itself — a missed notification costs a
- * page refresh, never a wrong answer.
- *
- * <h2>Why a connection of its own</h2>
- *
- * <p>{@code LISTEN} is a property of a session, not of a statement:
- * notifications arrive on the connection that registered for them, whenever
- * they happen. A pooled connection is handed back after every query, so it
- * cannot hold a subscription. This keeps one connection outside the pool, which
- * is the cost of the feature — one per node, however many things use the bus.
- * Remember it when sizing {@code maximumPoolSize}.
- *
- * <h2>Receiving</h2>
- *
- * <p>Arrivals are republished as a local {@link RemoteEvent} rather than being
- * dispatched to registered handlers. That is deliberate: a handler that both
- * consumed from the bus and published to it would be a dependency cycle, and
- * Spring would refuse to construct it. Going through the application event
- * publisher leaves no edge back from the bus to anything that uses it.
+ * <p>Tin nhận được phát lại bằng {@link RemoteEvent} trong ứng dụng, để lớp vừa gửi vừa nhận tin không tạo vòng phụ thuộc
+ * bean.
  */
 @Component
 public class PostgresEventBus implements SmartLifecycle {
 
     private static final Logger log = LoggerFactory.getLogger(PostgresEventBus.class);
 
-    /** Lower case and unquoted, because Postgres folds channel names that way. */
+    /** Viết thường vì PostgreSQL tự đổi tên kênh về chữ thường. */
     static final String CHANNEL = "dth_events";
 
-    /** How long a poll waits before looping to re-check {@code running}. */
+    /** Thời gian chờ mỗi lần poll trước khi kiểm lại {@code running}. */
     private static final int POLL_TIMEOUT_MS = 5_000;
 
     private static final long RECONNECT_DELAY_MS = 5_000;
 
-    /**
-     * Distinguishes this node's messages from everybody else's.
-     *
-     * <p>Postgres delivers a notification to every listener including the
-     * sender, and a node has invariably already acted on its own change
-     * directly. Skipping the echo keeps "this came from outside" honest.
-     */
+    /** Phân biệt tin của node này với node khác, vì PostgreSQL gửi tin cho cả node phát. */
     private final String nodeId = UUID.randomUUID().toString().substring(0, 8);
 
     private final JdbcTemplate jdbcTemplate;
@@ -94,27 +64,17 @@ public class PostgresEventBus implements SmartLifecycle {
     }
 
     /**
-     * Sends a message to every other node.
+     * Gửi tin tới các node khác. Trong transaction thì tin chỉ đi sau khi commit.
      *
-     * <p>Call this outside a transaction. Inside one, {@code pg_notify} holds
-     * the message until the commit — correct, but both callers here publish
-     * from an {@code AFTER_COMMIT} listener, where the commit has already
-     * happened.
-     *
-     * @param kind    what the message is about, e.g. {@code auth}. Must not
-     *                contain a colon
-     * @param payload the rest, whose meaning belongs to whoever handles that
-     *                kind. Keep it short — a hint to re-read, not the state
-     *                itself; Postgres caps a notification at 8000 bytes
+     * @param kind    loại tin, ví dụ {@code auth}, không được chứa dấu hai chấm
+     * @param payload nội dung ngắn, PostgreSQL giới hạn 8000 byte mỗi tin
      */
     public void publish(String kind, String payload) {
         try {
             jdbcTemplate.queryForObject(
                     "select pg_notify(?, ?)", String.class, CHANNEL, "%s:%s:%s".formatted(nodeId, kind, payload));
         } catch (RuntimeException e) {
-            // This node has already applied whatever it is announcing; only the
-            // others miss out. Failing the request that caused it would be a
-            // worse answer than a slower propagation.
+            // Node này đã tự áp thay đổi rồi, gửi lỗi thì các node khác chỉ cập nhật chậm hơn nên không làm hỏng yêu cầu.
             log.warn("Could not publish {} event — other nodes will not hear about it", kind, e);
         }
     }
@@ -133,9 +93,7 @@ public class PostgresEventBus implements SmartLifecycle {
         running = false;
         Connection open = connection;
         if (open != null) {
-            // Closing from here unblocks the poll, which then sees `running` is
-            // false and returns. Interrupting alone would not: the thread is
-            // parked in a socket read, not in a wait.
+            // Đóng kết nối mới dừng được poll, interrupt không có tác dụng vì thread đang chờ đọc socket.
             try {
                 open.close();
             } catch (Exception e) {
@@ -183,24 +141,17 @@ public class PostgresEventBus implements SmartLifecycle {
     }
 
     private void receive(String message) {
-        // Three parts: node, kind, and a payload that may itself contain
-        // colons, so the split is limited rather than greedy.
+        // Ba phần: node, loại, nội dung. Nội dung có thể chứa dấu hai chấm nên giới hạn số phần khi tách.
         String[] parts = message.split(":", 3);
         if (parts.length < 3 || nodeId.equals(parts[0])) {
-            // Our own echo, or something that is not ours at all.
+            // Tin do chính node này gửi, hoặc tin sai dạng.
             return;
         }
         log.debug("Received {} event from node {}", parts[1], parts[0]);
         events.publishEvent(new RemoteEvent(parts[1], parts[2]));
     }
 
-    /**
-     * A message that arrived from another node.
-     *
-     * <p>A distinct type from whatever the sender published locally, on
-     * purpose. If a consumer could not tell the two apart it would re-broadcast
-     * what it had just received, and two nodes would notify each other forever.
-     */
+    /** Tin đến từ node khác. Dùng kiểu riêng để nơi nhận không gửi lại tin này, tránh hai node báo nhau mãi. */
     public record RemoteEvent(String kind, String payload) {
     }
 

@@ -3,13 +3,12 @@ package com.g123.sfems.shared.mail;
 import org.springframework.mail.javamail.JavaMailSender;
 
 /**
- * Máy chủ thư mà {@link MailService} gửi qua. {@code shared} chỉ khai hợp đồng, nơi lưu cấu hình (màn Cài đặt máy chủ
- * thư của quản trị viên, bảng {@code mail_config}) cài đặt ở {@code module/system/mail} — để {@code shared} không phụ
- * thuộc vào module.
+ * Cấu hình máy chủ thư mà {@link MailService} dùng. Cài đặt nằm ở {@code module/system/mail} để {@code shared} không
+ * phụ thuộc vào module.
  */
 public interface MailServer {
 
-    /** Người gửi ghi trên thư. {@code name} có thể {@code null}. */
+    /** Người gửi ghi trên thư, {@code name} có thể {@code null}. */
     record Sender(String address, String name) {
     }
 

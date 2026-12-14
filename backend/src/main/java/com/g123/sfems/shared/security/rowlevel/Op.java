@@ -4,17 +4,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The closed set of comparisons a runtime policy may express.
- *
- * <p>Closed is the point. There is no expression language at runtime — a policy
- * is data, and this enum is the whole of what that data can say — so there is
- * nothing to inject into, nothing to sandbox, and no switch to turn a sandbox
- * off with.
- *
- * <p>{@link #negate()} is not decoration: it is the lookup that lets
- * {@code PolicyCompiler} push every {@code not} down to the leaves. See
- * {@code ScopePlan} for why a {@code not} left at an inner node is a security
- * bug rather than a style question.
+ * Các phép so mà chính sách phân quyền dòng dùng được. {@link #negate()} để {@code PolicyCompiler} đẩy {@code not} xuống
+ * từng điều kiện lá, lý do xem {@code ScopePlan}.
  */
 public enum Op {
 
@@ -26,7 +17,7 @@ public enum Op {
     LTE("lte", 1),
     GT("gt", 1),
     GTE("gte", 1),
-    /** Expanded to {@code all[gte, lte]} by the compiler, so nothing downstream sees it. */
+    /** Bộ biên dịch đổi thành {@code all[gte, lte]} nên các bước sau không gặp giá trị này. */
     BETWEEN("between", 2),
     LIKE("like", 1),
     NOT_LIKE("notLike", 1),
@@ -55,17 +46,17 @@ public enum Op {
         this.arity = arity;
     }
 
-    /** The wire form, as it appears in a policy's JSON. */
+    /** Dạng viết trong JSON của chính sách. */
     public String code() {
         return code;
     }
 
-    /** How many operands the operator takes; {@code -1} means a set of any size. */
+    /** Số toán hạng, {@code -1} là một tập có kích thước bất kỳ. */
     public int arity() {
         return arity;
     }
 
-    /** True for the two operators that carry no {@code value} at all. */
+    /** Phép so không có {@code value}. */
     public boolean isNullary() {
         return arity == 0;
     }
@@ -75,11 +66,9 @@ public enum Op {
     }
 
     /**
-     * The operator that means the opposite, for pushing a {@code not} into a leaf.
+     * Phép so ngược lại.
      *
-     * @throws IllegalStateException for {@link #BETWEEN}, which the compiler
-     *                               expands away before normalisation — reaching
-     *                               here with one means the expansion was skipped
+     * @throws IllegalStateException với {@link #BETWEEN}, vì bộ biên dịch phải đổi nó từ trước
      */
     public Op negate() {
         Op negated = NEGATIONS.get(this);
@@ -90,7 +79,7 @@ public enum Op {
         return negated;
     }
 
-    /** Parses the wire form. Case-insensitive on the first letter only — {@code notIn}, not {@code notin}. */
+    /** Đọc từ dạng JSON, chỉ chữ cái đầu không phân biệt hoa thường: {@code notIn}, không phải {@code notin}. */
     public static Op from(String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("An operator is required");
