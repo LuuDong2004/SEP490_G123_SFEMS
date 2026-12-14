@@ -64,6 +64,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Sort;
 import com.g123.sfems.domain.catalog.equipmentcatalog.EquipmentCatalog;
 import com.g123.sfems.domain.catalog.unit.Unit;
+import com.g123.sfems.domain.catalog.enums.AssetCategory;
 import com.g123.sfems.domain.catalog.enums.FundingSource;
 import java.util.stream.Collectors;
 
@@ -407,7 +408,12 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         requireVoucherOwnedUnchanged(item, request);
         requireRecordFieldsKept(item, request);
         requireCatalogFits(item, request);
-        return super.update(id, request);
+        // Lớp cha gán ghi chú trước applyUpdateOwned nên giữ ghi chú cũ ở đây để ghi lịch sử
+        String noteBefore = item.getNote();
+        Equipment saved = super.update(id, request);
+        history.change(saved, EquipmentHistory.Action.CAP_NHAT, "note", noteBefore, saved.getNote(), null,
+                "Sửa trên hồ sơ thiết bị");
+        return saved;
     }
 
     /**
@@ -505,6 +511,9 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         String rawSerialBefore = item.getSerialNumber();
         String modelBefore = item.getModel();
         String manufacturerBefore = item.getManufacturer();
+        String productionYearBefore = yearText(item.getProductionYear());
+        String warrantyBefore = dayText(item.getWarrantyExpiry());
+        String categoryBefore = categoryText(item.getAssetCategory());
         String serialBefore = normalizeSerial(item.getSerialNumber());
         DateFacts datesBefore = DateFacts.of(item);
         applyPatch(item, request);
@@ -533,6 +542,25 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         history.change(item, EquipmentHistory.Action.CAP_NHAT, "model", modelBefore, item.getModel(), null, note);
         history.change(item, EquipmentHistory.Action.CAP_NHAT, "manufacturer", manufacturerBefore,
                 item.getManufacturer(), null, note);
+        history.change(item, EquipmentHistory.Action.CAP_NHAT, "productionYear", productionYearBefore,
+                yearText(item.getProductionYear()), null, note);
+        history.change(item, EquipmentHistory.Action.CAP_NHAT, "warrantyExpiry", warrantyBefore,
+                dayText(item.getWarrantyExpiry()), null, note);
+        history.change(item, EquipmentHistory.Action.CAP_NHAT, "assetCategory", categoryBefore,
+                categoryText(item.getAssetCategory()), null, note);
+    }
+
+    // Giá trị ghi lịch sử: năm, ngày dd/MM/yyyy, nhãn phân loại kế toán
+    private static String yearText(Integer year) {
+        return year == null ? null : year.toString();
+    }
+
+    private static String dayText(LocalDate day) {
+        return day == null ? null : day.format(DAY);
+    }
+
+    private static String categoryText(AssetCategory category) {
+        return category == null ? null : category.label();
     }
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");

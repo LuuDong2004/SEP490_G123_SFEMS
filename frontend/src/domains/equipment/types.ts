@@ -109,6 +109,10 @@ export const EQUIPMENT_HISTORY_FIELD_LABELS: Record<string, string> = {
   serialNumber: "Số serial",
   model: "Model",
   manufacturer: "Hãng sản xuất",
+  productionYear: "Năm sản xuất",
+  warrantyExpiry: "Hạn bảo hành",
+  assetCategory: "Phân loại kế toán",
+  note: "Ghi chú",
   remainingValue: "Giá trị còn lại",
 };
 

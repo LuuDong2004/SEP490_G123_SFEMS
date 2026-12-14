@@ -111,6 +111,32 @@ class OpeningBalanceTest {
         assertThat(modelRow.path("toValue").asText()).isEqualTo("EB-X51");
     }
 
+    /** Sửa năm sản xuất, hạn bảo hành, phân loại kế toán, ghi chú thì mỗi ô đổi có một dòng lịch sử. */
+    @Test
+    void editingYearWarrantyCategoryAndNoteLeavesHistory() throws Exception {
+        JsonNode created = body(create(staff, null), 201);
+        long id = created.path("id").asLong();
+        String category = "CHEMICAL".equals(created.path("assetCategory").asText()) ? "SUPPLY" : "CHEMICAL";
+        LocalDate warranty = LocalDate.now().plusYears(2);
+        Map<String, Object> patch = Map.of("productionYear", 2019, "warrantyExpiry", warranty.toString(),
+                "assetCategory", category, "note", "Ghi chú thử lịch sử");
+        body(call(staff, org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .patch("/api/school/equipment/" + id).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(patch))), 200);
+
+        JsonNode history = body(call(staff, get("/api/school/equipment/" + id + "/history")), 200);
+        Map<String, String> changed = new java.util.HashMap<>();
+        for (JsonNode row : history) {
+            changed.put(row.path("field").asText(), row.path("toValue").asText());
+        }
+        assertThat(changed).as(history.toString())
+                .containsEntry("productionYear", "2019")
+                .containsEntry("warrantyExpiry", warranty.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")))
+                .containsKey("assetCategory")
+                .containsEntry("note", "Ghi chú thử lịch sử");
+        assertThat(changed.get("assetCategory")).isNotBlank();
+    }
+
     @Test
     void mistakenRecordWithoutVoucherCanBeDeletedWhileOpeningBalanceIsOpen() throws Exception {
         long id = body(create(staff, null), 201).path("id").asLong();
