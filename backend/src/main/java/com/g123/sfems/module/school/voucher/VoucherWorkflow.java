@@ -82,7 +82,7 @@ public class VoucherWorkflow {
     public boolean submit(SchoolVoucher voucher, String resource) {
         require(voucher, VoucherStatus.DRAFT, "trình");
         // Đang kiểm kê thì khoá số liệu, kiểm ở đây để áp dụng cho mọi loại phiếu.
-        inventoryFreeze.requireNotFrozen(resource, voucher.getId());
+        inventoryFreeze.requireNotFrozen(resource, voucher.getId(), voucher.getSchool().getId());
         if (voucher.getCode() == null) {
             voucher.setCode(numbers.reserve(voucher.getSchool(), voucher.numberPrefix(), voucher.documentDate()));
         }
@@ -109,7 +109,7 @@ public class VoucherWorkflow {
     public boolean approve(SchoolVoucher voucher, String resource, String note) {
         require(voucher, VoucherStatus.PENDING, "duyệt");
         requireTier(voucher);
-        inventoryFreeze.requireNotFrozen(resource, voucher.getId());
+        inventoryFreeze.requireNotFrozen(resource, voucher.getId(), voucher.getSchool().getId());
         ApprovalStep step = voucher.getApprovalStep();
         ApprovalStep next = nextStep(voucher, step);
         if (next != null) {

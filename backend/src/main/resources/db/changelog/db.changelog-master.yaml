@@ -600,3 +600,5 @@ databaseChangeLog:
       file: db/changelog/changes/319-bo-co-dong-dot-kiem-ke.sql
   - include:
       file: db/changelog/changes/319b-quyen-danh-muc-thiet-bi-bo-chu-nhom.sql
+  - include:
+      file: db/changelog/changes/322-quyen-phieu-ghi-tang.sql

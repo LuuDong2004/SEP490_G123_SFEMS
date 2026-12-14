@@ -166,7 +166,7 @@ public class EquipmentNormService
     @Transactional
     public int replaceSubjects(Long standardId, java.util.Collection<Long> subjectIds, List<EquipmentNormRequest> rows) {
         EquipmentStandard standard = standards.get(standardId);
-        requireDraft(standard);
+        requireEditable(standard);
         List<Long> old = subjectIds.isEmpty() ? List.of() : entityManager().createQuery("""
                 SELECT n.id FROM EquipmentNorm n WHERE n.standard = :s AND n.subject.id IN :subjects""", Long.class)
                 .setParameter("s", standard).setParameter("subjects", subjectIds).getResultList();
@@ -193,7 +193,7 @@ public class EquipmentNormService
     @Transactional
     public int importRows(Long standardId, List<EquipmentNormRequest> rows) {
         EquipmentStandard standard = standards.get(standardId);
-        requireDraft(standard);
+        requireEditable(standard);
         Integer max = entityManager()
                 .createQuery("SELECT max(n.sortOrder) FROM EquipmentNorm n WHERE n.standard = :s", Integer.class)
                 .setParameter("s", standard)
@@ -257,7 +257,7 @@ public class EquipmentNormService
     @Override
     protected void applyCreate(EquipmentNorm item, EquipmentNormRequest request) {
         item.setStandard(standards.get(request.standard().id()));
-        requireDraft(item.getStandard());
+        requireEditable(item.getStandard());
         item.setCatalog(ref(request.catalog(), catalogs::get));
         item.setEquipmentType(ref(request.equipmentType(), equipmentTypes::get));
         item.setSubject(ref(request.subject(), subjects::get));
@@ -342,11 +342,11 @@ public class EquipmentNormService
 
     @Override
     protected void applyUpdate(EquipmentNorm item, EquipmentNormPatchRequest request) {
-        requireDraft(item.getStandard());
+        requireEditable(item.getStandard());
         applyBasis(item, request.legalDocument());
         if (request.standard() != null && request.standard().id() != null) {
             item.setStandard(standards.get(request.standard().id()));
-            requireDraft(item.getStandard());
+            requireEditable(item.getStandard());
         }
         // Không gửi là để nguyên, id null là xoá.
         if (request.catalog() != null) {
@@ -595,7 +595,7 @@ public class EquipmentNormService
     /** Bộ đang áp dụng chỉ xoá được dòng chưa trường nào dùng. Dòng đã dùng thì ngừng áp dụng bằng {@link #stop}. */
     @Override
     protected void beforeDelete(EquipmentNorm item) {
-        requireDraft(item.getStandard());
+        requireEditable(item.getStandard());
         if (item.getStandard().getStatus() == StandardStatus.ACTIVE && inUse(item)) {
             throw new ConflictException("Thiết bị đã được trường dùng — không xoá được, chỉ ngừng áp dụng.");
         }
@@ -878,14 +878,9 @@ public class EquipmentNormService
     }
 
     /** Bộ nháp và bộ đang áp dụng được thêm / sửa / xoá dòng, bộ đã hết hiệu lực thì chỉ xem. */
-    private static void requireDraft(EquipmentStandard standard) {
-        if (standard != null && standard.getStatus() == StandardStatus.ACTIVE) {
-            return;
-        }
-        if (standard != null && standard.getStatus() != StandardStatus.DRAFT) {
-            throw new FieldValidationException("standard", standard.getStatus() == StandardStatus.ACTIVE
-                    ? "Bộ đang áp dụng theo văn bản căn cứ — muốn thay đổi thiết bị, lập bộ mới theo văn bản mới."
-                    : "Bộ đã hết hiệu lực — chỉ xem, không sửa.");
+    private static void requireEditable(EquipmentStandard standard) {
+        if (standard != null && standard.getStatus() == StandardStatus.RETIRED) {
+            throw new FieldValidationException("standard", "Bộ đã hết hiệu lực — chỉ xem, không sửa.");
         }
     }
 

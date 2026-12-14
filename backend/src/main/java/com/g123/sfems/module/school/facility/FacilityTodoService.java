@@ -104,7 +104,7 @@ public class FacilityTodoService {
 
         Long duplicates = jdbc.queryForObject("""
                 SELECT coalesce(sum(n), 0) FROM (
-                    SELECT count(*) AS n FROM rooms r WHERE r.school_id = ? AND r.active""" + pinRoom + """
+                    SELECT count(*) AS n FROM rooms r WHERE""" + COUNTED + pinRoom + """
                     GROUP BY r.building_id, lower(trim(r.name)) HAVING count(*) >= 2) d""", Long.class, schoolId);
         // floor_area đã là tổng diện tích sàn của khối nhà, không nhân thêm số tầng.
         Map<String, Object> b = jdbc.queryForMap("""
@@ -177,6 +177,7 @@ public class FacilityTodoService {
             "subject_room_no_subject", "t.functional AND r.subject_id IS NULL",
             "dup_name", """
                     EXISTS (SELECT 1 FROM rooms o WHERE o.school_id = r.school_id AND o.active AND o.id <> r.id
+                              AND o.usage_status IS DISTINCT FROM 'NGUNG_SU_DUNG'
                               AND o.building_id IS NOT DISTINCT FROM r.building_id
                               AND lower(trim(o.name)) = lower(trim(r.name)))""");
 

@@ -350,7 +350,8 @@ public class DashboardService {
 
         // Chuẩn CSVC cũng chỉ tính trường đã khai phòng.
         java.util.Set<Long> withRooms = new java.util.HashSet<>(jdbc.queryForList(
-                "SELECT DISTINCT r.school_id FROM rooms r WHERE TRUE" + visible.sqlFilter("r.school_id"), Long.class));
+                "SELECT DISTINCT r.school_id FROM rooms r WHERE TRUE" + visible.sqlFilter("r.school_id")
+                        + ReportCampus.room("r.id", "r.school_id", campus), Long.class));
         int facilityReached = 0;
         java.util.Set<Long> facilityShort = new java.util.HashSet<>();
         for (FacilityStandardService.Summary s : facilityStandards.summaries(visible.sqlFilter("s.id"), campus)) {

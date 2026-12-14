@@ -123,7 +123,7 @@ class IntakeFixture {
     final JdbcTemplate freezeJdbc = mock(JdbcTemplate.class);
 
     final VoucherWorkflow workflow = new VoucherWorkflow(events, numbers, principals, managedSchools, workflowJdbc,
-            approvalFlows, publisher, new InventoryFreeze(freezeJdbc), campus);
+            approvalFlows, publisher, new InventoryFreeze(freezeJdbc, rooms), campus);
 
     final EquipmentIntakeService service = new EquipmentIntakeService(repository, rowLevel, schools, principals,
             catalogs, rooms, originSources, acquisitionMethods, equipment, workflow, entityManager, forms, schoolYears,

@@ -115,6 +115,23 @@ class YearAdequacyTest {
         assertThat(after).isEqualTo(before);
     }
 
+    @Test
+    void draftProposalIsNotCountedAsProposed() {
+        // Cột Đề xuất chỉ tính đề xuất đang chờ duyệt hoặc đã duyệt mà hàng chưa về, phiếu nháp chưa trình thì chưa tính.
+        assertThat(total(compute()).proposed()).isZero();
+        proposal("DRAFT", 3);
+        assertThat(total(compute()).proposed()).isZero();
+        proposal("PENDING", 2);
+        assertThat(total(compute()).proposed()).isEqualTo(2);
+    }
+
+    private void proposal(String status, int quantity) {
+        Long id = jdbc.queryForObject("INSERT INTO purchase_proposals (school_id, proposal_date, budget_year, status,"
+                + " created_at) VALUES (?, CURRENT_DATE, 2100, ?, now()) RETURNING id", Long.class, school, status);
+        jdbc.update("INSERT INTO purchase_proposal_lines (proposal_id, line_no, catalog_id, name, quantity)"
+                + " VALUES (?, 1, ?, 'Thử', ?)", id, catalog, quantity);
+    }
+
     private long equipment(String status, Long room) {
         return jdbc.queryForObject("""
                 INSERT INTO equipment (school_id, code, name, catalog_id, status, room_id, created_at)

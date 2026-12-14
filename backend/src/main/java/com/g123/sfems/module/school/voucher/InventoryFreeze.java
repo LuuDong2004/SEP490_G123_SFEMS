@@ -1,6 +1,8 @@
 package com.g123.sfems.module.school.voucher;
 
+import com.g123.sfems.domain.school.facility.Room;
 import com.g123.sfems.module.school.facility.FacilityCounting;
+import com.g123.sfems.module.school.facility.RoomService;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import java.util.Collections;
 import java.util.List;
@@ -19,16 +21,29 @@ public class InventoryFreeze {
     /** Trạng thái của phiếu kiểm kê chưa duyệt xong. */
     public static final List<String> COUNTING = List.of("DRAFT", "PENDING");
 
+    /** Chỗ đặt id kho của trường trong các câu của {@link #TOUCHES}. */
+    private static final String STOREROOM = ":storeroom";
+
     /** Với mỗi loại phiếu, các câu SQL trả về (trường, phòng) mà phiếu động tới. Tham số duy nhất là id phiếu. */
     private static final Map<String, List<String>> TOUCHES = Map.of(
             "equipment_intakes", List.of(
-                    "SELECT v.school_id, l.room_id FROM equipment_intake_lines l"
-                            + " JOIN equipment_intakes v ON v.id = l.intake_id WHERE v.id = ?"));
+                    // Phòng nhận giống lúc duyệt: phòng riêng của từng cái, rồi phòng của dòng, rồi kho của trường.
+                    // Vật tư theo số lượng là một hồ sơ nên không có phòng riêng.
+                    "SELECT v.school_id, COALESCE(CASE WHEN c.tracking_type = 'SERIAL' THEN CAST(NULLIF(btrim("
+                            + "split_part(l.unit_room_ids, chr(10), u.i)), '') AS BIGINT) END, l.room_id,"
+                            + " CAST(" + STOREROOM + " AS BIGINT)) FROM equipment_intake_lines l"
+                            + " JOIN equipment_intakes v ON v.id = l.intake_id"
+                            + " JOIN equipment_catalogs c ON c.id = l.catalog_id"
+                            + " CROSS JOIN LATERAL generate_series(1, CASE WHEN c.tracking_type = 'SERIAL'"
+                            + " THEN l.received_quantity ELSE LEAST(l.received_quantity, 1) END) u(i)"
+                            + " WHERE v.id = ?"));
 
     private final JdbcTemplate jdbc;
+    private final RoomService rooms;
 
-    public InventoryFreeze(JdbcTemplate jdbc) {
+    public InventoryFreeze(JdbcTemplate jdbc, RoomService rooms) {
         this.jdbc = jdbc;
+        this.rooms = rooms;
     }
 
     /** Loại phiếu này có bị khoá khi kiểm kê không. */
@@ -37,13 +52,16 @@ public class InventoryFreeze {
     }
 
     /** Báo lỗi nếu phiếu động tới phòng đang có phiếu kiểm kê chưa duyệt xong. */
-    public void requireNotFrozen(String resource, Long id) {
+    public void requireNotFrozen(String resource, Long id, Long schoolId) {
         List<String> touches = TOUCHES.get(resource);
         if (touches == null || id == null) {
             return;
         }
         Object[] ids = Collections.nCopies(touches.size(), (Object) id).toArray();
-        Map<String, Object> session = countingSession(String.join(" UNION ", touches), ids);
+        Room storeroom = schoolId == null ? null : rooms.storeroomOf(schoolId);
+        String touched = String.join(" UNION ", touches)
+                .replace(STOREROOM, storeroom == null ? "NULL" : String.valueOf(storeroom.getId()));
+        Map<String, Object> session = countingSession(touched, ids);
         if (session != null) {
             throw new FieldValidationException("lines", message(session));
         }

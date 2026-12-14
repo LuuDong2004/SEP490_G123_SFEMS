@@ -1,6 +1,5 @@
 package com.g123.sfems.module.organization.school.service;
 
-import com.g123.sfems.domain.catalog.educationlevel.EducationLevel;
 import com.g123.sfems.domain.organization.DepartmentOfEducation;
 import com.g123.sfems.domain.organization.School;
 import com.g123.sfems.module.catalog.coderule.CodeGenerator;
@@ -191,16 +190,19 @@ public class SchoolService {
             school.setName(request.name().trim());
         }
         if (request.departmentOfEducation() != null) {
+            if (request.departmentOfEducation().id() == null) {
+                throw new FieldValidationException("departmentOfEducation", "Vui lòng chọn cơ quan quản lý");
+            }
             school.setDepartmentOfEducation(
                     departments.get(request.departmentOfEducation().id()));
             // Người dùng đã tự chọn nên bỏ nhãn nguồn suy luận cũ.
             school.setDepartmentSource(null);
         }
-        // {"id": null} là xoá cấp học.
         if (request.educationLevel() != null) {
-            Long levelId = request.educationLevel().id();
-            EducationLevel level = levelId == null ? null : educationLevels.get(levelId);
-            school.setEducationLevel(level);
+            if (request.educationLevel().id() == null) {
+                throw new FieldValidationException("educationLevel", "Vui lòng chọn cấp học");
+            }
+            school.setEducationLevel(educationLevels.get(request.educationLevel().id()));
         }
         if (request.shortCode() != null) {
             String shortCode = SchoolShortCodes.normalize(trimToNull(request.shortCode()));

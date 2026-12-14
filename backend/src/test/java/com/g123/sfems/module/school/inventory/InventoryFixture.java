@@ -118,7 +118,7 @@ class InventoryFixture {
     final JdbcTemplate freezeJdbc = mock(JdbcTemplate.class);
 
     final VoucherWorkflow workflow = new VoucherWorkflow(events, numbers, principals, managedSchools,
-            mock(JdbcTemplate.class), approvalFlows, publisher, new InventoryFreeze(freezeJdbc), campus);
+            mock(JdbcTemplate.class), approvalFlows, publisher, new InventoryFreeze(freezeJdbc, rooms), campus);
 
     final InventorySessionService sessionService = new InventorySessionService(
             new VoucherServiceDeps(rowLevel, workflow, schools, principals, entityManager, forms, campus), sessions,

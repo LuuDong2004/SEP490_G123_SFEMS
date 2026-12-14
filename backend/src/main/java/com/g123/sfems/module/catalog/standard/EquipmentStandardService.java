@@ -506,12 +506,16 @@ public class EquipmentStandardService extends CatalogService<
         }
 
         // Chép các dòng thiết bị, giữ nguyên mã vì mã chỉ duy nhất trong một bộ.
-        // Văn bản nguồn của dòng trỏ sang bản chép có cùng số hiệu.
+        // Văn bản nguồn và văn bản ngừng của dòng trỏ sang bản chép có cùng số hiệu.
+        // Dòng đã ngừng từ một năm học sau thì giữ ngày ngừng, nếu không bộ mới sẽ cho áp dụng lại.
         entityManager().createNativeQuery("""
                 INSERT INTO equipment_norms (code, name, sort_order, active, note, standard_id, equipment_type_id,
                     subject_id, grade_id, room_type_id, min_quantity, unit_id, norm_basis, source_document_id,
                     created_at, catalog_id, basis_size, quantity_text, unit_text, grade_levels, item_no,
-                    section_name, topic, purpose, description, for_teacher, for_student, optional, effective_from)
+                    section_name, topic, purpose, description, for_teacher, for_student, optional, effective_from,
+                    effective_to, end_document_id, adjust_kind, adjust_quantity, adjust_basis, adjust_basis_size,
+                    adjust_condition, adjust_substitute_catalog_id, adjust_substitute_text, adjust_substitute_required,
+                    adjust_group, adjust_group_pick, adjust_basis_text)
                 SELECT n.code, n.name, n.sort_order, n.active, n.note, :draft, n.equipment_type_id,
                     n.subject_id, n.grade_id, n.room_type_id, n.min_quantity, n.unit_id, n.norm_basis,
                     (SELECT nd.id FROM equipment_standard_documents od
@@ -519,9 +523,26 @@ public class EquipmentStandardService extends CatalogService<
                      WHERE od.id = n.source_document_id LIMIT 1),
                     now(), n.catalog_id, n.basis_size, n.quantity_text, n.unit_text, n.grade_levels, n.item_no,
                     n.section_name, n.topic, n.purpose, n.description, n.for_teacher, n.for_student, n.optional,
-                    n.effective_from
+                    n.effective_from, n.effective_to,
+                    (SELECT nd.id FROM equipment_standard_documents od
+                     JOIN equipment_standard_documents nd ON nd.standard_id = :draft AND nd.document_no = od.document_no
+                     WHERE od.id = n.end_document_id LIMIT 1),
+                    n.adjust_kind, n.adjust_quantity, n.adjust_basis, n.adjust_basis_size, n.adjust_condition,
+                    n.adjust_substitute_catalog_id, n.adjust_substitute_text, n.adjust_substitute_required,
+                    n.adjust_group, n.adjust_group_pick, n.adjust_basis_text
                 FROM equipment_norms n WHERE n.standard_id = :source
                   AND (n.effective_to IS NULL OR n.effective_to > CURRENT_DATE)""")
+                .setParameter("draft", draft.getId())
+                .setParameter("source", source.getId())
+                .executeUpdate();
+        // Danh sách thiết bị dùng chung nằm ở bảng nối, ghép dòng cũ với dòng mới theo mã và ngày bắt đầu.
+        entityManager().createNativeQuery("""
+                INSERT INTO equipment_norm_adjust_shared (norm_id, catalog_id)
+                SELECT c.id, sh.catalog_id
+                FROM equipment_norm_adjust_shared sh
+                JOIN equipment_norms n ON n.id = sh.norm_id AND n.standard_id = :source
+                JOIN equipment_norms c ON c.standard_id = :draft AND c.code = n.code
+                  AND c.effective_from = n.effective_from""")
                 .setParameter("draft", draft.getId())
                 .setParameter("source", source.getId())
                 .executeUpdate();

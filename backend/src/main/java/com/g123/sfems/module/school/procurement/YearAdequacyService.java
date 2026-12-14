@@ -219,8 +219,8 @@ public class YearAdequacyService {
 
         Map<Long, Map<Long, Map<Long, int[]>>> stock = equipmentAt(ids, year, cut);
         Map<Long, Map<Long, Integer>> proposed = new HashMap<>();
-        // Số đang đề xuất, đã trừ phần nhập về (xem ProposedQuantity).
-        jdbc.query(ProposedQuantity.sql("'DRAFT', 'PENDING', 'APPROVED', 'COMPLETED'",
+        // Số đang đề xuất, đã trừ phần nhập về (xem ProposedQuantity). Phiếu nháp chưa trình thì chưa tính.
+        jdbc.query(ProposedQuantity.sql("'PENDING', 'APPROVED', 'COMPLETED'",
                 " AND p.school_id IN (" + ids + ")"), rs -> {
             proposed.computeIfAbsent(rs.getLong(1), k -> new HashMap<>()).put(rs.getLong(2), rs.getInt(3));
         });

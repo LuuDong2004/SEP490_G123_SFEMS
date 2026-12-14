@@ -119,7 +119,7 @@ class IntakeActionFixture {
     List<Map<String, Object>> countingSessions = new ArrayList<>();
     final JdbcTemplate freezeJdbc = mock(JdbcTemplate.class, inv ->
             "queryForList".equals(inv.getMethod().getName()) ? countingSessions : null);
-    final InventoryFreeze freeze = new InventoryFreeze(freezeJdbc);
+    final InventoryFreeze freeze = new InventoryFreeze(freezeJdbc, rooms);
 
     final EquipmentCodeService codes = mock(EquipmentCodeService.class);
     final EquipmentService equipment = spy(new EquipmentService(mock(EquipmentRepository.class),

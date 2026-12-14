@@ -45,6 +45,7 @@ import jakarta.persistence.criteria.Root;
 import java.math.BigDecimal;
 import com.g123.sfems.shared.validation.FieldRule;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Objects;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -76,6 +77,8 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
 
     /** Trạng thái đã ra khỏi sổ (kiểm kê xác nhận mất). */
     public static final Set<AssetStatus> OFF_BOOK = EnumSet.of(AssetStatus.LOST);
+
+    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final EquipmentRepository repository;
     private final EquipmentCodeService codes;
@@ -835,8 +838,10 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
     /**
      * Kiểm phiếu cần bao nhiêu mã và bộ đếm còn đủ không, ngay lúc trình để người lập còn sửa được.
      * Gộp theo bộ đếm chứ không theo dòng, vì nhiều dòng cùng môn dùng chung một bộ đếm.
+     * Mã mang năm của ngày duyệt nên kiểm theo hôm nay, không theo ngày đang ghi trên phiếu.
      */
     public void checkCodeCapacity(EquipmentIntake intake) {
+        LocalDate today = LocalDate.now(VIETNAM);
         Map<String, Integer> needed = new LinkedHashMap<>();
         Map<String, EquipmentCodeService.CodeParts> byKey = new LinkedHashMap<>();
         Map<String, String> firstLine = new LinkedHashMap<>();
@@ -847,7 +852,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
             // Quản lý từng cái thì mỗi cái một mã, vật tư tiêu hao thì cả dòng một mã.
             int codesNeeded = line.getCatalog().getTrackingType() == TrackingType.SERIAL ? line.getReceivedQuantity() : 1;
             var parts = codes.parts(intake.getSchool(), line.getCatalog(), line.getPhysicalOrDigital(),
-                            intake.getIntakeDate(), line.effectiveDocumentDate())
+                            today, line.effectiveDocumentDate())
                     .orElseThrow(() -> new FieldValidationException("lines",
                             "Dòng %d (%s): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học"
                                     .formatted(line.getLineNo(), line.getName())));

@@ -783,7 +783,7 @@ public class EquipmentIntakeService implements RecordAccess {
                 Room unit = rooms.getAcrossCampuses(unitSlots.get(u));
                 if (!unit.getSchool().getId().equals(intake.getSchool().getId()) || !Boolean.TRUE.equals(unit.getActive())) {
                     throw new FieldValidationException("lines", "Dòng %d: phòng nhận của cái thứ %d không dùng được (khác trường hoặc đã ngừng sử dụng)"
-                            .formatted(lineNo, u + 1));
+                            .formatted(line.getLineNo(), u + 1));
                 }
             }
             line.setSupplier(trimToNull(input.supplier()));
