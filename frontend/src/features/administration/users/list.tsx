@@ -26,7 +26,7 @@ import { STATUS_LABELS } from "@/domains/user/types";
 import { USER_STATUS_VARIANTS as STATUS_VARIANTS } from "@/shared/lib/status-variants";
 import { formatDate, DEFAULT_PAGE_SIZE } from "@/shared/lib/format";
 
-/** Màn danh sách tài khoản người dùng. */
+/** Màn danh sách tài khoản người dùng (`/users`). */
 export const UserList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<User>();
@@ -38,7 +38,7 @@ export const UserList = () => {
         enableResizing: true,
         header: "Tên đăng nhập",
         enableSorting: true,
-        // Một dòng: email trùng tên đăng nhập ở gần hết tài khoản và có ở trang chi tiết.
+        // Chỉ hiện một dòng, email xem ở trang chi tiết.
         cell: ({ row }) => <span className="font-medium">{row.original.username}</span>,
       }),
       columnHelper.accessor("fullName", {
@@ -50,7 +50,7 @@ export const UserList = () => {
         enableSorting: true,
       }),
       columnHelper.accessor((row) => row.school?.name ?? null, {
-        // Trường nằm ở bảng con user_schools (docs/kien-truc/11) — không sắp theo cột này.
+        // Trường nằm ở bảng con user_schools nên không sắp theo cột này.
         id: "school.name",
         size: 220,
         enableResizing: true,
@@ -67,7 +67,7 @@ export const UserList = () => {
               </span>
             );
           }
-          // Không dòng mã trường bên dưới: mã nội bộ không giúp nhận ra trường, tên đã đủ.
+          // Chỉ hiện tên trường, không hiện mã.
           return <span className="text-sm">{school.name}</span>;
         },
       }),
@@ -90,10 +90,9 @@ export const UserList = () => {
         id: "roles",
         size: 200,
         header: "Vai trò",
-        // Not sortable: the value is a collection, and sorting a row by "its
-        // roles" has no meaning the API could implement.
-        meta: { exportValue: (r: User) => r.roles.map((role) => role.name).join(", ") },
+        // Không sắp theo vai vì một tài khoản có nhiều vai.
         enableSorting: false,
+        meta: { exportValue: (r: User) => r.roles.map((role) => role.name).join(", ") },
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-1">
             {row.original.roles.map((role) => (
@@ -108,8 +107,8 @@ export const UserList = () => {
         id: "lastLoginAt",
         size: 140,
         header: "Đăng nhập lần cuối",
-        meta: { exportValue: (r: User) => formatDate(r.lastLoginAt) },
         enableSorting: true,
+        meta: { exportValue: (r: User) => formatDate(r.lastLoginAt) },
         cell: ({ getValue }) => (
           <span className="text-muted-foreground text-sm">
             {formatDate(getValue())}
@@ -135,22 +134,11 @@ export const UserList = () => {
 
   const table = useTable({
     columns,
-    // Drag the divider in the header to resize; double-click it to go back to
-    // the column's default width.
-    // Resizing is opt-in per column: `RESIZABLE_COLUMN_DEFAULTS` turns it off
-    // by default and a column asks for a handle with `enableResizing: true`.
+    // Kéo vạch ở tiêu đề để đổi độ rộng cột, bấm đúp để về mặc định. Cột nào cần thì bật `enableResizing: true`.
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
-    // The row's actions are the cell somebody scrolls sideways *in order to*
-    // reach, so they are the one cell that must not be what scrolls away.
-    // `getCommonStyles` in `data-table.tsx` renders a pinned column sticky, but
-    // only ever reads pinning state and never sets it, so a column stays where
-    // it was declared until a table asks for this.
-    //
-    // Sticky positioning costs nothing while the table fits its card — the cell
-    // never leaves its static position — so this is unconditional rather than
-    // switched on once the table is measured to overflow.
+    // Ghim cột thao tác bên phải để không bị cuộn mất khi bảng rộng.
     initialState: {
       columnPinning: { right: ["actions"] },
     },
@@ -192,8 +180,7 @@ export const UserList = () => {
           </>
         }
       />
-      {/* Hộp thoại Thêm người dùng (`/users/create`) mở ở đây, danh sách vẫn đứng sau. */}
-      {/* Hộp thoại lập / sửa là chunk tải sau: chờ tại chỗ, không che cả danh sách. */}
+      {/* Hộp thoại Thêm người dùng (`/users/create`) mở trên danh sách. */}
       <Suspense fallback={null}>
         <Outlet />
       </Suspense>

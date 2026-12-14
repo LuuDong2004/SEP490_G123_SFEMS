@@ -10,7 +10,7 @@ import { SchoolPicker, type SchoolRef } from "./school-picker";
 export type PlacementMode = "school" | "body" | "none";
 type Mode = PlacementMode;
 
-/** Chỗ làm việc đã chọn mà thiếu trường / cơ quan thì trả câu báo lỗi; đủ thì `null`. */
+/** Trả câu báo lỗi nếu đã chọn nơi làm việc mà chưa chọn trường hoặc cơ quan. Đủ thì trả `null`. */
 export function placementProblem(mode: PlacementMode, school?: { id: number | null } | null, body?: { id: number | null } | null) {
   if (mode === "school" && !school?.id) return "Vui lòng chọn trường công tác";
   if (mode === "body" && !body?.id) return "Vui lòng chọn cơ quan quản lý";
@@ -24,9 +24,8 @@ const MODES: { value: Mode; title: string; hint: string; icon: ReactNode }[] = [
 ];
 
 /**
- * Nơi công tác của tài khoản: chọn LÀM VIỆC TẠI đâu trước (trường · Sở / UBND · không thuộc đơn vị), rồi chỉ hiện
- * MỘT ô chọn tương ứng — hai ô đứng cạnh nhau mà chỉ được điền một thì người cấp tài khoản phải tự đoán. Đổi chỗ
- * làm việc là xoá giá trị của ô kia.
+ * Nơi công tác: chọn làm việc tại trường, Sở hoặc không thuộc đơn vị, rồi hiện một ô chọn tương ứng.
+ * Đổi nơi làm việc thì xoá giá trị của ô kia.
  */
 export function PlacementField({ school, managingBody, onSchoolChange, onManagingBodyChange, currentSchool, currentManagingBody, onModeChange, error, emptyRecord }: {
   school: SchoolRef | null | undefined;
@@ -35,15 +34,15 @@ export function PlacementField({ school, managingBody, onSchoolChange, onManagin
   onManagingBodyChange: (value: ManagingBodyRef) => void;
   currentSchool?: SchoolSummary | null;
   currentManagingBody?: ManagingBodySummary | null;
-  /** Báo chỗ làm việc đang chọn để form kiểm lúc lưu (`placementProblem`). */
+  /** Báo nơi làm việc đang chọn để form kiểm khi lưu (`placementProblem`). */
   onModeChange?: (mode: PlacementMode) => void;
   error?: string | null;
-  /** Màn sửa: bản ghi đã nạp và không có trường lẫn cơ quan — mở ở "Không thuộc đơn vị". */
+  /** Màn sửa: bản ghi không có trường lẫn cơ quan thì mở ở "Không thuộc đơn vị". */
   emptyRecord?: boolean;
 }) {
   const derived: Mode = school?.id ? "school" : managingBody?.id ? "body" : "school";
   const [mode, setMode] = useState<Mode>(derived);
-  // Form sửa nạp bản ghi SAU lần vẽ đầu: theo giá trị vừa về.
+  // Form sửa nạp bản ghi sau lần vẽ đầu, nên cập nhật theo giá trị vừa về.
   const hasSchool = !!school?.id;
   const hasBody = !!managingBody?.id;
   useEffect(() => {

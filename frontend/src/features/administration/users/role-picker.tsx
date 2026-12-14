@@ -11,18 +11,15 @@ import type { UserType } from "@/domains/portal/types";
 import type { RoleSummary } from "@/domains/user/types";
 
 /**
- * Vai trò của tài khoản, NHÓM THEO LOẠI VAI (Sở · UBND · Trường · Hệ thống) — mỗi vai một dòng gọn: ô tích, tên, một
- * câu mô tả. Mã vai không hiện (người cấp tài khoản không cần nó). Đã biết loại tài khoản thì chỉ hiện vai cùng loại —
- * máy chủ từ chối vai khác loại (docs/kien-truc/11 §11) — và bỏ những vai đã chọn mà không hợp loại.
- *
- * Giá trị là mảng `{ id }` API cần, đưa thẳng vào `onFinish`.
+ * Ô chọn vai trò, nhóm theo loại vai (Sở, Trường, Hệ thống). Mỗi vai một dòng: ô tích, tên, mô tả.
+ * Đã biết loại tài khoản thì chỉ hiện vai cùng loại và bỏ vai đã chọn không hợp loại. Giá trị là mảng `{ id }`.
  */
 
 export type RoleRef = { id: number };
 
 type Role = RoleSummary & { description: string | null; roleType: UserType };
 
-/** Nơi công tác đang chọn trên form: trường, cơ quan quản lý (Sở / UBND), hoặc chưa chọn. */
+/** Nơi công tác đang chọn trên form: trường, cơ quan quản lý hoặc chưa chọn. */
 export type RolePlacement = "school" | "so" | "ubnd" | null;
 
 type Group = { key: string; title: string; icon: ReactNode; tone: string; type: UserType | null };
@@ -33,14 +30,14 @@ const GROUPS: Group[] = [
   { key: "system", title: "Hệ thống", icon: <ShieldCheck />, tone: "text-chart-2", type: "SYSTEM" },
 ];
 const OTHER: Group = { key: "other", title: "Khác", icon: <Users />, tone: "text-muted-foreground", type: null };
-/** Thứ tự trong nhóm: lãnh đạo trước, rồi chuyên viên / cán bộ. */
+/** Thứ tự trong nhóm: lãnh đạo trước, chuyên viên và cán bộ sau. */
 const RANK = ["LEADER", "SPECIALIST", "STAFF"];
 const rank = (code: string) => {
   const i = RANK.findIndex((k) => code.endsWith(k));
   return i < 0 ? RANK.length : i;
 };
 
-/** Nơi công tác của form → nhóm vai nên làm nổi: có trường là cấp trường, có cơ quan thì theo loại cơ quan. */
+/** Nhóm vai cần làm nổi theo nơi công tác: có trường thì vai trường, có cơ quan thì vai theo loại cơ quan. */
 export function useRolePlacement(school: { id: number | null } | null | undefined, body: { id: number | null } | null | undefined): RolePlacement {
   const { result } = useOne<{ type: string }>({
     resource: "departments_of_education",
@@ -52,7 +49,7 @@ export function useRolePlacement(school: { id: number | null } | null | undefine
   return result?.type === "so" ? "so" : result?.type === "ubnd" ? "ubnd" : null;
 }
 
-/** Loại tài khoản theo nơi công tác của form tạo; chưa rõ thì null. */
+/** Loại tài khoản theo nơi công tác của form tạo. Chưa rõ thì null. */
 export function placementType(mode: "school" | "body" | "none", placement: RolePlacement): UserType | null {
   if (mode === "school") return "SCHOOL";
   if (mode === "none") return "SYSTEM";
@@ -62,10 +59,10 @@ export function placementType(mode: "school" | "body" | "none", placement: RoleP
 export function RolePicker({ value, onChange, userType = null }: {
   value: RoleRef[] | undefined;
   onChange: (value: RoleRef[]) => void;
-  /** Loại tài khoản — chỉ hiện và chỉ giữ vai cùng loại. null = chưa rõ, hiện tất cả. */
+  /** Loại tài khoản: chỉ hiện và giữ vai cùng loại. null thì hiện tất cả. */
   userType?: UserType | null;
 }) {
-  // Danh sách vai ngắn và cố định; xin trang lớn để không sót vai người dùng đang tìm.
+  // Danh sách vai ngắn, tải một trang lớn để không sót vai.
   const { result, query } = useList<Role>({
     resource: "roles",
     pagination: { pageSize: 100 },
@@ -75,7 +72,7 @@ export function RolePicker({ value, onChange, userType = null }: {
   const selected = new Set((value ?? []).map((ref) => Number(ref.id)));
   const all = result?.data;
 
-  // Đổi loại tài khoản (form tạo) → bỏ vai đã chọn không hợp loại mới.
+  // Đổi loại tài khoản ở form tạo thì bỏ vai đã chọn không hợp loại mới.
   useEffect(() => {
     if (!userType || !all || !value?.length) return;
     const keep = value.filter((ref) => all.some((r) => r.id === Number(ref.id) && r.roleType === userType));
@@ -154,5 +151,5 @@ export function RolePicker({ value, onChange, userType = null }: {
   );
 }
 
-/** Lưới nhóm theo bề rộng thẻ chứa (`@container`), không theo màn hình. */
+/** Lưới nhóm vai co theo bề rộng thẻ chứa (`@container`), không theo màn hình. */
 const GRID = "grid items-start gap-3 @2xl:grid-cols-2 @5xl:grid-cols-4";
