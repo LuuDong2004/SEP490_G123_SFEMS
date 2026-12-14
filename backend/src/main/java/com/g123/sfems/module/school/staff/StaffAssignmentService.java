@@ -15,6 +15,7 @@ import com.g123.sfems.shared.security.CurrentUser;
 import com.g123.sfems.shared.security.rowlevel.RowLevelPrincipal;
 import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.validation.Text;
+import com.g123.sfems.shared.web.ListParams;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -104,7 +105,7 @@ public class StaffAssignmentService {
         }
         if (q != null && !q.isBlank()) {
             where.append(" AND (lower(st.name) LIKE ? OR lower(st.code) LIKE ?)");
-            String like = "%" + q.trim().toLowerCase() + "%";
+            String like = ListParams.contains(q.trim().toLowerCase());
             args.add(like);
             args.add(like);
         }

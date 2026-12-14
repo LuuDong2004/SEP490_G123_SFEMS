@@ -19,6 +19,7 @@ import com.g123.sfems.module.organization.departmentofeducation.service.Departme
 import com.g123.sfems.module.organization.school.api.dto.DepartmentOfEducationRef;
 import com.g123.sfems.module.organization.school.api.dto.EducationLevelRef;
 import com.g123.sfems.module.organization.school.api.dto.SchoolPatchRequest;
+import com.g123.sfems.module.organization.school.api.dto.SchoolRequest;
 import com.g123.sfems.module.organization.school.repo.SchoolRepository;
 import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import com.g123.sfems.shared.exception.FieldValidationException;
@@ -30,7 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.data.jpa.domain.Specification;
 
-/** Sửa trường không được bỏ trống cấp học và cơ quan quản lý, hai ô bắt buộc của màn Trường học. */
+/** Thêm, sửa trường không được bỏ trống cấp học và cơ quan quản lý, hai ô bắt buộc của màn Trường học. */
 class SchoolUpdateTest {
 
     private final SchoolRepository repository = mock(SchoolRepository.class);
@@ -72,6 +73,14 @@ class SchoolUpdateTest {
         School saved = service.update(1L, patch(null, null));
         assertThat(saved.getEducationLevel()).isSameAs(thpt);
         assertThat(saved.getDepartmentOfEducation()).isSameAs(so);
+    }
+
+    @Test
+    void createRequiresManagingBody() {
+        SchoolRequest request = new SchoolRequest("TR0099", "THPT Thử", null, new EducationLevelRef(1L), null, null, null,
+                null, null, null, null, null);
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(FieldValidationException.class).hasMessage("Vui lòng chọn cơ quan quản lý");
     }
 
     private static SchoolPatchRequest patch(DepartmentOfEducationRef department, EducationLevelRef level) {

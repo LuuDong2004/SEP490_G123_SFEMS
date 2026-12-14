@@ -112,23 +112,24 @@ public class SchoolService {
 
     @Transactional
     public School create(SchoolRequest request) {
+        // Kiểm ô bắt buộc trước khi giữ mã, để nhập thiếu không làm tốn số của quy tắc sinh mã.
+        // Không tự gán Sở vì Sở không quản lý trực tiếp TH, THCS.
+        if (request.departmentOfEducation() == null || request.departmentOfEducation().id() == null) {
+            throw new FieldValidationException("departmentOfEducation", "Vui lòng chọn cơ quan quản lý");
+        }
+        // Khối lớp, danh mục tối thiểu và chuẩn CSVC của trường đều lọc theo cấp học.
+        if (request.educationLevel() == null || request.educationLevel().id() == null) {
+            throw new FieldValidationException("educationLevel", "Vui lòng chọn cấp học");
+        }
         String requested = request.code() == null ? "" : request.code().trim();
         String code = requested.isEmpty()
                 ? codes.reserveFree("schools").orElseGet(this::fallbackCode)
                 : codes.resolveOnCreate("schools", requested);
         requireCodeAvailable(code, null);
 
-        // Không gửi cơ quan quản lý thì để chưa xác định. Không tự gán Sở vì Sở không quản lý trực tiếp TH, THCS.
-        DepartmentOfEducation department =
-                request.departmentOfEducation() == null || request.departmentOfEducation().id() == null
-                        ? null
-                        : departments.get(request.departmentOfEducation().id());
+        DepartmentOfEducation department = departments.get(request.departmentOfEducation().id());
 
         School school = new School(department, code, request.name().trim());
-        // Bắt buộc có cấp học, vì khối lớp, danh mục tối thiểu và chuẩn CSVC của trường đều lọc theo cấp.
-        if (request.educationLevel() == null || request.educationLevel().id() == null) {
-            throw new FieldValidationException("educationLevel", "Vui lòng chọn cấp học");
-        }
         school.setEducationLevel(educationLevels.get(request.educationLevel().id()));
         String shortCode = SchoolShortCodes.normalize(trimToNull(request.shortCode()));
         if (shortCode != null) {

@@ -9,6 +9,7 @@ import com.g123.sfems.module.organization.school.service.SchoolService;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.shared.security.rowlevel.RowLevelPrincipal;
 import com.g123.sfems.module.security.rowlevel.service.RowLevelPrincipalResolver;
+import com.g123.sfems.shared.web.ListParams;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -57,7 +58,7 @@ public class IntakeLookups {
     /** Nhà cung cấp trường đã mua, gần nhất trước, tối đa 20. {@code q} tìm theo tên, mã số thuế hoặc liên hệ. */
     public List<SupplierHint> suppliers(Long schoolId, String q) {
         Long school = school(schoolId);
-        String like = "%" + (q == null ? "" : q.trim().toLowerCase(Locale.ROOT)) + "%";
+        String like = ListParams.contains(q == null ? "" : q.trim().toLowerCase(Locale.ROOT));
         List<EquipmentIntakeDocument> rows = entityManager.createQuery("""
                         select d from EquipmentIntakeDocument d join fetch d.intake i
                         where i.school.id = :school and d.supplier is not null and i.status in :live

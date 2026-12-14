@@ -20,7 +20,7 @@ public record SchoolRequest(
         @Text(value = FieldRule.NAME, label = "Tên trường")
         String name,
 
-        /** Cơ quan quản lý, để trống là chưa xác định. Không tự gán Sở vì Sở không quản lý trực tiếp TH, THCS. */
+        /** Bắt buộc, kiểm ở {@code SchoolService.create}. */
         @Valid
         DepartmentOfEducationRef departmentOfEducation,
 

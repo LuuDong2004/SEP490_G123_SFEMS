@@ -435,11 +435,11 @@ public class EquipmentSummaryService {
         }
         if (i.legacyCode() != null && !i.legacyCode().isBlank()) {
             where.append(" AND lower(x.legacy_code) LIKE ? ");
-            args.add("%" + i.legacyCode().trim().toLowerCase() + "%");
+            args.add(ListParams.contains(i.legacyCode().trim().toLowerCase()));
         }
         if (i.serial() != null && !i.serial().isBlank()) {
             where.append(" AND lower(x.serial_number) LIKE ? ");
-            args.add("%" + i.serial().trim().toLowerCase(Locale.ROOT) + "%");
+            args.add(ListParams.contains(i.serial().trim().toLowerCase(Locale.ROOT)));
         }
         if (i.originSource() != null && !i.originSource().isBlank()) {
             // Nhận id, mã hiển thị (NG001), khoá hệ thống (MUA_SAM) hoặc none.
@@ -466,7 +466,7 @@ public class EquipmentSummaryService {
                     .append(folded("coalesce(x.code, '')")).append(" LIKE ? OR ")
                     .append(folded("coalesce(x.serial_number, '')")).append(" LIKE ? OR ")
                     .append(folded("c.name")).append(" LIKE ?) ");
-            String pattern = "%" + ListParams.fold(f.q().trim()) + "%";
+            String pattern = ListParams.contains(ListParams.fold(f.q().trim()));
             args.add(pattern);
             args.add(pattern);
             args.add(pattern);
@@ -681,7 +681,7 @@ public class EquipmentSummaryService {
             // Tìm không phân biệt dấu, cùng cách với ListParams.foldedLike.
             where.append(" AND (").append(folded("c.name")).append(" LIKE ? OR ").append(folded("c.code"))
                     .append(" LIKE ?) ");
-            String pattern = "%" + ListParams.fold(f.q().trim()) + "%";
+            String pattern = ListParams.contains(ListParams.fold(f.q().trim()));
             args.add(pattern);
             args.add(pattern);
         }

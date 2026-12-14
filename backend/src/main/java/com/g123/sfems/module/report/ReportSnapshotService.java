@@ -7,6 +7,7 @@ import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import com.g123.sfems.shared.security.ActorNames;
 import com.g123.sfems.shared.security.CurrentUser;
 import com.g123.sfems.shared.security.rowlevel.RowLevelPrincipal;
+import com.g123.sfems.shared.web.ListParams;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -173,7 +174,7 @@ public class ReportSnapshotService {
         }
         if (q != null && !q.isBlank()) {
             parts.add("(lower(r.title) LIKE ? OR lower(coalesce(r.note, '')) LIKE ? OR lower(coalesce(r.created_by_name, '')) LIKE ?)");
-            String like = "%" + q.trim().toLowerCase() + "%";
+            String like = ListParams.contains(q.trim().toLowerCase());
             args.add(like);
             args.add(like);
             args.add(like);

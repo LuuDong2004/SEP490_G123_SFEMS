@@ -42,7 +42,7 @@ public class SchoolSignInLookupController {
                 ORDER BY s.name, s.id LIMIT ? OFFSET ?""",
                 (rs, n) -> new Option(rs.getLong("id"), rs.getString("name"), rs.getString("area"),
                         slug(rs.getString("code"))),
-                ListParams.VN_ACCENTED, ListParams.VN_PLAIN, "%" + term + "%", PAGE, Math.max(0, start));
+                ListParams.VN_ACCENTED, ListParams.VN_PLAIN, ListParams.contains(term), PAGE, Math.max(0, start));
     }
 
     /** Phải giống cách {@code StaffAccountService} tạo tiền tố tài khoản. */

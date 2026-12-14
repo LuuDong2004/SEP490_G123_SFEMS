@@ -167,9 +167,12 @@ public final class ListParams {
         }
     }
 
-    /** Mẫu {@code LIKE} không phân biệt hoa thường cho bộ lọc {@code _like}. */
-    public static String likePattern(String value) {
-        return "%" + value.toLowerCase(Locale.ROOT) + "%";
+    /**
+     * Mẫu {@code LIKE} "chứa chuỗi con". Thoát {@code %}, {@code _} và dấu gạch ngược để người dùng gõ chúng được tìm đúng
+     * từng chữ. Ký tự thoát là dấu gạch ngược, mặc định của {@code LIKE} trong PostgreSQL.
+     */
+    public static String contains(String value) {
+        return "%" + value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 
     // Hai chuỗi khớp nhau từng ký tự, dùng cho translate() của PostgreSQL để bỏ dấu.
@@ -191,6 +194,6 @@ public final class ListParams {
     public static Predicate foldedLike(CriteriaBuilder cb, Expression<String> expr, String term) {
         Expression<String> folded = cb.function("translate", String.class,
                 cb.lower(expr), cb.literal(VN_ACCENTED), cb.literal(VN_PLAIN));
-        return cb.like(folded, "%" + fold(term) + "%");
+        return cb.like(folded, contains(fold(term)), '\\');
     }
 }

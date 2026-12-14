@@ -205,7 +205,7 @@ public class EquipmentCatalogService extends CatalogService<
             query.setParameter("exclude", excludeId);
         }
         for (int i = 0; i < terms.size(); i++) {
-            query.setParameter("w" + i, "%" + terms.get(i) + "%");
+            query.setParameter("w" + i, ListParams.contains(terms.get(i)));
         }
         List<EquipmentCatalog> candidates = query.setMaxResults(500).getResultList();
 
