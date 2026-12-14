@@ -24,10 +24,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * BC-03 (kịch bản SC-18): định mức, hiện có, thiếu, thừa, tỷ lệ đáp ứng theo đơn vị, môn học, khối lớp — cùng số với
- * tab Định mức &amp; nhu cầu (NC-01), và tài khoản trường chỉ thấy trường mình.
- */
+/** Báo cáo đáp ứng định mức theo trường, môn học, khối lớp: khớp số của {@link AdequacyService} và đúng phạm vi xem. */
 @SpringBootTest
 @Transactional
 class AdequacyReportTest {
@@ -60,7 +57,7 @@ class AdequacyReportTest {
         SecurityContextHolder.clearContext();
     }
 
-    /** Ba chiều cùng một dòng Tổng: mỗi thiết bị của một trường nằm ở đúng một nhóm. */
+    /** Gom theo trường, môn hay khối thì dòng Tổng phải giống nhau. */
     @Test
     void everyGroupingAddsUpToTheSameTotal() {
         signInDepartment();
@@ -90,7 +87,7 @@ class AdequacyReportTest {
 
         for (Report r : List.of(bySchool, bySubject, byGrade)) {
             for (Map<String, Object> row : r.rows()) {
-                // Đếm loại: đủ + thiếu + chưa tính được = số loại theo định mức; thừa nằm trong đủ; hiện có không vượt.
+                // Đủ, thiếu và chưa tính được cộng lại bằng số loại theo định mức. Loại thừa đã nằm trong loại đủ.
                 assertThat(n(row, "met") + n(row, "shortage") + n(row, "unknown")).isEqualTo(n(row, "required"));
                 assertThat(n(row, "surplus")).isLessThanOrEqualTo(n(row, "met"));
                 assertThat(n(row, "current")).isLessThanOrEqualTo(n(row, "required"));
@@ -100,7 +97,7 @@ class AdequacyReportTest {
                 .allMatch(name -> name.startsWith("Khối ") || name.equals(AdequacyReports.SHARED_GRADES));
     }
 
-    /** Dòng của một trường đúng bằng bảng Định mức &amp; nhu cầu (NC-01) của trường đó; gộp theo môn, khối cũng vậy. */
+    /** Dòng của một trường bằng đúng số của màn Thiết bị tối thiểu, gom theo môn hay khối cũng vậy. */
     @Test
     void schoolRowMatchesTheNc01Table() {
         signInDepartment();
@@ -125,7 +122,7 @@ class AdequacyReportTest {
         }
     }
 
-    /** Tài khoản trường: chỉ trường mình, ở mọi chiều; gửi mã trường khác lên thì rỗng. */
+    /** Tài khoản trường chỉ thấy trường mình, gửi id trường khác thì báo cáo rỗng. */
     @Test
     void schoolAccountSeesOnlyItsOwnSchool() {
         List<Map<String, Object>> staff = jdbc.queryForList("""
@@ -152,12 +149,12 @@ class AdequacyReportTest {
             for (String key : MEASURES) {
                 assertThat(sum(r, key)).as(group + " — " + key).isEqualTo(expected.get(key));
             }
-            // Mã trường khác: ngoài phạm vi, không lộ số của trường đó.
+            // Trường khác nằm ngoài phạm vi.
             assertThat(reports.build("adequacy", params(group, others.get(0))).rows()).isEmpty();
         }
     }
 
-    /** Năm học đã qua (số theo chuẩn của năm đó): ba chiều vẫn cùng một dòng Tổng. */
+    /** Năm học đã qua: ba cách gom vẫn cùng một dòng Tổng. */
     @Test
     void pastYearGroupingsAddUpToTheSameTotal() {
         List<Long> past = jdbc.queryForList("SELECT id FROM school_years WHERE NOT is_current AND end_date < CURRENT_DATE"
@@ -183,7 +180,7 @@ class AdequacyReportTest {
         }
     }
 
-    /** Số loại của NC-01 cho một trường: dòng có ghi số, không tự chọn — đếm loại, không cộng số lượng. */
+    /** Số loại thiết bị mong đợi của một trường, bỏ dòng không ghi số và dòng tự chọn. */
     private static Map<String, Long> expected(SchoolAdequacy a) {
         long current = a.rows().stream().filter(r -> r.minQuantity() != null && !r.optional() && r.current() > 0).count();
         return Map.of("required", (long) a.norms(), "current", current, "shortage", (long) a.shortItems(),

@@ -23,12 +23,12 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Báo cáo nhu cầu và kế hoạch mua sắm (BC-04), và số liệu biểu đồ của báo cáo chuẩn CSVC. */
+/** Báo cáo mua sắm, và số liệu biểu đồ của báo cáo chuẩn CSVC. */
 @SpringBootTest
 @Transactional
 class PurchaseReportTest {
 
-    /** Năm ngân sách không có dữ liệu thật. */
+    /** Năm ngân sách xa để không trùng dữ liệu thật. */
     private static final int YEAR = 2099;
 
     @Autowired
@@ -73,7 +73,8 @@ class PurchaseReportTest {
     void countsPlannedAndReceivedPerLine() {
         Long plan = jdbc.queryForObject("INSERT INTO procurement_plans (managing_body_id, code, plan_date, title, budget_year, created_at)"
                 + " SELECT id, 'THU-2099', CURRENT_DATE, 'Thử', ?, now() FROM departments_of_education ORDER BY id LIMIT 1 RETURNING id", Long.class, YEAR);
-        // Chưa vào kế hoạch, đang ở kế hoạch nháp, đã hoàn tất (hai dòng cùng thiết bị, kế hoạch bớt dòng đầu còn 4).
+        // Ba đề xuất: chưa vào kế hoạch, đang ở kế hoạch nháp, đã hoàn tất (hai dòng cùng thiết bị, dòng đầu bị bớt còn
+        // 4).
         line(proposal("PENDING", null), 1, catalog, 10, null);
         line(proposal("APPROVED", plan), 1, other, 5, null);
         long done = proposal("COMPLETED", plan);
@@ -88,7 +89,7 @@ class PurchaseReportTest {
         assertThat(number(row, "proposals")).isEqualTo(3);
         assertThat(number(row, "pending")).isEqualTo(1);
         assertThat(number(row, "approved")).isEqualTo(2);
-        // "Vào kế hoạch" chỉ khi kế hoạch đã duyệt (đề xuất hoàn tất) — đề xuất ở kế hoạch nháp chưa tính.
+        // Đề xuất ở kế hoạch nháp chưa tính là đã vào kế hoạch.
         assertThat(number(row, "planned")).isEqualTo(1);
         assertThat(number(row, "quantity")).isEqualTo(24);
         assertThat(number(row, "planned_quantity")).isEqualTo(7);

@@ -22,7 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet "submitPlan" — ProcurementPlanService.submit. */
+/** Trình kế hoạch mua sắm, {@code ProcurementPlanService.submit}. Số UTCID theo sheet submitPlan của bộ unit test. */
 class SubmitPlanTest extends PlanUnitFixtures {
 
     static final String OLD_NOTE = "Giảm số máy chiếu còn 3";
@@ -35,7 +35,7 @@ class SubmitPlanTest extends PlanUnitFixtures {
         plan.setApprovalNote(OLD_NOTE);
         givenPlan(plan);
         givenUnpriced(List.of());
-        // Lãnh đạo Sở có quyền duyệt kế hoạch: Võ Thị Thu.
+        // Người có quyền duyệt kế hoạch của Sở.
         when(bodyRecipients.holding("procurement_plans:approve", HCM)).thenReturn(List.of(THU));
     }
 

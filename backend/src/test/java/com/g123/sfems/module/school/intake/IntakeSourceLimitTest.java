@@ -27,9 +27,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Phiếu ghi tăng lập từ phiếu nguồn (đề xuất trong kế hoạch được duyệt, biên bản kiểm kê) chỉ ghi tăng đúng thiết bị và
- * số còn lại của phiếu nguồn — kiểm ở lần sửa nháp và lúc trình, không chỉ lúc lập nháp. Nguồn "Kiểm kê thừa" phải đi
- * từ một biên bản kiểm kê đã duyệt. Tệp đính kèm chỉ thêm / xoá được khi phiếu còn nháp.
+ * Phiếu ghi tăng lập từ phiếu nguồn chỉ nhận đúng thiết bị và số còn lại của phiếu nguồn, kiểm khi sửa nháp và khi
+ * trình. Kèm luật nguồn "Kiểm kê thừa" và tệp đính kèm chỉ sửa được khi phiếu còn nháp.
  */
 @SpringBootTest
 @Transactional
@@ -62,7 +61,7 @@ class IntakeSourceLimitTest {
 
     @BeforeEach
     void pick() {
-        // Cán bộ trường có quyền lập phiếu ghi tăng, không bị giới hạn trong một cơ sở; ưu tiên tài khoản demo thcs.canbo.
+        // Cán bộ trường có quyền lập phiếu và không bị giới hạn cơ sở.
         List<String> staff = jdbc.queryForList("SELECT u.username FROM users u JOIN user_schools us ON us.id = u.id"
                 + " WHERE u.user_type = 'SCHOOL' AND us.campus_id IS NULL AND EXISTS (SELECT 1 FROM user_roles ur"
                 + " JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id"
@@ -71,7 +70,7 @@ class IntakeSourceLimitTest {
         Assumptions.assumeTrue(!staff.isEmpty(), "Thiếu tài khoản cán bộ trường");
         school = jdbc.queryForObject("SELECT us.school_id FROM user_schools us JOIN users u ON u.id = us.id"
                 + " WHERE u.username = ?", Long.class, staff.get(0));
-        // Thiết bị dùng chung, đúng cấp học của trường (như ô chọn thiết bị của phiếu).
+        // Thiết bị dùng chung, đúng cấp học của trường.
         List<Long> catalogs = jdbc.queryForList("SELECT c.id FROM equipment_catalogs c JOIN schools s ON s.id = ?"
                 + " WHERE c.owner_school_id IS NULL AND c.active AND (c.education_level_id IS NULL"
                 + " OR s.education_level_id IS NULL OR c.education_level_id = s.education_level_id"
@@ -88,8 +87,6 @@ class IntakeSourceLimitTest {
     void clear() {
         SecurityContextHolder.clearContext();
     }
-
-    // ------------------------------------------------------------------ 1. Số theo kế hoạch
 
     @Test
     void editingAPlanDraftBeyondThePlanIsRejected() {
@@ -118,7 +115,7 @@ class IntakeSourceLimitTest {
         assertThatThrownBy(() -> intakes.update(draft, patch(line(catalog, 10), line(other, 1))))
                 .isInstanceOf(FieldValidationException.class)
                 .hasMessageContaining("không có trong kế hoạch");
-        // Đổi thiết bị của dòng sang thiết bị ngoài kế hoạch (trước đây trả lại số còn lại của thiết bị cũ).
+        // Đổi thiết bị của dòng sang thiết bị ngoài kế hoạch.
         assertThatThrownBy(() -> intakes.update(draft, patch(line(other, 10))))
                 .isInstanceOf(FieldValidationException.class)
                 .hasMessageContaining("không có trong kế hoạch");
@@ -129,7 +126,7 @@ class IntakeSourceLimitTest {
         long proposal = proposal("COMPLETED");
         proposalLine(proposal, 1, catalog, 10, null);
         intakeLine(intake("DRAFT", "MUA_SAM", "purchase_proposals", proposal), 1, catalog, 6);
-        // Phiếu đã huỷ không giữ chỗ.
+        // Phiếu đã huỷ không tính vào số đã nhận.
         intakeLine(intake("CANCELLED", "MUA_SAM", "purchase_proposals", proposal), 1, catalog, 9);
         long draft = intake("DRAFT", "MUA_SAM", "purchase_proposals", proposal);
         intakeLine(draft, 1, catalog, 4);
@@ -144,7 +141,7 @@ class IntakeSourceLimitTest {
     void submitRechecksThePlan() {
         long proposal = proposal("COMPLETED");
         proposalLine(proposal, 1, catalog, 10, null);
-        // Số đã nằm sẵn trong nháp (sửa qua đường khác): lúc trình vẫn bị chặn.
+        // Số vượt đã nằm sẵn trong nháp thì lúc trình vẫn bị chặn.
         long draft = intake("DRAFT", "MUA_SAM", "purchase_proposals", proposal);
         intakeLine(draft, 1, catalog, 50);
 
@@ -169,8 +166,6 @@ class IntakeSourceLimitTest {
                 .hasMessageContaining("thiết bị thừa");
         assertThatCode(() -> intakes.update(draft, patch(line(catalog, 2)))).doesNotThrowAnyException();
     }
-
-    // ------------------------------------------------------------------ 2. Nguồn "Kiểm kê thừa"
 
     @Test
     void surplusOriginNeedsAnInventorySession() {
@@ -204,8 +199,6 @@ class IntakeSourceLimitTest {
                 .hasMessageContaining("không thuộc trường");
     }
 
-    // ------------------------------------------------------------------ 3. Tệp đính kèm
-
     @Test
     void attachmentsAreWritableOnlyWhileDraft() {
         long draft = intake("DRAFT", "KHAC", null, null);
@@ -226,8 +219,6 @@ class IntakeSourceLimitTest {
         assertThatCode(() -> lineAccess.checkReadable(submittedLine)).doesNotThrowAnyException();
     }
 
-    // ------------------------------------------------------------------ dữ liệu thử
-
     private long proposal(String status) {
         return jdbc.queryForObject("INSERT INTO purchase_proposals (school_id, code, proposal_date, budget_year, status,"
                 + " created_at) VALUES (?, ?, CURRENT_DATE, 2099, ?, now()) RETURNING id", Long.class,
@@ -245,8 +236,6 @@ class IntakeSourceLimitTest {
                 school, "THU-" + System.nanoTime(), status);
     }
 
-    // ------------------------------------------------------------------ bỏ bớt hoá đơn của phiếu nháp
-
     @Test
     void removingOneOfTwoInvoicesSaves() {
         long draft = intake("DRAFT", "MUA_NGOAI_KH", null, null);
@@ -257,7 +246,7 @@ class IntakeSourceLimitTest {
         jdbc.update("UPDATE equipment_intake_lines SET document_id = ? WHERE id = ?", first, keep);
         jdbc.update("UPDATE equipment_intake_lines SET document_id = ? WHERE id = ?", second, gone);
 
-        // Bỏ hoá đơn ĐẦU, giữ hoá đơn sau — rồi phiếu còn đúng một hoá đơn, một dòng.
+        // Bỏ hoá đơn đầu, giữ hoá đơn sau.
         assertThatCode(() -> intakes.update(draft, new EquipmentIntakePatchRequest(null, null, null, null, null, null, null,
                 null, null, null, null, List.of(line(other, 1)), null, List.of(new EquipmentIntakeDocumentInput(second, null,
                         null, null, null, null, null, null, null, null))))).doesNotThrowAnyException();
@@ -285,7 +274,7 @@ class IntakeSourceLimitTest {
                 Long.class, intake, no, catalogId, quantity, quantity);
     }
 
-    /** Sửa nháp chỉ thay các dòng — mọi ô khác để nguyên. */
+    /** Sửa nháp chỉ thay các dòng, ô khác giữ nguyên. */
     private static EquipmentIntakePatchRequest patch(EquipmentIntakeLineInput... lines) {
         return new EquipmentIntakePatchRequest(null, null, null, null, null, null, null, null, null, null, null,
                 Arrays.asList(lines), null, null);

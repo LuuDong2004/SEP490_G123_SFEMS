@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Dòng Tổng của bản xuất Excel báo cáo khớp dòng Tổng trên màn hình. */
+/** Dòng Tổng trong tệp Excel phải khớp dòng Tổng trên màn hình. */
 class ReportTotalRowTest {
 
     private static final List<Column> COLUMNS = List.of(new Column("name", "Môn học", "text"),

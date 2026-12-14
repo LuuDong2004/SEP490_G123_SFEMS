@@ -27,8 +27,8 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Không dò được tên đăng nhập qua câu báo khoá (Báo cáo 3 HT-01 3b, 3c, GBR-01): sai 5 lần với tên KHÔNG tồn tại phải
- * nhận đúng chuỗi phản hồi như tài khoản thật — cùng mã HTTP, cùng câu, MSG47 ở lần thứ 5, MSG80 khi đang "khoá".
+ * Không dò được tên đăng nhập qua câu báo khoá: sai 5 lần với tên không tồn tại phải nhận đúng chuỗi phản hồi như tài
+ * khoản thật, cùng mã HTTP và cùng câu.
  */
 @SpringBootTest
 class LoginEnumerationTest {
@@ -68,7 +68,7 @@ class LoginEnumerationTest {
         List<String> unknown = attempts("khong.ton.tai." + UUID.randomUUID().toString().substring(0, 8), 7);
 
         assertThat(unknown).containsExactlyElementsOf(real);
-        // Chuỗi đúng đặc tả: 4 lần MSG02, lần 5 MSG47, sau đó MSG80.
+        // Bốn lần đầu báo sai, lần thứ 5 báo tạm khoá, sau đó báo đang khoá.
         assertThat(real.get(0)).isEqualTo("401 Sai tên đăng nhập hoặc mật khẩu");
         assertThat(real.get(3)).isEqualTo("401 Sai tên đăng nhập hoặc mật khẩu");
         assertThat(real.get(4)).isEqualTo("401 Sai mật khẩu 5 lần liên tiếp — tài khoản tạm khoá 15 phút");
@@ -79,11 +79,11 @@ class LoginEnumerationTest {
     void lockedUnknownUsernameRejectsEvenItsLookalikeCasing() throws Exception {
         String name = "khong.co." + UUID.randomUUID().toString().substring(0, 8);
         attempts(name, 5);
-        // Tên tài khoản không phân biệt hoa thường khi đăng nhập, bộ đếm cũng vậy.
+        // Tên đăng nhập không phân biệt hoa thường nên bộ đếm cũng vậy.
         assertThat(attempts(name.toUpperCase(), 1).get(0)).startsWith("401 Tài khoản tạm khoá");
     }
 
-    /** {@code n} lần đăng nhập sai liên tiếp, mỗi lần "mã HTTP + câu báo". Mỗi tên một IP để giới hạn theo máy không xen vào. */
+    /** Đăng nhập sai {@code n} lần liên tiếp. Mỗi tên một IP để giới hạn theo máy không chen vào. */
     private List<String> attempts(String username, int n) throws Exception {
         String ip = "198.18." + ThreadLocalRandom.current().nextInt(256) + "." + ThreadLocalRandom.current().nextInt(256);
         List<String> answers = new ArrayList<>();

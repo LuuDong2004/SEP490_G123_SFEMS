@@ -28,10 +28,8 @@ import org.mockito.Mockito;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Sheet submitCampaign — KK-01 Trình đợt kiểm kê: {@link InventoryCampaignService#submit}.
- *
- * <p>Người trình: chuyên viên Sở {@link InventoryFixture#SO_SPECIALIST}. Đợt id 20 "Kiểm kê toàn địa bàn năm học
- * 2026-2027" của Sở GD&amp;ĐT TP.HCM. Lãnh đạo Sở có quyền duyệt đợt: {@link InventoryFixture#SO_LEADER} (user id 129).
+ * Chuyên viên Sở trình đợt kiểm kê, {@link InventoryCampaignService#submit}.
+ * Số utcid theo sheet submitCampaign của bộ unit test.
  */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventoryCampaignSubmitTest {
@@ -49,7 +47,7 @@ class InventoryCampaignSubmitTest {
         leaders(129L);
     }
 
-    /** Người có quyền duyệt đợt ở Sở GD&ĐT TP.HCM (câu SQL tìm lãnh đạo cùng cơ quan). */
+    /** Giả lập các lãnh đạo có quyền duyệt đợt của Sở. */
     private void leaders(Long... ids) {
         when(f.jdbc.queryForList(anyString(), eq(Long.class), any(Object[].class))).thenReturn(List.of(ids));
     }
@@ -60,7 +58,7 @@ class InventoryCampaignSubmitTest {
         assertThat(saved.getSubmittedAt()).isNotNull();
         assertThat(saved.getApprovalNote()).isNull();
         verify(f.campaignRepository).save(campaign);
-        // Trình chưa phát động: các trường chưa được báo.
+        // Trình chưa phải phát động nên các trường chưa được báo.
         assertThat(f.publishedEvents()).isEmpty();
         return saved;
     }
@@ -137,7 +135,7 @@ class InventoryCampaignSubmitTest {
     @Test
     @DisplayName("UTCID09 - A: quản trị viên admin trình thay → không trình được (HTTP 403 ở InventoryAdminForbiddenTest)")
     void utcid09() {
-        // Ma trận 4.4: quản trị viên không trình đợt. Service cũng không coi quản trị viên là người của cơ quan lập đợt.
+        // Service không coi quản trị viên là người của cơ quan lập đợt.
         f.admin();
         assertRefused("Chỉ cơ quan đã lập đợt mới sửa được đợt kiểm kê này");
         assertThat(campaign.getStatus()).isEqualTo(Status.DRAFT);

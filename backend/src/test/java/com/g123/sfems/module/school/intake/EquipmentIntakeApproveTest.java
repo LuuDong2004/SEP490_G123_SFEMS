@@ -26,7 +26,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet approveIntake — PN-03 Duyệt và ghi tăng: {@link EquipmentIntakeService#approve}. */
+/** Duyệt phiếu ghi tăng, {@link EquipmentIntakeService#approve}. Số utcid theo sheet approveIntake của bộ unit test. */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class EquipmentIntakeApproveTest {
 
@@ -68,7 +68,7 @@ class EquipmentIntakeApproveTest {
                 .orElseThrow();
     }
 
-    /** Lỗi khi duyệt: ném lỗi (giao dịch rollback), không sinh thiết bị, không lưu. */
+    /** Duyệt bị từ chối thì không sinh thiết bị và không lưu phiếu. */
     private void assertRefused(String message) {
         assertThatThrownBy(() -> f.service.approve(311L, "Đồng ý ghi tăng"))
                 .isInstanceOf(FieldValidationException.class).hasMessageStartingWith(message);
@@ -182,7 +182,6 @@ class EquipmentIntakeApproveTest {
     @DisplayName("UTCID11 - A: đang có phiếu kiểm kê nháp \"Kiểm kê Phòng thiết bị giáo dục\" → số liệu đang khoá")
     void utcid11() {
         f.frozenBy(null, "Kiểm kê Phòng thiết bị giáo dục", "Phòng thiết bị giáo dục");
-        // D-03: đúng nguyên văn, không chỉ phần đầu câu.
         assertThatThrownBy(() -> f.service.approve(311L, "Đồng ý ghi tăng")).isInstanceOf(FieldValidationException.class)
                 .hasMessage("Đang kiểm kê phòng Phòng thiết bị giáo dục theo phiếu kiểm kê nháp \"Kiểm kê Phòng thiết bị giáo dục\" — số liệu đang khoá.");
         assertRefused("Đang kiểm kê phòng Phòng thiết bị giáo dục theo phiếu kiểm kê nháp \"Kiểm kê Phòng thiết bị giáo dục\" — số liệu đang khoá.");

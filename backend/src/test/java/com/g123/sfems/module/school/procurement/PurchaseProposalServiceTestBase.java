@@ -25,10 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-/**
- * Mock chung cho các test của {@link PurchaseProposalService}. Trường của đề xuất: THPT Nguyễn Thị Minh Khai (101),
- * thuộc Sở GD&ĐT TP.HCM (1). Định mức: đang có 3, định mức 10.
- */
+/** Mock chung cho các test của {@link PurchaseProposalService}. Thiết bị mẫu đang có 3, định mức 10. */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 abstract class PurchaseProposalServiceTestBase {

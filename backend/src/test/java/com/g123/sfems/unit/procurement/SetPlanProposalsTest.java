@@ -29,15 +29,15 @@ import org.mockito.ArgumentMatchers;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.RowCallbackHandler;
 
-/** Sheet "setPlanProposals" — ProcurementPlanService.setProposals. */
+/** Chọn đề xuất đưa vào kế hoạch, {@code ProcurementPlanService.setProposals}. Số UTCID theo sheet setPlanProposals. */
 class SetPlanProposalsTest extends PlanUnitFixtures {
 
     ProcurementPlan plan;
-    /** MS-79000786-26-0021 (THPT Nguyễn Thị Minh Khai, 5 máy chiếu). */
+    /** Đề xuất mẫu gồm 5 máy chiếu. */
     PurchaseProposal p21;
-    /** Đề xuất người dùng xem được trong số id truyền vào. */
+    /** Các đề xuất người dùng xem được trong số id truyền vào. */
     final List<PurchaseProposal> visible = new ArrayList<>();
-    /** plan_id đang giữ mỗi đề xuất, đọc trong câu SELECT ... FOR UPDATE. */
+    /** Kế hoạch đang giữ từng đề xuất, đọc bằng câu SELECT ... FOR UPDATE. */
     final Map<Long, Long> lockedPlan = new LinkedHashMap<>();
 
     @BeforeEach
@@ -140,7 +140,7 @@ class SetPlanProposalsTest extends PlanUnitFixtures {
     @Test
     @DisplayName("setPlanProposals UTCID07")
     void utcid07() {
-        // Đề xuất của trường thuộc Sở Hà Nội: phân quyền theo dòng không trả về cho chuyên viên Sở TP.HCM.
+        // Đề xuất của trường thuộc Sở Hà Nội nên chuyên viên Sở TP.HCM không thấy.
         lockedPlan.put(22L, null);
         expectError(List.of(22L), "Có đề xuất không tồn tại hoặc bạn không xem được");
     }

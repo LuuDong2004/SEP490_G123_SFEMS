@@ -18,9 +18,8 @@ import org.springframework.data.redis.core.ValueOperations;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Redis giả trong bộ nhớ cho test (máy dev và CI không có Redis): đủ GET / SET có hạn / SETNX / INCR / EXPIRE mà
- * {@link SharedCache} dùng. Nhiều {@link SharedCache} dựng từ cùng một bản là nhiều node dùng chung một Redis.
- * {@link #down(boolean)} giả Redis sập: mọi lệnh ném lỗi kết nối.
+ * Redis giả trong bộ nhớ, đủ các lệnh mà {@link SharedCache} dùng. Nhiều {@link SharedCache} dựng từ cùng một bản là
+ * nhiều node dùng chung một Redis. {@link #down(boolean)} giả Redis hỏng, lệnh nào cũng ném lỗi kết nối.
  */
 public final class FakeRedis {
 
@@ -90,7 +89,7 @@ public final class FakeRedis {
         this.down = down;
     }
 
-    /** Giá trị thô theo khoá đầy đủ (gồm tiền tố). */
+    /** Giá trị thô theo khoá đầy đủ, gồm cả tiền tố. */
     public String raw(String fullKey) {
         return read(fullKey);
     }

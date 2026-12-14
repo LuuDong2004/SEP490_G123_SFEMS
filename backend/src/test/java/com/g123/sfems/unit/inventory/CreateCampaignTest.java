@@ -12,7 +12,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Unit test lập đợt kiểm kê, theo bảng UTCID. */
+/** Lập đợt kiểm kê. Số UTCID theo bộ unit test. */
 class CreateCampaignTest extends CampaignFixture {
 
     static final String DOC = "4125/SGDĐT-KHTC";
@@ -114,7 +114,7 @@ class CreateCampaignTest extends CampaignFixture {
     @Test @DisplayName("createCampaign UTCID11")
     void u11() {
         loginSo(130L);
-        twins = 0; // không có đợt nào khác cùng ngày hiệu lực
+        twins = 0;
         draft(ok());
     }
 

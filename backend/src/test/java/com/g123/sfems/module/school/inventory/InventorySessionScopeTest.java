@@ -34,12 +34,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Ca của sheet approveSession, returnSession, rejectSession cần phạm vi dòng THẬT (mock trong InventoryFixture không lọc
- * theo trường): lãnh đạo trường khác không thấy biên bản, lãnh đạo trường không thấy biên bản còn nháp của trường mình
- * (117). Cả hai trả "Không tìm thấy phiếu kiểm kê" — không lộ biên bản có tồn tại.
- *
- * <p>Đi đường HTTP như người dùng: cán bộ thiết bị lập, kiểm đếm, trình; lãnh đạo trường khác / cùng trường bấm duyệt.
- * Chạy trong giao dịch, lùi hết sau mỗi ca.
+ * Các ca duyệt, trả lại, từ chối cần phạm vi dòng thật, vì mock trong InventoryFixture không lọc theo trường.
+ * Lãnh đạo trường khác không thấy biên bản, lãnh đạo trường mình không thấy biên bản còn nháp. Cả hai cùng nhận
+ * "Không tìm thấy phiếu kiểm kê" để không lộ biên bản có tồn tại.
  */
 @SpringBootTest
 @Transactional
@@ -89,7 +86,7 @@ class InventorySessionScopeTest {
                 + " AND " + has("u.id", "inventory_sessions:approve") + " ORDER BY u.id LIMIT 1", String.class, school);
         Assumptions.assumeTrue(!others.isEmpty(), "Thiếu lãnh đạo của trường thứ hai");
         otherLeader = others.get(0);
-        // Phiếu dở của trường chặn phiếu mới trùng phạm vi — bỏ hết (giao dịch lùi lại sau mỗi ca).
+        // Phiếu dở của trường chặn phiếu mới trùng phạm vi nên huỷ hết trước, giao dịch test sẽ rollback.
         jdbc.update("UPDATE inventory_sessions SET status = 'CANCELLED' WHERE school_id = ?"
                 + " AND status IN ('DRAFT', 'PENDING', 'APPROVED')", school);
     }
@@ -128,15 +125,13 @@ class InventorySessionScopeTest {
         assertThat(status(id)).isEqualTo("DRAFT");
     }
 
-    // ------------------------------------------------------------------ dựng dữ liệu
-
     private static String has(String userId, String permission) {
         return "EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id"
                 + " JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = " + userId
                 + " AND p.code = '" + permission + "')";
     }
 
-    /** Biên bản nháp một phòng có thiết bị đang dùng, lập bằng tài khoản cán bộ thiết bị. */
+    /** Biên bản nháp của một phòng có thiết bị đang dùng, do cán bộ thiết bị lập. */
     private long draftSession() throws Exception {
         Long room = jdbc.query("""
                 SELECT r.id FROM rooms r LEFT JOIN room_types rt ON rt.id = r.room_type_id
@@ -152,7 +147,7 @@ class InventorySessionScopeTest {
         return session.path("id").asLong();
     }
 
-    /** Biên bản đã kiểm hết dòng (đúng sổ), có kết luận, đã trình — đang chờ lãnh đạo trường duyệt. */
+    /** Biên bản đã kiểm hết dòng đúng như sổ, có kết luận, đang chờ lãnh đạo trường duyệt. */
     private long pendingSession() throws Exception {
         long id = draftSession();
         JsonNode session = body(call(maker, post(API + "/" + id + "/count").contentType(MediaType.APPLICATION_JSON)
@@ -189,7 +184,7 @@ class InventorySessionScopeTest {
                         + ") — có thể đã bị xoá hoặc nằm ngoài phạm vi dữ liệu của bạn");
     }
 
-    /** Đẩy thay đổi xuống CSDL và bỏ bộ nhớ đệm — lần gọi sau đọc lại như một yêu cầu mới. */
+    /** Đẩy thay đổi xuống CSDL và xoá bộ nhớ đệm để lần gọi sau đọc lại như một yêu cầu mới. */
     private void reset() {
         em.flush();
         em.clear();

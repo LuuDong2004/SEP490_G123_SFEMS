@@ -29,8 +29,8 @@ import com.g123.sfems.shared.mail.FakeMailSenderConfig.FakeMailSender;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Kênh email của thông báo: ai nhận thư, ai không, vì sao; thư lỗi được thử lại rồi báo quản trị. Máy chủ
- * thư là bản giả ghi lại thư; gửi đồng bộ ({@code app.notifications.mail-async=false}). Chạy trong giao dịch, lùi hết.
+ * Kênh email của thông báo: ai nhận thư, ai không, thư lỗi được thử lại rồi báo quản trị. Máy chủ thư là bản giả, gửi
+ * đồng bộ ({@code app.notifications.mail-async=false}).
  */
 @SpringBootTest(properties = FakeMailSenderConfig.PROPERTIES)
 @Import(FakeMailSenderConfig.class)
@@ -60,7 +60,7 @@ class NotificationMailTest {
         fake = (FakeMailSender) sender;
         fake.sent.clear();
         fake.failing = false;
-        // Tài khoản trường riêng của test (lùi cùng giao dịch): không dựa vào dữ liệu demo, email thật để thư đi.
+        // Tài khoản trường riêng của test, có email thật để thư được gửi.
         Long school = jdbc.queryForObject("""
                 INSERT INTO schools (code, name, status, created_at) VALUES ('TEST-MAIL', 'Trường thử thư', 'ACTIVE', now())
                 RETURNING id""", Long.class);
@@ -69,7 +69,7 @@ class NotificationMailTest {
                 VALUES ('test.mail', 'test.mail@example.com', 'x', 'Cán bộ thử thư', 'ACTIVE', now(), 'SCHOOL')
                 RETURNING id""", Long.class);
         jdbc.update("INSERT INTO user_schools (id, school_id) VALUES (?, ?)", schoolUser, school);
-        // Mặc định của loại, không ai sửa.
+        // Đặt lại cấu hình mặc định của các loại thông báo.
         settings.updateTypeSettings(List.of(
                 new TypeSettingChange(NotificationType.VOUCHER_RESULT, true, true),
                 new TypeSettingChange(NotificationType.INVENTORY_CAMPAIGN, true, false)), null);
@@ -171,7 +171,7 @@ class NotificationMailTest {
                 n.getId()).stream().findFirst().orElse(null);
     }
 
-    /** Như sau commit: quyết định rồi gửi (đồng bộ). */
+    /** Chạy phần việc sau commit: quyết định có gửi thư không rồi gửi. */
     private void afterCommit(Notification n) {
         Long email = mailer.decide(n.getId());
         if (email != null) {
@@ -179,7 +179,7 @@ class NotificationMailTest {
         }
     }
 
-    /** Bản chữ trơn của thư. */
+    /** Phần chữ thuần của thư. */
     private static String contentOf(Part part) throws MessagingException, IOException {
         Object content = part.getContent();
         if (content instanceof String text) {

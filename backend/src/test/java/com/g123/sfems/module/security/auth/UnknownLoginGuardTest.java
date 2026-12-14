@@ -11,7 +11,7 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.BadCredentialsException;
 
-/** Bộ đếm sai của tên không tồn tại: cùng nhịp MSG02 → MSG47 → MSG80 như tài khoản thật, ở Redis hoặc trong máy. */
+/** Bộ đếm sai của tên không tồn tại chạy như của tài khoản thật: báo sai, rồi tạm khoá, rồi báo đang khoá. */
 class UnknownLoginGuardTest {
 
     private static final String MSG02 = "Sai tên đăng nhập hoặc mật khẩu";
@@ -31,11 +31,11 @@ class UnknownLoginGuardTest {
         fiveWrong(guard, "ai.do", now);
         assertThatThrownBy(() -> guard.requireNotLocked("AI.DO ", now))
                 .hasMessage(LoginGuard.lockedMessage(now.plus(LoginGuard.LOCK), now));
-        // Hết 15 phút thì thử lại được, và đếm lại từ đầu.
+        // Hết 15 phút thì thử lại được và đếm lại từ đầu.
         Instant later = now.plus(LoginGuard.LOCK).plusSeconds(1);
         assertThatCode(() -> guard.requireNotLocked("ai.do", later)).doesNotThrowAnyException();
         assertThatThrownBy(() -> guard.recordFailure("ai.do", MSG02, later)).hasMessage(MSG02);
-        // Tên khác không bị kéo theo.
+        // Tên khác không bị khoá theo.
         assertThatCode(() -> guard.requireNotLocked("nguoi.khac", now)).doesNotThrowAnyException();
     }
 
@@ -50,7 +50,7 @@ class UnknownLoginGuardTest {
         UnknownLoginGuard a = new UnknownLoginGuard(redis.node());
         UnknownLoginGuard b = new UnknownLoginGuard(redis.node());
         Instant now = Instant.now();
-        // Năm lần sai chia cho hai node vẫn là năm lần — như bộ đếm ở CSDL của tài khoản thật.
+        // Năm lần sai chia cho hai node vẫn tính là năm lần.
         for (int i = 0; i < 4; i++) {
             UnknownLoginGuard node = i % 2 == 0 ? a : b;
             assertThatThrownBy(() -> node.recordFailure("x.y", MSG02, now)).hasMessage(MSG02);

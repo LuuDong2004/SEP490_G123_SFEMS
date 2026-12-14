@@ -30,13 +30,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** Sheet createIntake — PN-01 Lập phiếu ghi tăng (lưu nháp): {@link EquipmentIntakeService#create}. */
+/** Lập phiếu ghi tăng, {@link EquipmentIntakeService#create}. Số utcid theo sheet createIntake của bộ unit test. */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class EquipmentIntakeCreateTest {
 
     IntakeFixture f;
 
-    // Giá trị mặc định của các case (UTCID01) — từng case đổi đúng một hai ô.
+    // Giá trị mặc định của các ca, mỗi ca chỉ đổi một hai ô.
     IdRef school;
     OriginRule origin;
     LocalDate documentDate;

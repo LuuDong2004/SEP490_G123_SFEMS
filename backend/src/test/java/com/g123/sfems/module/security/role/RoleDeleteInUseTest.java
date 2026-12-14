@@ -31,10 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * HT-05, 5.3 HT05-08 (D-002): xoá vai trò đang gán cho tài khoản bị từ chối với câu báo nói rõ vai đang gán cho bao nhiêu
- * tài khoản, không phải câu chung "dữ liệu vi phạm một ràng buộc". Chạy trong giao dịch, lùi hết sau mỗi ca.
- */
+/** Xoá vai trò đang gán thì bị từ chối, câu báo phải nêu rõ vai đang gán cho bao nhiêu tài khoản. */
 @SpringBootTest(properties = "app.portal.admin-mfa-required=false")
 @Transactional
 class RoleDeleteInUseTest {

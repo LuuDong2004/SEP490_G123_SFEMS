@@ -29,9 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Khai tay / nhập từ tệp (số dư đầu kỳ) khớp với các luồng có duyệt: chốt số dư thì thiết bị mới phải qua phiếu ghi
- * tăng; đang kiểm kê thì không thêm vào chỗ đang kiểm; mã cũ giữ làm mã hiện hành cho tới khi cấp mã chuẩn (TS-05);
- * hồ sơ có dòng lịch sử vào sổ (TS-04); hồ sơ khai nhầm chưa qua phiếu nào thì xoá được.
+ * Khai thiết bị ban đầu (khai tay, nhập từ tệp): đã khoá khai ban đầu thì phải qua phiếu ghi tăng, đang kiểm kê thì
+ * không thêm được, giữ mã cũ tới khi cấp mã chuẩn, hồ sơ khai nhầm thì xoá được.
  */
 @SpringBootTest
 @Transactional
@@ -60,7 +59,7 @@ class OpeningBalanceTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
-        // Cán bộ thiết bị và lãnh đạo của cùng một trường THPT thử, chọn theo vai (TestAccounts).
+        // Cán bộ thiết bị và lãnh đạo phải cùng một trường.
         long school = TestAccounts.school(jdbc);
         staff = TestAccounts.schoolStaff(jdbc);
         leader = TestAccounts.schoolLeader(jdbc);
@@ -79,7 +78,7 @@ class OpeningBalanceTest {
 
         long id = item.path("id").asLong();
         JsonNode coded = body(call(staff, post("/api/school/equipment/" + id + "/standard-code")), 200);
-        // TT.TR.MH.LT.ST.NC: số thứ tự bốn chữ số (mã cấp trước đó còn ba chữ số vẫn hợp lệ, Báo cáo 4).
+        // Số thứ tự trong mã có bốn chữ số, mã cấp từ trước có ba chữ số vẫn hợp lệ.
         assertThat(coded.path("code").asText()).matches("^\\d{2}\\.[A-Z0-9]{2}\\.\\d{2}\\.(TB|PM|HL)\\.\\d{3,4}\\.\\d{2}$");
         assertThat(coded.path("legacyCode").asText()).isEqualTo("SOCU-TEST-01");
 
@@ -87,7 +86,7 @@ class OpeningBalanceTest {
         assertThat(history.toString()).contains("Vào sổ: số dư đầu kỳ").contains("Cấp mã chuẩn thay mã cũ SOCU-TEST-01");
     }
 
-    /** BUG-01 / D-004 (IT-TS04-03): sửa serial, model trên hồ sơ phải hiện trên dòng thời gian của trường (TS-04). */
+    /** Sửa số serial và model thì phải có dòng trong lịch sử thiết bị. */
     @Test
     void editingSerialAndModelLeavesHistoryForSchool() throws Exception {
         long id = body(create(staff, null), 201).path("id").asLong();
@@ -156,7 +155,7 @@ class OpeningBalanceTest {
         if (sample.get("unit_id") != null) {
             request.put("unit", Map.of("id", sample.get("unit_id")));
         }
-        // Form gửi sẵn mã gợi ý của hệ thống; người dùng gõ đè khi thiết bị mang tem cũ.
+        // Form gửi sẵn mã gợi ý, người dùng sửa lại khi thiết bị đã có mã cũ.
         request.put("code", code != null ? code : body(call(username, get("/api/school/equipment/next-code")
                 .param("catalogId", String.valueOf(sample.get("catalog_id")))), 200).path("code").asText());
         return call(username, post("/api/school/equipment").contentType(MediaType.APPLICATION_JSON)

@@ -14,14 +14,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-/** Kiểm việc ghi nhật ký khi tải, xuất dữ liệu; đọc thường thì không ghi. */
+/** Tải, xuất dữ liệu thì ghi nhật ký, đọc thường thì không ghi. */
 class ActivityLogInterceptorTest {
 
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final ActivityLogInterceptor interceptor = new ActivityLogInterceptor(jdbc, mock(ActorNames.class));
 
-    /** Tham số của lệnh INSERT: 0 created_at · 1 actor_id · 2 actor_name · 3 method · 4 path · 5 resource ·
-     * 6 record_id · 7 action · 8 status · 9 ip · 10 export_format · 11 row_count · 12 detail. */
+    /**
+     * Tham số của lệnh INSERT, theo thứ tự: 0 created_at, 1 actor_id, 2 actor_name, 3 method, 4 path, 5 resource,
+     * 6 record_id, 7 action, 8 status, 9 ip, 10 export_format, 11 row_count, 12 detail.
+     */
     private Object[] inserted() {
         ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
         verify(jdbc).update(anyString(), args.capture());

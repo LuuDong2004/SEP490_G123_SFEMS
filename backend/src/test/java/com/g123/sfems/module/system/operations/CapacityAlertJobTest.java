@@ -18,13 +18,10 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/**
- * Cảnh báo vận hành gửi quản trị viên (HT-TC-18): loại {@code SYSTEM_ALERT}, KHÔNG kèm đường dẫn — màn Tình trạng hệ
- * thống đã bỏ (changelog 289), trước đây thông báo trỏ {@code /system-status} và bấm vào là trang 404.
- */
+/** Cảnh báo vận hành gửi quản trị viên mang loại {@code SYSTEM_ALERT} và không kèm đường dẫn. */
 class CapacityAlertJobTest {
 
-    /** Các màn mà thông báo được phép trỏ tới — cùng danh sách với changelog 318 và route của giao diện. */
+    /** Các màn mà thông báo được phép trỏ tới, phải khớp route của giao diện. */
     static final Pattern SCREEN = Pattern.compile("^/(purchase-proposals|procurement-plans|equipment-intakes"
             + "|inventory-sessions|inventory-campaigns|equipment-minimum|schools|school-year-profile"
             + "|notification-settings)([/?]|$)");
@@ -53,7 +50,7 @@ class CapacityAlertJobTest {
 
     @Test
     void screenListCoversEveryLinkNotificationsProduce() {
-        // Đường dẫn các lát nghiệp vụ tạo ra (VoucherProgressNotifier, CampaignLaunchNotifier, YearStartNotifier…).
+        // Đường dẫn do các nghiệp vụ tạo ra, ví dụ VoucherProgressNotifier, CampaignLaunchNotifier, YearStartNotifier.
         for (String link : List.of("/purchase-proposals/show/1", "/procurement-plans/show/2", "/equipment-intakes/show/3",
                 "/inventory-sessions/show/4", "/inventory-sessions", "/inventory-campaigns/show/5", "/equipment-minimum",
                 "/schools/show/6", "/school-year-profile?year=7", "/notification-settings")) {

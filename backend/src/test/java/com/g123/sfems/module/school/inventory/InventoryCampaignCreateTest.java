@@ -17,10 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
 /**
- * Sheet createCampaign — KK-01 Lập đợt kiểm kê (lưu nháp): {@link InventoryCampaignService#create}.
- *
- * <p>Người lập: chuyên viên Sở {@link InventoryFixture#SO_SPECIALIST} (Sở GD&amp;ĐT TP.HCM). Đợt lập ra là NHÁP — chưa
- * tới trường, chưa báo ai; trình rồi lãnh đạo Sở duyệt mới phát động.
+ * Chuyên viên Sở lập đợt kiểm kê ở trạng thái nháp, {@link InventoryCampaignService#create}.
+ * Số utcid theo sheet createCampaign của bộ unit test.
  */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventoryCampaignCreateTest {
@@ -63,7 +61,7 @@ class InventoryCampaignCreateTest {
         assertThat(saved.getManagingBody()).isSameAs(f.so10);
         assertThat(saved.getSchoolYear()).isSameAs(f.schoolYear);
         verify(f.campaignRepository).save(saved);
-        // Nháp chưa phát động: không báo trường, không báo lãnh đạo.
+        // Nháp chưa phát động nên không báo trường, không báo lãnh đạo.
         assertThat(f.publishedEvents()).isEmpty();
         verifyNoInteractions(f.notifications);
         return saved;
@@ -164,8 +162,7 @@ class InventoryCampaignCreateTest {
     @Test
     @DisplayName("UTCID12 - A: quản trị viên admin chọn Sở GD&ĐT TP.HCM → không lập thay được (HTTP 403 ở InventoryAdminForbiddenTest)")
     void utcid12() {
-        // Ma trận 4.4: quản trị viên không lập đợt. Lời gọi API bị chặn 403 trước service; service vẫn từ chối nếu bị
-        // gọi thẳng, không lập đợt cho Sở được chọn.
+        // API đã chặn 403 trước service. Gọi thẳng service cũng bị từ chối, không lập đợt cho Sở được chọn.
         f.admin();
         managingBodyId = 1L;
         assertRefused(NOT_SO);

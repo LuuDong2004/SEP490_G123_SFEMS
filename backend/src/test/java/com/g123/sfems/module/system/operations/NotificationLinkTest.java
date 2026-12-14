@@ -8,10 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/**
- * Sau changelog 318 không thông báo nào trỏ tới màn đã gỡ (HT-TC-18: "Cảnh báo vận hành" mở {@code /system-status}
- * là trang 404); cảnh báo vận hành cũ mang loại {@code SYSTEM_ALERT}.
- */
+/** Thông báo đã lưu trong CSDL phải trỏ tới màn đang có, cảnh báo vận hành phải mang loại {@code SYSTEM_ALERT}. */
 @SpringBootTest
 class NotificationLinkTest {
 

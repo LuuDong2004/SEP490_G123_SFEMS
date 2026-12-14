@@ -16,7 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet rejectIntake — EquipmentIntakeService.reject(Long id, String reason). */
+/** Từ chối phiếu ghi tăng, {@code EquipmentIntakeService.reject}. Số UTCID theo sheet rejectIntake của bộ unit test. */
 class RejectIntakeTest {
 
     IntakeActionFixture f;

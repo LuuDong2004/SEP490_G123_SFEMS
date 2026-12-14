@@ -15,8 +15,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * "Mã tiếp theo" ở màn Quy tắc sinh mã phải là mã hệ thống cấp thật (DM-TC-22): bộ đếm lùi sau mã đã có thì cả màn
- * quy tắc, ô mã điền sẵn và lần cấp đều nhảy qua mã đã có, "Đã cấp đến số" không nhỏ hơn số ngay trước mã đó.
+ * Bộ đếm của quy tắc sinh mã thấp hơn mã đã có trong danh mục: màn Quy tắc sinh mã, ô mã gợi ý và lần cấp thật
+ * đều phải nhảy qua mã đã có.
  */
 @SpringBootTest
 @Transactional
@@ -47,7 +47,7 @@ class CodeRuleNextCodeTest {
         SecurityContextHolder.clearContext();
     }
 
-    /** Quy tắc năm học với bộ đếm về 0 trong khi danh mục đã có mã theo khuôn — đúng cảnh của ca kiểm thử. */
+    /** Quy tắc mã năm học có bộ đếm về 0 trong khi danh mục đã có mã theo mẫu đó. */
     private CodeRule laggingRule() {
         jdbc.update("UPDATE code_rules SET current_number = 0, active = true WHERE target = ?", TARGET);
         CodeRule rule = repository.findByTarget(TARGET).orElse(null);
@@ -67,7 +67,7 @@ class CodeRuleNextCodeTest {
         assertThat(shown.nextCode()).isNotEqualTo(rule.format(1));
         assertThat(shown.currentNumber()).isPositive();
         assertThat(rule.format(shown.currentNumber() + 1)).isEqualTo(shown.nextCode());
-        // Lần cấp thật (form giữ nguyên mã gợi ý) ra đúng mã đã hiện.
+        // Form gửi lại đúng mã gợi ý thì lần cấp thật phải ra đúng mã đã hiện.
         assertThat(generator.resolveOnCreate(TARGET, suggested)).isEqualTo(shown.nextCode());
     }
 
@@ -75,7 +75,7 @@ class CodeRuleNextCodeTest {
     void renamingALaggingRuleIsNotRejected() {
         CodeRule rule = laggingRule();
         long shown = CodeRuleResponse.from(rule, null, generator).currentNumber();
-        // Form gửi lại nguyên số đang hiện khi chỉ sửa tên.
+        // Form gửi lại số đang hiện khi chỉ sửa tên.
         CodeRule saved = service.update(rule.getId(), new CodeRulePatchRequest(null, "Quy tắc năm học (đổi tên)", null,
                 null, null, rule.getTarget(), rule.getPrefix(), rule.getSuffix(), rule.getNumberLength(), shown));
         assertThat(saved.getName()).isEqualTo("Quy tắc năm học (đổi tên)");

@@ -27,8 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Tải lên tệp mẫu chưa điền (chỉ có dòng tiêu đề): lập lô có đủ các trang, trống dòng, để điền thẳng trên lưới. Lô chưa
- * có dòng nào thì không ghi được (lô danh mục rỗng có bật "ngừng mục" sẽ ngừng cả danh mục).
+ * Tải lên tệp mẫu chỉ có dòng tiêu đề: lô vẫn có đủ các trang để điền thẳng trên lưới, nhưng chưa có dòng nào thì không
+ * ghi được.
  */
 @SpringBootTest
 @Transactional
@@ -63,8 +63,7 @@ class EmptyUploadTest {
 
     @Test
     void blankTemplateOpensAnEmptyGridAndCannotBeCommittedEmpty() throws Exception {
-        // Tệp mẫu của tài khoản trường nay điền sẵn dữ liệu đã có của trường (OnboardingTemplate). Tệp chỉ có tiêu đề
-        // là mẫu chung: chuyên viên Sở tải không ghi trường (chỉ có ô chọn, dòng danh mục điền sẵn bị bỏ khi đọc).
+        // Tệp mẫu của tài khoản trường điền sẵn dữ liệu của trường, nên lấy tệp mẫu chung bằng tài khoản Sở.
         User so = users.findByUsernameOrEmail(TestAccounts.soSpecialist(jdbc)).orElseThrow();
         MockHttpServletResponse template = mvc.perform(get("/api/so/data_imports/template")
                 .header("Authorization", "Bearer " + jwt.issueAccessToken(so, Instant.now()))).andReturn().getResponse();

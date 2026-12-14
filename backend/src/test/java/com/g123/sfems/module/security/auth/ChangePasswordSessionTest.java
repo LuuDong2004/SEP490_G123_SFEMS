@@ -32,10 +32,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * D-001 (Báo cáo 5.3 HT03-01, 5.4 SEC-08): đổi mật khẩu kết thúc mọi phiên KHÁC, phiên đang đổi dùng tiếp bằng cặp
- * token mới (Báo cáo 3 mục I.4.2 HT-03). Chạy với sổ phiên ở Redis (giả) như máy chủ thật — lỗi chỉ hiện khi có Redis.
+ * Đổi mật khẩu thì kết thúc mọi phiên khác, phiên đang đổi dùng tiếp bằng cặp token mới. Chạy với sổ phiên trên Redis
+ * giả cho giống máy chủ thật.
  */
-// Cấu hình riêng: pool nhỏ và đóng ngữ cảnh sau lớp, để không giữ thêm kết nối CSDL suốt lượt test.
+// Pool nhỏ và đóng context sau lớp để không giữ thêm kết nối CSDL suốt lượt test.
 @DirtiesContext
 @SpringBootTest(properties = "DB_POOL_SIZE=4")
 @Import(ChangePasswordSessionTest.SharedRedis.class)
@@ -93,19 +93,18 @@ class ChangePasswordSessionTest {
         assertThat(changed.getStatus()).isEqualTo(200);
         JsonNode renewed = read(changed);
 
-        // Phiên A: cặp token mới dùng tiếp được, làm mới được.
+        // Phiên A dùng tiếp và làm mới được bằng cặp token mới.
         assertThat(me(renewed.path("accessToken").asString())).isEqualTo(200);
         MockHttpServletResponse refreshed = refresh(renewed.path("refreshToken").asString());
         assertThat(refreshed.getStatus()).isEqualTo(200);
         assertThat(me(read(refreshed).path("accessToken").asString())).isEqualTo(200);
-        // Token cũ của chính phiên A (cấp trước khi đổi) thì hết dùng.
+        // Token phiên A cấp trước khi đổi thì hết dùng.
         assertThat(me(a.path("accessToken").asString())).isEqualTo(401);
 
         // Phiên B kết thúc ngay.
         assertThat(me(b.path("accessToken").asString())).isEqualTo(401);
         assertThat(refresh(b.path("refreshToken").asString()).getStatus()).isEqualTo(401);
 
-        // Mật khẩu cũ hết dùng, mật khẩu mới đăng nhập được.
         assertThat(login(TempAccount.PASSWORD).getStatus()).isEqualTo(401);
         assertThat(login(NEW_PASSWORD).getStatus()).isEqualTo(200);
     }

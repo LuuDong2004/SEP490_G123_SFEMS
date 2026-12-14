@@ -13,7 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** completeProposal — PurchaseProposalService.complete(id, note): đề xuất không hoàn tất bằng tay. */
+/** Đề xuất mua sắm không hoàn tất bằng tay, {@code PurchaseProposalService.complete}. Số UTCID theo bộ unit test. */
 class CompleteProposalTest extends ProposalUnitFixtures {
 
     private static final String MESSAGE =

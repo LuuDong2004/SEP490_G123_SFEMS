@@ -13,8 +13,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * "01/HS" của thiết bị phòng bộ môn (305): mỗi học sinh trong MỘT phòng (45 em theo phụ lục) × số phòng của môn —
- * không nhân cả trường. Trường 2.152 học sinh, 6 phòng Tin: 270 máy, không phải 2.152.
+ * Định mức "01/HS" của thiết bị phòng bộ môn tính theo số học sinh của một phòng (45 em theo phụ lục) nhân số phòng
+ * của môn, không nhân học sinh cả trường.
  */
 class RoomStudentNormTest {
 
@@ -45,7 +45,7 @@ class RoomStudentNormTest {
 
     @Test
     void groupSizeDividesStudentsOfOneRoom() {
-        // "01/02HS": 45 em → 23 bộ một phòng; "01/03HS" → 15.
+        // "01/02HS" là 45 em chia 2, thành 23 bộ một phòng. "01/03HS" thành 15 bộ.
         assertThat(school(2152, Map.of(TIN_HOC, 1)).required(norm("PER_ROOM_STUDENT", 1, 2)).value()).isEqualTo(23);
         assertThat(school(2152, Map.of(TIN_HOC, 1)).required(norm("PER_ROOM_STUDENT", 1, 3)).value()).isEqualTo(15);
     }
@@ -59,7 +59,7 @@ class RoomStudentNormTest {
 
     @Test
     void wholeSchoolStudentBasisUnchanged() {
-        // Căn cứ cũ (mỗi học sinh của cả trường) vẫn tính như trước cho dòng thật sự theo học sinh.
+        // Dòng tính theo học sinh cả trường thì vẫn chia đều cho mọi học sinh.
         assertThat(school(90, Map.of()).required(norm("PER_STUDENT", 1, 6)).value()).isEqualTo(15);
     }
 }

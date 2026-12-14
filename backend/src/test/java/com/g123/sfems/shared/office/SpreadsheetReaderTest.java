@@ -12,7 +12,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 
-/** Tệp tải lên là dữ liệu không tin cậy: các trần của {@link SpreadsheetReader} phải giữ. */
+/** Tệp tải lên không đáng tin nên các giới hạn của {@link SpreadsheetReader} phải giữ được. */
 class SpreadsheetReaderTest {
 
     private static final String WORKBOOK = """
@@ -50,7 +50,7 @@ class SpreadsheetReaderTest {
 
     @Test
     void rejectsCellFarToTheRight() throws IOException {
-        // Ô ở cột XFD làm mỗi dòng đệm 16.384 ô — phải từ chối, không cấp bộ nhớ.
+        // Ô ở cột XFD khiến mỗi dòng phải đệm 16.384 ô nên phải từ chối.
         byte[] file = xlsx("<row r=\"1\">" + cell("XFD1", "x") + "</row>");
         assertThatThrownBy(() -> SpreadsheetReader.readAll("a.xlsx", file))
                 .isInstanceOf(FieldValidationException.class);
@@ -79,7 +79,7 @@ class SpreadsheetReaderTest {
 
     @Test
     void rejectsDoctype() throws IOException {
-        // XXE: DTD đã tắt, tệp mang <!DOCTYPE> không được đọc thành thực thể ngoài.
+        // Chống XXE: tệp có <!DOCTYPE> phải bị từ chối.
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(out)) {
             put(zip, "xl/workbook.xml", WORKBOOK);

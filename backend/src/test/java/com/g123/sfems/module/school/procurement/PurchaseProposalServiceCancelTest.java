@@ -23,7 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet "cancelProposal" — PurchaseProposalService.cancel(Long id, String note) (NC-02, GBR-06: huỷ đề xuất). */
+/** Huỷ đề xuất mua sắm, {@code PurchaseProposalService.cancel}. Số utcid theo sheet cancelProposal của bộ unit test. */
 class PurchaseProposalServiceCancelTest extends PurchaseProposalServiceTestBase {
 
     PurchaseProposal draft;

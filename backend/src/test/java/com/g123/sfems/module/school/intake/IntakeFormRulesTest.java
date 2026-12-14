@@ -17,7 +17,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Luật của form lập phiếu ghi tăng chốt 13/11/2026 — phần không cần CSDL: số serial, chứng từ, hàng mua sắm. */
+/** Các luật của form phiếu ghi tăng không cần CSDL: số serial, chứng từ, hàng mua sắm. */
 class IntakeFormRulesTest {
 
     private static EquipmentIntake intake(OriginRule origin, LocalDate intakeDate) {
@@ -48,7 +48,7 @@ class IntakeFormRulesTest {
 
     @Test
     void serialsAreUpperCasedWithoutSpacesAndKeepTheirPosition() {
-        // Serial khai theo TỪNG MÁY: ô trống giữ chỗ, để máy thứ 4 vẫn mang đúng số của nó.
+        // Ô serial trống vẫn giữ chỗ để các cái sau mang đúng số của mình.
         assertThat(EquipmentIntakeService.normalizeSerials(Arrays.asList(" sn 12 ab ", "", null, "x-1/2")))
                 .containsExactly("SN12AB", "", "", "X-1/2");
         assertThat(FieldRule.SERIAL.violation("AB", 0, 3)).isEqualTo("tối thiểu 3 ký tự");
@@ -66,7 +66,7 @@ class IntakeFormRulesTest {
 
     @Test
     void unitRoomsKeepTheirPositionAndDropTrailingBlanks() {
-        // Cái 2 về phòng 15, cái 1 và 3 theo phòng của dòng; phần trống ở cuối bỏ đi.
+        // Cái thứ hai về phòng 15, các cái khác theo phòng của dòng. Phần trống ở cuối bị bỏ.
         EquipmentIntakeLine line = new EquipmentIntakeLine();
         line.setUnitRoomSlots(Arrays.asList(null, 15L, null, null));
         assertThat(line.unitRoomSlots()).containsExactly(null, 15L);
@@ -133,13 +133,13 @@ class IntakeFormRulesTest {
         manual.setSource("purchase_proposals", 7L, "DXMS-2026-0007");
         assertThatCode(() -> EquipmentIntakeService.requirePlanLink(manual)).doesNotThrowAnyException();
 
-        // Trường tự mua sắm không đòi kế hoạch, nhưng vẫn là hàng mua.
+        // Trường tự mua sắm không cần kế hoạch nhưng vẫn phải có hoá đơn.
         assertThatCode(() -> EquipmentIntakeService.requirePlanLink(intake(OriginRule.MUA_NGOAI_KH, LocalDate.of(2026, 11, 13))))
                 .doesNotThrowAnyException();
         EquipmentIntake outside = intake(OriginRule.MUA_NGOAI_KH, LocalDate.of(2026, 11, 10));
         line(outside, 1, 1);
         assertThatThrownBy(() -> EquipmentIntakeService.requirePurchaseDocuments(outside)).hasMessageContaining("nhà cung cấp");
-        // Nguồn khác không đòi kế hoạch.
+        // Nguồn khác không cần kế hoạch.
         assertThatCode(() -> EquipmentIntakeService.requirePlanLink(intake(OriginRule.KHAC, LocalDate.of(2026, 11, 13))))
                 .doesNotThrowAnyException();
     }
@@ -158,7 +158,7 @@ class IntakeFormRulesTest {
         first.setUnitPrice(new BigDecimal("2850000"));
         assertThatCode(() -> EquipmentIntakeService.requirePurchaseDocuments(intake)).doesNotThrowAnyException();
 
-        // Nguồn khác mua sắm: không đòi hoá đơn, đơn giá.
+        // Nguồn không phải mua sắm thì không cần hoá đơn và đơn giá.
         EquipmentIntake donated = intake(OriginRule.TANG_TAI_TRO, LocalDate.of(2026, 11, 10));
         line(donated, 1, 1);
         assertThatCode(() -> EquipmentIntakeService.requirePurchaseDocuments(donated)).doesNotThrowAnyException();
@@ -177,10 +177,10 @@ class IntakeFormRulesTest {
         intake.setDetails("""
                 {"centralized": true, "deliveringUnit": "Sở GD&ĐT TP.HCM", "assignmentDecisionNo": "1234/QĐ-SGDĐT",
                  "assignmentDecisionDate": "2026-11-01", "handoverDate": "2026-11-05"}""");
-        // Không có số, ngày hoá đơn vẫn trình được — căn cứ là quyết định giao.
+        // Mua tập trung thì không cần số và ngày hoá đơn.
         assertThatCode(() -> EquipmentIntakeService.requirePurchaseDocuments(intake)).doesNotThrowAnyException();
 
-        // Trường tự mua: vẫn đòi hoá đơn như cũ.
+        // Trường tự mua thì vẫn cần hoá đơn.
         intake.setDetails("{\"centralized\": false}");
         assertThatThrownBy(() -> EquipmentIntakeService.requirePurchaseDocuments(intake)).hasMessageContaining("số hoá đơn");
     }

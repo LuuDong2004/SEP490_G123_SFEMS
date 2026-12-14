@@ -25,14 +25,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Ca "quản trị viên" của sheet createCampaign UTCID12, submitCampaign UTCID09, approveCampaign UTCID09: ma trận Báo cáo 3
- * mục 4.4 cho quản trị viên xem đợt kiểm kê nhưng không lập, trình, duyệt. Kiểm hai lớp chặn:
- * <ul>
- *   <li>đường giao diện gọi ({@code /api/admin/...}): cổng Admin không ghi dữ liệu nghiệp vụ → 403;</li>
- *   <li>đường tới thẳng controller ({@code /api/...}, khoá API): {@code @PreAuthorize} — vai ADMIN không có
- *   {@code inventory_campaigns:write|approve} (284, khoá bằng trigger 289) → 403.</li>
- * </ul>
- * Cùng thuộc tính với {@code PortalGateTest} để dùng chung một context.
+ * Quản trị viên xem được đợt kiểm kê nhưng không lập, trình, duyệt được. Kiểm cả hai lớp chặn: cổng {@code /api/admin}
+ * không cho ghi dữ liệu nghiệp vụ, và {@code @PreAuthorize} của controller vì vai trò quản trị không có quyền.
+ * Cấu hình giống {@code PortalGateTest} để dùng chung một context.
  */
 @SpringBootTest(properties = "app.portal.admin-mfa-required=false")
 class InventoryAdminForbiddenTest {
@@ -112,8 +107,6 @@ class InventoryAdminForbiddenTest {
         }
         assertThat(adminHas("inventory_sessions:approve")).isFalse();
     }
-
-    // ------------------------------------------------------------------ helpers
 
     private void assertForbidden(MockHttpServletRequestBuilder request, String body) throws Exception {
         MockHttpServletResponse res = call(request.contentType(MediaType.APPLICATION_JSON).content(body));

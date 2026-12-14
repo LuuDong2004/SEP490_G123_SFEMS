@@ -11,7 +11,7 @@ import com.g123.sfems.shared.exception.FieldValidationException;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
-/** Luật thuần của điều chỉnh dòng danh mục tối thiểu (changelog 276): mức giảm và gợi ý đọc từ ghi chú. */
+/** Luật điều chỉnh dòng định mức: mức giảm hợp lệ và gợi ý đọc từ ghi chú. */
 class NormAdjustmentsTest {
 
     private static final BigDecimal ONE = BigDecimal.ONE;
@@ -19,32 +19,32 @@ class NormAdjustmentsTest {
 
     @Test
     void reduceMustBeLessThanTheOriginalRatio() {
-        // 1 bộ / 1 HS → 1 bộ / 2 HS: giảm.
+        // Từ 1 bộ/1 HS xuống 1 bộ/2 HS là giảm.
         assertThatCode(() -> NormAdjustments.checkReduce(ONE, NormBasis.PER_STUDENT, null, ONE, NormBasis.PER_STUDENT, 2))
                 .doesNotThrowAnyException();
-        // Bằng định mức gốc: không phải giảm.
+        // Bằng định mức gốc thì không phải giảm.
         assertThatThrownBy(() -> NormAdjustments.checkReduce(ONE, NormBasis.PER_STUDENT, 1, ONE, NormBasis.PER_STUDENT, 1))
                 .isInstanceOf(FieldValidationException.class).hasMessageContaining("ít hơn định mức gốc");
-        // 1 / 2 HS → 2 / 2 HS: nhiều hơn.
+        // Từ 1/2 HS lên 2/2 HS là tăng.
         assertThatThrownBy(() -> NormAdjustments.checkReduce(ONE, NormBasis.PER_STUDENT, 2, TWO, NormBasis.PER_STUDENT, 2))
                 .isInstanceOf(FieldValidationException.class);
-        // 2 / 6 HS → 1 / 4 HS: 0,25 < 0,33 — giảm.
+        // Từ 2/6 HS (0,33) xuống 1/4 HS (0,25) là giảm.
         assertThatCode(() -> NormAdjustments.checkReduce(TWO, NormBasis.PER_STUDENT, 6, ONE, NormBasis.PER_STUDENT, 4))
                 .doesNotThrowAnyException();
     }
 
     @Test
     void reduceToALargerBasisKeepsTheCountAtMost() {
-        // 1 / lớp → 1 / trường: giảm.
+        // Từ 1/lớp xuống 1/trường là giảm.
         assertThatCode(() -> NormAdjustments.checkReduce(ONE, NormBasis.PER_CLASS, null, ONE, NormBasis.PER_SCHOOL, 1))
                 .doesNotThrowAnyException();
-        // 1 / lớp → 2 / trường: không biết có ít hơn không — không nhận.
+        // Từ 1/lớp sang 2/trường không chắc là ít hơn nên không nhận.
         assertThatThrownBy(() -> NormAdjustments.checkReduce(ONE, NormBasis.PER_CLASS, null, TWO, NormBasis.PER_SCHOOL, 1))
                 .isInstanceOf(FieldValidationException.class);
-        // 1 / lớp → 1 / học sinh: đối tượng nhỏ hơn là tăng.
+        // Đổi sang đối tượng nhỏ hơn (lớp sang học sinh) là tăng.
         assertThatThrownBy(() -> NormAdjustments.checkReduce(ONE, NormBasis.PER_CLASS, null, ONE, NormBasis.PER_STUDENT, 1))
                 .isInstanceOf(FieldValidationException.class).hasMessageContaining("đối tượng lớn hơn");
-        // Lớp → giáo viên: đổi ngang không so được.
+        // Lớp và giáo viên không so được với nhau.
         assertThatThrownBy(() -> NormAdjustments.checkReduce(ONE, NormBasis.PER_CLASS, null, ONE, NormBasis.PER_TEACHER, 1))
                 .isInstanceOf(FieldValidationException.class);
     }

@@ -17,10 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
 /**
- * Sheet approveCampaign — KK-01 Lãnh đạo Sở duyệt, phát động đợt kiểm kê: {@link InventoryCampaignService#approve}.
- *
- * <p>Người duyệt: lãnh đạo Sở {@link InventoryFixture#SO_LEADER}. Đợt id 20 "Kiểm kê toàn địa bàn năm học
- * 2026-2027", hiệu lực 26/11/2026, kết thúc 31/12/2026, đang Chờ duyệt.
+ * Lãnh đạo Sở duyệt, phát động đợt kiểm kê, {@link InventoryCampaignService#approve}.
+ * Số utcid theo sheet approveCampaign của bộ unit test.
  */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventoryCampaignApproveTest {
@@ -116,7 +114,7 @@ class InventoryCampaignApproveTest {
     @Test
     @DisplayName("UTCID09 - A: quản trị viên admin duyệt → không duyệt được (HTTP 403 ở InventoryAdminForbiddenTest)")
     void utcid09() {
-        // Ma trận 4.4: quản trị viên không duyệt đợt. Service cũng từ chối như với người ngoài cơ quan lập đợt (MSG65).
+        // Service cũng từ chối như với người ngoài cơ quan lập đợt.
         f.admin();
         assertRefused("Đồng ý phát động", "Chỉ lãnh đạo cơ quan đã lập đợt mới duyệt được đợt này");
         assertThat(campaign.getStatus()).isEqualTo(Status.PENDING);

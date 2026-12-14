@@ -11,8 +11,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sheet "completeProposal" — PurchaseProposalService.complete(Long id, String note): đề xuất chỉ hoàn tất khi kế
- * hoạch chứa nó được duyệt (NC-06), không hoàn tất bằng tay.
+ * Đề xuất chỉ hoàn tất khi kế hoạch chứa nó được duyệt, không hoàn tất bằng tay.
+ * Số utcid theo sheet completeProposal của bộ unit test.
  */
 class PurchaseProposalServiceCompleteTest extends PurchaseProposalServiceTestBase {
 

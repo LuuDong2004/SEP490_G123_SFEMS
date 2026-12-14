@@ -24,7 +24,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Phân công giáo viên theo năm học (277): ghi kép sang hồ sơ cho năm hiện tại, một dòng mỗi cán bộ mỗi năm. */
+/** Phân công giáo viên theo năm học: phân công năm hiện tại ghi luôn vào hồ sơ cán bộ, mỗi cán bộ mỗi năm một dòng. */
 @SpringBootTest
 @Transactional
 class StaffAssignmentTest {

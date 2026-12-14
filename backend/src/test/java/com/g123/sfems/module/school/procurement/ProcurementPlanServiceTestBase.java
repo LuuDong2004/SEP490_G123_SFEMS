@@ -32,8 +32,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Mock chung cho các test của {@link ProcurementPlanService}. Mặc định đăng nhập: Trần Quốc Bảo – Chuyên viên Sở
- * GD&ĐT TP.HCM.
+ * Mock chung cho các test của {@link ProcurementPlanService}. Mặc định đăng nhập bằng chuyên viên Sở GD&amp;ĐT TP.HCM.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -61,7 +60,7 @@ abstract class ProcurementPlanServiceTestBase {
                 workflow, visibleSchools, jdbc, forms, schoolYears, notifications, bodyRecipients));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(proposals.persist(any())).thenAnswer(inv -> inv.getArgument(0));
-        // asSystem chỉ đổi ngữ cảnh phân quyền — trong unit test chạy thẳng phần việc bên trong.
+        // asSystem chỉ đổi ngữ cảnh phân quyền, ở đây chạy thẳng phần việc bên trong.
         when(rowLevel.asSystem(anyString(), any(Supplier.class))).thenAnswer(inv -> ((Supplier<?>) inv.getArgument(1)).get());
         loginAs(ProcurementFixtures.chuyenVienSo());
     }
@@ -70,12 +69,12 @@ abstract class ProcurementPlanServiceTestBase {
         when(principals.current()).thenReturn(Optional.ofNullable(principal));
     }
 
-    /** Bỏ qua truy vấn có phân quyền của get(id): kế hoạch {@code id} là {@code plan}. */
+    /** Giả lập {@code get(id)} trả về kế hoạch này, bỏ qua truy vấn có phân quyền. */
     void givenPlan(ProcurementPlan plan) {
         doReturn(plan).when(service).get(plan.getId());
     }
 
-    /** Người lập kế hoạch (cột created_by_id). */
+    /** Giả lập người lập kế hoạch. */
     void givenAuthor(Long planId, Long userId) {
         when(jdbc.queryForList(contains("created_by_id"), eq(Long.class), eq(planId))).thenReturn(List.of(userId));
     }

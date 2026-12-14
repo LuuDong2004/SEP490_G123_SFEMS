@@ -74,12 +74,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * Dựng {@link EquipmentIntakeService} cho 6 sheet trình / duyệt / trả lại / từ chối / huỷ / xoá phiếu ghi tăng.
- * Mọi phụ thuộc là mock, trừ {@link VoucherWorkflow}, {@link InventoryFreeze} và {@code EquipmentService.checkCodeCapacity}
- * chạy thật trên mock để câu báo là của code thật.
+ * Dựng {@link EquipmentIntakeService} cho các test trình, duyệt, trả lại, từ chối, huỷ, xoá phiếu ghi tăng. Các phụ
+ * thuộc là mock, riêng {@link VoucherWorkflow}, {@link InventoryFreeze} và {@code EquipmentService.checkCodeCapacity}
+ * chạy thật để kiểm đúng câu báo.
  *
- * <p>Phạm vi dữ liệu mô phỏng theo chính sách dòng thật: phiếu chỉ đọc / ghi được khi cùng trường với tài khoản, và
- * lãnh đạo trường không đọc được phiếu nháp chưa từng trình (changelog 117).
+ * <p>Phạm vi dữ liệu mô phỏng chính sách dòng thật: chỉ đọc, ghi được phiếu của trường mình, và lãnh đạo trường không
+ * đọc được phiếu nháp chưa từng trình.
  */
 class IntakeActionFixture {
 
@@ -134,7 +134,6 @@ class IntakeActionFixture {
             catalogs, rooms, originSources, acquisitionMethods, equipment, workflow, entityManager, forms, schoolYears,
             campus);
 
-    // ----------------------------------------------------------------- dữ liệu
     final School anNghia = school(AN_NGHIA, "79000786", "THPT An Nghĩa");
     final School anLac = school(AN_LAC, "79000805", "THPT An Lạc");
     final Room equipmentRoom = room(50L, "Phòng thiết bị giáo dục", anNghia);
@@ -144,15 +143,15 @@ class IntakeActionFixture {
     final SchoolYear schoolYear = new SchoolYear();
     final Map<OriginRule, OriginSource> origins = new HashMap<>();
 
-    /** Chuỗi duyệt cấu hình cho phiếu ghi tăng. */
+    /** Các bước duyệt của phiếu ghi tăng. */
     List<ApprovalStep> chain = List.of(ApprovalStep.SCHOOL);
-    /** Số tệp đính kèm. */
+    /** Số tệp đính kèm của phiếu. */
     long attachments = 1;
-    /** Số mã còn lại trong bộ mã. */
+    /** Số mã thiết bị còn cấp được. */
     int codesLeft = 9999;
-    /** Phiếu đã có nhật ký duyệt. */
+    /** Phiếu đã có lịch sử duyệt chưa. */
     boolean hasEvents = false;
-    /** Biên bản kiểm kê nguồn: (trường, trạng thái) và số thiết bị thừa theo nhóm. */
+    /** Biên bản kiểm kê nguồn, mỗi dòng là (trường, trạng thái). */
     List<Object[]> sourceHead = new ArrayList<>();
     List<Object[]> sourceRows = new ArrayList<>();
 
@@ -182,7 +181,7 @@ class IntakeActionFixture {
         when(approvalFlows.chainOf(any())).thenAnswer(inv -> chain);
         when(events.existsByResourceAndVoucherId(any(), any())).thenAnswer(inv -> hasEvents);
 
-        // Phạm vi dòng: rowLevel.byId ghi lại hành động, repository.findOne áp phạm vi lên phiếu đang lưu.
+        // rowLevel.byId ghi lại hành động được hỏi, repository.findOne áp phạm vi lên phiếu đang lưu.
         when(rowLevel.byId(eq(EquipmentIntake.class), any(Action.class), anyLong())).thenAnswer(inv -> {
             lastAction = inv.getArgument(1);
             return mock(Specification.class, RETURNS_MOCKS);
@@ -190,7 +189,6 @@ class IntakeActionFixture {
         when(repository.findOne(Mockito.<Specification<EquipmentIntake>>any()))
                 .thenAnswer(inv -> Optional.ofNullable(inScope(stored) ? stored : null));
 
-        // Mã thiết bị: bộ mã 79.D2.00.TB.xxx.26.
         when(codes.parts(any(), any(), any(), any(), any()))
                 .thenReturn(Optional.of(new EquipmentCodeService.CodeParts("79", "D2", "00", "TB", "26")));
         when(codes.remaining(any(), any())).thenAnswer(inv -> codesLeft);
@@ -198,7 +196,6 @@ class IntakeActionFixture {
         doReturn(List.of()).when(equipment).generateFromIntakeLine(any());
         doReturn(null).when(equipment).generateLotFromIntakeLine(any());
 
-        // Tệp đính kèm.
         @SuppressWarnings("unchecked")
         TypedQuery<Long> count = mock(TypedQuery.class, RETURNS_SELF);
         when(count.getSingleResult()).thenAnswer(inv -> attachments);
@@ -234,36 +231,31 @@ class IntakeActionFixture {
         return true;
     }
 
-    // ----------------------------------------------------------------- tài khoản
     void signedInAs(long userId, Long schoolId, String role) {
         when(principals.current()).thenReturn(Optional.of(
                 new RowLevelPrincipal(userId, schoolId, null, null, Set.of(role), Set.of())));
     }
 
-    /** Nguyễn Vũ Nghĩa – Cán bộ thiết bị THPT An Nghĩa. */
+    /** Đăng nhập bằng cán bộ thiết bị của THPT An Nghĩa. */
     void officerNghia() {
         signedInAs(NGHIA, AN_NGHIA, "EQUIPMENT_OFFICER");
     }
 
-    /** Trần Ngọc Tú – Hiệu trưởng THPT An Nghĩa. */
+    /** Đăng nhập bằng hiệu trưởng của THPT An Nghĩa. */
     void leaderTu() {
         signedInAs(TU, AN_NGHIA, "SCHOOL_LEADER");
     }
 
-    /** Lê Bảo Nam – Hiệu trưởng THPT An Lạc. */
+    /** Đăng nhập bằng hiệu trưởng của THPT An Lạc. */
     void leaderNam() {
         signedInAs(NAM, AN_LAC, "SCHOOL_LEADER");
     }
 
-    // ----------------------------------------------------------------- phiếu
     OriginSource origin(OriginRule rule) {
         return origins.get(rule);
     }
 
-    /**
-     * Phiếu id 311 của THPT An Nghĩa: nguồn Trường tự mua sắm, hoá đơn Hồng Hà số 0001234, kinh phí Ngân sách,
-     * 1 dòng Máy chiếu 5 / 5 bộ ở Phòng thiết bị giáo dục, 12.000.000 đ.
-     */
+    /** Phiếu 311 của THPT An Nghĩa: nguồn Trường tự mua sắm, có hoá đơn và một dòng 5 bộ máy chiếu. */
     EquipmentIntake intake(VoucherStatus status) {
         EquipmentIntake intake = new EquipmentIntake();
         ReflectionTestUtils.setField(intake, "id", ID);
@@ -307,12 +299,12 @@ class IntakeActionFixture {
         return line;
     }
 
-    /** Phiếu nằm trong CSDL (repository trả về nếu nằm trong phạm vi của tài khoản). */
+    /** Đặt phiếu đang lưu, repository chỉ trả về khi phiếu nằm trong phạm vi của tài khoản. */
     void stored(EquipmentIntake intake) {
         this.stored = intake;
     }
 
-    /** Có phiếu kiểm kê nháp (chưa có số) đang kiểm. */
+    /** Giả lập có một phiếu kiểm kê nháp (chưa có số) đang kiểm. */
     void countingDraft(String title, String room) {
         Map<String, Object> row = new HashMap<>();
         row.put("code", null);
@@ -334,12 +326,11 @@ class IntakeActionFixture {
         return captor.getAllValues().stream().map(String::valueOf).toList();
     }
 
-    /** Câu báo trong sheet bỏ mã thông điệp đứng đầu (MSG33, GBR-04 …) — mã đó là số hiệu trong danh mục thông điệp. */
+    /** Câu báo trong sheet có mã thông điệp đứng đầu (ví dụ MSG33), hàm này bỏ mã đó đi. */
     static String sheetMessage(String text) {
         return text.replaceFirst("^(MSG\\d+|GBR-\\d+)\\s+", "");
     }
 
-    // ----------------------------------------------------------------- entity
     static School school(Long id, String code, String name) {
         School school = new School(null, code, name);
         ReflectionTestUtils.setField(school, "id", id);

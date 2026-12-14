@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** Sheet createSession — KK-03 Lập phiếu kiểm kê (chụp sổ thiết bị): {@link InventorySessionService#create}. */
+/** Lập phiếu kiểm kê, {@link InventorySessionService#create}. Số utcid theo sheet createSession của bộ unit test. */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventorySessionCreateTest {
 
@@ -165,7 +165,7 @@ class InventorySessionCreateTest {
     @Test
     @DisplayName("UTCID09 - B: đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" đã quá hạn nộp 01/12/2026 → vẫn lập được phiếu theo đợt")
     void utcid09() {
-        // Đợt không có cờ đóng: hạn nộp là mốc mềm (GBR-12), quá hạn vẫn lập phiếu được.
+        // Đợt không có cờ đóng, quá hạn nộp vẫn lập phiếu được.
         campaign.setDeadline(LocalDate.of(2026, 12, 1));
         campaignId = 20L;
         InventorySession saved = assertDraft(3);

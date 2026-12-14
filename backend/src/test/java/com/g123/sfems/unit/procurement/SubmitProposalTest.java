@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** submitProposal — PurchaseProposalService.submit(id), vòng duyệt thật (trường → Sở). */
+/** Trình đề xuất mua sắm với vòng duyệt thật, {@code PurchaseProposalService.submit}. Số UTCID theo bộ unit test. */
 class SubmitProposalTest extends ProposalUnitFixtures {
 
     @BeforeEach
@@ -71,7 +71,6 @@ class SubmitProposalTest extends ProposalUnitFixtures {
         p.setReason(null);
         serviceFinds(p);
 
-        // MSG21: Chưa nhập lý do đề xuất
         assertThatThrownBy(() -> service.submit(1L))
                 .isInstanceOf(FieldValidationException.class)
                 .hasMessageContaining("lý do đề xuất");
@@ -95,7 +94,6 @@ class SubmitProposalTest extends ProposalUnitFixtures {
         PurchaseProposal p = proposal(VoucherStatus.DRAFT, line(1, projector, 5, null), line(2, projector, 1, null));
         serviceFinds(p);
 
-        // MSG18: Máy chiếu đa năng chọn hai lần
         assertThatThrownBy(() -> service.submit(1L))
                 .isInstanceOf(FieldValidationException.class)
                 .hasMessageContaining("Máy chiếu đa năng")

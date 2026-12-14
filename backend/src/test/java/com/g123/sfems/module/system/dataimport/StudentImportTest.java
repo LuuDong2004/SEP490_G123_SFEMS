@@ -26,9 +26,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Trang "Học sinh" của tệp dữ liệu đầu vào (304): nhận dòng đúng (lớp ở trang Lớp học của tệp hoặc lớp đã có), báo lỗi
- * dòng sai (lớp không có, ngày sinh sai, giới tính lạ, trùng mã trong lớp); ghi xong sĩ số lớp khớp danh sách; hoàn
- * tác gỡ học sinh và trả lại sĩ số nhập tay. Tài khoản Sở tải tệp thì trang Học sinh không vào lô.
+ * Trang Học sinh của tệp dữ liệu đầu vào: nhận lớp ở trang Lớp học của tệp hoặc lớp đã có, báo lỗi dòng sai. Ghi xong
+ * thì sĩ số lớp khớp danh sách, hoàn tác thì gỡ học sinh và trả lại sĩ số nhập tay. Tài khoản Sở tải tệp thì trang Học
+ * sinh không vào lô.
  */
 @SpringBootTest
 @Transactional
@@ -92,7 +92,7 @@ class StudentImportTest {
         rows.forEach(r -> byCode.putIfAbsent(r.data().get("code") + "@" + r.data().get("class"), r));
         assertThat(byCode.get("ZT-0001@ZT-HS1").status()).isEqualTo(OnboardingValidator.OK);
         assertThat(byCode.get("ZT-0003@zt-hs1").status()).isEqualTo(OnboardingValidator.OK);
-        // Lớp đã có trên hệ thống nhận được. (Mã học sinh duy nhất trong cả năm học — xem test dưới.)
+        // Lớp đã có trên hệ thống nhận được.
         assertThat(byCode.get("ZT-0004@" + oldCode).status()).isEqualTo(OnboardingValidator.OK);
         assertThat(byCode.get("ZT-0009@KHONG-CO-LOP").messages())
                 .anySatisfy(m -> assertThat(m.text()).contains("Không có lớp"));
@@ -102,11 +102,11 @@ class StudentImportTest {
                 .anySatisfy(m -> assertThat(m.text()).contains("Giới tính"));
         assertThat(rows.stream().filter(r -> "ZT-0002".equals(r.data().get("code"))))
                 .allSatisfy(r -> assertThat(r.messages()).anySatisfy(m -> assertThat(m.text()).contains("lặp lại")));
-        // Sĩ số ghi 5 mà trang Học sinh có 2 em không lỗi của lớp: nhắc, không chặn.
+        // Sĩ số ghi 5 mà trang Học sinh có 2 em thì chỉ nhắc, không chặn.
         assertThat(onboarding.rows(batch.id(), "class").get(0).messages())
                 .anySatisfy(m -> assertThat(m.text()).contains("sĩ số tự đếm"));
 
-        // Còn dòng lỗi thì không ghi. Bỏ các dòng lỗi (giữ dòng ZT-0002 đầu — bỏ bản trùng thì nó hết lỗi) rồi ghi.
+        // Còn dòng lỗi thì không ghi. Bỏ các dòng lỗi rồi ghi, giữ dòng ZT-0002 đầu vì bỏ bản trùng thì nó hết lỗi.
         assertThatThrownBy(() -> onboarding.commit(batch.id())).isInstanceOf(FieldValidationException.class);
         long keep = byCode.get("ZT-0002@ZT-HS1").id();
         List<OnboardingService.RowEdit> skips = new ArrayList<>();
@@ -124,7 +124,7 @@ class StudentImportTest {
         assertThat(jdbc.queryForObject("SELECT gender || ' ' || to_char(birth_date, 'DD/MM/YYYY') FROM students"
                 + " WHERE class_id = ? AND code = 'ZT-0002'", String.class, newClass)).isEqualTo("FEMALE 02/11/2010");
 
-        // Hoàn tác: học sinh, lớp mới gỡ hết; lớp cũ về lại sĩ số nhập tay.
+        // Hoàn tác thì gỡ hết học sinh và lớp mới, lớp cũ về lại sĩ số nhập tay.
         onboarding.rollback(batch.id());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM students WHERE code LIKE 'ZT-%' AND school_id = ?",
                 Integer.class, school)).isZero();
@@ -133,7 +133,7 @@ class StudentImportTest {
         assertThat(count(oldClass)).isEqualTo(40);
     }
 
-    /** Mã học sinh duy nhất trong cả năm học (mọi lớp), tuổi 3–25 — cùng luật form, báo ngay ở bước kiểm. */
+    /** Mã học sinh không trùng trong cả năm học và ngày sinh phải hợp lý, báo ngay ở bước kiểm. */
     @Test
     void studentCodeIsUniqueAcrossClassesOfTheYearAndAgeIsPlausible() {
         long school = signIn("SCHOOL_STAFF");
@@ -213,7 +213,10 @@ class StudentImportTest {
                 classId);
     }
 
-    /** Một tài khoản mang vai {@code role}, không giới hạn cơ sở, của trường có lớp năm hiện hành; trả id trường. */
+    /**
+     * Đăng nhập bằng một tài khoản mang vai {@code role}, quản lý cả trường, của trường có lớp hiện hành. Trả id
+     * trường.
+     */
     private long signIn(String role) {
         List<String> names = jdbc.queryForList("""
                 SELECT u.username FROM users u JOIN user_schools us ON us.id = u.id

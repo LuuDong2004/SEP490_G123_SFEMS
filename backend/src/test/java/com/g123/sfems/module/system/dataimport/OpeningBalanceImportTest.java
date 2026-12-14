@@ -15,8 +15,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Trường đã khoá khai thiết bị ban đầu: tệp nhập vẫn ghi được phòng, cán bộ, lớp; dòng trang Thiết bị được bỏ qua kèm
- * lời giải thích (không chặn cả lô). Trường chưa khoá: dòng thiết bị kiểm như thường.
+ * Trường đã khoá khai thiết bị ban đầu thì tệp nhập vẫn ghi được phòng, cán bộ, lớp, dòng của trang Thiết bị bị bỏ qua
+ * kèm lời giải thích. Trường chưa khoá thì dòng thiết bị kiểm như thường.
  */
 @SpringBootTest
 @Transactional
@@ -54,10 +54,7 @@ class OpeningBalanceImportTest {
         assertThat(results.get(1L).status()).isNotEqualTo(OnboardingValidator.SKIPPED);
     }
 
-    /**
-     * D-005 (TS07-05, USA-04): dòng ghi Mã cũ mà số lượng lớn hơn 1 phải bị bắt ngay ở bước kiểm tra, đúng cột Mã cũ,
-     * đúng nguyên nhân — không để lọt tới lúc ghi rồi báo "mã đã tồn tại".
-     */
+    /** Dòng ghi Mã cũ mà số lượng lớn hơn 1 phải bị báo ngay ở bước kiểm tra, đúng cột Mã cũ. */
     @Test
     void legacyCodeWithSeveralCopiesFailsAtCheckOnLegacyColumn() {
         Map<Long, Result> results = validator.validate(school, List.of(new Staged(1L, OnboardingSheet.EQUIPMENT, 6,

@@ -25,10 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.PlatformTransactionManager;
 
-/**
- * Loại tệp đính kèm chung (GBR-13, MSG46): TXT được nhận, và câu báo khi sai loại kể đủ các loại nhận — có TXT
- * (quyết định 13/12/2026, trước đây câu báo bỏ sót TXT dù máy chủ vẫn nhận).
- */
+/** Loại tệp đính kèm chung: TXT được nhận, và câu báo khi sai loại phải kể đủ các loại được nhận. */
 class AttachmentFormatTest {
 
     static final String MSG46 = "Chỉ nhận PDF, ảnh, tài liệu văn phòng, TXT, CSV, ZIP hoặc XML hoá đơn điện tử";
@@ -43,7 +40,7 @@ class AttachmentFormatTest {
         repository = mock(AttachmentRepository.class);
         records = mock(RecordAccessRegistry.class);
         storage = mock(ObjectStorage.class);
-        // Tài nguyên không siết luật riêng (allowedExtensions() mặc định null): dùng bộ loại tệp chung.
+        // Tài nguyên không khai loại tệp riêng (allowedExtensions() trả null) nên dùng bộ loại tệp chung.
         when(records.rulesOf(anyString())).thenReturn(new RecordAccess() {
             @Override
             public String resource() {

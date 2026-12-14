@@ -19,9 +19,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sheet "returnPlan" — ProcurementPlanService.returnToDraft(Long id, String note) (NC-06 2a: trả lại kế hoạch
- * KHMS-2027-001). Người trả lại: Võ Thị Thu – Phó Giám đốc Sở GD&ĐT TP.HCM; người lập: Trần Quốc Bảo (501). Lý do bắt
- * buộc, tối thiểu 5 ký tự, phải có chữ.
+ * Trả lại kế hoạch mua sắm, {@code ProcurementPlanService.returnToDraft}. Lý do bắt buộc, tối thiểu 5 ký tự và phải có
+ * chữ. Số utcid theo sheet returnPlan của bộ unit test.
  */
 class ProcurementPlanServiceReturnTest extends ProcurementPlanServiceTestBase {
 

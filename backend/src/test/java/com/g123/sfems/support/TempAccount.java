@@ -11,8 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
- * Tài khoản quản trị tạm cho test phải sai mật khẩu, khoá tạm, đổi mật khẩu — không đụng tài khoản thử dùng chung
- * trên CSDL thật. {@link #drop()} xoá nó cùng các dòng trỏ tới nó (phiên, nhật ký đăng nhập).
+ * Tài khoản quản trị tạm cho test cần nhập sai mật khẩu, khoá tạm, đổi mật khẩu, để không đụng tài khoản dùng chung.
+ * {@link #drop()} xoá tài khoản cùng các dòng trỏ tới nó.
  */
 public final class TempAccount {
 

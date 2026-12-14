@@ -21,7 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet "createPlan" — ProcurementPlanService.create(ProcurementPlanService.Input input) (NC-05: lập kế hoạch). */
+/** Lập kế hoạch mua sắm, {@code ProcurementPlanService.create}. Số utcid theo sheet createPlan của bộ unit test. */
 class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
 
     static final String TITLE = "Kế hoạch mua sắm thiết bị năm 2027";
@@ -151,7 +151,7 @@ class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
                 LocalDate.of(2026, 12, 1), "  Ưu tiên phòng thí nghiệm Vật lý  ", null, null);
         ProcurementPlan plan = service.create(in);
         assertThat(plan.getTitle()).isEqualTo(TITLE);
-        // Ngày lập do hệ thống đặt: ngày gửi lên bị bỏ qua.
+        // Ngày lập do hệ thống đặt, ngày gửi lên bị bỏ qua.
         assertThat(plan.getPlanDate()).isEqualTo(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
         assertThat(plan.getNote()).isEqualTo("Ưu tiên phòng thí nghiệm Vật lý");
     }

@@ -28,8 +28,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sheet "submitProposal" — PurchaseProposalService.submit(Long id) (NC-02: trình đề xuất). Đề xuất MS-2027-001 của
- * THPT Nguyễn Thị Minh Khai, ngày đề xuất 23/11/2026.
+ * Trình đề xuất mua sắm, {@code PurchaseProposalService.submit}. Số utcid theo sheet submitProposal của bộ unit test.
  */
 class PurchaseProposalServiceSubmitTest extends PurchaseProposalServiceTestBase {
 

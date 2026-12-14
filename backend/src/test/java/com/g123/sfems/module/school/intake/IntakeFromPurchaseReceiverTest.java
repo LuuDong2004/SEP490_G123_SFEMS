@@ -32,10 +32,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
-/**
- * D-006 (NC-07, PN-01 bước 6): phiếu ghi tăng nháp lập từ đề xuất / kế hoạch mua sắm phải điền sẵn Người nhận là cán bộ
- * đang lập, như phiếu lập tay — không để trống.
- */
+/** Phiếu ghi tăng nháp lập từ đề xuất mua sắm phải điền sẵn người nhận là cán bộ đang lập. */
 class IntakeFromPurchaseReceiverTest {
 
     IntakeFixture f;
@@ -82,7 +79,7 @@ class IntakeFromPurchaseReceiverTest {
         assertThat(details).containsEntry("receiverName", "Trần Thị Nhận").containsEntry("receiverPosition", "Chưa xác định");
     }
 
-    /** Tên tài khoản không qua luật họ tên (có chữ số) thì để trống, như form — không điền thứ mà chính form chặn. */
+    /** Tên tài khoản không đúng quy tắc họ tên (có chữ số) thì để trống người nhận. */
     @Test
     void accountNameFailingPersonRuleIsLeftEmpty() {
         when(staffQuery.getResultList()).thenReturn(List.of());

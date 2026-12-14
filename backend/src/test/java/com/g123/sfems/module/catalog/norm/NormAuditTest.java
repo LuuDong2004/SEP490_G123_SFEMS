@@ -23,7 +23,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Danh mục tối thiểu phẳng: bộ đang áp dụng thêm / sửa / xoá trực tiếp, nhật ký ghi cả ba. */
+/** Bộ định mức đang áp dụng được thêm, sửa, xoá trực tiếp, mỗi lần đều ghi nhật ký. */
 @SpringBootTest
 @Transactional
 class NormAuditTest {
@@ -114,19 +114,19 @@ class NormAuditTest {
                 .isInstanceOf(FieldValidationException.class).hasMessageContaining("văn bản căn cứ");
     }
 
-    /** Bản nháp: văn bản căn cứ chọn ở form cũng ghi lên dòng (trước đây dòng mới hiện "Chưa có căn cứ"). */
+    /** Bản nháp cũng lưu văn bản căn cứ chọn ở form lên dòng định mức. */
     @Test
     void draftRowTakesTheChosenLegalDocumentAsBasis() {
         Long standard = jdbc.queryForObject(
                 "SELECT id FROM equipment_standards WHERE status = 'ACTIVE' ORDER BY id LIMIT 1", Long.class);
-        // Đổi bộ thành nháp trong giao dịch thử (rollback sau ca); bộ chưa nạp vào phiên JPA nên service đọc trạng thái mới.
+        // Phải đổi sang nháp trước khi bộ định mức được nạp vào phiên JPA, để service đọc trạng thái mới.
         jdbc.update("UPDATE equipment_standards SET status = 'DRAFT', active = false WHERE id = ?", standard);
         Long legal = jdbc.queryForObject("SELECT id FROM legal_documents ORDER BY id LIMIT 1", Long.class);
         String code = jdbc.queryForObject("SELECT code FROM legal_documents WHERE id = ?", String.class, legal);
         EquipmentNorm n = norms.create(row(standard, "Thiết bị thử căn cứ bản nháp", legal));
         assertThat(n.getSourceDocument()).isNotNull();
         assertThat(n.getSourceDocument().getDocumentNo()).isEqualToIgnoringCase(code.trim());
-        // Bản nháp không chọn văn bản (nhập Excel, đọc phụ lục): dòng vẫn thêm được.
+        // Không chọn văn bản thì dòng vẫn thêm được.
         assertThat(norms.create(row(standard, "Thiết bị thử không căn cứ", null)).getId()).isNotNull();
     }
 

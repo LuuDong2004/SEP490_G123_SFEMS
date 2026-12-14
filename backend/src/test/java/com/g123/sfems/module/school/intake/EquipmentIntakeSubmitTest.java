@@ -27,7 +27,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet submitIntake — PN-02 Trình phiếu ghi tăng: {@link EquipmentIntakeService#submit}. */
+/** Trình phiếu ghi tăng, {@link EquipmentIntakeService#submit}. Số utcid theo sheet submitIntake của bộ unit test. */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class EquipmentIntakeSubmitTest {
 
@@ -46,7 +46,7 @@ class EquipmentIntakeSubmitTest {
         return intake.getLines().get(0);
     }
 
-    /** Lỗi khi trình: phiếu vẫn Nháp, không cấp số, không ghi nhật ký. */
+    /** Bị chặn khi trình thì phiếu vẫn là nháp, không cấp số, không ghi lịch sử. */
     private void assertRefused(String message) {
         assertThatThrownBy(() -> f.service.submit(311L)).isInstanceOf(FieldValidationException.class)
                 .hasMessage(message);
@@ -213,7 +213,6 @@ class EquipmentIntakeSubmitTest {
     @DisplayName("UTCID17 - A: đang có phiếu kiểm kê nháp cả trường \"Kiểm kê toàn địa bàn năm học 2026-2027\" → số liệu đang khoá")
     void utcid17() {
         f.frozenBy(null, "Kiểm kê toàn địa bàn năm học 2026-2027", null);
-        // D-03: đúng nguyên văn kết quả mong đợi, không thêm câu nào sau "số liệu đang khoá."
         assertThatThrownBy(() -> f.service.submit(311L)).isInstanceOf(FieldValidationException.class)
                 .hasMessage("Đang kiểm kê cả trường theo phiếu kiểm kê nháp \"Kiểm kê toàn địa bàn năm học 2026-2027\""
                         + " — số liệu đang khoá.");
@@ -221,7 +220,7 @@ class EquipmentIntakeSubmitTest {
         verifyNoInteractions(f.numbers, f.events);
     }
 
-    /** Phiếu nguồn Kiểm kê thừa lập từ biên bản: bỏ hoá đơn, kinh phí như hàng không mua. */
+    /** Phiếu kiểm kê thừa không có hoá đơn và nguồn kinh phí. */
     private void surplusWithoutInvoice() {
         intake.setSupplier(null);
         intake.setDocumentNo(null);

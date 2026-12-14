@@ -19,7 +19,9 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet deleteIntake — PN-01 Xoá phiếu ghi tăng nháp: {@link EquipmentIntakeService#delete}. */
+/**
+ * Xoá phiếu ghi tăng nháp, {@link EquipmentIntakeService#delete}. Số utcid theo sheet deleteIntake của bộ unit test.
+ */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class EquipmentIntakeDeleteTest {
 
@@ -37,7 +39,7 @@ class EquipmentIntakeDeleteTest {
         f.stored(intake);
     }
 
-    /** Phiếu đã có nhật ký duyệt (voucher_events). */
+    /** Giả lập phiếu đã có lịch sử duyệt. */
     private void hasHistory() {
         when(f.events.existsByResourceAndVoucherId(EquipmentIntakeService.RESOURCE_NAME, 311L)).thenReturn(true);
     }

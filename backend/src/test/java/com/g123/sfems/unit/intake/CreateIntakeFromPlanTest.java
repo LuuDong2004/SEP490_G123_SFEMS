@@ -51,14 +51,14 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Sheet createIntakeFromPlan (Report 5.1) — {@code PurchaseProposalService.createIntake(Long, List<IntakePick>)}.
- * Không CSDL, không Spring context: repo / phạm vi dữ liệu / dịch vụ phiếu ghi tăng đều là mock.
+ * Lập phiếu ghi tăng từ đề xuất mua sắm, {@code PurchaseProposalService.createIntake}. Mọi phụ thuộc là mock.
+ * Số UTCID theo sheet createIntakeFromPlan của bộ unit test.
  */
 class CreateIntakeFromPlanTest {
 
     static final long PROPOSAL_ID = 425L;
-    static final long SCHOOL_AN_NGHIA = 786L; // THPT An Nghĩa (79000786)
-    static final long SCHOOL_AN_LAC = 805L;   // THPT An Lạc (79000805)
+    static final long SCHOOL_AN_NGHIA = 786L;
+    static final long SCHOOL_AN_LAC = 805L;
 
     static final String NAME_543 = "Bộ thiết bị để vẽ trên bảng trong dạy học toán";
     static final String NAME_544 = "Bộ thiết bị dạy học về các đường cônic";
@@ -75,7 +75,7 @@ class CreateIntakeFromPlanTest {
     PurchaseProposalService service;
 
     PurchaseProposal proposal;
-    /** Trường của tài khoản đang đăng nhập — phạm vi dữ liệu của RowLevelSecurity. */
+    /** Trường của tài khoản đang đăng nhập, dùng để giả lập phạm vi dữ liệu. */
     long loginSchool;
     Map<Long, Integer> received = new HashMap<>();
     Map<Long, Integer> pending = new HashMap<>();
@@ -97,7 +97,7 @@ class CreateIntakeFromPlanTest {
         Specification<PurchaseProposal> any = (root, q, cb) -> null;
         lenient().when(rowLevel.<PurchaseProposal>byId(eq(PurchaseProposal.class), any(), any())).thenReturn(any);
         lenient().when(campus.<PurchaseProposal>pinned(any())).thenReturn(any);
-        // Phạm vi dữ liệu: tài khoản chỉ thấy / ghi được đề xuất của trường mình.
+        // Tài khoản chỉ thấy và ghi được đề xuất của trường mình.
         lenient().when(repository.findOne(any(Specification.class))).thenAnswer(inv ->
                 proposal != null && proposal.getSchool().getId() == loginSchool
                         ? Optional.of(proposal) : Optional.empty());
@@ -114,12 +114,10 @@ class CreateIntakeFromPlanTest {
                     return intake;
                 });
 
-        // Mặc định: Nguyễn Vũ Nghĩa – CBTB THPT An Nghĩa; đề xuất MS-79000786-26-0001 hoàn tất trong KHMS-2027-002.
+        // Mặc định: cán bộ của THPT An Nghĩa, đề xuất đã hoàn tất với ba dòng 8, 3 và 38 bộ.
         loginSchool = SCHOOL_AN_NGHIA;
         proposal = proposal(VoucherStatus.COMPLETED, 8, 3, 38);
     }
-
-    // ------------------------------------------------------------------ dựng dữ liệu
 
     static void setId(Object entity, Long id) {
         Class<?> c = entity.getClass();
@@ -212,8 +210,6 @@ class CreateIntakeFromPlanTest {
         verify(intakes, never()).createFromPurchase(anyLong(), any(), any(), anyString(), any(), any(), any());
     }
 
-    // ------------------------------------------------------------------ ca kiểm thử
-
     @Test
     @DisplayName("createIntakeFromPlan UTCID01")
     void utcid01() {
@@ -278,7 +274,7 @@ class CreateIntakeFromPlanTest {
     @Test
     @DisplayName("createIntakeFromPlan UTCID07")
     void utcid07() {
-        // Dòng 650 (Bảng nhóm) thuộc đề xuất MS-79000805-26-0001, không có trong đề xuất 425.
+        // Dòng 650 thuộc đề xuất của trường khác.
         expectFieldError(List.of(new IntakePick(650L, 1)), "Dòng không thuộc đề xuất này");
     }
 
@@ -292,7 +288,7 @@ class CreateIntakeFromPlanTest {
     @Test
     @DisplayName("createIntakeFromPlan UTCID09")
     void utcid09() {
-        // NK-79000786-26-0001 đã nhập đủ 8 / 3 / 38 bộ (đã hoàn tất).
+        // Phiếu ghi tăng trước đã nhập đủ cả ba dòng.
         received.putAll(Map.of(CAT_543, 8, CAT_544, 3, CAT_545, 38));
         proposal.setIntakeId(310L);
         expectFieldError(null, "Đề xuất này đã nhập đủ hàng");
@@ -301,7 +297,7 @@ class CreateIntakeFromPlanTest {
     @Test
     @DisplayName("createIntakeFromPlan UTCID10")
     void utcid10() {
-        // Đợt trước đã nhập 5 bộ dòng 543.
+        // Đợt trước đã nhập 5 bộ của dòng 543.
         received.put(CAT_543, 5);
         proposal.setIntakeId(310L);
         nextIntakeId = 311L;
@@ -324,7 +320,7 @@ class CreateIntakeFromPlanTest {
     @Test
     @DisplayName("createIntakeFromPlan UTCID12")
     void utcid12() {
-        // Phiếu 310 đã nhập đủ 8 bộ dòng 543, đề xuất nhớ phiếu 310.
+        // Đợt trước đã nhập đủ 8 bộ của dòng 543.
         received.put(CAT_543, 8);
         proposal.setIntakeId(310L);
         nextIntakeId = 311L;
@@ -341,7 +337,7 @@ class CreateIntakeFromPlanTest {
     @Test
     @DisplayName("createIntakeFromPlan UTCID13")
     void utcid13() {
-        // Phiếu nháp khác đang giữ 38 bộ dòng 545: tính vào số đã nhập, phần đang ở phiếu chưa hoàn tất.
+        // Một phiếu nháp khác đang giữ đủ 38 bộ của dòng 545, phần này vẫn tính là đã nhập.
         received.put(CAT_545, 38);
         pending.put(CAT_545, 38);
         proposal.setIntakeId(310L);
@@ -352,7 +348,7 @@ class CreateIntakeFromPlanTest {
     @Test
     @DisplayName("createIntakeFromPlan UTCID14")
     void utcid14() {
-        // Lê Bảo Nam – Hiệu trưởng THPT An Lạc: đề xuất 425 của THPT An Nghĩa nằm ngoài phạm vi dữ liệu.
+        // Hiệu trưởng THPT An Lạc không thấy đề xuất của THPT An Nghĩa.
         loginSchool = SCHOOL_AN_LAC;
         assertThatThrownBy(() -> service.createIntake(PROPOSAL_ID, null))
                 .isInstanceOf(ResourceNotFoundException.class)

@@ -25,8 +25,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Bước 5 / 7: đề xuất mua sắm lập từ số thiếu (đúng số thiếu theo điều chỉnh), mỗi dòng có căn cứ truy ngược; căn cứ
- * cho biết năm học đã chốt chưa (không chặn trình — trưởng nhóm 23/11/2026).
+ * Đề xuất mua sắm lập từ số thiếu của năm học: lấy đúng số thiếu, mỗi dòng có căn cứ truy ngược. Căn cứ cho biết trường
+ * đã xác nhận khai năm học chưa.
  */
 @SpringBootTest
 @Transactional
@@ -60,7 +60,6 @@ class YearGapTest {
 
     @Test
     void proposalTakesTheShortageAndFlagsTheOpenYear() {
-        // Trường thử và cán bộ thiết bị chọn theo vai (TestAccounts).
         Long school = TestAccounts.school(jdbc);
         signIn(TestAccounts.schoolStaff(jdbc));
         Long year = jdbc.queryForObject("SELECT id FROM school_years WHERE is_current", Long.class);
@@ -77,7 +76,7 @@ class YearGapTest {
         assertThat(traces).hasSize(1);
         assertThat(traces.get(0).requiredTt()).isEqualTo(shortRow.requiredTt());
         assertThat(traces.get(0).campusName()).isEqualTo(shortRow.campusName());
-        // Trường chưa xác nhận đã khai năm học: căn cứ mang cờ để màn hình gắn nhãn — không chặn trình.
+        // Trường chưa xác nhận thì căn cứ mang cờ để màn hình gắn nhãn, không chặn trình.
         assertThat(traces.get(0).yearConfirmed()).isFalse();
         jdbc.update("""
                 INSERT INTO school_year_profiles (school_id, school_year_id, campus_id, status, confirmed_at)

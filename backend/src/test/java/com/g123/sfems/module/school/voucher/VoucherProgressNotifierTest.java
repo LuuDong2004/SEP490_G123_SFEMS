@@ -10,10 +10,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Câu tìm người duyệt chạy được trên schema thật. Mọi lần trình / duyệt một cấp đều đi qua đây; trước đây câu SQL
- * còn ghép bảng {@code user_ubnds} đã xoá ở changelog 252 nên MỌI phiếu trình đều lỗi 500.
- */
+/** Câu SQL tìm người duyệt chạy được trên schema thật. Mọi lần trình hoặc duyệt một cấp đều dùng câu này. */
 @SpringBootTest
 @Transactional
 class VoucherProgressNotifierTest {
@@ -29,7 +26,7 @@ class VoucherProgressNotifierTest {
         Long schoolId = jdbc.query("SELECT us.school_id FROM user_schools us ORDER BY us.id LIMIT 1",
                 rs -> rs.next() ? rs.getLong(1) : null);
         Assumptions.assumeTrue(schoolId != null, "Thiếu tài khoản trường");
-        // Phiếu chạm một cơ sở (lãnh đạo cơ sở đó + cả trường) và chạm nhiều cơ sở (chỉ lãnh đạo cả trường).
+        // Phiếu không gắn cơ sở, chạm một cơ sở và chạm nhiều cơ sở.
         for (java.util.Set<Long> campuses : java.util.List.of(java.util.Set.<Long>of(), java.util.Set.of(1L),
                 java.util.Set.of(1L, 2L))) {
             for (ApprovalStep step : ApprovalStep.values()) {

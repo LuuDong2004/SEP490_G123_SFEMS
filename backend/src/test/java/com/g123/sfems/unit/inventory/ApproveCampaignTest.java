@@ -10,7 +10,7 @@ import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Unit test duyệt đợt kiểm kê, theo bảng UTCID. */
+/** Duyệt đợt kiểm kê. Số UTCID theo bộ unit test. */
 class ApproveCampaignTest extends CampaignFixture {
 
     static final String OK = "Đồng ý phát động";

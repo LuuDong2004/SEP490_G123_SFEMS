@@ -19,8 +19,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Chuẩn CSVC THPT (changelog 291, theo 14/VBHN-BGDĐT): tổng phòng học bộ môn, phòng kết hợp truyền thống – Đoàn, quy tắc
- * chỉ xét khi có phòng, thư viện tính trên 30% học sinh.
+ * Chuẩn CSVC cấp THPT: tổng số phòng học bộ môn, phòng dùng kết hợp, chuẩn chỉ xét khi có phòng, thư viện tính theo 30%
+ * học sinh.
  */
 @SpringBootTest
 @Transactional
@@ -32,7 +32,7 @@ class FacilityStandardThptTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    /** Phạm vi trường không phải thứ test này xét: không người gọi thì thấy mọi trường. */
+    /** Giả lập để test không phụ thuộc phạm vi trường của người gọi. */
     @MockitoBean
     VisibleSchools visible;
 
@@ -91,7 +91,7 @@ class FacilityStandardThptTest {
                 "T" + UUID.randomUUID().toString().substring(0, 8), area, type);
     }
 
-    /** Mục của loại theo khoá hệ thống (312) — mã hiển thị là LPH…, đổi theo quy tắc sinh mã. */
+    /** Mục đánh giá của một loại phòng, tìm theo khoá hệ thống vì mã hiển thị có thể đổi. */
     private Item item(String type) {
         String code = jdbc.queryForObject("SELECT code FROM room_types WHERE system_key = ?", String.class, type);
         Evaluation e = service.evaluate(school);

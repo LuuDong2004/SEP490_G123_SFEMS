@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
-/** Khung thư chung: nội dung người dùng nhập bị thoát HTML, có nút + đường dẫn dự phòng, bản chữ thuần đủ ý. */
+/** Khung thư chung: nội dung người dùng nhập được escape, có nút kèm đường dẫn dự phòng, bản chữ thuần đủ ý. */
 class MailTemplateTest {
 
     private final MailContent content = MailContent.titled("Đề xuất <ĐX-01> bị trả lại")

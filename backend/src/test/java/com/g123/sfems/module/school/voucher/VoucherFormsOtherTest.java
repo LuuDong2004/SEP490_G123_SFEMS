@@ -9,9 +9,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/**
- * Ô chọn của phần chứng từ có mục "Khác" để gõ tay.
- */
+/** Ô chọn của phần chứng từ có mục "Khác" để gõ tay. */
 class VoucherFormsOtherTest {
 
     private final VoucherForms forms = new VoucherForms(null);
@@ -57,7 +55,7 @@ class VoucherFormsOtherTest {
                 .isInstanceOf(FieldValidationException.class);
     }
 
-    /** "Người khác" của ô cán bộ: họ tên gõ tay giữ lại (đã gọn khoảng trắng); chuỗi không phải họ tên bị chặn. */
+    /** Họ tên gõ tay ở mục "Khác" của ô cán bộ được giữ lại và gọn khoảng trắng, chuỗi không phải họ tên bị chặn. */
     @Test
     void staffOtherKeepsTypedPersonName() {
         String json = forms.header("inventory_sessions",

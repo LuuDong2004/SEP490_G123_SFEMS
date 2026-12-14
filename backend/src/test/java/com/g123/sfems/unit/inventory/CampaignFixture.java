@@ -32,7 +32,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Mock chung cho InventoryCampaignService: không CSDL, JdbcTemplate trả lời theo câu SQL. */
+/** Mock chung cho InventoryCampaignService, JdbcTemplate trả lời theo câu SQL nên không cần CSDL. */
 abstract class CampaignFixture {
 
     static final String TITLE = "Kiểm kê toàn địa bàn năm học 2026-2027";
@@ -50,7 +50,7 @@ abstract class CampaignFixture {
     SchoolYearService schoolYears = mock(SchoolYearService.class);
     NotificationService notifications = mock(NotificationService.class);
 
-    /** Số đợt "đang mở cùng ngày hiệu lực" mà CSDL đếm được. */
+    /** Số đợt khác cùng ngày hiệu lực mà CSDL đếm được. */
     int twins = 0;
     Long author = 130L;
     List<Long> leaders = new ArrayList<>(List.of(129L));
@@ -91,7 +91,7 @@ abstract class CampaignFixture {
         when(managedSchools.isCityBody(1L)).thenReturn(true);
     }
 
-    /** Chuyên viên / lãnh đạo Sở (managing body 1). */
+    /** Đăng nhập bằng tài khoản của Sở. */
     void loginSo(long userId) {
         login(new RowLevelPrincipal(userId, null, 1L, null, Set.of("SO_STAFF"), Set.of()));
     }
@@ -108,7 +108,7 @@ abstract class CampaignFixture {
         when(principals.current()).thenReturn(Optional.of(p));
     }
 
-    /** Đợt id 20 của Sở, hiệu lực 26/11/2026, kết thúc 31/12/2026; repository chỉ thấy nếu {@code visible}. */
+    /** Đợt 20 của Sở, hiệu lực 26/11/2026, hạn nộp 31/12/2026. Repository chỉ trả về khi {@code visible}. */
     @SuppressWarnings("unchecked")
     InventoryCampaign campaign(InventoryCampaign.Status status, boolean visible) {
         InventoryCampaign c = new InventoryCampaign();
@@ -147,7 +147,7 @@ abstract class CampaignFixture {
                 f.set(target, value);
                 return;
             } catch (NoSuchFieldException e) {
-                // lên lớp cha
+                // Không có ở lớp này thì tìm tiếp ở lớp cha.
             } catch (IllegalAccessException e) {
                 throw new IllegalStateException(e);
             }

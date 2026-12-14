@@ -24,12 +24,12 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Báo cáo kết quả kiểm kê (BC-05): các cột theo Báo cáo 3, đếm khớp biên bản. */
+/** Báo cáo kết quả kiểm kê: các cột và số đếm khớp phiếu kiểm kê. */
 @SpringBootTest
 @Transactional
 class InventoryReportTest {
 
-    /** Ngày kiểm kê xa, không đụng biên bản thật. */
+    /** Ngày kiểm kê xa để không trùng phiếu thật. */
     private static final LocalDate DAY = LocalDate.of(2098, 6, 15);
 
     @Autowired
@@ -73,7 +73,7 @@ class InventoryReportTest {
         SecurityContextHolder.clearContext();
     }
 
-    /** 5.3 BC05-01: 5 thiết bị — khớp, không thấy, sai vị trí, sai tình trạng, khớp — và 1 thiết bị thừa. */
+    /** Năm thiết bị (hai khớp, một không thấy, một sai vị trí, một sai tình trạng) và một thiết bị thừa. */
     @Test
     void countsMatchTheMinutes() {
         long session = jdbc.queryForObject("INSERT INTO inventory_sessions (school_id, code, title, inventory_date, status,"

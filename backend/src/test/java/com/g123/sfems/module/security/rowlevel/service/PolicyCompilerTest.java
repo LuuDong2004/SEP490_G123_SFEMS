@@ -20,13 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * T3 — normalisation, and the checks that happen when a policy is saved.
- *
- * <p>No database and no Spring context: the compiler is a pure function of a
- * tree and a resource declaration, and keeping it testable that way is most of
- * why the compiled form is a separate type from the authored one.
- */
+/** Chuẩn hoá cây điều kiện và các phép kiểm khi lưu một chính sách. Không cần CSDL hay Spring context. */
 class PolicyCompilerTest {
 
     private RowLevelRegistry registry;
@@ -56,14 +50,12 @@ class PolicyCompilerTest {
                     { "field": "departmentOfEducation.id", "op": "eq", "value": { "ctx": "user.schoolId" } }
                 ]}}""");
 
-        // De Morgan: not(all) became any.
+        // Theo De Morgan, not(all) thành any.
         ScopePlan.Any any = assertInstanceOf(ScopePlan.Any.class, plan);
         assertEquals(2, any.nodes().size());
 
-        // Each operator was replaced by its own negation rather than being
-        // wrapped. This is the property that keeps the EXISTS in the SQL
-        // compiler two-valued in a way that agrees with the in-memory one --
-        // see ScopePlan for the null-foreign-key case it exists to prevent.
+        // Mỗi toán tử được thay bằng toán tử phủ định của nó chứ không bọc thêm NOT. Nhờ vậy EXISTS trong SQL cho cùng
+        // kết quả với phép xét trong bộ nhớ khi khoá ngoại null, xem ScopePlan.
         assertEquals(Op.NE, ((ScopePlan.Leaf) any.nodes().get(0)).op());
         assertEquals(Op.NE, ((ScopePlan.Leaf) any.nodes().get(1)).op());
         assertTrue(containsNoNegationNode(plan));
@@ -124,9 +116,7 @@ class PolicyCompilerTest {
                 compileCheck(Action.WRITE, """
                         { "field": "createdAt", "op": "gte", "value": { "ctx": "user.id" } }"""));
 
-        // The point of the message: it is refused here, with a reason, rather
-        // than discovered later as a create that is turned down for no visible
-        // cause.
+        // Phải từ chối ngay lúc lưu chính sách kèm lý do, không để tới lúc tạo bản ghi mới lỗi.
         assertTrue(failure.getMessage().contains("createdAt"));
         assertTrue(failure.getMessage().contains("saved"));
     }
@@ -134,10 +124,8 @@ class PolicyCompilerTest {
     @Test
     @DisplayName("The same field is fine in the USING clause, which only ever runs on a row that exists")
     void notCheckSafeAppliesOnlyToTheCheckClause() {
-        // USING is evaluated against a row loaded from the database, which
-        // necessarily has a createdAt. Only the check on a freshly created row
-        // would be reading a value that is not there yet, so restricting both
-        // clauses would forbid a perfectly workable rule.
+        // USING xét trên dòng đã có trong CSDL nên luôn có createdAt. Chỉ phép kiểm trên dòng vừa tạo mới chưa có giá
+        // trị này.
         ScopePlan plan = compile(Action.WRITE, """
                 { "field": "createdAt", "op": "gte", "value": { "lit": "2020-01-01T00:00:00Z" } }""");
         assertInstanceOf(ScopePlan.Leaf.class, plan);
@@ -146,8 +134,7 @@ class PolicyCompilerTest {
     @Test
     @DisplayName("The same field is fine in a read policy — only write has the flush problem")
     void notCheckSafeAppliesOnlyToWrite() {
-        // createdAt is NOT NULL on a persisted row, so isNull is not among its
-        // operators either -- a range is the comparison that makes sense here.
+        // createdAt là NOT NULL nên không nhận isNull, dùng phép so khoảng.
         ScopePlan plan = compile(Action.READ, """
                 { "field": "createdAt", "op": "gte", "value": { "lit": "2020-01-01T00:00:00Z" } }""");
         assertInstanceOf(ScopePlan.Leaf.class, plan);
@@ -167,8 +154,7 @@ class PolicyCompilerTest {
     @Test
     @DisplayName("An operator the field's type cannot support is refused")
     void wrongOperatorForTypeIsRefused() {
-        // Ordering an enum would compare the stored names alphabetically, which
-        // looks like a working comparison and answers a different question.
+        // So thứ tự trên enum sẽ so tên theo bảng chữ cái, ra kết quả sai nghĩa.
         assertThrows(PolicyValidationException.class, () ->
                 compile(Action.READ, """
                         { "field": "status", "op": "gt", "value": { "lit": "INACTIVE" } }"""));
@@ -208,9 +194,7 @@ class PolicyCompilerTest {
     }
 
     private static boolean containsNoNegationNode(ScopePlan plan) {
-        // There is no Not case in ScopePlan at all -- the type system already
-        // says this. The assertion is here so that the day somebody adds one
-        // back, this test is what tells them why they should not.
+        // ScopePlan không có nút Not vì phủ định đã được đẩy xuống từng toán tử.
         return switch (plan) {
             case ScopePlan.Leaf ignored -> true;
             case ScopePlan.All all -> all.nodes().stream().allMatch(PolicyCompilerTest::containsNoNegationNode);

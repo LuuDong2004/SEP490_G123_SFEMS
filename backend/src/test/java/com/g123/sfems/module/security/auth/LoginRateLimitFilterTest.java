@@ -9,10 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-/**
- * Giới hạn 30 lần bị từ chối / 10 phút theo máy (Báo cáo 3 HT-01 3d, MSG81) đếm chung mọi node qua Redis, và Redis
- * hỏng thì quay về đếm trong máy chứ không chặn người dùng.
- */
+/** Giới hạn 30 lần bị từ chối trong 10 phút theo IP, đếm chung mọi node qua Redis. Redis hỏng thì đếm trong máy. */
 class LoginRateLimitFilterTest {
 
     private static final FilterChain WRONG_PASSWORD = (req, res) -> ((MockHttpServletResponse) res).setStatus(401);
@@ -33,14 +30,14 @@ class LoginRateLimitFilterTest {
         LoginRateLimitFilter b = new LoginRateLimitFilter(redis.node());
         LoginRateLimitFilter c = new LoginRateLimitFilter(redis.node());
         LoginRateLimitFilter[] nodes = {a, b, c};
-        // nginx chia vòng: mỗi node chỉ thấy 10 lần, nhưng cả cụm đã 30.
+        // Mỗi node chỉ thấy 10 lần nhưng cả cụm đã 30.
         for (int i = 0; i < 30; i++) {
             assertThat(attempt(nodes[i % 3], "203.0.113.7")).isEqualTo(401);
         }
         assertThat(attempt(a, "203.0.113.7")).isEqualTo(429);
         assertThat(attempt(b, "203.0.113.7")).isEqualTo(429);
         assertThat(attempt(c, "203.0.113.7")).isEqualTo(429);
-        // Máy khác không bị ảnh hưởng.
+        // IP khác không bị ảnh hưởng.
         assertThat(attempt(a, "203.0.113.8")).isEqualTo(401);
     }
 
@@ -59,7 +56,7 @@ class LoginRateLimitFilterTest {
         FakeRedis redis = new FakeRedis();
         LoginRateLimitFilter node = new LoginRateLimitFilter(redis.node());
         redis.down(true);
-        // Redis sập: vẫn đăng nhập được (401 vì sai mật khẩu, không phải 429 / 500).
+        // Redis hỏng vẫn đăng nhập được, 401 là do sai mật khẩu.
         for (int i = 0; i < 30; i++) {
             assertThat(attempt(node, "192.0.2.5")).isEqualTo(401);
         }

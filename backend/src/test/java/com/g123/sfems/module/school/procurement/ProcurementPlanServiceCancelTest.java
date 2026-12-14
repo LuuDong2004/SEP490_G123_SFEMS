@@ -17,7 +17,7 @@ import com.g123.sfems.shared.exception.FieldValidationException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Huỷ / xoá kế hoạch nháp: bị trả về thì chỉ huỷ, chưa trình lần nào thì chỉ xoá. */
+/** Kế hoạch nháp từng bị trả lại thì chỉ huỷ được, chưa trình lần nào thì chỉ xoá được. */
 class ProcurementPlanServiceCancelTest extends ProcurementPlanServiceTestBase {
 
     ProcurementPlan given(Status status, String returnNote) {

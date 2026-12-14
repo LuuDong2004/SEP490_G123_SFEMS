@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** Đọc tệp của nhiều trường: tiêu đề khác mẫu, dòng tổng / tiêu đề nhóm, số và năm học ghi kiểu khác nhau. */
+/** Đọc tệp của nhiều trường: tiêu đề khác mẫu, có dòng tổng và tiêu đề nhóm, số và năm học ghi nhiều kiểu. */
 class OnboardingParsingTest {
 
     private static BigDecimal num(String s) {
@@ -56,7 +56,8 @@ class OnboardingParsingTest {
 
     @Test
     void prefilledTemplateSkipsUntouchedEquipmentRows() {
-        // Trang Thiết bị của tệp mẫu điền sẵn (cột như mẫu cũ): dòng chỉ có tên / mã DM / ĐVT là trường chưa động tới.
+        // Trang Thiết bị điền sẵn danh mục. Dòng chỉ có tên, mã danh mục, đơn vị tính là trường chưa động tới nên bỏ
+        // qua.
         List<List<String>> rows = List.of(
                 row("Mẫu nhập: Thiết bị"),
                 row(""),
@@ -75,7 +76,7 @@ class OnboardingParsingTest {
 
     @Test
     void templateHintRowIsSkipped() {
-        // Dòng hướng dẫn ngắn của tệp mẫu hiện hành (OnboardingTemplate.HINTS) không thành một dòng dữ liệu.
+        // Dòng hướng dẫn của tệp mẫu (OnboardingTemplate.HINTS) không thành một dòng dữ liệu.
         List<List<String>> rows = List.of(
                 row("Mã học sinh (*)", "Họ và tên (*)", "Mã lớp (*)", "Ngày sinh", "Giới tính"),
                 row("Vd: HS0001", "Họ và tên đầy đủ", "Mã ở trang Lớp học", "dd/mm/yyyy", "Nam / Nữ"),
@@ -89,7 +90,7 @@ class OnboardingParsingTest {
 
     @Test
     void ordinaryEquipmentSheetKeepsRowsWithoutQuantity() {
-        // Tệp không phải tệp mẫu của hệ thống (sổ cũ): số lượng trống vẫn là 1 như trước.
+        // Tệp không phải mẫu của hệ thống thì số lượng trống tính là 1.
         List<List<String>> rows = List.of(
                 row("Tên thiết bị", "Mã DM thiết bị", "Số lượng", "Đơn vị tính"),
                 row("Bảng nhóm", "THPT-00-001", "", "Cái"));
@@ -159,7 +160,7 @@ class OnboardingParsingTest {
         assertEquals(1, d.rows().size());
         Map<String, String> r = d.rows().get(0).getValue();
         assertEquals("1.000.000", r.get("originalValue"));
-        // Hệ thống không giữ giá trị còn lại (không có khấu hao): cột đó bỏ qua.
+        // Hệ thống không giữ giá trị còn lại nên cột đó bị bỏ qua.
         assertNull(r.get("remainingValue"));
     }
 

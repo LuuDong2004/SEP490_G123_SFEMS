@@ -17,8 +17,8 @@ import com.g123.sfems.shared.mail.FakeMailSenderConfig.FakeMailSender;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Quản trị đặt lại mật khẩu qua email: mật khẩu cũ mất hiệu lực, một link được cấp, thư đi tới email thật — kể cả với
- * tài khoản quyền cao (luật mật khẩu ≥ 12 ký tự). Thư chỉ đi SAU commit, test lùi giao dịch nên không kiểm nội dung thư.
+ * Quản trị đặt lại mật khẩu qua email: mật khẩu cũ mất hiệu lực và một link được cấp, kể cả với tài khoản quyền cao.
+ * Thư chỉ gửi sau commit mà test thì rollback nên không kiểm nội dung thư ở đây.
  */
 @SpringBootTest(properties = FakeMailSenderConfig.PROPERTIES)
 @Import(FakeMailSenderConfig.class)

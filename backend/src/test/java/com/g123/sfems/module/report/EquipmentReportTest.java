@@ -23,7 +23,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Báo cáo thiết bị (BC-02) và phụ đề khi xuất kèm mã trường khác (BC-06). */
+/** Báo cáo thiết bị và phụ đề của báo cáo khi chọn trường khác. */
 @SpringBootTest
 @Transactional
 class EquipmentReportTest {
@@ -63,7 +63,7 @@ class EquipmentReportTest {
         SecurityContextHolder.clearContext();
     }
 
-    /** 5.3 BC02-01 (D-020): thiết bị Mất sau kiểm kê phải hiện ở cột Mất, tổng + Mất khớp danh sách thiết bị. */
+    /** Thiết bị Mất phải hiện ở cột riêng, để tổng cộng với Mất bằng danh sách thiết bị. */
     @Test
     void summaryShowsLostEquipmentSoItMatchesTheEquipmentList() {
         equipment("IN_USE", 1_000_000);
@@ -78,7 +78,7 @@ class EquipmentReportTest {
         assertThat(number(row, "lost")).isEqualTo(lost).isPositive();
         assertThat(number(row, "total") + number(row, "lost")).isEqualTo(onList);
         assertThat(number(row, "in_use") + number(row, "in_stock")).isEqualTo(number(row, "total"));
-        // Nguyên giá chỉ tính thiết bị còn trên sổ, cùng cách với bảng điều khiển.
+        // Nguyên giá chỉ tính thiết bị còn trên sổ.
         long value = jdbc.queryForObject("SELECT COALESCE(SUM(original_value), 0) FROM equipment"
                 + " WHERE school_id = ? AND status <> 'LOST'", Long.class, school);
         assertThat(number(row, "original_value")).isEqualTo(value);
@@ -86,7 +86,7 @@ class EquipmentReportTest {
                 .anyMatch(c -> c.key().equals("lost"));
     }
 
-    /** Báo cáo theo trạng thái sử dụng có đủ ba trạng thái của thiết bị: Trong kho, Đang sử dụng, Mất. */
+    /** Báo cáo theo trạng thái có đủ Trong kho, Đang sử dụng, Mất. */
     @Test
     void byStatusHasALostColumn() {
         equipment("LOST", 0);
@@ -97,7 +97,7 @@ class EquipmentReportTest {
         assertThat(number(row, "in_use") + number(row, "in_stock")).isEqualTo(number(row, "total"));
     }
 
-    /** Một trường chỉ còn thiết bị Mất vẫn có dòng, tổng 0 — không biến mất khỏi báo cáo. */
+    /** Trường chỉ còn thiết bị Mất vẫn phải có dòng trong báo cáo. */
     @Test
     void schoolWithOnlyLostEquipmentStillHasARow() {
         jdbc.update("UPDATE equipment SET status = 'LOST' WHERE school_id = ?", school);
@@ -107,7 +107,7 @@ class EquipmentReportTest {
         assertThat(number(row, "lost")).isPositive();
     }
 
-    /** 5.3 BC06-03: tài khoản trường gửi mã trường khác — phụ đề không ghi tên trường đó. */
+    /** Tài khoản trường gửi id trường khác thì phụ đề không được lộ tên trường đó. */
     @Test
     void subtitleDoesNotNameASchoolOutsideTheViewersScope() {
         List<Map<String, Object>> staff = jdbc.queryForList("SELECT u.username, us.school_id FROM users u"

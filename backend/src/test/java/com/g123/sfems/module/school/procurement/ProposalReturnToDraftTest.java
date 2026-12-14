@@ -16,8 +16,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sheet "returnProposal" — VoucherWorkflow.returnToDraft(SchoolVoucher voucher, String resource, String note) trên đề
- * xuất MS-2027-001 (NC-03 3a, NC-04 2a: trả lại đề xuất). Lời nhắn bắt buộc, tối thiểu 5 ký tự, phải có chữ.
+ * Trả lại đề xuất mua sắm, {@code VoucherWorkflow.returnToDraft}. Lời nhắn bắt buộc, tối thiểu 5 ký tự và phải có chữ.
+ * Số utcid theo sheet returnProposal của bộ unit test.
  */
 class ProposalReturnToDraftTest extends ProposalWorkflowTestBase {
 

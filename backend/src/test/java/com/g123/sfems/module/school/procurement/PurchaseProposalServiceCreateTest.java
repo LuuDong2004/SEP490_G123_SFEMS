@@ -27,8 +27,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sheet "createProposal" — PurchaseProposalService.create(PurchaseProposalApi.Request request, IdRef school)
- * (NC-02: lập đề xuất mua sắm, lưu nháp). Ngày đề xuất 23/11/2026 → năm ngân sách hợp lệ 2026 – 2031.
+ * Lập đề xuất mua sắm ở trạng thái nháp, {@code PurchaseProposalService.create}. Ngày đề xuất 23/11/2026 nên năm ngân
+ * sách hợp lệ là 2026 đến 2031. Số utcid theo sheet createProposal của bộ unit test.
  */
 class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase {
 

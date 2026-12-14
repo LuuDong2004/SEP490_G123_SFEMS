@@ -27,7 +27,9 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet submitSession — KK-05 Trình biên bản kiểm kê: {@link InventorySessionService#submit}. */
+/**
+ * Trình biên bản kiểm kê, {@link InventorySessionService#submit}. Số utcid theo sheet submitSession của bộ unit test.
+ */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventorySessionSubmitTest {
 
@@ -149,7 +151,7 @@ class InventorySessionSubmitTest {
     @Test
     @DisplayName("UTCID09 - B: biên bản theo đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" đã quá hạn nộp 01/12/2026 → vẫn trình, Chờ duyệt")
     void utcid09() {
-        // Đợt không có cờ đóng: hạn nộp là mốc mềm (GBR-12), quá hạn vẫn trình được.
+        // Đợt không có cờ đóng, quá hạn nộp vẫn trình được.
         InventorySession session = f.session(VoucherStatus.DRAFT, l1, l2, l3);
         session.setCampaign(f.campaign(20L));
         session.getCampaign().setDeadline(LocalDate.of(2026, 12, 1));

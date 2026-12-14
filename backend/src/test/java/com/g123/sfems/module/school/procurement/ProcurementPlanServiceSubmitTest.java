@@ -20,10 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/**
- * Sheet "submitPlan" — ProcurementPlanService.submit(Long id) (NC-05 bước 7–8: trình kế hoạch KHMS-2027-001 của Sở
- * GD&ĐT TP.HCM). Lãnh đạo Sở có quyền duyệt kế hoạch: Võ Thị Thu (502).
- */
+/** Trình kế hoạch mua sắm, {@code ProcurementPlanService.submit}. Số utcid theo sheet submitPlan của bộ unit test. */
 class ProcurementPlanServiceSubmitTest extends ProcurementPlanServiceTestBase {
 
     static final long VO_THI_THU = 502L;

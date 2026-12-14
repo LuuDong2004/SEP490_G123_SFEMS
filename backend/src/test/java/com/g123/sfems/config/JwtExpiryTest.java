@@ -18,7 +18,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
 
-/** Mã truy cập hết hạn là bị từ chối ngay (Báo cáo 5.4 SEC-03, SEC-25), không còn 60 giây lệch đồng hồ mặc định. */
+/** Mã truy cập hết hạn phải bị từ chối ngay, không có 60 giây bù lệch đồng hồ như mặc định của thư viện. */
 class JwtExpiryTest {
 
     private static final String ISSUER = "sfems-test";

@@ -27,10 +27,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Quản trị viên với dữ liệu nghiệp vụ (Báo cáo 3 mục 4.4, D-003): xem, tra cứu, xem lịch sử thiết bị và phiếu ghi tăng
- * của mọi trường; không lập, sửa, trình, duyệt (403 "Bạn không có quyền thực hiện thao tác này", không phải 404 / 405).
- * Đợt và biên bản kiểm kê ở {@code InventoryAdminForbiddenTest}. Cùng thuộc tính với {@code PortalGateTest} để dùng chung
- * một context.
+ * Quản trị viên xem được dữ liệu nghiệp vụ của mọi trường nhưng không lập, sửa, trình, duyệt, bị chặn bằng 403 chứ
+ * không phải 404 hay 405. Kiểm kê nằm ở {@code InventoryAdminForbiddenTest}. Cấu hình giống {@code PortalGateTest} để
+ * dùng chung một context.
  */
 @SpringBootTest(properties = "app.portal.admin-mfa-required=false")
 class AdminReadOnlyBusinessDataTest {
@@ -57,8 +56,6 @@ class AdminReadOnlyBusinessDataTest {
         Assumptions.assumeTrue(user != null, "Thiếu tài khoản admin");
         admin = jwt.issueAccessToken(user, Instant.now());
     }
-
-    // ------------------------------------------------------------------ xem (TS-01, TS-02, TS-04, PN-03)
 
     @Test
     @DisplayName("TS01-09: quản trị viên xem danh sách thiết bị của mọi trường")
@@ -101,8 +98,6 @@ class AdminReadOnlyBusinessDataTest {
         assertThat(call(get("/api/admin/equipment_intakes/" + id)).getStatus()).isEqualTo(200);
     }
 
-    // ------------------------------------------------------------------ không lập, sửa, trình, duyệt
-
     @Test
     @DisplayName("Quản trị viên không lập, sửa, trình, duyệt thiết bị và phiếu ghi tăng — 403")
     void adminCannotWriteEquipmentOrIntakes() throws Exception {
@@ -115,12 +110,10 @@ class AdminReadOnlyBusinessDataTest {
         assertThat(call(json(patch("/api/admin/equipment/" + equipment))).getStatus()).isEqualTo(403);
         MockHttpServletResponse denied = call(json(post("/api/admin/equipment_intakes/" + intake + "/approve")));
         assertThat(body(denied)).contains("Bạn không có quyền thực hiện thao tác này");
-        // Sai cổng vẫn 403 như trước (5.4 SEC-04): quản trị viên xem qua cổng Admin, không qua cổng trường / Sở.
+        // Quản trị viên xem qua cổng Admin, vào cổng trường hay cổng Sở thì vẫn 403.
         assertThat(call(get("/api/school/equipment")).getStatus()).isEqualTo(403);
         assertThat(call(get("/api/so/equipment_intakes")).getStatus()).isEqualTo(403);
     }
-
-    // ------------------------------------------------------------------ helpers
 
     private long count(String sql, Object... args) {
         Long n = jdbc.queryForObject(sql, Long.class, args);

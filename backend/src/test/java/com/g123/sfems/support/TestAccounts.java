@@ -8,18 +8,12 @@ import org.junit.jupiter.api.Assumptions;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Tài khoản thử cho test chạy trên CSDL thật — chọn theo VAI, không gắn cứng tên tài khoản demo.
+ * Tài khoản thử cho test chạy trên CSDL thật, chọn theo vai thay vì gắn cứng tên tài khoản.
  *
- * <p>Dữ liệu demo THCS ({@code thcs.*}, {@code so.*}) đã bị changelog 210 xoá, hệ thống chỉ còn cấp THPT: test nào còn
- * gõ thẳng tên cũ đều bị bỏ qua. Lớp này tìm tài khoản đang hoạt động theo mã vai, ưu tiên tên demo cũ nếu CSDL còn
- * giữ (bản dev cũ vẫn chạy như trước).
+ * <p>Trường thử là trường có cán bộ thiết bị và lãnh đạo cùng quản lý cả trường, có thiết bị. Phải gọi trước khi đặt
+ * người dùng vào ngữ cảnh, vì truy vấn không có người dùng thì RLS mới cho thấy hết.
  *
- * <p>Trường thử: trường có cán bộ thiết bị quản lý cả trường (không ghim cơ sở), có lãnh đạo trường, có thiết bị. Cán
- * bộ và lãnh đạo luôn cùng trường đó. Gọi trước khi đặt người dùng vào ngữ cảnh (truy vấn không có người dùng thì RLS
- * cho thấy hết).
- *
- * <p>Mật khẩu không ghi trong mã: đặt biến môi trường {@code SFEMS_TEST_PASSWORD} (mật khẩu chung của tài khoản thử
- * trên máy mình). Không đặt thì thử mật khẩu demo của seed cũ.
+ * <p>Mật khẩu thử đặt ở biến môi trường {@code SFEMS_TEST_PASSWORD}, không đặt thì thử mật khẩu của dữ liệu seed.
  */
 public final class TestAccounts {
 
@@ -28,24 +22,22 @@ public final class TestAccounts {
     private TestAccounts() {
     }
 
-    /** Cán bộ thiết bị của trường thử (vai SCHOOL_STAFF, không ghim cơ sở). */
+    /** Cán bộ thiết bị của trường thử. */
     public static String schoolStaff(JdbcTemplate jdbc) {
         long school = school(jdbc);
         return CACHE.computeIfAbsent("staff", k -> pick(jdbc, "SCHOOL_STAFF", "thcs.canbo", school));
     }
 
-    /** Lãnh đạo trường của trường thử (vai SCHOOL_LEADER, cùng trường với {@link #schoolStaff}). */
+    /** Lãnh đạo của trường thử, cùng trường với {@link #schoolStaff}. */
     public static String schoolLeader(JdbcTemplate jdbc) {
         long school = school(jdbc);
         return CACHE.computeIfAbsent("leader", k -> pick(jdbc, "SCHOOL_LEADER", "thcs.hieutruong", school));
     }
 
-    /** Chuyên viên Sở (vai SO_SPECIALIST). */
     public static String soSpecialist(JdbcTemplate jdbc) {
         return CACHE.computeIfAbsent("soSpecialist", k -> pick(jdbc, "SO_SPECIALIST", "so.chuyenvien", null));
     }
 
-    /** Lãnh đạo Sở (vai SO_LEADER). */
     public static String soLeader(JdbcTemplate jdbc) {
         return CACHE.computeIfAbsent("soLeader", k -> pick(jdbc, "SO_LEADER", "so.lanhdao", null));
     }
@@ -69,7 +61,7 @@ public final class TestAccounts {
         }));
     }
 
-    /** Mật khẩu thử theo thứ tự: biến môi trường, rồi mật khẩu demo của seed cũ. */
+    /** Các mật khẩu để thử lần lượt: biến môi trường trước, rồi mật khẩu của dữ liệu seed. */
     public static List<String> passwordCandidates() {
         List<String> list = new ArrayList<>();
         String env = System.getenv("SFEMS_TEST_PASSWORD");

@@ -25,7 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet submitIntake — EquipmentIntakeService.submit(Long id). */
+/** Trình phiếu ghi tăng, {@code EquipmentIntakeService.submit}. Số UTCID theo sheet submitIntake của bộ unit test. */
 class SubmitIntakeTest {
 
     IntakeActionFixture f;
@@ -60,7 +60,7 @@ class SubmitIntakeTest {
         assertThat(result.getStatus()).isEqualTo(VoucherStatus.PENDING);
         assertThat(result.getCode()).isEqualTo("NK-79000786-26-0002");
         assertThat(result.getApprovalStep()).isEqualTo(ApprovalStep.SCHOOL);
-        // Báo lãnh đạo trường An Nghĩa (Trần Ngọc Tú) — sự kiện chờ duyệt bước trường của trường 786.
+        // Lãnh đạo của trường được báo có phiếu chờ duyệt.
         assertThat(f.publishedEvents()).anySatisfy(e -> assertThat(e).startsWith("VoucherAwaiting")
                 .contains("code=NK-79000786-26-0002", "step=SCHOOL", "schoolId=786"));
     }
@@ -195,7 +195,7 @@ class SubmitIntakeTest {
     @DisplayName("submitIntake UTCID17")
     void utcid17() {
         f.countingDraft("Kiểm kê toàn địa bàn năm học 2026-2027", null);
-        // Câu báo còn dặn tiếp cách gỡ khoá; bảng test chỉ ghi phần đầu.
+        // Câu báo còn dặn tiếp cách gỡ khoá, ở đây chỉ kiểm phần đầu.
         assertThatThrownBy(() -> f.service.submit(ID))
                 .isInstanceOf(FieldValidationException.class)
                 .hasMessageStartingWith("Đang kiểm kê cả trường theo phiếu kiểm kê nháp \"Kiểm kê toàn địa bàn năm học 2026-2027\" — số liệu đang khoá.");
@@ -215,7 +215,7 @@ class SubmitIntakeTest {
     @DisplayName("submitIntake UTCID19")
     void utcid19() {
         f.onlyLine(intake, f.line(intake, f.nacl, 500, 500, f.equipmentRoom, new BigDecimal("2000")));
-        // Không đòi hạn sử dụng của hoá chất nữa (30/11/2026).
+        // Hoá chất không bắt buộc có hạn sử dụng.
         assertThat(f.service.submit(ID).getStatus()).isEqualTo(VoucherStatus.PENDING);
     }
 }

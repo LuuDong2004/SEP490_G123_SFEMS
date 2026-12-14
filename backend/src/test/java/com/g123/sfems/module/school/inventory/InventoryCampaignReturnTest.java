@@ -22,10 +22,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
 /**
- * Sheet returnCampaign — KK-01 Lãnh đạo Sở trả lại đợt kiểm kê: {@link InventoryCampaignService#returnToDraft}.
- *
- * <p>Người trả lại: lãnh đạo Sở {@link InventoryFixture#SO_LEADER}. Đợt id 20 do chuyên viên
- * {@link InventoryFixture#SO_SPECIALIST} (user id 130) lập, đang Chờ duyệt.
+ * Lãnh đạo Sở trả lại đợt kiểm kê, {@link InventoryCampaignService#returnToDraft}.
+ * Số utcid theo sheet returnCampaign của bộ unit test.
  */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventoryCampaignReturnTest {
@@ -44,7 +42,7 @@ class InventoryCampaignReturnTest {
         author(130L);
     }
 
-    /** Người lập đợt (câu SQL đọc created_by_id). */
+    /** Giả lập người lập đợt. */
     private void author(Long id) {
         when(f.jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(id);
     }

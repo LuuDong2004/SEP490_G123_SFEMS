@@ -17,7 +17,7 @@ import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Unit test trả lại đợt kiểm kê, theo bảng UTCID. */
+/** Trả lại đợt kiểm kê. Số UTCID theo bộ unit test. */
 class ReturnCampaignTest extends CampaignFixture {
 
     static final String REASON = "Bổ sung số công văn và tệp kế hoạch kiểm kê";

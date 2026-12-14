@@ -16,7 +16,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Khoá số liệu khi kiểm kê: loại phiếu nào bị khoá, và câu từ chối nêu đúng phiếu kiểm kê. */
+/** Khoá số liệu khi kiểm kê: loại phiếu nào bị khoá, và câu từ chối phải nêu đúng phiếu kiểm kê. */
 class InventoryFreezeTest {
 
     @Test

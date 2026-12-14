@@ -56,20 +56,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * Sheet createIntakeFromPlan — NC-07 Lập phiếu ghi tăng từ kế hoạch mua sắm:
- * {@link PurchaseProposalService#createIntake(Long, List)}.
- *
- * <p>Dữ liệu lấy từ CSDL đang chạy của dự án (bản sao lưu sfems_20261127-1350):
- * <ul>
- *   <li>cán bộ thiết bị Nguyễn Vũ Nghĩa (79000786.nghiavn, id 289) của THPT An Nghĩa (id 1503, mã 79000786), thuộc
- *   Sở Giáo dục và Đào tạo Thành phố Hồ Chí Minh (id 1);</li>
- *   <li>đề xuất MS-79000786-26-0001 (id 425), lý do "Bổ sung thiết bị còn thiếu theo chuẩn tối thiểu năm học
- *   2026-2027", đã Hoàn tất trong kế hoạch KHMS-2027-002 "mua sắm đề xuất 2026" (id 185) của Sở;</li>
- *   <li>ba dòng đưa vào kế hoạch: 543 Bộ thiết bị để vẽ trên bảng trong dạy học toán (nhóm 1703) 8 bộ, 111 đ;
- *   544 Bộ thiết dạy học về các đường cônic. (1704) 3 bộ, 1.111 đ; 545 Bộ thiết bị dạy học về Thống kê và Xác suất
- *   (1706) 38 bộ, 111.111 đ;</li>
- *   <li>phiếu ghi tăng hệ thống lập ra: id 310 (NK-79000786-26-0001 — phiếu thật đã lập từ đề xuất này).</li>
- * </ul>
+ * Lập phiếu ghi tăng từ đề xuất mua sắm đã hoàn tất, {@link PurchaseProposalService#createIntake(Long, List)}.
+ * Số utcid theo sheet createIntakeFromPlan của bộ unit test.
+ * Đề xuất mẫu có ba dòng đã vào kế hoạch: dòng 543 có 8 bộ, dòng 544 có 3 bộ, dòng 545 có 38 bộ.
  */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class PurchaseProposalCreateIntakeTest {
@@ -100,14 +89,14 @@ class PurchaseProposalCreateIntakeTest {
     PurchaseProposalLine board;
     PurchaseProposalLine conic;
     PurchaseProposalLine stats;
-    /** Số đã vào phiếu ghi tăng theo thiết bị (gồm cả phiếu chưa hoàn tất) và phần còn ở phiếu chưa hoàn tất. */
+    /** Số đã vào phiếu ghi tăng theo thiết bị, gồm cả phần ở phiếu chưa hoàn tất. */
     Map<Long, Integer> received;
     Map<Long, Integer> pending;
     EquipmentIntake created;
 
     @BeforeEach
     void setUp() {
-        // 79000786.nghiavn — Nguyễn Vũ Nghĩa, cán bộ thiết bị THPT An Nghĩa.
+        // Cán bộ thiết bị của THPT An Nghĩa.
         when(principals.current()).thenReturn(Optional.of(
                 new RowLevelPrincipal(289L, SCHOOL, null, null, Set.of("SCHOOL_STAFF"), Set.of())));
         DepartmentOfEducation so = new DepartmentOfEducation("SGD-HCM", SO_NAME, ManagingBodyType.SO);

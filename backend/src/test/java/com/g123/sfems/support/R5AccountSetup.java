@@ -16,14 +16,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
- * Công cụ cho đợt kiểm thử hệ thống (Báo cáo 5): gán một mật khẩu thử sinh ngẫu nhiên cho các tài khoản dùng khi
- * chạy ca trên giao diện, và trả lại mã băm cũ khi xong. Không phải ca kiểm thử (gắn tag tool).
+ * Công cụ cho đợt kiểm thử hệ thống, không phải ca kiểm thử: gán mật khẩu thử ngẫu nhiên cho các tài khoản dùng khi
+ * chạy ca trên giao diện và trả lại mã băm cũ khi xong.
  *
  * <pre>
  * R5_ACCOUNTS=set     R5_DIR=&lt;thư mục&gt; ./gradlew test --tests '*R5AccountSetup'
  * R5_ACCOUNTS=restore R5_DIR=&lt;thư mục&gt; ./gradlew test --tests '*R5AccountSetup'
  * </pre>
- * Ghi mật khẩu thử vào R5_DIR/matkhau.txt, mã băm cũ vào R5_DIR/goc.tsv để trả lại.
+ * Mật khẩu thử ghi vào R5_DIR/matkhau.txt, mã băm cũ ghi vào R5_DIR/goc.tsv.
  */
 @Tag("tool")
 @SpringBootTest
@@ -86,7 +86,7 @@ class R5AccountSetup {
         Files.deleteIfExists(base.resolve("matkhau.txt"));
     }
 
-    /** Quản trị, hai tài khoản Sở, cán bộ thiết bị và hiệu trưởng của hai trường có dữ liệu. */
+    /** Quản trị, hai tài khoản Sở, cán bộ thiết bị và hiệu trưởng của hai trường nhiều thiết bị nhất. */
     private List<String> accounts() {
         List<String> names = new ArrayList<>();
         names.add("admin");

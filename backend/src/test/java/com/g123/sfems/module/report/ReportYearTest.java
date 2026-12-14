@@ -12,7 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Báo cáo của năm học đã qua: thiết bị vào sổ sau ngày cắt không đếm, trạng thái là trạng thái trước lần đổi sau đó. */
+/** Báo cáo của năm học đã qua: bỏ thiết bị vào sổ sau ngày cắt, trạng thái lấy theo ngày cắt. */
 @SpringBootTest
 @Transactional
 class ReportYearTest {

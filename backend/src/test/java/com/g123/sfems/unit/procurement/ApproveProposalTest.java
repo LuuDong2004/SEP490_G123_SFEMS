@@ -16,7 +16,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** approveProposal — VoucherWorkflow.approve(voucher, "purchase_proposals", note); luồng trường → Sở. */
+/** Duyệt đề xuất mua sắm qua cấp trường rồi cấp Sở, {@code VoucherWorkflow.approve}. Số UTCID theo bộ unit test. */
 class ApproveProposalTest extends ProposalUnitFixtures {
 
     private static final String SCHOOL_TIER = "Phiếu đang chờ lãnh đạo trường duyệt";

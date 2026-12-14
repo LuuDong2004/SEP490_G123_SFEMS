@@ -33,9 +33,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Duyệt đề xuất mua sắm (NC-03 cấp trường, NC-04 cấp Sở) — logic nằm ở {@link VoucherWorkflow}, test bằng một
- * PurchaseProposal thật: MS-2027-001 của THPT Nguyễn Thị Minh Khai (Sở GD&ĐT TP.HCM), người lập Nguyễn Văn Hùng.
- * Luồng duyệt của đề xuất: trường → Sở.
+ * Dựng chung cho các test duyệt đề xuất mua sắm. Logic duyệt nằm ở {@link VoucherWorkflow}, test trên một
+ * PurchaseProposal thật với luồng trường rồi tới Sở.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -71,7 +70,7 @@ abstract class ProposalWorkflowTestBase {
         when(principals.current()).thenReturn(Optional.ofNullable(principal));
     }
 
-    /** Sự kiện duy nhất được publish (các record sự kiện là package-private của module voucher). */
+    /** Sự kiện duy nhất đã phát ra, kiểu Object vì các record sự kiện là package-private. */
     Object publishedEvent() {
         ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
         verify(publisher).publishEvent(event.capture());

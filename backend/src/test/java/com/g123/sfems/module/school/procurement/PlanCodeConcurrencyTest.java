@@ -18,9 +18,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * NC-05: hai người lập kế hoạch mua sắm cùng lúc không nhận trùng mã KHMS. Hai giao dịch THẬT chạy song song trên CSDL
- * (không bọc @Transactional của test): người thứ nhất lấy mã, ghi kế hoạch rồi giữ giao dịch; người thứ hai lấy mã
- * trong lúc đó. Năm ngân sách 2098 không có dữ liệu thật; dọn sạch sau mỗi lần chạy.
+ * Hai người lập kế hoạch mua sắm cùng lúc không được nhận trùng mã KHMS. Hai giao dịch chạy song song trên CSDL thật
+ * nên không dùng @Transactional của test, dữ liệu thử (năm ngân sách 2098) được dọn sau mỗi lần chạy.
  */
 @SpringBootTest
 class PlanCodeConcurrencyTest {

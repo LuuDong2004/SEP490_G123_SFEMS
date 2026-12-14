@@ -37,9 +37,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sheet "approvePlan" — ProcurementPlanService.approve(Long id, String note) (NC-06: duyệt kế hoạch KHMS-2027-001).
- * Người duyệt: Võ Thị Thu – Phó Giám đốc Sở GD&ĐT TP.HCM. Người lập kế hoạch: Trần Quốc Bảo (501). Đề xuất trong kế
- * hoạch: MS-2027-021 (THPT Nguyễn Thị Minh Khai, Nguyễn Văn Hùng lập), MS-2027-022 (THPT Lê Quý Đôn, Trần Thị Thanh lập).
+ * Duyệt kế hoạch mua sắm, {@code ProcurementPlanService.approve}. Số utcid theo sheet approvePlan của bộ unit test.
+ * Người duyệt là Phó Giám đốc Sở, người lập là chuyên viên Sở. Kế hoạch gồm hai đề xuất MS-2027-021 và MS-2027-022 của
+ * hai trường.
  */
 class ProcurementPlanServiceApproveTest extends ProcurementPlanServiceTestBase {
 

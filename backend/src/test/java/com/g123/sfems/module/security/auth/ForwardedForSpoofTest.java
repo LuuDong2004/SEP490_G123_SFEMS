@@ -13,10 +13,10 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 /**
- * D-023 (Báo cáo 5.4 SEC-13): client nối thẳng cổng ứng dụng từ 127.0.0.1, mỗi lần tự khai một X-Forwarded-For khác.
- * Cấu hình mặc định không tin proxy nào, nên mọi lần đều tính cho 127.0.0.1 và lần thứ 31 bị chặn (MSG81).
+ * Client nối thẳng từ 127.0.0.1, mỗi lần tự khai một X-Forwarded-For khác. Mặc định không tin proxy nào nên mọi lần đều
+ * tính cho 127.0.0.1, lần thứ 31 bị chặn.
  */
-// Cấu hình riêng: pool nhỏ và đóng ngữ cảnh sau lớp, để không giữ thêm kết nối CSDL suốt lượt test.
+// Pool nhỏ và đóng context sau lớp để không giữ thêm kết nối CSDL suốt lượt test.
 @DirtiesContext
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "DB_POOL_SIZE=4")
 class ForwardedForSpoofTest {

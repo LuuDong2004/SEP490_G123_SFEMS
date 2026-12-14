@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.g123.sfems.module.report.ReportService.Params;
 import org.junit.jupiter.api.Test;
 
-/** Kiểm bộ lọc của báo cáo và câu SQL sinh ra từ bộ lọc. */
+/** Bộ lọc của báo cáo và câu SQL sinh ra từ bộ lọc. */
 class ReportFiltersTest {
 
     private static Params params(Long typeId, String status, String condition) {

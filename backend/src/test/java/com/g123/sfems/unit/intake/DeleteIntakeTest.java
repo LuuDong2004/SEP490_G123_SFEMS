@@ -15,7 +15,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet deleteIntake — EquipmentIntakeService.delete(Long id). */
+/**
+ * Xoá phiếu ghi tăng nháp, {@code EquipmentIntakeService.delete}. Số UTCID theo sheet deleteIntake của bộ unit test.
+ */
 class DeleteIntakeTest {
 
     static final String SUBMITTED_BEFORE =
