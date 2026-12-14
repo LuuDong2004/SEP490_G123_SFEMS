@@ -261,7 +261,7 @@ export function MailConfigPage() {
               <Input
                 id="smtp-sender-name"
                 value={str("senderName")}
-                placeholder="QLTB"
+                placeholder="SFEMS"
                 maxLength={100}
                 aria-invalid={!!errors.senderName}
                 disabled={!canWrite}

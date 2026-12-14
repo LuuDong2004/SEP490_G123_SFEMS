@@ -10,6 +10,7 @@ import { ReadField } from "@/shared/components/form/read-field";
 import { useOriginRules } from "@/shared/hooks/use-origin-rules";
 import { errorMessage } from "@/shared/lib/api-error";
 import { maxLengthOf, textError } from "@/shared/lib/field-rules";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -101,7 +102,7 @@ function Field({
 }
 
 /** So tên bỏ dấu, hoa thường và khoảng trắng thừa. */
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ").trim();
+const foldName = (s: string) => fold(s).replace(/\s+/g, " ").trim();
 
 /** Đổi dòng của `/equipment_catalogs` thành thiết bị chọn được trên phiếu. */
 function toPicked(row: any): PickedCatalog {
@@ -127,7 +128,7 @@ function toPicked(row: any): PickedCatalog {
 function useNameCheck(name: string, enabled: boolean, excludeId?: number) {
   const [found, setFound] = useState<{ same: any | null; similar: any[] }>({ same: null, similar: [] });
   const [checking, setChecking] = useState(false);
-  const key = fold(name);
+  const key = foldName(name);
   useEffect(() => {
     if (!enabled || key.length < 2) {
       setFound({ same: null, similar: [] });

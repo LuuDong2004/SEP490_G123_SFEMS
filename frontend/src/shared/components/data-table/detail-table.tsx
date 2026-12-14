@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { DataTablePagination } from "@/shared/components/data-table/data-table-pagination";
 import { ChoiceList, FilterButton, FilterField } from "@/shared/components/data-table/filter-popover";
-import { IconFilter, fold } from "@/shared/components/data-table/icon-filter";
+import { IconFilter } from "@/shared/components/data-table/icon-filter";
+import { fold } from "@/shared/lib/fold";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
 import { Input } from "@/shared/ui/input";

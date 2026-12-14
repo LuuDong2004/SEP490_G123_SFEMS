@@ -10,7 +10,7 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   // Thiết bị
   equipment: ["Danh sách các thiết bị toàn trường", "Thiết bị hiện có của các trường trong địa bàn"],
   equipment_minimum: ["Thiết bị của trường so với danh mục tối thiểu", "Mức đáp ứng danh mục tối thiểu của từng trường"],
-  equipment_intakes: "Phiếu nhập thiết bị mới vào hệ thống, cấp mã thiết bị",
+  equipment_intakes: "Phiếu ghi tăng đưa thiết bị mới vào hệ thống, cấp mã thiết bị",
   inventory_campaigns: "Đợt kiểm kê giao cho các trường, có hạn nộp",
   inventory_sessions: ["Biên bản kiểm kê thiết bị của trường", "Biên bản kiểm kê các trường đã nộp"],
 

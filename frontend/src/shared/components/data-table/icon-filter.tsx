@@ -1,14 +1,13 @@
 import { ChevronDown } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/shared/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
-/** Bỏ dấu và viết thường, để gõ "binh an" vẫn ra "Bình An". */
-export const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 
 /** Từ số mục này trở lên thì menu có ô tìm. */
 const SEARCH_FROM = 10;

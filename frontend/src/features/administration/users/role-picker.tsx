@@ -20,7 +20,7 @@ export type RoleRef = { id: number };
 type Role = RoleSummary & { description: string | null; roleType: UserType };
 
 /** Nơi công tác đang chọn trên form: trường, cơ quan quản lý hoặc chưa chọn. */
-export type RolePlacement = "school" | "so" | "ubnd" | null;
+export type RolePlacement = "school" | "so" | null;
 
 type Group = { key: string; title: string; icon: ReactNode; tone: string; type: UserType | null };
 
@@ -46,7 +46,7 @@ export function useRolePlacement(school: { id: number | null } | null | undefine
   });
   if (school?.id) return "school";
   if (body?.id == null) return null;
-  return result?.type === "so" ? "so" : result?.type === "ubnd" ? "ubnd" : null;
+  return result?.type === "so" ? "so" : null;
 }
 
 /** Loại tài khoản theo nơi công tác của form tạo. Chưa rõ thì null. */

@@ -6,6 +6,7 @@ import { useController, type Control, type FieldValues } from "react-hook-form";
 import { IconFilter } from "@/shared/components/data-table/icon-filter";
 import { CrossLink } from "@/shared/components/cross-link";
 import { FormHint, HelpHint } from "@/shared/components/form/help-hint";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -35,7 +36,6 @@ const NO_BUILDING = "none";
 /** Số dòng hiện thêm mỗi lần cuộn tới đáy. */
 const PAGE_SIZE = 30;
 
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 
 /** Ô chọn phòng bằng hộp thoại: ô tìm, lọc theo khối nhà, bấm một dòng là chọn. Chỉ có phòng của trường đang chọn. */
 export function RoomPickerField({

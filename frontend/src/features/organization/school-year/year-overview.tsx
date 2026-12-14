@@ -11,6 +11,7 @@ import { DataTablePagination } from "@/shared/components/data-table/data-table-p
 import { usePersistentState } from "@/shared/hooks/use-persistent-state";
 import { IconFilter } from "@/shared/components/data-table/icon-filter";
 import { TableEmpty, TableSkeletonRows } from "@/shared/components/data-table/table-empty";
+import { fold } from "@/shared/lib/fold";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { PROFILE_STATUS_VARIANTS } from "@/shared/lib/status-variants";
 import { cn } from "@/shared/lib/utils";
@@ -22,7 +23,6 @@ import { PROFILE_STATUS_LABELS, type YearOverviewRow } from "@/domains/school-ye
 import { useSchoolYear } from "@/shared/hooks/use-school-year";
 
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 /** Hai tỷ lệ lệch nhau từ số điểm phần trăm này thì coi là chênh lệch lớn. */
 const BIG_GAP = 30;
 

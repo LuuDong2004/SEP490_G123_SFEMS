@@ -10,6 +10,7 @@ import { kyInstance } from "@/shared/api/data";
 import { AsyncCombobox } from "@/shared/components/form/async-combobox";
 import { useToolbarFilterSlot } from "@/shared/components/views/list-view";
 import { usePersistentState } from "@/shared/hooks/use-persistent-state";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import type { BodyStats } from "@/features/organization/explorer/body-grid";
 import { hueColor, hueOf } from "./equipment-colors";
@@ -196,9 +197,6 @@ export function AsideRow({
     </div>
   );
 }
-
-
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 
 type SummaryRow = { type_id: number | null; type: string | null; subject_id: number | null; subject: string | null; total: number; records: number };
 type Facet = { id: number | null; name: string; qty: number };

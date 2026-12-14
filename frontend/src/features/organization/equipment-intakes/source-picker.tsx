@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { kyInstance } from "@/shared/api/data";
 import { IconFilter } from "@/shared/components/data-table/icon-filter";
 import { errorMessage } from "@/shared/lib/api-error";
+import { fold } from "@/shared/lib/fold";
 import { formatPlainDate } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -21,7 +22,6 @@ import { cn } from "@/shared/lib/utils";
 import { TableEmpty } from "@/shared/components/data-table/table-empty";
 
 const money = new Intl.NumberFormat("vi-VN");
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 
 /** Các nguồn hình thành phải chọn phiếu nguồn (mã của `OriginRule`). */
 export type SourceKind = "MUA_SAM" | "KIEM_KE_THUA";

@@ -32,6 +32,7 @@ import { IconFilter } from "@/shared/components/data-table/icon-filter";
 import { TableEmpty, TableSkeletonRows } from "@/shared/components/data-table/table-empty";
 import { QueryError } from "@/shared/components/query-error";
 import { errorMessage } from "@/shared/lib/api-error";
+import { fold } from "@/shared/lib/fold";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { ADJUST_KIND_VARIANTS } from "@/shared/lib/status-variants";
 import { cn } from "@/shared/lib/utils";
@@ -49,7 +50,6 @@ import { AdjustDialog, AdjustHistoryDialog } from "./adjust-dialog";
 import { useSchoolYear } from "@/shared/hooks/use-school-year";
 
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 const QK = "year_standards";
 
 type View = "all" | "shortTt" | "shortAdj" | "full" | "adjusted" | "outside" | "expired";

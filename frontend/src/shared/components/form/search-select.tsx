@@ -1,14 +1,12 @@
 import { Check, ChevronDown } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/shared/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 
 export type SearchOption = { value: string; label: string };
-
-/** Bỏ dấu và viết thường, để "hieu truong" tìm được "Phòng Hiệu trưởng". */
-const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
 /**
  * Ô chọn một mục từ danh sách đã tải sẵn, có ô tìm không dấu. Dùng thay Radix `Select` khi danh sách dài,
@@ -29,8 +27,8 @@ export function SearchSelect({ options, value, onChange, placeholder, disabled, 
   const rootRef = useRef<HTMLDivElement>(null);
   const selected = options.find((o) => o.value === value);
   const shown = useMemo(() => {
-    const q = plain(term.trim());
-    return q ? options.filter((o) => plain(o.label).includes(q)) : options;
+    const q = fold(term.trim());
+    return q ? options.filter((o) => fold(o.label).includes(q)) : options;
   }, [options, term]);
   const pick = (v: string | null) => {
     onChange(v);

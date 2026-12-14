@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { LEADERSHIP_POSITIONS, POSITION_LABELS, STAFF_TYPE_LABELS } from "@/domains/staff/types";
 import { CrossLink } from "@/shared/components/cross-link";
 import { IconFilter } from "@/shared/components/data-table/icon-filter";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -26,7 +27,6 @@ export type StaffRow = {
   mainSubject?: { name: string } | null;
 };
 
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 
 const positionOf = (r: StaffRow) => (r.position ? (POSITION_LABELS[r.position] ?? r.position) : null);
 
@@ -218,9 +218,9 @@ export function StaffPicker({
                   {many ? (
                     <TableHead className="px-4">
                       {/* Tích hoặc bỏ tích mọi người khớp ô tìm và bộ lọc. */}
-                      <Checkbox aria-label="Chọn tất cả đang hiện"
-                        checked={pageRows.length > 0 && pageRows.every((r) => ticked.has(r.id))
-                          ? true : pageRows.some((r) => ticked.has(r.id)) ? "indeterminate" : false}
+                      <Checkbox aria-label="Chọn tất cả người khớp tìm và lọc"
+                        checked={shown.length > 0 && shown.every((r) => ticked.has(r.id))
+                          ? true : shown.some((r) => ticked.has(r.id)) ? "indeterminate" : false}
                         onCheckedChange={(on) => setTicked((prev) => {
                           const next = new Map(prev);
                           for (const r of shown) {

@@ -15,6 +15,7 @@ import { WithUnit } from "@/shared/components/charts/with-unit";
 import { LoadingText } from "@/shared/components/spinner";
 import { currentPortal } from "@/shared/api/portal";
 import { useSchoolYear } from "@/shared/hooks/use-school-year";
+import { fold } from "@/shared/lib/fold";
 
 /** Màn danh sách của từng loại phiếu. */
 const VOUCHER_ROUTES: Record<string, string> = {
@@ -185,8 +186,6 @@ const NOT_YET = "Chưa tính theo năm học này. Chọn năm học hiện tạ
 const NO_DATA = <span className="text-muted-foreground text-base font-medium">Không có dữ liệu</span>;
 
 const PAGE = 10;
-/** Bỏ dấu để tìm "le hong phong" ra "Lê Hồng Phong". */
-const fold = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
 function GapDialog({ gap, schools, onClose }: { gap: (typeof GAPS)[number] | null; schools: GapSchool[]; onClose: () => void }) {
   const [q, setQ] = useState("");

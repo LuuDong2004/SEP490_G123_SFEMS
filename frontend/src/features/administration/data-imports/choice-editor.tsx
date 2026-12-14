@@ -1,7 +1,7 @@
 import { GridCellKind, type ProvideEditorComponent, type TextCell } from "@glideapps/glide-data-grid";
 import { useRef, useState } from "react";
 
-import { fold } from "@/shared/components/data-table/icon-filter";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/shared/ui/command";
 

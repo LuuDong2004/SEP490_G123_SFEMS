@@ -827,7 +827,7 @@ export const EQUIPMENT_EXTRA = {
       enableSorting: false,
       cell: ({ row }) =>
         row.original.intake ? (
-          <Link to={`/equipment-intakes/show/${row.original.intake.id}`} title="Mở phiếu nhập" onClick={(e) => e.stopPropagation()}
+          <Link to={`/equipment-intakes/show/${row.original.intake.id}`} title="Mở phiếu ghi tăng" onClick={(e) => e.stopPropagation()}
             className="text-primary text-xs tabular-nums underline-offset-2 hover:underline">
             {row.original.intake.code ?? "Phiếu nháp"}
           </Link>

@@ -9,7 +9,7 @@ import { Segmented } from "@/shared/components/segmented";
 import { ListView, ListViewHeader } from "@/shared/components/views/list-view";
 import { usePersistentState } from "@/shared/hooks/use-persistent-state";
 import { useFacilityLevels } from "@/features/catalogs/facility-catalog-extra";
-import { fold } from "@/shared/components/data-table/icon-filter";
+import { fold } from "@/shared/lib/fold";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";

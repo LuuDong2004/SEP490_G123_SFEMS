@@ -8,7 +8,7 @@ const COMMON = new Set([
   "password", "passw", "pass", "matkhau", "admin", "administrator", "qwerty", "qwertyuiop", "asdfgh",
   "abc", "abcabc", "iloveyou", "welcome", "letmein", "login", "user", "test", "demo", "root", "master",
   "secret", "changeme", "default", "hello", "monkey", "dragon", "football", "sunshine", "princess",
-  "qltb", "giaoduc", "truonghoc", "vietnam", "hcm", "saigon",
+  "qltb", "sfems", "giaoduc", "truonghoc", "vietnam", "hcm", "saigon",
 ]);
 
 /** Bốn ký tự liền nhau tăng dần, giảm dần hoặc giống nhau, cùng cách đếm với backend. */

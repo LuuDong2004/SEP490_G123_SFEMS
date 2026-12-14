@@ -30,9 +30,6 @@ import {
 } from "@/shared/ui/form";
 import { STATUS_OPTIONS, type School, type SchoolStatus } from "@/domains/school/types";
 
-/** Giá trị "chưa chọn" của ô Cấp học. */
-const NO_LEVEL = "__none__";
-
 /**
  * Dữ liệu của form, khớp `SchoolRequest`, `SchoolPatchRequest`. Hai tham chiếu là đối tượng lồng như API trả về nên
  * màn sửa chỉ cần `reset(record)`.
@@ -244,14 +241,12 @@ export function SchoolFields({
           <FormField
             control={control}
             name="educationLevel.id"
+            rules={{ required: "Vui lòng chọn cấp học" }}
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Cấp học</FormLabel>
                 <Select
-                  // Radix không nhận `SelectItem` có value rỗng nên dùng NO_LEVEL rồi đổi về null.
-                  onValueChange={(value) =>
-                    field.onChange(value === NO_LEVEL ? null : Number(value))
-                  }
+                  onValueChange={(value) => field.onChange(Number(value))}
                   value={field.value == null ? "" : String(field.value)}
                 >
                   <FormControl>

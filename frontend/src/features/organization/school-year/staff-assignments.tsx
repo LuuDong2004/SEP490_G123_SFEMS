@@ -14,6 +14,7 @@ import { SearchSelect } from "@/shared/components/form/search-select";
 import { TextareaField } from "@/shared/components/form/simple-fields";
 import { useCampusOptions, usePinnedCampusId } from "@/shared/components/campus/use-campus";
 import { errorMessage } from "@/shared/lib/api-error";
+import { fold } from "@/shared/lib/fold";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
 import { AlertDialog } from "@/shared/ui/alert-dialog";
@@ -28,7 +29,6 @@ import type { AssignmentCandidate, CopyResult, Ref, StaffAssignment } from "@/do
 import { yearLabel, useSchoolYear } from "@/shared/hooks/use-school-year";
 
 const RESOURCE = "staff_assignments";
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 
 /**
  * Phân công giáo viên theo năm học: điểm trường, môn chính, môn giảng dạy. Chủ nhiệm đọc từ lớp của năm đó.

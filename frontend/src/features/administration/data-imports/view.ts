@@ -1,4 +1,5 @@
 import type { ImportRow, ImportRowStatus } from "@/domains/data-import/types";
+import { fold } from "@/shared/lib/fold";
 
 /** Sắp xếp theo một cột: `key` là khoá dữ liệu của trang, hoặc `_row`, `_status`, `_messages`, `_catalog`. */
 export type SortState = { key: string; dir: "asc" | "desc" } | null;
@@ -7,11 +8,6 @@ export type SortState = { key: string; dir: "asc" | "desc" } | null;
 export function nextSort(current: SortState, key: string): SortState {
   if (current?.key !== key) return { key, dir: "asc" };
   return current.dir === "asc" ? { key, dir: "desc" } : null;
-}
-
-/** Bỏ dấu và viết thường để gõ "tu sach" vẫn tìm ra "Tủ sách". */
-export function fold(text: string) {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "d").toLowerCase();
 }
 
 /** Dòng có chứa mọi từ đã gõ, ở bất kỳ ô nào hay trong lời nhắn. */

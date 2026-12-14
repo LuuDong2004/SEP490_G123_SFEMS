@@ -66,7 +66,6 @@ export function Layout({ children }: PropsWithChildren) {
           <div className="empty:hidden max-md:hidden lg:hidden">
             <Breadcrumb />
           </div>
-          {/* Dải nhắc bảo mật (`SecurityReminder`) đang tắt. */}
           <ModuleTabs />
           {/* Màn 500 khi màn bị lỗi lúc vẽ, màn 503 khi backend không phản hồi. */}
           <ScreenErrorBoundary>

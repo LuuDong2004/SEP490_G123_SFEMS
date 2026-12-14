@@ -9,6 +9,7 @@ import { IconFilter } from "@/shared/components/data-table/icon-filter";
 import { useFillHeight } from "@/shared/hooks/use-fill-height";
 import { usePersistentState } from "@/shared/hooks/use-persistent-state";
 import { errorMessage } from "@/shared/lib/api-error";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { HelpHint } from "@/shared/components/form/help-hint";
 import { Badge } from "@/shared/ui/badge";
@@ -24,7 +25,6 @@ import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { TableEmpty } from "@/shared/components/data-table/table-empty";
 
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
 
 const LEVELS = [

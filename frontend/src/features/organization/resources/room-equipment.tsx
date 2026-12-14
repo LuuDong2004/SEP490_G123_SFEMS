@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 
 import { ASSET_STATUS_LABELS } from "@/domains/equipment/types";
 import { DataTablePagination } from "@/shared/components/data-table/data-table-pagination";
-import { fold } from "@/shared/components/data-table/icon-filter";
+import { fold } from "@/shared/lib/fold";
 import { TableEmpty, TableSkeletonRows } from "@/shared/components/data-table/table-empty";
 import { useFillPanel } from "@/shared/components/layout/fill-panel";
 import { LIFT_ROW } from "@/shared/lib/row-lift";

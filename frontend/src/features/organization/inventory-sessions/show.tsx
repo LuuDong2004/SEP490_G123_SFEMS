@@ -49,6 +49,7 @@ import { useVoucherView } from "@/shared/hooks/use-voucher-view";
 import { useVoucherForm } from "@/shared/hooks/use-voucher-form";
 import { usePerspective } from "@/shared/hooks/use-perspective";
 import { errorMessage } from "@/shared/lib/api-error";
+import { fold } from "@/shared/lib/fold";
 import { formatDateTime, formatPlainDate, formatEditedAt } from "@/shared/lib/format";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
@@ -103,7 +104,6 @@ function draftOf(line: InventoryLine): Draft {
 }
 
 const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3, useGrouping: false });
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 
 /**
  * Độ rộng cột của bảng kiểm đếm (`table-fixed`). Khi xem, ba cột thấy, vị trí, tình trạng gộp thành "Kết quả kiểm".

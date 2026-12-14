@@ -7,15 +7,13 @@ import { useNavigate } from "react-router";
 import { kyInstance } from "@/shared/api/data";
 import { getAuthorities } from "@/shared/api/session";
 import { useVisibleMenuItems } from "@/shared/components/layout/sidebar";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/shared/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Bỏ dấu và viết thường, để gõ "thiet bi" hay "Thiết bị" đều khớp. */
-const fold = (s: string) =>
-  s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
 type Screen = { key: string; label: string; group: string; route: string; icon?: ReactNode };
 

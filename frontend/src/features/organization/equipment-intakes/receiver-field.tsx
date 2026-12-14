@@ -9,13 +9,14 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/shar
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { POSITION_LABELS } from "@/domains/staff/types";
+import { fold } from "@/shared/lib/fold";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** Chức vụ khi người nhận không có trong danh sách cán bộ hoặc hồ sơ chưa khai chức vụ. */
 const UNKNOWN_POSITION = "Chưa xác định";
 
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
+const foldName = (s: string) => fold(s).replace(/\s+/g, " ").trim();
 const positionOf = (r?: StaffRow | null) => (r?.position ? (POSITION_LABELS[r.position] ?? r.position) : UNKNOWN_POSITION);
 
 function useSchoolStaff(schoolId?: number | null) {
@@ -33,7 +34,7 @@ function useSchoolStaff(schoolId?: number | null) {
 
 /** Cán bộ có đúng tên này (không phân biệt dấu). Trùng tên nhiều người thì không chọn. */
 function byName(rows: StaffRow[], name: unknown) {
-  const n = fold(String(name ?? ""));
+  const n = foldName(String(name ?? ""));
   if (!n) return null;
   const hits = rows.filter((r) => fold(r.name) === n);
   return hits.length === 1 ? hits[0] : null;
@@ -71,7 +72,7 @@ export function ReceiverField({ control, schoolId, creating, label, max, min }: 
   // Chức vụ luôn suy từ người nhận, kể cả khi gõ tay đúng tên một cán bộ.
   useEffect(() => {
     if (!settled && String(name ?? "").trim()) return; // danh sách chưa về thì chờ
-    const next = String(name ?? "").trim() ? positionOf(byName(rows, name) ?? (mine && fold(mine.name) === fold(String(name)) ? mine : null)) : "";
+    const next = String(name ?? "").trim() ? positionOf(byName(rows, name) ?? (mine && foldName(mine.name) === foldName(String(name)) ? mine : null)) : "";
     if ((getValues("details.receiverPosition") ?? "") !== next) setValue("details.receiverPosition", next);
   }, [name, rows, settled, mine, getValues, setValue]);
 

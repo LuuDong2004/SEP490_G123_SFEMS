@@ -2,6 +2,7 @@ import { BookOpen, ChevronRight, CircleAlert, CircleCheck, CircleHelp, CircleSla
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { CrossLink } from "@/shared/components/cross-link";
 import { HelpHint } from "@/shared/components/form/help-hint";
@@ -69,8 +70,6 @@ export type StatusFilter = Filter;
 export const statusesOf = (r: NormRow): string[] =>
   STATUS_FILTERS.filter((f) => matches(f.value, stateOf(r))).map((f) => f.value);
 
-/** Bỏ dấu, chữ thường. Phải hạ chữ thường trước khi đổi "đ", nếu không "Đ" hoa không được đổi. */
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/đ/g, "d");
 /** Chỉ giữ chữ và số, để "09001" khớp mã "THCS-09-001". */
 const compact = (s: string) => s.replace(/[^a-z0-9]/g, "");
 

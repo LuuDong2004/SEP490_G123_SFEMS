@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { withoutDemoTag } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
-const KEY = "qltb.welcomed";
+const KEY = "sfems.welcomed";
 /** Thời gian tối thiểu để đọc hết lời chào (ms). */
 const MIN_MS = 2300;
 /** Quá thời gian này thì tắt màn chào dù dữ liệu chưa tải xong (ms). */
