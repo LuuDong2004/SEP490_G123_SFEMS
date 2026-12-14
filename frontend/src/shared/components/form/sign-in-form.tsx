@@ -188,13 +188,27 @@ export const SignInForm = () => {
   const [needCode, setNeedCode] = useState(false);
   // Câu backend trả về khi cần mã xác thực.
   const [codeHint, setCodeHint] = useState<string | null>(null);
+  // Lỗi bỏ trống từng ô (MSG01), hiện dưới ô
+  const [errors, setErrors] = useState<{ username?: string; password?: string; code?: string }>({});
 
   const { title } = useRefineOptions();
   const { mutate: login, isPending } = useLogin();
   const t = useTranslate();
 
+  const usernameLabel = school
+    ? "Tài khoản"
+    : t("pages.login.fields.usernameOrEmail", "Username or email");
+  const passwordLabel = t("pages.login.fields.password", "Password");
+
   const handleSignIn = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const missing = {
+      username: username.trim() ? undefined : `Vui lòng nhập ${usernameLabel}`,
+      password: password ? undefined : `Vui lòng nhập ${passwordLabel}`,
+      code: needCode && !code ? "Vui lòng nhập Mã xác thực" : undefined,
+    };
+    setErrors(missing);
+    if (missing.username || missing.password || missing.code) return;
     // Đã chọn trường thì ghép tiền tố, trừ khi người dùng gõ đủ tên (có dấu chấm) hoặc email.
     const typed = username.trim();
     const full =
@@ -243,6 +257,7 @@ export const SignInForm = () => {
     setCode("");
     setNeedCode(false);
     setCodeHint(null);
+    setErrors({});
     // Tài khoản chưa khai mật khẩu thì chỉ điền tên, chờ người dùng gõ mật khẩu.
     if (!account.password) {
       document.getElementById("password")?.focus();
@@ -302,21 +317,14 @@ export const SignInForm = () => {
               <p className="text-muted-foreground text-sm">{title.text}</p>
             </div>
 
-            <form onSubmit={handleSignIn} className="space-y-4">
+            <form onSubmit={handleSignIn} noValidate className="space-y-4">
               <div className="space-y-2">
                 <Label>Đơn vị</Label>
                 <SignInSchoolPicker value={school} onChange={setSchool} />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="username">
-                  {school
-                    ? "Tài khoản"
-                    : t(
-                        "pages.login.fields.usernameOrEmail",
-                        "Username or email"
-                      )}
-                </Label>
+                <Label htmlFor="username">{usernameLabel}</Label>
                 <div className="relative flex">
                   {/* Tiền tố của trường đã chọn đứng trước ô, người dùng chỉ gõ mã của mình. */}
                   {school ? (
@@ -339,31 +347,37 @@ export const SignInForm = () => {
                     type="text"
                     autoComplete="username"
                     autoFocus
-                    required
+                    aria-invalid={!!errors.username}
                     className={cn("h-11 rounded-full", school ? "rounded-s-none" : "pl-10")}
                     placeholder={school ? "Mã cán bộ, vd. cb0001" : undefined}
                     value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    onChange={(e) => {
+                      setUsername(e.target.value);
+                      setErrors((x) => ({ ...x, username: undefined }));
+                    }}
                   />
                 </div>
+                {errors.username ? <p className="text-destructive text-xs">{errors.username}</p> : null}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="password">
-                  {t("pages.login.fields.password", "Password")}
-                </Label>
+                <Label htmlFor="password">{passwordLabel}</Label>
                 <div className="relative">
                   <LockKeyhole className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 z-10 size-4 -translate-y-1/2" />
                   <InputPassword
                     id="password"
                     name="password"
                     autoComplete="current-password"
-                    required
+                    aria-invalid={!!errors.password}
                     className="h-11 rounded-full pl-10"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setErrors((x) => ({ ...x, password: undefined }));
+                    }}
                   />
                 </div>
+                {errors.password ? <p className="text-destructive text-xs">{errors.password}</p> : null}
                 <div className="flex justify-end">
                   <Link to="/forgot-password" className="text-primary text-xs font-medium hover:underline">
                     Quên mật khẩu?
@@ -381,11 +395,15 @@ export const SignInForm = () => {
                     autoComplete="one-time-code"
                     autoFocus
                     maxLength={6}
-                    required
+                    aria-invalid={!!errors.code}
                     className="h-11 rounded-full text-center text-lg tracking-[0.5em]"
                     value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                    onChange={(e) => {
+                      setCode(e.target.value.replace(/\D/g, ""));
+                      setErrors((x) => ({ ...x, code: undefined }));
+                    }}
                   />
+                  {errors.code ? <p className="text-destructive text-xs">{errors.code}</p> : null}
                   <p className="text-muted-foreground text-xs">
                     {codeHint ??
                       "Nhập mã 6 số vừa gửi tới email của bạn."}

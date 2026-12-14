@@ -55,11 +55,17 @@ export function ForgotPassword() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+    // Bỏ trống thì báo MSG01 dưới ô, không gửi yêu cầu
+    if (!login.trim()) {
+      setMissing(true);
+      return;
+    }
+    setBusy(true);
     try {
       setSent((await post("forgot-password", { login: login.trim() })).message ?? "Đã gửi");
     } catch (err) {
@@ -77,13 +83,15 @@ export function ForgotPassword() {
           <p>{sent}</p>
         </div>
       ) : (
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} noValidate className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="login">Tên đăng nhập hoặc email</Label>
-            <Input id="login" autoFocus required value={login} onChange={(e) => setLogin(e.target.value)} className="h-10" maxLength={254} />
+            <Input id="login" autoFocus aria-invalid={missing} value={login} className="h-10" maxLength={254}
+              onChange={(e) => { setLogin(e.target.value); setMissing(false); }} />
+            {missing ? <p className="text-destructive text-xs">Vui lòng nhập Tên đăng nhập hoặc email</p> : null}
           </div>
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
-          <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !login.trim()}>
+          <Button type="submit" size="lg" className="h-10 w-full" disabled={busy}>
             {busy ? "Đang gửi…" : "Gửi link đặt lại mật khẩu"}
           </Button>
         </form>
@@ -135,18 +143,18 @@ export function ResetPassword() {
           <p>{invite ? "Đã đặt mật khẩu." : "Đã đặt mật khẩu mới."} Đang chuyển về màn đăng nhập…</p>
         </div>
       ) : (
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} noValidate className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="new-password">Mật khẩu mới</Label>
-            <InputPassword id="new-password" autoFocus autoComplete="new-password" required className="h-10"
+            <InputPassword id="new-password" autoFocus autoComplete="new-password" className="h-10"
               value={password} onChange={(e) => setPassword(e.target.value)} />
             <PasswordRules value={password} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="confirm-password">Nhập lại mật khẩu mới</Label>
-            <InputPassword id="confirm-password" autoComplete="new-password" required className="h-10"
+            <InputPassword id="confirm-password" autoComplete="new-password" className="h-10"
               value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-            {mismatch ? <p className="text-destructive text-xs">Hai mật khẩu không khớp.</p> : null}
+            {mismatch ? <p className="text-destructive text-xs">Hai mật khẩu không khớp</p> : null}
           </div>
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
           <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !passwordOk(password) || password !== confirm}>

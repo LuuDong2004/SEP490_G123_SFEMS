@@ -338,8 +338,8 @@ function ChangePasswordCard() {
               />
             </div>
           </div>
-          {mismatch && <p className="text-destructive text-sm">Hai mật khẩu không khớp.</p>}
-          {sameAsCurrent && <p className="text-destructive text-sm">Mật khẩu mới phải khác mật khẩu hiện tại.</p>}
+          {mismatch && <p className="text-destructive text-sm">Hai mật khẩu không khớp</p>}
+          {sameAsCurrent && <p className="text-destructive text-sm">Mật khẩu mới phải khác mật khẩu hiện tại</p>}
 
           <div>
             <Button type="submit" disabled={!canSubmit || mutation.isPending}>

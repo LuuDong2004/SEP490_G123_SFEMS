@@ -3,6 +3,10 @@ import { toast } from "sonner";
 import { friendlyError, isNetworkFailure, statusOf, withoutStatus } from "@/shared/lib/error-message";
 import { UndoableNotification } from "@/shared/components/notification/undoable-notification";
 
+// Khoá thông báo lỗi Refine đặt cho hook đọc (useList, useOne, useMany, useInfiniteList, useCustom GET)
+const LOAD_KEY = /(-useList|-getOne|-getMany|-useInfiniteList)-notification$|^get-notification$/;
+const isLoadKey = (key?: string) => !!key && LOAD_KEY.test(key);
+
 export function useNotificationProvider(): NotificationProvider {
   return {
     open: ({
@@ -44,9 +48,9 @@ export function useNotificationProvider(): NotificationProvider {
             const [head, detail] = !b ? [a, ""] : a.length <= b.length ? [a, b] : [b, a];
             const title = withoutStatus(head);
             const reason = detail ? friendlyError(detail, status) : "";
-            // "Lỗi" đứng một mình là lỗi khi đọc dữ liệu (`notifications.error` của Refine).
-            const titleText = title === "Lỗi" ? "Không tải được dữ liệu"
-              : title && friendlyError(title, status) === title ? title : "Không thực hiện được";
+            // "Lỗi" của Refine chỉ là lỗi tải dữ liệu khi khoá thông báo thuộc hook đọc, còn lại là lỗi thao tác.
+            const titleText = title === "Lỗi" && isLoadKey(key) ? "Không tải được dữ liệu"
+              : title && title !== "Lỗi" && friendlyError(title, status) === title ? title : "Không thực hiện được";
             toast.error(titleText, {
               id: key,
               description: reason && reason !== titleText ? reason : !detail && titleText !== title ? friendlyError(title, status) : undefined,
