@@ -19,6 +19,10 @@ FROM base AS builder
 
 ENV NODE_ENV=production
 
+# Địa chỉ API nướng vào bản build. Sau nginx cùng tên miền thì để /api.
+ARG VITE_API_URL=/api
+ENV VITE_API_URL=${VITE_API_URL}
+
 COPY --from=deps /app/refine/node_modules ./node_modules
 
 COPY . .

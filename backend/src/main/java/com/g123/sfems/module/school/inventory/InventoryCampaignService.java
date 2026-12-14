@@ -142,6 +142,7 @@ public class InventoryCampaignService {
     /** Chuyên viên trình đợt nháp, báo lãnh đạo cùng cơ quan. */
     @Transactional
     public InventoryCampaign submit(Long id) {
+        lock(id);
         requireNotOver(owned(id));
         InventoryCampaign campaign = draft(owned(id));
         requireNoTwin(campaign);
@@ -169,6 +170,7 @@ public class InventoryCampaignService {
     /** Lãnh đạo Sở duyệt, đợt được phát động và báo cho các trường. */
     @Transactional
     public InventoryCampaign approve(Long id, String note) {
+        lock(id);
         requireNotOver(get(id));
         InventoryCampaign campaign = pendingForApprover(id);
         requireNoTwin(campaign);
@@ -213,6 +215,7 @@ public class InventoryCampaignService {
         if (reasonProblem != null) {
             throw new FieldValidationException("note", "Lý do " + reasonProblem);
         }
+        lock(id);
         InventoryCampaign campaign = pendingForApprover(id);
         campaign.setStatus(Status.DRAFT);
         campaign.setApprovalNote(reason);
@@ -258,6 +261,7 @@ public class InventoryCampaignService {
 
     @Transactional
     public InventoryCampaign update(Long id, Input input) {
+        lock(id);
         InventoryCampaign campaign = draft(owned(id));
         LocalDate cutoff = campaign.getCutoffDate();
         apply(campaign, input);
@@ -307,6 +311,7 @@ public class InventoryCampaignService {
 
     @Transactional
     public InventoryCampaign delete(Long id) {
+        lock(id);
         InventoryCampaign campaign = draft(owned(id));
         Integer used = jdbc.queryForObject("SELECT COUNT(*) FROM inventory_sessions WHERE campaign_id = ?",
                 Integer.class, id);
@@ -430,6 +435,14 @@ public class InventoryCampaignService {
     /** Đợt người dùng sửa được, dùng cho tệp đính kèm. */
     public InventoryCampaign getWritable(Long id) {
         return draft(owned(id));
+    }
+
+    /**
+     * Khoá dòng đợt trước lần đọc đầu tiên trong giao dịch, để hai người duyệt cùng lúc thì người sau thấy đợt đã duyệt
+     * và đợt không được phát động, báo tới các trường hai lần.
+     */
+    private void lock(Long id) {
+        repository.lockById(id);
     }
 
     /** Chỉ đợt nháp mới sửa, xoá, đổi tệp được. */

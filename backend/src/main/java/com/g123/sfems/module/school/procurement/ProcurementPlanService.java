@@ -328,13 +328,18 @@ public class ProcurementPlanService {
 
     @Transactional
     public ProcurementPlan update(Long id, Input input) {
-        ProcurementPlan plan = ownedDraft(id);
+        ProcurementPlan plan = ownedDraft(locked(id));
         Long yearBefore = plan.getSchoolYear() == null ? null : plan.getSchoolYear().getId();
+        Integer budgetBefore = plan.getBudgetYear();
         apply(plan, input);
         Long yearAfter = plan.getSchoolYear() == null ? null : plan.getSchoolYear().getId();
         // Ngày lập không đổi được nên chỉ kiểm lại khi đổi năm học.
         if (!Objects.equals(yearBefore, yearAfter)) {
             requirePlanDate(plan);
+        }
+        // Mã mang năm ngân sách nên đổi năm thì cấp lại mã theo năm mới.
+        if (!Objects.equals(budgetBefore, plan.getBudgetYear())) {
+            plan.setCode(PlanCodes.next(jdbc, plan.getBudgetYear()));
         }
         if (input.details() != null) {
             plan.setDetails(forms.header("procurement_plans", input.details(), plan.getDetails(), null));
@@ -400,7 +405,7 @@ public class ProcurementPlanService {
 
     @Transactional
     public ProcurementPlan delete(Long id) {
-        ProcurementPlan plan = ownedDraft(id);
+        ProcurementPlan plan = ownedDraft(locked(id));
         if (returned(plan)) {
             throw new FieldValidationException("status",
                     "Kế hoạch đã từng được trình, không xoá được. Hãy huỷ kế hoạch");
@@ -416,7 +421,7 @@ public class ProcurementPlanService {
      */
     @Transactional
     public ProcurementPlan cancel(Long id) {
-        ProcurementPlan plan = ownedDraft(id);
+        ProcurementPlan plan = ownedDraft(locked(id));
         if (!returned(plan)) {
             throw new FieldValidationException("status", "Kế hoạch chưa trình lần nào thì xoá, không cần huỷ");
         }
@@ -442,7 +447,7 @@ public class ProcurementPlanService {
 
     /** Kế hoạch người gọi sửa được, dùng cho tệp đính kèm. */
     public ProcurementPlan getWritable(Long id) {
-        return ownedDraft(id);
+        return ownedDraft(get(id));
     }
 
     /** Tài khoản trường không xem được tệp của kế hoạch. */
@@ -456,7 +461,7 @@ public class ProcurementPlanService {
     /** Thay tập đề xuất của kế hoạch nháp. */
     @Transactional
     public ProcurementPlan setProposals(Long id, List<Long> proposalIds) {
-        ProcurementPlan plan = ownedDraft(id);
+        ProcurementPlan plan = ownedDraft(locked(id));
         Long bodyId = plan.getManagingBody().getId();
         Set<Long> wanted = new HashSet<>(proposalIds == null ? List.of() : proposalIds);
         List<PurchaseProposal> current = rowLevel.asSystem("procurement_plans.proposals",
@@ -537,7 +542,7 @@ public class ProcurementPlanService {
 
     @Transactional
     public ProcurementPlan submit(Long id) {
-        ProcurementPlan plan = ownedDraft(id);
+        ProcurementPlan plan = ownedDraft(locked(id));
         Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM purchase_proposals WHERE plan_id = ?",
                 Integer.class, id);
         if (count == null || count == 0) {
@@ -793,8 +798,16 @@ public class ProcurementPlanService {
         };
     }
 
-    private ProcurementPlan ownedDraft(Long id) {
-        ProcurementPlan plan = get(id);
+    /**
+     * Khoá dòng kế hoạch rồi mới đọc trạng thái, để hai người trình, duyệt, trả lại cùng lúc thì người sau thấy trạng thái
+     * người trước đã ghi. Phải gọi trước lần đọc kế hoạch đầu tiên trong giao dịch.
+     */
+    private ProcurementPlan locked(Long id) {
+        repository.lockById(id);
+        return get(id);
+    }
+
+    private ProcurementPlan ownedDraft(ProcurementPlan plan) {
         if (!canManage(plan)) {
             throw new FieldValidationException("managingBody", "Chỉ Sở lập kế hoạch mới sửa được kế hoạch này");
         }
@@ -809,7 +822,7 @@ public class ProcurementPlanService {
     }
 
     private ProcurementPlan pendingForApprover(Long id) {
-        ProcurementPlan plan = get(id);
+        ProcurementPlan plan = locked(id);
         if (!canManage(plan)) {
             throw new FieldValidationException("managingBody",
                     "Chỉ lãnh đạo Sở lập kế hoạch mới duyệt được kế hoạch này");

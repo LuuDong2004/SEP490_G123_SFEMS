@@ -1,0 +1,141 @@
+# Triển khai SFEMS trên một máy chủ Ubuntu (Báo cáo 4, mục Deployment Diagram):
+# nginx nhận HTTPS, chia /api và /ws cho ba bản ứng dụng, phát giao diện từ container web.
+# Mật khẩu và khoá lấy từ tệp .env cạnh tệp này (chép từ env.example), không ghi thẳng ở đây.
+# Kiểm cú pháp: docker compose --env-file deploy/env.example -f deploy/docker-compose.yml config --quiet
+name: ${APP_STACK:?Đặt APP_STACK trong .env}
+
+x-app: &app
+  build:
+    context: ../backend
+  image: sfems-app:${APP_VERSION:-latest}
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+    minio:
+      condition: service_started
+  environment:
+    APP_STACK: ${APP_STACK}
+    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-sfems}
+    SPRING_DATASOURCE_USERNAME: ${DB_USER:?Đặt DB_USER trong .env}
+    SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Đặt DB_PASSWORD trong .env}
+    DB_POOL_SIZE: "20"
+    APP_SECURITY_JWT_SECRET: ${JWT_SECRET:?Đặt JWT_SECRET trong .env}
+    APP_FRONTEND_URL: ${PUBLIC_URL:?Đặt PUBLIC_URL trong .env}
+    APP_STORAGE_ENDPOINT: http://minio:9000
+    APP_STORAGE_ACCESS_KEY: ${MINIO_ROOT_USER:?Đặt MINIO_ROOT_USER trong .env}
+    APP_STORAGE_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Đặt MINIO_ROOT_PASSWORD trong .env}
+    APP_STORAGE_BUCKET: sfems-attachments
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    REDIS_PASSWORD: ${REDIS_PASSWORD:?Đặt REDIS_PASSWORD trong .env}
+    # Ba bản dùng chung một thư mục sao lưu, bản đang giữ khoá job mới chạy pg_dump.
+    APP_BACKUP_DIR: /backups
+    # Chỉ tin X-Forwarded-For từ mạng nội bộ của stack, tức là từ nginx.
+    APP_TRUSTED_PROXIES: 172.28.0.0/16
+  volumes:
+    - ${BACKUP_HOST_DIR:-./backups}:/backups
+  networks:
+    - sfems
+
+services:
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+      - app1
+      - app2
+      - app3
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      # fullchain.pem và privkey.pem của tên miền.
+      - ${TLS_CERT_DIR:-./certs}:/etc/nginx/certs:ro
+    networks:
+      - sfems
+
+  web:
+    build:
+      context: ../frontend
+      args:
+        # Cùng tên miền với nginx nên gọi API theo đường dẫn tương đối.
+        VITE_API_URL: /api
+    image: sfems-web:${APP_VERSION:-latest}
+    restart: unless-stopped
+    networks:
+      - sfems
+
+  app1: *app
+  app2: *app
+  app3: *app
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-sfems}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - sfems
+
+  redis:
+    image: redis:8.2-alpine
+    restart: unless-stopped
+    command: >-
+      redis-server --requirepass ${REDIS_PASSWORD}
+      --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data:/data
+    networks:
+      - sfems
+
+  # Chỉ giữ bản sao dữ liệu. Ứng dụng nối REDIS_HOST=redis nên không tự chuyển sang bản này.
+  redis-replica:
+    image: redis:8.2-alpine
+    restart: unless-stopped
+    depends_on:
+      - redis
+    command: >-
+      redis-server --replicaof redis 6379 --masterauth ${REDIS_PASSWORD}
+      --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis-replica-data:/data
+    networks:
+      - sfems
+
+  minio:
+    image: ${MINIO_IMAGE:-minio/minio:latest}
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio-data:/data
+    networks:
+      - sfems
+
+networks:
+  sfems:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  pgdata:
+  redis-data:
+  redis-replica-data:
+  minio-data:

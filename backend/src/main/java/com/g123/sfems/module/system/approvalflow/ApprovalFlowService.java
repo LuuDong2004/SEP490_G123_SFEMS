@@ -3,15 +3,18 @@ package com.g123.sfems.module.system.approvalflow;
 import com.g123.sfems.domain.school.voucher.ApprovalFlowType;
 import com.g123.sfems.domain.school.voucher.ApprovalStep;
 import com.g123.sfems.domain.school.voucher.SchoolVoucher;
+import com.g123.sfems.domain.security.user.UserType;
 import com.g123.sfems.domain.system.approvalflow.ApprovalFlow;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.validation.Text;
+import com.g123.sfems.shared.web.portal.PortalRoutes;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -99,6 +102,7 @@ public class ApprovalFlowService {
     public FlowView save(String resource, FlowRequest request) {
         ApprovalFlowType type = configurableType(resource);
         List<ApprovalStep> steps = normalize(request.steps());
+        requireApprovers(type, steps);
         ApprovalFlow flow = flows.findByResource(type.resource()).orElseGet(() -> {
             ApprovalFlow created = new ApprovalFlow();
             created.setResource(type.resource());
@@ -144,6 +148,36 @@ public class ApprovalFlowService {
                     "%s luôn qua lãnh đạo trường rồi lãnh đạo Sở, không đổi được luồng".formatted(type.label()));
         }
         return type;
+    }
+
+    /**
+     * Mỗi bước phải có ít nhất một vai cùng cấp mang quyền duyệt loại phiếu này, không thì phiếu trình lên sẽ kẹt ở bước đó.
+     * Cấp trường là vai loại SCHOOL, cấp Sở là vai loại SO, giống luật chọn người duyệt của VoucherApprovers.
+     */
+    private void requireApprovers(ApprovalFlowType type, List<ApprovalStep> steps) {
+        String permission = type.resource() + ":approve";
+        String voucher = type.label().toLowerCase(Locale.ROOT);
+        for (ApprovalStep step : steps) {
+            UserType tier = step == ApprovalStep.SCHOOL ? UserType.SCHOOL : UserType.SO;
+            String level = tier == UserType.SCHOOL ? "trường" : "Sở";
+            // Cổng của cấp đó không cho ghi loại phiếu này thì không vai nào của cấp đó mang được quyền duyệt.
+            PortalRoutes.Rule rule = PortalRoutes.rule(type.resource());
+            if (rule != null && rule.write().stream().noneMatch(p -> p.userType() == tier)) {
+                throw new FieldValidationException("steps",
+                        "%s không duyệt được %s — bỏ bước %s duyệt khỏi luồng".formatted(
+                                tier == UserType.SCHOOL ? "Trường" : "Sở", voucher, level));
+            }
+            Boolean any = jdbc.queryForObject("""
+                    SELECT EXISTS (SELECT 1 FROM roles r
+                                   JOIN role_permissions rp ON rp.role_id = r.id
+                                   JOIN permissions p ON p.id = rp.permission_id
+                                   WHERE r.role_type = ? AND p.code = ?)""", Boolean.class, tier.name(), permission);
+            if (!Boolean.TRUE.equals(any)) {
+                throw new FieldValidationException("steps",
+                        "Chưa có vai nào của %s có quyền duyệt %s — cấp quyền duyệt cho một vai của %s ở màn Vai trò rồi mới thêm bước %s duyệt"
+                                .formatted(level, voucher, level, level));
+            }
+        }
     }
 
     /** Bỏ trùng và xếp theo cấp (trường rồi Sở), vì phiếu không thể lên Sở trước khi trường duyệt. */
