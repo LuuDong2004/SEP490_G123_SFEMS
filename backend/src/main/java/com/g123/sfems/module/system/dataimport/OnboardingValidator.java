@@ -39,15 +39,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Kiểm tra cả một lô dữ liệu đầu vào và hiểu từng dòng thành thứ ghi được.
+ * Kiểm tra cả một lô dữ liệu đầu vào và đổi từng dòng thành dữ liệu ghi được.
  *
- * <p>Kiểm CẢ LÔ một lần chứ không từng dòng: mã ở trang sau tra trong trang trước của chính tệp (phòng nằm
- * trong khối nhà nào, thiết bị đặt ở phòng nào), cộng với dữ liệu trường đã có trên hệ thống. Sửa một ô là kiểm
- * lại cả lô — một mã phòng vừa đổi có thể làm hỏng hay chữa lành vài chục dòng thiết bị.
- *
- * <p>Hai mức: LỖI chặn việc ghi; CẢNH BÁO thì ghi được nhưng người nhập nên đọc (thiết bị sẽ thành ngoài danh
- * mục, hồ sơ thiếu nguyên giá, môn hệ thống chưa có…). Dòng mang mã đã có trên hệ thống là {@code EXISTS}: không
- * tạo lại, nhưng các trang sau vẫn tham chiếu được tới nó — nhờ vậy tệp gửi lại lần hai chỉ thêm phần mới.
+ * <p>Mỗi lần sửa kiểm lại cả lô vì trang sau tham chiếu mã của trang trước, đổi một mã phòng có thể ảnh hưởng nhiều dòng thiết
+ * bị. Lỗi chặn việc ghi, cảnh báo thì vẫn ghi được. Dòng mang mã đã có trên hệ thống là {@code EXISTS}: không tạo lại nhưng
+ * trang sau vẫn tham chiếu được, nên gửi lại tệp chỉ thêm phần mới.
  */
 @Component
 public class OnboardingValidator {
@@ -57,28 +53,27 @@ public class OnboardingValidator {
     public static final String ERROR = "ERROR";
     public static final String EXISTS = "EXISTS";
 
-    /** Quyền ghi danh sách học sinh — chỉ vai loại trường mang (304). */
+    /** Quyền ghi danh sách học sinh, chỉ vai trò của trường có. */
     static final String STUDENTS_WRITE = "students:write";
 
-    /** Lời của dòng học sinh khi người mở lô không phải tài khoản của trường. */
+    /** Câu báo trên dòng học sinh khi người mở lô không phải tài khoản của trường. */
     static final String STUDENTS_SCHOOL_ONLY = "Danh sách học sinh chỉ tài khoản của trường ghi được — dòng này không ghi";
 
-    /** Lời của dòng thiết bị khi trường đã khoá khai thiết bị ban đầu. */
+    /** Câu báo trên dòng thiết bị khi trường đã khoá khai thiết bị ban đầu. */
     static final String EQUIPMENT_LOCKED = "Trường đã khoá khai thiết bị ban đầu — dòng này không ghi. Thiết bị mới lập "
             + "phiếu ghi tăng";
     public static final String SKIPPED = "SKIPPED";
 
-    /** Thiết bị bền khai gộp tối đa ngần này cái một dòng — quá thì gần như chắc là gõ nhầm. */
+    /** Số cái tối đa trên một dòng thiết bị quản lý từng cái, quá số này thường là gõ nhầm. */
     static final int MAX_COPIES = 9999;
 
-    /** "Năm nay", "hôm nay" theo giờ Việt Nam, như các luật ngày của form. */
+    /** "Năm nay", "hôm nay" tính theo giờ Việt Nam. */
     private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    /** Số thứ tự trong mã tài sản có ba chữ số (`EquipmentCodeService.LAST_SEQUENCE`). */
+    /** Số thứ tự lớn nhất trong mã thiết bị, bằng `EquipmentCodeService.LAST_SEQUENCE`. */
     private static final int LAST_SEQUENCE = 9999;
 
-    /** Đơn vị bao bì của vật tư dùng hết: ngoài danh mục, để trống Cách quản lý thì hiểu là theo lô. "Hộp" không vào —
-     *  có hộp là thiết bị bền (hộp quả treo). */
+    /** Đơn vị bao bì của vật tư tiêu hao, để trống Cách quản lý thì hiểu là theo lô. Không có "Hộp" vì có hộp là thiết bị bền. */
     private static final Set<String> PACK_UNITS = Set.of("LO", "CHAI", "GOI", "TUI", "CUON", "BICH", "RAM", "VI", "TUYP");
 
     /** Một dòng của vùng chờ. */
@@ -88,12 +83,9 @@ public class OnboardingValidator {
     public record Message(String level, String field, String text) {
     }
 
-    /** Kết quả kiểm một dòng: trạng thái, lời nhắn, thứ hiện cho người nhập, và thứ để ghi. */
+    /** Kết quả kiểm một dòng. {@code resolved} để hiện cho người nhập, {@code payload} để ghi. */
     public record Result(String status, List<Message> messages, Map<String, Object> resolved, Object payload) {
-        /**
-         * Lỗi đứng TRƯỚC lưu ý: dòng vừa có lưu ý vừa có lỗi từng hiện câu lưu ý ở đầu, lỗi thật bị khuất
-         * phía sau — nhìn như một dòng "chỉ có lưu ý" mà vẫn không qua.
-         */
+        /** Xếp lỗi trước cảnh báo để câu đầu tiên người nhập thấy là lỗi thật. */
         public Result {
             messages = messages.stream()
                     .sorted(Comparator.comparingInt((Message m) -> "error".equals(m.level()) ? 0 : 1))
@@ -101,7 +93,6 @@ public class OnboardingValidator {
         }
     }
 
-    // ------------------------------------------------------------------ thứ để ghi, mỗi trang một kiểu
 
     record CampusRow(String code, String name, String address, String phone, boolean primary, String note) {
     }
@@ -122,14 +113,14 @@ public class OnboardingValidator {
     record ClassRow(String code, Long grade, Long year, Integer students, String teacher, String room, String note) {
     }
 
-    /** Một học sinh: lớp là tên lớp ({@code classCode}) của năm học {@code year} — năm suy ra từ lớp. */
+    /** Một học sinh. {@code classCode} là tên lớp, {@code year} suy ra từ lớp. */
     record StudentRow(String code, String name, String classCode, Long year, LocalDate birthDate, StudentGender gender,
             String note) {
     }
 
     /**
-     * Một dòng thiết bị. {@code catalog} là thiết bị trong danh mục đã ghép; {@code null} thì {@code newItem} là
-     * thiết bị ngoài danh mục sẽ tạo cho trường (nhiều dòng cùng tên dùng chung một thiết bị).
+     * Một dòng thiết bị. {@code catalog} là thiết bị trong danh mục đã ghép được. {@code null} thì tạo thiết bị ngoài danh mục
+     * theo {@code newItem}, các dòng cùng tên dùng chung một thiết bị.
      */
     record EquipmentRow(String legacy, String name, Long catalog, NewItem newItem, String aliasCode,
             BigDecimal quantity, int copies, String serial, String room, String manager, BigDecimal originalValue,
@@ -137,11 +128,10 @@ public class OnboardingValidator {
             FundingSource funding, EquipmentCondition condition, String note) {
     }
 
-    /** Thiết bị ngoài danh mục sẽ tạo: khoá là tên đã chuẩn hoá. */
+    /** Thiết bị ngoài danh mục sẽ tạo, khoá là tên đã chuẩn hoá. */
     record NewItem(String key, String name, Long unit, boolean bulk, boolean chemical, Long subject) {
     }
 
-    // ------------------------------------------------------------------ từ điển
 
     private static final Map<String, String> SUBJECT_ALIASES = Map.ofEntries(
             Map.entry("TOAN_HOC", "TOAN"),
@@ -169,7 +159,7 @@ public class OnboardingValidator {
             Map.entry("GDQP_AN", "GIAO_DUC_QUOC_PHONG_VA_AN_NINH"),
             Map.entry("GDQPAN", "GIAO_DUC_QUOC_PHONG_VA_AN_NINH"));
 
-    /** Cách ghi tình trạng thường gặp trên sổ cũ → tình trạng của hệ thống. Không có tình trạng hỏng: hư, hỏng ghi Kém. */
+    /** Cách ghi tình trạng thường gặp trên sổ cũ. Hệ thống không có tình trạng hỏng nên hư, hỏng ghi Kém. */
     private static final Map<String, EquipmentCondition> CONDITION_ALIASES = Map.ofEntries(
             Map.entry("KHA", EquipmentCondition.TRUNG_BINH),
             Map.entry("BINH_THUONG", EquipmentCondition.TRUNG_BINH),
@@ -196,10 +186,7 @@ public class OnboardingValidator {
             Map.entry("KHONG_SD", EquipmentCondition.KEM),
             Map.entry("NGUNG_SU_DUNG", EquipmentCondition.KEM));
 
-    /**
-     * Cách ghi hay gặp ở tệp của trường → tên hằng của lựa chọn, theo từng loại lựa chọn. Khoá đã bỏ dấu
-     * ({@link #fold}). Không thấy ở đây và không khớp nhãn thì vẫn báo lỗi như cũ.
-     */
+    /** Cách ghi hay gặp trong tệp của trường, đổi sang tên hằng theo từng loại lựa chọn. Khoá đã bỏ dấu ({@link #fold}). */
     private static final Map<Class<?>, Map<String, String>> CHOICE_SYNONYMS = Map.of(
             OriginRule.class, pairs(
                     "MUA", "MUA_SAM", "MUA_MOI", "MUA_SAM", "MUA_SAM_MOI", "MUA_SAM", "TU_MUA", "MUA_SAM",
@@ -260,24 +247,24 @@ public class OnboardingValidator {
             EquipmentCondition.TOT, "Tốt", EquipmentCondition.TRUNG_BINH, "Trung bình",
             EquipmentCondition.KEM, "Kém");
 
-    /** Viết tắt đơn vị → tên đơn vị trong danh mục (đã chuẩn hoá). */
+    /** Viết tắt đơn vị sang tên đơn vị trong danh mục (đã chuẩn hoá). */
     private static final Map<String, String> UNIT_ALIASES = Map.of(
             "G", "GAM", "GRAM", "GAM", "ML", "MILILIT", "L", "LIT", "KILOGAM", "KG", "M", "MET", "CHIEC", "CHIEC");
 
-    /** Đổi được giữa hai đơn vị: hệ số nhân để đổi từ đơn vị trái sang đơn vị phải. */
+    /** Hệ số nhân để đổi từ đơn vị trái sang đơn vị phải. */
     private static final Map<String, BigDecimal> UNIT_FACTORS = Map.of(
             "KG>GAM", new BigDecimal("1000"), "GAM>KG", new BigDecimal("0.001"),
             "LIT>MILILIT", new BigDecimal("1000"), "MILILIT>LIT", new BigDecimal("0.001"));
 
-    /** Tên bắt đầu bằng những chữ này là dụng cụ, dù có công thức trong tên ("Bộ dụng cụ điện phân CuSO4"). */
+    /** Tên mở đầu bằng các chữ này là dụng cụ, dù trong tên có công thức ("Bộ dụng cụ điện phân CuSO4"). */
     private static final Pattern TOOL_WORDS = Pattern.compile(
             "^(BO|DUNG_CU|MO_HINH|TRANH|MAY|TU|ONG|BINH|COC|LO|GIA|HOP|BANG|THIET_BI|PHAN_MEM|VIDEO|PHIM)(_|$)");
-    /** Tên hoá chất không ghi công thức: "Thuốc thử phenolphtalein", "Kali kim loại", "Nước cất". */
+    /** Tên hoá chất không ghi công thức, ví dụ "Thuốc thử phenolphtalein". */
     private static final Pattern CHEMICAL_WORDS = Pattern.compile("^(THUOC_THU|DUNG_DICH|HOA_CHAT|AXIT|ACID|NUOC_CAT"
             + "|NUOC_JAVEN|NUOC_GIA_VEN|NUOC_VOI|CON_|ETHANOL|ETANOL|GLUCOZO|SACCAROZO|KALI|NATRI|CANXI|MAGIE|NHOM_"
             + "|BARI|AMONI|MANGAN|IOT|PHENOL|GIAY_DO_PH|DAU_|PARAFIN|VASELIN)");
     private static final Pattern CODE = Pattern.compile("^[A-Za-z0-9._-]+$");
-    /** Tên lớp: 6A1, 10 CĐIA, và kiểu tiểu học 1/1, 2/3. */
+    /** Tên lớp: 6A1, 10 CĐIA, hoặc kiểu 1/1. */
     private static final Pattern CLASS_CODE = Pattern.compile("^[\\p{L}\\p{N}._-][\\p{L}\\p{N}._ /-]*$");
     /** Một công thức hoá học đứng riêng: NaOH, H2SO4, Ca(OH)2, CaCl2.6H2O, KI. */
     private static final Pattern FORMULA = Pattern.compile("(?<![\\p{L}\\d])((?:[A-Z][a-z]?\\d*|\\((?:[A-Z][a-z]?\\d*)+\\)\\d*)"
@@ -285,14 +272,14 @@ public class OnboardingValidator {
     private static final Set<String> ELEMENTS = Set.of("H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na", "Mg",
             "Al", "Si", "P", "S", "Cl", "Ar", "K", "Ca", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Br", "Ag", "Sn", "I",
             "Ba", "Pb", "Hg", "Sr", "Au", "Pt");
-    /** Hai chữ hoa không số thường là viết tắt (HS, GV, CN); chỉ mấy chất này là công thức thật. */
+    /** Hai chữ hoa không số thường là viết tắt (HS, GV), chỉ các chất này là công thức thật. */
     private static final Set<String> TWO_LETTER = Set.of("KI", "HI", "HF", "KF", "CO", "NO");
     private static final Pattern ELEMENT = Pattern.compile("[A-Z][a-z]?");
     private static final Pattern EXCEL_SERIAL = Pattern.compile("\\d{4,6}(\\.\\d+)?");
     private static final LocalDate EXCEL_EPOCH = LocalDate.of(1899, 12, 30);
     /**
-     * Năm học về dạng mã "2026-2027": nhận "2026/2027", "2026 – 2027", "Năm học 2026-2027", "26-27", "2026"
-     * (một năm = năm bắt đầu). Không ra được thì {@code null}.
+     * Năm học về dạng "2026-2027", nhận "2026/2027", "Năm học 2026-2027", "26-27" và "2026" (hiểu là năm bắt đầu). Không đọc được
+     * thì trả {@code null}.
      */
     static String schoolYearKey(String text) {
         Matcher full = Pattern.compile("((?:19|20)\\d{2})\\D{1,5}((?:19|20)\\d{2})").matcher(text);
@@ -311,10 +298,7 @@ public class OnboardingValidator {
         return null;
     }
 
-    /**
-     * Năm học như người dùng đọc và ghi trong tệp — cặp năm "2026-2027" lấy từ tên ("Năm học 2026-2027"), không phải mã
-     * do quy tắc sinh mã đặt ("NH006"). Dùng cho danh sách chọn ở ô Năm học.
-     */
+    /** Năm học hiện cho người dùng: cặp năm "2026-2027" lấy từ tên, vì mã có thể do quy tắc sinh mã đặt ("NH006"). */
     static String schoolYearLabel(String code, String name) {
         String key = name == null ? null : schoolYearKey(name);
         if (key == null && code != null) {
@@ -323,25 +307,23 @@ public class OnboardingValidator {
         return key != null ? key : name != null ? name : code;
     }
 
-    /** Số nguyên kèm chữ trước / sau: "3 tầng", "40 chỗ", "Năm 2015". Nhóm 1 là phần số. */
+    /** Số nguyên kèm chữ trước hoặc sau: "3 tầng", "Năm 2015". Nhóm 1 là phần số. */
     private static final Pattern NUMBER_WITH_WORDS =
             Pattern.compile("^(?:\\p{L}[\\p{L}\\s]*\\s)?(-?\\d[\\d.,]*)(?:\\s*\\p{L}[\\p{L}\\s.²]*)?$");
-    // Lượng từ chiếm hữu (*+): phần số và khoảng trắng không phải nhả lại, tránh thử lui bậc hai trên ô dài.
+    // Dùng *+ để không thử lui chậm trên ô dài.
     private static final Pattern NUMBER_TAIL = Pattern.compile("^(-?\\d[\\d.,]*+)\\s*+(.*)$");
 
-    /** Một số đọc được từ ô, kèm phần chữ đã bỏ (để cảnh báo) — {@code null} khi không có chữ thừa. */
+    /** Một số đọc được từ ô, kèm phần chữ đã bỏ để cảnh báo ({@code null} khi không có chữ thừa). */
     record ParsedNumber(BigDecimal value, String droppedWords) {
     }
 
     /**
-     * Đọc số kiểu Việt Nam lẫn kiểu Anh: "1.500.000", "1.500.000,5", "1,500,000.50", "1 500 000", "12,5 m²",
-     * "15 triệu", "15tr", "200 nghìn", "1.500.000 đ". Chữ đơn vị tiền / diện tích bỏ lặng lẽ; chữ khác sau số
-     * ("10 cái") thì bỏ và trả lại để cảnh báo. Không đọc được → {@code null}.
+     * Đọc số kiểu Việt Nam lẫn kiểu Anh: "1.500.000,5", "1,500,000.50", "12,5 m²", "15 triệu". Đơn vị tiền và diện tích bỏ qua, chữ
+     * khác sau số ("10 cái") trả lại để cảnh báo. Không đọc được thì trả {@code null}.
      */
     static ParsedNumber parseNumber(String raw) {
         String s = raw.strip().toLowerCase(Locale.ROOT).replaceAll("(?<=\\d)\\s+(?=\\d{3}(\\D|$))", "");
-        // Không có \s* ở đầu (strip() ngay sau bỏ khoảng trắng còn lại): \s* đầu mẫu khiến replaceAll thử lại ở mọi
-        // vị trí trong dãy khoảng trắng, thời gian bậc hai.
+        // Không để \s* ở đầu mẫu vì replaceAll sẽ rất chậm trên dãy khoảng trắng dài. strip() ngay sau đã bỏ phần còn lại.
         String money = "(vnđ|vnd|đồng|đ|₫|m²|m2)\\.?$";
         s = s.replaceAll(money, "").strip();
         BigDecimal multiplier = BigDecimal.ONE;
@@ -390,14 +372,12 @@ public class OnboardingValidator {
         this.jdbc = jdbc;
     }
 
-    // ------------------------------------------------------------------ kiểm cả lô
 
     public Map<Long, Result> validate(long schoolId, List<Staged> rows) {
         Context ctx = new Context(schoolId);
-        // Danh sách học sinh chỉ tài khoản của trường ghi được (304) — lô do Sở mở thì dòng học sinh không ghi.
+        // Danh sách học sinh chỉ tài khoản của trường ghi được.
         boolean studentsAllowed = CurrentUser.has(STUDENTS_WRITE);
-        // Trường đã khoá khai thiết bị ban đầu (chốt số dư đầu kỳ): dòng thiết bị không ghi nữa, nhưng không chặn cả lô —
-        // phòng, cán bộ, lớp vẫn ghi được. Thiết bị mới vào sổ qua phiếu ghi tăng.
+        // Trường đã khoá khai thiết bị ban đầu thì chỉ bỏ dòng thiết bị, phòng, cán bộ, lớp vẫn ghi được.
         boolean locked = Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM school_opening_balances WHERE school_id = ?)", Boolean.class, schoolId));
         Map<Long, Result> results = new LinkedHashMap<>();
@@ -407,9 +387,9 @@ public class OnboardingValidator {
         }
         rows.forEach(r -> bySheet.get(r.sheet()).add(r));
 
-        // Mã của từng trang trong lô (bỏ dòng đã bỏ qua) — để trang sau tra tới, và để bắt trùng.
+        // Mã của từng trang trong lô, để trang sau tra tới và để bắt trùng.
         for (OnboardingSheet s : OnboardingSheet.values()) {
-            // Thiết bị không có mã do trường đặt; mã học sinh chỉ duy nhất trong một lớp (gom riêng ở dưới).
+            // Thiết bị không có mã do trường đặt. Mã học sinh chỉ duy nhất trong một lớp nên gom riêng ở dưới.
             if (s.equipment() || s == OnboardingSheet.STUDENT) {
                 continue;
             }
@@ -423,7 +403,7 @@ public class OnboardingValidator {
                 }
             }
         }
-        // Năm học của từng tên lớp trong trang Lớp học — trang Học sinh chỉ ghi tên lớp, năm học suy ra từ đây.
+        // Năm học của từng tên lớp ở trang Lớp học. Trang Học sinh chỉ ghi tên lớp, năm học suy ra từ đây.
         for (Staged r : bySheet.get(OnboardingSheet.CLASS)) {
             String code = text(r.data(), "code");
             String yearText = text(r.data(), "year");
@@ -436,7 +416,7 @@ public class OnboardingValidator {
                 ctx.batchClassYears.computeIfAbsent(upper(code), k -> new LinkedHashSet<>()).add(year);
             }
         }
-        // Mã học sinh trong cùng lớp — trùng là lỗi; hai lớp khác nhau cùng một mã thì không sao.
+        // Mã học sinh trùng trong cùng một lớp là lỗi.
         for (Staged r : bySheet.get(OnboardingSheet.STUDENT)) {
             String code = text(r.data(), "code");
             String cls = text(r.data(), "class");
@@ -444,7 +424,7 @@ public class OnboardingValidator {
                 ctx.batchStudents.computeIfAbsent(upper(cls) + "|" + upper(code), k -> new ArrayList<>()).add(r.rowNo());
             }
         }
-        // Tên phòng trong cùng khối nhà — bước ghi (`RoomService.requireNameFree`) từ chối trùng, nên bắt ngay ở đây.
+        // Tên phòng trong cùng khối nhà không được trùng, theo `RoomService.requireNameFree`.
         for (Staged r : bySheet.get(OnboardingSheet.ROOM)) {
             String name = text(r.data(), "name");
             if (!r.skipped() && name != null) {
@@ -452,7 +432,7 @@ public class OnboardingValidator {
                         .add(r.rowNo());
             }
         }
-        // Số serial trong hai trang thiết bị — trùng giữa hai dòng của lô cũng là lỗi.
+        // Số serial ở cả hai trang thiết bị, trùng giữa hai dòng của lô cũng là lỗi.
         for (Staged r : concat(bySheet.get(OnboardingSheet.EQUIPMENT), bySheet.get(OnboardingSheet.EQUIPMENT_OUTSIDE))) {
             String serial = serialKey(text(r.data(), "serial"));
             if (!r.skipped() && serial != null) {
@@ -502,7 +482,6 @@ public class OnboardingValidator {
         return results;
     }
 
-    // ------------------------------------------------------------------ từng trang
 
     private CampusRow campus(Row r) {
         String code = r.code("code", "Mã cơ sở");
@@ -519,16 +498,15 @@ public class OnboardingValidator {
 
     private StaffRow staff(Row r) {
         String code = r.code("code", "Mã cán bộ");
-        // Cùng trần với form cán bộ (`StaffRequest`): mã 20, họ tên 2–50.
+        // Cùng giới hạn với form cán bộ (`StaffRequest`): mã 20 ký tự, họ tên 2–50.
         r.length("code", "Mã cán bộ", code, 0, 20);
         String name = r.required("name", "Họ và tên", 255);
         if (r.check("name", "Họ và tên", FieldRule.PERSON_NAME, name)) {
             r.length("name", "Họ và tên", name, 2, 50);
         }
         StaffPosition position = r.choice("position", "Chức vụ", StaffPosition.values(), StaffPosition::label);
-        // Chức vụ lãnh đạo cần quyền riêng (`155`, `StaffService.requireMayAssignPosition`). Cán bộ thiết bị đổ dữ liệu
-        // không có quyền đó: tạo cán bộ với chức vụ trống thay vì để cả lô đổ ở bước ghi. Chữ trong ô giữ nguyên —
-        // người có quyền kiểm lại / ghi thì chức vụ được giữ.
+        // Chức vụ lãnh đạo cần quyền riêng (`StaffService.requireMayAssignPosition`). Người nhập không có quyền thì để
+        // trống chức vụ kèm cảnh báo, không để cả lô lỗi ở bước ghi.
         if ((position == StaffPosition.HIEU_TRUONG || position == StaffPosition.PHO_HIEU_TRUONG)
                 && CurrentUser.id().isPresent() && !CurrentUser.has("staff:assign_leadership")) {
             r.warn("position", "Chức vụ " + position.label() + " sẽ để trống vì bạn không có quyền đặt. Lãnh đạo trường đặt lại sau");
@@ -548,8 +526,7 @@ public class OnboardingValidator {
             type = position == StaffPosition.GIAO_VIEN || position == StaffPosition.TO_TRUONG
                     || (position == null && r.text("mainSubject", 255) != null) ? StaffType.TEACHER : StaffType.STAFF;
         }
-        // Cùng luật với màn cán bộ (`StaffService.requireTypeMatchesPosition`, `requireNoTeachingSubjects`), báo ngay
-        // ở vùng chờ thay vì đổ ở bước ghi.
+        // Cùng luật với `StaffService.requireTypeMatchesPosition` và `requireNoTeachingSubjects`.
         if (position != null && position != StaffPosition.HIEU_TRUONG && position != StaffPosition.PHO_HIEU_TRUONG) {
             boolean teaching = position == StaffPosition.GIAO_VIEN || position == StaffPosition.TO_TRUONG;
             if (teaching && type != StaffType.TEACHER) {
@@ -598,7 +575,7 @@ public class OnboardingValidator {
         } else {
             r.reference("campus", OnboardingSheet.CAMPUS, campus, "cơ sở");
         }
-        // Cùng luật form khối nhà (`BuildingRequest`, `BuildingService.requireProfile`).
+        // Cùng luật với form khối nhà (`BuildingRequest`, `BuildingService.requireProfile`).
         Integer floors = r.integer("floors", "Số tầng", 1, 50);
         if (floors == null && r.text("floors", 20) == null) {
             r.error("floors", "Thiếu số tầng");
@@ -621,16 +598,16 @@ public class OnboardingValidator {
     private RoomRow room(Row r) {
         String code = r.code("code", "Mã phòng");
         String name = r.name("name", "Tên phòng");
-        // Trần riêng của phòng (`RoomService.MAX_CODE`, `MAX_NAME`) — hẹp hơn trần chung của ô mã, ô tên.
+        // Giới hạn riêng của phòng, hẹp hơn giới hạn chung của ô mã và ô tên.
         r.length("code", "Mã phòng", code, 0, RoomService.MAX_CODE);
         r.length("name", "Tên phòng", name, 0, RoomService.MAX_NAME);
-        // Khối nhà, tầng không bắt buộc: sân, cổng, khu vệ sinh, khu để xe… không thuộc khối nhà nào (201).
+        // Khối nhà và tầng không bắt buộc vì sân, cổng, khu vệ sinh không thuộc khối nhà nào.
         String building = r.reference("building", OnboardingSheet.BUILDING, r.text("building", 64), "khối nhà");
         String floor = r.text("floor", 50);
         if (floor != null && r.text("building", 64) == null) {
             r.error("building", "Có tầng thì phải ghi khối nhà");
         } else if (floor != null && (!floor.matches("\\d{1,4}") || Integer.parseInt(floor) < 1)) {
-            // Cùng luật `RoomService`: tầng là số nguyên từ 1.
+            // Cùng luật với `RoomService`: tầng là số nguyên từ 1.
             r.error("floor", "Tầng là số nguyên từ 1: \"" + floor + "\"");
         } else if (floor != null && building != null) {
             Integer max = r.ctx.floors.get(building);
@@ -660,7 +637,7 @@ public class OnboardingValidator {
             r.ctx.roomSubjects.put(upper(code), subject);
         }
         BigDecimal area = r.number("area", "Diện tích");
-        // Cùng luật `RoomService.requirePositive`: lớn hơn 0, không quá trần (quá thì thường gõ nhầm đơn vị).
+        // Cùng luật với `RoomService.requirePositive`.
         if (area != null && r.numberRule("area", "Diện tích", NumberRule.AREA, area)) {
             if (area.signum() <= 0) {
                 r.error("area", "Diện tích phải lớn hơn 0");
@@ -669,8 +646,7 @@ public class OnboardingValidator {
             }
         }
         Integer capacity = r.integer("capacity", "Sức chứa", 1, RoomService.MAX_CAPACITY);
-        // Cùng luật với bước ghi (RoomService.requireArea): khu vực, công trình không gắn khối nhà, tầng, sức chứa, môn —
-        // báo ngay ở bước kiểm, không để qua rồi mới đổ lúc ghi.
+        // Cùng luật với `RoomService.requireArea`: khu vực, công trình không gắn khối nhà, tầng, sức chứa, môn.
         if (roomType != null && r.ctx.areaTypes.contains(roomType)) {
             List<String> bad = new ArrayList<>();
             String field = null;
@@ -697,9 +673,7 @@ public class OnboardingValidator {
     }
 
     /**
-     * Cùng luật với màn phòng (`RoomService.requireNameFree`): trong một khối nhà (hoặc trong nhóm chưa gắn khối nhà)
-     * không có hai phòng cùng tên, không phân biệt hoa thường. Trùng trong tệp hay trùng phòng đã có đều báo lỗi ở
-     * đây, để không qua được bước kiểm rồi mới đổ ở bước ghi.
+     * Trong một khối nhà, hoặc trong nhóm chưa gắn khối nhà, không có hai phòng cùng tên, theo `RoomService.requireNameFree`.
      */
     private void roomNameFree(Row r, String code, String name, String building) {
         if (name == null) {
@@ -734,7 +708,7 @@ public class OnboardingValidator {
         Long grade = null;
         String gradeText = r.text("grade", 50);
         if (gradeText == null) {
-            // Không ghi khối: suy từ tên lớp "6A1" → Lớp 6.
+            // Không ghi khối thì suy từ tên lớp, ví dụ 6A1 là Lớp 6.
             Matcher lead = code == null ? null : Pattern.compile("^(\\d{1,2})\\D.*").matcher(code);
             grade = lead != null && lead.matches() ? r.ctx.grades.get("LOP_" + Integer.parseInt(lead.group(1))) : null;
             if (grade == null) {
@@ -745,7 +719,7 @@ public class OnboardingValidator {
         } else {
             grade = r.ctx.grades.get(fold(gradeText));
             if (grade == null) {
-                // "6", "Khối 6", "K6", "Lớp 6 (THCS)" → Lớp 6.
+                // Nhận "6", "Khối 6", "K6", "Lớp 6 (THCS)" là Lớp 6.
                 Matcher n = Pattern.compile("^(?:KHOI|LOP|K|L)?_?(\\d{1,2})(?:_.*)?$")
                         .matcher(fold(gradeText).replaceAll("(?:^_)|(?:_$)", ""));
                 grade = n.matches() ? r.ctx.grades.get("LOP_" + Integer.parseInt(n.group(1))) : null;
@@ -757,7 +731,7 @@ public class OnboardingValidator {
                 r.error("grade", "Không có khối lớp \"" + gradeText + "\"");
             }
         }
-        // Tên lớp mở đầu bằng số (7A1) phải là số của khối — cùng luật form lớp.
+        // Tên lớp mở đầu bằng số (7A1) thì số đó phải là số của khối, cùng luật với form lớp.
         Matcher leading = code == null ? null : Pattern.compile("^(\\d{1,2})[A-Za-z]").matcher(code.trim());
         Integer gradeNo = grade == null ? null : r.ctx.gradeNumbers.get(grade);
         if (gradeNo != null && leading != null && leading.find() && Integer.parseInt(leading.group(1)) != gradeNo) {
@@ -772,7 +746,7 @@ public class OnboardingValidator {
             year = key == null ? null : r.ctx.years.get(key);
             boolean byCode = false;
             if (year == null && key == null) {
-                // Ghi mã năm học ("NH006") — vẫn nhận, nhưng hiện cặp năm cho dễ đọc.
+                // Ghi mã năm học ("NH006") vẫn nhận, nhưng hiện cặp năm cho dễ đọc.
                 year = r.ctx.years.get(upper(yearText.replaceAll("\\s", "")));
                 key = year == null ? null : r.ctx.yearLabels.get(year);
                 byCode = year != null;
@@ -796,7 +770,7 @@ public class OnboardingValidator {
         return new ClassRow(code, grade, year, students, teacher, room, r.text("note", 500));
     }
 
-    /** Ngày đủ ba phần ngày / tháng / năm bốn chữ số — kiểm ngày có thật (31/02 không được hiểu thành 28/02). */
+    /** Ngày đủ ngày, tháng và năm bốn chữ số, dùng để kiểm ngày có thật (31/02 không được hiểu thành 28/02). */
     private static final Pattern DAY_MONTH_YEAR = Pattern.compile("(\\d{1,2})[/.-](\\d{1,2})[/.-]((?:19|20)\\d{2})");
 
     private StudentRow student(Row r) {
@@ -811,8 +785,8 @@ public class OnboardingValidator {
         String classCode = r.required("class", "Lớp", 64);
         Long year = null;
         if (classCode != null) {
-            // Lớp trong trang Lớp học của tệp trước, rồi lớp đã có trên hệ thống. Một tên lớp ở nhiều năm học: năm
-            // hiện hành, không có thì năm mới nhất.
+            // Tìm lớp ở trang Lớp học trước, rồi trên hệ thống. Tên lớp có ở nhiều năm học thì lấy năm hiện hành, không có
+            // thì năm mới nhất.
             Set<Long> inBatch = r.ctx.batchClassYears.get(upper(classCode));
             Set<Long> inDb = r.ctx.dbClassYears().get(upper(classCode));
             year = inBatch != null ? r.ctx.pickYear(inBatch) : inDb != null ? r.ctx.pickYear(inDb) : null;
@@ -843,7 +817,7 @@ public class OnboardingValidator {
         return new StudentRow(code, name, classCode, year, birthDate, gender, r.text("note", 500));
     }
 
-    /** Ngày sinh: dd/mm/yyyy (và các cách ghi ngày khác mà trang Thiết bị nhận); ngày không có thật, sau hôm nay là lỗi. */
+    /** Ngày sinh, nhận các cách ghi ngày như trang Thiết bị. Ngày không có thật hoặc sau hôm nay là lỗi. */
     private static LocalDate birthDate(Row r) {
         String v = r.text("birthDate", 40);
         if (v == null) {
@@ -851,7 +825,6 @@ public class OnboardingValidator {
         }
         Matcher dmy = DAY_MONTH_YEAR.matcher(v.contains(":") ? v.split("[ T]")[0] : v);
         if (dmy.matches()) {
-            // Kiểm ngày có thật bằng YearMonth (trả true / false) thay vì gọi LocalDate.of chỉ để chờ ngoại lệ.
             int day = Integer.parseInt(dmy.group(1));
             int month = Integer.parseInt(dmy.group(2));
             int year = Integer.parseInt(dmy.group(3));
@@ -866,7 +839,7 @@ public class OnboardingValidator {
             r.error("birthDate", "Ngày sinh " + problem);
             return null;
         }
-        // Cùng luật form học sinh: tuổi 3–25.
+        // Cùng luật tuổi với form học sinh.
         String age = StudentService.birthDateViolation(d);
         if (age != null) {
             r.error("birthDate", age);
@@ -891,10 +864,7 @@ public class OnboardingValidator {
         return null;
     }
 
-    /**
-     * Lớp có học sinh trong trang Học sinh mà Sĩ số ghi khác số học sinh đó: nhắc (không chặn) — ghi xong sĩ số tự đếm
-     * từ danh sách học sinh.
-     */
+    /** Cảnh báo khi sĩ số ở trang Lớp học khác số học sinh ở trang Học sinh. Ghi xong sĩ số tự đếm từ danh sách học sinh. */
     private static void classSizes(List<Staged> classes, Map<Long, Result> results, Context ctx) {
         for (Staged s : classes) {
             Result r = results.get(s.id());
@@ -913,17 +883,14 @@ public class OnboardingValidator {
         }
     }
 
-    /** "1- Khảo sát…", "1. Bộ…": tên bắt đầu bằng số thứ tự. */
+    /** Tên bắt đầu bằng số thứ tự: "1- Khảo sát…", "1. Bộ…". */
     private static final Pattern NUMBERED = Pattern.compile("^\\d{1,2}\\s*[-.)]\\s*\\S");
-    /** "…rơi tự do2- Chuyển động…", "…không đổi1. Đo…": mục đánh số dính vào giữa tên (mất dấu xuống dòng khi dán). */
+    /** Mục đánh số dính vào giữa tên do mất dấu xuống dòng khi dán: "…rơi tự do2- Chuyển động…". */
     private static final Pattern GLUED_ITEM = Pattern.compile("[\\p{L}.,;)]\\s*\\d{1,2}\\s*[-.]\\s*\\p{Lu}");
-    /** Dài hơn mức này thường là đoạn mô tả / danh sách bài thí nghiệm, không phải tên thiết bị. */
+    /** Dài hơn mức này thường là đoạn mô tả, không phải tên thiết bị. */
     private static final int LONG_NAME = 150;
 
-    /**
-     * Tên hợp lệ nhưng trông như danh sách bài thí nghiệm chép từ sổ cũ: chỉ nhắc (không chặn) để trường sửa tệp —
-     * mỗi thiết bị một dòng, tên là tên thiết bị.
-     */
+    /** Cảnh báo khi tên trông như danh sách bài thí nghiệm chép từ sổ cũ. Không chặn ghi. */
     private static void equipmentNameHints(Row r, String name) {
         if (name == null) {
             return;
@@ -947,12 +914,12 @@ public class OnboardingValidator {
     private EquipmentRow equipment(Row r) {
         Context ctx = r.ctx;
         String name = r.name("name", "Tên thiết bị");
-        // Cùng trần form thiết bị (`EquipmentRequest`): tên 2–200 ký tự.
+        // Cùng giới hạn với form thiết bị (`EquipmentRequest`).
         r.length("name", "Tên thiết bị", name, 2, 200);
         equipmentNameHints(r, name);
         String cell = r.text("catalog", 64);
         String legacy = r.text("legacy", 64);
-        // Mã cũ ghi tay ở cột Mã cũ (khác mã phần mềm cũ ở cột Mã DM, là mã của cả loại thiết bị).
+        // Mã cũ ghi ở cột Mã cũ là mã của một cái. Mã phần mềm cũ ở cột Mã DM là mã của cả loại thiết bị.
         boolean legacyTyped = legacy != null;
         if (r.staged.sheet() == OnboardingSheet.EQUIPMENT_OUTSIDE && r.text("subject", 255) == null) {
             r.error("subject", "Ghi môn của thiết bị — dùng cho mọi môn thì ghi Dùng chung");
@@ -960,7 +927,7 @@ public class OnboardingValidator {
         String room = r.reference("room", OnboardingSheet.ROOM, r.text("room", 64), "phòng");
         Long roomSubject = room == null ? null : ctx.roomSubjects.get(room);
 
-        // Ghép với danh mục, lần lượt: mã của danh mục → mã đã học (MISA…) → tên → công thức hoá học.
+        // Ghép với danh mục lần lượt theo mã danh mục, mã phần mềm cũ đã biết, tên, công thức hoá học.
         Catalog catalog = null;
         String method = null;
         if (cell != null) {
@@ -977,7 +944,7 @@ public class OnboardingValidator {
         if (catalog == null && name != null) {
             List<Catalog> sameName = ctx.byName.getOrDefault(norm(name), List.of());
             if (!sameName.isEmpty()) {
-                // Cùng tên ở nhiều môn (máy chiếu, bảng…): chọn thiết bị của môn phòng đang đặt, không có thì cái đầu.
+                // Cùng tên ở nhiều môn (máy chiếu, bảng…) thì chọn theo môn của phòng đang đặt, không có thì lấy cái đầu.
                 List<Catalog> bySubject = roomSubject == null ? List.of()
                         : sameName.stream().filter(c -> roomSubject.equals(c.subject())).toList();
                 catalog = bySubject.size() == 1 ? bySubject.get(0) : sameName.get(0);
@@ -1000,8 +967,8 @@ public class OnboardingValidator {
             }
         }
 
-        // Cấp học của trường không có, cấp khác có cùng tên: dùng thiết bị đó (Sở không cho trường tạo trùng tên
-        // với danh mục), và nói rõ vì định mức của cấp học không đếm nó.
+        // Chỉ cấp học khác có tên này: dùng thiết bị đó vì trường không được tạo trùng tên với danh mục, và cảnh báo
+        // vì định mức của trường không đếm nó.
         if (catalog == null && name != null && ctx.otherLevelByName.containsKey(norm(name))) {
             catalog = ctx.otherLevelByName.get(norm(name)).get(0);
             method = "other-level";
@@ -1009,7 +976,7 @@ public class OnboardingValidator {
                     + ") — thiết bị không tính vào định mức của trường");
         }
 
-        // Mã ở cột "Mã DM thiết bị" không phải mã danh mục (mã MISA…) thì giữ làm mã cũ.
+        // Mã ở cột Mã DM không phải mã danh mục thì giữ làm mã cũ.
         String aliasCode = null;
         if (cell != null && !"code".equals(method)) {
             aliasCode = cell;
@@ -1017,8 +984,8 @@ public class OnboardingValidator {
                 legacy = cell;
             }
         }
-        // Nhập lại cùng tệp: mã cũ đã thành `legacy_code` của thiết bị trường → dòng đã có, không tạo lại. Thiếu bước
-        // này thì thiết bị không có serial (máy tính, bàn ghế…) bị tạo trùng mỗi lần ghi.
+        // Mã cũ đã có ở thiết bị của trường là dòng đã có. Bỏ bước này thì thiết bị không có serial bị tạo trùng khi
+        // nhập lại cùng tệp.
         if (legacy != null && ctx.existing(OnboardingSheet.EQUIPMENT).containsKey(upper(legacy))) {
             r.exists = true;
             r.warn("legacy", "Đã có trên hệ thống (mã cũ " + legacy + ") — dòng này không tạo lại");
@@ -1073,8 +1040,7 @@ public class OnboardingValidator {
                 }
             }
         } else if (name != null) {
-            // Ngoài danh mục: có công thức hoá học hoặc đơn vị đo lường thì là hoá chất / vật tư (một hồ sơ mang
-            // số lượng), còn lại là thiết bị bền.
+            // Ngoài danh mục: có công thức hoá học, tên hoá chất hoặc đơn vị đo lường thì quản lý theo lô, còn lại từng cái.
             boolean chemical = (!formulas.isEmpty() || chemicalName(name)) && !TOOL_WORDS.matcher(fold(name)).find();
             String tracking = r.text("tracking", 30);
             if (tracking == null) {
@@ -1089,12 +1055,12 @@ public class OnboardingValidator {
             if (chemical && unit == null) {
                 r.error("unit", "Hoá chất ngoài danh mục: ghi đơn vị tính (g, ml, lọ…)");
             }
-            // Môn: cột Môn (trang Thiết bị ngoài danh mục) trước, không có thì môn của phòng đặt thiết bị.
+            // Lấy môn ở cột Môn trước, không có thì lấy môn của phòng đặt thiết bị.
             Long subject = r.subject("subject", "Môn");
             newItem = new NewItem(norm(name), name, unit == null ? null : unit.id(), bulk, chemical,
                     subject != null ? subject : roomSubject);
             r.resolved.put("match", "new");
-            // Trang Thiết bị ngoài danh mục: trường đã chủ ý khai ngoài danh mục — không nhắc lại.
+            // Trang Thiết bị ngoài danh mục là trường chủ ý khai, không cần cảnh báo.
             if (r.staged.sheet() != OnboardingSheet.EQUIPMENT_OUTSIDE) {
                 r.warn("catalog", "Không có trong danh mục — sẽ thành thiết bị ngoài danh mục của trường");
             }
@@ -1105,7 +1071,7 @@ public class OnboardingValidator {
             r.warn("tracking", "Bỏ qua cột Cách quản lý: thiết bị có trong danh mục nên hệ thống tự quản lý "
                     + (bulk ? "theo lô" : "từng cái") + " theo danh mục");
         }
-        // Lô vật tư, hoá chất: cùng luật số lượng của form (tới 1.000.000, tối đa 3 số lẻ).
+        // Cùng luật số lượng với form cho vật tư, hoá chất quản lý theo lô.
         if (bulk && quantity != null && quantity.signum() > 0) {
             r.numberRule("quantity", "Số lượng", NumberRule.DECIMAL_QUANTITY, quantity);
         }
@@ -1121,8 +1087,7 @@ public class OnboardingValidator {
             }
         }
         String serial = r.text("serial", 100);
-        // Cùng luật ô serial của form (3–50 ký tự, chữ không dấu, số, . / _ -; khoảng trắng bỏ đi) và lưu đúng dạng
-        // chuẩn hoá như hồ sơ (chữ hoa, không khoảng trắng).
+        // Cùng luật ô serial của form, lưu đúng dạng chuẩn hoá như hồ sơ.
         if (serial != null) {
             String problem = FieldRule.SERIAL.violation(serial, 0, 3);
             if (problem != null) {
@@ -1134,12 +1099,12 @@ public class OnboardingValidator {
         if (serial != null && copies > 1) {
             r.error("serial", "Số serial chỉ ghi khi số lượng là 1");
         }
-        // Mã cũ là mã của một cái: để lọt thì lúc ghi cái thứ hai trùng mã cái đầu, báo sai thành "đã tồn tại".
+        // Mã cũ là mã của một cái, khai nhiều cái trên một dòng sẽ trùng mã khi ghi cái thứ hai.
         if (legacy != null && copies > 1) {
             if (legacyTyped) {
                 r.error("legacy", "Mã cũ chỉ ghi được khi số lượng là 1 — mỗi cái một mã, khai thành từng dòng");
             } else {
-                // Mã phần mềm cũ ở cột Mã DM là mã của cả loại, không gán làm mã riêng cho từng cái.
+                // Mã phần mềm cũ ở cột Mã DM là mã của cả loại, không gán cho từng cái.
                 legacy = null;
             }
         }
@@ -1149,7 +1114,7 @@ public class OnboardingValidator {
             if (same.size() > 1) {
                 r.error("serial", "Số serial \"" + serial + "\" lặp lại ở các dòng " + join(same));
             } else if (holder != null && !r.exists) {
-                // Dòng đã có (khớp mã cũ): serial là của chính thiết bị đó, không phải trùng.
+                // Dòng đã có (khớp mã cũ) thì serial là của chính thiết bị đó, không phải trùng.
                 r.error("serial", "Số serial \"" + serial + "\" đã có ở thiết bị " + holder);
             }
         }
@@ -1159,7 +1124,7 @@ public class OnboardingValidator {
         if (!r.numberRule("originalValue", "Nguyên giá", NumberRule.MONEY, original)) {
             original = null;
         }
-        // Cùng luật form: năm theo NumberRule.YEAR, ngày tiếp nhận không sau hôm nay.
+        // Cùng luật với form: năm theo NumberRule.YEAR, ngày tiếp nhận không sau hôm nay.
         Integer year = r.integer("year", "Năm đưa vào sử dụng", NumberRule.YEAR.min().intValue(),
                 NumberRule.YEAR.ceiling().intValue());
         LocalDate received = r.date("receivedDate", "Ngày tiếp nhận");
@@ -1204,7 +1169,7 @@ public class OnboardingValidator {
                     + " — vẫn nhập được, nhưng hồ sơ chưa đạt chuẩn cho tới khi bổ sung");
         }
         r.resolved.put("copies", bulk ? 1 : copies);
-        // Bộ đếm mã tài sản của dòng này: MH.LT.NC (NC = năm tiếp nhận, không có thì năm nay — như khi cấp mã).
+        // Bộ đếm mã thiết bị của dòng này, dạng MH.LT.NC. NC là năm tiếp nhận, không có thì năm nay.
         String counter = catalog != null ? catalog.counter()
                 : (newItem != null && newItem.subject() != null && ctx.teachingCodes.containsKey(newItem.subject())
                         ? ctx.teachingCodes.get(newItem.subject()) : "00") + ".TB";
@@ -1218,8 +1183,8 @@ public class OnboardingValidator {
     }
 
     /**
-     * Mỗi bộ đếm mã tài sản (môn · loại · năm) chỉ có 9.999 số. Lô nào vượt thì báo NGAY ở vùng chờ, trên những dòng
-     * nhiều cái nhất — thường là vật tư dùng hết (cáp mạng, đầu bấm, đĩa, lọ) đang bị quản lý từng cái.
+     * Mỗi bộ đếm mã thiết bị (môn, loại, năm) chỉ có 9.999 số. Lô vượt số còn lại thì báo lỗi trên những dòng nhiều cái nhất, thường
+     * là vật tư tiêu hao đang bị quản lý từng cái.
      */
     private void codeCapacity(Map<Long, Result> results, Context ctx) {
         ctx.counters.forEach((key, rows) -> {
@@ -1232,7 +1197,7 @@ public class OnboardingValidator {
                     .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue())).toList();
             int over = need - capacity;
             String[] p = key.split("\\.");
-            // Câu cho người nhập: mỗi cái thành một hồ sơ, mỗi hồ sơ một mã — nhóm mã (môn · loại · năm) chỉ có 9.999 số.
+            // Câu báo lỗi cho người nhập.
             String group = ("00".equals(p[0]) ? "dùng chung" : "môn mã " + p[0]) + ", nhận năm 20" + p[2];
             String text = "Số lượng quá lớn để cấp mã từng cái: mỗi cái cần một mã, nhóm " + group + " chỉ còn "
                     + capacity + " mã mà tệp cần " + need + ". Nếu là vật tư dùng hết (lọ, cáp, đầu bấm…) thì ghi cột"
@@ -1251,13 +1216,12 @@ public class OnboardingValidator {
     }
 
     /**
-     * Luật trùng giữa nhiều dòng (và với dữ liệu đã có) mà service áp lúc ghi — báo ngay ở bước kiểm, không để qua rồi
-     * mới đổ lúc ghi: tên cơ sở trong trường, tên khối nhà trong cơ sở, email / SĐT / Hiệu trưởng của cán bộ, mã học sinh
-     * trong năm học, giáo viên chủ nhiệm một lớp mỗi năm. Dòng đã có trên hệ thống (không tạo lại) không xét.
+     * Các luật trùng giữa nhiều dòng và với dữ liệu đã có mà service sẽ áp lúc ghi: tên cơ sở, tên khối nhà, email, số điện thoại,
+     * Hiệu trưởng, mã học sinh, giáo viên chủ nhiệm. Không xét dòng đã có trên hệ thống.
      */
     private void crossRows(Map<OnboardingSheet, List<Staged>> bySheet, Map<Long, Result> results, Context ctx) {
         long school = ctx.schoolId;
-        // Tên cơ sở (đang dùng) trong trường.
+        // Tên cơ sở đang dùng trong trường.
         Map<String, String> campusNames = new HashMap<>();
         jdbc.query("SELECT code, name FROM campuses WHERE school_id = ? AND active", rs -> {
             campusNames.putIfAbsent(nameKey(rs.getString("name")), upper(rs.getString("code")));
@@ -1266,7 +1230,7 @@ public class OnboardingValidator {
                 c -> nameKey(c.name()), CampusRow::code, campusNames, results, "name",
                 (c, rows) -> "Tên cơ sở \"" + c.name() + "\" lặp lại ở các dòng " + rows,
                 (c, other) -> "Trường đã có cơ sở tên \"" + c.name() + "\" (mã " + other + ")");
-        // Tên khối nhà (đang dùng) trong cùng cơ sở.
+        // Tên khối nhà đang dùng trong cùng cơ sở.
         Map<String, String> buildingNames = new HashMap<>();
         jdbc.query("""
                 SELECT b.code, b.name, c.code AS campus FROM buildings b JOIN campuses c ON c.id = b.campus_id
@@ -1279,7 +1243,7 @@ public class OnboardingValidator {
                 buildingNames, results, "name",
                 (b, rows) -> "Tên khối nhà \"" + b.name() + "\" lặp lại trong cơ sở " + b.campus() + " ở các dòng " + rows,
                 (b, other) -> "Cơ sở đã có khối nhà tên \"" + b.name() + "\" (mã " + other + ")");
-        // Email, số điện thoại, Hiệu trưởng của cán bộ (`StaffService.requireUnique`).
+        // Email, số điện thoại, Hiệu trưởng (`StaffService.requireUnique`).
         Map<String, String> emails = new HashMap<>();
         Map<String, String> phones = new HashMap<>();
         Map<String, String> principals = new HashMap<>();
@@ -1308,7 +1272,7 @@ public class OnboardingValidator {
                 principals, results, "position",
                 (s, rows) -> "Mỗi trường chỉ một Hiệu trưởng — chức vụ này ghi ở các dòng " + rows,
                 (s, other) -> "Trường đã có Hiệu trưởng (mã " + other + ") — mỗi trường chỉ một Hiệu trưởng");
-        // Mã học sinh trong cùng năm học (mọi lớp) — `StudentService.findSameCode`. Trùng trong CÙNG lớp đã báo ở dòng.
+        // Mã học sinh trong cùng năm học, mọi lớp (`StudentService.findSameCode`). Trùng trong cùng lớp đã báo ở dòng.
         Map<String, String> studentCodes = new HashMap<>();
         jdbc.query("""
                 SELECT s.code, k.code AS class, k.school_year_id FROM students s JOIN school_classes k ON k.id = s.class_id
@@ -1357,7 +1321,7 @@ public class OnboardingValidator {
                 (c, other) -> "Giáo viên " + c.teacher() + " đã chủ nhiệm lớp " + other + " năm học này");
     }
 
-    /** Dòng còn ghi (không bỏ qua, không phải "đã có") của một trang, kèm thứ để ghi đã hiểu. */
+    /** Các dòng của một trang còn ghi được (không bỏ qua, không phải dòng đã có), kèm dữ liệu đã đọc. */
     private static <T> List<Map.Entry<Staged, T>> live(List<Staged> rows, Map<Long, Result> results, Class<T> type) {
         List<Map.Entry<Staged, T>> out = new ArrayList<>();
         for (Staged s : rows) {
@@ -1370,8 +1334,8 @@ public class OnboardingValidator {
     }
 
     /**
-     * Khoá {@code key} phải duy nhất giữa các dòng và không trùng bản ghi đã có ({@code existing}: khoá → mã bản ghi);
-     * bản ghi đã có mang CHÍNH mã của dòng thì không phải trùng.
+     * Báo lỗi khi {@code key} trùng giữa các dòng hoặc trùng bản ghi đã có. {@code existing} là khoá và mã bản ghi, bản ghi mang
+     * chính mã của dòng thì không phải trùng.
      */
     private static <T> void sameKey(List<Map.Entry<Staged, T>> rows, Function<T, String> key, Function<T, String> code,
             Map<String, String> existing, Map<Long, Result> results, String field,
@@ -1408,15 +1372,14 @@ public class OnboardingValidator {
         return name == null ? null : name.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
-    /** Mỗi trường đúng một cơ sở chính: trường một cơ sở thì cơ sở ấy, nhiều cơ sở mà không đánh dấu thì báo. */
+    /** Mỗi trường một cơ sở chính. Lô chỉ có một cơ sở và trường chưa có cơ sở chính thì cơ sở đó là chính. */
     private void primaryCampus(List<Staged> campuses, Map<Long, Result> results, Context ctx) {
         List<Staged> live = campuses.stream().filter(s -> !s.skipped()).toList();
         long marked = live.stream().filter(s -> {
             Result res = results.get(s.id());
             return res.payload() instanceof CampusRow c && c.primary();
         }).count();
-        // Cơ sở chính đã có trên hệ thống — nêu mã của nó trong câu lỗi: hay gặp nhất là CÙNG một cơ sở mà tệp ghi
-        // mã khác (CS1 với CS01), sửa mã là xong.
+        // Nêu mã cơ sở chính đã có trong câu lỗi, vì hay gặp nhất là cùng một cơ sở nhưng tệp ghi mã khác.
         String existing = jdbc.query(
                 "SELECT code || ' (' || name || ')' FROM campuses WHERE school_id = ? AND is_primary LIMIT 1",
                 rs -> rs.next() ? rs.getString(1) : null, ctx.schoolId);
@@ -1440,7 +1403,6 @@ public class OnboardingValidator {
         }
     }
 
-    // ------------------------------------------------------------------ một dòng đang kiểm
 
     private final class Row {
         final Staged staged;
@@ -1467,7 +1429,7 @@ public class OnboardingValidator {
             messages.add(new Message("warning", field, text));
         }
 
-        /** Ô đã cắt khoảng trắng hai đầu và gộp khoảng trắng kép; trống là {@code null}. */
+        /** Ô đã bỏ khoảng trắng thừa, trống thì {@code null}. Dài quá {@code max} thì báo lỗi và cắt. */
         String text(String key, int max) {
             String v = OnboardingValidator.text(staged.data(), key);
             if (v != null && v.length() > max) {
@@ -1477,10 +1439,7 @@ public class OnboardingValidator {
             return v;
         }
 
-        /**
-         * Ô theo một kiểu chuẩn ({@link FieldRule}) — cùng luật với form nhập tay, nên tệp không lọt thứ form chặn.
-         * Giá trị trả về đã chuẩn hoá (SĐT bỏ dấu ngăn cách, email chữ thường).
-         */
+        /** Ô theo một kiểu chuẩn ({@link FieldRule}), cùng luật với form nhập tay. Trả về giá trị đã chuẩn hoá. */
         String ruled(String key, String label, FieldRule rule) {
             String v = text(key, rule.max());
             return check(key, label, rule, v) ? rule.normalize(v) : v;
@@ -1495,7 +1454,7 @@ public class OnboardingValidator {
             return true;
         }
 
-        /** Số theo một kiểu chuẩn ({@link NumberRule}) — cùng khoảng, cùng số lẻ với form nhập tay. */
+        /** Kiểm số theo một kiểu chuẩn ({@link NumberRule}), cùng luật với form nhập tay. */
         boolean numberRule(String key, String label, NumberRule rule, BigDecimal value) {
             String problem = value == null ? null : rule.violation(value);
             if (problem != null) {
@@ -1505,7 +1464,7 @@ public class OnboardingValidator {
             return true;
         }
 
-        /** Độ dài ô theo trần riêng của loại dữ liệu (mã phòng 20, tên phòng 100…) — trần form và service đặt. */
+        /** Kiểm độ dài theo giới hạn riêng của loại dữ liệu. */
         void length(String key, String label, String value, int min, int max) {
             if (value == null) {
                 return;
@@ -1526,7 +1485,7 @@ public class OnboardingValidator {
             return v;
         }
 
-        /** Tên một thứ: bắt buộc, cùng luật {@link FieldRule#NAME} với form nhập tay. */
+        /** Ô tên bắt buộc, theo luật {@link FieldRule#NAME}. */
         String name(String key, String label) {
             String v = required(key, label, FieldRule.NAME.max());
             if (v != null) {
@@ -1549,7 +1508,7 @@ public class OnboardingValidator {
             return v;
         }
 
-        /** Đã có trên hệ thống → không tạo lại. */
+        /** Mã đã có trên hệ thống thì đánh dấu dòng không tạo lại. */
         void existsIn(OnboardingSheet sheet, String code) {
             if (code != null && ctx.existing(sheet).containsKey(upper(code))) {
                 exists = true;
@@ -1557,7 +1516,7 @@ public class OnboardingValidator {
             }
         }
 
-        /** Mã tham chiếu tới trang khác: phải có ở trang đó trong lô hoặc đã có trên hệ thống. */
+        /** Mã tham chiếu sang trang khác, phải có ở trang đó trong lô hoặc đã có trên hệ thống. */
         String reference(String key, OnboardingSheet sheet, String code, String what) {
             if (code == null) {
                 return null;
@@ -1593,7 +1552,7 @@ public class OnboardingValidator {
             if (v == null) {
                 return null;
             }
-            // Nhận cả số kèm chữ ("3 tầng", "40 chỗ", "35 HS", "Năm 2015") và dấu nghìn ("1.200").
+            // Nhận cả số kèm chữ ("3 tầng", "Năm 2015") và dấu phân cách nghìn ("1.200").
             Matcher m = NUMBER_WITH_WORDS.matcher(v.strip());
             String s = m.matches() ? m.group(1) : v;
             s = s.matches("\\d+[.,]0+") ? s.replaceAll("[.,]0+$", "") : s;
@@ -1636,7 +1595,7 @@ public class OnboardingValidator {
             if (v == null) {
                 return null;
             }
-            // Chỉ có năm ("2019") hay tháng/năm ("03/2019") → ngày đầu tiên, có cảnh báo.
+            // Chỉ có năm hoặc tháng/năm thì lấy ngày đầu tiên và cảnh báo.
             if (v.matches("(19|20)\\d{2}")) {
                 warn(key, "Chỉ có năm — lấy ngày 01/01/" + v);
                 return LocalDate.of(Integer.parseInt(v), 1, 1);
@@ -1651,16 +1610,16 @@ public class OnboardingValidator {
             if (EXCEL_SERIAL.matcher(v).matches()) {
                 return EXCEL_EPOCH.plusDays((long) Double.parseDouble(v));
             }
-            // Ngày kèm giờ ("15/03/2019 00:00:00", "2019-03-15T00:00") → bỏ phần giờ.
+            // Ngày kèm giờ thì bỏ phần giờ.
             String day = v.contains(":") ? v.split("[ T]")[0] : v;
             for (String pattern : List.of("d/M/yyyy", "yyyy-MM-dd", "d-M-yyyy", "d.M.yyyy", "yyyy/M/d")) {
                 try {
                     return LocalDate.parse(day, DateTimeFormatter.ofPattern(pattern));
                 } catch (DateTimeParseException e) {
-                    // thử mẫu tiếp theo
+                    // Thử mẫu tiếp theo.
                 }
             }
-            // Năm hai chữ số: 15/03/19 → 2019; lớn hơn năm nay thì là thế kỷ trước.
+            // Năm hai chữ số: 15/03/19 là 2019, lớn hơn năm nay thì thuộc thế kỷ trước.
             Matcher shortYear = Pattern.compile("(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{2})").matcher(day);
             if (shortYear.matches()) {
                 int yy = Integer.parseInt(shortYear.group(3));
@@ -1668,7 +1627,7 @@ public class OnboardingValidator {
                 try {
                     return LocalDate.of(year, Integer.parseInt(shortYear.group(2)), Integer.parseInt(shortYear.group(1)));
                 } catch (java.time.DateTimeException e) {
-                    // rơi xuống báo lỗi
+                    // Báo lỗi ở dưới.
                 }
             }
             error(key, label + " không phải ngày (dd/mm/yyyy): \"" + v + "\"");
@@ -1719,7 +1678,6 @@ public class OnboardingValidator {
         }
     }
 
-    // ------------------------------------------------------------------ dữ liệu tra cứu, nạp một lần mỗi lượt kiểm
 
     record Catalog(long id, String code, String name, boolean bulk, Long unit, boolean official, Long owner, Long subject,
             String counter) {
@@ -1731,13 +1689,13 @@ public class OnboardingValidator {
     private final class Context {
         final long schoolId;
         final Map<OnboardingSheet, Map<String, List<Integer>>> batchCodes = new HashMap<>();
-        /** Tên lớp (chữ hoa) trong trang Lớp học của lô → các năm học có lớp tên ấy. */
+        /** Tên lớp (chữ hoa) ở trang Lớp học và các năm học có lớp tên đó. */
         final Map<String, Set<Long>> batchClassYears = new HashMap<>();
-        /** Lớp|mã học sinh (chữ hoa) trong trang Học sinh → các dòng mang nó. */
+        /** Khoá "lớp|mã học sinh" (chữ hoa) ở trang Học sinh và các dòng mang khoá đó. */
         final Map<String, List<Integer>> batchStudents = new HashMap<>();
-        /** Tên lớp|id năm học → số học sinh của lớp đó trong trang Học sinh (dòng không lỗi). */
+        /** Khoá "tên lớp|id năm học" và số học sinh của lớp đó ở trang Học sinh, không kể dòng lỗi. */
         final Map<String, Integer> studentCounts = new HashMap<>();
-        /** Năm học hiện hành, ngày bắt đầu từng năm — chọn năm khi một tên lớp có ở nhiều năm. */
+        /** Năm học hiện hành và ngày bắt đầu từng năm, để chọn năm khi một tên lớp có ở nhiều năm. */
         Long currentYear;
         final Map<Long, LocalDate> yearStarts = new HashMap<>();
         private Map<String, Set<Long>> dbClassYears;
@@ -1748,14 +1706,14 @@ public class OnboardingValidator {
         final Map<String, Long> roomSubjects = new HashMap<>();
         final Map<String, Long> subjects = new HashMap<>();
         final Map<String, Long> grades = new HashMap<>();
-        /** Id khối → số của khối (6) và tên khối ("Lớp 6"). */
+        /** Id khối sang số của khối (6) và tên khối ("Lớp 6"). */
         final Map<Long, Integer> gradeNumbers = new HashMap<>();
         final Map<Long, String> gradeNames = new HashMap<>();
         final Map<String, Long> years = new HashMap<>();
-        /** Id năm học → cặp năm hiện cho người dùng ("2026-2027"). */
+        /** Id năm học sang cặp năm hiện cho người dùng ("2026-2027"). */
         final Map<Long, String> yearLabels = new HashMap<>();
         final Map<String, Long> roomTypes = new HashMap<>();
-        /** Loại CSVC là khu vực, công trình (sân, cổng, khu vệ sinh, khu để xe…) — {@code room_types.kind = 'AREA'}. */
+        /** Loại CSVC là khu vực, công trình (sân, cổng, khu vệ sinh…), tức {@code room_types.kind = 'AREA'}. */
         final Set<Long> areaTypes = new HashSet<>();
         final Map<String, Unit> units = new HashMap<>();
         final Map<Long, Unit> unitsById = new HashMap<>();
@@ -1764,21 +1722,21 @@ public class OnboardingValidator {
         final Map<Long, Catalog> byId = new HashMap<>();
         final Map<String, List<Catalog>> byName = new HashMap<>();
         final Map<String, List<Catalog>> byFormula = new HashMap<>();
-        /** Danh mục của Sở ở CẤP HỌC KHÁC, theo tên — chỉ dùng khi cấp của trường không có. */
+        /** Danh mục ở cấp học khác, theo tên. Chỉ dùng khi cấp học của trường không có. */
         final Map<String, List<Catalog>> otherLevelByName = new HashMap<>();
         final Map<String, Long> aliases = new HashMap<>();
         final Map<Long, String> teachingCodes = new HashMap<>();
-        /** Bộ đếm mã tài sản MH.LT.NC → số đã cấp của trường. */
+        /** Bộ đếm mã thiết bị MH.LT.NC và số đã cấp của trường. */
         final Map<String, Integer> used = new HashMap<>();
-        /** Số serial (đã chuẩn hoá) trong trang Thiết bị của lô → các dòng mang nó. */
+        /** Số serial đã chuẩn hoá ở các trang thiết bị của lô và các dòng mang số đó. */
         final Map<String, List<Integer>> batchSerials = new HashMap<>();
-        /** Khối nhà|tên phòng (chữ thường) trong trang Phòng của lô → các dòng mang nó. */
+        /** Khoá "khối nhà|tên phòng" ở trang Phòng của lô và các dòng mang khoá đó. */
         final Map<String, List<Integer>> batchRoomNames = new HashMap<>();
-        /** Khối nhà|tên phòng của phòng đang dùng của trường → mã phòng. Nạp khi cần. */
+        /** Khoá "khối nhà|tên phòng" của phòng đang dùng và mã phòng. Nạp khi cần. */
         private Map<String, String> roomNames;
-        /** Số serial (đã chuẩn hoá) của tài sản còn trên sổ của trường → mã tài sản. Nạp khi cần. */
+        /** Số serial đã chuẩn hoá của thiết bị còn trên sổ và mã thiết bị. Nạp khi cần. */
         private Map<String, String> serials;
-        /** Bộ đếm → các dòng của lô sẽ lấy số ở đó (id dòng chờ → số tài sản). */
+        /** Mỗi bộ đếm mã và các dòng của lô lấy số ở đó (id dòng chờ và số cái). */
         final Map<String, Map<Long, Integer>> counters = new LinkedHashMap<>();
         String onlyCampus;
 
@@ -1791,7 +1749,7 @@ public class OnboardingValidator {
                 }
             });
             jdbc.query("SELECT code_prefix, current_number FROM equipment_code_sequences WHERE school_id = ?", rs -> {
-                // code_prefix = TT.TR.MH.LT.NC — giữ phần MH.LT.NC, cùng khoá với `counters` dưới.
+                // code_prefix có dạng TT.TR.MH.LT.NC, chỉ giữ MH.LT.NC để cùng khoá với `counters`.
                 String[] p = rs.getString("code_prefix").split("\\.");
                 if (p.length == 5) {
                     used.put(p[2] + "." + p[3] + "." + p[4], rs.getInt("current_number"));
@@ -1800,7 +1758,7 @@ public class OnboardingValidator {
             jdbc.query("SELECT id, code, name, teaching_code FROM grades", rs -> {
                 grades.put(fold(rs.getString("name")), rs.getLong("id"));
                 grades.put(fold(rs.getString("code")), rs.getLong("id"));
-                // Số của khối (6 của "Lớp 6") — đối chiếu với tên lớp, như `SchoolClassService.requireCodeFitsGrade`.
+                // Số của khối để đối chiếu với tên lớp, như `SchoolClassService.requireCodeFitsGrade`.
                 String teaching = rs.getString("teaching_code") == null ? "" : rs.getString("teaching_code").trim();
                 Matcher tail = Pattern.compile("(\\d{1,2})$").matcher(rs.getString("name") == null ? ""
                         : rs.getString("name").trim());
@@ -1811,8 +1769,7 @@ public class OnboardingValidator {
                     gradeNames.put(rs.getLong("id"), rs.getString("name"));
                 }
             });
-            // Ghép theo cặp năm "2026-2027" lấy từ TÊN và từ mã — mã do quy tắc sinh mã đặt (vd "NH006"), không phải
-            // lúc nào cũng là cặp năm; tệp của trường thì ghi cặp năm.
+            // Tra được theo cả cặp năm "2026-2027" lẫn mã năm học, vì mã có thể là "NH006" còn tệp của trường ghi cặp năm.
             jdbc.query("SELECT id, code, name, is_current, start_date FROM school_years", rs -> {
                 long id = rs.getLong("id");
                 if (rs.getBoolean("is_current")) {
@@ -1830,12 +1787,12 @@ public class OnboardingValidator {
                     }
                 }
             });
-            // Loại của Sở + loại ngoài danh mục của chính trường này (192).
+            // Loại của Sở và loại ngoài danh mục của chính trường này.
             jdbc.query("SELECT id, code, system_key, name, kind FROM room_types WHERE active AND (school_id IS NULL OR school_id = ?)",
                     rs -> {
                 roomTypes.put(fold(rs.getString("name")), rs.getLong("id"));
                 roomTypes.put(fold(rs.getString("code")), rs.getLong("id"));
-                // Khoá hệ thống (312): tệp ghi mã chữ cũ (PHONG_HOC, KHO…) và bảng quy đổi ở dưới vẫn nhận ra loại.
+                // Khoá hệ thống để tệp ghi mã chữ cũ (PHONG_HOC, KHO…) và bảng quy đổi ở dưới vẫn nhận ra loại.
                 if (rs.getString("system_key") != null) {
                     roomTypes.put(fold(rs.getString("system_key")), rs.getLong("id"));
                 }
@@ -1853,7 +1810,7 @@ public class OnboardingValidator {
                 }
                 unitsById.put(u.id(), u);
             });
-            // Theo khoá hệ thống (314) = tên luật OriginRule.
+            // Khoá hệ thống trùng tên hằng của OriginRule.
             jdbc.query("SELECT id, system_key FROM origin_sources WHERE system_key IS NOT NULL", rs -> {
                 originIds.put(rs.getString("system_key"), rs.getLong("id"));
             });
@@ -1875,8 +1832,8 @@ public class OnboardingValidator {
                         rs.getString("teaching_code").trim() + "." + typeCode(rs.getString("physical_or_digital")));
                 byCode.put(upper(c.code()), c);
                 byId.put(c.id(), c);
-                // Ghép theo tên / công thức chỉ trong danh mục CỦA CẤP HỌC trường (cộng thiết bị riêng của trường):
-                // định mức đếm theo thiết bị của cấp học, ghép sang cấp khác là tài sản không được tính.
+                // Chỉ ghép theo tên, công thức trong danh mục của cấp học trường và thiết bị riêng của trường, vì định mức
+                // chỉ đếm thiết bị của cấp học đó.
                 if (owner == null && !rs.getBoolean("same_level")) {
                     otherLevelByName.computeIfAbsent(norm(c.name()), k -> new ArrayList<>()).add(c);
                 }
@@ -1906,13 +1863,13 @@ public class OnboardingValidator {
                     .thenComparing(Comparator.naturalOrder())).orElse(null);
         }
 
-        /** Lớp đã có của trường: tên lớp (chữ hoa) → các năm học. Nạp khi cần. */
+        /** Lớp đã có của trường: tên lớp (chữ hoa) và các năm học. Nạp khi cần. */
         Map<String, Set<Long>> dbClassYears() {
             loadClasses();
             return dbClassYears;
         }
 
-        /** Lớp đã có: tên lớp (chữ hoa)|id năm học → id lớp. */
+        /** Lớp đã có của trường: khoá "tên lớp (chữ hoa)|id năm học" và id lớp. */
         Map<String, Long> dbClassIds() {
             loadClasses();
             return dbClassIds;
@@ -1932,7 +1889,7 @@ public class OnboardingValidator {
             }, schoolId);
         }
 
-        /** Học sinh đã có của trường: id lớp|mã (chữ hoa). Nạp khi cần. */
+        /** Học sinh đã có của trường, khoá "id lớp|mã (chữ hoa)". Nạp khi cần. */
         Set<String> dbStudents() {
             if (dbStudents == null) {
                 dbStudents = new HashSet<>();
@@ -1983,7 +1940,7 @@ public class OnboardingValidator {
                     case CLASS, STUDENT, EQUIPMENT, EQUIPMENT_OUTSIDE -> null;
                 };
                 if (s == OnboardingSheet.EQUIPMENT) {
-                    // Thiết bị không có mã do trường đặt: nhận ra bằng mã cũ (tem, phần mềm cũ) đã lưu khi nhập.
+                    // Thiết bị không có mã do trường đặt nên nhận ra bằng mã cũ đã lưu khi nhập.
                     jdbc.query("SELECT id, legacy_code FROM equipment WHERE school_id = ? AND legacy_code IS NOT NULL",
                             rs -> {
                                 result.putIfAbsent(upper(rs.getString("legacy_code")), rs.getLong("id"));
@@ -1999,7 +1956,7 @@ public class OnboardingValidator {
                             SELECT c.id, c.code, y.code AS year, y.name AS year_name FROM school_classes c
                             JOIN school_years y ON y.id = c.school_year_id WHERE c.school_id = ?
                             """, rs -> {
-                        // Khoá theo cặp năm (từ tên năm học) — tệp ghi "2026-2027", không ghi mã "NH006".
+                        // Khoá theo cặp năm lấy từ tên năm học vì tệp ghi "2026-2027", không ghi mã "NH006".
                         result.put(classKey(rs.getString("code"),
                                 schoolYearLabel(rs.getString("year"), rs.getString("year_name"))), rs.getLong("id"));
                         result.putIfAbsent(classKey(rs.getString("code"), rs.getString("year")), rs.getLong("id"));
@@ -2031,7 +1988,6 @@ public class OnboardingValidator {
         }
     }
 
-    // ------------------------------------------------------------------ tiện ích
 
     private static String typeCode(String physicalOrDigital) {
         return "DIGITAL".equals(physicalOrDigital) ? "PM" : "LEARNING_SUPPORT".equals(physicalOrDigital) ? "HL" : "TB";
@@ -2057,9 +2013,7 @@ public class OnboardingValidator {
     }
 
     /**
-     * Khoá một lớp: tên lớp + năm học. Năm học quy về cặp năm ("26-27", "2026 - 2027", "Năm học 2026-2027" đều là
-     * "2026-2027") — so nguyên văn thì hai cách ghi cùng một năm bị coi là hai lớp, và lớp đã có (khoá theo năm của hệ
-     * thống) không bao giờ khớp.
+     * Khoá một lớp gồm tên lớp và năm học. Năm học quy về cặp năm, nếu không hai cách ghi cùng một năm bị coi là hai lớp.
      */
     static String classKey(Map<String, String> data) {
         String code = text(data, "code");
@@ -2071,10 +2025,7 @@ public class OnboardingValidator {
         return upper(code) + "|" + (key != null ? key : year == null ? "" : year.replaceAll("\\s", ""));
     }
 
-    /**
-     * Khoá so trùng số serial — đúng dạng hồ sơ lưu ({@link FieldRule#SERIAL} bỏ khoảng trắng, chữ hoa), nên "ab 12" ở
-     * tệp và "AB12" đã lưu là một serial.
-     */
+    /** Khoá so trùng số serial, cùng dạng chuẩn hoá với hồ sơ: "ab 12" và "AB12" là một. */
     static String serialKey(String serial) {
         String key = FieldRule.SERIAL.normalize(serial);
         return EquipmentService.normalizeSerial(key);
@@ -2084,7 +2035,7 @@ public class OnboardingValidator {
         return s == null ? null : s.trim().toUpperCase(Locale.ROOT);
     }
 
-    /** Tên loại phòng cũ (trước danh mục CSVC 192) → mã loại mới; tệp nhập làm từ mẫu cũ vẫn ghi tên cũ. */
+    /** Tên loại phòng cũ sang mã loại hiện nay, vì tệp làm từ mẫu cũ vẫn ghi tên cũ. */
     private static final Map<String, String> LEGACY_ROOM_TYPES = Map.of(
             "PHONG_MAY_TINH", "PHONG_MAY",
             "PHONG_MAY", "PHONG_MAY",
@@ -2093,7 +2044,7 @@ public class OnboardingValidator {
             "KHAC", "KHAC",
             "PHONG_CHUC_NANG", "PHONG_CHUC_NANG");
 
-    /** "Phòng bộ môn" / "Phòng thí nghiệm" cũ: loại phòng bộ môn theo MÔN của phòng (khoá là {@link #norm} tên môn). */
+    /** Phòng bộ môn, phòng thí nghiệm ghi theo cách cũ: chọn loại theo môn của phòng (khoá là {@link #norm} tên môn). */
     private static final Map<String, String> SUBJECT_ROOM_TYPES = Map.ofEntries(
             Map.entry("AM_NHAC", "PHONG_HOC_BO_MON_AM_NHAC"),
             Map.entry("MI_THUAT", "PHONG_HOC_BO_MON_MY_THUAT"),
@@ -2111,7 +2062,7 @@ public class OnboardingValidator {
             Map.entry("HOA_HOC", "PHONG_BO_MON_HOA_HOC"),
             Map.entry("SINH_HOC", "PHONG_BO_MON_SINH_HOC"));
 
-    /** Loại phòng ghi theo tên cũ → loại CSVC mới; {@code null} khi không ghép được. */
+    /** Loại CSVC ứng với tên loại phòng cũ, {@code null} khi không ghép được. */
     private static Long legacyRoomType(Context ctx, String typeText, String subjectText) {
         String folded = fold(typeText);
         String code = LEGACY_ROOM_TYPES.get(folded);
@@ -2125,24 +2076,24 @@ public class OnboardingValidator {
         return ImportValues.fold(s);
     }
 
-    /** Có chữ số 0–9 (như \d của regex) — duyệt một lượt thay cho matches(".*\\d.*") vốn phải thử lui. */
+    /** Có chữ số 0–9 không. Duyệt một lượt thay cho regex để tránh thử lui chậm. */
     private static boolean hasAsciiDigit(String s) {
         return s.chars().anyMatch(c -> c >= '0' && c <= '9');
     }
 
-    /** Chuẩn hoá tên để so: bỏ dấu, hoa thường, và i/y cuối âm tiết (kỹ/kĩ, lý/lí, Mỹ/Mĩ). */
+    /** Chuẩn hoá tên để so: bỏ dấu, hoa thường, và coi i, y cuối âm tiết là một (kĩ/kỹ, lí/lý). */
     static String norm(String s) {
         return fold(s).replaceAll("(?<=[BCDGHKLMNPQRSTVX])Y(?=_|$)", "I").replaceAll("(?:^_)|(?:_$)", "");
     }
 
-    /** Tên là hoá chất. Bỏ dấu thì "Đầu ghi hình" thành "DAU_…" như "Dầu": chữ Đ ở đầu tên không phải dầu. */
+    /** Tên có phải hoá chất không. Bỏ dấu thì "Đầu ghi hình" giống "Dầu" nên loại tên mở đầu bằng chữ Đ. */
     static boolean chemicalName(String name) {
         String folded = fold(name);
         boolean startsWithD = name.strip().toUpperCase(Locale.ROOT).startsWith("Đ");
         return CHEMICAL_WORDS.matcher(folded).find() && !(folded.startsWith("DAU_") && startsWithD);
     }
 
-    /** Các công thức hoá học trong một tên, chỉ những cái gồm toàn nguyên tố thật và có ít nhất hai nguyên tố. */
+    /** Các công thức hoá học trong một tên, chỉ lấy công thức gồm toàn nguyên tố thật. */
     static List<String> formulas(String name) {
         List<String> result = new ArrayList<>();
         Matcher m = FORMULA.matcher(name);
@@ -2157,7 +2108,7 @@ public class OnboardingValidator {
                 }
                 symbols.add(e.group());
             }
-            // "CKC", "HS", "GV" là chữ viết tắt, không phải chất: toàn chữ hoa không số thì bỏ (trừ KI, CO…).
+            // Toàn chữ hoa không số ("CKC", "HS") là chữ viết tắt, trừ KI, CO…
             boolean acronym = f.matches("[A-Z]{3,}") || f.matches("[A-Z]{2}") && !TWO_LETTER.contains(f);
             if (real && !acronym && (symbols.size() >= 2 || hasAsciiDigit(f) && symbols.size() >= 1 && f.length() > 2)) {
                 result.add(f.replace("·", "."));

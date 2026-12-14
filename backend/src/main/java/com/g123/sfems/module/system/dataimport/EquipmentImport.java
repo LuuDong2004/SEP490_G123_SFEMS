@@ -19,25 +19,20 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Nhập hồ sơ tài sản ĐANG CÓ — dữ liệu chuyển từ sổ cũ, Excel của trường, phần
- * mềm trước đây. Tài sản mới mua thì đi qua phiếu nhập, không qua đây: nhập
- * hàng loạt là để đưa quá khứ vào sổ, không phải một đường ghi tăng không cần
- * duyệt.
- *
- * <p>Tham chiếu bằng MÃ (nhóm thiết bị, phòng, cán bộ quản lý), không bằng id:
- * người điền tệp nhìn thấy mã, không bao giờ thấy id.
+ * Nhập hồ sơ thiết bị đang có từ sổ cũ hoặc tệp Excel của trường. Thiết bị mới mua đi qua phiếu ghi tăng, không qua đây.
+ * Danh mục, phòng và cán bộ tham chiếu bằng mã vì người điền tệp không biết id.
  */
 @Component
 public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
 
     /**
-     * Một dòng tệp đã đọc. {@code copies} &gt; 1 là thiết bị quản lý TỪNG CÁI khai gộp ("40 cái bàn") —
-     * sổ vẫn ghi 40 hồ sơ, mỗi cái một mã chuẩn; vật tư tiêu hao thì một hồ sơ mang cả số lượng.
+     * Một dòng đã đọc. {@code copies} &gt; 1 là thiết bị quản lý từng cái khai gộp, khi ghi tách mỗi cái một hồ sơ. Vật tư tiêu
+     * hao chỉ có một hồ sơ mang cả số lượng.
      */
     public record Row(EquipmentRequest request, int copies) {
     }
 
-    /** Khai gộp tối đa ngần này cái trên một dòng — quá thì gần như chắc là gõ nhầm số. */
+    /** Số cái tối đa trên một dòng, quá số này thường là gõ nhầm. */
     private static final int MAX_COPIES = 500;
 
     private static final Map<EquipmentCondition, String> CONDITION = Map.of(
@@ -47,7 +42,7 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
     private static final Map<AssetStatus, String> STATUS = Map.of(
             AssetStatus.IN_STOCK, "Trong kho", AssetStatus.IN_USE, "Đang sử dụng");
 
-    /** Trạng thái được phép khi nhập: "Mất" chỉ do duyệt kiểm kê đặt. */
+    /** Trạng thái được phép khi nhập. "Mất" chỉ do duyệt kiểm kê đặt. */
     private static final Set<AssetStatus> IMPORTABLE = STATUS.keySet();
 
     private final JdbcTemplate jdbc;
@@ -87,8 +82,8 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
                 new Column("serial", "Số serial", false, ""),
                 new Column("room", "Mã phòng", false, "Để trống = trong kho"),
                 new Column("manager", "Mã cán bộ quản lý", false, ""),
-                // Bốn cột bắt buộc dưới đây cùng mã chuẩn và đơn vị tính (hệ thống tự có) là đủ HỒ SƠ CHUẨN
-                // (`Equipment.missingProfile`) — thiếu một cột là tài sản nhập vào không đưa được vào phiếu nào.
+                // Các cột bắt buộc dưới đây cùng mã chuẩn và đơn vị tính là đủ hồ sơ chuẩn (`Equipment.missingProfile`).
+                // Thiếu một cột thì thiết bị nhập vào không đưa được vào phiếu nào.
                 new Column("originalValue", "Nguyên giá (đ)", true, "Giá của MỘT cái"),
                 new Column("receivedDate", "Ngày tiếp nhận", true, "dd/mm/yyyy — ngày thiết bị về trường; không nhớ ngày thì ghi 01/01 của năm"),
                 new Column("usageStartYear", "Năm đưa vào sử dụng", false, ""),
@@ -124,7 +119,7 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
         } else if (quantity.signum() <= 0) {
             errors.add("Số lượng phải lớn hơn 0");
         }
-        // Số lẻ chỉ với đơn vị chia được (kg, lít…) — kiểm ngay ở bước XEM TRƯỚC, không để tới lúc nhập.
+        // Số lẻ chỉ dùng được với đơn vị chia được (kg, lít…). Báo ngay ở bước xem trước.
         if (bulk && quantity.signum() > 0 && quantity.stripTrailingZeros().scale() > 0) {
             Boolean fraction = jdbc.queryForList("SELECT u.allows_fraction FROM equipment_catalogs c JOIN units u ON u.id = c.unit_id"
                     + " WHERE c.id = ?", Boolean.class, catalog).stream().findFirst().orElse(false);
@@ -168,7 +163,7 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
             errors.add("Thiếu nguồn kinh phí — không rõ thì ghi \"Chưa xác định nguồn\"");
         }
         OriginRule origin = v.choice("originSource", "Nguồn hình thành", OriginRule.class, OriginRule::label);
-        // Cùng luật với phiếu ghi tăng: báo ngay ở bước xem trước, không đợi tới lúc ghi.
+        // Cùng luật với phiếu ghi tăng, báo ngay ở bước xem trước.
         if (origin != null && funding != null && !origin.allows(funding)) {
             errors.add("Nguồn kinh phí \"" + funding.label() + "\" không đi với nguồn hình thành \"" + origin.label() + "\"");
         }
@@ -195,16 +190,15 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
         if (!errors.isEmpty()) {
             return new Parsed<>(null, errors, code);
         }
-        // Khai gộp: nguyên giá trên dòng là của MỘT cái (như đơn giá trên hoá đơn).
+        // Khai gộp thì nguyên giá trên dòng là giá của một cái.
         EquipmentRequest request = new EquipmentRequest(code, name, null, true, note, new IdRef(schoolId),
                 new IdRef(catalog), null, null, serial, null, null, null, bulk ? quantity : BigDecimal.ONE,
                 originId == null ? null : new IdRef(originId), null, funding, null,
                 startYear, received, received, original, null, null, room == null ? null : new IdRef(room),
                 manager == null ? null : new IdRef(manager), condition == null ? EquipmentCondition.TOT : condition,
                 status);
-        // Ghi gọi thẳng service, không qua @Valid của controller: chạy cùng chú thích của form (tên 2–200, serial,
-        // năm, ngày, nguyên giá, số lượng…) ngay ở bước xem trước, kẻo dòng sai chỉ vỡ lúc ghi.
-        // Mã trống là "để hệ thống cấp mã chuẩn" (service nhận), nên bỏ lỗi bắt buộc của ô mã.
+        // Ghi gọi thẳng service nên không qua @Valid của controller, phải kiểm ở đây để lỗi hiện ngay ở bước xem trước.
+        // Mã trống nghĩa là để hệ thống cấp mã chuẩn nên bỏ lỗi bắt buộc của ô mã.
         validator.validate(request).stream()
                 .filter(c -> !(code == null && "code".equals(c.getPropertyPath().toString())))
                 .map(ConstraintViolation::getMessage)
@@ -223,14 +217,14 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
 
     @Override
     public boolean exists(Long schoolId, String code) {
-        // Mã cũ thành `legacy_code` khi nhập — nhập lại cùng một tệp phải bị bắt là trùng.
+        // Mã cũ được lưu vào `legacy_code`, nên nhập lại cùng một tệp phải báo trùng.
         return id("SELECT id FROM equipment WHERE school_id = ? AND (UPPER(code) = UPPER(?) OR UPPER(legacy_code) = UPPER(?))",
                 schoolId, code, code) != null;
     }
 
     @Override
     public List<Unique> uniques(Row row) {
-        // Cùng cách chuẩn hoá lúc lưu (bỏ khoảng trắng, chữ hoa): "AB 12" và "ab12" là một serial.
+        // Chuẩn hoá giống lúc lưu: "AB 12" và "ab12" là một serial.
         String key = OnboardingValidator.serialKey(row.request().serialNumber());
         return key == null ? List.of() : List.of(new Unique("Số serial", key, row.request().serialNumber().trim()));
     }
@@ -242,7 +236,7 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
         }
     }
 
-    /** Ô để trống — phân biệt với ô có chữ nhưng sai định dạng (lỗi đó ImportValues đã báo). */
+    /** Ô để trống. Ô có chữ nhưng sai định dạng thì ImportValues đã báo lỗi riêng. */
     private static boolean blank(Map<String, String> row, String key) {
         String value = row.get(key);
         return value == null || value.isBlank();

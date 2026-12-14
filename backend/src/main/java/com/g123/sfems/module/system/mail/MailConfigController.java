@@ -15,10 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code /api/mail_config} — cấu hình máy chủ thư SMTP (một bản ghi, không theo dialect danh sách) và
- * kiểm tra kết nối. Chỉ ADMIN.
- */
+/** API cấu hình máy chủ thư SMTP {@code /api/mail_config} và gửi thư thử. */
 @RestController
 @RequestMapping("/api/mail_config")
 public class MailConfigController {

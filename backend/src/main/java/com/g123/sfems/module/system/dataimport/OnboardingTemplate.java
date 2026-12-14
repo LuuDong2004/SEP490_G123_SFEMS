@@ -22,17 +22,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tệp mẫu dữ liệu đầu vào ĐIỀN SẴN cho một trường — trường bổ sung chứ không khai từ đầu, để khỏi gõ sai tên, mã:
+ * Tệp mẫu dữ liệu đầu vào điền sẵn cho một trường, để trường chỉ bổ sung và không gõ sai tên, mã:
  * <ul>
- *   <li>Thiết bị: đủ danh mục tối thiểu của cấp học (mã DM, tên, môn, ĐVT, định mức, số phải có của trường) — trường
- *       chỉ ghi số lượng đang có, phòng, người quản lý…; dòng không ghi gì thêm thì bỏ qua khi nhập
+ *   <li>Thiết bị: danh mục tối thiểu của cấp học. Dòng trường không ghi thêm gì thì bỏ khi nhập
  *       ({@link OnboardingService#detect}).</li>
- *   <li>Thiết bị ngoài danh mục: trang riêng có cột Môn.</li>
- *   <li>Phòng: mỗi loại CSVC chuẩn yêu cầu mà trường chưa có một dòng gợi ý (chỉ ghi loại) để không sót hạng mục.</li>
- *   <li>Cơ sở, cán bộ, khối nhà, phòng, lớp đã có trên hệ thống điền sẵn — nhập lại nhận ra dòng đã có, không tạo lại.</li>
- *   <li>Cột chỉ được chọn trong danh sách thành ô chọn (danh sách ở trang ẩn "Danh sách").</li>
+ *   <li>Phòng: mỗi loại CSVC chuẩn yêu cầu mà trường chưa có được một dòng gợi ý.</li>
+ *   <li>Dữ liệu trường đã có được điền lại, khi nhập nhận ra là dòng đã có nên không tạo lại.</li>
+ *   <li>Cột chỉ nhận giá trị trong danh sách thành ô chọn, danh sách nằm ở một trang ẩn.</li>
  * </ul>
- * Không có trường (Sở, quản trị viên tải mẫu chung) thì chỉ có ô chọn, không điền sẵn.
+ * Mẫu chung không theo trường nào chỉ có ô chọn và danh mục thiết bị tối thiểu.
  */
 @Component
 class OnboardingTemplate {
@@ -65,8 +63,7 @@ class OnboardingTemplate {
             prefillEquipment(schoolId, rows.get(OnboardingSheet.EQUIPMENT));
             suggestRooms(schoolId, rows.get(OnboardingSheet.ROOM));
         } else {
-            // Không biết trường (Sở, quản trị viên tải mẫu chung): vẫn điền sẵn đủ danh mục tối thiểu — trường chỉ ghi
-            // số lượng, nguồn…; chỉ thiếu số "Phải có" (chưa biết lớp, giáo viên của trường nào).
+            // Mẫu chung không theo trường nào: vẫn điền sẵn danh mục tối thiểu.
             prefillCatalog(rows.get(OnboardingSheet.EQUIPMENT));
         }
         Map<OnboardingSheet, Map<String, Choice>> choices = choices(schoolId, lists);
@@ -82,7 +79,7 @@ class OnboardingTemplate {
                 columns.add(new XlsxWriter.Column(c.key(), c.label() + (c.required() ? " (*)" : ""), "text"));
                 hint.put(c.key(), HINTS.getOrDefault(s.name() + "." + c.key(), ""));
             }
-            // Thiết bị: tên, mã DM, ĐVT của danh mục tối thiểu do hệ thống ghi sẵn (nền xám).
+            // Tên, mã DM, ĐVT do hệ thống ghi sẵn nên tô nền xám.
             Set<String> shaded = s == OnboardingSheet.EQUIPMENT ? Set.of("catalog", "name", "unit") : Set.of();
             List<Map<String, Object>> data = new ArrayList<>();
             data.add(hint);
@@ -95,13 +92,13 @@ class OnboardingTemplate {
         return XlsxWriter.writeAll(tabs);
     }
 
-    /** Cột không đưa vào tệp mẫu (tệp khác có các cột này vẫn đọc được). */
+    /** Cột không đưa vào tệp mẫu. Tệp khác có các cột này vẫn đọc được. */
     private static final Set<String> OMITTED = Set.of(
             "EQUIPMENT.legacy", "EQUIPMENT.tracking", "EQUIPMENT_OUTSIDE.legacy", "ROOM.unit");
 
     /**
-     * Dòng hướng dẫn dưới tiêu đề của tệp mẫu — ngắn, kiểu biểu mẫu. Khi nhập, dòng có các chữ này được nhận ra là dòng
-     * hướng dẫn và bỏ qua ({@link OnboardingService#detect}), cùng với chữ hướng dẫn của mẫu cũ.
+     * Dòng hướng dẫn dưới tiêu đề của tệp mẫu. Khi nhập, dòng có các chữ này được nhận ra và bỏ qua
+     * ({@link OnboardingService#detect}).
      */
     static final Map<String, String> HINTS = Map.ofEntries(
             Map.entry("CAMPUS.code", "Vd: CS1"),
@@ -175,7 +172,7 @@ class OnboardingTemplate {
             Map.entry("EQUIPMENT_OUTSIDE.funding", "Chọn trong danh sách"),
             Map.entry("EQUIPMENT_OUTSIDE.condition", "Chọn trong danh sách"));
 
-    /** Dòng 2 của trang — một câu ngắn. */
+    /** Câu hướng dẫn ngắn ở dòng 2 của trang. */
     private static String subtitle(OnboardingSheet s, boolean bySchool) {
         return switch (s) {
             case EQUIPMENT -> "Danh mục thiết bị tối thiểu đã ghi sẵn. Nhập số lượng thiết bị trường đang có; "
@@ -189,9 +186,8 @@ class OnboardingTemplate {
         };
     }
 
-    // ------------------------------------------------------------------ điền sẵn
 
-    /** Danh mục tối thiểu của cấp học trường, một dòng một thiết bị: tên, mã DM, ĐVT — xếp theo môn. */
+    /** Danh mục tối thiểu của cấp học trường, mỗi thiết bị một dòng, xếp theo môn. */
     private void prefillEquipment(long schoolId, List<Map<String, Object>> out) {
         List<NormRow> norms = new ArrayList<>(adequacy.forSchool(schoolId).rows());
         norms.sort(Comparator.comparing((NormRow r) -> r.subjectName() == null ? "" : r.subjectName()));
@@ -207,10 +203,7 @@ class OnboardingTemplate {
         }
     }
 
-    /**
-     * Mẫu chung: danh mục tối thiểu của mọi bộ chuẩn đang áp dụng, một dòng một thiết bị (dòng của nhiều lớp / nhiều
-     * mục cùng một thiết bị gộp lại): tên, mã DM, ĐVT — xếp theo cấp học rồi môn.
-     */
+    /** Danh mục tối thiểu của mọi bộ chuẩn đang áp dụng, mỗi thiết bị một dòng, xếp theo cấp học rồi theo môn. */
     private void prefillCatalog(List<Map<String, Object>> out) {
         List<Map<String, Object>> norms = jdbc.queryForList("""
                 SELECT DISTINCT ON (lv.code, c.id) lv.code AS level, c.code, c.name, sj.name AS subject,
@@ -235,7 +228,7 @@ class OnboardingTemplate {
         }
     }
 
-    /** Loại CSVC chuẩn yêu cầu mà trường chưa khai phòng nào: một dòng gợi ý (chỉ ghi loại). */
+    /** Mỗi loại CSVC chuẩn yêu cầu mà trường chưa có phòng nào được một dòng gợi ý chỉ ghi loại. */
     private void suggestRooms(long schoolId, List<Map<String, Object>> out) {
         for (FacilityStandardService.Group g : facility.evaluate(schoolId).groups()) {
             for (FacilityStandardService.Item i : g.items()) {
@@ -249,7 +242,7 @@ class OnboardingTemplate {
         }
     }
 
-    /** Dữ liệu trường đã có — nhập lại thì "đã có, không tạo lại", nên trường sửa / bổ sung trên chính các dòng này. */
+    /** Điền dữ liệu trường đã có để trường xem và bổ sung thêm dòng mới. */
     private void prefillExisting(long schoolId, Map<OnboardingSheet, List<Map<String, Object>>> rows) {
         jdbc.query("""
                 SELECT code, name, address, phone, is_primary, note FROM campuses
@@ -340,7 +333,7 @@ class OnboardingTemplate {
     private static final List<String> STRUCTURE = List.of("Kiên cố", "Bán kiên cố", "Tạm", "Nhờ, mượn, thuê");
     private static final List<String> USAGE = List.of("Đang sử dụng", "Bỏ trống", "Đang sửa chữa", "Ngừng sử dụng");
 
-    /** Mã lưu trong CSDL ("BAN_KIEN_CO") → chữ trên tệp ("Bán kiên cố"): mã là chữ đã bỏ dấu của nhãn. */
+    /** Đổi mã lưu trong CSDL ("BAN_KIEN_CO") thành chữ trên tệp ("Bán kiên cố"). Mã là nhãn đã bỏ dấu. */
     private static String label(List<String> labels, String code) {
         if (code == null) {
             return null;
@@ -357,7 +350,6 @@ class OnboardingTemplate {
         }
     }
 
-    // ------------------------------------------------------------------ ô chọn
 
     private Map<OnboardingSheet, Map<String, Choice>> choices(Long schoolId, Lists lists) {
         List<String> subjects = jdbc.queryForList("SELECT name FROM subjects WHERE active ORDER BY name", String.class);
@@ -367,11 +359,11 @@ class OnboardingTemplate {
                 : jdbc.queryForList("SELECT code FROM rooms WHERE school_id = ? AND active ORDER BY code", String.class, schoolId);
         Long level = schoolId == null ? null : jdbc.queryForList(
                 "SELECT education_level_id FROM schools WHERE id = ?", Long.class, schoolId).stream().findFirst().orElse(null);
-        // Không có trường (mẫu chung): mọi khối; tham số rỗng phải ép kiểu, không thì PostgreSQL không đoán được.
+        // Mẫu chung lấy mọi khối. Tham số rỗng phải CAST, nếu không PostgreSQL không suy được kiểu.
         List<String> grades = jdbc.queryForList("SELECT name FROM grades WHERE active"
                 + " AND (CAST(? AS BIGINT) IS NULL OR education_level_id = CAST(? AS BIGINT))"
                 + " ORDER BY sort_order, name", String.class, level, level);
-        // Năm học: chỉ năm hiện hành — tệp khai dữ liệu đầu vào của năm đang làm việc.
+        // Chỉ năm học hiện hành, vì tệp khai dữ liệu của năm đang làm việc.
         List<String> years = jdbc.query("SELECT code, name FROM school_years WHERE active AND is_current",
                 (rs, i) -> OnboardingValidator.schoolYearLabel(rs.getString("code"), rs.getString("name")));
         List<String> roomTypes = jdbc.queryForList("SELECT name FROM room_types WHERE active AND (school_id IS NULL OR "
@@ -418,7 +410,7 @@ class OnboardingTemplate {
         return out;
     }
 
-    /** Bảng cột → ô chọn, bỏ cột không có danh sách (trường chưa có cán bộ, phòng…). */
+    /** Ghép cột với ô chọn, bỏ cột không có danh sách. */
     private static Map<String, Choice> map(Object... keyValues) {
         Map<String, Choice> out = new LinkedHashMap<>();
         for (int i = 0; i < keyValues.length; i += 2) {
@@ -429,10 +421,7 @@ class OnboardingTemplate {
         return out;
     }
 
-    /**
-     * Trang ẩn "Danh sách": mỗi danh sách một cột, tiêu đề ở dòng 1. Cùng tên thì dùng chung một cột. Danh sách rỗng
-     * (trường chưa có cán bộ, phòng) thì không có ô chọn.
-     */
+    /** Trang ẩn chứa các danh sách ô chọn, mỗi danh sách một cột. Danh sách rỗng thì không có ô chọn. */
     private static final class Lists {
         private final Map<String, List<String>> columns = new LinkedHashMap<>();
 
@@ -451,7 +440,7 @@ class OnboardingTemplate {
             columns.putIfAbsent(key, values);
             int col = new ArrayList<>(columns.keySet()).indexOf(key);
             String letter = column(col);
-            // Bộ ghi đặt tiêu đề ở dòng 4, dữ liệu từ dòng 5.
+            // XlsxWriter đặt tiêu đề cột ở dòng 4, dữ liệu từ dòng 5.
             return new Choice("'" + LISTS + "'!$" + letter + "$5:$" + letter + "$" + (values.size() + 4), strict);
         }
 

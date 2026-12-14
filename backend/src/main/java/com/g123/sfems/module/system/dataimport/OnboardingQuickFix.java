@@ -24,38 +24,37 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 /**
- * "Sửa nhanh" ở vùng chờ nhập dữ liệu — chuẩn hoá dữ liệu bằng LUẬT trong code, cho những lỗi có cách sửa chắc chắn:
- * mã trùng (thêm hậu tố), mã sai dạng (bỏ dấu, dấu cách, ngoặc — kèm đổi luôn ở các dòng đang tham chiếu), tham
- * chiếu phòng viết khác mã thật (hoa thường, dấu cách), phòng còn thiếu (gợi ý thêm vào trang Phòng, khối nhà / tầng
- * / loại phòng chép từ phòng có mã gần nhất), năm ghi "2019-2020", số lượng 0 (bỏ dòng), mã khối nhà lệch giữa hai
- * trang, cách ghi hiện trạng / tình trạng / loại phòng / nguồn kinh phí ngoài danh sách, cán bộ không có. Người dùng xem, sửa tay được, rồi nhận thì đi qua PATCH như sửa
- * tay — nên chỗ không chắc vẫn gợi ý, đánh dấu {@code review} để không tích sẵn.
+ * "Sửa nhanh" ở vùng chờ nhập dữ liệu: gợi ý cách sửa theo luật cho các lỗi thường gặp (mã trùng hoặc sai dạng, phòng viết
+ * khác hoặc còn thiếu, năm ghi "2019-2020", giá trị ngoài danh sách…).
+ *
+ * <p>Lớp này chỉ trả gợi ý. Người dùng xem, sửa rồi nhận thì giao diện gọi API sửa dòng như sửa tay. Gợi ý không chắc mang cờ
+ * {@code review} để không tích sẵn.
  */
 @Service
 public class OnboardingQuickFix {
 
-    /** Ô giả: nhận gợi ý này là BỎ dòng (skipped), không sửa ô nào. */
+    /** Ô giả: nhận gợi ý này là bỏ dòng, không sửa ô nào. */
     public static final String SKIP = "_skip";
-    /** Ô giả: dòng được GIỮ NGUYÊN trong một nhóm trùng mã — chỉ để hộp gợi ý liệt kê đủ nhóm, áp dụng thì không làm gì. */
+    /** Ô giả: dòng được giữ nguyên trong nhóm trùng mã, chỉ để hộp gợi ý hiện đủ nhóm. Áp dụng thì không làm gì. */
     public static final String KEEP = "_keep";
 
     private static final Pattern CODE = Pattern.compile("^[A-Za-z0-9._-]+$");
     private static final Pattern YEAR = Pattern.compile("(19|20)\\d{2}");
-    /** Trang có cột "Mã phòng" tham chiếu sang trang Phòng. */
+    /** Các trang có cột "Mã phòng" tham chiếu sang trang Phòng. */
     private static final Set<OnboardingSheet> ROOM_REFS = Set.of(OnboardingSheet.EQUIPMENT,
             OnboardingSheet.EQUIPMENT_OUTSIDE, OnboardingSheet.CLASS);
 
-    /** Một phòng nên thêm vào trang Phòng vì có dòng đang dùng mã đó; khối nhà / tầng / loại chép từ {@code basedOn}. */
+    /** Phòng nên thêm vào trang Phòng vì có dòng đang dùng mã đó. Khối nhà, tầng, loại phòng chép từ {@code basedOn}. */
     public record NewRoom(String code, String building, String floor, String roomType, String basedOn, int usedBy) {
     }
 
     /**
-     * Một gợi ý. Người dùng luôn xem và sửa được trước khi áp dụng, nên gợi ý không cần chắc chắn mới được đưa ra.
+     * Một gợi ý sửa.
      *
-     * @param fieldLabel tên ô khi gợi ý sửa dòng của TRANG KHÁC (đổi mã khối nhà khi đang xem trang Phòng); còn lại null
-     * @param rowNo      số dòng khi gợi ý sửa dòng của trang khác; còn lại null
-     * @param review     phỏng đoán, người dùng phải tự xem: không tích sẵn
-     * @param options    các giá trị hợp lệ của ô, nếu ô chỉ nhận một danh sách — màn hình cho chọn
+     * @param fieldLabel tên ô khi gợi ý sửa dòng của trang khác, còn lại null
+     * @param rowNo      số dòng khi gợi ý sửa dòng của trang khác, còn lại null
+     * @param review     chỉ là phỏng đoán nên không tích sẵn
+     * @param options    các giá trị hợp lệ của ô nếu ô chỉ nhận một danh sách
      */
     public record Suggestion(long rowId, String field, String from, String to, String reason, String fieldLabel,
             Integer rowNo, boolean review, List<String> options) {
@@ -68,7 +67,7 @@ public class OnboardingQuickFix {
     public record Result(List<Suggestion> suggestions, List<NewRoom> newRooms) {
     }
 
-    /** Một mã khối nhà trên trang Phòng khớp một dòng của trang Khối nhà. */
+    /** Một mã khối nhà trên trang Phòng khớp với một dòng của trang Khối nhà. */
     private record BuildingAlias(OnboardingService.StagedRow building, String code, List<Long> rooms) {
     }
 
@@ -76,10 +75,10 @@ public class OnboardingQuickFix {
     private static final List<String> EQUIPMENT_CONDITIONS = List.of("Tốt", "Trung bình", "Kém");
     private static final Pattern DAMAGE_WORDS = Pattern.compile("THAM|DOT|NUT|BONG|ROP|MOC|XUONG_CAP");
     private static final Pattern BROKEN_WORDS = Pattern.compile("HU_NANG|HU_HONG|HONG_NANG|KHONG_SU_DUNG|NGUY_HIEM|SAP");
-    /** Hoá chất thường ở thể lỏng theo tên; còn lại (muối, kim loại, oxit, bột) tính theo gam. */
+    /** Hoá chất thường ở thể lỏng theo tên. Còn lại (muối, kim loại, bột) tính theo gam. */
     private static final Pattern LIQUID_WORDS = Pattern.compile(
             "^(DUNG_DICH|NUOC|AXIT|ACID|THUOC_THU|AXETON|CON_|ETANOL|ETHANOL)");
-    /** Có từ hoá chất nhưng không đo bằng khối lượng hay thể tích: để người dùng chọn. */
+    /** Không đo bằng khối lượng hay thể tích, để người dùng tự chọn đơn vị. */
     private static final Pattern COUNTED_WORDS = Pattern.compile("^GIAY_");
 
     private final OnboardingService onboarding;
@@ -95,7 +94,7 @@ public class OnboardingQuickFix {
         if (sheet == null) {
             return new Result(List.of(), List.of());
         }
-        // `rows` kiểm phạm vi người gọi (404 nếu không thấy lô).
+        // `rows` kiểm luôn phạm vi người gọi, không thấy lô thì trả 404.
         List<OnboardingService.StagedRow> rows = onboarding.rows(batchId, sheet.key()).stream().filter(r -> !r.skipped()).toList();
         List<Suggestion> out = new ArrayList<>();
         Set<String> taken = new HashSet<>();
@@ -108,7 +107,7 @@ public class OnboardingQuickFix {
                     taken.add(c.trim().toUpperCase());
                 }
             });
-            // Mã học sinh chỉ duy nhất trong một lớp: hai lớp cùng một mã không phải trùng.
+            // Mã học sinh chỉ duy nhất trong một lớp, hai lớp cùng mã không phải trùng.
             codeFixes(rows, taken, out, sheet == OnboardingSheet.STUDENT
                     ? r -> Objects.toString(r.data().get("class"), "").trim().toUpperCase() + "|" : r -> "");
         }
@@ -135,8 +134,8 @@ public class OnboardingQuickFix {
                     out.add(new Suggestion(r.id(), m.field(), v, "",
                             "Không có cán bộ mã \"" + v + "\" — để trống, khai sau"));
                 } else if ("year".equals(m.field()) && sheet == OnboardingSheet.CLASS) {
-                    // Năm học: bộ kiểm đã tự đọc mọi cách ghi ("2026/2027", "Năm học 26-27"…); còn lỗi nghĩa là
-                    // năm học chưa có trên hệ thống — không lấy "năm đầu" như cột năm sử dụng.
+                    // Bộ kiểm đã đọc được mọi cách ghi năm học. Còn lỗi nghĩa là năm học chưa có trên hệ thống, nên không
+                    // lấy "năm đầu" như cột năm sử dụng.
                     continue;
                 } else if ("year".equals(m.field())) {
                     String v = Objects.toString(r.data().get("year"), "");
@@ -183,14 +182,13 @@ public class OnboardingQuickFix {
             followRenames(batchId, rows, out, OnboardingSheet.ROOM, "building", "Mã khối nhà ở trang Phòng");
         }
         List<NewRoom> newRooms = ROOM_REFS.contains(sheet) ? roomRefFixes(batchId, rows, out) : List.of();
-        // Một ô chỉ một gợi ý (vd. loại cán bộ bị cả chức vụ lẫn môn dạy gợi đổi): giữ gợi ý đầu.
+        // Mỗi ô chỉ giữ gợi ý đầu tiên.
         Set<String> seen = new HashSet<>();
         out.removeIf(s -> !SKIP.equals(s.field()) && !KEEP.equals(s.field()) && s.rowNo() == null
                 && !seen.add(s.rowId() + "|" + s.field()));
         return new Result(out, newRooms);
     }
 
-    // ------------------------------------------------------------------ trang Cán bộ – giáo viên
 
     static final String TEACHER = "Giáo viên";
     static final String STAFF_MEMBER = "Cán bộ";
@@ -201,10 +199,7 @@ public class OnboardingQuickFix {
     private static final Pattern STAFF_WORDS = Pattern.compile("(^|_)(CB|CBQL|CBNV|NV|CAN_BO|NHAN_VIEN|KE_TOAN|VAN_THU"
             + "|THU_VIEN|THU_KHO|THIET_BI|Y_TE|BAO_VE|PHUC_VU|LAO_CONG|TAP_VU|QUAN_LY|HIEU_TRUONG|HIEU_PHO|STAFF)(_|$)");
 
-    /**
-     * Loại cán bộ ghi khác "Giáo viên" / "Cán bộ" (GV, nhân viên, kế toán…): đoán theo chữ; không đoán được thì theo cột
-     * môn — có môn là giáo viên — và để người dùng xem lại.
-     */
+    /** Loại cán bộ ghi khác "Giáo viên", "Cán bộ": đoán theo chữ. Không được thì có môn dạy là giáo viên, và cần xem lại. */
     private static Suggestion staffTypeFix(OnboardingService.StagedRow r) {
         String v = Objects.toString(r.data().get("type"), "");
         String f = ImportValues.fold(v);
@@ -220,10 +215,7 @@ public class OnboardingQuickFix {
                 STAFF_TYPES);
     }
 
-    /**
-     * Chức vụ: ghi tắt / khác tên (HT, PHT, TT, "thiết bị"…) → đúng tên trong danh sách; chức vụ không hợp với loại → đổi
-     * loại cho khớp.
-     */
+    /** Chức vụ ghi tắt (HT, PHT…) thì đưa về tên trong danh sách. Chức vụ không hợp với loại cán bộ thì gợi ý đổi loại. */
     private static Suggestion staffPositionFix(OnboardingService.StagedRow r, String error) {
         String v = Objects.toString(r.data().get("position"), "");
         String type = Objects.toString(r.data().get("type"), "");
@@ -245,7 +237,7 @@ public class OnboardingQuickFix {
                 : "Chức vụ ghi tắt / khác tên — đưa về tên trong danh sách", null, null, guess, POSITIONS);
     }
 
-    /** Tên chức vụ trong danh sách theo cách ghi thường gặp; {@code null} khi không đoán được. */
+    /** Tên chức vụ trong danh sách theo cách ghi thường gặp, {@code null} khi không đoán được. */
     static String staffPosition(String text) {
         String f = "_" + ImportValues.fold(text) + "_";
         StaffPosition p = hasWord(f, "PHO_HIEU_TRUONG", "PHT", "HIEU_PHO") ? StaffPosition.PHO_HIEU_TRUONG
@@ -263,8 +255,8 @@ public class OnboardingQuickFix {
     }
 
     /**
-     * {@code wrapped} (chữ đã gấp, bọc "_" hai đầu) có một trong các cụm {@code words} đứng riêng giữa hai dấu "_".
-     * Thay cho matches(".*_(A|B)_.*"): chữ gấp chỉ gồm A-Z, 0-9, _ nên contains cho cùng kết quả mà không thử lui.
+     * Chuỗi {@code wrapped} có một trong các cụm {@code words} đứng riêng giữa hai dấu "_" không.
+     * Dùng {@code contains} thay cho regex để tránh thử lui chậm trên chuỗi dài.
      */
     private static boolean hasWord(String wrapped, String... words) {
         for (String w : words) {
@@ -275,15 +267,14 @@ public class OnboardingQuickFix {
         return false;
     }
 
-    /** Tên đã chuẩn hoá ({@code OnboardingValidator.norm}) có chữ KHO đứng riêng — thay regex (^|.*_)KHO(_.*|$). */
+    /** Tên đã chuẩn hoá có chữ KHO đứng riêng không. */
     private static boolean namesStore(String normalized) {
         return hasWord("_" + normalized + "_", "KHO");
     }
 
     /**
-     * Phần trong ngoặc như regex cũ {@code .*\((.+)\).*} (khớp cả chuỗi): từ dấu "(" cuối cùng còn chừa ít nhất một ký
-     * tự trước dấu ")" cuối, tới dấu ")" cuối. {@code null} khi không có cặp ngoặc như vậy, hoặc chuỗi có xuống dòng
-     * (dấu chấm của regex không khớp xuống dòng nên mẫu cũ không khớp). Duyệt bằng lastIndexOf, không thử lui.
+     * Phần chữ trong cặp ngoặc cuối, {@code null} khi không có hoặc chuỗi có xuống dòng. Dùng {@code lastIndexOf} thay cho regex
+     * để tránh thử lui chậm.
      */
     private static String parenthesized(String v) {
         if (v.chars().anyMatch(OnboardingQuickFix::lineBreak)) {
@@ -297,7 +288,7 @@ public class OnboardingQuickFix {
     private static final String EMAIL_FIX = "Email có dấu cách, chữ hoa, chữ có dấu hoặc dấu phẩy — đưa về dạng chuẩn";
     private static final Pattern EMAIL = Pattern.compile("^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$");
 
-    /** Email gõ lẫn dấu cách / hoa / có dấu / dấu phẩy thay dấu chấm; {@code null} khi chuẩn hoá xong vẫn không hợp lệ. */
+    /** Sửa email có dấu cách, chữ hoa, chữ có dấu hoặc dấu phẩy thay dấu chấm. {@code null} khi sửa xong vẫn không hợp lệ. */
     static String emailFix(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -310,9 +301,8 @@ public class OnboardingQuickFix {
     }
 
     /**
-     * Trang Phòng ghi mã khối nhà không có, trang Khối nhà có khối "giống": viết tắt (KA = Khu A), hoặc chỉ khác dấu
-     * cách, dấu gạch. Sửa ở khối nhà (đổi mã theo cách trang Phòng đang ghi) vì chỉ một dòng là hết lỗi cho cả chục
-     * phòng. Ở trang Phòng, gợi ý trỏ sang dòng của trang Khối nhà.
+     * Trang Phòng ghi mã khối nhà không có, trong khi trang Khối nhà có khối viết gần giống (KA và Khu A). Gợi ý đổi mã ở trang
+     * Khối nhà, vì chỉ sửa một dòng là hết lỗi cho mọi phòng.
      */
     private void buildingFixes(long batchId, OnboardingSheet sheet, List<Suggestion> out) {
         List<OnboardingService.StagedRow> buildings = onboarding.rows(batchId, OnboardingSheet.BUILDING.key()).stream()
@@ -325,7 +315,7 @@ public class OnboardingQuickFix {
             OnboardingService.StagedRow b = a.building();
             String from = b.data().get("code").trim();
             if (sheet == OnboardingSheet.BUILDING) {
-                // Thay gợi ý chuẩn hoá ("Khu A" → "Khu-A"): chuẩn hoá xong thì phòng vẫn không khớp.
+                // Thay gợi ý chuẩn hoá ("Khu A" thành "Khu-A"), vì chuẩn hoá xong phòng vẫn không khớp.
                 out.removeIf(s -> s.rowId() == b.id() && "code".equals(s.field()));
                 out.add(new Suggestion(b.id(), "code", from, a.code(), reason));
             } else {
@@ -337,9 +327,8 @@ public class OnboardingQuickFix {
     }
 
     /**
-     * Đổi mã ở trang này thì các dòng trang khác đang ghi mã cũ phải đổi theo trong CÙNG lần áp dụng, không thì vừa sửa
-     * xong lại sinh lỗi "không có phòng". Một mã cũ tách thành nhiều mã (ba phòng cùng ghi "Khu E (tầng 1)"): không biết
-     * thiết bị ở phòng nào, nên chọn phòng có chữ "kho" trong tên; không có thì chọn phòng đầu và để người dùng xem lại.
+     * Đổi mã ở trang này thì các dòng trang khác đang ghi mã cũ phải đổi theo, nếu không sẽ sinh lỗi "không có phòng". Một mã cũ
+     * tách thành nhiều mã thì chọn phòng có chữ "kho" trong tên, không có thì chọn phòng đầu và để người dùng xem lại.
      */
     private void followRenames(long batchId, List<OnboardingService.StagedRow> rows, List<Suggestion> out,
             OnboardingSheet other, String field, String fieldLabel) {
@@ -373,7 +362,7 @@ public class OnboardingQuickFix {
         out.addAll(follow);
     }
 
-    /** Hoá chất ngoài danh mục thiếu đơn vị: lỏng → Mililít, còn lại → Gam; loại đếm được thì để người dùng chọn. */
+    /** Hoá chất ngoài danh mục thiếu đơn vị: thể lỏng gợi ý Mililít, còn lại Gam, loại đếm được thì để người dùng chọn. */
     private Suggestion chemicalUnitFix(OnboardingService.StagedRow r) {
         List<String> units = jdbc.queryForList("SELECT name FROM units WHERE active ORDER BY name", String.class);
         String kind = chemicalUnit(Objects.toString(r.data().get("name"), ""));
@@ -386,7 +375,7 @@ public class OnboardingQuickFix {
                 null, null, to.isEmpty(), units);
     }
 
-    /** Đơn vị gợi ý theo tên hoá chất; {@code null} khi không đoán được. */
+    /** Đơn vị gợi ý theo tên hoá chất, {@code null} khi không đoán được. */
     static String chemicalUnit(String name) {
         String f = OnboardingValidator.fold(name.strip());
         if (COUNTED_WORDS.matcher(f).find()) {
@@ -395,7 +384,7 @@ public class OnboardingQuickFix {
         return LIQUID_WORDS.matcher(f).find() ? "Mililít" : "Gam";
     }
 
-    /** Mỗi mã lạ trên trang Phòng khớp đúng một khối nhà thì mới ghép; hai mã cùng khớp một khối thì thôi. */
+    /** Ghép mã lạ trên trang Phòng với khối nhà, chỉ khi khớp đúng một khối và khối đó chưa ghép với mã khác. */
     private static List<BuildingAlias> buildingAliases(List<OnboardingService.StagedRow> buildings, List<OnboardingService.StagedRow> rooms) {
         Set<String> known = buildings.stream().map(b -> b.data().get("code").trim().toUpperCase()).collect(Collectors.toSet());
         Map<String, List<Long>> unknown = new LinkedHashMap<>();
@@ -418,7 +407,7 @@ public class OnboardingQuickFix {
         return out;
     }
 
-    /** "KA" với "Khu A" (chữ đầu các từ), "Khu-A" với "Khu A" (chỉ khác dấu). */
+    /** "KA" khớp "Khu A" (chữ đầu các từ), "Khu-A" khớp "Khu A" (chỉ khác dấu). */
     static boolean sameBuilding(String ref, String text) {
         if (text == null || text.isBlank()) {
             return false;
@@ -432,7 +421,7 @@ public class OnboardingQuickFix {
         return initials.length() >= 2 && wanted.equals(initials.toUpperCase());
     }
 
-    /** Hiện trạng / tình trạng ghi theo mô tả: đưa về giá trị của danh sách; mô tả chép sang ghi chú để không mất. */
+    /** Hiện trạng, tình trạng ghi theo mô tả thì đưa về giá trị trong danh sách, mô tả chép sang ghi chú để không mất. */
     private static void conditionFix(OnboardingSheet sheet, OnboardingService.StagedRow r, List<Suggestion> out) {
         String v = Objects.toString(r.data().get("condition"), "").trim();
         boolean equipment = sheet.equipment();
@@ -466,7 +455,7 @@ public class OnboardingQuickFix {
         return BROKEN_WORDS.matcher(f).find() || f.startsWith("HU") || f.startsWith("HONG") ? "Kém" : f.startsWith("TOT") ? "Tốt" : null;
     }
 
-    /** Loại phòng: danh mục có đúng một loại chung từ khoá (bỏ chữ "phòng") với chữ đã ghi — "Phòng Kho" → "Nhà kho". */
+    /** Tìm loại phòng có chung từ khoá với chữ đã ghi (bỏ chữ "phòng"), ví dụ "Phòng Kho" thành "Nhà kho". */
     private void roomTypeFix(OnboardingService.StagedRow r, List<Suggestion> out) {
         String v = Objects.toString(r.data().get("roomType"), "").trim();
         List<String> types = jdbc.queryForList("SELECT name FROM room_types WHERE active AND school_id IS NULL ORDER BY name",
@@ -480,14 +469,14 @@ public class OnboardingQuickFix {
     }
 
     /**
-     * Nguồn kinh phí không dùng được. Nguồn hình thành cho phép thì "Chưa xác định nguồn" là đúng sự thật. Không cho
-     * phép (Mua sắm bắt buộc có nguồn) thì đây là PHỎNG ĐOÁN: không tích sẵn, người dùng chọn lại cho đúng.
+     * Nguồn kinh phí ngoài danh sách. Nguồn hình thành cho phép thì ghi "Chưa xác định nguồn". Không cho phép thì chỉ là phỏng
+     * đoán, để người dùng chọn lại.
      */
     private static Suggestion fundingFix(OnboardingService.StagedRow r) {
         String v = Objects.toString(r.data().get("funding"), "").trim();
         String originText = OnboardingValidator.fold(Objects.toString(r.data().get("origin"), ""));
         OriginRule origin = Arrays.stream(OriginRule.values())
-                // Theo tên hoặc theo mã — tệp ghi tên cũ "Mua sắm" (mã MUA_SAM) vẫn nhận ra "Kế hoạch mua sắm".
+                // So theo tên hoặc theo mã, để tệp ghi tên cũ "Mua sắm" (mã MUA_SAM) vẫn nhận ra.
                 .filter(o -> OnboardingValidator.fold(o.label()).equals(originText) || o.name().equals(originText))
                 .findFirst().orElse(null);
         List<String> options = (origin == null ? Arrays.asList(FundingSource.values()) : origin.fundingSources()).stream()
@@ -511,14 +500,12 @@ public class OnboardingQuickFix {
     }
 
     /**
-     * Mã sai dạng → chuẩn hoá. Mã trùng → xét từng nhóm cùng mã:
+     * Sửa mã sai dạng và mã trùng. Trong một nhóm cùng mã:
      * <ul>
-     *   <li>các dòng GIỐNG HỆT nhau (mọi ô như nhau) là nhập trùng: giữ dòng đầu, BỎ các dòng còn lại;</li>
-     *   <li>các dòng khác nhau (khác tên, khác khối…) là nhiều thứ dùng chung một mã: đổi mã từng dòng, thêm hậu tố
-     *       "-1", "-2"… (không đụng mã đã có ở dòng khác).</li>
+     *   <li>các dòng giống hệt nhau là nhập thừa: giữ dòng đầu, bỏ các dòng còn lại</li>
+     *   <li>các dòng khác nhau là nhiều thứ dùng chung mã: thêm hậu tố "-1", "-2"…, tránh mã đã có</li>
      * </ul>
-     * Mọi dòng của nhóm đều có một gợi ý — kể cả dòng giữ nguyên ({@link #KEEP}) — để hộp gợi ý liệt kê đủ cả nhóm:
-     * bộ kiểm báo lỗi trùng cho mọi dòng, dòng nào không hiện thì người sửa không biết nó được giữ.
+     * Dòng được giữ nguyên cũng có một gợi ý ({@link #KEEP}) để hộp gợi ý hiện đủ cả nhóm.
      */
     private static void codeFixes(List<OnboardingService.StagedRow> rows, Set<String> taken, List<Suggestion> out,
             java.util.function.Function<OnboardingService.StagedRow, String> scope) {
@@ -529,7 +516,7 @@ public class OnboardingQuickFix {
             if (c == null || c.isBlank()) {
                 continue;
             }
-            // Chỉ chuẩn hoá khi bộ kiểm báo sai dạng — tên lớp (6A1, 10CĐIA) được phép có chữ có dấu, dấu cách.
+            // Chỉ chuẩn hoá khi bộ kiểm báo sai dạng, vì tên lớp (6A1, 10CĐIA) được phép có chữ có dấu.
             boolean badFormat = r.messages().stream().anyMatch(m -> "code".equals(m.field()) && m.text().contains("chỉ gồm"));
             String fixed = badFormat ? normalizeCode(c) : c.trim();
             if (fixed.isEmpty()) {
@@ -550,7 +537,7 @@ public class OnboardingQuickFix {
             }
             String reason = "Mã \"" + code + "\" lặp lại ở các dòng "
                     + group.stream().map(g -> String.valueOf(g.rowNo())).collect(Collectors.joining(", "));
-            // Gom các dòng giống hệt nhau: dòng đầu mỗi cụm là "đại diện", các dòng sau là bản nhập thừa.
+            // Gom các dòng giống hệt nhau, dòng đầu mỗi cụm được giữ.
             Map<String, OnboardingService.StagedRow> firstOf = new LinkedHashMap<>();
             List<OnboardingService.StagedRow> extras = new ArrayList<>();
             for (OnboardingService.StagedRow r : group) {
@@ -582,13 +569,10 @@ public class OnboardingQuickFix {
         }
     }
 
-    /** Lý do của gợi ý chuẩn hoá mã — một câu chung để hộp gợi ý gom các dòng sai dạng làm một nhóm. */
     private static final String PHONE_FIX = "Số điện thoại mất số 0 đầu (Excel bỏ số 0) hoặc ghi 84… — đưa về dạng 0…";
 
     /**
-     * Số điện thoại sửa được chắc chắn: Excel lưu số dạng số nên mất số 0 đầu ("2838398506" → "02838398506",
-     * "912345678" → "0912345678"); ghi "84…" không có dấu + → "0…". Bỏ dấu cách, chấm, ngoặc, gạch. Không ra số hợp lệ
-     * thì trả null — để người dùng xử lý.
+     * Sửa số điện thoại bị Excel bỏ số 0 đầu ("912345678" thành "0912345678") hoặc ghi "84…". Không ra số hợp lệ thì trả null.
      */
     static String phoneFix(String raw) {
         String d = raw.replaceAll("[^0-9+]", "");
@@ -604,7 +588,7 @@ public class OnboardingQuickFix {
 
     private static final String BAD_FORMAT ="Mã có dấu cách, ngoặc hoặc chữ có dấu — chỉ được chữ không dấu, số, . _ -";
 
-    /** Hai dòng "giống hệt" khi mọi ô (đã bỏ khoảng trắng thừa, không phân biệt hoa thường) như nhau. */
+    /** Khoá so hai dòng giống hệt nhau: mọi ô như nhau, không kể khoảng trắng thừa và hoa thường. */
     private static String sameness(OnboardingService.StagedRow r) {
         StringBuilder key = new StringBuilder();
         new TreeMap<>(r.data()).forEach((k, v) -> key.append(k).append('=')
@@ -613,9 +597,8 @@ public class OnboardingQuickFix {
     }
 
     /**
-     * Cột "Mã phòng" trỏ tới phòng không có: nếu trang Phòng / hệ thống có mã viết khác (hoa thường, dấu cách, ngoặc)
-     * thì gợi ý mã đó; còn không thì đề xuất THÊM phòng vào trang Phòng, chép khối nhà / tầng / loại từ phòng có mã
-     * gần nhất cùng tiền tố (A.014 theo A.013 / A.015).
+     * Cột "Mã phòng" trỏ tới phòng không có. Có phòng mã viết gần giống hoặc trùng tên thì gợi ý mã đó. Không có thì đề xuất thêm
+     * phòng vào trang Phòng, chép khối nhà, tầng, loại từ phòng có mã gần nhất (A.014 theo A.013).
      */
     private List<NewRoom> roomRefFixes(long batchId, List<OnboardingService.StagedRow> rows, List<Suggestion> out) {
         List<OnboardingService.StagedRow> roomRows = onboarding.rows(batchId, OnboardingSheet.ROOM.key()).stream()
@@ -641,12 +624,12 @@ public class OnboardingQuickFix {
             if (match != null) {
                 continue;
             }
-            // Ghi theo TÊN phòng (thường là mã cũ trước khi đổi): tên phòng mở đầu bằng chữ đã ghi.
+            // Dòng ghi tên phòng thay cho mã: tìm phòng có tên mở đầu bằng chữ đã ghi.
             String wanted = OnboardingValidator.norm(room);
             List<OnboardingService.StagedRow> byName = roomRows.stream()
                     .filter(x -> x.data().get("name") != null && OnboardingValidator.norm(x.data().get("name")).startsWith(wanted))
                     .toList();
-            // Nhiều phòng cùng tên đầu: ưu tiên phòng TÊN có chữ "kho", rồi phòng LOẠI kho — thiết bị chưa xếp thường ở kho.
+            // Nhiều phòng cùng tên đầu thì ưu tiên phòng tên có chữ "kho", rồi phòng loại kho.
             List<OnboardingService.StagedRow> namedStores = byName.stream()
                     .filter(x -> namesStore(OnboardingValidator.norm(x.data().get("name")))).toList();
             List<OnboardingService.StagedRow> typedStores = byName.stream()
@@ -676,10 +659,7 @@ public class OnboardingQuickFix {
         return result;
     }
 
-    /**
-     * Tách mã thành {tiền tố, dãy số cuối dài nhất}; {@code null} khi mã không tận cùng bằng số 0–9 hoặc tiền tố có
-     * xuống dòng. Cùng kết quả với regex {@code ^(.*?)(\d+)$} cũ nhưng duyệt một lượt, không thử lui.
-     */
+    /** Tách mã thành {tiền tố, dãy số cuối}, {@code null} khi mã không kết thúc bằng số. Duyệt tay để tránh thử lui của regex. */
     private static String[] numbered(String code) {
         int i = code.length();
         while (i > 0 && code.charAt(i - 1) >= '0' && code.charAt(i - 1) <= '9') {
@@ -692,12 +672,12 @@ public class OnboardingQuickFix {
         return new String[] {prefix, code.substring(i)};
     }
 
-    /** Ký tự xuống dòng — dấu chấm của regex không khớp các ký tự này. */
+    /** Các ký tự xuống dòng mà dấu chấm của regex không khớp. */
     private static boolean lineBreak(int c) {
         return c == '\n' || c == '\r' || c == '\u0085' || c == ' ' || c == ' ';
     }
 
-    /** Phòng có mã gần nhất: cùng tiền tố (phần trước dãy số cuối), số chênh ít nhất. */
+    /** Phòng có mã gần nhất: cùng tiền tố, số chênh ít nhất. */
     private static OnboardingService.StagedRow nearest(List<OnboardingService.StagedRow> rooms, String code) {
         String[] m = numbered(code);
         if (m == null) {
@@ -721,7 +701,7 @@ public class OnboardingQuickFix {
                 .orElse(null);
     }
 
-    /** Khoá so khớp mã: bỏ dấu, chỉ giữ chữ số và chữ, không phân biệt hoa thường ("Khu E (tầng 1)" ≡ "KHU-E-TANG-1"). */
+    /** Khoá so mã: bỏ dấu, chỉ giữ chữ và số, không phân biệt hoa thường. */
     private static String key(String code) {
         return normalizeCode(code).replaceAll("[^A-Za-z0-9]", "").toUpperCase();
     }
@@ -734,7 +714,7 @@ public class OnboardingQuickFix {
         String s = Normalizer.normalize(code.trim(), Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .replace('đ', 'd').replace('Đ', 'D');
         String dashed = s.replaceAll("[^A-Za-z0-9._-]+", "-");
-        // Bỏ gạch nối hai đầu bằng StringUtils thay cho regex ^-+|-+$ (thử lui bậc hai trên dãy gạch dài).
+        // Dùng StringUtils thay cho regex ^-+|-+$ vì regex này chậm trên dãy gạch dài.
         dashed = StringUtils.trimTrailingCharacter(StringUtils.trimLeadingCharacter(dashed, '-'), '-');
         return dashed.replaceAll("-{2,}", "-");
     }

@@ -13,12 +13,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * Tình trạng vận hành trên một màn: cơ sở dữ liệu còn trả lời không và lớn cỡ
- * nào, ổ đĩa còn bao nhiêu, bản sao lưu gần nhất lúc nào, ứng dụng chạy bao lâu,
- * dùng bao nhiêu bộ nhớ — và các CẢNH BÁO rút ra từ đó theo ngưỡng cấu hình.
- *
- * <p>Cảnh báo được tính ở đây, một chỗ, để màn hình và việc gửi thông báo hằng
- * ngày ({@link CapacityAlertJob}) không bao giờ nói hai điều khác nhau.
+ * Tình trạng vận hành: cơ sở dữ liệu, ổ đĩa, bản sao lưu, bộ nhớ, và các cảnh báo theo ngưỡng cấu hình. {@link CapacityAlertJob}
+ * gửi các cảnh báo này hằng ngày.
  */
 @Service
 public class SystemStatusService {
@@ -100,7 +96,7 @@ public class SystemStatusService {
         }
         SharedCache.Stats cache = shared.stats();
         if (cache.configured() && !cache.up()) {
-            // Không phải sự cố dữ liệu: hệ thống đọc thẳng CSDL, chỉ chậm hơn và đăng xuất không cắt phiên ngay.
+            // Chỉ là cảnh báo: hệ thống vẫn chạy khi không có Redis, nhưng chậm hơn và đăng xuất không cắt phiên ngay.
             alerts.add(new Alert("warning", "Bộ nhớ đệm (Redis) không trả lời — hệ thống đang đọc thẳng cơ sở dữ liệu"));
         }
         if (last == null) {

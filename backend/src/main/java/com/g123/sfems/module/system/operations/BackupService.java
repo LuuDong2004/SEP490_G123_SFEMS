@@ -22,27 +22,18 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * Sao lưu cơ sở dữ liệu bằng {@code pg_dump} định dạng custom ({@code -Fc}) — nén
- * sẵn, và {@code pg_restore} khôi phục được từng bảng nếu cần.
+ * Sao lưu cơ sở dữ liệu bằng {@code pg_dump -Fc}. Dùng công cụ của PostgreSQL để bản sao lưu có đủ sequence, ràng buộc, chỉ mục.
  *
- * <p>Gọi công cụ của chính PostgreSQL chứ không tự đọc bảng ra: bản sao lưu
- * tự viết sẽ thiếu đúng thứ bạn cần lúc khôi phục (sequence, ràng buộc, chỉ
- * mục, bảng changelog của Liquibase). Khôi phục ({@link #restore}) chạy
- * {@code pg_restore --clean --single-transaction}: TRƯỚC đó luôn sao lưu bản hiện
- * tại, và cả lần khôi phục là một giao dịch — lỗi giữa chừng thì cơ sở dữ liệu
- * nguyên như cũ. Nó ghi đè toàn bộ dữ liệu đang chạy, nên màn hình đòi gõ lại
- * tên bản sao lưu và mật khẩu; xong phải khởi động lại máy chủ ứng dụng để nạp
- * lại bộ đệm (quyền, phạm vi dữ liệu) và để Liquibase đưa cấu trúc về bản mới.
+ * <p>Khôi phục ({@link #restore}) sao lưu bản hiện tại trước rồi chạy {@code pg_restore} trong một giao dịch, lỗi giữa chừng thì
+ * dữ liệu giữ nguyên. Khôi phục xong phải khởi động lại ứng dụng để nạp lại bộ đệm và chạy Liquibase.
  *
- * <p>Giữ {@code app.backup.retention} bản mới nhất, xoá bản cũ hơn. Thư mục sao
- * lưu nên là ổ khác máy chủ ứng dụng — cùng một ổ đĩa thì hỏng ổ là mất cả hai.
+ * <p>Giữ {@code app.backup.retention} bản mới nhất. Thư mục sao lưu nên nằm ở ổ khác máy chủ ứng dụng.
  */
 @Service
 public class BackupService {
 
     private static final Logger log = LoggerFactory.getLogger(BackupService.class);
-    // Phần sau tên CSDL chỉ có thể bắt đầu bằng "?" ([^?]+ đã ăn hết tới đó): ghi rõ (?:\?.*)? thay cho .* để hai
-    // đoạn không chồng nhau, tránh thử lui bậc hai.
+    // Phần sau tên CSDL ghi rõ (?:\?.*)? thay cho .* để hai đoạn không chồng nhau, tránh thử lui chậm.
     private static final Pattern JDBC = Pattern.compile("jdbc:postgresql://([^:/]+)(?::(\\d+))?/([^?]+)(?:\\?.*)?");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
@@ -52,7 +43,7 @@ public class BackupService {
     public record Result(boolean success, String file, long size, long millis, String message) {
     }
 
-    /** Tên tệp sao lưu hợp lệ — không có thư mục, không có "..": tên đi thẳng vào dòng lệnh và đường dẫn. */
+    /** Tên tệp sao lưu hợp lệ, không có thư mục hay "..", vì tên được đưa vào đường dẫn và dòng lệnh. */
     private static final Pattern FILE_NAME = Pattern.compile("[A-Za-z0-9._-]+\\.dump");
 
     private final String pgDump;
@@ -72,7 +63,7 @@ public class BackupService {
             @Value("${spring.datasource.username}") String username,
             @Value("${spring.datasource.password}") String password) {
         this.pgDump = pgDump;
-        // Chưa khai riêng thì pg_restore nằm cạnh pg_dump (cùng thư mục bin của PostgreSQL).
+        // Không khai riêng thì coi pg_restore nằm cạnh pg_dump.
         this.pgRestore = pgRestore == null || pgRestore.isBlank() ? pgDump.replace("pg_dump", "pg_restore") : pgRestore;
         this.dir = Path.of(dir).toAbsolutePath().normalize();
         this.retention = Math.max(retention, 1);
@@ -102,7 +93,7 @@ public class BackupService {
         }
     }
 
-    /** Chạy một lần sao lưu. Hai lần cùng lúc thì lần sau từ chối, không xếp hàng. */
+    /** Chạy một lần sao lưu. Đang có lần khác chạy thì từ chối, không xếp hàng. */
     public Result run() {
         if (!running.tryLock()) {
             return new Result(false, null, 0, 0, "Đang có một lần sao lưu khác chạy");
@@ -119,8 +110,7 @@ public class BackupService {
                     m.group(2) == null ? "5432" : m.group(2), "-U", username, "-Fc", "--no-owner", "-f",
                     target.toString(), m.group(3)));
             ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
-            // Mật khẩu qua biến môi trường, không qua dòng lệnh — dòng lệnh thì
-            // ai liệt kê tiến trình trên máy cũng đọc được.
+            // Truyền mật khẩu qua biến môi trường, vì ai liệt kê tiến trình trên máy cũng đọc được dòng lệnh.
             pb.environment().put("PGPASSWORD", password);
             Process process = pb.start();
             String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -151,10 +141,7 @@ public class BackupService {
         }
     }
 
-    /**
-     * Khôi phục từ một bản sao lưu trong thư mục sao lưu. Luôn sao lưu bản hiện tại trước (bản đó vào danh sách, khôi
-     * phục ngược lại được nếu chọn nhầm); không sao lưu được thì không khôi phục.
-     */
+    /** Khôi phục từ một bản trong thư mục sao lưu. Không sao lưu được bản hiện tại thì không khôi phục. */
     public Result restore(String fileName) {
         if (fileName == null || !FILE_NAME.matcher(fileName).matches()) {
             return new Result(false, null, 0, 0, "Tên bản sao lưu không hợp lệ");

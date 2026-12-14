@@ -8,9 +8,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * Cổng API theo loại tài khoản (docs/kien-truc/11): thay bộ ánh xạ controller mặc định bằng
- * {@link PortalHandlerMapping}, đăng ký mỗi endpoint thêm dưới {@code /api/<cổng>/...} theo bảng phân cổng.
- * {@code app.portal.legacy-api} (mặc định bật) giữ đường dẫn cũ chạy song song tới khi giao diện chuyển xong.
+ * Thay bộ ánh xạ controller mặc định bằng {@link PortalHandlerMapping} để đăng ký thêm mỗi API dưới {@code /api/<cổng>/...} theo
+ * loại tài khoản. {@code app.portal.legacy-api} (mặc định bật) giữ cả đường dẫn không có cổng.
  */
 @Configuration
 public class PortalConfig {

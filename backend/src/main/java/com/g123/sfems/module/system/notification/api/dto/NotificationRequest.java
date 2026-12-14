@@ -9,17 +9,9 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Raising a notification for somebody, over HTTP.
+ * Gửi thông báo cho một người qua API. Các phân hệ không dùng lớp này mà gọi thẳng {@code NotificationService.notify}.
  *
- * <p>Not how the application normally raises one — features call
- * {@code NotificationService.notify} directly, in the same transaction as the
- * work that warranted it. This exists so that the mechanism can be exercised
- * from the admin UI and from a test without inventing a feature first, which is
- * worth having in a framework whose whole job is to be built on.
- *
- * @param recipientId who it is for. Required: there is no such thing as a
- *                    notification for nobody, and a broadcast is that many rows
- * @param level       null means {@code INFO}
+ * @param level để trống là {@code INFO}
  */
 public record NotificationRequest(
         @NotNull(message = "Vui lòng chọn người nhận")
@@ -34,8 +26,7 @@ public record NotificationRequest(
         @Text(value = FieldRule.LONG_TEXT, label = "Nội dung", max = 2000)
         String body,
 
-        // Chỉ đường dẫn trong hệ thống: liên kết ra ngoài ("https://…", "//host", "javascript:") trong một thông báo
-        // trông như của hệ thống là lối lừa người nhận bấm vào.
+        // Chỉ nhận đường dẫn trong hệ thống, để thông báo không dẫn người nhận ra trang lừa đảo bên ngoài.
         @Size(max = 500, message = "Liên kết tối đa 500 ký tự")
         @Pattern(regexp = "^$|^/[^/].*", message = "Liên kết phải là đường dẫn trong hệ thống (bắt đầu bằng /)")
         String link) {

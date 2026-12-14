@@ -31,12 +31,10 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Lô nhập DANH MỤC dùng chung (danh sách trường, phường/xã) — cùng vùng chờ với dữ liệu đầu vào của trường
- * ({@link OnboardingService}): tệp đọc vào {@code data_import_rows}, sửa trên lưới, kiểm tra lại, ghi, hoàn tác.
+ * Lô nhập danh mục dùng chung (danh sách trường, phường/xã), dùng chung vùng chờ với {@link OnboardingService}.
  *
- * <p>Khác dữ liệu đầu vào ở chỗ ghi SỬA và NGỪNG bản ghi đã có, nên giữ giá trị cũ ({@code data_import_snapshots}) để
- * hoàn tác. Kiểm tra và ghi do service của chính danh mục làm ({@link SchoolImportService}, {@link WardImportService});
- * đây chỉ lo lô: lưu dòng, lưu kết quả, quyền.
+ * <p>Khác dữ liệu đầu vào của trường ở chỗ ghi còn sửa và ngừng dùng bản ghi đã có, nên giữ giá trị cũ ở
+ * {@code data_import_snapshots} để hoàn tác. Kiểm tra và ghi do {@link SchoolImportService}, {@link WardImportService} làm.
  */
 @Service
 public class CatalogImports {
@@ -102,9 +100,8 @@ public class CatalogImports {
         this.wards = wards;
     }
 
-    // ------------------------------------------------------------------ quyền
 
-    /** Người gọi làm được lô loại này không: có quyền sửa danh mục đó; danh sách trường còn phải là Sở / quản trị. */
+    /** Người gọi có làm được lô loại này không. Danh sách trường còn đòi phải là Sở hoặc quản trị viên. */
     public boolean allowed(Kind kind) {
         if (!CurrentUser.has(kind.permission)) {
             return false;
@@ -125,7 +122,6 @@ public class CatalogImports {
         }
     }
 
-    // ------------------------------------------------------------------ mẫu, trang, giá trị chọn
 
     public List<OnboardingService.SheetInfo> sheets() {
         return List.of(Kind.values()).stream().map(k -> new OnboardingService.SheetInfo(k.key, k.title,
@@ -141,9 +137,8 @@ public class CatalogImports {
         return Map.of(kind.key, kind == Kind.SCHOOLS ? schools.choices() : Map.of());
     }
 
-    // ------------------------------------------------------------------ tải lên, kiểm tra
 
-    /** Đọc tệp vào một lô chờ mới. Trả id lô. */
+    /** Đọc tệp vào một lô chờ mới, trả id lô. */
     @Transactional
     public long upload(Kind kind, String filename, byte[] content, boolean deactivateMissing) {
         require(kind);
@@ -177,7 +172,7 @@ public class CatalogImports {
         revalidate(id, kind);
     }
 
-    /** Kiểm lại cả lô, lưu kết quả từng dòng và kết quả cả lô ({@code preview}). */
+    /** Kiểm lại cả lô, lưu kết quả từng dòng và kết quả chung của lô ({@code preview}). */
     @Transactional
     public void revalidate(long id, Kind kind) {
         require(kind);
@@ -229,7 +224,7 @@ public class CatalogImports {
         return m;
     }
 
-    /** Số lỗi của cả lô (không thuộc dòng nào), từ lần kiểm tra gần nhất. */
+    /** Số lỗi chung của lô (không thuộc dòng nào) ở lần kiểm tra gần nhất. */
     public int batchErrors(Object preview) {
         if (preview == null) {
             return 0;
@@ -243,7 +238,6 @@ public class CatalogImports {
         return raw == null ? null : mapper.readValue(raw.toString(), MAP);
     }
 
-    // ------------------------------------------------------------------ ghi, hoàn tác
 
     @Transactional
     public void commit(long id, Kind kind) {
@@ -294,8 +288,7 @@ public class CatalogImports {
         } else {
             wards.undo(created, snapshots, committedAt);
         }
-        // Đẩy thay đổi của JPA (xoá, trả giá trị cũ) xuống trước khi kiểm tra lại bằng SQL — không thì lần kiểm tra
-        // vẫn thấy bản ghi vừa xoá.
+        // Đẩy thay đổi của JPA xuống CSDL trước, vì bước kiểm tra lại đọc bằng SQL sẽ còn thấy bản ghi vừa xoá.
         entityManager.flush();
         jdbc.update("DELETE FROM data_import_records WHERE batch_id = ?", id);
         jdbc.update("DELETE FROM data_import_snapshots WHERE batch_id = ?", id);
@@ -306,9 +299,8 @@ public class CatalogImports {
         revalidate(id, kind);
     }
 
-    // ------------------------------------------------------------------ xuất
 
-    /** Dữ liệu của lô ra Excel, cùng khuôn tệp mẫu; {@code withResult}: thêm cột kết quả kiểm tra. */
+    /** Dữ liệu của lô ra Excel theo khuôn tệp mẫu. {@code withResult} thì thêm cột kết quả kiểm tra. */
     public byte[] export(long id, Kind kind, boolean withResult) {
         List<XlsxWriter.Column> columns = new ArrayList<>(kind.columns.stream()
                 .map(c -> new XlsxWriter.Column(c.key(), c.label() + (c.required() ? " (*)" : ""), "text")).toList());
@@ -332,7 +324,6 @@ public class CatalogImports {
         return XlsxWriter.write(new XlsxWriter.Sheet(kind.title, withResult ? "Kết quả kiểm tra lô " + id : "", columns, rows));
     }
 
-    // ------------------------------------------------------------------ nội bộ
 
     private Checked check(Kind kind, List<Input> inputs, boolean deactivate) {
         return kind == Kind.SCHOOLS ? schools.check(inputs, deactivate) : wards.check(inputs, deactivate);
@@ -354,7 +345,7 @@ public class CatalogImports {
         return null;
     }
 
-    /** Loại của lô theo cột {@code kind}; {@code null} là lô dữ liệu đầu vào của một trường. */
+    /** Loại của lô theo cột {@code kind}. {@code null} là lô dữ liệu đầu vào của một trường. */
     public static Kind kindOf(Object kind) {
         if (kind == null || "SCHOOL_DATA".equals(kind)) {
             return null;

@@ -3,7 +3,7 @@ package com.g123.sfems.module.security.permission.api.dto;
 import com.g123.sfems.domain.security.permission.PermissionScope;
 import com.g123.sfems.domain.security.permission.Permission;
 
-/** Wire shape of a permission. */
+/** Mã quyền trả về giao diện. */
 public record PermissionResponse(
         Long id, String code, String name, String description, boolean systemPermission, PermissionScope scope) {
 

@@ -14,21 +14,18 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Component;
 
 /**
- * Khoá tạm "giả" cho tên đăng nhập không có tài khoản (hoặc tài khoản không hoạt động, hoặc sai khu đăng nhập): sai
- * {@value LoginGuard#MAX_FAILURES} lần liên tiếp thì cũng báo MSG47 rồi MSG80 trong {@link LoginGuard#LOCK}, đúng như
- * tài khoản thật. Không có nó thì câu báo khoá chỉ hiện với tài khoản có thật — ai cũng dò được tên nào tồn tại
- * (Báo cáo 3 HT-01 3b, GBR-01).
+ * Khoá tạm cho tên đăng nhập không có tài khoản, không hoạt động hoặc sai khu đăng nhập. Sai
+ * {@value LoginGuard#MAX_FAILURES} lần liên tiếp thì báo khoá trong {@link LoginGuard#LOCK} giống hệt tài khoản thật,
+ * nếu không thì ai cũng dò được tên nào tồn tại.
  *
- * <p>Đếm ở Redis (chung mọi node, như bộ đếm của tài khoản thật nằm ở CSDL); không có Redis hoặc Redis lỗi thì đếm
- * trong bộ nhớ node. Khoá là SHA-256 của tên đã chuẩn hoá: người dùng hay gõ nhầm mật khẩu vào ô tên, không lưu chữ đó.
- * Bộ đếm hết hạn sau {@link #COUNT_TTL} không sai thêm — của tài khoản thật thì không hết hạn, nhưng cách nhau cả ngày
- * mới thử tiếp thì dò kiểu này chậm tới vô ích.
+ * <p>Đếm ở Redis, Redis lỗi thì đếm trong bộ nhớ của node. Khoá là SHA-256 của tên vì người dùng hay gõ nhầm mật khẩu vào
+ * ô tên. Bộ đếm hết hạn sau {@link #COUNT_TTL} không sai thêm.
  */
 @Component
 public class UnknownLoginGuard {
 
     static final Duration COUNT_TTL = Duration.ofDays(1);
-    /** Trần số tên nhớ trong máy: kẻ dò gửi tên ngẫu nhiên không làm đầy bộ nhớ. */
+    /** Số tên tối đa giữ trong bộ nhớ, để gửi tên ngẫu nhiên hàng loạt không làm đầy bộ nhớ. */
     static final int MAX_LOCAL = 100_000;
 
     private static final class Local {
@@ -44,7 +41,7 @@ public class UnknownLoginGuard {
         this.shared = shared;
     }
 
-    /** Tên này đang "khoá" thì từ chối bằng MSG80, như {@link LoginGuard#requireNotLocked}. */
+    /** Tên đang bị khoá thì từ chối, như {@link LoginGuard#requireNotLocked}. */
     public void requireNotLocked(String username, Instant now) {
         Long until = lockedUntil(key(username));
         if (until != null && until > now.toEpochMilli()) {
@@ -52,7 +49,7 @@ public class UnknownLoginGuard {
         }
     }
 
-    /** Ghi một lần sai; lần thứ {@value LoginGuard#MAX_FAILURES} thì "khoá" và báo MSG47. Luôn ném lỗi đăng nhập. */
+    /** Ghi một lần sai. Tới lần thứ {@value LoginGuard#MAX_FAILURES} thì khoá. Luôn ném lỗi đăng nhập. */
     public void recordFailure(String username, String message, Instant now) {
         String key = key(username);
         Long counted = shared.increment(countKey(key), COUNT_TTL);
@@ -75,7 +72,7 @@ public class UnknownLoginGuard {
     private Long lockedUntil(String key) {
         if (shared.available()) {
             String raw = shared.getRaw(lockKey(key));
-            // Vẫn "available" sau lời gọi = Redis đã trả lời.
+            // Sau lời gọi vẫn "available" nghĩa là Redis đã trả lời.
             if (shared.available()) {
                 return raw == null ? null : Long.parseLong(raw);
             }
@@ -108,7 +105,7 @@ public class UnknownLoginGuard {
         return "login-unknown-lock:" + key;
     }
 
-    /** Bỏ tên đã hết khoá và lâu không sai thêm. */
+    /** Bỏ các tên đã hết khoá và lâu không sai thêm. */
     @Scheduled(fixedDelay = 600_000)
     void purge() {
         long now = System.currentTimeMillis();

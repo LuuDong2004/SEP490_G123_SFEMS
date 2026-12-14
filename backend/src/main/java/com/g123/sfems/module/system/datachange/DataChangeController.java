@@ -21,13 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code GET /api/data_changes} — lịch sử thay đổi dữ liệu, mới nhất trước. Chỉ đọc, chỉ quản trị viên.
- *
- * <p>Lọc theo bảng ({@code resource}), bản ghi ({@code recordId}), trường ({@code field}), người
- * ({@code actorName}, chứa) và khoảng ngày ({@code createdAt_gte/_lte}); {@code q} tìm trong tên bản ghi, giá trị cũ /
- * mới và tên người.
- */
+/** Lịch sử thay đổi dữ liệu ({@code GET /api/data_changes}), mới nhất trước, chỉ đọc. */
 @RestController
 @RequestMapping("/api/data_changes")
 public class DataChangeController {
@@ -83,7 +77,7 @@ public class DataChangeController {
         }
     }
 
-    /** Ngày theo giờ Việt Nam, như nhật ký hoạt động. */
+    /** Lọc theo ngày giờ Việt Nam. */
     private static Specification<DataChange> date(ListParams.Criterion c) {
         LocalDate day;
         try {

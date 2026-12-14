@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api/approval_flows} — luồng phê duyệt của từng loại phiếu. Không theo dialect danh sách: số loại
- * phiếu cố định, trả về đủ cả (loại chưa cấu hình mang luồng mặc định, {@code customized = false}).
+ * API luồng phê duyệt của từng loại phiếu {@code /api/approval_flows}. Trả đủ mọi loại phiếu, không phân trang. Loại chưa cấu
+ * hình thì mang luồng mặc định, {@code customized = false}.
  */
 @RestController
 @RequestMapping("/api/approval_flows")
@@ -39,7 +39,7 @@ public class ApprovalFlowController {
         return flows.save(resource, request);
     }
 
-    /** Về luồng mặc định của hệ thống. */
+    /** Trả loại phiếu này về luồng mặc định. */
     @DeleteMapping("/{resource}")
     @PreAuthorize("hasAuthority('approval_flows:write')")
     public FlowView reset(@PathVariable String resource) {

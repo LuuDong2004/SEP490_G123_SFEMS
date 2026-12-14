@@ -8,11 +8,7 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Tài liệu API ở {@code /swagger-ui.html}: mọi endpoint, tham số, kiểu trả về — sinh từ chính code
- * nên không lệch khỏi API thật. Xác thực bằng access token Bearer của tài khoản người dùng
- * ({@code POST /api/auth/login}).
- */
+/** Tài liệu API ở {@code /swagger-ui.html}, sinh từ code. Xác thực bằng access token của {@code POST /api/auth/login}. */
 @Configuration
 public class OpenApiConfig {
 

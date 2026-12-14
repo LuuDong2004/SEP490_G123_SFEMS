@@ -8,13 +8,8 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * {@code PATCH /roles/{id}} payload — a {@code null} field means "leave it
- * unchanged".
- *
- * <p>Note the difference between {@code null} and an empty list for
- * {@code permissions}: omitting it leaves the grants alone, sending {@code []}
- * revokes all of them. That distinction is the whole reason the field is a
- * nullable list rather than one defaulted to empty.
+ * Body của {@code PATCH /roles/{id}}. Ô null là giữ nguyên.
+ * Riêng {@code permissions}: không gửi thì giữ nguyên, gửi {@code []} thì bỏ hết quyền.
  */
 public record RolePatchRequest(
         @Size(min = 1, max = 64, message = "Mã phải từ 1 đến 64 ký tự")

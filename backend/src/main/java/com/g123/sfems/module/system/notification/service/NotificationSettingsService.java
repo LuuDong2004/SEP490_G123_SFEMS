@@ -13,18 +13,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cài đặt gửi thông báo: quản trị bật / tắt từng loại trên hệ thống và qua email (toàn hệ thống); người dùng
- * bật / tắt email từng loại của mình. Email chỉ đi khi CẢ HAI cùng bật và tài khoản có địa chỉ thư.
+ * Cài đặt gửi thông báo: quản trị viên bật, tắt từng loại cho toàn hệ thống, người dùng bật, tắt email từng loại của mình. Email
+ * chỉ gửi khi cả hai cùng bật.
  *
- * <p>Cài đặt loại được đọc ở mọi lần phát thông báo, nên giữ trong bộ nhớ và nạp lại khi quản trị sửa (một máy) —
- * máy khác thấy sau tối đa {@link #TTL_MS}.
+ * <p>Cài đặt toàn hệ thống được đọc ở mọi lần gửi nên giữ trong bộ nhớ. Node khác thấy thay đổi sau tối đa {@link #TTL_MS}.
  */
 @Service
 public class NotificationSettingsService {
 
     static final long TTL_MS = 60_000;
 
-    /** Một loại: trên hệ thống, email (toàn hệ thống). */
+    /** Cài đặt toàn hệ thống của một loại. */
     public record TypeSetting(NotificationType type, String label, boolean inAppEnabled, boolean emailEnabled,
             boolean inAppOptional) {
     }
@@ -47,7 +46,6 @@ public class NotificationSettingsService {
         this.jdbc = jdbc;
     }
 
-    // ------------------------------------------------------------------ toàn hệ thống
 
     public List<TypeSetting> typeSettings() {
         return List.copyOf(settings().values());
@@ -80,7 +78,6 @@ public class NotificationSettingsService {
         return typeSettings();
     }
 
-    // ------------------------------------------------------------------ của từng người
 
     /** Các loại {@code userType} nhận được, kèm lựa chọn email hiện tại của người đó. */
     public List<Preference> preferences(Long userId, UserType userType) {
@@ -116,7 +113,7 @@ public class NotificationSettingsService {
         return preferences(userId, userType);
     }
 
-    /** Người này có muốn nhận email loại {@code type} không (chưa xét cài đặt toàn hệ thống). */
+    /** Người này có muốn nhận email loại {@code type} không, chưa xét cài đặt toàn hệ thống. */
     public boolean wantsEmail(Long userId, NotificationType type) {
         List<Boolean> own = jdbc.queryForList(
                 "SELECT email_enabled FROM notification_preferences WHERE user_id = ? AND type = ?", Boolean.class,

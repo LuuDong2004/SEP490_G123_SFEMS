@@ -9,14 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
-/**
- * The parsed query string as a {@link Specification}, in the same shape as every
- * other resource's.
- *
- * <p>Unknown fields are ignored rather than rejected, as everywhere else: a new
- * filter control on the frontend degrades to "not narrowed" instead of blanking
- * the table with a 400.
- */
+/** Dựng điều kiện lọc chính sách từ tham số truy vấn. Cột lọc không biết thì bỏ qua, không báo lỗi. */
 public final class RowLevelPolicySpecifications {
 
     private RowLevelPolicySpecifications() {
@@ -83,8 +76,7 @@ public final class RowLevelPolicySpecifications {
         try {
             kind = PolicyKind.valueOf(criterion.value().trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            // A kind that does not exist is a valid question with an empty
-            // answer, not a bad request.
+            // Loại không tồn tại thì không khớp dòng nào, không báo lỗi.
             return never();
         }
         return criterion.operator() == ListParams.Operator.NE
@@ -98,13 +90,8 @@ public final class RowLevelPolicySpecifications {
     }
 
     /**
-     * Filters by role id, with an explicit left join.
-     *
-     * <p>{@code root.get("role").get("id")} would let JPA add an inner join,
-     * which drops every {@code FILTER} — the rows with no role — before the
-     * {@code _ne} branch can see them. The same trap {@code TaskSpecifications}
-     * documents, and it bites harder here: the policies it would hide are the
-     * ones nobody can escape.
+     * Lọc theo vai, phải dùng left join. {@code root.get("role").get("id")} sinh inner join và làm mất các {@code FILTER},
+     * là những dòng không gắn vai.
      */
     private static Specification<RowLevelPolicy> roleSpec(ListParams.Criterion criterion) {
         Long id = parseLong(criterion.value());

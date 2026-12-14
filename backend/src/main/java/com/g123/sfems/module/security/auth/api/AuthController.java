@@ -26,18 +26,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api/auth} — signing in and everything that follows from it.
- *
- * <p>Not a Refine resource: none of these are list, create or update, and the
- * data provider never sees them. The admin UI's auth provider calls them
- * directly, which is why the payload shapes here are the auth provider's
- * contract rather than the data provider's dialect.
- *
- * <p>{@code login}, {@code refresh} and {@code logout} are open in
- * {@code SecurityConfig}, because they are precisely the three things you must
- * be able to do without a valid access token. {@code me} and
- * {@code change-password} need one, and no permission beyond that: every
- * account may read and change its own.
+ * API phiên đăng nhập {@code /api/auth}: đăng nhập, làm mới token, đăng xuất, quên mật khẩu, thông tin và quyền của mình.
+ * Đăng nhập, làm mới, đăng xuất và quên / đặt lại mật khẩu không cần token. Các API còn lại chỉ cần đã đăng nhập,
+ * không cần mã quyền.
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -64,16 +55,13 @@ public class AuthController {
             String newPassword) {
     }
 
-    /** Đăng xuất: không đòi token — đăng xuất phải chạy được cả khi token đã chết hoặc không còn. */
+    /** Không bắt buộc refresh token, vì đăng xuất phải chạy được cả khi token đã hết hạn hoặc không còn. */
     public record LogoutRequest(
             @Size(max = 512, message = "Mã làm mới phiên đăng nhập không hợp lệ")
             String refreshToken) {
     }
 
-    /**
-     * Quên mật khẩu — MỞ, không cần đăng nhập. Luôn trả cùng một câu, dù tài khoản có tồn tại hay
-     * không: form này không được thành chỗ dò tài khoản.
-     */
+    /** Quên mật khẩu. Luôn trả cùng một câu dù tài khoản có tồn tại hay không, để không dò được tài khoản. */
     @PostMapping("/forgot-password")
     public Map<String, Object> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         passwordReset.request(request.login());
@@ -81,7 +69,7 @@ public class AuthController {
                 "message", "Nếu tài khoản có email, link đặt lại mật khẩu đã được gửi tới đó. Kiểm tra hộp thư trong vài phút.");
     }
 
-    /** Đặt mật khẩu mới bằng link trong thư — MỞ; token là thứ chứng minh quyền. */
+    /** Đặt mật khẩu mới bằng mã trong link gửi qua email. */
     @PostMapping("/reset-password")
     public Map<String, Object> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         passwordReset.reset(request.token(), PasswordPolicy.strip(request.newPassword()));
@@ -90,25 +78,20 @@ public class AuthController {
 
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        // Ghi trước: đăng nhập SAI ném lỗi, nhật ký vẫn cần biết tên đăng nhập đã gõ.
+        // Ghi trước khi kiểm: đăng nhập sai sẽ ném lỗi nhưng nhật ký vẫn cần tên đăng nhập đã gõ.
         ActivityActor.name(http, request.username());
         TokenResponse token = service.login(request, client(http));
         ActivityActor.id(http, token.user().id());
         return token;
     }
 
-    /**
-     * Trades a refresh token for a new pair.
-     *
-     * <p>The token sent here is burned whether or not the call succeeds, so the
-     * client has to store what comes back — see {@code TokenResponse}.
-     */
+    /** Đổi refresh token lấy cặp token mới. Token cũ dùng một lần, client phải lưu token mới. */
     @PostMapping("/refresh")
     public TokenResponse refresh(@Valid @RequestBody RefreshRequest request, HttpServletRequest http) {
         return service.refresh(request.refreshToken(), client(http));
     }
 
-    /** Phiên đăng nhập đang mở của chính mình. */
+    /** Các phiên đang mở của chính mình. */
     @GetMapping("/sessions")
     public List<AuthService.MySession> sessions() {
         return service.mySessions();
@@ -127,20 +110,14 @@ public class AuthController {
     }
 
     /**
-     * IP và trình duyệt của request — ghi lên phiên. Sau proxy, {@code getRemoteAddr()} đã là IP thật do Tomcat
-     * đọc {@code X-Forwarded-For} từ proxy tin cậy ({@code server.tomcat.remoteip.internal-proxies}); đọc thẳng phần đầu
-     * của header là tin chữ client tự khai.
+     * IP và trình duyệt của request, ghi vào phiên. Dùng {@code getRemoteAddr()} vì Tomcat chỉ nhận {@code X-Forwarded-For}
+     * từ proxy tin cậy. Tự đọc header này là tin địa chỉ do client khai.
      */
     static Client client(HttpServletRequest http) {
         return new Client(http.getRemoteAddr(), http.getHeader("User-Agent"));
     }
 
-    /**
-     * Ends the session and answers 200 whatever it was given.
-     *
-     * <p>A body rather than {@code 204}: the admin UI parses the response of
-     * every call it makes, and an empty one reads as a failure.
-     */
+    /** Đăng xuất. Luôn trả 200 kèm body vì giao diện đọc nội dung của mọi phản hồi. */
     @PostMapping("/logout")
     public ResponseEntity<Map<String, Object>> logout(@Valid @RequestBody(required = false) LogoutRequest request,
             HttpServletRequest http) {
@@ -148,37 +125,19 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("success", true));
     }
 
-    /** Who the caller is, re-read from the database rather than from the token. */
+    /** Tài khoản đang đăng nhập, đọc lại từ CSDL. */
     @GetMapping("/me")
     public CurrentUserResponse me() {
         return service.me();
     }
 
-    /**
-     * What the caller may do — their role codes and every permission those
-     * roles grant.
-     *
-     * <p>Its own call rather than fields on {@code me} or claims in the token.
-     * The access token deliberately carries no permissions, so this is where the
-     * admin UI learns what to offer; it asks once after signing in and again
-     * after each token refresh, then answers every {@code can} question from
-     * what it cached.
-     *
-     * <p>No permission of its own: every account may read its own grants, and
-     * an account that could not would have no way to render a menu.
-     */
+    /** Vai và mã quyền của mình. Token không mang quyền nên giao diện gọi API này sau khi đăng nhập và sau mỗi lần làm mới. */
     @GetMapping("/permissions")
     public AuthoritiesResponse permissions() {
         return service.authorities();
     }
 
-    /**
-     * Changes the caller's own password.
-     *
-     * <p>Answers with a fresh token pair, because the change ends every other
-     * session under the account — including, without this, the one that asked
-     * for it.
-     */
+    /** Tự đổi mật khẩu. Mọi phiên bị đóng nên trả cặp token mới để phiên đang dùng không bị đăng xuất. */
     @PostMapping("/change-password")
     public TokenResponse changePassword(@Valid @RequestBody ChangePasswordRequest request,
             HttpServletRequest http) {

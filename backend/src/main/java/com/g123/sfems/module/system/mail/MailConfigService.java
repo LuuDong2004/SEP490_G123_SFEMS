@@ -18,9 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cấu hình máy chủ thư lưu trong DB (bảng {@code mail_config}, một dòng id=1). Mật khẩu SMTP mã hoá bằng
- * {@link SecretBox}. Đây là cấu hình máy chủ thư DUY NHẤT: {@code spring.mail.*} trong tệp cấu hình không được dùng.
- * Chỉ gửi khi {@code enabled=true} và đã khai {@code host}.
+ * Cấu hình máy chủ thư, bảng {@code mail_config} có một dòng id=1. Mật khẩu SMTP được mã hoá bằng {@link SecretBox}. Các khoá
+ * {@code spring.mail.*} trong tệp cấu hình không được dùng.
  */
 @Service
 public class MailConfigService implements MailServer {
@@ -34,8 +33,8 @@ public class MailConfigService implements MailServer {
     }
 
     /**
-     * Tên máy (smtp.gmail.com, localhost) hoặc IPv4 — có "smtp://", cổng hay khoảng trắng là gõ nhầm ô. Lặp nhãn
-     * chiếm hữu (*+): mỗi nhãn bắt đầu bằng ".", không cần nhả lại, và bộ regex không đệ quy sâu trên chuỗi dài.
+     * Tên máy (smtp.gmail.com, localhost) hoặc IPv4, không nhận "smtp://", cổng hay khoảng trắng. Dùng *+ để regex không đệ quy sâu
+     * trên chuỗi dài.
      */
     static final String HOST_PATTERN =
             "^$|^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*+$";
@@ -104,7 +103,7 @@ public class MailConfigService implements MailServer {
         String from       = body.fromAddress() != null ? FieldRule.EMAIL.normalize(body.fromAddress().trim()) : r.fromAddress();
         Security security = body.security()    != null ? body.security()          : r.security();
         boolean enabled   = body.enabled()     != null ? body.enabled()           : r.enabled();
-        // Kiểm trên giá trị SAU khi gộp: bật công tắc mà không có máy chủ thì màn báo "đang gửi" nhưng không thư nào đi.
+        // Kiểm trên giá trị sau khi gộp. Bật gửi thư mà không có máy chủ thì không thư nào đi được.
         if (enabled && (host == null || host.isBlank())) {
             throw new FieldValidationException("host", "Bật gửi thư thì phải khai máy chủ SMTP");
         }
@@ -124,17 +123,14 @@ public class MailConfigService implements MailServer {
         return get();
     }
 
-    /** Có cấu hình DB đang bật không: enabled=true và host không trống. */
+    /** Cấu hình đang bật và đã khai máy chủ chưa. */
     @Override
     public boolean hasDbConfig() {
         Row r = row();
         return r.enabled() && r.host() != null && !r.host().isBlank();
     }
 
-    /**
-     * Người gửi theo cấu hình trên màn quản trị: địa chỉ gửi đã khai, không khai thì tài khoản SMTP. Tên hiển thị nếu
-     * có. {@code null} khi chưa khai địa chỉ gửi lẫn tài khoản SMTP.
-     */
+    /** Người gửi: địa chỉ gửi đã khai, không có thì lấy tài khoản SMTP. {@code null} khi chưa khai cả hai. */
     @Override
     public Sender sender() {
         Row r = row();
@@ -146,9 +142,7 @@ public class MailConfigService implements MailServer {
         return new Sender(address, r.senderName() == null || r.senderName().isBlank() ? null : r.senderName().trim());
     }
 
-    /**
-     * Dựng {@link JavaMailSenderImpl} từ cấu hình DB. Trả {@code null} nếu host chưa khai hoặc tắt.
-     */
+    /** Dựng {@link JavaMailSenderImpl} từ cấu hình, {@code null} nếu đang tắt hoặc chưa khai máy chủ. */
     @Override
     public JavaMailSenderImpl buildSender() {
         Row r = row();

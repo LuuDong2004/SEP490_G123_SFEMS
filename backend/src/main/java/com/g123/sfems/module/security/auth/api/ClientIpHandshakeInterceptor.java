@@ -8,9 +8,8 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
 /**
- * Giữ IP của máy lúc bắt tay WebSocket vào thuộc tính phiên, để {@link StompAuthChannelInterceptor} kiểm IP quản trị ở
- * CONNECT — khung STOMP không còn mang địa chỉ máy. Cùng nguồn với {@code getRemoteAddr()} bên HTTP (đã qua cấu hình
- * forwarded headers nếu có proxy).
+ * Lưu IP của máy lúc bắt tay WebSocket vào phiên, để {@link StompAuthChannelInterceptor} kiểm IP quản trị ở CONNECT.
+ * Khung STOMP không mang địa chỉ máy.
  */
 public class ClientIpHandshakeInterceptor implements HandshakeInterceptor {
 

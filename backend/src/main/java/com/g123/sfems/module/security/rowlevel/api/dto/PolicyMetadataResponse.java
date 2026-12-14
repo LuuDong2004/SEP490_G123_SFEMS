@@ -3,17 +3,10 @@ package com.g123.sfems.module.security.rowlevel.api.dto;
 import java.util.List;
 
 /**
- * Everything the condition builder needs in order to offer only valid choices.
+ * Những gì một chính sách trên resource được khai: cột, phép so, khoá ngữ cảnh. Giao diện dựng ô chọn từ đây, không có ô
+ * gõ biểu thức tự do, nên không lập được chính sách sai cú pháp.
  *
- * <p>This is why the admin screen has <b>no free-text expression box</b>. Every
- * field, every operator and every context key is a dropdown built from this
- * payload, so a policy that could not compile is one the UI will not let anybody
- * write. That missing text box is the user-facing shape of there being no
- * expression language at runtime.
- *
- * @param designTime the policies declared in source for this resource, reported
- *                   read-only. Without them an administrator would see half of
- *                   what is in force and take it for all of it
+ * @param designTime chính sách khai trong mã nguồn, chỉ xem, để người quản trị thấy đủ các luật đang chạy
  */
 public record PolicyMetadataResponse(
         String resource,
@@ -24,16 +17,9 @@ public record PolicyMetadataResponse(
         List<DesignTime> designTime) {
 
     /**
-     * @param type        a wire-level type name — {@code enum}, {@code long},
-     *                    {@code date} — rather than a Java class, because the
-     *                    builder renders an input from it and has no business
-     *                    knowing about {@code java.time.LocalDate}
-     * @param values      the enum constants, so the value input is a dropdown too
-     * @param warnNotNull whether putting a {@code not} on this field needs the
-     *                    three-valued-logic warning. Suggesting the
-     *                    {@code isNull} branch at the moment somebody writes the
-     *                    {@code not} is far better than letting two layers guess
-     *                    differently later
+     * @param type        tên kiểu để giao diện vẽ ô nhập: {@code enum}, {@code long}, {@code date}…
+     * @param values      các giá trị của enum
+     * @param warnNotNull cột có thể null nên khi dùng phép phủ định phải nhắc thêm nhánh {@code isNull}
      */
     public record Field(
             String path,
@@ -47,7 +33,7 @@ public record PolicyMetadataResponse(
     public record Context(String key, String type, boolean collection) {
     }
 
-    /** A source-declared policy: visible, explained, and not editable from here. */
+    /** Chính sách khai trong mã nguồn, không sửa được từ giao diện. */
     public record DesignTime(String kind, String action, String role, String name) {
     }
 }

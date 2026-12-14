@@ -13,19 +13,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Read-only access to the permission catalogue.
- *
- * <p>There is no create or delete here on purpose: a permission that no
- * endpoint checks grants nothing, so inventing one at runtime would produce a
- * row the UI can assign and the API will never honour. New permissions arrive
- * with the code that enforces them, i.e. in a migration.
- */
+/** Đọc danh mục mã quyền. Không có thêm hay xoá vì mã quyền chỉ có nghĩa khi có code kiểm nó, thêm mới bằng changelog. */
 @Service
 @Transactional(readOnly = true)
 public class PermissionService {
 
-    /** Sort properties the list endpoint accepts; anything else is ignored. */
+    /** Cột được sắp xếp ở danh sách. Cột khác bị bỏ qua. */
     private static final Set<String> SORTABLE = Set.of("id", "code", "name", "systemPermission");
 
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Order.asc("code"));
@@ -51,14 +44,7 @@ public class PermissionService {
         return repository.findAllById(ids);
     }
 
-    /**
-     * Resolves the ids a role is being granted, refusing the whole set if any
-     * one of them is unknown.
-     *
-     * <p>Silently dropping an unknown id would save a role that grants less
-     * than the request asked for while reporting success, which is the worst
-     * possible outcome for an authorisation change.
-     */
+    /** Lấy các quyền theo id. Có id không tồn tại thì báo lỗi cả lần, không lặng lẽ lưu vai thiếu quyền. */
     public List<Permission> resolveAll(List<Long> ids) {
         List<Permission> found = repository.findAllById(ids);
         if (found.size() != Set.copyOf(ids).size()) {

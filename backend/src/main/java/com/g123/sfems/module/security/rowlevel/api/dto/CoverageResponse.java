@@ -3,14 +3,8 @@ package com.g123.sfems.module.security.rowlevel.api.dto;
 import java.util.List;
 
 /**
- * The role-by-action grid, per resource.
- *
- * <p>What turns a policy gap from a default somebody guessed at into a red cell
- * somebody can see. A resource on
- * {@link com.g123.sfems.shared.security.rowlevel.DefaultScope#FULL} with a role
- * that has no scope is not narrowed for that role at all — the price of being
- * able to switch a running resource on without breaking anyone — and this is
- * where that price is shown rather than hidden.
+ * Bảng phủ chính sách phạm vi dòng: mỗi resource, vai nào có chính sách cho thao tác nào. Để thấy vai chưa có phạm vi mà
+ * mặc định lại là {@link com.g123.sfems.shared.security.rowlevel.DefaultScope#FULL}, tức là thấy mọi dòng.
  */
 public record CoverageResponse(List<Resource> resources) {
 
@@ -18,10 +12,8 @@ public record CoverageResponse(List<Resource> resources) {
     }
 
     /**
-     * @param risk {@code OK} when a scope exists; {@code UNRESTRICTED} when none
-     *             does and the default is {@code FULL}; {@code CLOSED} when none
-     *             does and the default is {@code NONE}. Only the middle one is a
-     *             problem, and only it is coloured
+     * @param risk {@code OK}: đã có phạm vi. {@code UNRESTRICTED}: chưa có, mặc định {@code FULL} nên thấy hết.
+     *             {@code CLOSED}: chưa có, mặc định {@code NONE} nên không thấy gì
      */
     public record Cell(String role, String action, boolean hasScope, String risk) {
     }

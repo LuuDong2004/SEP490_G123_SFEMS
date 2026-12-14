@@ -21,22 +21,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Giới hạn lần thử SAI theo IP ở các cửa không cần đăng nhập: đăng nhập, làm mới token, quên / đặt lại
- * mật khẩu.
+ * Giới hạn số lần thử sai theo IP ở các API không cần đăng nhập: đăng nhập, làm mới token, quên và đặt lại mật khẩu.
  *
- * <p>Khoá 15 phút sau 5 lần sai ({@code LoginGuard}) đếm theo TÀI KHOẢN, và tên tài khoản đoán được
- * ({@code <mã trường>.<mã cán bộ>}): một script không cần đăng nhập khoá được mọi cán bộ của thành phố, hoặc dò
- * mật khẩu yếu với 4 lần mỗi tài khoản mà không bị khoá. Đếm theo IP chặn cả hai. Chỉ đếm lần BỊ TỪ CHỐI (4xx):
- * cả trường đăng nhập buổi sáng sau cùng một IP NAT không chạm ngưỡng; bước "cần mã xác thực qua email" cũng là 401 nhưng
- * không phải lần sai, nên không đếm. "Quên mật khẩu" luôn trả 200 nên đếm mọi lần. Làm mới token cũng đếm: token cũ
- * bị trình lại là thứ máy chủ phải khoá dòng và đóng phiên để trả lời.
+ * <p>{@code LoginGuard} đã khoá theo tài khoản, nhưng tên đăng nhập đoán được ({@code <mã trường>.<tên>}) nên một máy vẫn
+ * có thể khoá hàng loạt tài khoản hoặc dò 4 lần trên mỗi tài khoản. Đếm theo IP chặn cả hai.
+ * Chỉ đếm lần bị từ chối (4xx), để cả trường dùng chung một IP không chạm ngưỡng. Bước yêu cầu mã email cũng là 401 nhưng
+ * không đếm. Quên mật khẩu luôn trả 200 nên đếm mọi lần.
  *
- * <p>Bộ đếm nằm ở Redis, chung mọi node: chạy nhiều node sau nginx thì ngưỡng vẫn là 30 lần mỗi máy, không nhân lên
- * theo số node. Cửa sổ 10 phút gắn theo đồng hồ (khoá có số thứ tự cửa sổ), nên khoá lỡ mất hạn vẫn không chặn máy mãi.
- * Không có Redis hoặc Redis lỗi thì đếm trong bộ nhớ node như trước — không chặn người dùng chỉ vì Redis hỏng.
- *
- * <p>IP là {@code getRemoteAddr()}: Tomcat chỉ thay nó bằng {@code X-Forwarded-For} khi request đến từ proxy tin cậy
- * ({@code server.tomcat.remoteip.internal-proxies}), nên client nối thẳng không tự khai IP để có bộ đếm mới.
+ * <p>Bộ đếm nằm ở Redis để các node dùng chung. Redis lỗi thì đếm trong bộ nhớ của node, không chặn người dùng.
+ * IP lấy từ {@code getRemoteAddr()}, client không tự khai được (xem {@code server.tomcat.remoteip.internal-proxies}).
  */
 @Component
 public class LoginRateLimitFilter extends OncePerRequestFilter {
@@ -85,11 +78,11 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
         }
     }
 
-    /** Số lần bị từ chối của máy trong cửa sổ hiện tại: Redis nếu trả lời được, không thì bộ nhớ node. */
+    /** Số lần bị từ chối của IP trong cửa sổ hiện tại. Lấy từ Redis, Redis lỗi thì lấy trong bộ nhớ của node. */
     private int failures(String ip, Instant now) {
         if (shared.available()) {
             String raw = shared.getRaw(sharedKey(ip, now));
-            // Vẫn "available" sau lời gọi = Redis đã trả lời (null là chưa đếm lần nào).
+            // Sau lời gọi vẫn "available" nghĩa là Redis đã trả lời, null là chưa đếm lần nào.
             if (shared.available()) {
                 return raw == null ? 0 : Integer.parseInt(raw);
             }

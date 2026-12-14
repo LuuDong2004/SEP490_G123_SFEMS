@@ -10,18 +10,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
-/**
- * {@code POST /roles} payload.
- *
- * <p>{@code systemRole} is not settable: it marks a role the application itself
- * depends on, so it is a property of the seed data rather than something an
- * admin can confer on a role they just invented.
- */
+/** Body của {@code POST /roles}. Không có ô {@code systemRole} vì vai hệ thống chỉ tạo bằng changelog. */
 public record RoleRequest(
         @NotBlank(message = "Vui lòng nhập mã")
         @Size(max = 64, message = "Mã tối đa 64 ký tự")
-        // Upper snake case keeps the code usable as a ROLE_ authority and stops
-        // two roles differing only by punctuation or case.
+        // Chữ in hoa và gạch dưới để dùng được làm quyền ROLE_ và không có hai vai chỉ khác nhau chữ hoa thường.
         @Pattern(regexp = "^[A-Z][A-Z0-9_]*$",
                 message = "Mã chỉ gồm chữ in hoa không dấu, chữ số và dấu gạch dưới, bắt đầu bằng chữ")
         String code,

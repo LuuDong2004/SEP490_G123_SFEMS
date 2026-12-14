@@ -6,14 +6,8 @@ import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
 
 /**
- * Reports {@code DOWN} while any policy is quarantined.
- *
- * <p>Quarantine is the deliberate choice not to stop the node over one broken
- * row — but a policy that is not applying is a security control that is not
- * applying, and that cannot be allowed to be invisible. Refusing to boot turns a
- * configuration mistake into an outage; saying nothing turns it into a silent
- * one. Failing the health check is the third option: the node keeps serving, and
- * whoever watches it finds out within a minute.
+ * Báo {@code DOWN} khi có chính sách bị tự tắt vì hỏng. Hệ thống vẫn chạy nhưng người vận hành phải biết có một lớp bảo vệ
+ * không còn áp dụng.
  */
 @Component("rowLevelSecurity")
 public class RowLevelHealthIndicator implements HealthIndicator {

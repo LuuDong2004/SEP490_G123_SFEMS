@@ -12,24 +12,15 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Carries {@link AuthoritiesChanged} to the other nodes, and brings theirs back.
- *
- * <p>{@link AuthorityCache} lives in one JVM's memory, so a permission edited on
- * one node would otherwise leave every other node serving what it cached. This
- * is the piece that closes that; the transport itself is
- * {@link PostgresEventBus}.
- *
- * <p>Nothing here is needed for this node to be correct — the cache has already
- * evicted by the time this runs, from the same event. If the bus is down, the
- * other nodes fall back to the cache's expiry: stale for up to a minute rather
- * than indefinitely.
+ * Gửi {@link AuthoritiesChanged} tới các node khác qua {@link PostgresEventBus} và nhận sự kiện của chúng.
+ * Kênh hỏng thì node khác vẫn đúng lại sau khi bản ghi trong {@link AuthorityCache} hết hạn (tối đa một phút).
  */
 @Component
 public class AuthorityChangeChannel {
 
     private static final Logger log = LoggerFactory.getLogger(AuthorityChangeChannel.class);
 
-    /** What this feature's messages are labelled with on the shared bus. */
+    /** Nhãn tin của phân hệ này trên kênh dùng chung. */
     static final String KIND = "auth";
 
     private static final String EVERYONE = "all";
@@ -43,13 +34,7 @@ public class AuthorityChangeChannel {
         this.events = events;
     }
 
-    /**
-     * Tells the other nodes about a change made on this one.
-     *
-     * <p>Ordered after {@link AuthorityCache}'s listener so this node has
-     * already dropped what it cached before it announces anything: a node
-     * should never be the last to know about its own change.
-     */
+    /** Báo node khác. Chạy sau {@link AuthorityCache} để node này xoá bộ nhớ đệm trước. */
     @Order(1)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void broadcast(AuthoritiesChanged change) {
@@ -59,7 +44,7 @@ public class AuthorityChangeChannel {
         });
     }
 
-    /** Turns another node's message back into the event the cache listens for. */
+    /** Đổi tin của node khác thành sự kiện cho bộ nhớ đệm. */
     @EventListener
     public void onRemote(PostgresEventBus.RemoteEvent remote) {
         if (!KIND.equals(remote.kind())) {
@@ -88,12 +73,7 @@ public class AuthorityChangeChannel {
         }
     }
 
-    /**
-     * A change that happened on another node.
-     *
-     * <p>Distinct from {@link AuthoritiesChanged} so the cache can evict on it
-     * without this class re-broadcasting what it just received.
-     */
+    /** Thay đổi từ node khác. Tách khỏi {@link AuthoritiesChanged} để lớp này không phát lại tin vừa nhận. */
     public record Received(AuthoritiesChanged change) {
     }
 }

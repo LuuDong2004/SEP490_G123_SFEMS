@@ -15,19 +15,13 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Hai việc vận hành theo lịch:
+ * Các việc vận hành theo lịch, giờ mặc định:
  * <ul>
- *   <li>01:30 — sao lưu cơ sở dữ liệu; hỏng thì báo quản trị viên ngay;</li>
- *   <li>sao lưu bù — máy tắt lúc 01:30 hay lượt đó hỏng thì bản gần nhất quá hạn; xét lại sau khi khởi động và mỗi
- *       6 giờ, quá hạn thì sao lưu ngay;</li>
- *   <li>06:00 — xét tình trạng (ổ đĩa, dung lượng, tuổi bản sao lưu) và báo quản
- *       trị viên từng cảnh báo còn tồn tại.</li>
+ *   <li>01:30 sao lưu cơ sở dữ liệu, lỗi thì báo quản trị viên</li>
+ *   <li>mỗi 6 giờ xét sao lưu bù nếu bản gần nhất đã quá hạn</li>
+ *   <li>06:00 xét ổ đĩa, dung lượng, tuổi bản sao lưu và báo quản trị viên</li>
  * </ul>
- * Người nhận là mọi tài khoản đang hoạt động có vai trò {@code ADMIN} — người có
- * thể làm gì đó với cảnh báo.
- *
- * <p>Nhiều node thì mỗi lượt chỉ một node chạy ({@link JobLock}) — hai {@code pg_dump} cùng lúc
- * là gấp đôi I/O của database và hai tệp trùng nhau.
+ * Chạy nhiều node thì {@link JobLock} bảo đảm mỗi lượt chỉ một node làm.
  */
 @Component
 public class CapacityAlertJob {
@@ -65,10 +59,7 @@ public class CapacityAlertJob {
         });
     }
 
-    /**
-     * Lịch 01:30 chỉ chạy khi máy đang bật: máy tắt qua đêm hay lượt đó hỏng thì cả ngày không có bản sao lưu
-     * (Báo cáo 5.4 REL-01). Bản gần nhất quá hạn tuổi cho phép thì sao lưu bù ngay, dùng chung khoá với lượt 01:30.
-     */
+    /** Lịch 01:30 chỉ chạy khi máy đang bật. Bản gần nhất quá hạn thì sao lưu bù, dùng chung khoá với lượt 01:30. */
     @Scheduled(initialDelayString = "${app.backup.catch-up-delay:PT5M}", fixedDelayString = "PT6H")
     public void catchUp() {
         if (!catchUp) {
@@ -93,13 +84,8 @@ public class CapacityAlertJob {
     }
 
     /**
-     * Thông báo không kèm đường dẫn: màn Tình trạng hệ thống đã bỏ (changelog 289), toàn bộ chi tiết nằm trong
-     * nội dung thông báo. Loại {@link NotificationType#SYSTEM_ALERT} (cảnh báo vận hành, chỉ tài khoản quản trị), không
-     * phải "thông báo của quản trị" gửi tay.
-     *
-     * <p>Không chung giao dịch: phương thức tự gọi không qua proxy nên {@code @Transactional} ở đây
-     * vốn không có tác dụng. Mỗi {@code notify} tự commit; báo hỏng một người thì người khác vẫn
-     * được báo.
+     * Báo mọi quản trị viên đang hoạt động. Không kèm đường dẫn vì chi tiết đã nằm trong nội dung. Mỗi thông báo là một giao dịch
+     * riêng, lỗi với một người thì người khác vẫn nhận được.
      */
     private void notifyAdmins(NotificationLevel level, String title, String body) {
         List<Long> admins = jdbc.queryForList("""

@@ -74,20 +74,18 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Nhập dữ liệu đầu vào của một trường qua VÙNG CHỜ (`146`).
+ * Nhập dữ liệu đầu vào của một trường qua vùng chờ.
  *
- * <p>Tệp tải lên không ghi thẳng vào sổ: mỗi dòng của mỗi trang thành một dòng chờ giữ nguyên chữ người dùng
- * gõ. Người nhập xem lỗi, sửa ô, bỏ dòng ngay trên hệ thống — mỗi lần sửa là kiểm lại cả lô — rồi mới ghi. Ghi
- * là TẤT CẢ HOẶC KHÔNG GÌ, theo thứ tự trang (`OnboardingSheet`), và đi qua đúng service tạo của từng loại dữ
- * liệu: cùng kiểm trùng mã, cùng phạm vi dòng, cùng cấp mã tài sản như tạo tay. Ghi xong vẫn HOÀN TÁC được cả
- * lô khi dữ liệu chưa được nghiệp vụ nào dùng tới; hoàn tác đưa lô về nháp để sửa và ghi lại.
+ * <p>Mỗi dòng của tệp thành một dòng chờ giữ nguyên chữ người dùng gõ. Người nhập xem lỗi, sửa ô, bỏ dòng trên lưới (mỗi lần
+ * sửa kiểm lại cả lô) rồi mới ghi. Ghi tất cả hoặc không gì, theo thứ tự {@link OnboardingSheet}, qua đúng service tạo của
+ * từng loại dữ liệu. Ghi xong vẫn hoàn tác được cả lô khi dữ liệu chưa được nghiệp vụ nào dùng tới.
  */
 @Service
 public class OnboardingService {
 
     public static final String DRAFT = "DRAFT";
     public static final String COMMITTED = "COMMITTED";
-    /** Hoàn tác chỉ trong ngần này giờ sau khi ghi; quá hạn thì sửa từng hồ sơ. Bản TS: {@code UNDO_HOURS}. */
+    /** Số giờ được hoàn tác sau khi ghi. Giao diện có hằng số cùng tên. */
     public static final int UNDO_HOURS = 24;
 
     public record SheetCount(String sheet, String title, int total, int ok, int warning, int error, int exists,
@@ -95,15 +93,15 @@ public class OnboardingService {
     }
 
     /**
-     * Một lô. {@code kind}: {@code school_data} (dữ liệu đầu vào của {@code school}) hoặc danh mục dùng chung
-     * ({@code schools}, {@code wards} — {@code school} rỗng, {@code preview} là kết quả kiểm tra cả lô).
+     * Một lô. {@code kind} là {@code school_data} (dữ liệu đầu vào của {@code school}) hoặc danh mục dùng chung ({@code schools},
+     * {@code wards}). Lô danh mục có {@code school} rỗng và {@code preview} là kết quả kiểm tra cả lô.
      */
     public record Batch(long id, String kind, String kindTitle, IdName school, String fileName, String status,
             String createdAt, String createdBy, String committedAt, String committedBy, List<SheetCount> sheets,
             int errors, Map<String, Integer> created, Map<String, Object> preview, String createdByRole) {
     }
 
-    /** Một trang danh sách lô; {@code total} là số lô khớp bộ lọc. */
+    /** Một trang danh sách lô. {@code total} là số lô khớp bộ lọc. */
     public record BatchPage(List<Batch> rows, long total) {
     }
 
@@ -116,7 +114,7 @@ public class OnboardingService {
             List<Message> messages, Map<String, Object> resolved, String editSource, Map<String, String> editedCells) {
     }
 
-    /** Một lần sửa ô (tab Lịch sử): ai, lúc nào, dòng nào, ô nào, từ gì thành gì, bằng cách nào. */
+    /** Một lần sửa ô, hiện ở tab Lịch sử. */
     public record Edit(long id, String sheet, int rowNo, Long rowId, String field, String oldValue, String newValue,
             String source, String editedAt, String editedBy) {
     }
@@ -136,14 +134,14 @@ public class OnboardingService {
     @PersistenceContext
     private EntityManager entityManager;
 
-    /** Lượt ghi đang chạy: bước, số thứ đã ghi / tổng. Màn hình hỏi mỗi giây để hiện thanh tiến độ. */
+    /** Tiến độ lượt ghi đang chạy: bước hiện tại, số bản ghi đã ghi và tổng số. */
     public record Progress(String step, int done, int total) {
     }
 
-    /** Tiến độ của lô đang ghi, theo id lô. Chỉ trong bộ nhớ: ghi xong (hay đổ) là gỡ. */
+    /** Tiến độ theo id lô. Chỉ giữ trong bộ nhớ, ghi xong hoặc lỗi thì gỡ. */
     private final Map<Long, Progress> progress = new ConcurrentHashMap<>();
 
-    /** Ghi được bao nhiêu thì báo tiến độ / xả bộ đệm Hibernate một lần. */
+    /** Cứ ghi được từng này bản ghi thì báo tiến độ, hoặc xả bộ đệm Hibernate, một lần. */
     private static final int PROGRESS_EVERY = 25;
     private static final int CLEAR_EVERY = 200;
     private final ObjectMapper mapper;
@@ -185,7 +183,6 @@ public class OnboardingService {
         this.catalogs = catalogs;
     }
 
-    // ------------------------------------------------------------------ đọc
 
     public List<SheetInfo> sheets() {
         List<SheetInfo> out = new ArrayList<>(List.of(OnboardingSheet.values()).stream()
@@ -194,10 +191,9 @@ public class OnboardingService {
         return out;
     }
 
-    /** Tệp mẫu: các trang theo đúng thứ tự ghi, dòng dưới tiêu đề là hướng dẫn. */
     /**
-     * Tệp mẫu điền sẵn của một trường ({@link OnboardingTemplate}): tài khoản trường lấy trường của mình; Sở, quản trị
-     * viên ghi {@code schoolId} để lấy tệp của trường đó, không ghi thì được mẫu chung (chỉ có ô chọn).
+     * Tệp mẫu điền sẵn của một trường ({@link OnboardingTemplate}). Tài khoản trường lấy trường của mình. Sở và quản trị viên
+     * truyền {@code schoolId}, không truyền thì được mẫu chung chỉ có ô chọn.
      */
     public byte[] template(Long schoolId) {
         Long target = schoolId != null ? Long.valueOf(resolveSchool(schoolId))
@@ -205,7 +201,7 @@ public class OnboardingService {
         return template.build(target);
     }
 
-    /** Mẫu trống, không điền sẵn — giữ cho bên gọi cũ. */
+    /** Mẫu trống, không điền sẵn. */
     public byte[] template() {
         List<XlsxWriter.Tab> tabs = new ArrayList<>();
         for (OnboardingSheet s : OnboardingSheet.values()) {
@@ -231,7 +227,7 @@ public class OnboardingService {
                 rows.size());
     }
 
-    /** Số lô của từng loại dữ liệu người xem thấy được — số cạnh tên các tab. */
+    /** Số lô người xem thấy được theo từng loại dữ liệu, hiện cạnh tên các tab. */
     @Transactional(readOnly = true)
     public Map<String, Long> countByKind() {
         return visibleBatches(null).stream().collect(Collectors.groupingBy(OnboardingService::kindKey, Collectors.counting()));
@@ -242,7 +238,7 @@ public class OnboardingService {
         return kind == null ? "school_data" : kind.key();
     }
 
-    /** Mã các lô người xem thấy được, mới nhất trước. Tóm tắt từng lô tốn ba câu truy vấn nên chỉ dựng cho trang đang xem. */
+    /** Các lô người xem thấy được, mới nhất trước. Chỉ lấy id vì tóm tắt một lô tốn ba câu truy vấn. */
     private List<Map<String, Object>> visibleBatches(Long schoolId) {
         Set<Long> visible = visibleSchools.current();
         Set<CatalogImports.Kind> allowed = EnumSet.noneOf(CatalogImports.Kind.class);
@@ -320,23 +316,19 @@ public class OnboardingService {
                 OnboardingSheet.STUDENT.name());
     }
 
-    /** Quyền xem danh sách học sinh — chỉ vai loại trường (304). Thiếu thì trang Học sinh của lô bị ẩn. */
+    /** Quyền xem danh sách học sinh, chỉ vai trò của trường có. Thiếu thì trang Học sinh của lô bị ẩn. */
     private static boolean mayReadStudents() {
         return CurrentUser.has("students:read");
     }
 
-    /**
-     * Trang của lô mà người xem không được thấy: trang Học sinh với người không có quyền xem học sinh (Sở, quản trị
-     * viên xem lô của trường) — họ tên, ngày sinh của học sinh là dữ liệu cá nhân, không lộ qua vùng chờ.
-     */
+    /** Ẩn trang Học sinh với người không có quyền xem học sinh, để dữ liệu cá nhân không lộ qua vùng chờ. */
     private static boolean hiddenSheet(String sheetName) {
         return OnboardingSheet.STUDENT.name().equals(sheetName) && !mayReadStudents();
     }
 
     /**
-     * Giá trị chọn được cho từng ô của lô: theo trang → theo cột. Danh mục chung (loại phòng, khối, đơn vị
-     * tính, môn…), giá trị cố định (tình trạng, nguồn…) và mã tham chiếu (cơ sở, khối nhà, phòng, cán bộ) — mã đã có ở
-     * trường cộng mã đang có trong các trang của lô. Lưới hiện thành danh sách chọn thay cho gõ tay.
+     * Giá trị chọn được cho từng ô của lô, theo trang rồi theo cột: danh mục chung, giá trị cố định và mã tham chiếu (mã đã có ở
+     * trường cộng mã đang khai trong lô).
      */
     @Transactional(readOnly = true)
     public Map<String, Map<String, List<String>>> choices(long id) {
@@ -369,7 +361,7 @@ public class OnboardingService {
                 "manager", staff));
         out.put(OnboardingSheet.CLASS.key(), Map.of(
                 "grade", jdbc.queryForList("SELECT name FROM grades WHERE active ORDER BY sort_order, name", String.class),
-                // Cặp năm "2026-2027" (lấy từ tên), không phải mã "NH006" — tệp của trường ghi cặp năm.
+                // Lấy cặp năm "2026-2027" từ tên, không lấy mã "NH006", vì tệp của trường ghi cặp năm.
                 "year", jdbc.query("SELECT code, name FROM school_years WHERE active ORDER BY start_date DESC NULLS LAST, code DESC",
                         (rs, i) -> OnboardingValidator.schoolYearLabel(rs.getString("code"), rs.getString("name"))),
                 "teacher", staff, "room", rooms));
@@ -393,7 +385,7 @@ public class OnboardingService {
         return out;
     }
 
-    /** Mã của một loại đối tượng: đã có ở trường cộng mã đang khai trong trang tương ứng của lô (bỏ dòng "Bỏ qua"). */
+    /** Mã của một loại đối tượng: đã có ở trường cộng mã đang khai trong lô, không kể dòng bỏ qua. */
     private List<String> codesOf(long batchId, long schoolId, String table, OnboardingSheet sheet) {
         Set<String> out = new TreeSet<>(jdbc.queryForList(
                 "SELECT code FROM " + table + " WHERE school_id = ? AND code IS NOT NULL", String.class, schoolId));
@@ -406,10 +398,7 @@ public class OnboardingService {
         return List.copyOf(out);
     }
 
-    /**
-     * Dữ liệu đã chuẩn hoá của lô: như đang có trong vùng chờ, cùng khuôn tệp mẫu — không cột Dòng, Kết quả kiểm
-     * tra, Lỗi / cảnh báo; bỏ dòng đã đánh "Bỏ qua". Tải lên lại được như một tệp mới.
-     */
+    /** Dữ liệu đã chuẩn hoá của lô theo khuôn tệp mẫu, không kể dòng bỏ qua. Tải lên lại được như một tệp mới. */
     @Transactional(readOnly = true)
     public byte[] cleanExport(long id) {
         requireVisible(id);
@@ -418,7 +407,7 @@ public class OnboardingService {
         }
         List<XlsxWriter.Tab> tabs = new ArrayList<>();
         for (OnboardingSheet s : OnboardingSheet.values()) {
-            // `rows` trả rỗng cho trang người xem không được thấy (Học sinh) — trang ấy không vào tệp.
+            // `rows` trả rỗng cho trang người xem không được thấy, nên trang đó không có trong tệp.
             List<Map<String, Object>> data = rows(id, s.key()).stream().filter(r -> !r.skipped())
                     .map(r -> (Map<String, Object>) new HashMap<String, Object>(r.data())).toList();
             if (data.isEmpty()) {
@@ -436,7 +425,7 @@ public class OnboardingService {
         return XlsxWriter.writeAll(tabs);
     }
 
-    /** Tệp Excel của lô: mỗi trang dữ liệu như đang có trong vùng chờ, thêm cột trạng thái và lỗi / cảnh báo. */
+    /** Tệp Excel của lô: dữ liệu đang có trong vùng chờ, kèm kết quả kiểm tra và lỗi, cảnh báo của từng dòng. */
     @Transactional(readOnly = true)
     public byte[] errorReport(long id) {
         requireVisible(id);
@@ -472,24 +461,23 @@ public class OnboardingService {
         return XlsxWriter.writeAll(tabs);
     }
 
-    // ------------------------------------------------------------------ tải lên, sửa
 
-    /** Tệp chỉ có trang Thiết bị mà trường đã khoá khai thiết bị ban đầu. */
+    /** Câu báo khi tệp chỉ có trang Thiết bị mà trường đã khoá khai thiết bị ban đầu. */
     static final String EQUIPMENT_LOCKED_FILE = "Trường đã khoá khai thiết bị ban đầu — trang Thiết bị không nhận nữa, "
             + "tệp không còn trang nào khác. Thiết bị mới lập phiếu ghi tăng";
 
-    /** Tệp chỉ có trang Học sinh mà người tải không phải tài khoản của trường. */
+    /** Câu báo khi tệp chỉ có trang Học sinh mà người tải không phải tài khoản của trường. */
     static final String STUDENTS_ONLY_FILE = "Danh sách học sinh chỉ tài khoản của trường nhập được — tệp không còn trang "
             + "nào khác";
 
-    /** Lô chưa có dòng nào (tệp mẫu trống, điền trên lưới chưa xong) thì không ghi. */
+    /** Câu báo khi ghi một lô chưa có dòng nào. */
     static final String EMPTY_BATCH = "Lô chưa có dòng dữ liệu nào — thêm dòng trên lưới (hoặc tải tệp đã điền) rồi cập nhật";
 
     @Transactional
     public Batch upload(Long requestedSchool, String filename, byte[] content) {
         long schoolId = resolveSchool(requestedSchool);
         List<NamedSheet> sheets = SpreadsheetReader.readAll(filename, content);
-        // Tệp mẫu của hệ thống (có trang ẩn danh sách ô chọn): dòng điền sẵn chưa ghi gì thêm thì bỏ.
+        // Tệp mẫu của hệ thống có trang ẩn chứa danh sách ô chọn. Dòng điền sẵn mà chưa ghi gì thêm thì bỏ.
         boolean template = sheets.stream().anyMatch(s -> TEMPLATE_MARK.equals(s.name()));
         Map<OnboardingSheet, List<Map.Entry<Integer, Map<String, String>>>> found = new LinkedHashMap<>();
         for (NamedSheet sheet : sheets) {
@@ -506,8 +494,8 @@ public class OnboardingService {
             }
             found.put(d.sheet(), d.sheet() == OnboardingSheet.ROOM ? fromHcmTemplate(d.rows()) : d.rows());
         }
-        // Trường đã khoá khai thiết bị ban đầu: không nhận trang Thiết bị của tệp (không nạp vào lô) — thiết bị mới vào
-        // sổ qua phiếu ghi tăng. Tệp chỉ có trang Thiết bị thì báo luôn.
+        // Trường đã khoá khai thiết bị ban đầu thì bỏ trang Thiết bị, thiết bị mới vào sổ qua phiếu ghi tăng.
+        // Tệp chỉ có trang Thiết bị thì báo lỗi luôn.
         boolean hadEquipment = found.containsKey(OnboardingSheet.EQUIPMENT) || found.containsKey(OnboardingSheet.EQUIPMENT_OUTSIDE);
         if (equipmentLocked(schoolId)) {
             found.remove(OnboardingSheet.EQUIPMENT);
@@ -516,8 +504,8 @@ public class OnboardingService {
         if (equipmentLocked(schoolId) && hadEquipment && found.isEmpty()) {
             throw new FieldValidationException("file", EQUIPMENT_LOCKED_FILE);
         }
-        // Danh sách học sinh chỉ tài khoản của trường nhập được (304): người khác tải tệp có trang Học sinh thì trang ấy
-        // không nạp vào lô — họ tên học sinh không vào vùng chờ của người không được xem.
+        // Danh sách học sinh chỉ tài khoản của trường nhập được. Người khác tải lên thì bỏ trang này để họ tên học sinh
+        // không vào vùng chờ.
         if (!CurrentUser.has(OnboardingValidator.STUDENTS_WRITE) && found.remove(OnboardingSheet.STUDENT) != null
                 && found.isEmpty()) {
             throw new FieldValidationException("file", STUDENTS_ONLY_FILE);
@@ -540,7 +528,7 @@ public class OnboardingService {
         return summary(batchId);
     }
 
-    /** Sửa một dòng chờ: các ô gửi lên đè ô cũ (chuỗi rỗng = xoá ô); {@code skipped} bỏ / dùng lại dòng. */
+    /** Sửa một dòng chờ: ô gửi lên đè ô cũ, chuỗi rỗng là xoá ô. {@code skipped} để bỏ hoặc dùng lại dòng. */
     @Transactional
     public Batch updateRow(long id, long rowId, Map<String, String> data, Boolean skipped) {
         requireDraft(id);
@@ -551,14 +539,14 @@ public class OnboardingService {
     }
 
     /**
-     * Một ô / một dòng sửa trong lần sửa nhiều dòng. {@code source}: sửa tay (vắng / {@code manual}), sửa nhanh theo
-     * luật ({@code rule}) — ghi vào lịch sử và tô lên dòng.
+     * Một dòng trong lần sửa nhiều dòng. {@code source} được ghi vào lịch sử: để trống hoặc {@code manual} là sửa tay,
+     * {@code rule} là sửa nhanh theo luật.
      */
     public record RowEdit(long rowId, Map<String, String> data, Boolean skipped,
             @Size(max = 40, message = "Nguồn sửa không hợp lệ") String source) {
     }
 
-    /** Lưới kiểu Excel: lần dán một khối ô, kéo điền xuống = nhiều dòng, nhưng chỉ kiểm lại cả lô MỘT lần. */
+    /** Số dòng tối đa một lần sửa hoặc xoá trên lưới. */
     public static final int MAX_EDITS = 5000;
 
     @Transactional
@@ -627,9 +615,8 @@ public class OnboardingService {
     }
 
     /**
-     * Xoá hẳn các dòng khỏi lô (menu chuột phải của lưới). Khác "bỏ dòng" ({@code skipped}): dòng bỏ vẫn nằm trong
-     * lô, mờ đi và dùng lại được; dòng xoá thì mất. Kiểm lại cả lô một lần — dòng khác đang trỏ tới mã của dòng
-     * vừa xoá sẽ báo lỗi.
+     * Xoá hẳn các dòng khỏi lô, khác với {@code skipped} là dòng vẫn còn và dùng lại được. Kiểm lại cả lô, dòng khác đang trỏ tới
+     * mã vừa xoá sẽ báo lỗi.
      */
     @Transactional
     public Batch deleteRows(long id, List<Long> rowIds) {
@@ -646,10 +633,7 @@ public class OnboardingService {
         return summary(id);
     }
 
-    /**
-     * Thêm một dòng ngay trên hệ thống (thiếu một phòng, một cán bộ… thì khỏi sửa tệp gửi lại). Từng ô ghi vào lịch sử
-     * sửa như một lần sửa ({@code source}: tay, sửa nhanh) — lưới gắn nhãn cho dòng vừa thêm, tab Lịch sử có nó.
-     */
+    /** Thêm một dòng ngay trên lưới. Từng ô được ghi vào lịch sử như một lần sửa. */
     @Transactional
     public Batch addRow(long id, String sheet, Map<String, String> data, String source) {
         requireDraft(id);
@@ -695,11 +679,9 @@ public class OnboardingService {
         jdbc.update("DELETE FROM data_import_batches WHERE id = ?", id);
     }
 
-    // ------------------------------------------------------------------ ghi
 
     /**
-     * Còn dòng lỗi lúc bấm ghi. Ném TRƯỚC khi ghi bất cứ gì, và không rollback: kết quả kiểm vừa chạy phải ở lại
-     * trên các dòng chờ — rollback thì màn hình vẫn hiện "hợp lệ" (kết quả kiểm cũ) trong khi máy chủ báo còn lỗi.
+     * Còn dòng lỗi lúc bấm ghi. Ném trước khi ghi và không rollback, để kết quả kiểm tra vừa chạy được giữ lại trên các dòng chờ.
      */
     static final class RowsInError extends FieldValidationException {
         RowsInError(String message) {
@@ -707,7 +689,7 @@ public class OnboardingService {
         }
     }
 
-    /** Tiến độ lượt ghi đang chạy của lô; {@code null} khi không có lượt nào đang ghi (chưa bắt đầu hoặc đã xong). */
+    /** Tiến độ lượt ghi đang chạy của lô, {@code null} khi không có lượt nào. */
     public Progress progress(long id) {
         requireVisible(id);
         return progress.get(id);
@@ -716,11 +698,9 @@ public class OnboardingService {
     /** Ghi cả lô vào sổ của trường. Còn dòng lỗi thì không ghi gì. */
     @Transactional(noRollbackFor = RowsInError.class)
     public Batch commit(long id) {
-        // Khoá TRƯỚC rồi mới kiểm còn nháp: bấm "Ghi" hai lần thì lần sau chờ khoá, và lúc có khoá lô đã là
-        // COMMITTED — kiểm trước khi khoá thì cả hai cùng qua, lô được ghi hai lần (tài sản nhân đôi).
+        // Khoá lô trước khi kiểm trạng thái nháp. Kiểm trước thì bấm "Ghi" hai lần sẽ ghi lô hai lần, thiết bị bị nhân đôi.
         lockBatch(id);
-        // Tệp mẫu trống tải lên được để điền thẳng trên lưới; ghi thì phải có dòng — lô danh mục rỗng có bật "ngừng
-        // mục không có trong tệp" sẽ ngừng cả danh mục.
+        // Lô phải có dòng mới được ghi. Lô danh mục rỗng mà bật "ngừng mục không có trong tệp" sẽ ngừng cả danh mục.
         Boolean hasRows = jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM data_import_rows WHERE batch_id = ? AND NOT skipped)", Boolean.class, id);
         if (!Boolean.TRUE.equals(hasRows)) {
@@ -741,7 +721,7 @@ public class OnboardingService {
             throw new RowsInError("Kiểm lại trước khi ghi thì thấy còn " + errors
                     + " dòng lỗi (đã đánh dấu đỏ trên bảng). Sửa hết rồi bấm Cập nhật lại. Chưa dòng nào được ghi");
         }
-        // Tổng số thứ sẽ tạo: mỗi dòng một thứ, dòng thiết bị quản lý từng cái thì bằng số cái.
+        // Tổng số bản ghi sẽ tạo: mỗi dòng một bản ghi, dòng thiết bị quản lý từng cái thì bằng số cái.
         int total = 0;
         for (Staged row : staged) {
             Result r = results.get(row.id());
@@ -775,7 +755,7 @@ public class OnboardingService {
                     w.teams();
                 }
                 if (s == OnboardingSheet.STUDENT) {
-                    // Sĩ số các lớp vừa có học sinh: đếm lại một lần sau cả trang, không sau từng em.
+                    // Đếm lại sĩ số một lần sau cả trang, không đếm sau từng học sinh.
                     entityManager.flush();
                     students.recount(w.studentClasses, false);
                 }
@@ -784,8 +764,8 @@ public class OnboardingService {
             progress.remove(id);
         }
         if (!w.priorCounts.isEmpty()) {
-            // Lô dữ liệu trường không dùng cột `preview` (của lô danh mục): giữ ở đó sĩ số nhập tay của các lớp vừa có
-            // danh sách học sinh, để hoàn tác.
+            // Lô dữ liệu trường không dùng cột `preview` (của lô danh mục) nên lưu ở đó sĩ số nhập tay của các lớp
+            // vừa có danh sách học sinh, để hoàn tác.
             Map<String, Object> prior = new HashMap<>();
             w.priorCounts.forEach((k, v) -> prior.put(String.valueOf(k), v));
             jdbc.update("UPDATE data_import_batches SET preview = ?::jsonb WHERE id = ?",
@@ -802,12 +782,12 @@ public class OnboardingService {
     }
 
     /**
-     * Hoàn tác: xoá mọi thứ lô đã tạo, đưa lô về nháp. Từ chối khi dữ liệu đã được dùng — tài sản đã vào phiếu,
-     * phòng đã có tài sản khác, cán bộ đã có tài khoản… — vì xoá lúc đó là xoá cả việc người khác đã làm.
+     * Hoàn tác: xoá mọi thứ lô đã tạo, đưa lô về nháp. Từ chối khi dữ liệu đã được dùng (thiết bị đã vào phiếu, phòng đã có thiết
+     * bị khác, cán bộ đã có tài khoản…).
      */
     @Transactional
     public Batch rollback(long id) {
-        // Khoá trước khi đọc trạng thái — cùng lý do với commit: bấm hoàn tác hai lần không được chạy hai lần.
+        // Khoá trước khi đọc trạng thái như ở commit, để bấm hoàn tác hai lần không chạy hai lần.
         lockBatch(id);
         Map<String, Object> batch = batchRow(id);
         requireVisible(id);
@@ -847,8 +827,8 @@ public class OnboardingService {
             delete("equipment", equipmentIds);
             delete("equipment_catalogs", ids(created, "equipment_catalogs"));
             delete("subject_teams", ids(created, "subject_teams"));
-            // Học sinh trước lớp (khoá ngoại). Lớp đã có từ trước mà lô thêm học sinh vào: đếm lại sĩ số theo phần học
-            // sinh còn lại; không còn ai thì giữ sĩ số đang có — lớp trở lại như chưa có danh sách.
+            // Xoá học sinh trước lớp vì có khoá ngoại. Lớp có từ trước mà lô thêm học sinh vào thì đếm lại sĩ số theo học
+            // sinh còn lại. Không còn ai thì giữ sĩ số, `restorePriorCounts` trả về số nhập tay.
             Long[] studentIds = ids(created, "students");
             List<Long> studentClasses = studentIds.length == 0 ? List.of() : jdbc.queryForList(
                     "SELECT DISTINCT class_id FROM students WHERE id = ANY (?)", Long.class, (Object) studentIds);
@@ -885,13 +865,13 @@ public class OnboardingService {
         return summary(id);
     }
 
-    /** Khoá trong {@code preview} của lô dữ liệu trường: id lớp → sĩ số nhập tay trước khi lô thêm học sinh. */
+    /** Khoá trong {@code preview} của lô: id lớp và sĩ số nhập tay trước khi lô thêm học sinh. */
     private static final String PRIOR_COUNTS = "priorClassCounts";
 
     private static final TypeReference<Map<String, Map<String, Integer>>> PRIOR = new TypeReference<>() {
     };
 
-    /** Hoàn tác: lớp không còn học sinh nào thì về lại sĩ số nhập tay trước khi ghi lô. */
+    /** Lớp không còn học sinh nào sau hoàn tác thì trả lại sĩ số nhập tay trước khi ghi lô. */
     private void restorePriorCounts(long id) {
         String text = jdbc.queryForObject("SELECT preview::text FROM data_import_batches WHERE id = ?", String.class, id);
         if (text == null || !text.contains(PRIOR_COUNTS)) {
@@ -904,9 +884,8 @@ public class OnboardingService {
                 """, count, Long.parseLong(classId)));
     }
 
-    // ------------------------------------------------------------------ ghi từng loại
 
-    /** Một lượt ghi: mã → id của thứ vừa tạo hoặc đã có, để trang sau tham chiếu. */
+    /** Một lượt ghi. Giữ mã và id của bản ghi vừa tạo hoặc đã có để trang sau tham chiếu. */
     private final class Writer {
         final long batchId;
         final long schoolId;
@@ -916,11 +895,11 @@ public class OnboardingService {
         final Map<String, Long> teamLeaders = new HashMap<>();
         final Map<String, Long> newItems = new HashMap<>();
         final List<Long> equipmentIds = new ArrayList<>();
-        /** Tên lớp (chữ hoa)|id năm học → id lớp: lớp đã có của trường cộng lớp vừa ghi ở trang Lớp học. */
+        /** Khoá "tên lớp (chữ hoa)|id năm học" sang id lớp, gồm lớp đã có và lớp vừa ghi. */
         final Map<String, Long> classIds = new HashMap<>();
-        /** Lớp vừa có thêm học sinh — đếm lại sĩ số sau trang Học sinh. */
+        /** Lớp vừa có thêm học sinh, cần đếm lại sĩ số sau trang Học sinh. */
         final Set<Long> studentClasses = new HashSet<>();
-        /** Lớp trước lô chưa có học sinh nào → sĩ số nhập tay lúc đó (có thể trống). Hoàn tác trả lại số này. */
+        /** Sĩ số nhập tay (có thể trống) của các lớp trước đó chưa có học sinh nào, để hoàn tác trả lại. */
         final Map<Long, Integer> priorCounts = new HashMap<>();
         final int total;
         int done;
@@ -963,9 +942,8 @@ public class OnboardingService {
         }
 
         /**
-         * Đã ghi xong một thứ. Định kỳ báo tiến độ, và đẩy rồi xả bộ đệm Hibernate: mỗi truy vấn trong lúc tạo thiết bị
-         * (cấp mã, thứ tự…) làm Hibernate soát lại MỌI thực thể đang giữ — giữ cả nghìn cái thì mỗi cái sau chậm hơn cái
-         * trước, lô vài nghìn thiết bị mất cả chục phút. Writer chỉ giữ id nên xả không mất gì.
+         * Đã ghi xong một bản ghi. Định kỳ báo tiến độ và xả bộ đệm Hibernate, vì mỗi truy vấn Hibernate soát lại mọi thực thể đang
+         * giữ nên lô vài nghìn thiết bị sẽ chậm dần. Writer chỉ giữ id nên xả không mất gì.
          */
         void tick() {
             done++;
@@ -1034,8 +1012,7 @@ public class OnboardingService {
                         throw new IllegalStateException("Không tìm thấy lớp " + c.classCode());
                     }
                     if (studentClasses.add(classId)) {
-                        // Học sinh đầu tiên lô thêm vào lớp này: lớp chưa có danh sách thì giữ sĩ số nhập tay hiện có,
-                        // để hoàn tác trả lại đúng số đó.
+                        // Học sinh đầu tiên lô thêm vào lớp chưa có danh sách: giữ sĩ số nhập tay để hoàn tác trả lại.
                         jdbc.query("SELECT student_count FROM school_classes k WHERE k.id = ?"
                                 + " AND NOT EXISTS (SELECT 1 FROM students s WHERE s.class_id = k.id)", rs -> {
                             priorCounts.put(classId, (Integer) rs.getObject(1));
@@ -1050,7 +1027,7 @@ public class OnboardingService {
             }
         }
 
-        /** Tổ bộ môn chưa có của trường: tạo, thành viên là giáo viên ghi tổ đó, tổ trưởng là người ghi chức vụ ấy. */
+        /** Tạo tổ bộ môn trường chưa có: thành viên là giáo viên ghi tổ đó, tổ trưởng là người mang chức vụ tổ trưởng. */
         void teams() {
             Map<String, Long> existing = new HashMap<>();
             jdbc.query("SELECT id, name FROM subject_teams WHERE school_id = ?", rs -> {
@@ -1092,7 +1069,7 @@ public class OnboardingService {
             }
         }
 
-        /** Thiết bị ngoài danh mục của trường, cho các dòng không ghép được vào danh mục. */
+        /** Tạo thiết bị ngoài danh mục của trường cho dòng không ghép được vào danh mục. */
         Long createItem(EquipmentRow c) {
             NewItem n = c.newItem();
             Long unit = n.unit() != null ? n.unit() : lookup("SELECT id FROM units WHERE name = ? ORDER BY id LIMIT 1", "Cái");
@@ -1112,18 +1089,16 @@ public class OnboardingService {
         }
     }
 
-    // ------------------------------------------------------------------ nội bộ
 
     record Detected(OnboardingSheet sheet, List<Map.Entry<Integer, Map<String, String>>> rows) {
     }
 
-    /** Bốn giá trị cột "Hiện trạng" của file mẫu phòng CSDL HCM — ở đó cột này là KẾT CẤU, không phải chất lượng. */
+    /** Giá trị cột "Hiện trạng" trong mẫu phòng của CSDL ngành TP.HCM. Ở mẫu đó cột này là kết cấu, không phải chất lượng. */
     private static final Set<String> STRUCTURE_VALUES = Set.of("KIEN_CO", "BAN_KIEN_CO", "TAM", "NHO_MUON_THUE");
 
     /**
-     * Trang phòng làm từ file mẫu phòng của CSDL HCM (`File_mau_phong_hoc_csvc.xlsx`): cột "Hiện trạng" ghi
-     * Kiên cố / Bán kiên cố / Tạm / Nhờ, mượn, thuê là kết cấu → chuyển sang cột Kết cấu; không có mã phòng → cấp
-     * HM + số dòng (HM0019). Trang theo mẫu của hệ thống đi qua nguyên vẹn.
+     * Trang phòng làm từ mẫu của CSDL ngành TP.HCM: chuyển cột "Hiện trạng" (Kiên cố, Bán kiên cố…) sang cột Kết cấu. Dòng không
+     * có mã phòng thì cấp HM + số dòng.
      */
     static List<Map.Entry<Integer, Map<String, String>>> fromHcmTemplate(List<Map.Entry<Integer, Map<String, String>>> rows) {
         List<Map.Entry<Integer, Map<String, String>>> out = new ArrayList<>();
@@ -1143,9 +1118,8 @@ public class OnboardingService {
     }
 
     /**
-     * Nhận ra trang theo dòng tiêu đề trong 15 dòng đầu. Tiêu đề hai tầng (ô gộp "Giá trị" trên, "Nguyên giá" /
-     * "Còn lại" dưới) đọc gộp hai dòng, ô dòng dưới được ưu tiên. Dòng hướng dẫn ngay dưới tiêu đề, dòng
-     * "Tổng cộng", dòng tiêu đề nhóm ("I. Thiết bị dùng chung") và phần chữ ký cuối trang thì bỏ.
+     * Nhận ra trang theo dòng tiêu đề trong 15 dòng đầu. Tiêu đề hai tầng ("Giá trị" ở trên, "Nguyên giá" và "Còn lại" ở dưới) được
+     * đọc gộp hai dòng, ưu tiên ô dòng dưới. Bỏ dòng hướng dẫn, dòng tổng cộng, tiêu đề nhóm và phần chữ ký.
      */
     static Detected detect(List<List<String>> rows) {
         return detect(rows, false);
@@ -1185,15 +1159,15 @@ public class OnboardingService {
                 hints.add(c.hint());
             }
         });
-        // Câu hướng dẫn ngắn của tệp mẫu hiện hành (mẫu cũ dùng câu ở OnboardingSheet — vẫn nhận).
+        // Câu hướng dẫn ngắn của tệp mẫu hiện hành. Tệp mẫu cũ dùng câu ở OnboardingSheet, vẫn nhận.
         String prefix = best.name() + ".";
         OnboardingTemplate.HINTS.forEach((k, v) -> {
             if (k.startsWith(prefix)) {
                 hints.add(v);
             }
         });
-        // Tệp mẫu điền sẵn của hệ thống: dòng điền sẵn mà trường không ghi thêm gì thì bỏ — không
-        // thì 700 dòng danh mục thành 700 thiết bị "số lượng trống = 1". Tệp khác (sổ cũ) giữ cách đọc cũ.
+        // Tệp mẫu điền sẵn: bỏ dòng trường không ghi thêm gì, nếu không cả danh mục in sẵn sẽ thành thiết bị có
+        // số lượng trống, tức là 1.
         Set<String> prefilled = template ? prefilledKeys(best) : Set.of();
         List<Map.Entry<Integer, Map<String, String>>> result = new ArrayList<>();
         for (int i = bestStart; i < rows.size(); i++) {
@@ -1225,32 +1199,26 @@ public class OnboardingService {
         return new Detected(best, result);
     }
 
-    /**
-     * Tên trang ẩn chứa danh sách ô chọn của tệp mẫu ({@link OnboardingTemplate}) — có trang này là biết tệp do hệ thống
-     * sinh và điền sẵn. Tệp khác (sổ cũ, MISA…) giữ cách đọc cũ: số lượng trống = 1.
-     */
+    /** Tên trang ẩn chứa danh sách ô chọn của tệp mẫu ({@link OnboardingTemplate}). Có trang này là tệp do hệ thống sinh. */
     static final String TEMPLATE_MARK = "SFEMS - Danh sách";
 
-    /**
-     * Các cột hệ thống điền sẵn của một trang trong tệp mẫu: dòng chỉ có các ô này là dòng trường chưa động tới — dòng
-     * thiết bị chỉ có tên / mã DM / ĐVT, dòng gợi ý phòng chỉ có loại CSVC.
-     */
+    /** Các cột hệ thống điền sẵn của một trang. Dòng chỉ có các ô này là dòng trường chưa điền. */
     private static Set<String> prefilledKeys(OnboardingSheet sheet) {
         return sheet == OnboardingSheet.EQUIPMENT ? Set.of("catalog", "name", "unit")
                 : sheet == OnboardingSheet.ROOM ? Set.of("roomType") : Set.of();
     }
 
-    /** Khoá của cột nhận ra là tiêu đề nhưng không đọc. */
+    /** Khoá của cột được nhận là tiêu đề nhưng không đọc. */
     private static final String SKIPPED = "_skipped";
 
     /**
-     * Tiêu đề hay gặp trong sổ cũ mà hệ thống không giữ (giá trị còn lại: không có khấu hao). Vẫn nhận ra là tiêu đề,
-     * để tiêu đề hai tầng "Giá trị" / "Nguyên giá" "Còn lại" không bị đọc thành một dòng dữ liệu.
+     * Tiêu đề hay gặp trong sổ cũ mà hệ thống không lưu vì không tính khấu hao. Vẫn phải nhận ra, nếu không tiêu đề hai tầng bị
+     * đọc thành một dòng dữ liệu.
      */
     private static final List<String> SKIPPED_HEADERS = List.of("Giá trị còn lại", "Giá trị còn lại (đ)", "GTCL", "Còn lại",
             "Giá trị còn lại một cái");
 
-    /** Nhãn và các tên khác của mọi cột một trang, theo khoá so ({@link #headerKey}). */
+    /** Nhãn và các tên khác của mọi cột trong trang, theo khoá so {@link #headerKey}. */
     private static Map<String, String> labels(OnboardingSheet s) {
         Map<String, String> byLabel = new HashMap<>();
         SKIPPED_HEADERS.forEach(h -> byLabel.put(headerKey(h), SKIPPED));
@@ -1258,14 +1226,14 @@ public class OnboardingService {
             byLabel.putIfAbsent(headerKey(c.label()), c.key());
             c.aliases().forEach(a -> byLabel.putIfAbsent(headerKey(a), c.key()));
         }
-        // Nhãn chính của một cột thắng tên khác của cột khác khi trùng.
+        // Nhãn chính của một cột được ưu tiên hơn tên khác của cột khác khi trùng.
         for (OnboardingSheet.Column c : s.columns()) {
             byLabel.put(headerKey(c.label()), c.key());
         }
         return byLabel;
     }
 
-    /** Khoá các cột nhận ra ở một dòng tiêu đề; có {@code below} thì ô dòng dưới (tầng hai) được xét trước. */
+    /** Các cột nhận ra ở một dòng tiêu đề. Có {@code below} thì xét ô dòng dưới trước. */
     private static Map<Integer, String> headerKeys(Map<String, String> byLabel, List<String> top, List<String> below) {
         Map<Integer, String> keys = new HashMap<>();
         int width = Math.max(top.size(), below.size());
@@ -1292,7 +1260,7 @@ public class OnboardingService {
         return key != null ? key : byLabel.get(headerKey(cell.replaceAll("\\([^)]*\\)", " ")));
     }
 
-    /** Khoá so tiêu đề: bỏ dấu, bỏ "(*)", "*", dấu câu và khoảng trắng — "Đ.V.T" = "ĐVT", "Tên TB:" = "Tên TB". */
+    /** Khoá so tiêu đề: bỏ dấu, "(*)", dấu câu và khoảng trắng, nên "Đ.V.T" bằng "ĐVT". */
     static String headerKey(String s) {
         return ImportValues.fold(s.replace("(*)", " ").replace("*", " ")).replace("_", "");
     }
@@ -1306,7 +1274,7 @@ public class OnboardingService {
     private static final java.util.regex.Pattern TOTAL =
             java.util.regex.Pattern.compile("^(TONG_CONG(_.{0,30})?|TONG_SO(_CONG)?|TONG|CONG|TONG_GIA_TRI|"
                     + "CONG_(TRANG|NHOM|PHAN|MUC|LOAI|DON)(_.{0,10})?)$");
-    /** Đầu dòng chữ ký cuối trang; so bằng lookingAt (chỉ cần khớp phần đầu), xem {@link #isFooter}. */
+    /** Đầu dòng chữ ký cuối trang, so bằng lookingAt. */
     private static final java.util.regex.Pattern FOOTER = java.util.regex.Pattern.compile(
             "^(NGUOI_LAP|THU_TRUONG|KE_TOAN|HIEU_TRUONG|XAC_NHAN|KY_|KY$|DA_KY|CHU_TICH|PHU_TRACH_KE_TOAN|"
                     + "CAN_BO_THIET_BI|NGUOI_KIEM|TRUONG_BAN|THU_KHO|DAI_DIEN)");
@@ -1314,18 +1282,15 @@ public class OnboardingService {
             java.util.regex.Pattern.compile("^(?:[IVXLC]{1,5}|[A-Z]|PHAN_[A-Z0-9]+|NHOM_[A-Z0-9]+)(?:_.*)?$");
 
     /**
-     * Ô thuộc phần chữ ký cuối trang ({@code folded} đã bỏ dấu, chỉ gồm A-Z, 0-9, _). "Ngày … tháng" so bằng
-     * startsWith / indexOf thay cho {@code NGAY_.*THANG} trong regex: mẫu đó nối với {@code .*} cuối phải thử lui.
+     * Ô thuộc phần chữ ký cuối trang, {@code folded} đã bỏ dấu. "Ngày … tháng" so bằng startsWith và indexOf thay cho regex để
+     * tránh thử lui chậm.
      */
     private static boolean isFooter(String folded) {
         return FOOTER.matcher(folded).lookingAt()
                 || folded.startsWith("NGAY_") && folded.indexOf("THANG", "NGAY_".length()) >= 0;
     }
 
-    /**
-     * Dòng không phải dữ liệu: "Tổng cộng" / "Cộng", phần chữ ký cuối trang, dòng tiêu đề nhóm (STT là số La Mã
-     * hoặc chữ cái, chỉ một ô chữ). Dòng thật chỉ có tên (số lượng để trống = 1) vẫn giữ.
-     */
+    /** Dòng không phải dữ liệu: tổng cộng, chữ ký cuối trang, tiêu đề nhóm. Dòng thật chỉ có tên thì vẫn giữ. */
     private static boolean isJunk(List<String> cells, Map<String, String> data) {
         List<String> filled = cells.stream().filter(c -> c != null && !c.isBlank()).map(String::trim).toList();
         if (filled.isEmpty()) {
@@ -1407,7 +1372,7 @@ public class OnboardingService {
             errors = c[3] + catalogImports.batchErrors(b.get("preview"));
             sheets.add(new SheetCount(kind.key(), kind.title(), c[0], c[1], c[2], c[3], c[4], c[5]));
         } else {
-            // Trường đã khoá khai thiết bị ban đầu: lô không có trang Thiết bị (dòng cũ nếu có vẫn "bỏ qua", không ghi).
+            // Trường đã khoá khai thiết bị ban đầu thì không hiện trang Thiết bị.
             boolean locked = b.get("school_id") != null && equipmentLocked(((Number) b.get("school_id")).longValue());
             for (OnboardingSheet s : OnboardingSheet.values()) {
                 if (locked && s.equipment() || hiddenSheet(s.name())) {
@@ -1470,9 +1435,8 @@ public class OnboardingService {
     }
 
     /**
-     * Khoá dòng lô trước khi đọc trạng thái — mọi thao tác ghi lên lô đi qua đây ({@link #requireDraft} gọi sẵn): Ghi,
-     * Hoàn tác, Xoá lô, sửa / thêm / xoá dòng chạy song song trên cùng lô thì xếp hàng, và người tới sau thấy trạng
-     * thái người trước để lại (xoá lô đúng lúc đang Ghi không còn xoá mất lô vừa ghi). Không có lô thì 404.
+     * Khoá dòng lô trước khi đọc trạng thái. Mọi thao tác ghi lên lô phải đi qua đây để chạy song song thì xếp hàng, ví dụ xoá lô
+     * đúng lúc đang ghi. Không có lô thì trả 404.
      */
     private void lockBatch(long id) {
         if (jdbc.queryForList("SELECT id FROM data_import_batches WHERE id = ? FOR UPDATE", Long.class, id).isEmpty()) {
@@ -1509,11 +1473,9 @@ public class OnboardingService {
     }
 
     /**
-     * Trả lại số thứ tự của lô cho bộ đếm mã — chạy TRƯỚC khi xoá tài sản của lô (cần mã của chúng), cùng giao dịch.
-     * Chỉ lùi bộ đếm mà lô đã dùng, và chỉ khi mọi số từ số nhỏ nhất của lô tới số hiện tại của bộ đếm đều là của lô:
-     * còn số nào trong khoảng đó không thuộc lô thì nó đã cấp cho tài sản khác — kể cả hồ sơ
-     * đã xoá, vốn không còn mang {@code school_id} của trường — và cấp lại là hai
-     * tài sản cùng một mã trên tem. Không lùi được thì để nguyên: hụt vài số không sai gì, trùng mã thì sai.
+     * Trả lại số thứ tự của lô cho bộ đếm mã thiết bị. Phải chạy trước khi xoá thiết bị của lô vì cần đọc mã của chúng. Chỉ lùi khi
+     * mọi số từ số nhỏ nhất của lô tới số hiện tại đều thuộc lô. Nếu không, số trong khoảng đó đã cấp cho thiết bị khác (kể cả hồ
+     * sơ đã xoá) và cấp lại sẽ trùng mã. Không lùi được thì để nguyên, chỉ hụt vài số.
      */
     private void rewindCodeSequences(long schoolId, Long[] equipmentIds) {
         if (equipmentIds.length == 0) {
@@ -1559,16 +1521,12 @@ public class OnboardingService {
         return created.getOrDefault(resource, List.of()).toArray(Long[]::new);
     }
 
-    /** Loại danh mục của lô; {@code null} là lô dữ liệu đầu vào của một trường. */
+    /** Loại danh mục của lô, {@code null} là lô dữ liệu đầu vào của một trường. */
     private CatalogImports.Kind kindOf(long id) {
         return CatalogImports.kindOf(batchRow(id).get("kind"));
     }
 
-    /** Tên trang lưu ở {@code data_import_rows.sheet}: lô danh mục chỉ có một trang, mang tên loại. */
-    /**
-     * Tên tệp của lô mới: trùng tên một lô trước của cùng trường (lô danh mục: cùng không trường) thì thêm "(2)", "(3)"…
-     * trước đuôi tệp như Windows — danh sách lô không còn hai dòng tên y hệt.
-     */
+    /** Tên tệp của lô mới. Trùng tên một lô trước của cùng trường (hoặc cùng là lô danh mục) thì thêm "(2)", "(3)"… */
     String uniqueFileName(Long schoolId, String filename) {
         String name = filename == null || filename.isBlank() ? "tep-nhap.xlsx" : filename.trim();
         int dot = name.lastIndexOf('.');
@@ -1584,7 +1542,7 @@ public class OnboardingService {
         return candidate;
     }
 
-    /** Trường đã khoá khai thiết bị ban đầu (chốt số dư đầu kỳ). */
+    /** Trường đã khoá khai thiết bị ban đầu (chốt số dư đầu kỳ) chưa. */
     private boolean equipmentLocked(Long schoolId) {
         return schoolId != null && Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM school_opening_balances WHERE school_id = ?)", Boolean.class, schoolId));
@@ -1600,7 +1558,7 @@ public class OnboardingService {
         return kind != null ? kind.name() : sheet(key).name();
     }
 
-    /** Lô danh mục: đổi tuỳ chọn ngừng mục không có trong tệp rồi kiểm tra lại. */
+    /** Đổi tuỳ chọn ngừng mục không có trong tệp của lô danh mục rồi kiểm tra lại. */
     @Transactional
     public Batch setDeactivate(long id, boolean deactivateMissing) {
         requireDraft(id);
@@ -1612,7 +1570,7 @@ public class OnboardingService {
         return summary(id);
     }
 
-    /** Lô danh mục mới từ tệp. */
+    /** Tạo lô danh mục mới từ tệp. */
     @Transactional
     public Batch uploadCatalog(String kindKey, String filename, byte[] content, boolean deactivateMissing) {
         CatalogImports.Kind kind = CatalogImports.Kind.of(kindKey);

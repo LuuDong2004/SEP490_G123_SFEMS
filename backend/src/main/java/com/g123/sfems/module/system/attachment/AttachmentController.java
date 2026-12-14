@@ -38,28 +38,21 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.RequestBody;
 
 /**
- * {@code /api/attachments} — tệp gắn vào phiếu và hồ sơ thiết bị.
+ * API tệp đính kèm {@code /api/attachments} của phiếu, thiết bị và các bản ghi khác.
  *
- * <p>Không có mã quyền {@code attachments:*}. Đọc tệp của một phiếu cần quyền
- * ĐỌC phiếu đó, thêm hoặc xoá tệp cần quyền SỬA phiếu đó — cả mã quyền lẫn phạm
- * vi dữ liệu, hỏi qua {@link RecordAccessRegistry}. Một mã quyền riêng cho tệp
- * sẽ mở ra đúng cái lỗ ấy: người không được xem phiếu ghi tăng vẫn tải được hoá
- * đơn của nó.
+ * <p>Không có mã quyền riêng. Xem tệp cần quyền xem bản ghi gốc, thêm hoặc xoá tệp cần quyền sửa bản ghi gốc, kiểm qua
+ * {@link RecordAccessRegistry}. Nếu có mã quyền riêng thì người không xem được phiếu vẫn tải được hoá đơn của nó.
  *
- * <p>Nội dung tệp nằm trong MinIO ({@link ObjectStorage}), dòng chỉ giữ khoá đối tượng.
- * Dòng cũ còn {@code data} (chưa kịp chuyển) vẫn đọc được từ database.
+ * <p>Nội dung tệp nằm ở MinIO ({@link ObjectStorage}). Dòng cũ còn nội dung trong CSDL vẫn đọc được.
  */
 @RestController
 @RequestMapping("/api/attachments")
 public class AttachmentController {
 
-    /** 10 MB — đủ cho một bản scan nhiều trang, không đủ để cơ sở dữ liệu thành kho video. */
+    /** 10 MB, đủ cho một bản scan nhiều trang. */
     private static final long MAX_BYTES = 10L * 1024 * 1024;
 
-    /**
-     * Trần số ẢNH của một bản ghi (phòng, thiết bị…): đủ chụp các góc, không để kho thành album. PDF, tài liệu không
-     * tính vào đây. Giao diện ghi cùng số ("3/10 ảnh").
-     */
+    /** Số ảnh tối đa của một bản ghi, không tính PDF và tài liệu. Giao diện hiện cùng con số này. */
     static final int MAX_IMAGES = 10;
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
@@ -89,12 +82,8 @@ public class AttachmentController {
     }
 
     /**
-     * Tải một tệp lên. KHÔNG chạy trong một giao dịch bao trùm: đẩy tới 10 MB lên MinIO (có thể là MinIO
-     * dùng chung ở xa) trong lúc giữ một kết nối CSDL là để vài chục người cùng chụp ảnh tài sản chiếm
-     * hết pool. Thứ tự vẫn như {@link ObjectStorage} mô tả — đối tượng TRƯỚC, dòng SAU — chỉ là ba bước
-     * tách rời: kiểm quyền (giao dịch đọc ngắn), đẩy đối tượng (không kết nối nào), rồi một giao dịch
-     * ngắn kiểm quyền lần nữa và lưu dòng. Bước cuối hỏng thì gỡ đối tượng vừa đẩy — bù trừ thay cho
-     * lùi giao dịch.
+     * Tải một tệp lên. Không chạy trong một giao dịch bao ngoài, vì đẩy tệp lên MinIO có thể lâu và sẽ giữ kết nối CSDL.
+     * Thứ tự: kiểm quyền, đẩy tệp lên kho, rồi mở giao dịch ngắn kiểm quyền lần nữa và lưu dòng. Lưu hỏng thì gỡ tệp vừa đẩy.
      */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public AttachmentInfo upload(
@@ -102,12 +91,12 @@ public class AttachmentController {
             @RequestParam Long recordId,
             @RequestParam("file") MultipartFile file,
             @RequestParam(required = false) String note) throws IOException {
-        // Kiểm trước khi đẩy: người không có quyền không được đẩy được byte nào lên kho.
+        // Kiểm trước để người không có quyền không đẩy được gì lên kho.
         readTx.executeWithoutResult(status -> records.checkAttachmentsEditable(resource, recordId));
         if (file.isEmpty()) {
             throw new FieldValidationException("file", "Tệp rỗng");
         }
-        // Tài nguyên có thể siết luật riêng (ảnh đại diện cán bộ: chỉ ảnh, tối đa 2 MB).
+        // Resource có thể có giới hạn riêng, ví dụ ảnh đại diện cán bộ chỉ nhận ảnh tối đa 2 MB.
         var rules = records.rulesOf(resource);
         long maxBytes = rules.maxBytes() > 0 ? Math.min(rules.maxBytes(), MAX_BYTES) : MAX_BYTES;
         if (file.getSize() > maxBytes) {
@@ -121,7 +110,7 @@ public class AttachmentController {
                     ? "Chỉ nhận tệp " + String.join(", ", allowed.stream().sorted().map(e -> e.toUpperCase(Locale.ROOT)).toList())
                     : "Chỉ nhận PDF, ảnh, tài liệu văn phòng, TXT, CSV, ZIP hoặc XML hoá đơn điện tử");
         }
-        // Đuôi do người gửi đặt; nội dung thì không giả được bằng cách đổi tên.
+        // Người gửi đổi được đuôi tệp nên phải kiểm cả nội dung.
         byte[] head;
         try (InputStream in = file.getInputStream()) {
             head = in.readNBytes(8192);
@@ -145,25 +134,25 @@ public class AttachmentController {
         attachment.setResource(resource);
         attachment.setRecordId(recordId);
         attachment.setFileName(name);
-        // Content-Type suy từ đuôi đã kiểm, KHÔNG nhận của trình duyệt — nếu không, một tệp tự khai "text/html"
-        // sẽ được trả về đúng như vậy lúc tải xuống.
+        // Content-Type suy từ đuôi đã kiểm, không nhận của trình duyệt. Nếu nhận thì tệp tự khai "text/html" sẽ được trả về
+        // đúng như vậy khi tải xuống.
         String contentType = FileSignature.CONTENT_TYPES.get(extension);
         attachment.setContentType(contentType);
         attachment.setSizeBytes(file.getSize());
         attachment.setNote(trimmedNote == null || trimmedNote.isEmpty() ? null : trimmedNote);
-        // Đẩy lên kho TRƯỚC khi lưu dòng, ngoài mọi giao dịch.
+        // Đẩy lên kho trước khi lưu dòng, ngoài mọi giao dịch.
         String key = objectKey(resource, recordId, name);
         storage.put(key, file.getInputStream(), file.getSize(), contentType);
         attachment.setStorageKey(key);
         try {
             return tx.execute(status -> {
-                // Lần nữa, trong giao dịch ghi: quyền có thể đã đổi trong lúc tệp đang truyền.
+                // Kiểm lại vì quyền có thể đã đổi trong lúc tệp đang truyền.
                 records.checkAttachmentsEditable(resource, recordId);
                 Attachment saved = repository.save(attachment);
                 return repository.info(saved.getId()).orElseThrow();
             });
         } catch (RuntimeException | Error e) {
-            // Dòng không lưu được: gỡ đối tượng, nếu không nó thành mồ côi trong kho.
+            // Không lưu được dòng thì gỡ tệp, để kho không có tệp thừa.
             storage.discard(key);
             throw e;
         }
@@ -190,10 +179,7 @@ public class AttachmentController {
             String crop) {
     }
 
-    /**
-     * Đặt một ẢNH làm ảnh đại diện của bản ghi, kèm cách đóng khung vuông ("x,y,zoom"). Ảnh
-     * đại diện cũ (nếu có) bị bỏ dấu trong cùng giao dịch. Quyền là quyền ghi trên bản ghi gốc.
-     */
+    /** Đặt một ảnh làm ảnh đại diện, kèm vùng cắt vuông ("x,y,zoom"). Ảnh đại diện cũ bị bỏ dấu trong cùng giao dịch. */
     @PostMapping("/{id}/cover")
     @Transactional
     public AttachmentInfo cover(@PathVariable Long id, @Valid @RequestBody CoverRequest request) {
@@ -214,7 +200,7 @@ public class AttachmentController {
         return repository.info(id).orElseThrow();
     }
 
-    /** Vọng lại tệp vừa xoá — data provider có phân tích body trả về. */
+    /** Trả lại tệp vừa xoá vì giao diện đọc nội dung phản hồi của lệnh DELETE. */
     @DeleteMapping("/{id}")
     @Transactional
     public AttachmentInfo delete(@PathVariable Long id) {
@@ -222,20 +208,20 @@ public class AttachmentController {
         records.checkAttachmentsEditable(info.resource(), info.recordId());
         String key = repository.storageKeyOf(id);
         repository.deleteById(id);
-        // Xoá đối tượng SAU khi dòng đã chắc chắn mất; lùi lại thì tệp còn nguyên.
+        // Xoá trong kho sau commit. Giao dịch lùi lại thì tệp còn nguyên.
         storage.deleteAfterCommit(key);
         return info;
     }
 
-    /** {@code equipment/60/3f2a…-e1.jpg}: gom theo bản ghi, tên ngẫu nhiên nên không đè nhau. */
+    /** Khoá trong kho, ví dụ {@code equipment/60/3f2a….jpg}. Tên ngẫu nhiên nên không đè nhau. */
     static String objectKey(String resource, Long recordId, String fileName) {
         String ext = extension(fileName);
         return resource + "/" + recordId + "/" + UUID.randomUUID() + (ext.isEmpty() ? "" : "." + ext);
     }
 
     /**
-     * Tên tệp đem lưu: chỉ phần tên (trình duyệt cũ gửi cả đường dẫn "C:\...\a.pdf"), chuẩn hoá Unicode, bỏ ký tự
-     * điều khiển và ký tự không hợp lệ trong tên tệp; quá 255 ký tự thì giữ phần cuối (còn đuôi).
+     * Tên tệp để lưu: bỏ phần đường dẫn (trình duyệt cũ gửi cả "C:\...\a.pdf"), chuẩn hoá Unicode, bỏ ký tự không hợp lệ. Dài quá
+     * 255 ký tự thì giữ phần cuối để còn đuôi.
      */
     static String fileName(String original) {
         String name = original == null ? "" : original;

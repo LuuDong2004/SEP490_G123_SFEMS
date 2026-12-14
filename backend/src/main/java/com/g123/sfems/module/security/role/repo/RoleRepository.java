@@ -10,22 +10,15 @@ import org.springframework.data.jpa.repository.Query;
 /** Truy cập vai trò. */
 public interface RoleRepository extends JpaRepository<Role, Long>, JpaSpecificationExecutor<Role> {
 
-    /**
-     * Used to reject a duplicate code before the unique index does.
-     *
-     * <p>The index is still what guarantees uniqueness — this only turns the
-     * common case into a message naming the field, rather than a 409 about a
-     * constraint the person filling in the form has never heard of.
-     */
+    /** Kiểm trùng mã trước khi lưu để báo lỗi đúng ô. Chỉ mục duy nhất ở CSDL vẫn là lớp chặn cuối. */
     Optional<Role> findByCodeIgnoreCase(String code);
 
-    /** Chống trùng tên vai trong một loại tài khoản; {@code selfId} = vai đang sửa ({@code -1} khi tạo). */
+    /** Kiểm trùng tên vai trong cùng loại tài khoản. {@code selfId} là vai đang sửa, {@code -1} khi tạo mới. */
     boolean existsByRoleTypeAndNameIgnoreCaseAndIdNot(UserType roleType, String name, Long selfId);
 
     /**
-     * Số tài khoản đang mang vai. Khoá ngoại {@code RESTRICT} của {@code user_roles} vẫn là lớp chặn cuối, nhưng lỗi của nó
-     * chỉ ra câu chung "vi phạm ràng buộc" (D-002) — đếm trước để báo rõ vai đang gán cho bao nhiêu tài khoản. Đọc bảng nối
-     * vai – tài khoản, không đọc bảng của lát người dùng.
+     * Số tài khoản đang mang vai, để báo rõ khi xoá. Khoá ngoại của {@code user_roles} vẫn chặn, nhưng lỗi của nó chỉ ra câu
+     * chung chung.
      */
     @Query(value = "SELECT count(*) FROM user_roles WHERE role_id = :roleId", nativeQuery = true)
     long countHolders(Long roleId);
