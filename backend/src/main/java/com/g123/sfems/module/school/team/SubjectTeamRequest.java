@@ -9,7 +9,7 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 
-/** Payload tạo tổ bộ môn. Mã để trống thì máy chủ cấp theo quy tắc mã của trường (TO01…). */
+/** Body tạo tổ bộ môn. Mã để trống thì hệ thống tự cấp mã. */
 public record SubjectTeamRequest(
         @Text(value = FieldRule.CODE, label = "Mã tổ")
         String code,

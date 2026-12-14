@@ -40,14 +40,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Đợt kiểm kê. Ai thấy đợt nào được quyết định ở đây, không qua phạm vi dòng —
- * đợt không phải dữ liệu của một trường:
- * <ul>
- *   <li>Sở và quản trị viên thấy mọi đợt;</li>
- *   <li>UBND thấy đợt của mình và đợt toàn thành phố của Sở;</li>
- *   <li>trường thấy đợt của cơ quan quản lý mình và đợt toàn thành phố.</li>
- * </ul>
- * Chỉ cơ quan đã phát động được sửa, xoá, đóng đợt.
+ * Nghiệp vụ đợt kiểm kê: chuyên viên Sở lập và trình, lãnh đạo Sở duyệt thì đợt được phát động tới các trường.
+ * Phạm vi xem lọc ngay ở đây vì đợt không thuộc một trường: Sở và quản trị viên thấy mọi đợt,
+ * trường thấy đợt đã duyệt của cơ quan quản lý mình và của Sở. Chỉ cơ quan lập đợt được sửa, xoá.
  */
 @Service
 @Transactional(readOnly = true)
@@ -92,8 +87,7 @@ public class InventoryCampaignService {
     }
 
     /**
-     * {@code canOpen}: người xem mở được biên bản này — Sở / UBND không đọc biên bản còn ở bàn hiệu trưởng (125),
-     * nên màn tiến độ chỉ gắn đường dẫn khi mở được, thay vì để người bấm gặp "Không tìm thấy".
+     * Tiến độ của một trường. {@code canOpen} cho biết người xem có mở được biên bản không, để giao diện gắn đường dẫn.
      */
     public record ProgressRow(Long schoolId, String schoolCode, String schoolName, Long sessionId,
             String sessionCode, String status, boolean canOpen, int facilityChecked, int facilityTotal) {
@@ -104,10 +98,7 @@ public class InventoryCampaignService {
         }
     }
 
-    /**
-     * Cùng một cách chia với màn tiến độ: chưa lập phiếu / đang kiểm (nháp) / chờ duyệt / đã duyệt / bị từ chối
-     * (phiếu bị từ chối mà trường chưa lập phiếu khác — trước đây lẫn vào "chưa bắt đầu").
-     */
+    /** Số trường theo từng trạng thái: chưa lập phiếu, nháp, chờ duyệt, đã duyệt, bị từ chối. */
     public record Progress(int total, int notStarted, int drafting, int pending, int completed, int rejected,
             List<ProgressRow> schools) {
     }
@@ -118,8 +109,7 @@ public class InventoryCampaignService {
             String term = params.search().get();
             spec = spec.and((root, q, cb) -> ListParams.foldedLike(cb, root.get("title"), term));
         }
-        // Năm học trên header; trạng thái duyệt — dải đợt của trường chỉ lấy đợt đã duyệt, lọc ở máy chủ (lấy 20 đợt
-        // rồi lọc ở máy người dùng là mất đợt mới khi có nhiều đợt cũ).
+        // Lọc trạng thái ở máy chủ, vì lọc ở giao diện sau khi phân trang sẽ sót đợt mới.
         for (ListParams.Criterion c : params.filters()) {
             if (c.field().equals("schoolYear.id")) {
                 long yearId = Long.parseLong(c.value().trim());
@@ -144,12 +134,12 @@ public class InventoryCampaignService {
         apply(campaign, input);
         campaign.setSchoolYear(schoolYearOf(input.schoolYearId(), campaign.getCutoffDate()));
         requireNoTwin(campaign);
-        // Lập là NHÁP (308): chưa tới trường, chưa báo ai — trình rồi Lãnh đạo Sở duyệt mới phát động.
+        // Đợt mới là nháp, chưa báo cho trường. Lãnh đạo Sở duyệt mới phát động.
         campaign.setStatus(Status.DRAFT);
         return repository.save(campaign);
     }
 
-    /** Chuyên viên trình đợt nháp: chờ Lãnh đạo Sở duyệt, báo lãnh đạo cùng cơ quan. */
+    /** Chuyên viên trình đợt nháp, báo lãnh đạo cùng cơ quan. */
     @Transactional
     public InventoryCampaign submit(Long id) {
         requireNotOver(owned(id));
@@ -176,7 +166,7 @@ public class InventoryCampaignService {
         return saved;
     }
 
-    /** Lãnh đạo Sở duyệt: đợt được phát động — các trường thấy đợt và được báo. */
+    /** Lãnh đạo Sở duyệt, đợt được phát động và báo cho các trường. */
     @Transactional
     public InventoryCampaign approve(Long id, String note) {
         requireNotOver(get(id));
@@ -187,7 +177,7 @@ public class InventoryCampaignService {
         campaign.setApprovedById(CurrentUser.id().orElse(null));
         campaign.setApprovalNote(trimToNull(note));
         InventoryCampaign saved = repository.save(campaign);
-        // Người lập đợt được báo đợt đã duyệt (trường đã được báo qua CampaignLaunched).
+        // Báo người lập đợt. Các trường được báo qua sự kiện CampaignLaunched.
         Long author = jdbc.queryForObject("SELECT created_by_id FROM inventory_campaigns WHERE id = ?", Long.class, id);
         if (author != null && !author.equals(CurrentUser.id().orElse(null))) {
             notifications.notify(NotificationType.VOUCHER_RESULT, author, NotificationLevel.SUCCESS,
@@ -201,10 +191,10 @@ public class InventoryCampaignService {
         return saved;
     }
 
-    /** Đợt dài nhất (tháng) tính từ ngày hiệu lực. */
+    /** Thời gian tối đa của một đợt, tính từ ngày hiệu lực. */
     static final int MAX_MONTHS = 12;
 
-    /** Đợt đã quá ngày kết thúc thì không trình, không duyệt — phát động tới trường một đợt đã hết hạn là vô nghĩa. */
+    /** Đợt đã quá ngày kết thúc thì không trình, không duyệt được. */
     private static void requireNotOver(InventoryCampaign campaign) {
         if (campaign.getDeadline() != null
                 && campaign.getDeadline().isBefore(LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")))) {
@@ -212,7 +202,7 @@ public class InventoryCampaignService {
         }
     }
 
-    /** Lãnh đạo Sở trả lại (bắt buộc ghi lý do): đợt về nháp để chuyên viên sửa rồi trình lại. */
+    /** Lãnh đạo Sở trả đợt về nháp, bắt buộc ghi lý do. */
     @Transactional
     public InventoryCampaign returnToDraft(Long id, String note) {
         String reason = trimToNull(note);
@@ -235,7 +225,7 @@ public class InventoryCampaignService {
         return saved;
     }
 
-    /** Các nút người gọi bấm được trên đợt này. */
+    /** Các nút người gọi bấm được trên đợt. */
     public Set<String> actions(InventoryCampaign campaign) {
         Set<String> actions = new java.util.LinkedHashSet<>();
         boolean manage = canManage(campaign);
@@ -252,12 +242,7 @@ public class InventoryCampaignService {
         return actions;
     }
 
-    /**
-     * Một cơ quan không phát động hai đợt cùng ngày chốt số liệu: trường không biết lập phiếu theo
-     * đợt nào, và tiến độ bị chia đôi. Bấm Lưu hai lần, hay lập lại cho chắc, là cách danh sách ra
-     * mười bốn dòng giống hệt nhau. Đợt không có cờ đóng / mở lại (quyết định 13/12/2026), nên mọi
-     * đợt của cơ quan đều tính.
-     */
+    /** Một cơ quan không lập hai đợt cùng ngày hiệu lực, vì trường sẽ không biết lập phiếu theo đợt nào. */
     private void requireNoTwin(InventoryCampaign campaign) {
         Integer twins = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM inventory_campaigns
@@ -276,7 +261,7 @@ public class InventoryCampaignService {
         InventoryCampaign campaign = draft(owned(id));
         LocalDate cutoff = campaign.getCutoffDate();
         apply(campaign, input);
-        // Trường đã lập phiếu theo đợt thì ngày chốt số liệu đã dùng để đối chiếu sổ — không đổi được nữa.
+        // Trường đã lập phiếu theo đợt thì không đổi ngày hiệu lực được nữa.
         if (!cutoff.equals(campaign.getCutoffDate()) && hasSessions(id)) {
             throw new FieldValidationException("cutoffDate",
                     "Đã có trường lập phiếu kiểm kê theo đợt này — không đổi ngày hiệu lực được nữa");
@@ -286,7 +271,6 @@ public class InventoryCampaignService {
                     : campaign.getSchoolYear() == null ? null : campaign.getSchoolYear().getId(),
                     campaign.getCutoffDate()));
         }
-        // Đổi ngày chốt cũng không được thành hai đợt cùng ngày chốt.
         requireNoTwin(campaign);
         return repository.save(campaign);
     }
@@ -299,9 +283,8 @@ public class InventoryCampaignService {
     }
 
     /**
-     * Năm học của đợt: năm học được chọn (năm đang làm việc trên header), không chọn thì năm học bắt đầu gần nhất
-     * trước ngày chốt. Ngày chốt phải nằm trong năm học đó — từ ngày khai giảng tới trước năm học sau (kiểm kê cuối năm
-     * chốt vào hè vẫn thuộc năm vừa qua).
+     * Năm học của đợt, không chọn thì lấy năm học bắt đầu gần nhất trước ngày hiệu lực.
+     * Ngày hiệu lực phải từ ngày bắt đầu năm học tới trước năm học sau, nên kiểm kê vào hè vẫn thuộc năm vừa qua.
      */
     private SchoolYear schoolYearOf(Long requested, LocalDate cutoff) {
         Long yearId = requested != null ? requested : jdbc.query(
@@ -334,11 +317,7 @@ public class InventoryCampaignService {
         return campaign;
     }
 
-    /**
-     * Tiến độ: mỗi trường trong phạm vi đợt, với phiếu kiểm kê mới nhất của nó
-     * trong đợt (nếu có). Chỉ trường mà người xem đọc được — UBND xem tiến độ đợt
-     * toàn thành phố thì chỉ thấy các trường trên địa bàn mình.
-     */
+    /** Tiến độ của đợt: mỗi trường trong phạm vi người xem kèm phiếu kiểm kê của trường trong đợt. */
     public Progress progress(Long id) {
         InventoryCampaign campaign = get(id);
         DepartmentOfEducation body = campaign.getManagingBody();
@@ -366,7 +345,7 @@ public class InventoryCampaignService {
                 id, cityWide, body.getId());
         List<ProgressRow> mine = visibleSchools == null ? rows
                 : rows.stream().filter(r -> visibleSchools.contains(r.schoolId())).toList();
-        // Hỏi lại đúng phạm vi đọc của phiếu kiểm kê thay vì chép luật của nó sang đây.
+        // Hỏi đúng phạm vi đọc của phiếu kiểm kê, không viết lại luật ở đây.
         Set<Long> readable = readableSessions(mine);
         mine = mine.stream()
                 .map(r -> r.withCanOpen(r.sessionId() != null && readable.contains(r.sessionId())))
@@ -384,7 +363,7 @@ public class InventoryCampaignService {
                     case "DRAFT" -> drafting++;
                     case "PENDING" -> pending++;
                     case "REJECTED" -> rejected++;
-                    // APPROVED chỉ thoáng qua (duyệt xong chuyển ngay COMPLETED) — cùng nhóm "đã duyệt".
+                    // APPROVED chuyển ngay sang COMPLETED nên tính chung là đã duyệt.
                     default -> completed++;
                 }
             }
@@ -392,7 +371,7 @@ public class InventoryCampaignService {
         return new Progress(mine.size(), notStarted, drafting, pending, completed, rejected, mine);
     }
 
-    /** Biên bản trong danh sách mà người xem đọc được, theo phạm vi đọc của {@code inventory_sessions}. */
+    /** Các biên bản trong danh sách mà người xem đọc được. */
     private Set<Long> readableSessions(List<ProgressRow> rows) {
         List<Long> ids = rows.stream().map(ProgressRow::sessionId).filter(Objects::nonNull).toList();
         if (ids.isEmpty()) {
@@ -404,10 +383,7 @@ public class InventoryCampaignService {
         return sessions.findAll(spec).stream().map(InventorySession::getId).collect(Collectors.toSet());
     }
 
-    /**
-     * Người gọi thuộc cơ quan đã lập đợt. Quản trị viên chỉ xem đợt (Báo cáo 3 mục 4.4), không lập, trình, duyệt thay —
-     * nên không tính là người quản lý đợt.
-     */
+    /** Người gọi có thuộc cơ quan lập đợt không. Quản trị viên chỉ xem nên không tính. */
     public boolean canManage(InventoryCampaign campaign) {
         return principals.current()
                 .map(p -> p.managingBodyId() != null
@@ -426,7 +402,7 @@ public class InventoryCampaignService {
             if (isAdmin(principal) || isCityBody(principal.managingBodyId())) {
                 return cb.conjunction();
             }
-            // Ngoài cơ quan lập đợt (trường, UBND khác) chỉ thấy đợt đã duyệt — nháp, chờ duyệt là việc nội bộ cơ quan.
+            // Ngoài cơ quan lập đợt thì chỉ thấy đợt đã duyệt.
             Predicate approved = cb.equal(root.get("status"), Status.APPROVED);
             List<Predicate> any = new ArrayList<>();
             any.add(cb.and(cb.equal(root.get("managingBody").get("type"), ManagingBodyType.SO), approved));
@@ -440,7 +416,7 @@ public class InventoryCampaignService {
         };
     }
 
-    /** Trường mà người xem được thấy trong bảng tiến độ; {@code null} là tất cả. */
+    /** Các trường người xem thấy trong bảng tiến độ. null là tất cả. */
     private Set<Long> visibleSchools(RowLevelPrincipal principal) {
         if (isAdmin(principal) || isCityBody(principal.managingBodyId())) {
             return null;
@@ -451,12 +427,12 @@ public class InventoryCampaignService {
         return principal.schoolId() == null ? Set.of() : Set.of(principal.schoolId());
     }
 
-    /** Đợt mà người dùng hiện tại sửa được (cơ quan đã phát động) — dùng cho tệp đính kèm của đợt. */
+    /** Đợt người dùng sửa được, dùng cho tệp đính kèm. */
     public InventoryCampaign getWritable(Long id) {
         return draft(owned(id));
     }
 
-    /** Chỉ đợt NHÁP sửa / xoá / đổi tệp được: đã trình thì người duyệt đang xét, đã duyệt thì các trường đang làm theo. */
+    /** Chỉ đợt nháp mới sửa, xoá, đổi tệp được. */
     private static InventoryCampaign draft(InventoryCampaign campaign) {
         if (campaign.getStatus() != Status.DRAFT) {
             throw new FieldValidationException("status", campaign.getStatus() == Status.PENDING
@@ -491,7 +467,7 @@ public class InventoryCampaignService {
 
     private DepartmentOfEducation ownBody() {
         RowLevelPrincipal principal = principals.current().orElseThrow();
-        // Đợt luôn thuộc cơ quan của người lập; quản trị viên không chọn Sở để lập thay (chỉ xem, 284).
+        // Đợt luôn thuộc cơ quan của người lập.
         Long body = principal.managingBodyId();
         if (body == null) {
             throw new FieldValidationException("managingBody", "Chỉ Sở phát động được đợt kiểm kê");
@@ -524,7 +500,7 @@ public class InventoryCampaignService {
         if (input.note() != null) {
             campaign.setNote(input.note().isBlank() ? null : input.note().trim());
         }
-        // Mỗi lỗi gắn đúng ô của nó để form tô đỏ đúng chỗ.
+        // Mỗi lỗi gắn đúng ô để form tô đỏ đúng chỗ.
         if (campaign.getTitle() == null) {
             throw new FieldValidationException("title", "Vui lòng nhập tên đợt kiểm kê");
         }
@@ -537,7 +513,6 @@ public class InventoryCampaignService {
         if (campaign.getDeadline().isBefore(campaign.getCutoffDate())) {
             throw new FieldValidationException("deadline", "Ngày kết thúc không được trước ngày hiệu lực");
         }
-        // Một đợt kiểm kê không kéo dài quá một năm — quá thì là gõ nhầm năm.
         if (campaign.getDeadline().isAfter(campaign.getCutoffDate().plusMonths(MAX_MONTHS))) {
             throw new FieldValidationException("deadline", "Đợt kiểm kê kéo dài tối đa " + MAX_MONTHS + " tháng");
         }

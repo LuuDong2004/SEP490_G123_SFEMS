@@ -8,13 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 
-/**
- * Query string của danh sách phiếu nhập, dịch thành {@link Specification}.
- *
- * <p>Trường lạ thì bỏ qua chứ không từ chối, như mọi danh sách khác ở nền này:
- * một ô lọc mới ở frontend thoái hoá thành "không thu hẹp" thay vì làm trắng
- * bảng bằng lỗi 400.
- */
+/** Bộ lọc danh sách phiếu ghi tăng. Tham số lạ thì bỏ qua, không báo lỗi. */
 final class EquipmentIntakeSpecifications {
 
     private EquipmentIntakeSpecifications() {
@@ -38,7 +32,7 @@ final class EquipmentIntakeSpecifications {
             }
         }
 
-        // Năm học trên header; phiếu cũ chưa gắn năm học thì theo ngày phiếu.
+        // Phiếu cũ chưa gắn năm học thì lọc theo ngày ghi tăng.
         Long yearId = VoucherSpecs.schoolYearId(params);
         if (yearId != null) {
             specs.add((root, query, cb) -> {

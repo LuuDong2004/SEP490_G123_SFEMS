@@ -10,11 +10,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Phần chung trong DTO của mọi phiếu. Mỗi DTO gắn nó bằng {@code @JsonUnwrapped},
- * nên trên đường truyền các trường này nằm phẳng cạnh trường riêng của phiếu —
- * đúng hình {@code VoucherBase} mà màn hình đọc.
- */
+/** Phần chung của mọi phiếu trong response, gắn bằng {@code @JsonUnwrapped} nên nằm phẳng cạnh các trường riêng. */
 public record VoucherHeader(
         Long id,
         String code,

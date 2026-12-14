@@ -29,14 +29,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Phân công giáo viên theo năm học (docs/du-lieu-theo-nam-hoc.md §2.A, changelog 277): mỗi cán bộ một dòng mỗi năm học — điểm
- * trường, môn chính, các môn dạy. Hồ sơ cán bộ là một bản lâu dài; {@code staff.main_subject_id} / {@code staff_subjects}
- * / {@code staff.campus_id} là "phân công hiện tại": sửa phân công của NĂM HỌC HIỆN TẠI thì ghi cả hồ sơ, sửa hồ sơ
- * thì ghi phân công năm hiện tại ({@link #syncFromStaff}) — giai đoạn chuyển, các chỗ đang đọc hồ sơ không vỡ.
- *
- * <p>SQL thuần như đề nghị điều chỉnh (154): đọc trong phạm vi {@link VisibleSchools}, ghi chỉ trường của người gọi
- * (cơ sở của người gọi nếu tài khoản bị giới hạn một cơ sở). Sửa sau khi trường đã xác nhận khai năm học thì ghi lại lần
- * sửa cuối ({@link YearGuard}) — không khoá.
+ * Phân công giáo viên theo năm học: mỗi người một dòng mỗi năm, gồm cơ sở, môn chính và các môn dạy.
+ * Hồ sơ cán bộ giữ phân công của năm học hiện tại, nên sửa bên nào thì ghi sang bên kia
+ * ({@link #mirrorToStaff}, {@link #syncFromStaff}).
  */
 @Service
 @Transactional(readOnly = true)
@@ -63,10 +58,7 @@ public class StaffAssignmentService {
     public record CopyResult(Long fromYearId, String fromYearName, int copied, int skipped) {
     }
 
-    /**
-     * Báo dữ liệu năm học của trường vừa đổi — hồ sơ năm học đã xác nhận ghi lại lần sửa cuối. Hồ sơ năm học
-     * (yearprofile) cài nó; không có bean nào thì thôi.
-     */
+    /** Được gọi khi dữ liệu năm học của trường thay đổi. Phân hệ hồ sơ năm học cài, không có bean nào thì bỏ qua. */
     public interface YearGuard {
         void touched(Long schoolId, Long schoolYearId, Long campusId);
     }
@@ -86,12 +78,10 @@ public class StaffAssignmentService {
         this.guards = guards;
     }
 
-    // ------------------------------------------------------------------ đọc
-
     private static final String CAMPUS_OF = "(SELECT " + FacilityCounting.EFFECTIVE_CAMPUS + " FROM (SELECT 1) one"
             + FacilityCounting.campusJoins("a.campus_id", "a.school_id") + ")";
 
-    /** Phân công của một năm học (mặc định năm hiện tại) của một trường (mặc định trường người gọi). */
+    /** Phân công của một trường trong một năm học. Không nêu thì lấy trường của người gọi và năm học hiện tại. */
     public List<Assignment> list(Long schoolId, Long yearId, Long campusId, Long subjectId, String q) {
         Long school = schoolId != null ? schoolId : principal().schoolId();
         if (school == null) {
@@ -179,7 +169,7 @@ public class StaffAssignmentService {
         return out;
     }
 
-    /** Giáo viên đang làm việc của trường chưa có phân công trong năm học — lựa chọn của hộp "Phân công". */
+    /** Giáo viên đang làm việc chưa có phân công trong năm học. */
     public List<Candidate> candidates(Long yearId) {
         Long school = ownSchool();
         Long year = yearId != null ? yearId : currentYearId();
@@ -216,8 +206,6 @@ public class StaffAssignmentService {
                     subjects.getOrDefault(id, List.of()));
         }).toList();
     }
-
-    // ------------------------------------------------------------------ ghi
 
     @Transactional
     public Assignment create(Input in) {
@@ -281,10 +269,7 @@ public class StaffAssignmentService {
         return Map.of("id", id);
     }
 
-    /**
-     * Chép phân công của năm học liền trước sang năm {@code schoolYear}: bỏ cán bộ đã nghỉ / không còn là giáo viên và
-     * người đã có phân công năm này.
-     */
+    /** Chép phân công của năm học liền trước. Bỏ qua người đã nghỉ, không còn là giáo viên hoặc đã có phân công. */
     @Transactional
     public CopyResult copyFromPrevious(CopyRequest request) {
         Long school = ownSchool();
@@ -293,7 +278,7 @@ public class StaffAssignmentService {
         return copy(school, year, campuses.pinnedCampusIn(school));
     }
 
-    /** Chép cho một trường — khởi tạo năm học mới dùng chung. {@code onlyCampus}: chỉ phân công của cơ sở đó. */
+    /** Chép phân công cho một trường, dùng cả khi khởi tạo năm học mới. Có {@code onlyCampus} thì chỉ chép cơ sở đó. */
     @Transactional
     public CopyResult copy(Long school, Long year, Long onlyCampus) {
         guard(school, year, null);
@@ -337,10 +322,7 @@ public class StaffAssignmentService {
         return new CopyResult(from, (String) previous.get("name"), copied, skipped);
     }
 
-    /**
-     * Hồ sơ cán bộ vừa lưu (thêm / sửa / nhập): phân công của năm học hiện tại theo hồ sơ. Giáo viên đang làm việc thì
-     * có phân công; không còn là giáo viên thì bỏ.
-     */
+    /** Cập nhật phân công của năm học hiện tại theo hồ sơ cán bộ vừa lưu. Không còn là giáo viên thì bỏ phân công. */
     @Transactional
     public void syncFromStaff(Staff staff) {
         Long year = currentYearIdOrNull();
@@ -399,9 +381,7 @@ public class StaffAssignmentService {
         }
     }
 
-    // ------------------------------------------------------------------ nội bộ
-
-    /** Phân công của năm học hiện tại là "phân công hiện tại" trên hồ sơ cán bộ: ghi lại môn chính, môn dạy, điểm trường. */
+    /** Ghi phân công của năm học hiện tại ngược lại hồ sơ cán bộ. */
     private void mirrorToStaff(Long assignmentId) {
         Map<String, Object> a = jdbc.queryForMap("""
                 SELECT a.staff_id, a.campus_id, a.main_subject_id, y.is_current FROM staff_assignments a
@@ -452,7 +432,7 @@ public class StaffAssignmentService {
         return ref.id();
     }
 
-    /** Điểm trường của phân công: chọn thì phải thuộc trường, còn dùng; tài khoản một cơ sở chỉ cơ sở của mình. */
+    /** Kiểm cơ sở của phân công: thuộc trường, còn dùng. Tài khoản một cơ sở chỉ chọn được cơ sở của mình. */
     private Long campusOf(Long school, IdRef ref, Long fallback) {
         Long pinned = campuses.pinnedCampusIn(school);
         Long campus = ref != null && ref.id() != null ? ref.id() : fallback;

@@ -11,15 +11,8 @@ import com.g123.sfems.module.school.equipment.history.EquipmentHistoryService.Vo
 import org.springframework.stereotype.Component;
 
 /**
- * ĐƯỜNG DUY NHẤT để một phiếu đổi trạng thái của tài sản.
- *
- * <p>Mỗi setter ở đây làm hai việc cùng lúc: đổi giá trị trên tài sản và ghi một
- * dòng lịch sử kèm phiếu đã làm ra thay đổi. Phiếu nào tự gọi
- * {@code equipment.setRoom(...)} thì sổ đổi mà lịch sử không biết, và câu "máy
- * này về phòng này từ bao giờ, theo phiếu nào" không còn ai trả lời được.
- *
- * <p>Không lưu: tài sản được lấy ra trong giao dịch của phiếu, nên nó đã được
- * quản lý và sẽ được đẩy xuống khi giao dịch đóng.
+ * Đổi vị trí, người quản lý, trạng thái, tình trạng của thiết bị và ghi luôn một dòng lịch sử.
+ * Phiếu phải đổi qua lớp này, gọi thẳng setter của {@code Equipment} thì lịch sử bị thiếu.
  */
 @Component
 public class EquipmentLifecycle {
@@ -37,10 +30,7 @@ public class EquipmentLifecycle {
     }
 
     /**
-     * Người quản lý khi một phiếu đặt tài sản vào một phòng: người nhận ghi trên phiếu; phiếu không ghi thì
-     * CÁN BỘ PHỤ TRÁCH PHÒNG đó. Tài sản ghi tăng về kho là đang nằm trong tay thủ kho — để trống người quản
-     * lý là hồ sơ nói sai, và cán bộ phải mở từng hồ sơ ra điền tay (phản hồi của BA). Phòng chưa khai cán bộ phụ trách
-     * (hoặc không có phòng) thì trống, vì không có ai để điền.
+     * Người quản lý khi phiếu xếp thiết bị vào phòng: người nhận trên phiếu, không ghi thì lấy cán bộ phụ trách phòng.
      */
     public static Staff keeperOf(Staff receiver, Room room) {
         if (receiver != null) {
@@ -65,7 +55,7 @@ public class EquipmentLifecycle {
         history.change(item, action, "condition", from, conditionLabel(condition), voucher, note);
     }
 
-    /** Một sự kiện không đổi trường dữ liệu nào (vd. kiểm kê thấy đúng). */
+    /** Ghi một sự kiện không đổi dữ liệu nào, vd. kiểm kê thấy đúng. */
     public void event(Equipment item, Action action, VoucherRef voucher, String note) {
         history.event(item, action, voucher, note);
     }

@@ -19,26 +19,10 @@ import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Báo cáo BC-03 "Mức đáp ứng danh mục thiết bị tối thiểu": định mức, số hiện có, số thiếu, số thừa và tỷ lệ đáp ứng —
- * gộp theo đơn vị, môn học hoặc khối lớp.
- *
- * <p>Không tự tính định mức: mỗi trường lấy đúng các dòng của tab Định mức &amp; nhu cầu (NC-01,
- * {@link AdequacyService}) — thiết bị phòng bộ môn tính cho một phòng 45 học sinh nhân số phòng bộ môn của môn — rồi
- * chỉ CỘNG lại theo chiều đã chọn. Năm học đã qua lấy các dòng của chuẩn theo năm ({@link YearAdequacyService}, số
- * theo điều chỉnh), như trước.
- *
- * <ul>
- *   <li>Mọi cột ĐẾM LOẠI THIẾT BỊ, không cộng số lượng: cộng gam, ml với bộ, cái ra một con số vô nghĩa. Số loại theo
- *       định mức = loại phải có; hiện có = loại trường có ít nhất một cái dùng được; thiếu / thừa = loại dưới / trên số
- *       phải có; đủ = loại không thiếu (gồm cả loại thừa); chưa tính được = loại chưa tính được số phải có (thiếu số
- *       lớp, sĩ số, giáo viên). Đủ + thiếu + chưa tính được = số loại theo định mức.</li>
- *   <li><b>Tỷ lệ đáp ứng</b> = số loại đủ ÷ số loại theo định mức — cùng cách tính với NC-01 và bảng điều khiển.</li>
- *   <li><b>Khối lớp</b> theo các lớp áp dụng của dòng định mức; dòng áp cho mọi khối của cấp học là "Dùng chung các
- *       khối". Mỗi thiết bị một dòng (dòng định mức đòi nhiều nhất, như NC-01) nên nằm ở đúng một nhóm: cộng các nhóm
- *       ra đúng tổng của trường, chiều nào cũng cùng một dòng Tổng.</li>
- * </ul>
- * Phạm vi: tập trường lọc qua {@link ReportService#scope} (đã nối phạm vi người xem), rồi {@link AdequacyService}
- * giao lại với phạm vi người xem một lần nữa — trường chỉ thấy trường mình, Sở thấy các trường.
+ * Báo cáo mức đáp ứng danh mục thiết bị tối thiểu, gộp theo đơn vị, môn học hoặc khối lớp.
+ * Năm hiện tại lấy các dòng của {@link AdequacyService}, năm đã qua lấy của {@link YearAdequacyService}, ở đây chỉ
+ * cộng. Mọi cột đếm loại thiết bị, không cộng số lượng vì đơn vị tính khác nhau. Tỷ lệ = số loại đủ ÷ số loại theo định
+ * mức.
  */
 final class AdequacyReports {
 
@@ -64,12 +48,11 @@ final class AdequacyReports {
         this.yearStandards = yearStandards;
     }
 
-    /** Một thiết bị của danh mục tối thiểu ở một trường — đủ để cộng theo mọi chiều. */
+    /** Một thiết bị của danh mục tối thiểu ở một trường. */
     record Line(String subject, String gradeLevels, Integer required, int current, Integer shortage, Integer surplus,
             boolean met, boolean unknown) {
     }
 
-    /** Một trường và các dòng của nó. */
     record SchoolLines(Long id, String code, String name, String level, String levelCode, boolean hasEquipment,
             List<Line> lines) {
     }
@@ -124,7 +107,7 @@ final class AdequacyReports {
         Sum total = new Sum();
         for (SchoolLines s : schools) {
             if ("school".equals(group)) {
-                // Trường chưa có dòng nào (cấp học chưa có danh mục) vẫn có dòng — như trước, không biến mất khỏi bảng.
+                // Trường chưa có dòng nào (cấp học chưa có danh mục) vẫn hiện trên bảng.
                 Sum sum = sums.computeIfAbsent("s" + s.id(), k -> schoolHead(s));
                 s.lines().forEach(sum::add);
             } else {
@@ -138,7 +121,7 @@ final class AdequacyReports {
         List<Sum> ordered = new ArrayList<>(sums.values());
         ordered.sort(comparator(group));
         List<Map<String, Object>> rows = ordered.stream().map(Sum::row).collect(Collectors.toCollection(ArrayList::new));
-        // Dòng Tổng: tỷ lệ không cộng các dòng được — tính lại trên tổng số loại.
+        // Tỷ lệ của dòng Tổng tính lại trên tổng số loại, không cộng tỷ lệ các dòng.
         Map<String, Object> totals = new LinkedHashMap<>();
         totals.put("percent", percent(total.met, total.items));
         return new ReportService.Report(NAME, TITLE + " " + ReportService.groupTitle(group), reports.subtitle(p, null),
@@ -147,7 +130,7 @@ final class AdequacyReports {
 
     // ------------------------------------------------------------------ nguồn số liệu
 
-    /** Hiện tại: các dòng của NC-01 cho từng trường trong phạm vi và bộ lọc. */
+    /** Năm hiện tại: các dòng định mức của từng trường trong phạm vi và bộ lọc. */
     private List<SchoolLines> current(ReportService.Params p) {
         Set<Long> ids = new HashSet<>(jdbc.queryForList("SELECT s.id FROM schools s WHERE TRUE" + reports.scope("s.id", p),
                 Long.class));
@@ -155,7 +138,7 @@ final class AdequacyReports {
         adequacy.eachSchool(ids, p.campusId(), a -> {
             List<Line> lines = new ArrayList<>();
             for (AdequacyService.NormRow r : a.rows()) {
-                // Dòng tự chọn, dòng phụ lục không ghi số: không vào thống kê đủ / thiếu — như NC-01.
+                // Dòng tự chọn và dòng phụ lục không ghi số thì không tính đủ / thiếu.
                 if (r.minQuantity() == null || r.optional()) {
                     continue;
                 }
@@ -169,14 +152,11 @@ final class AdequacyReports {
         return out;
     }
 
-    /**
-     * Năm học đã qua: tính theo dữ liệu năm đó, thiết bị lấy sau đợt kiểm kê của năm — cùng số với màn chuẩn theo năm.
-     * Số theo điều chỉnh của trường (như cột Đã đạt trước đây).
-     */
+    /** Năm học đã qua: tính theo dữ liệu và đợt kiểm kê của năm đó, dùng số theo điều chỉnh của trường. */
     private List<SchoolLines> ofYear(ReportService.Params p) {
         Set<Long> schools = new HashSet<>(jdbc.queryForList("SELECT DISTINCT e.school_id FROM equipment e WHERE TRUE"
                 + reports.scope("e.school_id", p), Long.class));
-        // Dòng chuẩn theo năm không mang lớp áp dụng — đọc theo dòng định mức.
+        // Dòng chuẩn theo năm không mang lớp áp dụng nên đọc từ dòng định mức.
         Map<Long, String> grades = new HashMap<>();
         jdbc.query("SELECT id, grade_levels FROM equipment_norms WHERE grade_levels IS NOT NULL",
                 rs -> {
@@ -220,7 +200,7 @@ final class AdequacyReports {
         return sum;
     }
 
-    /** Khối của một dòng: các lớp áp dụng đã sắp; trống hoặc đủ mọi khối của cấp học là {@code null} (dùng chung). */
+    /** Các khối của một dòng, đã sắp. Trống hoặc đủ mọi khối của cấp học thì trả {@code null} (dùng chung). */
     static List<Integer> grades(String gradeLevels, String levelCode) {
         if (gradeLevels == null || gradeLevels.isBlank()) {
             return null;
@@ -249,7 +229,7 @@ final class AdequacyReports {
         sum.head.put("name", g == null ? SHARED_GRADES
                 : "Khối " + g.stream().map(String::valueOf).collect(Collectors.joining(", ")));
         int level = LEVEL_ORDER.indexOf(s.levelCode());
-        // Cấp học theo thứ tự TH → THCS → THPT, trong cấp theo khối nhỏ nhất; dùng chung xuống cuối cấp.
+        // Cấp học theo thứ tự TH, THCS, THPT. Trong cấp theo khối nhỏ nhất, dòng dùng chung xuống cuối.
         sum.order = new Comparable<?>[] {level < 0 ? LEVEL_ORDER.size() : level, g == null ? Integer.MAX_VALUE : g.get(0),
                 g == null ? 0 : g.size(), String.valueOf(sum.head.get("name"))};
         return sum;
@@ -259,12 +239,11 @@ final class AdequacyReports {
         Collator vi = Collator.getInstance(Locale.forLanguageTag("vi"));
         Comparator<Sum> byName = (x, y) -> vi.compare(String.valueOf(x.head.get("name")), String.valueOf(y.head.get("name")));
         return switch (group) {
-            // Môn: theo tên; dòng "Chưa gắn môn" cuối.
+            // Dòng "Chưa gắn môn" đứng cuối.
             case "subject" -> Comparator.<Sum, Boolean>comparing(x -> NO_SUBJECT.equals(x.head.get("name")))
                     .thenComparing(byName);
             case "grade" -> AdequacyReports::compareOrder;
-            // Trường: trường đã nhập thiết bị lên trước, tỷ lệ thấp nhất trước (như tổng hợp của NC-01) — trường chưa
-            // nhập gì 0% không che trường thật sự đang thiếu.
+            // Trường đã nhập thiết bị lên trước, tỷ lệ thấp trước. Trường chưa nhập gì xuống cuối.
             default -> Comparator.<Sum, Boolean>comparing(x -> !x.hasEquipment)
                     .thenComparing(x -> x.items == 0 ? Integer.MAX_VALUE : percent(x.met, x.items))
                     .thenComparing(byName);
@@ -307,7 +286,7 @@ final class AdequacyReports {
         return new ReportService.Column(key, label, type);
     }
 
-    /** Phần trăm làm tròn; không có loại nào phải có thì không có tỷ lệ. */
+    /** Phần trăm làm tròn. Không có loại nào phải có thì trả null. */
     static Integer percent(int part, int whole) {
         return whole == 0 ? null : Math.round(part * 100f / whole);
     }

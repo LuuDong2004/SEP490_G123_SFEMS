@@ -12,9 +12,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 /**
- * "Thêm nhanh" như MISA: một khối, N lớp, tên lớp ghép từ tiền tố và số thứ tự — khối 6, tiền tố
- * "6A", từ 1, 4 lớp → 6A1, 6A2, 6A3, 6A4; hoặc theo chữ ({@code letters}): tiền tố "6", từ 1,
- * 3 lớp → 6A, 6B, 6C. Lớp đã có trong năm học thì bỏ qua, không báo lỗi.
+ * Body thêm nhanh nhiều lớp cùng khối. Tên lớp ghép từ tiền tố và số thứ tự, ví dụ tiền tố "6A", từ 1, 4 lớp
+ * thì ra 6A1 đến 6A4.
  */
 public record SchoolClassBulkRequest(
         IdRef school,
@@ -37,6 +36,6 @@ public record SchoolClassBulkRequest(
         @Num(value = NumberRule.COUNT, label = "Sĩ số")
         @Max(value = 200, message = "Sĩ số tối đa 200")
         Integer studentCount,
-        /** {@code true}: hậu tố là CHỮ (6A, 6B, 6C — số thứ tự 1 = A); vắng / {@code false}: là số (6A1, 6A2). */
+        /** {@code true} thì đánh thứ tự bằng chữ (6A, 6B, 6C), ngược lại bằng số (6A1, 6A2). */
         Boolean letters) {
 }

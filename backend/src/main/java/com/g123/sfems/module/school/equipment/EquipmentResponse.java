@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-/** Hình dạng trên đường truyền của một thiết bị. */
+/** Hồ sơ thiết bị trả về giao diện. */
 public record EquipmentResponse(
         Long id,
         String code,
@@ -29,9 +29,9 @@ public record EquipmentResponse(
         String note,
         RefSummary school,
         RefSummary catalog,
-        /** Thiết bị ngoài danh mục của Sở (trường tự thêm — đồ tự làm, được tài trợ, mua ngoài danh mục). */
+        /** Thiết bị ngoài danh mục của Sở, do trường tự thêm. */
         boolean outOfCatalog,
-        /** Môn học của thiết bị trong danh mục — môn chính trước, rồi các môn thêm (108). */
+        /** Môn của thiết bị trong danh mục, môn chính đứng trước. */
         List<RefSummary> subjects,
         String trackingType,
         PhysicalDigitalType physicalOrDigital,
@@ -59,18 +59,15 @@ public record EquipmentResponse(
         RefSummary manager,
         EquipmentCondition condition,
         AssetStatus status,
-        /**
-         * Phiếu nhập đã sinh ra tài sản này — {@code null} với tài sản nhập tay.
-         * Mã ở đây là SỐ PHIẾU, nên màn chi tiết dẫn ngược về chứng từ được.
-         */
+        /** Phiếu ghi tăng đã sinh ra thiết bị, null với thiết bị nhập tay. Mã là số phiếu. */
         RefSummary intake,
-        /** Chứng từ của dòng phiếu nhập đã sinh ra tài sản — nhà cung cấp, hoá đơn; {@code null} với tài sản nhập tay. */
+        /** Nhà cung cấp và hoá đơn của dòng phiếu ghi tăng, null với thiết bị nhập tay. */
         IntakeDocument intakeDocument,
-        /** Hồ sơ đã chuẩn chưa — chỉ tài sản hồ sơ chuẩn mới vào được phiếu nghiệp vụ. */
+        /** Hồ sơ đã đủ thông tin chuẩn chưa. */
         Boolean profileComplete,
-        /** Hồ sơ còn thiếu gì, để màn hình nói ra thay vì chỉ một nhãn "chưa đủ". */
+        /** Các thông tin còn thiếu của hồ sơ. */
         List<String> missingProfile,
-        /** Mã trước khi chuẩn hoá, nếu có. */
+        /** Mã trước khi được cấp mã chuẩn. */
         String legacyCode,
         Instant createdAt,
         Instant updatedAt,
@@ -104,8 +101,9 @@ public record EquipmentResponse(
                 rowLevel == null ? Map.of() : rowLevel.capabilities(item));
     }
 
-    /** Chứng từ của dòng phiếu nhập; {@code lineId} để đọc tệp hoá đơn gắn theo dòng. */
-    /** {@code documentId}: hoá đơn của phiếu (254) — tệp hoá đơn gắn vào đó; phiếu trước 254 còn tệp theo {@code lineId}. */
+    /**
+     * Chứng từ của dòng phiếu ghi tăng. Tệp hoá đơn gắn theo {@code documentId}, phiếu cũ còn gắn theo {@code lineId}.
+     */
     public record IntakeDocument(Long lineId, String supplier, String documentNo, LocalDate documentDate, Long documentId) {
     }
 
@@ -118,10 +116,7 @@ public record EquipmentResponse(
                 line.effectiveDocumentDate(), line.documentId());
     }
 
-    /**
-     * Phiếu nhập rút gọn, lấy qua dòng phiếu. Tên là số chứng từ của đợt nhập
-     * nên ô này đọc được mà không phải gọi thêm một request nữa.
-     */
+    /** Phiếu ghi tăng rút gọn của thiết bị. */
     private static RefSummary intakeOf(Equipment item) {
         EquipmentIntakeLine line = item.getIntakeLine();
         if (line == null || line.getIntake() == null) {

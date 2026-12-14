@@ -24,11 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Lưu trữ báo cáo. {@code POST /api/reports/{name}/snapshots} lưu báo cáo với đúng bộ lọc đang xem;
- * {@code /api/report_snapshots} liệt kê, mở, xuất Excel, xoá bản đã lưu. Cùng quyền {@code reports:read} với xem báo
- * cáo — ai xem được báo cáo thì lưu được; xem bản nào thì theo nơi lập ({@link ReportSnapshotService}).
- */
+/** API lưu trữ báo cáo: lưu bản đang xem, liệt kê, mở, xuất Excel và xoá bản đã lưu. */
 @RestController
 public class ReportSnapshotController {
 
@@ -83,7 +79,7 @@ public class ReportSnapshotController {
         return snapshots.delete(id);
     }
 
-    /** Bản lưu ra Excel — đúng số liệu lúc lưu, không tính lại. */
+    /** Xuất bản lưu ra Excel với số liệu lúc lưu, không tính lại. */
     @GetMapping("/api/report_snapshots/{id}/export")
     @PreAuthorize("hasAuthority('reports:export')")
     @SuppressWarnings("unchecked")

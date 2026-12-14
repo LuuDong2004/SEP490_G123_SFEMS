@@ -7,12 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Lọc theo CƠ SỞ cho SQL thuần của báo cáo (giai đoạn 3) — cùng luật với màn hình: bản ghi gắn phòng theo cơ sở
- * thực của phòng ({@link FacilityCounting#roomInCampusSql}), không phòng → cơ sở chính; phiếu theo đúng hình dạng
- * của {@code VoucherCampus} (phiếu CHẠM cơ sở khi phòng / thiết bị ở đầu phiếu hoặc trên một dòng thuộc cơ sở; không
- * phòng, không thiết bị → cơ sở chính), viết lại bằng SQL trên tên bảng / cột.
- *
- * <p>Mọi vế chỉ ghép id số ({@code long}), có khoảng trắng hai đầu; {@code campusId == null} thì rỗng.
+ * Điều kiện SQL lọc theo cơ sở cho báo cáo, cùng luật với {@code VoucherCampus} và
+ * {@link FacilityCounting#roomInCampusSql}. Chỉ ghép id số vào SQL. {@code campusId} null thì trả chuỗi trắng.
  */
 final class ReportCampus {
 
@@ -20,7 +16,7 @@ final class ReportCampus {
     record Lines(String table, String fk, List<String> rooms, List<String> equipment) {
     }
 
-    /** Hình dạng SQL của một loại phiếu — bản song song của {@code VoucherCampus.Shape} cho từng bảng. */
+    /** Các cột của một loại phiếu dùng để xác định cơ sở, tương ứng {@code VoucherCampus.Shape}. */
     record Shape(List<String> rooms, List<String> equipment, List<Lines> lines, List<String> campuses) {
 
         static Shape of(List<String> rooms, List<String> equipment, Lines... lines) {
@@ -28,7 +24,7 @@ final class ReportCampus {
         }
     }
 
-    /** Theo {@code campusShape()} của từng service phiếu — đổi một bên thì đổi bên kia. */
+    /** Phải khớp {@code campusShape()} của từng service phiếu. */
     static final Map<String, Shape> SHAPES = Map.ofEntries(
             Map.entry("equipment_intakes", Shape.of(List.of(), List.of(),
                     new Lines("equipment_intake_lines", "intake_id", List.of("room_id"), List.of()))),
@@ -44,7 +40,7 @@ final class ReportCampus {
         this.campuses = campuses;
     }
 
-    /** Bản ghi gắn phòng {@code roomIdExpr} (trống = cơ sở chính) của trường {@code schoolIdExpr}. */
+    /** Bản ghi gắn phòng {@code roomIdExpr}. Không có phòng thì tính ở cơ sở chính. */
     static String room(String roomIdExpr, String schoolIdExpr, Long campusId) {
         if (campusId == null) {
             return " ";
@@ -52,7 +48,7 @@ final class ReportCampus {
         return FacilityCounting.roomInCampusSql(roomIdExpr, schoolIdExpr, String.valueOf(campusId.longValue()));
     }
 
-    /** Bản ghi mang cơ sở của chính nó (khối nhà, cơ sở): cơ sở ghi trên nó nếu còn dùng, không thì cơ sở chính. */
+    /** Bản ghi tự mang cơ sở (khối nhà, cán bộ). Cơ sở không còn dùng hoặc để trống thì tính ở cơ sở chính. */
     static String own(String campusIdExpr, String schoolIdExpr, Long campusId) {
         if (campusId == null) {
             return " ";
@@ -60,7 +56,7 @@ final class ReportCampus {
         return FacilityCounting.ownCampusInSql(campusIdExpr, schoolIdExpr, String.valueOf(campusId.longValue()));
     }
 
-    /** Phiếu bảng {@code table} (bí danh {@code alias}) chạm cơ sở {@code campusId}. */
+    /** Phiếu có phòng hoặc thiết bị thuộc cơ sở {@code campusId}. {@code alias} là bí danh của bảng phiếu. */
     String voucher(String table, String alias, Long campusId) {
         if (campusId == null) {
             return " ";
@@ -105,7 +101,7 @@ final class ReportCampus {
                 + (main ? " OR (ce.room_id IS NULL AND ce.school_id = " + school + ")" : "") + "))";
     }
 
-    /** Phiếu của trường không trỏ tới phòng, thiết bị nào — thuộc cơ sở chính. */
+    /** Phiếu không trỏ tới phòng, thiết bị nào thì thuộc cơ sở chính. */
     private static String noAnchor(Shape shape, String alias, long school) {
         List<String> none = new ArrayList<>();
         none.add(alias + ".school_id = " + school);

@@ -10,10 +10,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/**
- * Payload sửa lớp học, ngữ nghĩa patch: vắng là để nguyên. Giáo viên chủ nhiệm và phòng học xoá
- * được bằng {@code {"id": null}}.
- */
+/** Body sửa lớp học. Ô null là giữ nguyên, bỏ giáo viên chủ nhiệm hoặc phòng thì gửi {@code {"id": null}}. */
 public record SchoolClassPatchRequest(
         @Size(min = 1, message = "Vui lòng nhập tên lớp")
         @Text(value = FieldRule.SHORT_TEXT, label = "Tên lớp", max = 64)

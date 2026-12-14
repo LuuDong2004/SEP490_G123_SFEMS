@@ -14,21 +14,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tổng hợp chênh lệch kiểm kê: một biên bản theo phòng (kho là phòng loại kho, chưa xếp phòng cũng tính là kho) và
- * theo môn học của thiết bị; một đợt theo trường.
- *
- * <p>Đếm theo sổ (phòng ghi trên sổ lúc lập phiếu), cùng định nghĩa với {@code InventoryLine.discrepancies}: không
- * thấy → thiếu; thấy ở phòng khác → sai vị trí; thấy mà tình trạng khác sổ → sai tình trạng; khớp là thấy và không lệch
- * gì (kể cả số lượng lô).
- *
- * <p>Nối thiết bị bằng LEFT JOIN: hồ sơ đã Mất có thể bị xoá sau khi biên bản duyệt (296), dòng vẫn được đếm — chỉ mất
- * môn học, rơi vào nhóm "Dùng chung".
+ * Tổng hợp chênh lệch kiểm kê theo phòng và môn của một biên bản, hoặc theo trường của một đợt.
+ * Cách đếm phải khớp {@code InventoryLine.discrepancies}. LEFT JOIN thiết bị vì hồ sơ đã Mất có thể bị xoá sau khi
+ * duyệt.
  */
 @Service
 @Transactional(readOnly = true)
 public class InventoryDiscrepancies {
 
-    /** Một nhóm: phòng, môn hoặc trường. {@code storeroom} chỉ có nghĩa khi nhóm theo phòng. */
+    /** Số đếm của một nhóm (phòng, môn hoặc trường). {@code storeroom} chỉ dùng khi nhóm theo phòng. */
     public record Row(Long id, String name, boolean storeroom, int total, int checked, int matched, int missing,
             int wrongRoom, int wrongCondition) {
     }
@@ -36,7 +30,7 @@ public class InventoryDiscrepancies {
     public record SessionBreakdown(List<Row> rooms, List<Row> subjects) {
     }
 
-    /** Một trường trong đợt: biên bản của trường (nếu người xem mở được) và số chênh lệch của nó. */
+    /** Một trường trong đợt, biên bản của trường (nếu người xem mở được) và số chênh lệch. */
     public record SchoolRow(Long schoolId, String schoolCode, String schoolName, Long sessionId, String sessionCode,
             String status, Row counts, int surplus) {
     }
@@ -78,7 +72,7 @@ public class InventoryDiscrepancies {
         this.jdbc = jdbc;
     }
 
-    /** Chênh lệch của một biên bản theo phòng và theo môn. Đọc biên bản qua phạm vi đọc trước. */
+    /** Chênh lệch của một biên bản theo phòng và theo môn. */
     public SessionBreakdown session(Long id) {
         sessions.get(id);
         List<Row> rooms = jdbc.query("SELECT room_id, room_name, storeroom, " + COUNTS
@@ -97,10 +91,7 @@ public class InventoryDiscrepancies {
         return new SessionBreakdown(rooms, subjects);
     }
 
-    /**
-     * Chênh lệch theo trường của một đợt. Cùng danh sách trường với bảng tiến độ ({@code progress}); số chỉ có ở biên
-     * bản người xem mở được — Sở / UBND không xem số của biên bản còn ở bàn hiệu trưởng.
-     */
+    /** Chênh lệch theo trường của một đợt. Biên bản người xem không mở được thì không có số. */
     public List<SchoolRow> campaign(Long id) {
         List<ProgressRow> schools = campaigns.progress(id).schools();
         List<Long> ids = schools.stream().filter(ProgressRow::canOpen).map(ProgressRow::sessionId)

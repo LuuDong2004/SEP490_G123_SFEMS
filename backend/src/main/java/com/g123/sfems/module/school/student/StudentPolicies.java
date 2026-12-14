@@ -4,10 +4,7 @@ import com.g123.sfems.domain.school.student.Student;
 import com.g123.sfems.module.school.base.SchoolOwnedPolicies;
 import org.springframework.stereotype.Component;
 
-/**
- * Học sinh dưới phạm vi dòng theo trường, như lớp — chính sách chép từ {@code school_classes} ở 304, CHỈ cho vai loại
- * trường. Vai không có chính sách (Sở, quản trị) không thấy dòng nào ({@code NONE}).
- */
+/** Phân quyền dòng của học sinh theo trường. Chỉ vai trò của trường có chính sách, vai trò khác không thấy dòng nào. */
 @Component
 public class StudentPolicies extends SchoolOwnedPolicies<Student> {
 

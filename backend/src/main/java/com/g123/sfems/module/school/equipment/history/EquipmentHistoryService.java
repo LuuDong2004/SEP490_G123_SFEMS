@@ -16,17 +16,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Ghi lịch sử thiết bị. Mọi phiếu gọi vào đây khi nó làm đổi một tài sản.
- *
- * <p>Không kiểm quyền: nó chỉ được gọi từ bên trong một thao tác đã được kiểm
- * (phiếu được duyệt, hồ sơ được sửa), và cùng giao dịch với thao tác đó — nên
- * thao tác cuộn lại thì dòng lịch sử cũng mất theo, không bao giờ có lịch sử
- * của một việc chưa xảy ra.
+ * Ghi lịch sử thiết bị. Không kiểm quyền vì chỉ được gọi bên trong thao tác đã kiểm, cùng giao dịch với thao tác đó.
  */
 @Service
 public class EquipmentHistoryService {
 
-    /** Phiếu làm ra thay đổi — {@code null} khi là sửa tay trên hồ sơ. */
+    /** Phiếu làm ra thay đổi, null khi sửa tay trên hồ sơ. */
     public record VoucherRef(String resource, Long id, String code) {
 
         public static VoucherRef of(String resource, SchoolVoucher voucher) {
@@ -46,13 +41,13 @@ public class EquipmentHistoryService {
         this.jdbc = jdbc;
     }
 
-    /** Một sự kiện (ghi tăng, kiểm kê thấy đúng) không gắn với một trường dữ liệu cụ thể. */
+    /** Ghi một sự kiện không gắn với ô dữ liệu cụ thể (ghi tăng, kiểm kê thấy đúng). */
     @Transactional
     public void event(Equipment equipment, Action action, VoucherRef voucher, String note) {
         save(equipment, action, null, null, null, voucher, note);
     }
 
-    /** Một trường dữ liệu đổi giá trị. Không đổi thì không ghi gì. */
+    /** Ghi một ô dữ liệu đổi giá trị. Không đổi thì không ghi. */
     @Transactional
     public void change(Equipment equipment, Action action, String field, String from, String to,
             VoucherRef voucher, String note) {
@@ -63,13 +58,8 @@ public class EquipmentHistoryService {
     }
 
     /**
-     * Cùng một sự kiện (và, nếu {@code field} khác null, cùng một thay đổi trường dữ liệu) cho NHIỀU tài
-     * sản, ghi bằng một lệnh JDBC gom lô. Bảng lịch sử dùng khoá IDENTITY nên Hibernate không gom được
-     * các INSERT của nó — một phiếu nhập 500 tài sản là 500–1.000 lượt đi về chỉ cho lịch sử. Cùng giao
-     * dịch với người gọi (JdbcTemplate dùng chính kết nối của giao dịch JPA), nên cuộn lại vẫn mất theo.
-     *
-     * @param to giá trị mới theo từng tài sản; {@code null} (hoặc bằng {@code from}) thì tài sản đó không có
-     *           dòng thay đổi — như {@link #change}
+     * Ghi cùng một sự kiện cho nhiều thiết bị bằng một lệnh JDBC gom lô,
+     * vì bảng lịch sử dùng khoá IDENTITY nên Hibernate không gom được INSERT.
      */
     @Transactional
     public void eventAll(List<Equipment> equipment, Action action, VoucherRef voucher, String note) {
@@ -78,7 +68,7 @@ public class EquipmentHistoryService {
                 .toList());
     }
 
-    /** {@link #change} cho nhiều tài sản cùng lúc, gom một lệnh — xem {@link #eventAll}. */
+    /** {@link #change} cho nhiều thiết bị cùng lúc, gom lô như {@link #eventAll}. */
     @Transactional
     public void changeAll(List<Equipment> equipment, Action action, String field, String from,
             Function<Equipment, String> to, VoucherRef voucher, String note) {

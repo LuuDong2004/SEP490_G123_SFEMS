@@ -1,17 +1,10 @@
 package com.g123.sfems.module.school.procurement;
 
 /**
- * Số "đang đề xuất" của một thiết bị ở một trường — cột "Đề xuất" của bảng định mức ({@link AdequacyService}), của
- * chuẩn tối thiểu theo năm học ({@link YearAdequacyService}) và cảnh báo xin trùng
- * ({@link PurchaseProposalService#overlaps}) đếm cùng một luật:
- * <ul>
- *   <li>đề xuất chưa hoàn tất (nháp, chờ duyệt, đã duyệt — kể cả đang nằm ở kế hoạch chưa duyệt): số trường đề nghị;</li>
- *   <li>đề xuất hoàn tất (kế hoạch chứa nó đã duyệt): số ĐƯA VÀO KẾ HOẠCH — dòng Sở bỏ (0) không còn là "đang
- *       xin";</li>
- *   <li>trừ phần đã về theo phiếu ghi tăng HOÀN TẤT lập từ đề xuất (cùng thiết bị): phần đó đã thành thiết bị trên sổ,
- *       nằm ở cột "Đang có". Phiếu ghi tăng còn nháp / chờ duyệt chưa trừ — hàng chưa lên sổ. Đề xuất nhập một phần vẫn
- *       đếm phần còn chờ về, không biến mất sau phiếu ghi tăng đầu tiên.</li>
- * </ul>
+ * Cách đếm số đang đề xuất của một thiết bị ở một trường, dùng chung cho {@link AdequacyService},
+ * {@link YearAdequacyService} và cùng luật với {@link PurchaseProposalService#overlaps}.
+ * Đề xuất chưa hoàn tất thì lấy số đề nghị, đã hoàn tất thì lấy số đưa vào kế hoạch, rồi trừ phần đã về
+ * theo phiếu ghi tăng hoàn tất.
  */
 final class ProposedQuantity {
 
@@ -19,9 +12,10 @@ final class ProposedQuantity {
     }
 
     /**
-     * Câu SQL trả ba cột {@code school_id, catalog_id, n}. {@code statuses}: danh sách trạng thái đề xuất đã trích dẫn
-     * ({@code 'PENDING', 'APPROVED'}); {@code where}: điều kiện thêm trên bí danh {@code p} (purchase_proposals), bắt đầu
-     * bằng {@code " AND"} hoặc rỗng.
+     * Câu SQL trả ba cột {@code school_id, catalog_id, n}.
+     *
+     * @param statuses các trạng thái đề xuất, đã có dấu nháy ({@code 'PENDING', 'APPROVED'})
+     * @param where    điều kiện thêm trên bí danh {@code p}, bắt đầu bằng {@code " AND"} hoặc để rỗng
      */
     static String sql(String statuses, String where) {
         return """

@@ -14,7 +14,7 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
-/** Payload sửa phòng. {@code null} là để nguyên. */
+/** Body sửa phòng. Ô null là giữ nguyên. */
 public record RoomPatchRequest(
         @Size(min = 1, message = "Vui lòng nhập mã phòng")
         @Text(value = FieldRule.CODE, label = "Mã phòng")
@@ -44,14 +44,14 @@ public record RoomPatchRequest(
         IdRef managingStaff,
         @Text(value = FieldRule.SHORT_TEXT, label = "Đơn vị quản lý")
         String managingUnit,
-        /** Kết cấu: Kiên cố / Bán kiên cố / Tạm / Nhờ, mượn, thuê. */
+        /** Kết cấu của phòng. */
         FacilityStructure structure,
-        /** Loại CSVC thứ hai mà phòng dùng kết hợp; id null là bỏ. */
+        /** Loại CSVC thứ hai mà phòng dùng kết hợp. Gửi id null là bỏ. */
         IdRef combinedType,
-        /** Thông số theo loại (khoá theo thông số của loại CSVC). */
+        /** Thông số riêng theo loại CSVC. */
         Map<String, String> params,
-        /** Lịch mở cửa: thứ 1–7 (ISO); rỗng = mọi ngày. */
+        /** Thứ mở cửa, 1 đến 7 theo ISO. Rỗng là mọi ngày. */
         List<Integer> openDays,
-        /** Buổi mở cửa: SANG, CHIEU, TOI; rỗng = mọi buổi. */
+        /** Buổi mở cửa: SANG, CHIEU, TOI. Rỗng là mọi buổi. */
         List<String> openSessions) implements SchoolOwnedInput {
 }

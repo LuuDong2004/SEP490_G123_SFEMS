@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/rooms} — phòng; mã quyền {@code rooms:*}, phạm vi dòng theo trường. */
+/** API phòng {@code /api/rooms}. */
 @RestController
 @RequestMapping("/api/rooms")
 public class RoomController extends CatalogController<Room, RoomRequest, RoomPatchRequest> {
@@ -34,7 +34,7 @@ public class RoomController extends CatalogController<Room, RoomRequest, RoomPat
         this.rowLevel = rowLevel;
     }
 
-    /** Loại CSVC ngoài danh mục do trường thêm. */
+    /** Body thêm loại CSVC ngoài danh mục của trường. */
     public record CustomTypeRequest(
             Long schoolId,
             @NotBlank(message = "Vui lòng nhập tên")

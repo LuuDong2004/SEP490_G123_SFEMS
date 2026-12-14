@@ -23,15 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Gợi ý khi lập phiếu ghi tăng (254) — đọc từ chính các phiếu của trường, không có danh mục riêng phải nuôi:
- *
- * <ul>
- *   <li>danh bạ nhà cung cấp: tên, mã số thuế, nguồn kinh phí và hình thức mua sắm của lần mua gần nhất;</li>
- *   <li>hoá đơn trùng: cùng số hoá đơn của cùng nhà cung cấp đã ghi tăng ở phiếu khác (cảnh báo, không chặn);</li>
- *   <li>lần nhập trước của một thiết bị: đơn giá, model, hãng, bảo hành.</li>
- * </ul>
- *
- * <p>Trường đọc qua {@link SchoolService#get} — có phạm vi dòng: không đọc được trường thì không có gợi ý.
+ * Gợi ý khi lập phiếu ghi tăng, đọc từ các phiếu cũ của trường: nhà cung cấp, hoá đơn trùng, lần nhập trước.
+ * Trường đọc qua {@link SchoolService#get} nên ngoài phạm vi thì không có gợi ý.
  */
 @Service
 @Transactional(readOnly = true)
@@ -61,7 +54,7 @@ public class IntakeLookups {
         this.principals = principals;
     }
 
-    /** Nhà cung cấp trường đã mua, lần gần nhất trước; {@code q} lọc theo tên, mã số thuế hoặc liên hệ (điện thoại / email). Tối đa 20. */
+    /** Nhà cung cấp trường đã mua, gần nhất trước, tối đa 20. {@code q} tìm theo tên, mã số thuế hoặc liên hệ. */
     public List<SupplierHint> suppliers(Long schoolId, String q) {
         Long school = school(schoolId);
         String like = "%" + (q == null ? "" : q.trim().toLowerCase(Locale.ROOT)) + "%";
@@ -88,10 +81,7 @@ public class IntakeLookups {
         return new ArrayList<>(out.values());
     }
 
-    /**
-     * Phiếu khác (chưa huỷ, chưa bị từ chối) có hoá đơn cùng số của cùng nhà cung cấp — so mã số thuế nếu có, không thì
-     * tên. {@code excludeId}: phiếu đang sửa.
-     */
+    /** Phiếu khác có cùng số hoá đơn của cùng nhà cung cấp, so theo mã số thuế, không có thì theo tên. */
     public List<DuplicateDocument> duplicates(Long schoolId, String documentNo, String taxCode, String supplier, Long excludeId) {
         Long school = school(schoolId);
         String no = documentNo == null ? "" : documentNo.trim().toLowerCase(Locale.ROOT);
@@ -128,7 +118,7 @@ public class IntakeLookups {
         return out;
     }
 
-    /** Lần ghi tăng ĐÃ DUYỆT gần nhất của từng thiết bị ở trường: đơn giá, model, hãng, bảo hành (của cái đầu tiên). */
+    /** Lần ghi tăng đã duyệt gần nhất của từng thiết bị ở trường. */
     public List<CatalogHistory> history(Long schoolId, List<Long> catalogIds) {
         Long school = school(schoolId);
         if (catalogIds == null || catalogIds.isEmpty()) {
@@ -153,7 +143,7 @@ public class IntakeLookups {
         return new ArrayList<>(out.values());
     }
 
-    /** Trường hỏi: theo tham số (đọc qua phạm vi dòng), vắng thì trường của tài khoản. */
+    /** Trường cần hỏi, không gửi thì lấy trường của tài khoản. */
     private Long school(Long schoolId) {
         if (schoolId != null) {
             return schools.get(schoolId).getId();

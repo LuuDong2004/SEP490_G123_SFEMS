@@ -4,7 +4,7 @@ import com.g123.sfems.domain.school.schoolclass.SchoolClass;
 import com.g123.sfems.module.school.base.SchoolOwnedPolicies;
 import org.springframework.stereotype.Component;
 
-/** Lớp học dưới phạm vi dòng theo trường, như phòng — chính sách chép từ {@code rooms} ở 088. */
+/** Phân quyền dòng của lớp học theo trường. */
 @Component
 public class SchoolClassPolicies extends SchoolOwnedPolicies<SchoolClass> {
 

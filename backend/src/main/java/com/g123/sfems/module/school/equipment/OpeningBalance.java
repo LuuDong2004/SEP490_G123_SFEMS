@@ -10,9 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Số dư đầu kỳ của trường: lúc mới lên hệ thống, cán bộ thiết bị khai tay (TS-01) hoặc nhập từ tệp (TS-07) các thiết bị
- * trường ĐANG CÓ — chưa qua phiếu, chưa ai duyệt. Hiệu trưởng chốt số dư thì lối đó đóng lại: thiết bị mới chỉ vào sổ
- * qua phiếu ghi tăng có duyệt (PN-01..03). Không chốt thì khai tay là lối vòng qua bước duyệt ghi tăng.
+ * Số dư đầu kỳ: khi mới lên hệ thống, trường khai tay hoặc nhập từ tệp các thiết bị đang có, không qua duyệt.
+ * Hiệu trưởng chốt rồi thì thiết bị mới chỉ vào sổ qua phiếu ghi tăng.
  */
 @Service
 public class OpeningBalance {
@@ -20,7 +19,7 @@ public class OpeningBalance {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy")
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
-    /** {@code closedAt} {@code null} là chưa chốt; {@code equipmentCount} là số thiết bị lúc chốt. */
+    /** Trạng thái chốt. {@code closedAt} null là chưa chốt, {@code equipmentCount} là số thiết bị lúc chốt. */
     public record State(Instant closedAt, String closedBy, Integer equipmentCount, long equipmentNow) {
         public boolean closed() {
             return closedAt != null;
@@ -43,7 +42,7 @@ public class OpeningBalance {
         return rows.isEmpty() ? new State(null, null, null, now) : rows.get(0);
     }
 
-    /** Chốt một lần, không mở lại: mở lại là mở lại lối khai tay không qua duyệt. */
+    /** Chốt số dư đầu kỳ. Chỉ chốt một lần, không mở lại. */
     @Transactional
     public State close(Long schoolId, Long userId) {
         int inserted = jdbc.update("""
@@ -60,7 +59,7 @@ public class OpeningBalance {
         return closedAt(schoolId) == null;
     }
 
-    /** Khai tay / nhập từ tệp chỉ được khi trường chưa chốt số dư đầu kỳ. */
+    /** Báo lỗi khi trường đã chốt số dư đầu kỳ. */
     public void requireOpen(Long schoolId) {
         Instant at = closedAt(schoolId);
         if (at != null) {

@@ -26,14 +26,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api/purchase_proposals} — đề xuất mua sắm; thêm:
- * <ul>
- *   <li>{@code GET /adequacy?schoolId=} — mức đáp ứng định mức của một trường,</li>
- *   <li>{@code GET /adequacy-summary} — tổng hợp mọi trường người xem được thấy (theo cấp học, dải tỷ
- *       lệ, môn, và cân đối thừa - thiếu theo thiết bị); {@code .xlsx} của cả hai,</li>
- *   <li>{@code POST /{id}/intake} — hàng về, lập phiếu nhập nháp từ đề xuất.</li>
- * </ul>
- * Hai đường dẫn chữ khai trước {@code /{id}} để thắng biến đường dẫn.
+ * API đề xuất mua sắm {@code /api/purchase_proposals}, kèm mức đáp ứng định mức ({@code /adequacy},
+ * {@code /adequacy-summary}) và lập phiếu ghi tăng từ đề xuất.
  */
 @RestController
 @RequestMapping("/api/purchase_proposals")
@@ -84,10 +78,7 @@ public class PurchaseProposalController
         return xlsx("Đáp ứng thiết bị tối thiểu.xlsx", AdequacyExcel.summary(adequacy.summary(campusId)));
     }
 
-    /**
-     * Thiết bị đang được xin ở các đề xuất còn hiệu lực KHÁC của trường (bỏ {@code excludeId} — phiếu đang
-     * xem / đang sửa): form lập đề xuất và màn duyệt cảnh báo xin trùng.
-     */
+    /** Các thiết bị đang có ở đề xuất khác của trường, để cảnh báo xin trùng. {@code excludeId} là đề xuất đang xem. */
     @GetMapping("/overlaps")
     public List<PurchaseProposalService.Overlap> overlaps(@RequestParam(required = false) Long schoolId,
             @RequestParam(required = false) Long excludeId) {
@@ -95,7 +86,7 @@ public class PurchaseProposalController
         return proposals.overlaps(resolveSchool(schoolId), excludeId);
     }
 
-    /** Không nêu trường: tài khoản chỉ thấy đúng một trường thì là trường đó. */
+    /** Không nêu trường thì lấy trường duy nhất tài khoản thấy được. */
     private Long resolveSchool(Long schoolId) {
         if (schoolId != null) {
             return schoolId;
@@ -115,10 +106,7 @@ public class PurchaseProposalController
                 .body(body);
     }
 
-    /**
-     * Lập phiếu ghi tăng nháp từ đề xuất. Việc này TẠO một phiếu ghi tăng, nên ngoài quyền ghi đề xuất còn
-     * phải có quyền ghi phiếu ghi tăng — không thì ai chỉ được lập đề xuất cũng lập được phiếu ghi tăng.
-     */
+    /** Lập phiếu ghi tăng nháp từ đề xuất. Cần cả quyền ghi phiếu ghi tăng. */
     @PostMapping("/{id}/intake")
     public IntakeCreated createIntake(@PathVariable Long id, @Valid @RequestBody(required = false) IntakeRequest request) {
         require("write");
@@ -129,11 +117,11 @@ public class PurchaseProposalController
         return new IntakeCreated(intake.getId());
     }
 
-    /** Dòng và số nhập đợt này; vắng {@code lines} là nhập hết phần còn lại. */
+    /** Các dòng và số lượng nhập đợt này, không gửi {@code lines} thì nhập hết phần còn lại. */
     public record IntakeRequest(@Valid List<PurchaseProposalService.IntakePick> lines) {
     }
 
-    /** Các dòng của đề xuất với số đã nhập / còn phải nhập — hộp chọn thiết bị khi lập phiếu ghi tăng. */
+    /** Các dòng của đề xuất kèm số đã nhập và số còn phải nhập. */
     @GetMapping("/{id}/intake-lines")
     public List<PurchaseProposalService.IntakeLine> intakeLines(@PathVariable Long id) {
         require("read");

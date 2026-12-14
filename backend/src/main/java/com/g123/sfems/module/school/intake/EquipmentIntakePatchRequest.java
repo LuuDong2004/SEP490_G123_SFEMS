@@ -18,15 +18,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Payload sửa phiếu nháp: {@code null} là để nguyên, như mọi PATCH ở nền này.
- *
- * <p>Ngoại lệ duy nhất là {@link #lines}: có mặt thì THAY toàn bộ các dòng, và
- * một mảng rỗng là "xoá hết dòng" chứ không phải "không đổi gì". Ranh giới đó
- * rõ vì các dòng không có id để ghép.
+ * Body sửa phiếu ghi tăng còn nháp. Ô null là giữ nguyên. {@link #lines} gửi lên là thay toàn bộ, rỗng là xoá hết dòng.
  */
 public record EquipmentIntakePatchRequest(
         IdRef school,
-        // Số hoá đơn khi mua sắm (1–30, chữ không dấu, số, / - .) kiểm ở service — nguồn khác ghi số quyết định, biên bản.
+        // Phiếu mua sắm còn kiểm định dạng số hoá đơn ở service, nguồn khác ghi số quyết định hoặc biên bản.
         @Text(value = FieldRule.SHORT_TEXT, label = "Số chứng từ", max = 100)
         String documentNo,
         @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày chứng từ")
@@ -37,7 +33,7 @@ public record EquipmentIntakePatchRequest(
         IdRef originSource,
         @Text(value = FieldRule.SHORT_TEXT, label = "Ghi rõ nguồn hình thành", max = 200, min = 5)
         String originNote,
-        // Năm học của lần ghi tăng; để trống thì lấy năm học chứa ngày nhập.
+        // Service bỏ qua giá trị này, năm học luôn tính theo ngày ghi tăng.
         IdRef schoolYear,
         IdRef acquisitionMethod,
         @Num(value = NumberRule.WARRANTY_MONTHS, label = "Thời hạn bảo hành (tháng)")
@@ -46,6 +42,6 @@ public record EquipmentIntakePatchRequest(
         String note,
         @Size(max = VoucherLimits.MAX_LINES, message = VoucherLimits.TOO_MANY_LINES) List<@Valid EquipmentIntakeLineInput> lines,
         Map<String, Object> details,
-        // Hoá đơn của phiếu (254) — có mặt thì THAY toàn bộ (cùng các dòng); vắng thì giữ như cũ.
+        // Gửi lên là thay toàn bộ và phải gửi kèm lines. Không gửi thì giữ như cũ.
         @Size(max = VoucherLimits.MAX_LINES, message = VoucherLimits.TOO_MANY_LINES) List<@Valid EquipmentIntakeDocumentInput> documents) {
 }

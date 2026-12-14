@@ -20,22 +20,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * Bảng điều khiển theo cấp quản lý. Cùng một bộ chỉ số cho cả ba cấp, gộp trên
- * {@link VisibleSchools} — trường thấy trường mình, UBND thấy địa bàn, Sở thấy
- * toàn ngành. Cấp trên có thêm bảng "trường cần chú ý".
- *
- * <p>Mỗi lần dựng là vài chục câu gộp, và trang chủ là màn mở nhiều nhất — nên kết quả được đệm
- * {@value #TTL_MS} ms theo (cấp, tập trường thấy được, kỳ, số ngày): hai người cùng phạm vi thấy cùng một bảng,
- * số liệu chậm tối đa một phút. Lúc chưa có hoặc đã hết hạn chỉ MỘT luồng tính cho mỗi khoá, các luồng khác
- * chờ kết quả đó (không N người mở trang cùng lúc thành N lần tính). Lớp KHÔNG mang {@code @Transactional}:
- * mỗi câu mượn rồi trả kết nối ngay, nên lúc tính không giữ một kết nối suốt cả chục câu, và luồng đang chờ
- * kết quả không giữ kết nối nào.
+ * Bảng điều khiển theo phạm vi của người xem ({@link VisibleSchools}): trường thấy trường mình, cấp trên thấy các
+ * trường quản lý. Kết quả đệm {@value #TTL_MS} ms theo phạm vi và kỳ, mỗi khoá chỉ một luồng tính, luồng khác chờ.
+ * Không đặt {@code @Transactional} để lúc tính và lúc chờ không giữ kết nối CSDL.
  */
 @Service
 public class DashboardService {
 
     private static final long TTL_MS = 60_000;
-    /** Vượt số khoá này thì dọn khoá đã hết hạn (không xoá sạch — xoá sạch là mọi người cùng tính lại). */
+    /** Vượt số khoá này thì dọn các khoá đã hết hạn. */
     private static final int MAX_KEYS = 5_000;
 
     private record Cached(Dashboard value, long at) {
@@ -50,7 +43,7 @@ public class DashboardService {
             /* Thiết bị đã ghi mất (không tính vào {@code equipment}). */
             long missing, long pendingVouchers,
             int adequacyPercent, int adequacySchools,
-            /* Đánh giá CSVC theo chuẩn (TC-04): % trường đạt từ mức tối thiểu trở lên, trên số trường đã khai phòng. */
+            /* Tỷ lệ trường đạt chuẩn CSVC từ mức tối thiểu trở lên, trên số trường đã khai phòng. */
             int facilityPercent, int facilitySchools) {
     }
 
@@ -61,8 +54,8 @@ public class DashboardService {
     }
 
     /**
-     * Trường cần Sở đôn đốc. Thiết bị và CSVC mỗi thứ một trong hai việc: chưa khai, hoặc đã khai mà chưa đáp ứng
-     * (thiết bị dạy học tối thiểu, chuẩn CSVC mức tối thiểu). Kiểm kê: chưa có biên bản được duyệt cho đợt đang mở.
+     * Trường cần Sở đôn đốc: chưa khai thiết bị hoặc phòng, đã khai mà chưa đáp ứng mức tối thiểu,
+     * hoặc chưa có biên bản kiểm kê được duyệt cho đợt đang mở.
      */
     public record SchoolRow(Long id, String name, long equipment, long rooms, boolean inventoryDue,
             boolean equipmentShort, boolean facilityShort) {
@@ -75,13 +68,13 @@ public class DashboardService {
     public record Dashboard(String level, String scope, Kpis kpis, List<Count> statuses, List<Count> pending,
             List<Month> months, List<SchoolRow> attention, String period, List<Count> vouchers, int days,
             List<Day> daily, List<Count> conditions, List<Count> waitingAt,
-            /* Tổng số trường cần đôn đốc ({@code attention} đủ danh sách, cho biểu đồ và hộp danh sách). */
+            /* Tổng số trường cần đôn đốc. */
             int attentionTotal,
-            /* Năm học đang xem là năm hiện tại (biểu đồ ghi tăng là 12 tháng gần nhất thay vì 12 tháng của năm học). */
+            /* Đang xem năm hiện tại thì biểu đồ ghi tăng là 12 tháng gần nhất, năm khác thì 12 tháng của năm đó. */
             boolean yearCurrent) {
     }
 
-    /** Kỳ của ô "tình trạng xử lý phiếu": tháng này, quý này, năm nay, hoặc mọi lúc. */
+    /** Kỳ của ô "Tình trạng xử lý phiếu". */
     private static final Map<String, String> PERIODS = Map.of(
             "month", "DATE_TRUNC('month', CURRENT_DATE)",
             "quarter", "DATE_TRUNC('quarter', CURRENT_DATE)",
@@ -108,8 +101,8 @@ public class DashboardService {
     }
 
     /**
-     * Mọi phiếu trong phạm vi, gộp một bảng ảo: loại, trạng thái, lúc lập, lúc xong.
-     * Phiếu nhập ghi lúc xong ở {@code confirmed_at}; các phiếu khác ở {@code completed_at}.
+     * Gộp mọi phiếu trong phạm vi. Phiếu ghi tăng ghi lúc xong ở {@code confirmed_at}, phiếu khác ở
+     * {@code completed_at}.
      */
     private String allVouchers(Long campus) {
         List<String> parts = new ArrayList<>();
@@ -152,14 +145,14 @@ public class DashboardService {
     }
 
     /**
-     * {@code yearId}: năm học đang xem (null = năm hiện tại) — chỉ biểu đồ ghi tăng theo 12 tháng của năm học đó, các
-     * số khác luôn là số liệu hiện tại.
+     * Dựng bảng điều khiển. {@code yearId} (null = năm hiện tại) chỉ đổi biểu đồ ghi tăng, các số khác luôn là hiện
+     * tại.
      */
     public Dashboard build(String period, int days, Long yearId) {
         String kind = PERIODS.containsKey(period) ? period : "month";
         int span = days == 30 ? 30 : 7;
         Set<Long> schools = visible.current();
-        // Tài khoản một cơ sở chỉ thấy số của cơ sở mình — khoá đệm mang cơ sở.
+        // Tài khoản một cơ sở chỉ thấy số của cơ sở mình nên khoá đệm mang cả cơ sở.
         Long campus = campuses.pinnedCampusId();
         String key = visible.level() + "|" + (schools == null ? "*" : new TreeSet<>(schools).toString()) + "|"
                 + kind + "|" + span + (campus == null ? "" : "|c" + campus) + (yearId == null ? "" : "|y" + yearId);
@@ -170,7 +163,7 @@ public class DashboardService {
                 return current.join().value();
             }
             if (current != null && !current.isDone()) {
-                // Có luồng khác đang tính đúng khoá này: chờ nó.
+                // Luồng khác đang tính khoá này thì chờ kết quả.
                 try {
                     return current.join().value();
                 } catch (CompletionException ex) {
@@ -183,7 +176,7 @@ public class DashboardService {
                 continue;
             }
             try {
-                // Mức 2 (Redis): node khác vừa tính đúng khoá này thì dùng lại, không chạy lại ~50 câu SQL.
+                // Đệm mức 2 (Redis): node khác vừa tính khoá này thì dùng lại.
                 String sharedKey = "dashboard:" + Hashes.sha256(key);
                 Dashboard fresh = shared.<Dashboard>get(sharedKey, shared.type(Dashboard.class)).orElse(null);
                 if (fresh == null) {
@@ -205,8 +198,7 @@ public class DashboardService {
     }
 
     private Dashboard compute(String kind, int span, Long campus, Long yearId) {
-        // Năm học đang xem chỉ đổi biểu đồ ghi tăng (12 tháng của năm học đó). Các số khác là số liệu HIỆN TẠI: sổ
-        // thiết bị cộng dồn, không có bản chụp theo năm (nhập từ tệp không có ngày vào sổ).
+        // Năm học chỉ đổi biểu đồ ghi tăng vì sổ thiết bị cộng dồn, không có bản chụp theo năm.
         Map<String, Object> year = jdbc.queryForList("""
                 SELECT y.start_date, y.end_date, y.is_current FROM school_years y
                 WHERE (CAST(? AS BIGINT) IS NULL AND y.is_current) OR y.id = ?
@@ -214,8 +206,7 @@ public class DashboardService {
         boolean yearCurrent = year.isEmpty() || Boolean.TRUE.equals(year.get("is_current"));
         String monthStart = year.get("start_date") == null || yearCurrent
                 ? "DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '11 months'"
-                // Năm học đã chọn (yearId chắc chắn có ở nhánh này): CSDL tự đọc ngày bắt đầu theo id số, không dán chữ
-                // ngày đọc ra vào câu SQL.
+                // Nhánh này yearId luôn khác null. CSDL tự đọc ngày theo id, không ghép chuỗi ngày vào SQL.
                 : "DATE_TRUNC('month', (SELECT y.start_date FROM school_years y WHERE y.id = " + yearId.longValue() + "))";
         String since = PERIODS.get(kind);
         String eq = visible.sqlFilter("e.school_id") + ReportCampus.room("e.room_id", "e.school_id", campus);
@@ -230,9 +221,7 @@ public class DashboardService {
 
         List<Count> pending = new ArrayList<>();
         long pendingTotal = 0;
-        // Tài khoản của trường: "chờ duyệt" là phiếu đang chờ LÃNH ĐẠO TRƯỜNG. Phiếu đã qua trường, đang chờ UBND /
-        // Sở thì trường không còn việc gì — đếm vào là báo hiệu trưởng "14 phiếu chờ duyệt" mà mở ra không phiếu
-        // nào có nút Duyệt (E2E-06).
+        // Tài khoản trường chỉ đếm phiếu đang chờ lãnh đạo trường. Phiếu đã lên cấp trên thì trường không còn việc gì.
         String atSchool = "SCHOOL".equals(visible.level()) ? " AND approval_step = 'SCHOOL'" : "";
         for (Map.Entry<String, String> t : ReportService.voucherTables().entrySet()) {
             Long n = jdbc.queryForObject("SELECT COUNT(*) FROM %s v WHERE status = 'PENDING'".formatted(t.getKey())
@@ -242,9 +231,7 @@ public class DashboardService {
             pendingTotal += count;
             pending.add(new Count(t.getKey(), t.getValue(), count));
         }
-        // Phiếu chờ duyệt theo NƠI đang phải duyệt: lãnh đạo trường, UBND hay Sở. Thẻ của cơ quan quản lý
-        // đếm phiếu của mọi trường trong phạm vi, nhưng Sở chỉ duyệt trường Sở quản lý — một con số chung
-        // làm người xem tưởng cả chừng ấy phiếu đang chờ mình.
+        // Tách số phiếu chờ theo nơi phải duyệt, để cấp trên không tưởng mọi phiếu đều đang chờ mình.
         Map<String, Long> waiting = new LinkedHashMap<>();
         waiting.put("SCHOOL", 0L);
         waiting.put("UBND", 0L);
@@ -274,9 +261,8 @@ public class DashboardService {
                 SELECT e.status, COUNT(*) FROM equipment e WHERE TRUE""" + eq + " GROUP BY 1 ORDER BY 2 DESC",
                 (rs, i) -> new Count(rs.getString(1), rs.getString(1), rs.getLong(2)));
 
-        // 12 tháng gần nhất, màn hình chọn xem 3 / 6 / 12 tháng. Chỉ đọc lịch sử của các tháng đang vẽ (chỉ mục created_at, 171), không gộp cả bảng rồi mới bỏ bớt. Lùi
-        // thêm một ngày vì mốc so ở UTC còn tháng thì tính theo giờ Việt Nam; dòng lọt sang tháng trước không
-        // khớp tháng nào của m nên tự rơi ra.
+        // Chỉ đọc lịch sử của 12 tháng đang vẽ. Lùi thêm một ngày vì mốc so ở UTC còn tháng tính theo giờ Việt Nam,
+        // dòng lọt sang tháng trước không khớp tháng nào nên tự rơi ra.
         List<Month> months = jdbc.query(("""
                 WITH m AS (SELECT generate_series(MONTH_START, MONTH_START + INTERVAL '11 months', INTERVAL '1 month') AS m)
                 SELECT TO_CHAR(m.m, 'MM/YYYY'),
@@ -305,7 +291,7 @@ public class DashboardService {
             attention = due;
         }
 
-        // Tình trạng xử lý phiếu trong kỳ — lập trong kỳ, đang ở trạng thái nào.
+        // Tình trạng của các phiếu lập trong kỳ.
         Map<String, Long> byStatus = new java.util.HashMap<>();
         jdbc.query("SELECT v.status, COUNT(*) FROM " + allVouchers(campus)
                         + " WHERE v.created_at >= " + since + " GROUP BY 1",
@@ -316,7 +302,7 @@ public class DashboardService {
                 .map(s -> new Count(s.getKey(), s.getValue(), byStatus.getOrDefault(s.getKey(), 0L)))
                 .toList();
 
-        // Phiếu lập ra / hoàn tất theo ngày, 7 hoặc 30 ngày gần nhất (giờ Việt Nam).
+        // Số phiếu lập và hoàn tất theo ngày, 7 hoặc 30 ngày gần nhất (giờ Việt Nam).
         List<Day> daily = jdbc.query("""
                 WITH d AS (SELECT generate_series(CURRENT_DATE - %d, CURRENT_DATE, INTERVAL '1 day')::date AS d),
                      v AS (SELECT * FROM %s)
@@ -326,7 +312,7 @@ public class DashboardService {
                 FROM d ORDER BY d.d""".formatted(span - 1, allVouchers(campus)),
                 (rs, i) -> new Day(rs.getString(1), rs.getLong(2), rs.getLong(3)));
 
-        // Tình trạng kỹ thuật của tài sản còn trên sổ.
+        // Tình trạng kỹ thuật của thiết bị còn trên sổ.
         Map<String, Long> byCondition = new java.util.HashMap<>();
         jdbc.query("SELECT COALESCE(e.condition, 'NONE'), COUNT(*) FROM equipment e"
                         + " WHERE e.status <> 'LOST'" + eq + " GROUP BY 1",
@@ -342,8 +328,8 @@ public class DashboardService {
             conditions.add(new Count("NONE", "Chưa đánh giá", unrated));
         }
 
-        // Tỷ lệ đáp ứng chỉ tính trường ĐÃ nhập thiết bị, như màn Thiết bị tối thiểu các trường: trường chưa
-        // nhập thì "thiếu" của nó là thiếu dữ liệu, tính vào là cả địa bàn về 0%.
+        // Tỷ lệ đáp ứng chỉ tính trường đã nhập thiết bị, trường chưa nhập là thiếu dữ liệu chứ không phải thiếu thiết
+        // bị.
         int norms = 0;
         int met = 0;
         int entered = 0;
@@ -362,8 +348,7 @@ public class DashboardService {
             }
         }
 
-        // Chuẩn CSVC: như đáp ứng tối thiểu, chỉ tính trường ĐÃ khai phòng — trường chưa khai thì "chưa đạt" là thiếu
-        // dữ liệu, không phải thiếu phòng.
+        // Chuẩn CSVC cũng chỉ tính trường đã khai phòng.
         java.util.Set<Long> withRooms = new java.util.HashSet<>(jdbc.queryForList(
                 "SELECT DISTINCT r.school_id FROM rooms r WHERE TRUE" + visible.sqlFilter("r.school_id"), Long.class));
         int facilityReached = 0;
@@ -377,7 +362,7 @@ public class DashboardService {
         }
         int facilityPercent = withRooms.isEmpty() ? 0 : Math.round(facilityReached * 100f / withRooms.size());
 
-        // Trường cần đôn đốc: gắn hai cờ "đã khai mà chưa đáp ứng", giữ trường còn ít nhất một việc, thiếu nhiều lên đầu.
+        // Giữ trường còn ít nhất một việc cần đôn đốc, thiếu nhiều lên đầu.
         List<SchoolRow> gaps = new ArrayList<>();
         for (SchoolRow s : attention) {
             SchoolRow r = new SchoolRow(s.id(), s.name(), s.equipment(), s.rooms(), s.inventoryDue(),

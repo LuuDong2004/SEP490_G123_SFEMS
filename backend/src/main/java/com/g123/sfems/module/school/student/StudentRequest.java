@@ -14,10 +14,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 
-/**
- * Payload thêm học sinh. {@code code} là mã học sinh, {@code name} là họ và tên; lớp gửi ở khoá {@code class}
- * ({@code {"id": n}}). Trường vắng = trường của tài khoản đang đăng nhập, và phải là trường của lớp.
- */
+/** Body thêm học sinh. Không gửi trường thì lấy trường của tài khoản, lớp phải thuộc trường đó. */
 public record StudentRequest(
         @NotBlank(message = "Vui lòng nhập mã học sinh")
         @Text(value = FieldRule.CODE, label = "Mã học sinh")

@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Tên trùng trong một phạm vi (cơ sở của trường, khối nhà của cơ sở, tổ của trường): hai dòng cùng tên thì ô chọn không
- * phân biệt được. Chỉ kiểm lúc ghi và chỉ khi tên / phạm vi ĐỔI — dữ liệu cũ vốn trùng vẫn sửa được ô khác.
+ * Chặn trùng tên trong một phạm vi (cơ sở của trường, khối nhà của cơ sở, tổ của trường).
+ * Chỉ kiểm khi tên hoặc phạm vi đổi, để dữ liệu cũ vốn trùng vẫn sửa được ô khác.
  */
 public final class SameName {
 
@@ -16,9 +16,9 @@ public final class SameName {
     }
 
     /**
-     * {@code true} khi một bản ghi khác đang dùng cùng phạm vi đã mang tên của {@code item} (không phân biệt hoa thường).
+     * Có bản ghi khác đang dùng trong cùng phạm vi mang tên này không (không phân biệt hoa thường).
      *
-     * @param scope đường tới thực thể cha trên {@code entity}, vd. {@code "campus"}, {@code "school"}
+     * @param scope tên thuộc tính trỏ tới thực thể cha, vd. {@code "campus"}, {@code "school"}
      */
     public static boolean taken(EntityManager em, Class<? extends SchoolOwnedEntity> entity, SchoolOwnedEntity item,
             String scope, Long scopeId) {
@@ -28,7 +28,7 @@ public final class SameName {
         }
         String type = entity.getSimpleName();
         if (item.getId() != null) {
-            // COMMIT: đọc giá trị còn trong DB, không đẩy bản đang sửa xuống trước.
+            // FlushMode COMMIT để đọc giá trị đang có trong DB, không đẩy bản đang sửa xuống trước.
             List<Object[]> before = em.createQuery("SELECT e.name, e." + scope + ".id, e.active FROM " + type
                             + " e WHERE e.id = :id", Object[].class)
                     .setFlushMode(FlushModeType.COMMIT)

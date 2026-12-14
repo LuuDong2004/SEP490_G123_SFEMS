@@ -8,10 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code /api/facility_todo/{schoolId}} — danh sách "Cần hoàn thiện" của một trường: dữ liệu CSVC còn thiếu và chỗ đáng
- * ngờ, mỗi mục kèm số đếm, tác động và gợi ý mở đâu để sửa. Cùng quyền đọc với {@code facility_info}.
- */
+/** API danh sách "Cần hoàn thiện" về CSVC của một trường {@code /api/facility_todo/{schoolId}}. */
 @RestController
 @RequestMapping("/api/facility_todo")
 public class FacilityTodoController {

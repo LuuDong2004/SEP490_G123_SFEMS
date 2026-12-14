@@ -35,24 +35,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * {@code /api/equipment_intakes} — năm endpoint của hợp đồng data provider, cộng
- * hai HÀNH ĐỘNG.
- *
- * <p>Trình, duyệt, trả lại, từ chối, huỷ là {@code POST /{id}/<hành động>} chứ
- * không phải một {@code PATCH} đặt {@code status}. Hai lý do, cả hai đều thực
- * tế: một lần xác nhận sinh ra 50 tài sản và cấp một số phiếu — đó không phải
- * việc sửa một trường; và một trường {@code status} nhận được từ form thì mọi
- * chuyển trạng thái đều hợp lệ như nhau, nên luật "chỉ nháp mới xác nhận được"
- * phải đi kiểm ở chỗ khác.
- *
- * <p>Không kế thừa {@code CatalogController}: phiếu không phải danh mục, và
- * đường tạo/sửa ở đây có luật riêng (phiếu đã xác nhận thì khoá).
+ * API phiếu ghi tăng {@code /api/equipment_intakes}. Trình, duyệt, trả lại, từ chối, huỷ là các API riêng,
+ * không đổi trạng thái qua PATCH.
  */
 @RestController
 @RequestMapping("/api/equipment_intakes")
 public class EquipmentIntakeController {
 
-    /** Lời nhắn kèm một bước duyệt: ý kiến khi duyệt, cần sửa gì khi trả lại, lý do khi từ chối hay huỷ. */
+    /** Ghi chú kèm một bước duyệt: ý kiến, nội dung cần sửa hoặc lý do từ chối, huỷ. */
     public record NoteRequest(
             @Text(value = FieldRule.NOTE, label = "Ghi chú") String note) {
     }
@@ -63,7 +53,7 @@ public class EquipmentIntakeController {
     private final IntakeLookups lookups;
     private ObjectMapper json;
 
-    /** Nhãn Cơ sở trên danh sách — dựng lại dòng thành cây JSON. */
+    /** Dùng để gắn nhãn Cơ sở vào từng dòng của danh sách. */
     @Autowired
     void setJson(ObjectMapper json) {
         this.json = json;
@@ -77,7 +67,7 @@ public class EquipmentIntakeController {
         this.lookups = lookups;
     }
 
-    /** Danh bạ nhà cung cấp của trường (254): gõ tên hoặc mã số thuế ở ô Nhà cung cấp. */
+    /** Gợi ý nhà cung cấp của trường theo tên hoặc mã số thuế. */
     @GetMapping("/suppliers")
     @PreAuthorize("hasAuthority('equipment_intakes:read')")
     public List<IntakeLookups.SupplierHint> suppliers(@RequestParam(required = false) Long schoolId,
@@ -85,7 +75,7 @@ public class EquipmentIntakeController {
         return lookups.suppliers(schoolId, q);
     }
 
-    /** Hoá đơn này đã ghi tăng ở phiếu khác chưa (cảnh báo, không chặn). */
+    /** Các phiếu khác đã ghi hoá đơn này. Chỉ để cảnh báo, không chặn. */
     @GetMapping("/duplicate-documents")
     @PreAuthorize("hasAuthority('equipment_intakes:read')")
     public List<IntakeLookups.DuplicateDocument> duplicateDocuments(@RequestParam(required = false) Long schoolId,
@@ -94,7 +84,7 @@ public class EquipmentIntakeController {
         return lookups.duplicates(schoolId, documentNo, taxCode, supplier, excludeId);
     }
 
-    /** Lần nhập trước của các thiết bị (đơn giá, model, hãng, bảo hành) — gợi ý khi lập phiếu. */
+    /** Lần nhập trước của các thiết bị (đơn giá, model, hãng, bảo hành), để gợi ý khi lập phiếu. */
     @GetMapping("/catalog-history")
     @PreAuthorize("hasAuthority('equipment_intakes:read')")
     public List<IntakeLookups.CatalogHistory> catalogHistory(@RequestParam(required = false) Long schoolId,
@@ -102,7 +92,7 @@ public class EquipmentIntakeController {
         return lookups.history(schoolId, catalogIds);
     }
 
-    /** Phục vụ cả {@code getList} lẫn {@code getMany} — chỉ khác ở query string. */
+    /** Danh sách có phân trang. Có tham số {@code ids} thì trả đúng các phiếu đó, không phân trang. */
     @GetMapping
     @PreAuthorize("hasAuthority('equipment_intakes:read')")
     public ResponseEntity<List<Object>> list(@RequestParam MultiValueMap<String, String> query) {
@@ -130,7 +120,7 @@ public class EquipmentIntakeController {
         return respond(service.get(id));
     }
 
-    /** Thiết bị của phiếu nguồn (đề xuất trong kế hoạch, biên bản kiểm kê) với số còn ghi tăng được — hộp "Thêm từ kế hoạch". */
+    /** Thiết bị của phiếu nguồn (đề xuất mua sắm, biên bản kiểm kê) và số còn ghi tăng được. */
     @GetMapping("/{id}/source-lines")
     @PreAuthorize("hasAuthority('equipment_intakes:read')")
     public List<EquipmentIntakeService.SourceLine> sourceLines(@PathVariable Long id) {
@@ -152,7 +142,7 @@ public class EquipmentIntakeController {
         return respond(service.update(id, request));
     }
 
-    /** Trình lên lãnh đạo trường. Người lập là người trình, nên mã quyền là {@code :write}. */
+    /** Trình phiếu lên lãnh đạo trường. */
     @PostMapping("/{id}/submit")
     @PreAuthorize("hasAuthority('equipment_intakes:write')")
     public Object submit(@PathVariable Long id) {
@@ -160,11 +150,8 @@ public class EquipmentIntakeController {
     }
 
     /**
-     * Duyệt — với phiếu nhập, lần duyệt cuối là lúc ghi tăng tài sản.
-     *
-     * <p>Mã quyền {@code :approve}, KHÔNG phải {@code :write}: người lập phiếu
-     * không tự duyệt phiếu của mình. Cấp của người duyệt (đúng trường của phiếu)
-     * được kiểm tiếp ở {@code VoucherWorkflow}.
+     * Duyệt phiếu. Lần duyệt cuối sinh thiết bị vào sổ. Quyền {@code :approve} tách khỏi {@code :write}
+     * để người lập không tự duyệt, cấp duyệt kiểm tiếp ở {@code VoucherWorkflow}.
      */
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasAuthority('equipment_intakes:approve')")
@@ -190,7 +177,7 @@ public class EquipmentIntakeController {
         return respond(service.cancel(id, request == null ? null : request.note()));
     }
 
-    /** Vọng lại bản ghi vừa xoá — data provider có phân tích body trả về. */
+    /** Xoá phiếu, trả lại phiếu vừa xoá. */
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('equipment_intakes:delete')")
     public Object delete(@PathVariable Long id) {
@@ -208,7 +195,7 @@ public class EquipmentIntakeController {
                 creators.get(item.getCreatedById()));
     }
 
-    /** Người lập của cả trang trong MỘT lần đọc — không phải một câu truy vấn mỗi dòng. */
+    /** Đọc người lập của cả trang trong một lần, tránh mỗi dòng một câu truy vấn. */
     private Map<Long, RefSummary> creators(List<EquipmentIntake> items) {
         List<Long> ids = items.stream().map(EquipmentIntake::getCreatedById).filter(Objects::nonNull).distinct().toList();
         if (ids.isEmpty()) {

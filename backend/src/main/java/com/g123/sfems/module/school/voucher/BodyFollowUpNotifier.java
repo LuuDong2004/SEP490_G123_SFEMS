@@ -13,16 +13,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Phiếu của trường duyệt xong thì việc chuyển sang cơ quan quản lý — báo người làm bước tiếp ở Sở (quả chuông):
- *
- * <ul>
- *   <li>Đề xuất mua sắm duyệt xong → chuyên viên lập kế hoạch ({@code procurement_plans:write}) của Sở quản lý trường:
- *       có đề xuất chờ đưa vào kế hoạch.</li>
- *   <li>Biên bản kiểm kê thuộc một đợt duyệt xong → người phụ trách đợt ({@code inventory_campaigns:write}) của cơ quan
- *       phát động: trường đã nộp biên bản.</li>
- * </ul>
- *
- * <p>Trước đây chỉ người trình phiếu được báo; Sở phải tự mở danh sách mới biết có việc (trưởng nhóm 27/11/2026).
+ * Báo cho Sở khi phiếu của trường duyệt xong và cần Sở làm tiếp: đề xuất mua sắm thì báo người lập kế hoạch,
+ * phiếu kiểm kê theo đợt thì báo người phụ trách đợt.
  */
 @Component
 class BodyFollowUpNotifier {

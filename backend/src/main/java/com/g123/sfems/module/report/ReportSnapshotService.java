@@ -24,11 +24,9 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Lưu trữ báo cáo: chụp lại một báo cáo đúng lúc lập để nộp, đối chiếu, in lại về sau — số liệu sống thì
- * hôm nay khác tháng trước. Bản lưu không sửa được; chỉ người lập hoặc quản trị viên xoá.
- *
- * <p>Ai xem được đi theo NƠI LẬP, cùng cách nhìn với {@link VisibleSchools}: cấp Sở (và quản trị viên) thấy mọi bản;
- * cơ quan quản lý thấy bản của chính mình và của các trường mình quản lý; trường thấy bản của trường mình.
+ * Lưu lại một báo cáo tại thời điểm lập để đối chiếu về sau. Bản lưu không sửa được, chỉ người lập hoặc quản trị viên
+ * xoá. Cấp Sở và quản trị viên thấy mọi bản. Cơ quan quản lý thấy bản của mình và các trường mình quản lý. Trường thấy
+ * bản của mình.
  */
 @Service
 public class ReportSnapshotService {
@@ -54,7 +52,7 @@ public class ReportSnapshotService {
         this.json = json;
     }
 
-    /** Tính báo cáo với đúng bộ lọc đang xem rồi lưu lại; trả bản vừa lưu (không kèm các dòng). */
+    /** Tính báo cáo với bộ lọc đang xem rồi lưu lại. */
     @Transactional
     public Map<String, Object> save(String name, ReportService.Params params, String note) {
         ReportService.Report report = reports.build(name, params);
@@ -125,7 +123,7 @@ public class ReportSnapshotService {
                 f.args().toArray());
     }
 
-    /** Một bản đã lưu, đủ cột và các dòng — chỉ khi người xem được phép thấy nó (không thì 404 như chưa từng có). */
+    /** Đọc một bản đã lưu. Ngoài phạm vi người xem thì lỗi 404. */
     @Transactional(readOnly = true)
     public Map<String, Object> get(long id) {
         Filter f = filter(null, null);
@@ -146,7 +144,7 @@ public class ReportSnapshotService {
         return row;
     }
 
-    /** Xoá một bản lưu: chỉ người lập hoặc quản trị viên. */
+    /** Xoá một bản lưu, chỉ người lập hoặc quản trị viên. */
     @Transactional
     public Map<String, Object> delete(long id) {
         Map<String, Object> row = get(id);
@@ -183,7 +181,7 @@ public class ReportSnapshotService {
         return new Filter(String.join(" AND ", parts), args);
     }
 
-    /** Điều kiện "người xem thấy bản này" — chỉ ghép id số, không ghép chữ người dùng gõ. */
+    /** Điều kiện SQL giới hạn các bản người xem được thấy. Chỉ ghép id số. */
     private String scope() {
         RowLevelPrincipal me = principals.current().orElse(null);
         if (me == null) {

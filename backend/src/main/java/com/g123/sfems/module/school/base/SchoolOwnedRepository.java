@@ -9,6 +9,6 @@ import org.springframework.data.repository.NoRepositoryBean;
 @NoRepositoryBean
 public interface SchoolOwnedRepository<T extends SchoolOwnedEntity> extends CatalogRepository<T> {
 
-    /** Bản ghi cùng trường đang giữ mã này — mã chỉ duy nhất trong một trường. */
+    /** Tìm theo mã trong một trường. Mã chỉ duy nhất trong phạm vi trường. */
     Optional<T> findBySchoolIdAndCodeIgnoreCase(Long schoolId, String code);
 }

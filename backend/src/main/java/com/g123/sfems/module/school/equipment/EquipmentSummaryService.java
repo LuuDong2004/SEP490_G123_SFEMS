@@ -29,21 +29,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Màn Thiết bị dạng TỔNG HỢP SỐ LƯỢNG: mỗi dòng một mặt hàng (hoặc một mặt hàng trong
- * một kho/phòng), cột là số lượng tách theo tình trạng — tổng, dùng được, đang dùng,
- * trong kho, hỏng — cùng số tối thiểu trường cần có của mặt hàng.
- *
- * <p>Mọi thứ đều đếm từ {@code equipment} (bỏ thiết bị đã mất): thiết bị
- * mỗi bản ghi một cái, VẬT TƯ TIÊU HAO mỗi bản ghi mang số lượng ({@code quantity}),
- * nên tổng là {@code SUM(quantity)} chứ không phải số bản ghi.
- *
- * <p>Đơn vị tính của một dòng là đơn vị trên HỒ SƠ của chính các thiết bị được cộng (hồ sơ để
- * trống thì theo danh mục) — cùng thứ màn chi tiết hiện, nên hai chỗ không lệch nhau; các hồ sơ
- * mang đơn vị khác nhau thì dòng ghi cả hai ("Bộ / Cái") thay vì giấu đi một.
- *
- * <p>SQL thuần nên phạm vi đi qua {@link VisibleSchools}, như mọi truy vấn gộp (báo cáo,
- * bảng điều khiển). Bộ lọc đúng nghĩa với bộ lọc của bảng từng tài sản
- * ({@code EquipmentService.ownedFilters}) — cùng một cây lọc bên trái cho cả hai.
+ * Tổng hợp số lượng thiết bị theo thiết bị hoặc theo kho/phòng, và danh sách từng thiết bị của màn Thiết bị.
+ * Vật tư tiêu hao một bản ghi mang cả số lượng nên tổng là {@code SUM(quantity)}, không phải số bản ghi.
+ * Dùng SQL thuần nên phạm vi đi qua {@link VisibleSchools}. Bộ lọc phải cùng nghĩa với
+ * {@code EquipmentService.ownedFilters}.
  */
 @Service
 @Transactional(readOnly = true)
@@ -51,19 +40,18 @@ public class EquipmentSummaryService {
 
     public enum By { CATALOG, ROOM }
 
-    /** Trạng thái của tài sản đã ra khỏi sổ: mất. */
+    /** Trạng thái đã ra khỏi sổ. */
     private static final String OFF_BOOK_SQL = "'LOST'";
 
     /**
-     * {@code schoolIds}: chỉ các trường này (xuất Excel theo trường tự chọn); rỗng / vắng = không giới hạn thêm.
-     * {@code assetStatus} / {@code condition}: bộ lọc nâng cao của màn Thiết bị — một hoặc nhiều mã
-     * ({@code AssetStatus} / {@code EquipmentCondition}) cách nhau bằng dấu phẩy; vắng = không lọc.
+     * Bộ lọc chung. {@code schoolIds} là các trường chọn khi xuất Excel, rỗng là không giới hạn thêm.
+     * {@code assetStatus}, {@code condition} là một hoặc nhiều mã cách nhau dấu phẩy.
      */
     public record Filters(Long schoolId, String schoolBody, String catalogType, Long catalogTree, String subject,
                           String q, List<Long> schoolIds, String assetStatus, String condition,
-                          /** in: trong danh mục của Sở; out: ngoài danh mục (trường tự thêm); trống: cả hai. */
+                          /** in: trong danh mục của Sở. out: ngoài danh mục. Trống: cả hai. */
                           String catalogScope,
-                          /** Cơ sở (bộ lọc Cơ sở): thiết bị ở phòng thuộc cơ sở đó, chưa xếp phòng = cơ sở chính. */
+                          /** Cơ sở của phòng đặt thiết bị, chưa xếp phòng thì tính ở cơ sở chính. */
                           Long campusId) {
         public Filters(Long schoolId, String schoolBody, String catalogType, Long catalogTree, String subject, String q) {
             this(schoolId, schoolBody, catalogType, catalogTree, subject, q, null, null, null, null, null);
@@ -74,23 +62,22 @@ public class EquipmentSummaryService {
             this(schoolId, schoolBody, catalogType, catalogTree, subject, q, schoolIds, null, null, null, null);
         }
 
-        /** Cùng bộ lọc, gói vào MỘT trường (trang Excel của từng trường). */
         Filters withSchool(Long id) {
             return new Filters(id, schoolBody, catalogType, catalogTree, subject, q, null, assetStatus, condition,
                     catalogScope, campusId);
         }
 
-        /** Cùng bộ lọc, bỏ ô tìm — bảng chi tiết tự tìm trên mã / tên tài sản. */
+        /** Bỏ ô tìm, vì danh sách từng thiết bị tự tìm trên mã và tên của nó. */
         Filters withoutQuery() {
             return new Filters(schoolId, schoolBody, catalogType, catalogTree, subject, null, schoolIds, assetStatus,
                     condition, catalogScope, campusId);
         }
     }
 
-    /** Thời gian đệm bảng tổng hợp của phạm vi nhiều trường — xem {@link #screen}. */
+    /** Thời gian đệm kết quả khi xem nhiều trường, xem {@link #screen}. */
     static final int CACHE_SECONDS = 30;
 
-    /** Trần số nhóm (trường × kho/phòng) một trang của bảng theo kho/phòng. */
+    /** Số nhóm (trường và phòng) tối đa trên một trang của bảng theo kho/phòng. */
     static final int MAX_ROOM_PAGE = 200;
 
     private final JdbcTemplate jdbc;
@@ -115,13 +102,8 @@ public class EquipmentSummaryService {
     }
 
     /**
-     * Bảng tổng hợp ra tệp Excel thật (.xlsx): số lượng là ô SỐ có ngăn hàng nghìn, nên 15.750 gam trên màn
-     * là 15.750 trong tệp — tệp CSV trước đây ghi trơn "15750", đọc dễ nhầm với 15,75.
-     */
-    /**
-     * Tệp Excel của bảng tổng hợp. {@code perSchool}: trang đầu là tổng hợp của cả lựa chọn, sau đó MỖI
-     * TRƯỜNG MỘT TRANG TÍNH (tên trang là tên trường) — chỉ trường có thiết bị khớp bộ lọc, nên chọn cả địa
-     * bàn không sinh ra hàng trăm trang trống.
+     * Xuất bảng tổng hợp ra Excel. {@code perSchool} thì thêm mỗi trường một trang tính, chỉ trường có thiết bị khớp bộ
+     * lọc.
      */
     public byte[] excel(By by, Filters f, boolean perSchool) {
         boolean byRoom = by == By.ROOM;
@@ -133,14 +115,14 @@ public class EquipmentSummaryService {
                 Long id = ((Number) school.get("id")).longValue();
                 String name = (String) school.get("name");
                 Filters one = f.withSchool(id);
-                // Trang của một trường không cần cột Trường: tên trường đã là tên trang và dòng tiêu đề.
+                // Trang của một trường không cần cột Trường.
                 tabs.add(new XlsxWriter.Tab(name, sheet(by, one, name, false)));
             }
         }
         return XlsxWriter.writeAll(tabs);
     }
 
-    /** Các trường có thiết bị (còn trên sổ) khớp bộ lọc, trong phạm vi người xem, theo tên. */
+    /** Các trường trong phạm vi có thiết bị khớp bộ lọc, xếp theo tên. */
     private List<Map<String, Object>> schoolsOf(Filters f) {
         List<Object> args = new ArrayList<>();
         StringBuilder where = commonWhere(f, args);
@@ -188,14 +170,11 @@ public class EquipmentSummaryService {
         return new XlsxWriter.Sheet(title, "Số lượng theo đơn vị tính của từng thiết bị", columns, rows);
     }
 
-    /** Đơn vị nhỏ → đơn vị lớn gấp nghìn lần, theo tên trong danh mục Đơn vị tính (viết thường). */
+    /** Đơn vị nhỏ và đơn vị lớn gấp nghìn lần, theo tên viết thường trong danh mục Đơn vị tính. */
     private static final Map<String, String> THOUSANDFOLD = Map.of("gam", "Kg", "g", "Kg", "mililít", "Lít", "ml", "Lít");
     private static final List<String> QUANTITIES = List.of("total", "in_use", "in_stock", "required", "shortage");
 
-    /**
-     * Hoá chất ghi theo gam / mililít (đơn vị của phụ lục thông tư) mà từ 1.000 trở lên thì ghi ra tệp theo
-     * kg / lít — 15.750 gam là 15,75 kg, cùng cách hiện trên màn. Cả dòng một đơn vị, chọn theo cột Tổng.
-     */
+    /** Đổi gam, mililít sang kg, lít khi tổng từ 1.000 trở lên, cùng cách hiện trên màn. Cả dòng dùng một đơn vị. */
     private static void readable(Map<String, Object> row) {
         Object unit = row.get("unit");
         String big = unit == null ? null : THOUSANDFOLD.get(unit.toString().trim().toLowerCase(Locale.ROOT));
@@ -212,21 +191,9 @@ public class EquipmentSummaryService {
     }
 
     /**
-     * Đầu vào của màn hình ({@code GET /equipment/summary}). Hai điều khác {@link #summarize}:
-     *
-     * <ul>
-     *   <li><b>Theo kho/phòng có phân trang ở máy chủ</b>, theo NHÓM (mỗi trường × kho/phòng một nhóm),
-     *       không theo dòng — một phòng không bị xẻ qua hai trang. Toàn địa bàn là hàng trăm nghìn dòng
-     *       (thiết bị × phòng × trường); trả hết một lần là dựng cả triệu Map trong heap rồi bắt trình
-     *       duyệt tự phân trang.</li>
-     *   <li><b>Phạm vi nhiều trường (Sở, UBND) dùng bộ nhớ đệm {@value #CACHE_SECONDS} giây</b>, một lần
-     *       tính mỗi khoá: mở màn gọi hai lần (cột trái và bảng), mỗi lần là một lượt GROUP BY trên cả sổ.
-     *       Số tổng hợp của cơ quan quản lý vì thế chậm tối đa chừng ấy giây sau một phiếu. Tài khoản của
-     *       MỘT trường (hoặc đã lọc một trường) không đệm: câu đó rẻ nhờ chỉ mục theo trường, và người vừa
-     *       ghi tăng phải thấy ngay tài sản của mình.</li>
-     * </ul>
-     *
-     * {@code SUPPORTS}: không tự mở giao dịch, nên người đang chờ chung một lần tính không giữ kết nối.
+     * Dữ liệu cho màn tổng hợp. Theo kho/phòng thì phân trang theo nhóm, để một phòng không bị tách qua hai trang.
+     * Xem nhiều trường thì đệm {@value #CACHE_SECONDS} giây. Xem một trường thì không đệm, để vừa ghi tăng là thấy
+     * ngay. {@code SUPPORTS} để người đang chờ kết quả đệm không giữ kết nối CSDL.
      */
     @Transactional(propagation = Propagation.SUPPORTS)
     public Map<String, Object> screen(By by, Filters f, int start, int size) {
@@ -244,7 +211,7 @@ public class EquipmentSummaryService {
         return cache.get(key, work);
     }
 
-    /** Nguồn chung của mọi phép tổng hợp: tài sản còn trên sổ, trong phạm vi người xem. */
+    /** Thiết bị còn trên sổ trong phạm vi người xem, nguồn chung của các phép tổng hợp. */
     private String itemsCte() {
         return """
                 WITH items AS (
@@ -256,8 +223,7 @@ public class EquipmentSummaryService {
                 """;
     }
 
-    // SUPPORTS như screen gọi nó: chỉ là các câu JDBC, theo giao dịch của người gọi nếu có. Để mặc định readOnly
-    // của lớp thì khai một đằng (mở giao dịch) mà gọi nội bộ từ screen lại chạy một nẻo (không qua proxy).
+    // Khai SUPPORTS giống screen, vì screen gọi nội bộ nên không qua proxy giao dịch.
     @Transactional(propagation = Propagation.SUPPORTS)
     public Map<String, Object> summarize(By by, Filters f) {
         List<Object> args = new ArrayList<>();
@@ -270,11 +236,7 @@ public class EquipmentSummaryService {
         return Map.of("by", by.name().toLowerCase(), "rows", rows, "maxSchools", schools);
     }
 
-    /**
-     * Gắn đối chiếu chuẩn tối thiểu vào từng dòng (bảng Tổng hợp): {@code required} là số phải có, {@code shortage}
-     * là số còn thiếu, cộng trên các trường đang xem. Thiết bị không thuộc chuẩn của trường nào trong phạm vi thì
-     * để trống (giao diện ghi "—"). Chuẩn tính theo trường, không theo phòng, nên bảng Theo kho/phòng không có.
-     */
+    /** Gắn số tối thiểu phải có và số còn thiếu vào từng dòng. Thiết bị không thuộc chuẩn thì để trống. */
     private void withStandard(List<Map<String, Object>> rows, Filters f) {
         Set<Long> schools = schoolsInFilter(f);
         Map<Long, int[]> totals = adequacy.catalogTotals(schools, f.campusId());
@@ -286,7 +248,7 @@ public class EquipmentSummaryService {
         }
     }
 
-    /** Các trường bộ lọc khoanh lại (một trường, danh sách trường, một cơ quan quản lý); {@code null} = cả phạm vi. */
+    /** Các trường mà bộ lọc chọn. null là cả phạm vi. */
     private Set<Long> schoolsInFilter(Filters f) {
         if (f.schoolId() != null) {
             return Set.of(f.schoolId());
@@ -335,10 +297,8 @@ public class EquipmentSummaryService {
     }
 
     /**
-     * Một trang của bảng "Theo kho/phòng": {@code size} nhóm (trường × kho/phòng) kể từ nhóm thứ
-     * {@code start}, cùng thứ tự với {@link #summarize} (trường, phòng, thiết bị). Kèm tổng số nhóm
-     * ({@code total}), số trường ({@code maxSchools}) và — cho dòng tiêu đề trường — số kho/phòng và số
-     * hồ sơ của mỗi trường có mặt trên trang, đếm trên CẢ danh sách chứ không riêng trang này.
+     * Một trang của bảng theo kho/phòng: {@code size} nhóm (trường và phòng) từ nhóm thứ {@code start}.
+     * Số phòng và số hồ sơ của mỗi trường đếm trên cả danh sách, không chỉ trang này.
      */
     Map<String, Object> roomPage(Filters f, int start, int size) {
         List<Object> args = new ArrayList<>();
@@ -367,7 +327,7 @@ public class EquipmentSummaryService {
         groupArgs.add(start);
         List<Map<String, Object>> groups = jdbc.queryForList(groupsSql, groupArgs.toArray());
         if (groups.isEmpty()) {
-            // Lật quá trang cuối vẫn phải biết tổng, để màn hình kéo về trang có dữ liệu.
+            // Trang vượt quá trang cuối vẫn trả tổng số để màn hình quay về trang có dữ liệu.
             Long total = start == 0 ? Long.valueOf(0) : jdbc.queryForObject(itemsCte() + """
                     SELECT COUNT(DISTINCT (x.school_id, x.room_id)) FROM items x
                     JOIN equipment_catalogs c ON c.id = x.catalog_id
@@ -377,7 +337,7 @@ public class EquipmentSummaryService {
                     "schoolTotals", List.of());
         }
 
-        // Dòng thiết bị của đúng các nhóm trên trang: thêm điều kiện (trường, phòng) vào cùng câu tổng hợp.
+        // Chỉ đọc thiết bị của các nhóm nằm trên trang.
         StringBuilder pageWhere = new StringBuilder(where).append(" AND (x.school_id, COALESCE(x.room_id, -1)) IN (");
         List<Object> pageArgs = new ArrayList<>(args);
         Map<Long, Map<String, Object>> schoolTotals = new LinkedHashMap<>();
@@ -404,42 +364,30 @@ public class EquipmentSummaryService {
                 "schoolTotals", List.copyOf(schoolTotals.values()));
     }
 
-    /** Bộ lọc riêng của bảng chi tiết, ngoài cây bên trái. */
+    /** Bộ lọc riêng của danh sách từng thiết bị. */
     public record ItemFilters(String kind, Long catalogId, String roomId, String status, Boolean profileComplete,
                               String legacyCode, Long intakeId, String expiry, Boolean available,
                               String serial, String originSource, Integer inUseYear) {
     }
 
-    /** Vật tư, hoá chất còn bao nhiêu ngày thì tính là "sắp hết hạn". */
+    /** Còn từ ngần này ngày trở xuống thì tính là sắp hết hạn. */
     public static final int EXPIRY_WARNING_DAYS = 30;
 
-    /** Một trang của bảng chi tiết và tổng số dòng (cho {@code X-Total-Count}). */
+    /** Một trang danh sách và tổng số dòng. */
     public record ItemPage(List<Map<String, Object>> rows, long total) {
     }
 
     /**
-     * Bảng CHI TIẾT: mọi bản ghi thiết bị còn trên sổ — thiết bị một bản ghi một cái, vật tư tiêu
-     * hao một bản ghi một lô có số lượng. Cùng bộ lọc cây trái và cùng phép đếm với
-     * {@link #summarize}; hồ sơ đã ra khỏi sổ chỉ hiện khi lọc đích danh trạng thái của nó.
-     *
-     * <p>Ba câu, mỗi câu chỉ chạm những gì nó cần — toàn địa bàn là hàng triệu dòng:
-     * <ol>
-     *   <li><b>Trang</b>: chỉ {@code equipment} + nhóm thiết bị + trường, lọc và xếp rồi lấy đúng {@code size}
-     *       id. Không tính regex hồ sơ chuẩn trên từng dòng (trừ khi đang lọc theo nó), không nối đơn vị,
-     *       phòng, phiếu nhập — xếp hạng top-N trên dòng hẹp. {@code id} là khoá phụ cuối, nên lật trang
-     *       ổn định.</li>
-     *   <li><b>Chi tiết</b>: đủ cột hiển thị và cờ hồ sơ, chỉ cho các id của trang.</li>
-     *   <li><b>Tổng</b> ({@code X-Total-Count}): cùng FROM / WHERE với câu trang, không ORDER, và với phạm vi
-     *       nhiều trường thì đệm {@value #CACHE_SECONDS} giây theo bộ lọc — lật trang không đếm lại cả sổ.</li>
-     * </ol>
-     * {@code SUPPORTS}: không tự mở giao dịch, mỗi câu mượn rồi trả kết nối.
+     * Danh sách từng thiết bị. Câu đầu chỉ lấy id của trang, câu sau mới đọc đủ cột cho các id đó, vì sổ có thể rất
+     * lớn. Không lọc trạng thái thì gồm cả hồ sơ đã ghi Mất. Xem nhiều trường thì tổng số được đệm
+     * {@value #CACHE_SECONDS} giây.
      */
     @Transactional(propagation = Propagation.SUPPORTS)
     public ItemPage items(Filters f, ItemFilters i, int start, int size, String sortField, boolean desc) {
         List<Object> args = new ArrayList<>();
         StringBuilder where = commonWhere(f.withoutQuery(), args);
         if (i.kind() != null && !i.kind().isBlank()) {
-            // Cách quản lý theo nhóm thiết bị: BULK là vật tư tiêu hao, còn lại là từng cái.
+            // BULK là vật tư tiêu hao quản lý theo số lượng, còn lại quản lý từng cái.
             where.append(i.kind().trim().equalsIgnoreCase("bulk") ? " AND c.tracking_type = 'BULK' "
                     : " AND c.tracking_type IS DISTINCT FROM 'BULK' ");
         }
@@ -462,18 +410,14 @@ public class EquipmentSummaryService {
                     : " AND x.status IN (" + String.join(",", Collections.nCopies(statuses.size(), "?")) + ") ");
             args.addAll(statuses);
         }
-        // Không lọc trạng thái thì bảng liệt kê CẢ hồ sơ đã ra khỏi sổ (Mất),
-        // xếp cuối và mang đúng trạng thái: hồ sơ không bao giờ biến mất vì lịch sử và phiếu còn trỏ tới nó (trưởng
-        // nhóm, 26/10). Chỉ PHÉP ĐẾM bỏ chúng — cột trái và bảng tổng hợp vẫn lọc `OFF_BOOK_SQL`.
+        // Không lọc trạng thái thì hiện cả hồ sơ đã ghi Mất. Các phép đếm tổng hợp vẫn bỏ chúng ra.
         if (i.intakeId() != null) {
-            // "Tài sản của phiếu này": mọi hồ sơ phiếu đã sinh, kể cả cái đã ra khỏi sổ — nếu không, con số
-            // ở đây lệch với "đã sinh N hồ sơ" trên chính phiếu đó.
             where.append(" AND EXISTS (SELECT 1 FROM equipment_intake_lines il WHERE il.id = x.intake_line_id"
                     + " AND il.intake_id = ?) ");
             args.add(i.intakeId());
         }
         if (i.profileComplete() != null) {
-            // Regex hồ sơ chuẩn chỉ khi lọc theo nó; cùng điều kiện với Equipment.missingProfile().
+            // Phải cùng điều kiện với Equipment.missingProfile().
             where.append(" AND (x.code ~ ? AND x.unit_id IS NOT NULL"
                     + " AND x.funding_source IS NOT NULL AND x.received_date IS NOT NULL) = ? ");
             args.add(Equipment.STANDARD_CODE_SQL);
@@ -482,7 +426,7 @@ public class EquipmentSummaryService {
         if (Boolean.TRUE.equals(i.available())) {
             where.append(" AND COALESCE(x.quantity, 1) > 0 ");
         }
-        // Hạn sử dụng: `expired` = đã quá hạn, `soon` = còn trong hạn nhưng hết hạn trong 30 ngày tới.
+        // expired: đã quá hạn. soon: còn hạn nhưng sắp hết trong EXPIRY_WARNING_DAYS ngày.
         if ("expired".equals(i.expiry())) {
             where.append(" AND x.expiry_date < CURRENT_DATE ");
         } else if ("soon".equals(i.expiry())) {
@@ -498,7 +442,7 @@ public class EquipmentSummaryService {
             args.add("%" + i.serial().trim().toLowerCase(Locale.ROOT) + "%");
         }
         if (i.originSource() != null && !i.originSource().isBlank()) {
-            // Nguồn hình thành của hồ sơ (phiếu ghi tăng chép xuống lúc duyệt): id, mã (NG001…), khoá (MUA_SAM…) hoặc `none`.
+            // Nhận id, mã hiển thị (NG001), khoá hệ thống (MUA_SAM) hoặc none.
             String origin = i.originSource().trim();
             if (origin.equals("none")) {
                 where.append(" AND " + ORIGIN_SQL + " IS NULL ");
@@ -506,7 +450,6 @@ public class EquipmentSummaryService {
                 where.append(" AND " + ORIGIN_SQL + " = ? ");
                 args.add(Long.parseLong(origin));
             } else {
-                // Mã hiển thị (NG001…) hoặc khoá hệ thống (MUA_SAM…, 314).
                 where.append(" AND " + ORIGIN_SQL + " IN (SELECT id FROM origin_sources WHERE upper(code) = ? OR system_key = ?) ");
                 args.add(origin.toUpperCase(Locale.ROOT));
                 args.add(origin.toUpperCase(Locale.ROOT));
@@ -518,7 +461,7 @@ public class EquipmentSummaryService {
         }
 
         if (f.q() != null && !f.q().isBlank()) {
-            // Tìm trên tên / mã / số serial của CHÍNH dòng (tài sản hoặc lô) và của mặt hàng, không phân biệt dấu.
+            // Tìm không dấu trên tên, mã, số serial của thiết bị và tên trong danh mục.
             where.append(" AND (").append(folded("x.name")).append(" LIKE ? OR ")
                     .append(folded("coalesce(x.code, '')")).append(" LIKE ? OR ")
                     .append(folded("coalesce(x.serial_number, '')")).append(" LIKE ? OR ")
@@ -542,7 +485,7 @@ public class EquipmentSummaryService {
             case "inUseYear" -> IN_USE_YEAR_SQL + " " + dir + " NULLS LAST, x.code NULLS LAST";
             case "intake" -> "(SELECT i.code FROM equipment_intake_lines il JOIN equipment_intakes i ON i.id = il.intake_id"
                     + " WHERE il.id = x.intake_line_id) " + dir + " NULLS LAST, x.code NULLS LAST";
-            // Tệp Excel của bảng Từng thiết bị: các dòng của một trường đứng liền nhau.
+            // Bản xuất Excel xếp các dòng của một trường liền nhau.
             case "school" -> "sc.name, c.name, x.code NULLS LAST, x.id";
             default -> "c.name, x.code NULLS LAST";
         };
@@ -567,7 +510,7 @@ public class EquipmentSummaryService {
         };
         long total;
         if (start == 0 && ids.size() < size) {
-            // Trang đầu chưa đầy: tổng chính là số dòng vừa đọc, không cần câu đếm.
+            // Trang đầu chưa đầy thì tổng chính là số dòng vừa đọc.
             total = ids.size();
         } else if (wide) {
             String key = (scope == null ? "*" : new TreeSet<>(scope).toString()) + "|" + from + "|" + args;
@@ -578,19 +521,16 @@ public class EquipmentSummaryService {
         return new ItemPage(details(ids), total);
     }
 
-    /**
-     * Nguồn hình thành của một hồ sơ: của chính nó, không có thì của phiếu ghi tăng đã sinh ra nó. Câu trang chỉ đọc
-     * bảng {@code equipment} (bí danh {@code x}), nên phiếu đi qua một câu con chỉ chạy khi lọc theo nguồn.
-     */
+    /** Nguồn hình thành của thiết bị, không có thì lấy của phiếu ghi tăng đã sinh ra nó. */
     private static final String ORIGIN_SQL = "COALESCE(x.origin_source_id, (SELECT i.origin_source_id"
             + " FROM equipment_intake_lines il JOIN equipment_intakes i ON i.id = il.intake_id"
             + " WHERE il.id = x.intake_line_id))";
 
-    /** Năm đưa vào sử dụng: khai tay, không có thì năm tiếp nhận. */
+    /** Năm đưa vào sử dụng, không khai thì lấy năm tiếp nhận. */
     private static final String IN_USE_YEAR_SQL =
             "COALESCE(x.usage_start_year, CAST(EXTRACT(YEAR FROM x.received_date) AS INTEGER))";
 
-    /** Đủ cột của bảng chi tiết cho đúng các id của trang, giữ thứ tự của trang. */
+    /** Đọc đủ cột cho các id của trang, giữ đúng thứ tự. */
     private List<Map<String, Object>> details(List<Long> ids) {
         if (ids.isEmpty()) {
             return List.of();
@@ -628,7 +568,7 @@ public class EquipmentSummaryService {
         return ids.stream().map(byId::get).filter(r -> r != null).map(EquipmentSummaryService::itemRow).toList();
     }
 
-    /** {@code {id, code, name}} chấp nhận null — {@code Map.of} thì không. */
+    /** Dùng thay {@code Map.of} vì cần nhận giá trị null. */
     private static Map<String, Object> ref(Object id, Object code, Object name) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
@@ -653,7 +593,7 @@ public class EquipmentSummaryService {
         out.put("outOfCatalog", Boolean.TRUE.equals(r.get("out_of_catalog")));
         out.put("room", r.get("room_id") == null ? null : ref(r.get("room_id"), null, r.get("room_name")));
         out.put("school", ref(r.get("school_id"), null, r.get("school_name")));
-        // Cơ sở thực (phòng → khối nhà → cơ sở chính), cho cột / nhãn Cơ sở.
+        // Cơ sở lấy theo phòng, rồi khối nhà, không có thì cơ sở chính.
         if (r.get("campus_id") == null) {
             out.put("campus", null);
         } else {
@@ -686,12 +626,9 @@ public class EquipmentSummaryService {
     }
 
     /**
-     * Lọc chung của cây bên trái, trên bí danh {@code x} (nguồn gộp: school_id, catalog_id),
-     * {@code sc} (trường) và {@code c} (mặt hàng). Dùng cho cả tổng hợp lẫn bảng chi tiết,
-     * nên hai màn không thể hiểu một bộ lọc theo hai cách.
+     * Bộ lọc chung cho bảng tổng hợp và danh sách từng thiết bị. Bí danh: x là thiết bị, sc là trường, c là danh mục.
      */
     private StringBuilder commonWhere(Filters f, List<Object> args) {
-        // Lọc chung trên cột school_id / catalog_id của nguồn x.
         StringBuilder where = new StringBuilder();
         if (f.schoolId() != null) {
             where.append(" AND x.school_id = ? ");
@@ -731,7 +668,7 @@ public class EquipmentSummaryService {
             where.append(ids.isEmpty() ? " AND FALSE "
                     : " AND c.id IN (" + ids.stream().map(String::valueOf).collect(Collectors.joining(",")) + ") ");
         }
-        // Cơ sở: tài khoản bị giới hạn luôn lọc theo cơ sở của mình, bộ lọc gửi lên không nới được.
+        // Tài khoản một cơ sở luôn bị lọc theo cơ sở của mình.
         where.append(campusScope.sqlFilter("x.room_id", "x.school_id", campusScope.effectiveFilter(f.campusId()), args));
         codes(where, args, "x.status", f.assetStatus());
         codes(where, args, "x.condition", f.condition());
@@ -741,7 +678,7 @@ public class EquipmentSummaryService {
             where.append(" AND c.owner_school_id IS NOT NULL ");
         }
         if (f.q() != null && !f.q().isBlank()) {
-            // Không phân biệt dấu, cùng phép với ô tìm của danh mục (ListParams.foldedLike).
+            // Tìm không phân biệt dấu, cùng cách với ListParams.foldedLike.
             where.append(" AND (").append(folded("c.name")).append(" LIKE ? OR ").append(folded("c.code"))
                     .append(" LIKE ?) ");
             String pattern = "%" + ListParams.fold(f.q().trim()) + "%";
@@ -751,10 +688,7 @@ public class EquipmentSummaryService {
         return where;
     }
 
-    /**
-     * {@code column IN (...)} cho một danh sách mã cách nhau bằng dấu phẩy (bộ lọc nâng cao). Chỉ nhận mã dạng
-     * {@code A_Z}; có giá trị mà không mã nào hợp lệ thì không ra dòng nào thay vì bỏ qua bộ lọc.
-     */
+    /** Thêm {@code column IN (...)} từ danh sách mã cách nhau dấu phẩy. Không có mã nào hợp lệ thì trả rỗng. */
     private static void codes(StringBuilder where, List<Object> args, String column, String raw) {
         if (raw == null || raw.isBlank()) {
             return;
@@ -770,7 +704,7 @@ public class EquipmentSummaryService {
         args.addAll(values);
     }
 
-    /** Bỏ dấu tiếng Việt trong SQL — vế SQL của {@link ListParams#fold}. */
+    /** Bỏ dấu tiếng Việt trong SQL, tương ứng {@link ListParams#fold}. */
     private static String folded(String column) {
         return "translate(lower(" + column + "), '" + ListParams.VN_ACCENTED + "', '" + ListParams.VN_PLAIN + "')";
     }

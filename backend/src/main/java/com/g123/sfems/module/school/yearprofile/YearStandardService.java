@@ -20,11 +20,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Màn D — chuẩn tối thiểu theo năm học của một trường (docs/du-lieu-theo-nam-hoc.md §5, §8 bước 4): năm hiện tại tính trực tiếp
- * (mỗi lần mở màn), năm cũ tính lại theo dữ liệu của năm đó — thiết bị lấy sau đợt kiểm kê của năm
- * ({@link YearAdequacyService}). Không còn bản chốt (trưởng nhóm 25/11/2026).
- */
+/** Chuẩn tối thiểu theo năm học của trường, luôn tính trực tiếp từ dữ liệu của năm đó ({@link YearAdequacyService}). */
 @Service
 @Transactional(readOnly = true)
 public class YearStandardService {
@@ -39,8 +35,7 @@ public class YearStandardService {
             List<Row> rows) {
     }
 
-    /** Một trường trong bảng tổng hợp của Sở (lọc có điều chỉnh, có dòng ngoài thông tư, chênh lệch lớn). */
-    /** {@code shortItems…}: số LOẠI thiết bị còn thiếu — không cộng số lượng, vì các dòng khác đơn vị (ml, gam, bộ…). */
+    /** Một trường trong bảng tổng hợp. {@code shortItems…} là số loại thiết bị còn thiếu, không phải số lượng. */
     public record OverviewRow(Long schoolId, String schoolName, String levelName, String status, int percentTt,
             int percentAdjusted, int adjusted, int outside, int shortItemsTt, int shortItemsAdjusted, boolean hasEquipment) {
     }
@@ -75,10 +70,7 @@ public class YearStandardService {
         return view(r, campus, year.current() ? "LIVE" : "RECOMPUTED", canAdjust);
     }
 
-    /**
-     * Tổng hợp các trường trong phạm vi người xem cho một năm học (chỉ tính trường đã có thiết bị trên sổ — trường chưa
-     * nhập thì "thiếu" là thiếu dữ liệu).
-     */
+    /** Tổng hợp các trường trong phạm vi người xem. Trường chưa có thiết bị nào thì không tính mức đáp ứng. */
     public List<OverviewRow> overview(Long yearId) {
         Year year = adequacy.year(yearId);
         List<SchoolYearProfileService.ProgressRow> progress = profiles.progress(year.id());
@@ -105,19 +97,19 @@ public class YearStandardService {
         return out;
     }
 
-    /** Kết quả của nhiều trường một năm (không kiểm phạm vi — nơi gọi đã lọc). */
+    /** Tính cho nhiều trường. Không kiểm phạm vi, nơi gọi phải lọc trước. */
     public Map<Long, SchoolYearResult> results(Set<Long> schools, Year year) {
         return adequacy.compute(schools, year);
     }
 
-    /** Kết quả (cả các điểm trường) của một trường một năm. */
+    /** Kết quả của một trường trong một năm học, kèm từng cơ sở. */
     public SchoolYearResult result(Long school, Year year) {
         return adequacy.forSchool(school, year.id());
     }
 
     static YearStandard view(SchoolYearResult r, Long campus, String source, boolean canAdjust) {
         Long picked = campus != null && r.campuses().stream().anyMatch(c -> campus.equals(c.id())) ? campus : null;
-        // Trường một điểm: "cả trường" chính là điểm đó.
+        // Trường chỉ có một cơ sở thì cả trường chính là cơ sở đó.
         if (picked == null && r.campuses().size() == 1) {
             picked = r.campuses().get(0).id();
         }

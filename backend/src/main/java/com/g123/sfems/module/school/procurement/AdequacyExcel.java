@@ -13,9 +13,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tệp Excel của phép đối chiếu thiết bị tối thiểu: bảng của MỘT trường (mỗi thiết bị một dòng — phải
- * có, đang có, thiếu, thừa) và bảng tổng hợp các trường trên địa bàn. Cùng số với màn hình, vì cùng
- * đọc {@link AdequacyService}.
+ * Xuất Excel mức đáp ứng thiết bị tối thiểu của một trường và bảng tổng hợp các trường, số liệu từ
+ * {@link AdequacyService}.
  */
 final class AdequacyExcel {
 
@@ -48,7 +47,7 @@ final class AdequacyExcel {
             row.put("norm", r.quantityText() != null ? r.quantityText()
                     : r.minQuantity() == null ? "Không ghi" : r.minQuantity().stripTrailingZeros().toPlainString());
             row.put("grades", r.gradeLevels() == null ? "Mọi lớp" : r.gradeLevels().replace(",", ", "));
-            // Dòng tự chọn không tính đủ / thiếu: số "phải có" theo cả trường (có dòng lên cả nghìn) chỉ gây hiểu nhầm.
+            // Dòng tự chọn không tính đủ hay thiếu nên để trống số phải có.
             row.put("required", r.optional() ? null : r.required());
             row.put("current", r.current());
             row.put("shortage", r.counted() ? r.shortage() : null);
@@ -74,7 +73,7 @@ final class AdequacyExcel {
                 new Column("norms", "Thiết bị phải có", "number"),
                 new Column("met", "Đã đủ", "number"),
                 new Column("percent", "Tỷ lệ đáp ứng (%)", "number"),
-                // Đếm loại, không có cột tổng số lượng: các dòng khác đơn vị (ml, gam, bộ…) không cộng được với nhau.
+                // Chỉ đếm loại thiết bị, vì các dòng khác đơn vị tính không cộng số lượng được.
                 new Column("short_items", "Loại còn thiếu", "number"),
                 new Column("surplus_items", "Loại còn thừa", "number"),
                 new Column("unknown", "Chưa tính được", "number"),

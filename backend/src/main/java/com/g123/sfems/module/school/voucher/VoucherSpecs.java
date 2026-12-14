@@ -14,23 +14,13 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import org.springframework.data.jpa.domain.Specification;
 
-/**
- * Các mảnh bộ lọc mọi danh sách phiếu đều cần: chữ, trạng thái, bước duyệt,
- * ngày. Mỗi loại phiếu ghép chúng với các trường riêng của nó.
- *
- * <p>Giá trị không đọc được (một trạng thái lạ, một ngày sai định dạng) là một
- * câu hỏi hợp lệ có câu trả lời rỗng, không phải lỗi 400: lỗi thì bảng trống
- * TRẮNG, rỗng thì bảng nói "không có phiếu nào".
- */
+/** Các bộ lọc dùng chung cho danh sách phiếu. Giá trị lọc không hợp lệ thì trả danh sách rỗng, không báo lỗi. */
 public final class VoucherSpecs {
 
     private VoucherSpecs() {
     }
 
-    /**
-     * Bộ lọc chung của mọi phiếu, hoặc {@code null} nếu trường lọc không phải
-     * trường chung — để service từng loại phiếu xử lý tiếp.
-     */
+    /** Bộ lọc chung theo tên trường, null nếu không phải trường chung để service của loại phiếu tự xử lý. */
     public static <T> Specification<T> common(ListParams.Criterion criterion) {
         return switch (criterion.field()) {
             case "code" -> text("code", criterion);
@@ -91,10 +81,7 @@ public final class VoucherSpecs {
         return (root, query, cb) -> cb.disjunction();
     }
 
-    /**
-     * {@code schoolYear.id} của danh sách phiếu — năm học đang làm việc trên header; {@code null} khi không lọc. Đang xem
-     * "Chờ tôi duyệt" thì bỏ qua: việc chờ duyệt của năm cũ không được khuất sau ô năm học.
-     */
+    /** Năm học cần lọc, null là không lọc. Xem "Chờ tôi duyệt" thì bỏ qua năm học để không sót phiếu của năm cũ. */
     public static Long schoolYearId(ListParams params) {
         if (awaitingMe(params)) {
             return null;
@@ -111,7 +98,7 @@ public final class VoucherSpecs {
         return null;
     }
 
-    /** Ngày thuộc năm học: từ ngày khai giảng tới trước ngày khai giảng năm sau (tháng hè thuộc năm vừa qua). */
+    /** Ngày thuộc năm học: từ ngày bắt đầu tới trước ngày bắt đầu năm sau, nên tháng hè thuộc năm vừa qua. */
     public static Predicate inSchoolYear(CriteriaQuery<?> query, CriteriaBuilder cb, Expression<LocalDate> date, Long yearId) {
         Subquery<Long> year = query.subquery(Long.class);
         Root<SchoolYear> y = year.from(SchoolYear.class);
@@ -125,7 +112,7 @@ public final class VoucherSpecs {
         return cb.exists(year);
     }
 
-    /** {@code ?awaiting=me}: chỉ phiếu đang chờ chính người gọi duyệt. */
+    /** {@code ?awaiting=me}: chỉ các phiếu đang chờ chính người gọi duyệt. */
     public static boolean awaitingMe(ListParams params) {
         return params.filters().stream()
                 .anyMatch(c -> c.field().equals("awaiting") && "me".equalsIgnoreCase(c.value()));

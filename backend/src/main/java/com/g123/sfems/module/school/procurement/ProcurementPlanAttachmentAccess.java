@@ -5,8 +5,8 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
- * Tệp đính kèm của kế hoạch mua sắm ({@code resource = procurement_plans}) — tờ trình, dự toán, báo giá của Sở. Chỉ tài
- * khoản Sở xem; ai sửa được kế hoạch nháp thì thêm / xoá tệp được, đã trình thì khoá.
+ * Quyền đọc, ghi tệp đính kèm của kế hoạch mua sắm. Tài khoản trường không xem được, kế hoạch đã trình thì không sửa
+ * tệp.
  */
 @Component
 public class ProcurementPlanAttachmentAccess implements RecordAccess {

@@ -13,20 +13,15 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Tệp Excel theo mẫu "Đánh giá mức độ chuẩn" của Sở ({@code FileMau_DanhGiaMucDoChuan.xlsx}): đầu trang (cơ quan
- * quản lý, trường, tên biểu, năm học), bảng sáu cột STT · Các hạng mục công trình · Tiêu chuẩn tối thiểu · mức độ 1 ·
- * mức độ 2 · Điều kiện cảnh báo thiếu, dòng khối đậm (1, 2…) rồi dòng loại (1.1, 1.2…), chỗ ký người lập biểu.
- *
- * <p>Mẫu ghi nhiều dòng trong một ô bằng {@code <br>}; ở đây là xuống dòng thật trong ô. Chỉ ghi loại có quy tắc —
- * loại chưa có quy tắc không có gì để chấm. Tự viết XML như {@code XlsxWriter} (không kéo Apache POI): bảng này cần
- * ô gộp và kiểu ô riêng mà {@code XlsxWriter} không có.
+ * Xuất Excel đánh giá chuẩn CSVC theo mẫu của Sở. Chỉ ghi loại có quy tắc.
+ * Không dùng {@code XlsxWriter} vì bảng này cần gộp ô và kiểu ô riêng.
  */
 final class FacilityStandardExcel {
 
     private static final String PASS_TEXT = "ĐẠT";
     private static final String FAIL_TEXT = "CHƯA ĐẠT";
 
-    // Kiểu ô (thứ tự trong cellXfs bên dưới).
+    // Kiểu ô, là chỉ số trong cellXfs bên dưới.
     private static final int ST_BODY = 1;
     private static final int ST_SCHOOL = 2;
     private static final int ST_TITLE = 3;
@@ -222,7 +217,7 @@ final class FacilityStandardExcel {
                 case '>' -> out.append("&gt;");
                 case '"' -> out.append("&quot;");
                 default -> {
-                    // Ký tự điều khiển (trừ tab, xuống dòng) làm Excel từ chối mở tệp.
+                    // Bỏ ký tự điều khiển vì Excel sẽ không mở được tệp.
                     if (ch >= 0x20 || ch == '\n' || ch == '\t') {
                         out.append(ch);
                     }

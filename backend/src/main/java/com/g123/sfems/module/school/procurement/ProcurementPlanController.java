@@ -46,21 +46,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api/procurement_plans} — kế hoạch mua sắm của Sở. Ngoài hợp
- * đồng data provider:
- * <ul>
- *   <li>{@code GET /summary?year=} — tổng hợp đề xuất theo Sở và nhóm thiết bị;</li>
- *   <li>{@code GET /{id}/export.xlsx} — tệp Excel của kế hoạch;</li>
- *   <li>{@code GET /{id}/candidates} — đề xuất đã duyệt, chưa vào kế hoạch nào, cùng năm ngân sách;</li>
- *   <li>{@code PUT /{id}/proposals} — thay tập đề xuất trong kế hoạch nháp;</li>
- *   <li>{@code POST /{id}/submit|approve|return}.</li>
- * </ul>
+ * API kế hoạch mua sắm {@code /api/procurement_plans}, gồm tổng hợp đề xuất, chọn đề xuất, trình duyệt và xuất Excel.
  */
 @RestController
 @RequestMapping("/api/procurement_plans")
 public class ProcurementPlanController {
 
-    /** {@code lines} có mặt thì THAY tập dòng của kế hoạch — xem {@link ProcurementPlanService.Input}. */
+    /** Có gửi {@code lines} thì thay toàn bộ các dòng của kế hoạch, xem {@link ProcurementPlanService.Input}. */
     public record Request(IdRef managingBody,
             @Text(value = FieldRule.NAME, label = "Tên kế hoạch") String title,
             @Min(value = 2000, message = "Năm ngân sách phải từ 2000 đến 2100")
@@ -72,9 +64,8 @@ public class ProcurementPlanController {
     }
 
     /**
-     * Một dòng thiết bị của một đề xuất trong kế hoạch: số trường đề nghị, số đưa vào kế hoạch và thành tiền
-     * theo số đưa vào kế hoạch. {@code unitPrice}: đơn giá kế hoạch (Sở đặt, không thì giá trường ghi);
-     * {@code proposedUnitPrice}: giá trường ghi trên đề xuất (có thể trống).
+     * Một dòng đề xuất trong kế hoạch. {@code unitPrice} là đơn giá kế hoạch, Sở không đặt thì theo giá trường ghi
+     * ({@code proposedUnitPrice}). Thành tiền tính theo số đưa vào kế hoạch.
      */
     public record PlanLine(Long lineId, Long proposalId, String proposalCode, RefSummary school, Integer lineNo,
             RefSummary catalog, String name, String unitName, int requestedQuantity,
@@ -106,7 +97,7 @@ public class ProcurementPlanController {
         }
     }
 
-    /** {@code name} lặp lại {@code title} cho ô chọn tham chiếu dùng chung. */
+    /** {@code name} lặp lại {@code title} để ô chọn dùng chung đọc được. */
     public record Response(Long id, String code, RefSummary managingBody, String title, String name,
             Integer budgetYear, RefSummary schoolYear, LocalDate planDate, String status, String note,
             Instant approvedAt,
@@ -161,7 +152,7 @@ public class ProcurementPlanController {
                 .body(ProcurementPlanExcel.write(detail));
     }
 
-    /** Đề xuất chờ vào kế hoạch, kèm các dòng thiết bị — chọn đề xuất là các dòng của nó hiện ngay trên bảng. */
+    /** Đề xuất chờ vào kế hoạch, kèm các dòng thiết bị. */
     public record Candidate(ProposalRow proposal, List<PlanLine> lines) {
 
         static Candidate of(PurchaseProposal p) {
@@ -175,10 +166,7 @@ public class ProcurementPlanController {
         return service.candidates(id, schoolYearId).stream().map(Candidate::of).toList();
     }
 
-    /**
-     * Đề xuất chờ vào kế hoạch cho kế hoạch CHƯA LƯU (màn lập); {@code body} chỉ có nghĩa với quản trị viên.
-     * {@code schoolYearId}: năm học đang chọn trên màn — chỉ đề xuất cùng năm ngân sách.
-     */
+    /** Đề xuất chọn được cho kế hoạch chưa lưu. Có {@code schoolYearId} thì chỉ lấy đề xuất cùng năm ngân sách. */
     @GetMapping("/candidates")
     @PreAuthorize("hasAuthority('procurement_plans:write')")
     public List<Candidate> candidatesForNew(@RequestParam(required = false) Long body,
@@ -278,7 +266,7 @@ public class ProcurementPlanController {
                 can, actions);
     }
 
-    /** Người lập kế hoạch — tên đăng nhập và họ tên; {@code null} nếu tài khoản đã bị xoá. */
+    /** Người lập kế hoạch, null nếu tài khoản đã bị xoá. */
     private RefSummary creator(Long userId) {
         if (userId == null) {
             return null;

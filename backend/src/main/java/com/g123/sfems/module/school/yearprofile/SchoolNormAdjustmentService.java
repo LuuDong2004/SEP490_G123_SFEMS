@@ -27,26 +27,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Điều chỉnh chuẩn tối thiểu của trường (279, docs/du-lieu-theo-nam-hoc.md §8 bước 3) — theo điểm trường × năm học, có lý do,
- * lưu vết, có hiệu lực ngay (không qua Sở duyệt; họ xem và lọc được). Kiểu phải đúng điều chỉnh Sở cho trên dòng
- * danh mục (276):
+ * Điều chỉnh chuẩn tối thiểu của trường, theo cơ sở và năm học, có hiệu lực ngay không cần Sở duyệt.
+ * Kiểu điều chỉnh phải đúng kiểu Sở cho phép trên dòng định mức:
  * <ul>
- *   <li>Giảm → phải có theo mức giảm của Sở;</li>
- *   <li>Thay thế → thiết bị thay thế trong danh mục phải có trên sổ của điểm trường; hình thức khác thì trường xác
- *       nhận đã có; gốc về 0;</li>
- *   <li>Dùng chung → hệ thống kiểm điểm trường có một thiết bị dùng chung; gốc về 0;</li>
- *   <li>Chọn trong nhóm → chọn nhánh (không quá số Sở cho), nhánh không chọn về 0;</li>
- *   <li>Không được phép → chỉ nhập "nhu cầu thực tế ngoài thông tư" + lý do, tách riêng (OUTSIDE).</li>
+ *   <li>Giảm: số phải có theo mức giảm của Sở</li>
+ *   <li>Thay thế: cơ sở phải có thiết bị thay thế trên sổ, hình thức khác thì trường tự xác nhận</li>
+ *   <li>Dùng chung: cơ sở phải có ít nhất một thiết bị dùng chung</li>
+ *   <li>Chọn trong nhóm: dòng không được chọn thì số phải có về 0</li>
+ *   <li>Không cho phép điều chỉnh: chỉ khai được nhu cầu thực tế ngoài thông tư (OUTSIDE)</li>
  * </ul>
- * Chép sang năm mới ở trạng thái chờ xác nhận lại (vẫn tính); dòng danh mục đổi / ngừng thì điều chỉnh hết hiệu lực
- * ({@link #expireForNorm}).
  */
 @Service
 @Transactional(readOnly = true)
 public class SchoolNormAdjustmentService implements YearAdequacyService.AdjustmentSource,
         SchoolYearInitService.AdjustmentCopier {
 
-    /** Dấu của dòng danh mục: đổi bất kỳ ô nào ảnh hưởng tới phép tính hay điều chỉnh cho phép thì dấu đổi. */
+    /** Mã băm các ô của dòng định mức có ảnh hưởng tới điều chỉnh. Khác mã đã lưu nghĩa là dòng đã bị sửa. */
     static final String FINGERPRINT = """
             md5(concat_ws('|', n.catalog_id, n.min_quantity, n.norm_basis, n.basis_size, n.grade_levels, n.optional,
                 n.effective_to, n.adjust_kind, n.adjust_quantity, n.adjust_basis, n.adjust_basis_size,
@@ -84,8 +80,6 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
         this.lock = lock;
     }
 
-    // ------------------------------------------------------------------ nguồn cho phép tính
-
     @Override
     public Map<Long, Map<Long, Map<Long, Adjustment>>> load(Set<Long> schoolIds, Long yearId) {
         Map<Long, Map<Long, Map<Long, Adjustment>>> out = new HashMap<>();
@@ -93,7 +87,7 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
             return out;
         }
         String ids = schoolIds.stream().map(String::valueOf).collect(Collectors.joining(","));
-        // Dòng còn hiệu lực trước, dòng hết hiệu lực chỉ để hiện "chọn lại" khi không có dòng mới.
+        // Dòng còn hiệu lực đứng trước, dòng hết hiệu lực chỉ dùng khi chưa có dòng mới.
         jdbc.query("""
                 SELECT a.*, to_char(COALESCE(a.updated_at, a.created_at) AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY') AS at,
                        u.full_name AS by_name
@@ -112,7 +106,7 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
         return out;
     }
 
-    /** Chép điều chỉnh còn hiệu lực sang năm mới, chờ xác nhận lại; dòng danh mục đã đổi / ngừng / xoá thì bỏ. */
+    /** Chép điều chỉnh còn hiệu lực sang năm mới, chờ xác nhận lại. Dòng định mức đã đổi hoặc ngừng thì bỏ qua. */
     @Override
     @Transactional
     public int[] copy(Long schoolId, Long fromYearId, Long toYearId) {
@@ -157,9 +151,7 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
         return new int[] {copied, skipped};
     }
 
-    // ------------------------------------------------------------------ đọc
-
-    /** Điều chỉnh của các trường trong phạm vi (Sở lọc trường có điều chỉnh, có dòng ngoài thông tư). */
+    /** Điều chỉnh của các trường trong phạm vi người xem. */
     public List<Item> list(Long schoolId, Long yearId, String kind, String status) {
         StringBuilder where = new StringBuilder(" WHERE a.school_year_id = ?").append(visibleSchools.sqlFilter("a.school_id"));
         List<Object> args = new ArrayList<>(List.of(yearId != null ? yearId : currentYear()));
@@ -195,7 +187,7 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
                 rs.getString("at"), rs.getString("by_name")), args.toArray());
     }
 
-    /** Lưu vết điều chỉnh của một dòng ở một điểm trường (mọi năm học). */
+    /** Lịch sử điều chỉnh của một dòng định mức ở một cơ sở, gồm mọi năm học. */
     public List<Event> history(Long schoolId, Long normId, Long campusId) {
         Long school = schoolId != null ? schoolId : ownSchool();
         requireVisible(school);
@@ -208,8 +200,6 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
                 rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7)), school, normId,
                 campusId);
     }
-
-    // ------------------------------------------------------------------ ghi
 
     @Transactional
     public Item save(Input in) {
@@ -318,7 +308,7 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
         return item(id);
     }
 
-    /** Xác nhận lại điều chỉnh chép từ năm trước (giữ nguyên nội dung). */
+    /** Xác nhận lại điều chỉnh đã chép từ năm trước. */
     @Transactional
     public Item reconfirm(Long id) {
         Map<String, Object> a = writable(id);
@@ -331,7 +321,7 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
         return item(id);
     }
 
-    /** Bỏ điều chỉnh — dòng tính lại theo thông tư. */
+    /** Bỏ điều chỉnh, dòng định mức tính lại theo thông tư. */
     @Transactional
     public Map<String, Object> remove(Long id) {
         Map<String, Object> a = writable(id);
@@ -343,8 +333,9 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
     }
 
     /**
-     * Dòng danh mục đổi / ngừng / xoá (bước 9): điều chỉnh còn hiệu lực trên dòng đó hết hiệu lực khi dấu
-     * của dòng khác dấu lúc lưu (hoặc dòng bị xoá / ngừng). Trả về các trường bị ảnh hưởng để nhắc chọn lại.
+     * Cho các điều chỉnh của dòng định mức hết hiệu lực khi dòng đã đổi. Trả về các trường bị ảnh hưởng.
+     *
+     * @param always {@code true} thì không so mã băm, cho hết hiệu lực luôn
      */
     @Transactional
     public List<Long> expireForNorm(Long normId, String why, boolean always) {
@@ -374,9 +365,7 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
         return schools;
     }
 
-    // ------------------------------------------------------------------ nội bộ
-
-    /** Số thiết bị còn trên sổ (không kể đã ra khỏi sổ) của các thiết bị danh mục ở một điểm trường. */
+    /** Số hồ sơ thiết bị còn trên sổ của các thiết bị danh mục ở một cơ sở. */
     int onBooks(Long school, Long campus, List<Long> catalogs) {
         String ids = catalogs.stream().map(String::valueOf).collect(Collectors.joining(","));
         List<Object> args = new ArrayList<>(List.of(school));
@@ -436,7 +425,7 @@ public class SchoolNormAdjustmentService implements YearAdequacyService.Adjustme
                 CurrentUser.id().orElse(null), CurrentUser.id().orElse(null));
     }
 
-    /** Điểm trường của điều chỉnh: thuộc trường, còn dùng; trường chưa khai cơ sở thì trống. */
+    /** Cơ sở của điều chỉnh, phải thuộc trường và còn dùng. Trường chưa khai cơ sở thì null. */
     private Long campusOf(Long school, Long campus) {
         Long pinned = principals.current().map(RowLevelPrincipal::campusId).orElse(null);
         Long picked = pinned != null ? pinned : campus;

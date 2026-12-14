@@ -6,10 +6,7 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Component;
 
-/**
- * Những gì service phiếu nào cũng cần, gói lại một chỗ — để constructor của mỗi
- * loại phiếu chỉ liệt kê cái RIÊNG của nó.
- */
+/** Các bean mà service phiếu nào cũng cần, gom lại để constructor của lớp con ngắn hơn. */
 @Component
 public record VoucherServiceDeps(
         RowLevelSecurity rowLevel,

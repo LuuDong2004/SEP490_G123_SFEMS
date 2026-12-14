@@ -4,11 +4,7 @@ import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-/**
- * Người nhận thông báo ở cấp cơ quan quản lý (Sở / UBND): tài khoản đang hoạt động của MỘT cơ quan, mang một mã quyền
- * — "lãnh đạo Sở duyệt kế hoạch" là người có {@code procurement_plans:approve} của Sở lập kế hoạch, "chuyên viên lập kế
- * hoạch" là người có {@code procurement_plans:write}. Theo quyền chứ không theo tên vai trò, như {@link VoucherApprovers}.
- */
+/** Tìm người nhận thông báo ở cơ quan quản lý, theo mã quyền chứ không theo tên vai trò. */
 @Component
 public class BodyRecipients {
 
@@ -18,7 +14,7 @@ public class BodyRecipients {
         this.jdbc = jdbc;
     }
 
-    /** Tài khoản của cơ quan {@code bodyId} đang mang quyền {@code permission}. Rỗng khi {@code bodyId} trống. */
+    /** Các tài khoản đang hoạt động của cơ quan {@code bodyId} có quyền {@code permission}. */
     public List<Long> holding(String permission, Long bodyId) {
         if (bodyId == null) {
             return List.of();
@@ -33,7 +29,7 @@ public class BodyRecipients {
                 """, Long.class, permission, bodyId);
     }
 
-    /** Cơ quan quản lý trực tiếp của trường; {@code null} khi trường chưa gán. */
+    /** Cơ quan quản lý của trường, null khi trường chưa gán. */
     public Long bodyOfSchool(Long schoolId) {
         if (schoolId == null) {
             return null;

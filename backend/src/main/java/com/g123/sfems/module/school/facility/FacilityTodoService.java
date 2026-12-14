@@ -16,10 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * "Cần hoàn thiện" của MỘT trường: những chỗ dữ liệu CSVC còn thiếu (ERROR — làm sai số của chuẩn CSVC, biểu số liệu,
- * định mức) và những chỗ đáng ngờ (WARNING — vẫn lưu được, nên xem lại). Chỉ trả mục có số đếm lớn hơn 0.
- *
- * <p>Hạng mục "được tính" = đang dùng ({@code active}) và chưa ngừng sử dụng. Mọi câu truy vấn chỉ đọc đúng một trường, trường phải nằm trong phạm vi người gọi.
+ * Danh sách "Cần hoàn thiện" của một trường: ERROR là dữ liệu thiếu làm sai số liệu, WARNING là chỗ đáng ngờ.
+ * Chỉ trả mục có số đếm lớn hơn 0.
  */
 @Service
 public class FacilityTodoService {
@@ -27,7 +25,7 @@ public class FacilityTodoService {
     public static final String ERROR = "ERROR";
     public static final String WARNING = "WARNING";
 
-    /** Hạng mục được tính: đang dùng, chưa ngừng sử dụng. Luôn đi với bí danh {@code r}. */
+    /** Hạng mục được tính: còn dùng, chưa ngừng sử dụng. Bí danh {@code r}. */
     private static final String COUNTED = " r.school_id = ? AND r.active AND r.usage_status IS DISTINCT FROM 'NGUNG_SU_DUNG' ";
 
     /** Lớp đang dùng của năm học hiện tại, bí danh {@code k}. */
@@ -48,7 +46,7 @@ public class FacilityTodoService {
         this.campusScope = campusScope;
     }
 
-    /** Gợi ý cho giao diện: mở mục nào ({@code classes}, {@code rooms}, {@code buildings}, {@code landArea}). */
+    /** Mục giao diện cần mở để sửa ({@code classes}, {@code rooms}, {@code buildings}, {@code landArea}). */
     public record TodoAction(String kind, String filter) {
     }
 
@@ -71,7 +69,7 @@ public class FacilityTodoService {
         BigDecimal construction = (BigDecimal) s.get("construction_area");
         String level = (String) s.get("level_code");
 
-        // Tài khoản một cơ sở (271): việc cần làm của cơ sở mình — lớp theo phòng học, hạng mục, khối nhà.
+        // Tài khoản một cơ sở chỉ thấy việc của cơ sở mình.
         Long pinned = campusScope.pinnedCampusIn(schoolId);
         String c = pinned == null ? null : String.valueOf(pinned.longValue());
         String pinClass = c == null ? " " : FacilityCounting.roomInCampusSql("k.room_id", "k.school_id", c);
@@ -108,7 +106,7 @@ public class FacilityTodoService {
                 SELECT coalesce(sum(n), 0) FROM (
                     SELECT count(*) AS n FROM rooms r WHERE r.school_id = ? AND r.active""" + pinRoom + """
                     GROUP BY r.building_id, lower(trim(r.name)) HAVING count(*) >= 2) d""", Long.class, schoolId);
-        // floor_area của khối nhà là TỔNG diện tích sàn (Building.floorArea) — không nhân số tầng.
+        // floor_area đã là tổng diện tích sàn của khối nhà, không nhân thêm số tầng.
         Map<String, Object> b = jdbc.queryForMap("""
                 SELECT count(*) AS total, count(floor_area) AS known, coalesce(sum(floor_area), 0) AS floor_area
                 FROM buildings bb WHERE bb.school_id = ? AND bb.active""" + pinBuilding, schoolId);
@@ -165,7 +163,7 @@ public class FacilityTodoService {
         return items;
     }
 
-    /** Điều kiện của từng việc trên hạng mục — cùng điều kiện với số đếm ở {@link #todo}, để "Xem" mở đúng các dòng đó. */
+    /** Điều kiện lọc hạng mục của từng việc, phải khớp cách đếm ở {@link #todo} để bấm "Xem" ra đúng các dòng đó. */
     private static final Map<String, String> ROOM_CONDITIONS = Map.of(
             "no_structure", "r.structure IS NULL",
             "no_type", "r.room_type_id IS NULL",
@@ -182,12 +180,12 @@ public class FacilityTodoService {
                               AND o.building_id IS NOT DISTINCT FROM r.building_id
                               AND lower(trim(o.name)) = lower(trim(r.name)))""");
 
-    /** Các việc lọc được trên danh sách hạng mục ({@code todo=<khoá>}). */
+    /** Khoá có lọc được trên danh sách hạng mục ({@code todo=<khoá>}) không. */
     public static boolean isRoomKey(String key) {
         return ROOM_CONDITIONS.containsKey(key);
     }
 
-    /** Id các hạng mục của một việc — danh sách hạng mục lọc {@code todo=<khoá>} qua đây. */
+    /** Id các hạng mục thuộc một việc, dùng cho bộ lọc {@code todo} của danh sách hạng mục. */
     @Transactional(readOnly = true)
     public List<Long> roomIds(Long schoolId, String key) {
         Set<Long> visible = visibleSchools.current();

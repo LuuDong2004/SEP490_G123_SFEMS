@@ -13,17 +13,12 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Tệp Excel của biểu số liệu CSVC, đúng bố cục mẫu Sở ({@code FileMau_BaoCaoSoLieu.xlsx}): cơ quan chủ quản và
- * đơn vị ở A1, A2 (gộp A:C), tên biểu A3, năm học A4 (gộp A:L), tiêu đề bảng ba hàng 5–7 có ô gộp, phần A với "x"
- * ở các cột kết cấu, khối in đậm, ô "Người lập biểu" gộp J:L — cùng phông Times New Roman, bề rộng cột và chiều cao
- * hàng của mẫu.
- *
- * <p>Viết riêng thay vì qua {@code XlsxWriter}: bộ ghi chung chỉ có một hàng tiêu đề, không gộp ô. Số là số thật
- * (ngăn hàng nghìn theo máy người mở), như bộ ghi chung. Không đọc tệp mẫu lúc chạy.
+ * Tệp Excel của biểu số liệu CSVC, đúng bố cục mẫu của Sở.
+ * Không dùng {@code XlsxWriter} vì bộ ghi chung chỉ có một hàng tiêu đề và không gộp ô.
  */
 final class CsvcStatisticsXlsx {
 
-    // Kiểu ô (chỉ số trong cellXfs bên dưới).
+    // Kiểu ô, là chỉ số trong cellXfs bên dưới.
     private static final int S_BODY = 1;
     private static final int S_UNIT = 2;
     private static final int S_TITLE = 3;
@@ -63,7 +58,7 @@ final class CsvcStatisticsXlsx {
         data.append(row(3, 25.5, text(0, 3, "DANH SÁCH BÁO CÁO SỐ LIỆU", S_TITLE)));
         data.append(row(4, 15.75, text(0, 4, header.schoolYear().isBlank() ? "" : "Năm học: " + header.schoolYear(),
                 S_YEAR)));
-        // Ô nằm trong vùng gộp vẫn phải ghi (rỗng, cùng kiểu) — không thì Excel bỏ viền ở phần đó.
+        // Ô trong vùng gộp vẫn phải ghi (rỗng, cùng kiểu), không thì Excel bỏ viền ở phần đó.
         String[][] head = {
             {"STT", "Nội dung", "Đơn vị", "Tổng số", "Hiện trạng", "", "", "", "", "", "", ""},
             {"", "", "", "", "Kiên cố", "", "Bán kiên cố", "", "Tạm", "", "Nhờ, mượn, thuê", ""},
@@ -103,9 +98,7 @@ final class CsvcStatisticsXlsx {
             data.append(row(r, 0, cells.toString()));
             r++;
         }
-        // Ghi chú (hạng mục không có dòng trên biểu, chưa khai kết cấu) đứng dưới bảng, ngoài khung — không thêm
-        // dòng vào biểu.
-        // Như mẫu: hai hàng trống giữa bảng và chữ ký (bảng hết ở 84, "Người lập biểu" ở 87).
+        // Ghi chú đứng dưới bảng, ngoài khung. Giữa bảng và chữ ký cách hai hàng trống như mẫu.
         if (!notes.isEmpty()) {
             r++;
             for (Map<String, Object> note : notes) {
@@ -205,7 +198,7 @@ final class CsvcStatisticsXlsx {
                 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
                 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
                 </Relationships>""");
-        // Tiêu đề bảng (hàng 5–7) lặp lại ở mỗi trang in.
+        // Tiêu đề bảng (hàng 5 đến 7) lặp lại ở mỗi trang in.
         entry(zip, "xl/workbook.xml", """
                 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
                 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">

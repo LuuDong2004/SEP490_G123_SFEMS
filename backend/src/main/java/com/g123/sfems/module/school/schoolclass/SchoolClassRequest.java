@@ -11,7 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
-/** Payload tạo lớp học. {@code code} là tên ngắn của lớp (6A1). */
+/** Body tạo lớp học. {@code code} là tên ngắn của lớp, ví dụ 6A1. */
 public record SchoolClassRequest(
         @NotBlank(message = "Vui lòng nhập tên lớp")
         @Text(value = FieldRule.SHORT_TEXT, label = "Tên lớp", max = 64)

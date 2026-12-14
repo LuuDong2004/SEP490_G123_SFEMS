@@ -31,8 +31,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/inventory_campaigns} — đợt kiểm kê; thêm {@code GET /{id}/progress} tiến độ theo trường,
- * {@code GET /{id}/discrepancies} chênh lệch theo trường. */
+/** API đợt kiểm kê {@code /api/inventory_campaigns}, kèm tiến độ và chênh lệch theo trường. */
 @RestController
 @RequestMapping("/api/inventory_campaigns")
 public class InventoryCampaignController {
@@ -46,7 +45,7 @@ public class InventoryCampaignController {
             @Text(value = FieldRule.LONG_TEXT, label = "Nội dung", max = 1000) String note) {
     }
 
-    /** {@code name} lặp lại {@code title} để ô chọn tham chiếu dùng chung (hiển thị theo "name") đọc được. */
+    /** {@code name} lặp lại {@code title} để ô chọn dùng chung đọc được. */
     public record Response(Long id, RefSummary managingBody, RefSummary schoolYear, String title, String name,
             String documentNo, LocalDate cutoffDate,
             LocalDate deadline,
@@ -82,7 +81,7 @@ public class InventoryCampaignController {
         return service.progress(id);
     }
 
-    /** Chênh lệch theo trường — số của biên bản người xem mở được (cần cả quyền đọc phiếu kiểm kê). */
+    /** Chênh lệch theo trường, chỉ gồm số của biên bản người xem mở được. */
     @GetMapping("/{id}/discrepancies")
     @PreAuthorize("hasAuthority('inventory_campaigns:read') and hasAuthority('inventory_sessions:read')")
     public List<InventoryDiscrepancies.SchoolRow> discrepancies(@PathVariable Long id) {
@@ -137,7 +136,7 @@ public class InventoryCampaignController {
 
     private Response respond(InventoryCampaign c) {
         var body = c.getManagingBody();
-        // Nút theo trạng thái duyệt (308): nháp thì sửa / xoá / trình; chờ duyệt thì lãnh đạo duyệt / trả lại.
+        // Các nút tính theo trạng thái của đợt và quyền của người xem.
         var actions = service.actions(c);
         var year = c.getSchoolYear();
         return new Response(c.getId(), new RefSummary(body.getId(), body.getCode(), body.getName()),

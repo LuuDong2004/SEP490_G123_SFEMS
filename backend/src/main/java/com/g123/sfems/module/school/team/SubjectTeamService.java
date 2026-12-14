@@ -24,14 +24,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
- * Tổ bộ môn. Quy tắc riêng:
- *
- * <ul>
- *   <li>tổ trưởng và giáo viên của tổ phải cùng trường với tổ;</li>
- *   <li>một giáo viên thuộc MỘT tổ — đưa vào tổ này là gỡ khỏi tổ cũ (chuyển tổ), không báo lỗi:
- *       người dùng đang nói "người này về tổ này";</li>
- *   <li>tổ trưởng luôn là thành viên của tổ.</li>
- * </ul>
+ * Nghiệp vụ tổ bộ môn. Tổ trưởng và thành viên phải là giáo viên cùng trường, tổ trưởng luôn là thành viên.
+ * Một giáo viên chỉ thuộc một tổ, thêm vào tổ này thì tự rời tổ cũ.
  */
 @Service
 public class SubjectTeamService
@@ -56,7 +50,6 @@ public class SubjectTeamService
 
     private CampusScope campusScope;
 
-    /** Tiêm qua setter — phạm vi cơ sở (271): tổ theo cơ sở của tổ trưởng. */
     @Autowired
     void setCampusScope(CampusScope campusScope) {
         this.campusScope = campusScope;
@@ -100,14 +93,14 @@ public class SubjectTeamService
     private void setLeader(SubjectTeam item, IdRef ref) {
         Staff leader = ref == null || ref.id() == null ? null : staff.get(ref.id());
         requireSameSchool(item, leader, "leader");
-        // Chỉ kiểm khi đổi tổ trưởng: tổ cũ đang trỏ vào một nhân viên vẫn sửa được ô khác.
+        // Chỉ kiểm khi đổi tổ trưởng, để tổ cũ chưa đúng vẫn sửa được ô khác.
         if (leader != null && (item.getLeader() == null || !item.getLeader().getId().equals(leader.getId()))) {
             requireTeacher(leader, "leader");
         }
         item.setLeader(leader);
     }
 
-    /** Tổ bộ môn là tổ chuyên môn của giáo viên — nhân viên, cán bộ thiết bị không vào tổ. */
+    /** Chỉ giáo viên mới được vào tổ bộ môn. */
     private static void requireTeacher(Staff person, String field) {
         if (person.getStaffType() != StaffType.TEACHER) {
             throw new FieldValidationException(field,
@@ -115,7 +108,7 @@ public class SubjectTeamService
         }
     }
 
-    /** Hai tổ cùng tên trong một trường thì ô chọn tổ không phân biệt được. */
+    /** Tên tổ không trùng trong trường. */
     private void requireNameFree(SubjectTeam item) {
         if (SameName.taken(entityManager(), SubjectTeam.class, item, "school", item.getSchool().getId())) {
             throw new FieldValidationException("name", "Trường đã có tổ \"%s\"".formatted(item.getName().trim()));
@@ -157,7 +150,7 @@ public class SubjectTeamService
         }
     }
 
-    /** Người này đang ở tổ khác thì gỡ khỏi tổ đó trước — một giáo viên một tổ. */
+    /** Gỡ người này khỏi tổ khác trước khi thêm vào tổ này. */
     private void leaveOtherTeam(SubjectTeam item, Staff member) {
         teams.findFirstByMembersId(member.getId())
                 .filter(other -> !other.getId().equals(item.getId()))
@@ -166,7 +159,7 @@ public class SubjectTeamService
                     if (other.getLeader() != null && other.getLeader().getId().equals(member.getId())) {
                         other.setLeader(null);
                     }
-                    // Đẩy lệnh gỡ xuống trước: unique (staff_id) không cho một người ở hai tổ dù chỉ trong một lần flush.
+                    // Flush ngay vì unique (staff_id) không cho một người ở hai tổ, kể cả trong cùng giao dịch.
                     teams.flush();
                 });
     }

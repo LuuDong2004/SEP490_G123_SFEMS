@@ -8,15 +8,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
-/** Payload và DTO của phần kiểm kê hạng mục CSVC ({@link InventoryFacilityService}). */
+/** Các DTO của phần kiểm kê CSVC ({@link InventoryFacilityService}). */
 public final class InventoryFacilityApi {
 
     private InventoryFacilityApi() {
     }
 
     /**
-     * Một hạng mục: khối nhà ({@code buildingId}) hoặc phòng / hạng mục ({@code roomId}). {@code *Before} — hồ sơ lúc
-     * lập danh sách; {@code *Found} — thấy thực tế, trống = như sổ.
+     * Một hạng mục: khối nhà ({@code buildingId}) hoặc phòng ({@code roomId}).
+     * {@code *Before} là giá trị trên hồ sơ lúc lập danh sách, {@code *Found} là giá trị thực tế, trống là như sổ.
      */
     public record Line(Long id, Long roomId, Long buildingId, String code, String name, String typeName,
             String typeKind, String buildingName, String structureBefore, String conditionBefore,
@@ -30,19 +30,19 @@ public final class InventoryFacilityApi {
     }
 
     /**
-     * Danh sách và số tóm tắt. {@code editable} — phiếu còn nháp, ghi kết quả được; {@code applicable} — phiếu đã duyệt
-     * và còn dòng khác sổ chưa áp vào hồ sơ.
+     * Danh sách và số tóm tắt. {@code editable}: phiếu còn nháp nên ghi được kết quả.
+     * {@code applicable}: phiếu đã duyệt và còn dòng khác sổ chưa áp vào hồ sơ.
      */
     public record Lines(List<Line> lines, int total, int checked, int changed, int applied, boolean editable,
             boolean applicable) {
     }
 
-    /** Ghi kết quả một hạng mục. {@code checked} vắng = đã kiểm. */
+    /** Kết quả kiểm một hạng mục. Không gửi {@code checked} là đã kiểm. */
     public record LineUpdate(FacilityStructure structureFound, FacilityCondition conditionFound, Boolean checked,
             @Text(value = FieldRule.NOTE, label = "Ghi chú") String note) {
     }
 
-    /** Kết quả áp dụng: số hạng mục đã ghi vào hồ sơ. */
+    /** Số hạng mục đã ghi vào hồ sơ. */
     public record Applied(int count) {
     }
 }

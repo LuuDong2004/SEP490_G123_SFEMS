@@ -5,11 +5,8 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Mã kế hoạch mua sắm {@code KHMS-<năm ngân sách>-<3 chữ số>}: số lớn nhất đang có của năm + 1.
- *
- * <p>Kế hoạch là của Sở, không gắn trường, nên không dùng được bảng đếm {@code document_number_sequences} (khoá theo
- * trường). Thay vào đó khoá tư vấn của PostgreSQL theo năm ngân sách, giữ tới hết giao dịch lập kế hoạch: người thứ hai
- * chờ người thứ nhất ghi xong rồi mới đọc số lớn nhất, nên hai người lập cùng lúc không nhận cùng một mã.
+ * Cấp mã kế hoạch mua sắm {@code KHMS-<năm ngân sách>-<3 chữ số>}. Kế hoạch không gắn trường nên không dùng được bảng
+ * {@code document_number_sequences}, thay bằng advisory lock của PostgreSQL theo năm để hai người lập không trùng mã.
  */
 final class PlanCodes {
 
@@ -18,9 +15,9 @@ final class PlanCodes {
     private PlanCodes() {
     }
 
-    /** Phải gọi trong giao dịch sẽ ghi kế hoạch mang mã này. */
+    /** Phải gọi trong giao dịch sẽ lưu kế hoạch mang mã này. */
     static String next(JdbcTemplate jdbc, int year) {
-        // Khoá hai khoá số (loại mã, năm) để không đụng khoá tư vấn khác; tự nhả khi giao dịch kết thúc.
+        // Khoá theo cặp (loại mã, năm), tự nhả khi giao dịch kết thúc.
         jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext('procurement_plans.code'), ?)", year);
         String prefix = "KHMS-" + year + "-";
         int max = 0;

@@ -6,9 +6,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Dữ liệu năm học của trường (lớp, phân công giáo viên, điều chỉnh) KHÔNG khoá: trường đã xác nhận khai vẫn sửa được
- * (trưởng nhóm 25/11/2026). Sửa sau khi xác nhận thì hồ sơ năm học giữ "Đã xác nhận" và ghi lần sửa cuối để Sở thấy.
- * Thiết bị không qua đây — sau khi khoá khai thiết bị ban đầu chỉ vào sổ qua phiếu.
+ * Ghi nhận việc sửa dữ liệu năm học (lớp, học sinh, phân công, điều chỉnh) sau khi trường đã xác nhận.
+ * Không khoá dữ liệu, chỉ ghi lần sửa cuối để Sở thấy.
  */
 @Component
 public class SchoolYearLock implements StaffAssignmentService.YearGuard {
@@ -19,7 +18,7 @@ public class SchoolYearLock implements StaffAssignmentService.YearGuard {
         this.jdbc = jdbc;
     }
 
-    /** Ghi lần sửa cuối vào hồ sơ đã xác nhận của cả trường ({@code campusId} không dùng — xác nhận là của cả trường). */
+    /** Ghi lần sửa cuối. {@code campusId} không dùng vì xác nhận là của cả trường. */
     @Override
     public void touched(Long schoolId, Long schoolYearId, Long campusId) {
         if (schoolId == null || schoolYearId == null) {
@@ -31,7 +30,7 @@ public class SchoolYearLock implements StaffAssignmentService.YearGuard {
                 schoolId, schoolYearId);
     }
 
-    /** Cơ sở thực của một phòng (lớp học theo phòng học); phòng trống = cơ sở chính. */
+    /** Cơ sở của một phòng, không có phòng thì là cơ sở chính. */
     public Long campusOfRoom(Long roomId, Long schoolId) {
         if (roomId == null) {
             return mainCampus(schoolId);

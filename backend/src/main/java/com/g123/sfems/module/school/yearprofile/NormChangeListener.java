@@ -10,9 +10,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Bước 9 (docs/du-lieu-theo-nam-hoc.md §8): Sở sửa / ngừng / xoá một dòng danh mục tối thiểu thì điều chỉnh của trường trên dòng
- * đó (năm chưa chốt) hết hiệu lực, và cán bộ thiết bị, lãnh đạo các trường đó được nhắc chọn lại. Chạy trong giao dịch
- * của lần ghi danh mục — ghi hỏng thì không hết hiệu lực gì.
+ * Sở sửa, ngừng hoặc xoá một dòng định mức tối thiểu thì các điều chỉnh của trường trên dòng đó hết hiệu lực
+ * và trường được nhắc chọn lại. Chạy trong giao dịch của lần sửa định mức.
  */
 @Component
 public class NormChangeListener {

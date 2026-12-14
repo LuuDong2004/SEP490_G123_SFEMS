@@ -22,23 +22,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Chấm mức độ chuẩn CSVC của trường: đối chiếu phòng / hạng mục đang có với quy tắc chuẩn Sở khai
- * ({@code facility_standard_rules}, 203) theo cấp học của trường.
- *
- * <ul>
- *   <li>Chỉ các loại CSVC của Sở có áp cho cấp của trường ({@code room_types.levels}).</li>
- *   <li>Phòng được tính: {@link FacilityCounting#COUNTED_ROOM} (còn dùng, không "ngừng sử dụng"), loại
- *       chính hoặc loại dùng kết hợp ({@code combined_type_id}) là loại đang xét. CỐ Ý khác thông tin chung / biểu số
- *       liệu (chỉ đếm loại chính): dùng kết hợp cũng làm đạt chuẩn loại đó.</li>
- *   <li>Mức cộng dồn: một loại đạt mức độ 1 khi đạt mọi quy tắc tối thiểu VÀ mức độ 1 của nó; mức nào (và các mức
- *       dưới) không có quy tắc thì là "chưa có quy tắc".</li>
- *   <li>Khối đạt một mức khi mọi loại có quy tắc ở mức đó đều đạt. Trường đạt mức cao nhất mà mọi loại có quy tắc
- *       đều đạt.</li>
- *   <li>Số lớp, số học sinh: lớp năm học hiện hành ({@link FacilityCounting#CLASS_COUNTS}), không nguồn nào khác.
- *       Quy tắc cần số mà trường chưa có thì chưa đạt, kèm lời nhắc.</li>
- * </ul>
- *
- * Phạm vi: {@link VisibleSchools} — trường thấy trường mình, UBND địa bàn, Sở toàn ngành.
+ * Chấm mức chuẩn CSVC của trường: so phòng đang có với quy tắc Sở khai ({@code facility_standard_rules}) theo cấp học.
+ * Phòng dùng kết hợp được tính cho cả hai loại, khác với biểu số liệu chỉ đếm loại chính.
+ * Mức cộng dồn: đạt mức độ 1 phải đạt cả tối thiểu. Trường đạt mức cao nhất mà mọi loại có quy tắc đều đạt.
  */
 @Service
 @Transactional(readOnly = true)
@@ -48,7 +34,7 @@ public class FacilityStandardService {
     public static final String FAIL = "FAIL";
     public static final String NONE = "NONE";
 
-    /** Nhãn ba mức, theo thứ tự tăng dần. */
+    /** Nhãn các mức, theo thứ tự tăng dần. */
     public static final Map<String, String> TIER_LABELS = new LinkedHashMap<>();
 
     static {
@@ -62,10 +48,10 @@ public class FacilityStandardService {
             FacilityStandardRule.LEVEL1, "mức độ 1",
             FacilityStandardRule.LEVEL2, "mức độ 2");
 
-    /** Thứ tự khối như mẫu "Đánh giá mức độ chuẩn" của Sở: học tập, hỗ trợ, phụ trợ, sân chơi, sinh hoạt, rồi còn lại. */
+    /** Thứ tự các khối CSVC theo mẫu của Sở. */
     private static final List<String> GROUP_ORDER = List.of("05", "06", "03", "07", "08", "04", "09");
 
-    /** Mức trường đạt, theo người đọc. */
+    /** Nhãn mức trường đạt. */
     public static String reachedLabel(String tier) {
         return tier == null ? "Chưa đạt tối thiểu" : switch (tier) {
             case FacilityStandardRule.MIN -> "Tối thiểu";
@@ -78,13 +64,13 @@ public class FacilityStandardService {
             String managingBody, Integer students, Integer classes, int classesMissingSize) {
     }
 
-    /** Một mức trên toàn trường: số loại đạt / số loại có quy tắc. */
+    /** Kết quả một mức của trường: số loại đạt trên số loại có quy tắc. */
     public record TierSummary(String tier, String label, int passed, int total, boolean reached) {
     }
 
     /**
-     * Một loại CSVC của trường. {@code status} theo mức (MIN / LEVEL1 / LEVEL2 → PASS / FAIL / NONE);
-     * {@code shortfalls} các dòng "cảnh báo thiếu"; {@code requirements} quy tắc đang áp, để người xem biết chuẩn là gì.
+     * Kết quả một loại CSVC. {@code status} là PASS, FAIL hoặc NONE theo từng mức.
+     * {@code shortfalls} là các dòng cảnh báo thiếu, {@code requirements} là quy tắc đang áp.
      */
     public record Item(Long roomTypeId, String code, String name, String kind, int count, BigDecimal totalArea,
             BigDecimal smallestArea, Map<String, String> status, List<String> shortfalls, List<String> requirements,
@@ -92,11 +78,9 @@ public class FacilityStandardService {
     }
 
     /**
-     * Điều kiện RIÊNG của một mức mà loại CSVC chưa đạt — để màn hình nói đúng thiếu gì ("thiếu 2 phòng", "phòng nhỏ
-     * hơn 24 m²", "thiếu 15 m²") thay vì đọc lại chuỗi quy tắc. Trường nào {@code null} là điều kiện đó đạt hoặc mức không
-     * đặt. Mức chưa đạt chỉ vì mức dưới chưa đạt thì không có trong {@code gaps}.
+     * Điều kiện chưa đạt của một mức, để màn hình nói rõ thiếu gì. Ô null là điều kiện đã đạt hoặc mức không đặt.
      *
-     * @param needCount     số phòng / khu phải có
+     * @param needCount     số phòng phải có
      * @param needRoomArea  diện tích tối thiểu mỗi phòng (m²)
      * @param needTotalArea tổng diện tích phải có (m²)
      */
@@ -129,10 +113,7 @@ public class FacilityStandardService {
         return evaluate(schoolId, null);
     }
 
-    /**
-     * Đánh giá một trường; trường ngoài phạm vi của người xem là 404. {@code campusId}: chỉ phòng, lớp của một cơ sở —
-     * tài khoản bị giới hạn luôn là cơ sở của mình; cơ sở của trường khác thì bỏ qua (cả trường).
-     */
+    /** Chấm một trường, ngoài phạm vi thì 404. {@code campusId} không thuộc trường này thì bỏ qua và chấm cả trường. */
     public Evaluation evaluate(Long schoolId, Long campusId) {
         Long campus = campuses.effectiveFilter(campusId);
         if (campus != null && campuses.pinnedCampusId() == null
@@ -171,15 +152,12 @@ public class FacilityStandardService {
         return new Evaluation(school, currentSchoolYear(), tiers, reached, reachedLabel(reached), warnings, groups);
     }
 
-    /**
-     * Tổng hợp nhiều trường — một dòng mỗi trường. {@code schoolFilter} là mệnh đề SQL trên {@code s.id} (đã gồm
-     * phạm vi {@link VisibleSchools}), chỉ ghép id số; luôn có khoảng trắng hai đầu.
-     */
+    /** Tổng hợp nhiều trường. {@code schoolFilter} là điều kiện SQL trên {@code s.id}, đã gồm phạm vi người xem. */
     public List<Summary> summaries(String schoolFilter) {
         return summaries(schoolFilter, null);
     }
 
-    /** Như {@link #summaries(String)}, chỉ phòng, lớp của cơ sở {@code campusId} (đã áp phạm vi cơ sở của người gọi). */
+    /** Như {@link #summaries(String)}, chỉ tính phòng và lớp của một cơ sở. */
     public List<Summary> summaries(String schoolFilter, Long campusId) {
         List<SchoolInfo> schools = schools(schoolFilter, campusId);
         if (schools.isEmpty()) {
@@ -221,10 +199,10 @@ public class FacilityStandardService {
             if (level == null || !FacilityLevels.applies(type.levels(), level) || (!type.standard() && rules.isEmpty())) {
                 continue;
             }
-            // Quy tắc tổng số phòng học bộ môn: đếm chung mọi phòng bộ môn, không phải phòng của riêng loại này.
+            // Quy tắc tổng phòng học bộ môn đếm chung mọi phòng bộ môn, không riêng loại này.
             RoomStat stat = stats.getOrDefault(rules.stream().anyMatch(RuleRow::subjectRooms) ? SUBJECT_ROOMS : type.id(),
                     RoomStat.EMPTY);
-            // Trường chưa có phòng nào: `stats` là Map.of() — không tra được khoá null.
+            // Trường chưa có phòng thì stats là Map.of(), tra khoá null sẽ lỗi.
             Long sharedType = catalog.typeId(SHARED_ROOM.get(type.key()));
             RoomStat shared = sharedType == null ? RoomStat.EMPTY : stats.getOrDefault(sharedType, RoomStat.EMPTY);
             itemsByGroup.computeIfAbsent(type.groupCode(), k -> new ArrayList<>())
@@ -262,11 +240,10 @@ public class FacilityStandardService {
         return i < 0 ? GROUP_ORDER.size() : i;
     }
 
-    /** Một điều kiện chưa đạt: loại điều kiện → (mức → mức đòi). */
     private Item item(TypeRow type, List<RuleRow> rules, RoomStat own, RoomStat shared, SchoolInfo school) {
         RoomStat stat = own.plus(shared);
         Map<String, String> status = new LinkedHashMap<>();
-        // Điều kiện chưa đạt, gom theo loại điều kiện để mỗi loại một cặp dòng "đang có / tiêu chuẩn".
+        // Gom theo loại điều kiện để mỗi loại ghi một cặp dòng "đang có / tiêu chuẩn".
         Map<String, Map<String, BigDecimal>> failing = new LinkedHashMap<>();
         boolean missingClasses = false;
         boolean missingStudents = false;
@@ -277,14 +254,13 @@ public class FacilityStandardService {
         for (String tier : FacilityStandardRule.TIERS) {
             RuleRow rule = rules.stream().filter(r -> r.tier().equals(tier)).findFirst().orElse(null);
             if (rule != null && rule.onlyIfPresent() && stat.count() == 0) {
-                // Trường không có loại phòng này thì không xét (bếp, nội trú, phòng bộ môn đã ghép).
+                // Quy tắc chỉ xét khi trường có loại phòng này (bếp, nội trú).
                 requirements.add(TIER_SHORT.get(tier) + ": " + describeFor(rule, school.classes(), school.students()));
             } else if (rule != null) {
                 anyRule = true;
-                // Mức độ 2: phòng truyền thống và phòng Đoàn bố trí riêng — phòng kết hợp không tính.
+                // Mức độ 2 yêu cầu phòng riêng nên không tính phòng kết hợp.
                 int count = FacilityStandardRule.LEVEL2.equals(tier) ? own.count() : stat.count();
                 requirements.add(TIER_SHORT.get(tier) + ": " + describeFor(rule, school.classes(), school.students()));
-                // Số phòng
                 BigDecimal needCount = null;
                 if (rule.minCount() != null) {
                     needCount = BigDecimal.valueOf(rule.minCount());
@@ -312,7 +288,6 @@ public class FacilityStandardService {
                     failing.computeIfAbsent("count", k -> new LinkedHashMap<>()).put(tier, needCount);
                     cumulativeFail = true;
                 }
-                // Diện tích mỗi phòng
                 if (rule.minRoomArea() != null) {
                     if (stat.count() == 0 || stat.missingArea() > 0) {
                         missingArea |= stat.count() > 0;
@@ -323,7 +298,6 @@ public class FacilityStandardService {
                         cumulativeFail = true;
                     }
                 }
-                // Tổng diện tích
                 BigDecimal needArea = rule.minTotalArea();
                 if (rule.areaPerStudent() != null) {
                     if (school.students() == null) {
@@ -347,7 +321,7 @@ public class FacilityStandardService {
             lines.add("- Số phòng tiêu chuẩn: " + requirementText(failing.get("count"), false));
         }
         if (failing.containsKey("room")) {
-            // Không có phòng nào: dòng "Số phòng" (nếu có) đã nói — chỉ ghi mức đòi.
+            // Không có phòng nào thì chỉ ghi mức yêu cầu.
             if (stat.count() > 0 && stat.missingArea() == 0) {
                 lines.add("- Diện tích phòng (m2): " + area(stat.smallest()));
             }
@@ -378,7 +352,7 @@ public class FacilityStandardService {
                 gaps.put(tier, new Gap(count, room, total));
             }
         }
-        // Thiếu dữ liệu để đánh giá — màn hình đưa người dùng đi khai, không báo "thiếu phòng".
+        // Dữ liệu còn thiếu để chấm, màn hình dẫn người dùng đi khai.
         List<String> missing = new ArrayList<>();
         if (missingClasses) {
             missing.add("classes");
@@ -394,7 +368,7 @@ public class FacilityStandardService {
                 requirements, anyRule, gaps, missing);
     }
 
-    /** "12 (tối thiểu), 20 (mức độ 1)" — chỉ ghi tên mức khi không phải mức duy nhất là tối thiểu. */
+    /** Ghép mức yêu cầu thành "12 (tối thiểu), 20 (mức độ 1)". Chỉ có mức tối thiểu thì không ghi tên mức. */
     private static String requirementText(Map<String, BigDecimal> byTier, boolean isArea) {
         List<String> parts = new ArrayList<>();
         for (Map.Entry<String, BigDecimal> e : byTier.entrySet()) {
@@ -405,13 +379,11 @@ public class FacilityStandardService {
         return String.join(", ", parts);
     }
 
-    /**
-     * Tỉ lệ phòng theo lớp viết như thông tư: 0,1 → "1 phòng/10 lớp", 0,6 → "3 phòng/5 lớp", 1 → "1 phòng/lớp". "0,1 phòng/lớp" đúng nhưng khó hiểu.
-     */
+    /** Viết tỉ lệ phòng theo lớp như thông tư: 0,1 thành "1 phòng/10 lớp", 1 thành "1 phòng/lớp". */
     static String perClassText(BigDecimal ratio) {
         if (ratio.signum() > 0 && ratio.compareTo(BigDecimal.ONE) < 0) {
             for (int classes = 2; classes <= 100; classes++) {
-                // Tỉ lệ lưu 3 số lẻ, cắt bớt (1 phòng/3 lớp → 0,333): nhận cả phân số gần đúng kiểu đó.
+                // Tỉ lệ lưu 3 số lẻ đã cắt bớt (1 phòng/3 lớp là 0,333) nên phải nhận cả phân số gần đúng.
                 BigDecimal rooms = ratio.multiply(BigDecimal.valueOf(classes)).setScale(0, RoundingMode.HALF_UP);
                 if (rooms.signum() > 0 && rooms.divide(BigDecimal.valueOf(classes), 3, RoundingMode.DOWN)
                         .compareTo(ratio) == 0) {
@@ -422,7 +394,7 @@ public class FacilityStandardService {
         return plain(ratio) + " phòng/lớp";
     }
 
-    /** Tóm tắt quy tắc cho người đọc: "≥ 1 phòng; 1 phòng/10 lớp; ≥ 45 m²/phòng; 0,6 m²/học sinh; tổng ≥ 60 m²". */
+    /** Tóm tắt quy tắc thành chữ. */
     public static String describe(RuleRow rule) {
         return describe(rule.minCount(), rule.countPerClass(), rule.minRoomArea(), rule.areaPerStudent(),
                 rule.minTotalArea());
@@ -449,10 +421,7 @@ public class FacilityStandardService {
         return String.join("; ", parts);
     }
 
-    /**
-     * Quy tắc tính ra số của ĐÚNG trường đang xem: "≥ 15 phòng (3 phòng/5 lớp, trường có 24 lớp)" thay cho tỉ lệ —
-     * tỉ lệ trần không nói trường cần bao nhiêu phòng. Chưa có số lớp / học sinh thì ghi tỉ lệ như {@link #describe}.
-     */
+    /** Tóm tắt quy tắc, đổi tỉ lệ ra số cụ thể theo số lớp, số học sinh của trường. Chưa có số thì ghi tỉ lệ. */
     private static String describeFor(RuleRow rule, Integer classes, Integer students) {
         List<String> parts = new ArrayList<>();
         if (rule.countPerClass() != null && classes != null) {
@@ -477,7 +446,7 @@ public class FacilityStandardService {
             parts.add("≥ " + plain(rule.minRoomArea()) + " m²/phòng");
         }
         if (rule.areaPerStudent() != null && students != null) {
-            // Cùng cách tính với cảnh báo thiếu (2 số lẻ, làm tròn nửa lên) để hai chỗ ra một số.
+            // Làm tròn giống cảnh báo thiếu để hai chỗ ra cùng một số.
             BigDecimal need = studentArea(rule, students);
             if (rule.minTotalArea() != null) {
                 need = need.max(rule.minTotalArea());
@@ -496,7 +465,7 @@ public class FacilityStandardService {
         return (rule.onlyIfPresent() ? "nếu có: " : "") + String.join("; ", parts);
     }
 
-    /** 1000 → "1000", 605.40 → "605,4" (cách viết số trên màn hình: không dấu ngăn nghìn). */
+    /** Viết số theo kiểu trên màn hình: 605.40 thành "605,4", không có dấu ngăn nghìn. */
     private static String grouped(long value) {
         return grouped(BigDecimal.valueOf(value));
     }
@@ -511,7 +480,7 @@ public class FacilityStandardService {
         return value.stripTrailingZeros().toPlainString().replace('.', ',');
     }
 
-    /** Diện tích theo cách ghi của mẫu Sở: {@code 1,594.50}. */
+    /** Diện tích theo cách ghi của mẫu Sở, vd. {@code 1,594.50}. */
     static String area(BigDecimal value) {
         DecimalFormat format = new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.US));
         return format.format(value == null ? BigDecimal.ZERO : value);
@@ -553,13 +522,13 @@ public class FacilityStandardService {
 
     // ------------------------------------------------------------------ đọc dữ liệu
 
-    /** Quy tắc đang dùng (một dòng {@code facility_standard_rules}). */
+    /** Một quy tắc đang dùng của {@code facility_standard_rules}. */
     public record RuleRow(Long roomTypeId, String levelCode, String tier, Integer minCount, BigDecimal countPerClass,
             BigDecimal minRoomArea, BigDecimal areaPerStudent, BigDecimal minTotalArea, Integer largeClassFrom,
             Integer largeMinCount, BigDecimal studentPercent, boolean onlyIfPresent, boolean subjectRooms) {
     }
 
-    /** Diện tích đòi theo học sinh: số học sinh (× % học sinh nếu quy tắc khai) × m², 2 số lẻ làm tròn nửa lên. */
+    /** Diện tích yêu cầu theo học sinh, có nhân phần trăm học sinh nếu quy tắc khai. Làm tròn 2 số lẻ. */
     static BigDecimal studentArea(RuleRow rule, int students) {
         BigDecimal base = rule.areaPerStudent().multiply(BigDecimal.valueOf(students));
         if (rule.studentPercent() != null) {
@@ -568,7 +537,7 @@ public class FacilityStandardService {
         return base.setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** "0,6 m²/học sinh", "0,6 m²/học sinh (tính 30% học sinh)". */
+    /** "0,6 m²/học sinh (tính 30% học sinh)". */
     private static String perStudentText(BigDecimal area, BigDecimal percent) {
         return plain(area) + " m²/học sinh" + (percent == null ? "" : " (tính " + plain(percent) + "% học sinh)");
     }
@@ -589,10 +558,10 @@ public class FacilityStandardService {
         }
     }
 
-    /** Khoá thống kê của TỔNG phòng học bộ môn (không phải id loại nào). */
+    /** Khoá thống kê tổng phòng học bộ môn, không phải id của loại nào. */
     private static final Long SUBJECT_ROOMS = -1L;
 
-    /** Loại → loại phòng KẾT HỢP tính thay được (khoản 3 Điều 18: phòng Đoàn có thể kết hợp với phòng truyền thống). */
+    /** Loại phòng và phòng kết hợp tính thay được, vd. phòng Đoàn kết hợp phòng truyền thống. */
     private static final Map<String, String> SHARED_ROOM = Map.of(
             "PHONG_TRUYEN_THONG", "PHONG_KET_HOP_TRUYEN_THONG_VOI_PHONG",
             "PHONG_DOAN_THANH_NIEN", "PHONG_KET_HOP_TRUYEN_THONG_VOI_PHONG");
@@ -637,7 +606,7 @@ public class FacilityStandardService {
     }
 
     private List<SchoolInfo> schools(String filter, Long campusId) {
-        // Một cơ sở: lớp của cơ sở đó (theo phòng học của lớp — FacilityCounting.CLASS_COUNTS_BY_CAMPUS).
+        // Lọc theo cơ sở thì lớp tính theo cơ sở của phòng học.
         String classes = campusId == null ? FacilityCounting.CLASS_COUNTS
                 : "SELECT * FROM (" + FacilityCounting.CLASS_COUNTS_BY_CAMPUS + ") z WHERE z.campus_id = "
                         + campusId.longValue();
@@ -656,10 +625,7 @@ public class FacilityStandardService {
                         rs.getObject("classes") == null ? null : rs.getInt("classes"), rs.getInt("missing_size")));
     }
 
-    /**
-     * Số phòng, tổng / nhỏ nhất diện tích theo (trường, loại). Một phòng tính cho loại chính và loại dùng kết hợp
-     * (một lần nếu hai loại trùng nhau).
-     */
+    /** Số phòng và diện tích theo từng trường, từng loại. Phòng dùng kết hợp tính cho cả hai loại. */
     private Map<Long, Map<Long, RoomStat>> roomStats(String schoolFilter, Long campusId) {
         String filter = campusId == null ? schoolFilter
                 : schoolFilter + FacilityCounting.roomInCampusSql("r.id", "r.school_id", String.valueOf(campusId.longValue()));
@@ -680,8 +646,8 @@ public class FacilityStandardService {
                                             : rs.getBigDecimal("smallest"),
                                     rs.getInt("no_area")));
                 });
-        // Tổng phòng học bộ môn: mỗi phòng tính một lần dù dùng kết hợp hai môn (phòng ghép). Phòng đa chức năng không
-        // còn là phòng học bộ môn (TT 14/2025/TT-BGDĐT).
+        // Mỗi phòng bộ môn chỉ tính một lần dù ghép hai môn. Phòng đa chức năng không phải phòng học bộ môn (TT
+        // 14/2025).
         jdbc.query("""
                 SELECT r.school_id, count(*) AS n
                 FROM rooms r

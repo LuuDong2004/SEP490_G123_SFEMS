@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một tổ bộ môn. */
+/** Tổ bộ môn trả về giao diện. */
 public record SubjectTeamResponse(
         Long id,
         String code,
@@ -26,7 +26,7 @@ public record SubjectTeamResponse(
         Instant updatedAt,
         @JsonProperty("_can") Map<String, Boolean> can) {
 
-    /** Một giáo viên của tổ — đủ để hiện tên và môn chính, không kèm cả hồ sơ cán bộ. */
+    /** Một giáo viên của tổ. */
     public record Member(Long id, String code, String name, String mainSubject) {
 
         static Member from(Staff staff) {

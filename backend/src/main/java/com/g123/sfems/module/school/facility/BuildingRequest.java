@@ -13,9 +13,9 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import java.math.BigDecimal;
 
-/** Payload tạo khối nhà. */
+/** Body tạo khối nhà. */
 public record BuildingRequest(
-        // Để trống (hoặc vắng) là để máy chủ cấp theo quy tắc mã; danh mục không có quy tắc thì báo thiếu.
+        // Để trống thì hệ thống tự cấp mã.
         @Text(value = FieldRule.CODE, label = "Mã khối nhà")
         String code,
         @NotBlank(message = "Vui lòng nhập tên")
@@ -30,13 +30,13 @@ public record BuildingRequest(
         @Min(value = 1, message = "Số tầng từ 1 đến 50")
         @Max(value = 50, message = "Số tầng từ 1 đến 50")
         Integer floorCount,
-        // Trần là năm nay: kiểm ở BuildingService (chú thích không đọc được năm hiện tại).
+        // Không vượt quá năm nay, kiểm ở BuildingService.
         @Min(value = 1900, message = "Năm đưa vào sử dụng phải từ 1900")
         Integer builtYear,
         @Num(value = NumberRule.AREA, label = "Diện tích sàn")
         BigDecimal floorArea,
         FacilityCondition condition,
         IdRef managingStaff,
-        /** Kết cấu: Kiên cố / Bán kiên cố / Tạm / Nhờ, mượn, thuê. */
+        /** Kết cấu của khối nhà. */
         FacilityStructure structure) implements SchoolOwnedInput {
 }

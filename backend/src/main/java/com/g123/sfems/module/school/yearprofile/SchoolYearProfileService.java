@@ -25,14 +25,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Hồ sơ năm học của trường (trưởng nhóm 25/11/2026): Sở đặt năm học mới thành hiện hành → mọi trường được báo và có nút
- * "Khai dữ liệu năm học" (lên lớp, chép phân công, điều chỉnh — {@link SchoolYearInitService}); trường rà soát, sửa rồi
- * lãnh đạo trường bấm "Xác nhận đã khai" → Sở được báo. Đang khai → Đã xác nhận, KHÔNG khoá: sau khi xác nhận trường vẫn
- * sửa được, hồ sơ ghi lần sửa cuối ({@link SchoolYearLock#touched}). Thiết bị chỉ vào sổ qua phiếu. Số liệu năm cũ không
- * chụp lúc xác nhận mà tính theo dữ liệu năm đó, thiết bị lấy sau đợt kiểm kê của năm ({@link YearAdequacyService}).
- *
- * <p>Xác nhận là của cả trường: dòng {@code school_year_profiles} có {@code campus_id} trống. Mỗi điểm trường chỉ có
- * danh sách việc còn thiếu — hết việc thiếu ở mọi điểm thì mới xác nhận được.
+ * Hồ sơ năm học của trường: trường khai dữ liệu ({@link SchoolYearInitService}), rà soát rồi lãnh đạo xác nhận đã khai.
+ * Xác nhận là của cả trường nên dòng {@code school_year_profiles} có {@code campus_id} null. Không khoá dữ liệu,
+ * sửa sau khi xác nhận thì ghi lần sửa cuối ({@link SchoolYearLock#touched}).
  */
 @Service
 @Transactional(readOnly = true)
@@ -49,14 +44,11 @@ public class SchoolYearProfileService {
             List<Todo> todos) {
     }
 
-    /** Năm học cần khai (năm hiện hành, trường chưa có lớp) và năm liền trước để chép. */
+    /** Năm học cần khai và năm liền trước để chép. */
     public record InitYear(Long id, String name, String fromName) {
     }
 
-    /**
-     * {@code editedAt}: lần sửa cuối SAU khi xác nhận (trống = chưa sửa gì từ lúc xác nhận). {@code canConfirm}: người xem
-     * là lãnh đạo cả trường của trường này, năm chưa xác nhận; {@code ready}: mọi điểm trường hết việc còn thiếu.
-     */
+    /** {@code editedAt} là lần sửa cuối sau khi xác nhận. {@code ready} là mọi cơ sở đã hết việc còn thiếu. */
     public record YearProfile(Long schoolId, String schoolName, Long schoolYearId, String schoolYearName,
             boolean current, String status, String confirmedAt, String confirmedBy, String editedAt,
             List<CampusProfile> campuses, boolean ready, boolean canConfirm, boolean canWrite, InitYear initYear) {
@@ -71,7 +63,7 @@ public class SchoolYearProfileService {
 
     private static final String TIME = "'DD/MM/YYYY HH24:MI'";
 
-    /** Sửa trong vòng này kể từ lúc xác nhận coi như cùng lần xác nhận (cùng giao dịch, đồng hồ lệch). */
+    /** Sửa trong khoảng này sau khi xác nhận thì vẫn coi là cùng lần xác nhận. */
     private static final String EDITED_AFTER = "interval '1 minute'";
 
     private final JdbcTemplate jdbc;
@@ -88,8 +80,6 @@ public class SchoolYearProfileService {
         this.adequacy = adequacy;
         this.notifications = notifications;
     }
-
-    // ------------------------------------------------------------------ đọc
 
     public YearProfile profile(Long schoolId, Long yearId) {
         Long school = schoolId != null ? schoolId : ownSchool();
@@ -131,12 +121,7 @@ public class SchoolYearProfileService {
                         rs.getString("edited_at")), year.id());
     }
 
-    // ------------------------------------------------------------------ ghi
-
-    /**
-     * Lãnh đạo trường xác nhận đã khai dữ liệu năm học: mọi điểm trường hết việc còn thiếu. Không khoá gì — chỉ đổi trạng
-     * thái và báo cơ quan quản lý của trường.
-     */
+    /** Lãnh đạo trường xác nhận đã khai, chỉ khi mọi cơ sở hết việc còn thiếu. Báo cho cơ quan quản lý của trường. */
     @Transactional
     public YearProfile confirm(YearRequest request) {
         Long school = ownSchool();
@@ -173,9 +158,7 @@ public class SchoolYearProfileService {
         return profile(school, year.id());
     }
 
-    // ------------------------------------------------------------------ nội bộ
-
-    /** Lần xác nhận của cả trường cho một năm (trống = đang khai). */
+    /** Lần xác nhận của trường cho một năm học, null là đang khai. */
     private Map<String, Object> confirmation(Long school, Long year) {
         return jdbc.queryForList("""
                 SELECT to_char(p.confirmed_at AT TIME ZONE 'Asia/Ho_Chi_Minh', %s) AS confirmed_at,
@@ -188,10 +171,7 @@ public class SchoolYearProfileService {
                 .stream().findFirst().orElse(null);
     }
 
-    /**
-     * Năm học trường cần khai: năm đang xem là năm hiện hành mà trường chưa có lớp nào của năm đó. Năm liền trước (nếu
-     * có) là nguồn chép lớp, phân công, điều chỉnh.
-     */
+    /** Năm học cần khai: năm hiện hành mà trường chưa có lớp nào. Không cần khai thì null. */
     private InitYear initYear(Long school, Year year) {
         if (!year.current()) {
             return null;
@@ -207,7 +187,7 @@ public class SchoolYearProfileService {
         return new InitYear(year.id(), year.name(), from);
     }
 
-    /** Từng điểm trường: bốn phần dữ liệu và việc còn thiếu (phải trống mới xác nhận được). */
+    /** Dữ liệu và việc còn thiếu của từng cơ sở. */
     List<CampusProfile> campusProfiles(Long school, Year year) {
         List<CampusRef> campuses = jdbc.query("SELECT id, name, is_primary FROM campuses WHERE school_id = ? AND active"
                 + " ORDER BY is_primary DESC, sort_order NULLS LAST, name",
@@ -224,7 +204,7 @@ public class SchoolYearProfileService {
                 + FacilityCounting.campusJoins("st.campus_id", "st.school_id") + ")";
         String assignmentCampus = "(SELECT " + FacilityCounting.EFFECTIVE_CAMPUS + " FROM (SELECT 1) one"
                 + FacilityCounting.campusJoins("a.campus_id", "a.school_id") + ")";
-        // Giáo viên: năm hiện tại là giáo viên đang làm việc (theo điểm trường của hồ sơ); năm khác là người có phân công.
+        // Năm hiện tại đếm giáo viên đang làm việc theo hồ sơ, năm khác đếm theo phân công.
         Map<Long, int[]> teachers = year.current()
                 ? countBy("""
                         SELECT %s, count(*),
@@ -277,13 +257,13 @@ public class SchoolYearProfileService {
         return out;
     }
 
-    /** Điều chỉnh chép từ năm trước chưa xác nhận lại, theo điểm trường — bảng điều chỉnh của trường đếm (279). */
+    /** Số điều chỉnh chép từ năm trước chưa xác nhận lại, theo cơ sở. */
     Map<Long, int[]> pendingAdjustments(Long school, Long year) {
         return countBy("SELECT a.campus_id, count(*), 0, 0, 0 FROM school_norm_adjustments a WHERE a.school_id = ?"
                 + " AND a.school_year_id = ? AND a.status = 'PENDING_RECONFIRM' GROUP BY 1", school, year);
     }
 
-    /** Câu trả về (cơ sở, a, b, c, d) → bảng theo cơ sở (cơ sở trống = 0). */
+    /** Gom kết quả câu SQL (cơ sở, a, b, c, d) theo cơ sở, cơ sở null là khoá 0. */
     private Map<Long, int[]> countBy(String sql, Object... args) {
         Map<Long, int[]> out = new HashMap<>();
         jdbc.query(sql, rs -> {
@@ -297,7 +277,7 @@ public class SchoolYearProfileService {
         return out;
     }
 
-    /** Tài khoản của cơ quan quản lý (Sở) quản lý trường — người nhận báo "đã khai". */
+    /** Các tài khoản của cơ quan quản lý trường. */
     private List<Long> bodyUsers(Long school) {
         return jdbc.queryForList("""
                 SELECT u.id FROM users u JOIN user_sos so ON so.id = u.id

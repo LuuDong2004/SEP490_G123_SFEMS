@@ -6,7 +6,7 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/students} — mã quyền {@code students:*}, chỉ mở ở cổng trường ({@code PortalRoutes}). */
+/** API học sinh {@code /api/students}, chỉ mở ở cổng trường ({@code PortalRoutes}). */
 @RestController
 @RequestMapping("/api/students")
 public class StudentController extends CatalogController<Student, StudentRequest, StudentPatchRequest> {

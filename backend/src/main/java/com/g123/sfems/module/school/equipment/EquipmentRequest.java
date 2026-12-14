@@ -19,7 +19,7 @@ import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Payload tạo thiết bị. Mã giữ nguyên mã gợi ý thì chốt số của bộ đếm. */
+/** Body tạo thiết bị. */
 public record EquipmentRequest(
         @NotBlank(message = "Vui lòng nhập mã thiết bị")
         @Text(value = FieldRule.CODE, label = "Mã thiết bị")
@@ -61,7 +61,7 @@ public record EquipmentRequest(
         BigDecimal originalValue,
         @DateValue(value = DateRule.ANY, label = "Hạn bảo hành")
         LocalDate warrantyExpiry,
-        // Hạn sử dụng — chỉ vật tư tiêu hao, hoá chất.
+        // Chỉ dùng cho vật tư tiêu hao, hoá chất.
         @DateValue(value = DateRule.ANY, label = "Hạn sử dụng")
         LocalDate expiryDate,
         IdRef room,

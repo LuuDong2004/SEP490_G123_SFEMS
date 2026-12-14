@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/staff} — mã quyền {@code staff:*}, phạm vi dòng theo trường. */
+/** API cán bộ, giáo viên {@code /api/staff}. */
 @RestController
 @RequestMapping("/api/staff")
 public class StaffController extends CatalogController<Staff, StaffRequest, StaffPatchRequest> {
@@ -26,10 +26,7 @@ public class StaffController extends CatalogController<Staff, StaffRequest, Staf
         this.changes = changes;
     }
 
-    /**
-     * Lịch sử sửa hồ sơ một cán bộ (ai, lúc nào, ô nào, cũ → mới), mới nhất trước. Cùng quyền với xem hồ sơ: mã
-     * {@code staff:read} + cán bộ nằm trong phạm vi đọc (ngoài phạm vi là 404 như xem chi tiết).
-     */
+    /** Lịch sử sửa hồ sơ của một cán bộ, mới nhất trước. Ngoài phạm vi đọc thì báo 404. */
     @GetMapping("/{id}/history")
     @PreAuthorize("hasAuthority('staff:read')")
     public List<DataChangeResponse> history(@PathVariable Long id) {

@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/equipment} — mã quyền {@code equipment:*}, phạm vi dòng theo trường. */
+/** API thiết bị {@code /api/equipment}. */
 @RestController
 @RequestMapping("/api/equipment")
 public class EquipmentController extends CatalogController<Equipment, EquipmentRequest, EquipmentPatchRequest> {
@@ -68,11 +68,7 @@ public class EquipmentController extends CatalogController<Equipment, EquipmentR
         this.scopes = rowLevel;
     }
 
-    /**
-     * Tổng hợp SỐ LƯỢNG theo mặt hàng ({@code by=catalog}) hoặc theo kho/phòng
-     * ({@code by=room}) — xem {@link EquipmentSummaryService}. Cùng bộ lọc với danh sách
-     * từng tài sản; khai trước {@code /{id}} nên đường dẫn chữ thắng biến đường dẫn.
-     */
+    /** Tổng hợp số lượng theo thiết bị ({@code by=catalog}) hoặc theo kho/phòng ({@code by=room}). */
     @HeavyQuery
     @GetMapping("/summary")
     @PreAuthorize("hasAuthority('equipment:read')")
@@ -90,7 +86,7 @@ public class EquipmentController extends CatalogController<Equipment, EquipmentR
             @RequestParam(required = false) Long campus,
             @RequestParam(name = "_start", defaultValue = "0") int start,
             @RequestParam(name = "_end", defaultValue = "20") int end) {
-        // _start / _end chỉ có nghĩa với by=room: phân trang theo kho/phòng (xem EquipmentSummaryService.screen).
+        // _start / _end chỉ có nghĩa với by=room.
         return summary.screen(
                 "room".equalsIgnoreCase(by) ? EquipmentSummaryService.By.ROOM : EquipmentSummaryService.By.CATALOG,
                 new EquipmentSummaryService.Filters(schoolId, schoolBody, catalogType, catalogTree, subject, q, null,
@@ -98,7 +94,7 @@ public class EquipmentController extends CatalogController<Equipment, EquipmentR
                 start, end - start);
     }
 
-    /** Bảng tổng hợp ở trên, ra tệp Excel — cùng tham số lọc. */
+    /** Xuất bảng tổng hợp ra Excel, cùng bộ lọc. */
     @GetMapping("/summary.xlsx")
     @PreAuthorize("hasAuthority('equipment:read')")
     public ResponseEntity<byte[]> summaryExcel(
@@ -130,15 +126,7 @@ public class EquipmentController extends CatalogController<Equipment, EquipmentR
                 .body(body);
     }
 
-    /**
-     * Tài sản này so với chuẩn: thiết bị của nó có thuộc danh mục tối thiểu (của cấp học của trường)
-     * không, dòng phụ lục nào đòi, định mức trường phải có, đang có, còn thiếu. Đọc tài sản qua phạm
-     * vi dòng trước, nên tài sản ngoài phạm vi là 404 như mọi đường đọc khác.
-     */
-    /**
-     * Số dư đầu kỳ của trường: đã chốt chưa, ai chốt, bao nhiêu thiết bị lúc chốt. Người của trường xem trường mình
-     * ({@code schoolId} bỏ qua); Sở truyền {@code schoolId}.
-     */
+    /** Trạng thái số dư đầu kỳ. Tài khoản trường luôn xem trường mình, Sở phải truyền {@code schoolId}. */
     @GetMapping("/opening-balance")
     @PreAuthorize("hasAuthority('equipment:read')")
     public OpeningBalance.State openingBalance(@RequestParam(required = false) Long schoolId) {
@@ -150,10 +138,7 @@ public class EquipmentController extends CatalogController<Equipment, EquipmentR
         return openingBalance.state(schools.get(sid).getId());
     }
 
-    /**
-     * Lãnh đạo trường chốt số dư đầu kỳ của trường mình. Mã quyền duyệt ghi tăng: từ lúc chốt, thiết bị mới chỉ vào
-     * sổ qua phiếu ghi tăng do chính người này duyệt. Chốt một lần, không mở lại.
-     */
+    /** Lãnh đạo trường chốt số dư đầu kỳ, không mở lại được. Sau đó thiết bị mới chỉ vào sổ qua phiếu ghi tăng. */
     @PostMapping("/opening-balance/close")
     @PreAuthorize("hasAuthority('equipment_intakes:approve')")
     public OpeningBalance.State closeOpeningBalance() {
@@ -171,7 +156,7 @@ public class EquipmentController extends CatalogController<Equipment, EquipmentR
         return adequacy.forCatalog(item.getSchool().getId(), item.getCatalog().getId());
     }
 
-    /** Cấp mã chuẩn TT.TR.MH.LT.ST.NC cho tài sản đang mang mã cũ; mã cũ giữ lại để tra cứu. */
+    /** Cấp mã chuẩn cho thiết bị đang mang mã cũ. Mã cũ vẫn giữ để tra cứu. */
     @PostMapping("/{id}/standard-code")
     @PreAuthorize("hasAuthority('equipment:write')")
     public Object standardCode(@PathVariable Long id) {
@@ -189,10 +174,8 @@ public class EquipmentController extends CatalogController<Equipment, EquipmentR
     }
 
     /**
-     * Mã gợi ý (không tăng bộ đếm) cho form tạo mới, và mã dự kiến trên từng dòng phiếu nhập —
-     * nên người lập phiếu nhập (không cần quyền sửa thiết bị) cũng đọc được. {@code code} là {@code null}
-     * khi thiếu dữ liệu để sinh mã — trường chưa có mã EMIS, môn chưa có mã dạy
-     * học... — kèm {@code reason} để form nói cho người dùng biết vì sao.
+     * Mã gợi ý cho form và dòng phiếu ghi tăng, không tăng bộ đếm. Người lập phiếu ghi tăng cũng gọi được.
+     * Không sinh được mã thì {@code code} null kèm {@code reason}.
      */
     @GetMapping("/next-code")
     @PreAuthorize("hasAnyAuthority('equipment:write', 'equipment_intakes:write')")

@@ -8,11 +8,7 @@ import com.g123.sfems.module.catalog.base.dto.RefSummary;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/**
- * Tài sản trên một dòng phiếu: đủ để nhận ra cái máy mà không phải mở hồ sơ, và
- * đủ các cột của bảng dòng phiếu (serial, nhóm, đơn vị tính,
- * nguyên giá, giá trị còn lại, năm sản xuất, hạn bảo hành, nguồn hình thành).
- */
+/** Thông tin tóm tắt của thiết bị trên một dòng phiếu. */
 public record EquipmentSummary(
         Long id,
         String code,
