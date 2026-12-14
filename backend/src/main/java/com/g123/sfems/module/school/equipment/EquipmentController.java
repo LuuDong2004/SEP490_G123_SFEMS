@@ -197,7 +197,7 @@ public class EquipmentController extends CatalogController<Equipment, EquipmentR
         var parts = codes.parts(school, catalogs.get(catalogId), physicalOrDigital, receivedDate, purchaseDate);
         if (parts.isEmpty()) {
             body.put("code", null);
-            body.put("reason", "Trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học");
+            body.put("reason", "Trường chưa có mã hai ký tự hoặc môn của thiết bị chưa có mã dạy học");
             return body;
         }
         String code = codes.peek(school, parts.get()).orElse(null);

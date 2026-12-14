@@ -181,7 +181,7 @@ class SubmitIntakeTest {
     void utcid15() {
         f.anNghia.setShortCode(null);
         when(f.codes.parts(any(), any(), any(), any(), any())).thenReturn(Optional.empty());
-        assertRefused("MSG36 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học");
+        assertRefused("MSG36 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã hai ký tự hoặc môn của thiết bị chưa có mã dạy học");
     }
 
     @Test

@@ -191,9 +191,9 @@ class EquipmentIntakeSubmitTest {
     }
 
     @Test
-    @DisplayName("UTCID15 - A: trường chưa có mã EMIS → MSG36")
+    @DisplayName("UTCID15 - A: trường chưa có mã hai ký tự → MSG36")
     void utcid15() {
-        String message = "Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của "
+        String message = "Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã hai ký tự hoặc môn của "
                 + "thiết bị chưa có mã dạy học";
         doThrow(new FieldValidationException("lines", message)).when(f.equipment).checkCodeCapacity(intake);
         assertRefused(message);

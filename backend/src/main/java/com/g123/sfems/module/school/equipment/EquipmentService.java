@@ -320,7 +320,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         var parts = codes.parts(item.getSchool(), item.getCatalog(), item.getPhysicalOrDigital(),
                         item.getReceivedDate(), item.getPurchaseDate())
                 .orElseThrow(() -> new FieldValidationException("catalog",
-                        "Chưa cấp được mã chuẩn: trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học"));
+                        "Chưa cấp được mã chuẩn: trường chưa có mã hai ký tự hoặc môn của thiết bị chưa có mã dạy học"));
         item.setCode(codes.reserve(item.getSchool(), parts).orElseThrow(() -> new FieldValidationException(
                 "catalog", "Đã hết số thứ tự 0001-9999 cho bộ mã %s.%s.%s.%s.xxx.%s trong năm".formatted(
                         parts.province(), parts.school(), parts.subject(), parts.type(), parts.year()))));
@@ -882,7 +882,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
             var parts = codes.parts(intake.getSchool(), line.getCatalog(), line.getPhysicalOrDigital(),
                             today, line.effectiveDocumentDate())
                     .orElseThrow(() -> new FieldValidationException("lines",
-                            "Dòng %d (%s): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học"
+                            "Dòng %d (%s): chưa sinh được mã thiết bị — trường chưa có mã hai ký tự hoặc môn của thiết bị chưa có mã dạy học"
                                     .formatted(line.getLineNo(), line.getName())));
             String key = parts.counterKey();
             byKey.putIfAbsent(key, parts);
@@ -914,7 +914,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         var parts = codes.parts(school, line.getCatalog(), line.getPhysicalOrDigital(),
                         line.getIntake().getIntakeDate(), line.effectiveDocumentDate())
                 .orElseThrow(() -> new FieldValidationException("lines",
-                        "Dòng %d: chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học"
+                        "Dòng %d: chưa sinh được mã thiết bị — trường chưa có mã hai ký tự hoặc môn của thiết bị chưa có mã dạy học"
                                 .formatted(line.getLineNo())));
         return codes.reserveBlock(school, parts, count)
                 .orElseThrow(() -> new FieldValidationException("lines",
@@ -926,7 +926,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         var parts = codes.parts(school, line.getCatalog(), line.getPhysicalOrDigital(),
                         line.getIntake().getIntakeDate(), line.effectiveDocumentDate())
                 .orElseThrow(() -> new FieldValidationException("lines",
-                        "Dòng %d: chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của thiết bị chưa có mã dạy học"
+                        "Dòng %d: chưa sinh được mã thiết bị — trường chưa có mã hai ký tự hoặc môn của thiết bị chưa có mã dạy học"
                                 .formatted(line.getLineNo())));
         return codes.reserve(school, parts)
                 .orElseThrow(() -> new FieldValidationException("lines",
