@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -126,6 +127,18 @@ public class RefreshTokenService {
     /** Hạn của dấu "mở" trên Redis. Ngắn hơn phiên để dấu sai không tồn tại lâu. */
     private static final Duration SESSION_MARK = Duration.ofHours(1);
 
+    /** Bỏ các dấu quá hạn, vì phiên không được hỏi lại thì dấu của nó nằm mãi trong bộ nhớ. */
+    void forgetLocalMarks(Instant now) {
+        localOpen.values().removeIf(until -> !until.isAfter(now));
+    }
+
+    /** Mỗi node tự dọn bộ nhớ của mình nên không cần khoá chung. */
+    @Scheduled(fixedDelay = 600_000)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void forgetLocalMarks() {
+        forgetLocalMarks(Instant.now());
+    }
+
     private void opened(String sessionId, Instant expiresAt, Instant now) {
         Duration left = Duration.between(now, expiresAt);
         Duration ttl = left.compareTo(SESSION_MARK) < 0 ? left : SESSION_MARK;
@@ -174,7 +187,9 @@ public class RefreshTokenService {
                 .filter(t -> t.getSessionId().equals(sessionId)).toList();
         open.forEach(t -> t.revoke(now));
         repository.saveAll(open);
-        closed(sessionId);
+        if (!open.isEmpty()) {
+            closed(sessionId);
+        }
         return !open.isEmpty();
     }
 
@@ -254,10 +269,10 @@ public class RefreshTokenService {
         open.stream().map(RefreshToken::getSessionId).distinct().forEach(this::closed);
     }
 
-    /** Xoá token đã hết hạn hoặc đã thu hồi. */
+    /** Xoá token đã hết hạn. Token đã dùng hay đã thu hồi được giữ tới hết hạn để nhận ra việc dùng lại. */
     @Transactional
-    public int purgeSpent(Instant now) {
-        return repository.deleteSpent(now);
+    public int purgeExpired(Instant now) {
+        return repository.deleteExpired(now);
     }
 
     private static String hash(String rawToken) {

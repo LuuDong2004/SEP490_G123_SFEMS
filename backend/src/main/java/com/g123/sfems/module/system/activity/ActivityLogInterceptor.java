@@ -3,12 +3,16 @@ package com.g123.sfems.module.system.activity;
 import com.g123.sfems.shared.security.ActivityActor;
 import com.g123.sfems.shared.security.ActorNames;
 import com.g123.sfems.shared.security.CurrentUser;
+import com.g123.sfems.shared.web.portal.Portal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -33,6 +37,10 @@ public class ActivityLogInterceptor implements HandlerInterceptor {
 
     /** Làm mới token chạy định kỳ trên mọi tab nên không ghi. */
     private static final Set<String> SKIPPED = Set.of("/api/auth/refresh");
+
+    /** {@code /api/} kèm đoạn cổng nếu có ({@code /api/school/equipment/12}), phần còn lại bắt đầu bằng tên resource. */
+    private static final Pattern PORTAL_PREFIX = Pattern.compile("^/api/(?:(?:"
+            + Arrays.stream(Portal.values()).map(Portal::prefix).collect(Collectors.joining("|")) + ")/)?");
 
     /** Thuộc tính của request chứa lần xuất do giao diện báo lên ({@link ExportEvent}). */
     static final String EXPORT = "activity.export";
@@ -61,7 +69,7 @@ public class ActivityLogInterceptor implements HandlerInterceptor {
             return;
         }
         try {
-            String[] segments = path.replaceFirst("^/api/", "").split("/");
+            String[] segments = PORTAL_PREFIX.matcher(path).replaceFirst("").split("/");
             String resource = segments.length > 0 && !segments[0].isBlank() ? segments[0] : null;
             Long recordId = segments.length > 1 ? parseLong(segments[1]) : null;
             String action = action(method, segments, recordId, export);

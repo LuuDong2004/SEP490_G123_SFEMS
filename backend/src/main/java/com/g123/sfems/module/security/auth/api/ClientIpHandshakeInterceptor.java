@@ -13,7 +13,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
  */
 public class ClientIpHandshakeInterceptor implements HandshakeInterceptor {
 
-    public static final String CLIENT_IP = "qltb.clientIp";
+    public static final String CLIENT_IP = "sfems.clientIp";
 
     @Override
     public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler wsHandler,

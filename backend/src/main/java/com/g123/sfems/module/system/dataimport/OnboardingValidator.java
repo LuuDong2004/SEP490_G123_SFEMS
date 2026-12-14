@@ -1080,7 +1080,7 @@ public class OnboardingValidator {
         if (!bulk && quantity != null && quantity.signum() > 0) {
             if (quantity.stripTrailingZeros().scale() > 0) {
                 r.error("quantity", "Thiết bị quản lý từng cái không có số lượng lẻ");
-            } else if (quantity.intValue() > MAX_COPIES) {
+            } else if (quantity.compareTo(BigDecimal.valueOf(MAX_COPIES)) > 0) {
                 r.error("quantity", "Một dòng tối đa " + MAX_COPIES + " cái — nếu là hoá chất, vật tư thì ghi đơn vị tính");
             } else {
                 copies = quantity.intValue();

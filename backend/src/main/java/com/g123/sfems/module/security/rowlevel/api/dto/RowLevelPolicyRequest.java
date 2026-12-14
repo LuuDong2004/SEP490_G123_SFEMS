@@ -29,4 +29,10 @@ public record RowLevelPolicyRequest(
          */
         JsonNode checkScope,
         Boolean enabled) {
+
+    /** Jackson đọc ô JSON {@code null} thành {@code NullNode}. Đưa về null để không bị hiểu là cây rỗng, tức thấy hết. */
+    public RowLevelPolicyRequest {
+        scope = scope == null || scope.isNull() ? null : scope;
+        checkScope = checkScope == null || checkScope.isNull() ? null : checkScope;
+    }
 }

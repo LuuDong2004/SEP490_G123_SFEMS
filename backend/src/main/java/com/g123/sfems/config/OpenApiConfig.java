@@ -15,10 +15,10 @@ public class OpenApiConfig {
     private static final String BEARER = "bearer";
 
     @Bean
-    OpenAPI qltbOpenApi() {
+    OpenAPI sfemsOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("QLTB — API quản lý cơ sở vật chất và thiết bị trường học")
+                        .title("SFEMS — API quản lý cơ sở vật chất và thiết bị trường học")
                         .version("1.0")
                         .description("""
                                 Danh sách là `GET /api/{resource}?_start=&_end=&_sort=&_order=&{field}{_op}=`, trả mảng JSON, \

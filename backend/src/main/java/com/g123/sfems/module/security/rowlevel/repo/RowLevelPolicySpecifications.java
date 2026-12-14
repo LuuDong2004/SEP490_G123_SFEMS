@@ -35,13 +35,10 @@ public final class RowLevelPolicySpecifications {
             }
         }
 
-        params.search().ifPresent(term -> specs.add((root, query, cb) -> {
-            String pattern = ListParams.likePattern(term);
-            return cb.or(
-                    cb.like(cb.lower(root.get("name")), pattern),
-                    cb.like(cb.lower(root.get("resource")), pattern),
-                    cb.like(cb.lower(root.get("description")), pattern));
-        }));
+        params.search().ifPresent(term -> specs.add((root, query, cb) -> cb.or(
+                ListParams.foldedLike(cb, root.get("name"), term),
+                ListParams.foldedLike(cb, root.get("resource"), term),
+                ListParams.foldedLike(cb, root.get("description"), term))));
 
         List<Long> ids = params.ids();
         if (!ids.isEmpty()) {

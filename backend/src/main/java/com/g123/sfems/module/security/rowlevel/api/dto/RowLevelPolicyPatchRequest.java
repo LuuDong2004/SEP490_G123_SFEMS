@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Body sửa chính sách. Ô null là giữ nguyên.
+ * Body sửa chính sách. Ô null là giữ nguyên, trừ {@code checkScope}.
  * Không cho đổi {@code kind} và {@code resource} vì như vậy là một chính sách khác. Cần thì xoá và tạo mới để nhật ký đúng.
  */
 public record RowLevelPolicyPatchRequest(
@@ -19,7 +19,13 @@ public record RowLevelPolicyPatchRequest(
         /**
          * Điều kiện dòng phải thoả sau khi lưu, chỉ dùng cho chính sách {@code write}. Chưa khai riêng thì dùng lại
          * {@code scope}, nhờ vậy người sửa không đẩy được dòng ra ngoài phạm vi của mình.
+         * Không gửi là giữ nguyên, gửi {@code null} ({@code NullNode}) là bỏ điều kiện riêng.
          */
         JsonNode checkScope,
         Boolean enabled) {
+
+    /** Jackson đọc ô JSON {@code null} thành {@code NullNode}. Đưa về null để không bị hiểu là cây rỗng, tức thấy hết. */
+    public RowLevelPolicyPatchRequest {
+        scope = scope == null || scope.isNull() ? null : scope;
+    }
 }

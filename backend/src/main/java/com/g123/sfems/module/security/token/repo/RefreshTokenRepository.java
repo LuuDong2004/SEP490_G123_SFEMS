@@ -36,8 +36,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
             + " order by t.createdAt desc")
     List<RefreshToken> findOpen(@Param("userId") Long userId, @Param("now") Instant now);
 
-    /** Xoá token đã hết hạn hoặc đã thu hồi. Token thu hồi bị xoá rồi thì không còn phát hiện được việc dùng lại nó. */
+    /** Xoá token đã hết hạn. Token đã thu hồi mà chưa hết hạn thì giữ, vì xoá rồi sẽ không nhận ra việc dùng lại nó. */
     @Modifying
-    @Query("delete from RefreshToken t where t.expiresAt < :before or t.revokedAt is not null")
-    int deleteSpent(@Param("before") Instant before);
+    @Query("delete from RefreshToken t where t.expiresAt < :before")
+    int deleteExpired(@Param("before") Instant before);
 }

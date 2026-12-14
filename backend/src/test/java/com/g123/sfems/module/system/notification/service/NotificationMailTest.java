@@ -60,6 +60,8 @@ class NotificationMailTest {
         fake = (FakeMailSender) sender;
         fake.sent.clear();
         fake.failing = false;
+        // Thư kẹt sẵn trong CSDL không được lẫn vào số thư test đếm. Hoàn lại khi test kết thúc.
+        jdbc.update("DELETE FROM notification_emails WHERE status IN ('PENDING', 'FAILED')");
         // Tài khoản trường riêng của test, có email thật để thư được gửi.
         Long school = jdbc.queryForObject("""
                 INSERT INTO schools (code, name, status, created_at) VALUES ('TEST-MAIL', 'Trường thử thư', 'ACTIVE', now())
@@ -159,6 +161,57 @@ class NotificationMailTest {
                 Integer.class, n.getId())).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE type = 'SYSTEM_ALERT' AND title = ?",
                 Long.class, NotificationMailer.FAILURE_ALERT)).isPositive();
+    }
+
+    /** Ứng dụng dừng khi thư còn trong hàng đợi: dòng PENDING phải được lượt thử lại gửi, và chỉ gửi một lần. */
+    @Test
+    void queuedMailLostByRestartIsSentOnce() {
+        Notification n = raise(NotificationType.VOUCHER_RESULT, null);
+        Long email = mailer.decide(n.getId());
+        mailer.retryNow();
+        assertThat(status(n)).isEqualTo("PENDING");
+
+        age(n, "10 minutes");
+        mailer.retryNow();
+        assertThat(status(n)).isEqualTo("SENT");
+        int sent = fake.sent.size();
+
+        // Hàng đợi của node cũ tới lượt sau khi thư đã được gửi.
+        mailer.deliver(email);
+        mailer.retryNow();
+        assertThat(fake.sent).hasSize(sent);
+    }
+
+    /** Thư đã có node nhận gửi thì lượt thử lại không gửi lần nữa. Quá lâu không có kết quả thì ghi là lỗi. */
+    @Test
+    void mailBeingSentElsewhereIsNotSentAgain() {
+        Notification n = raise(NotificationType.VOUCHER_RESULT, null);
+        mailer.decide(n.getId());
+        jdbc.update("UPDATE notification_emails SET attempts = 1 WHERE notification_id = ?", n.getId());
+        age(n, "10 minutes");
+        mailer.retryNow();
+        assertThat(status(n)).isEqualTo("PENDING");
+
+        age(n, "2 hours");
+        mailer.retryNow();
+        assertThat(status(n)).isEqualTo("FAILED");
+        assertThat(fake.sent).isEmpty();
+    }
+
+    /** Thư kẹt từ lâu thì thôi không gửi, người nhận đã xem thông báo trên hệ thống. */
+    @Test
+    void pendingMailOlderThanADayIsGivenUp() {
+        Notification n = raise(NotificationType.VOUCHER_RESULT, null);
+        mailer.decide(n.getId());
+        age(n, "2 days");
+        mailer.retryNow();
+        assertThat(status(n)).isEqualTo("FAILED");
+        assertThat(fake.sent).isEmpty();
+    }
+
+    private void age(Notification n, String interval) {
+        jdbc.update("UPDATE notification_emails SET created_at = now() - CAST(? AS interval) WHERE notification_id = ?",
+                interval, n.getId());
     }
 
     private Notification raise(NotificationType type, String link) {

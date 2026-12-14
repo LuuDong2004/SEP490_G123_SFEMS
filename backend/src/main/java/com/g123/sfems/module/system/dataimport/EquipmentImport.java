@@ -131,7 +131,7 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
         if (!bulk && quantity.signum() > 0) {
             if (quantity.stripTrailingZeros().scale() > 0) {
                 errors.add("Thiết bị quản lý từng cái không có số lượng lẻ");
-            } else if (quantity.intValue() > MAX_COPIES) {
+            } else if (quantity.compareTo(BigDecimal.valueOf(MAX_COPIES)) > 0) {
                 errors.add("Một dòng khai tối đa " + MAX_COPIES + " cái — chia thành nhiều dòng");
             } else {
                 copies = quantity.intValue();

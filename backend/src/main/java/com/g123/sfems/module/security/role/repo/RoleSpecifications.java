@@ -34,7 +34,7 @@ public final class RoleSpecifications {
         params.search().ifPresent(term -> specs.add((root, query, cb) -> cb.or(
                 ListParams.foldedLike(cb, root.get("code"), term),
                 ListParams.foldedLike(cb, root.get("name"), term),
-                cb.like(cb.lower(cb.coalesce(root.get("description"), "")), ListParams.likePattern(term)))));
+                ListParams.foldedLike(cb, root.get("description"), term))));
 
         List<Long> ids = params.ids();
         if (!ids.isEmpty()) {

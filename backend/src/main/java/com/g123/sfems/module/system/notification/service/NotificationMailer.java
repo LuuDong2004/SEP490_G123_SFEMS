@@ -32,7 +32,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * đang hoạt động. Kết quả gửi, kể cả bỏ qua vì thiếu địa chỉ thư hay máy chủ thư, ghi ở {@code notification_emails}.
  *
  * <p>Gửi trên luồng riêng để máy chủ thư chậm không giữ yêu cầu của người dùng. Thư lỗi được thử lại sau {@link #RETRY_AFTER},
- * tối đa {@link #MAX_ATTEMPTS} lần gửi, còn lỗi thì báo quản trị viên mỗi ngày một lần.
+ * tối đa {@link #MAX_ATTEMPTS} lần gửi, còn lỗi thì báo quản trị viên mỗi ngày một lần. Thư còn trong hàng đợi lúc ứng dụng
+ * dừng cũng được gửi ở lượt thử lại.
+ *
+ * <p>Trước khi gửi phải nhận thư bằng cách tăng {@code attempts}, nên một thư không bị hai node cùng gửi.
  */
 @Component
 public class NotificationMailer {
@@ -40,10 +43,18 @@ public class NotificationMailer {
     private static final Logger log = LoggerFactory.getLogger(NotificationMailer.class);
     static final int MAX_ATTEMPTS = 2;
     static final Duration RETRY_AFTER = Duration.ofMinutes(5);
+    /** Thư đã nhận gửi quá lâu mà không có kết quả là node đã dừng giữa chừng. Không gửi lại vì có thể thư đã đi. */
+    static final Duration SEND_LIMIT = Duration.ofHours(1);
+    /** Thư chưa gửi mà cũ hơn mức này thì bỏ. */
+    static final Duration PENDING_LIMIT = Duration.ofDays(1);
     static final String FAILURE_ALERT = "Gửi email thông báo bị lỗi";
 
     private record Mail(long id, String email, NotificationType type, NotificationLevel level, String title,
             String body, String link, UserType userType) {
+    }
+
+    /** Thư cần gửi lại và số lần đã gửi lúc chọn. */
+    private record Due(long id, int attempts) {
     }
 
     private final JdbcTemplate jdbc;
@@ -144,6 +155,17 @@ public class NotificationMailer {
 
     /** Gửi một thư và ghi kết quả vào {@code notification_emails}. */
     void deliver(long emailId) {
+        deliver(emailId, 0);
+    }
+
+    /** @param attempts số lần đã gửi lúc chọn thư này, khác với CSDL nghĩa là nơi khác đã nhận gửi */
+    private void deliver(long emailId, int attempts) {
+        int claimed = jdbc.update("""
+                UPDATE notification_emails SET attempts = attempts + 1
+                WHERE id = ? AND attempts = ? AND status IN ('PENDING', 'FAILED')""", emailId, attempts);
+        if (claimed == 0) {
+            return;
+        }
         List<Mail> found = jdbc.query("""
                 SELECT e.id, e.recipient_email, n.type, n.level, n.title, n.body, n.link, u.user_type
                 FROM notification_emails e JOIN notifications n ON n.id = e.notification_id
@@ -158,31 +180,36 @@ public class NotificationMailer {
         try {
             boolean sent = mail.deliver(m.email(), subject(m), content(m));
             jdbc.update("""
-                    UPDATE notification_emails SET status = ?, attempts = attempts + 1, error = ?,
+                    UPDATE notification_emails SET status = ?, error = ?,
                         sent_at = CASE WHEN ? THEN now() ELSE sent_at END WHERE id = ?""",
                     sent ? "SENT" : "SKIPPED", sent ? null : "Gửi thư đang tắt hoặc chưa cấu hình máy chủ thư", sent, emailId);
         } catch (RuntimeException e) {
             // Lấy lỗi gốc của máy chủ thư vì rõ hơn câu chung của MailService.
             Throwable cause = e.getCause() != null ? e.getCause() : e;
             String error = cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
-            jdbc.update("UPDATE notification_emails SET status = 'FAILED', attempts = attempts + 1, error = ? WHERE id = ?",
+            jdbc.update("UPDATE notification_emails SET status = 'FAILED', error = ? WHERE id = ?",
                     error.length() > 500 ? error.substring(0, 500) : error, emailId);
         }
     }
 
-    /** Thử gửi lại thư lỗi. Còn lỗi sau {@link #MAX_ATTEMPTS} lần thì báo quản trị viên mỗi ngày một lần. */
+    /** Gửi lại thư lỗi và thư bị bỏ lại trong hàng đợi. Còn lỗi sau {@link #MAX_ATTEMPTS} lần thì báo quản trị viên mỗi ngày một lần. */
     @Scheduled(fixedDelayString = "${app.notifications.mail-retry-ms:300000}", initialDelay = 120_000)
     public void retry() {
         lock.runExclusive("notification-mail-retry", Duration.ofMinutes(10), Duration.ofMinutes(1), this::retryNow);
     }
 
     void retryNow() {
-        List<Long> due = jdbc.queryForList("""
-                SELECT id FROM notification_emails WHERE status = 'FAILED' AND attempts < ?
-                  AND created_at < now() - make_interval(secs => ?) ORDER BY id LIMIT 200""", Long.class,
-                MAX_ATTEMPTS, RETRY_AFTER.toSeconds());
-        for (Long id : due) {
-            deliver(id);
+        jdbc.update("""
+                UPDATE notification_emails SET status = 'FAILED', attempts = ?, error = 'Ứng dụng dừng khi chưa gửi xong thư'
+                WHERE status = 'PENDING' AND created_at < now() - make_interval(secs => CASE WHEN attempts > 0 THEN ? ELSE ? END)""",
+                MAX_ATTEMPTS, SEND_LIMIT.toSeconds(), PENDING_LIMIT.toSeconds());
+        List<Due> due = jdbc.query("""
+                SELECT id, attempts FROM notification_emails
+                WHERE (status = 'FAILED' AND attempts < ? OR status = 'PENDING' AND attempts = 0)
+                  AND created_at < now() - make_interval(secs => ?) ORDER BY id LIMIT 200""",
+                (rs, i) -> new Due(rs.getLong(1), rs.getInt(2)), MAX_ATTEMPTS, RETRY_AFTER.toSeconds());
+        for (Due mail : due) {
+            deliver(mail.id(), mail.attempts());
         }
         Long gaveUp = jdbc.queryForObject("""
                 SELECT count(*) FROM notification_emails WHERE status = 'FAILED' AND attempts >= ?

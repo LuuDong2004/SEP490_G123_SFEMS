@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -54,6 +55,9 @@ public class BackupService {
     private final String username;
     private final String password;
     private final ReentrantLock running = new ReentrantLock();
+    // Không để private để test rút ngắn được.
+    Duration dumpTimeout = Duration.ofMinutes(30);
+    Duration restoreTimeout = Duration.ofMinutes(60);
 
     public BackupService(@Value("${app.backup.pg-dump:pg_dump}") String pgDump,
             @Value("${app.backup.pg-restore:}") String pgRestore,
@@ -95,6 +99,11 @@ public class BackupService {
 
     /** Chạy một lần sao lưu. Đang có lần khác chạy thì từ chối, không xếp hàng. */
     public Result run() {
+        return run(null);
+    }
+
+    /** @param keep tên bản không được dọn dù đã cũ, null nếu không có */
+    private Result run(String keep) {
         if (!running.tryLock()) {
             return new Result(false, null, 0, 0, "Đang có một lần sao lưu khác chạy");
         }
@@ -112,20 +121,18 @@ public class BackupService {
             ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
             // Truyền mật khẩu qua biến môi trường, vì ai liệt kê tiến trình trên máy cũng đọc được dòng lệnh.
             pb.environment().put("PGPASSWORD", password);
-            Process process = pb.start();
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            boolean done = process.waitFor(30, TimeUnit.MINUTES);
-            if (!done) {
-                process.destroyForcibly();
+            Finished finished = execute(pb, dumpTimeout);
+            if (finished == null) {
+                Files.deleteIfExists(target);
                 return new Result(false, null, 0, System.currentTimeMillis() - started, "pg_dump quá 30 phút");
             }
-            if (process.exitValue() != 0) {
+            if (finished.exitCode() != 0) {
                 Files.deleteIfExists(target);
-                log.error("Sao lưu thất bại: {}", output);
+                log.error("Sao lưu thất bại: {}", finished.output());
                 return new Result(false, null, 0, System.currentTimeMillis() - started,
-                        "pg_dump lỗi: " + output.strip());
+                        "pg_dump lỗi: " + finished.output().strip());
             }
-            prune();
+            prune(keep);
             long size = Files.size(target);
             log.info("Đã sao lưu {} ({} byte)", target, size);
             return new Result(true, target.getFileName().toString(), size, System.currentTimeMillis() - started,
@@ -150,7 +157,7 @@ public class BackupService {
         if (!source.startsWith(dir) || !Files.isRegularFile(source)) {
             return new Result(false, null, 0, 0, "Không có bản sao lưu " + fileName);
         }
-        Result safety = run();
+        Result safety = run(fileName);
         if (!safety.success()) {
             return new Result(false, null, 0, 0, "Chưa khôi phục: không sao lưu được bản hiện tại — " + safety.message());
         }
@@ -168,17 +175,14 @@ public class BackupService {
                     source.toString());
             ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
             pb.environment().put("PGPASSWORD", password);
-            Process process = pb.start();
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            boolean done = process.waitFor(60, TimeUnit.MINUTES);
-            if (!done) {
-                process.destroyForcibly();
+            Finished finished = execute(pb, restoreTimeout);
+            if (finished == null) {
                 return new Result(false, null, 0, System.currentTimeMillis() - started, "pg_restore quá 60 phút");
             }
-            if (process.exitValue() != 0) {
-                log.error("Khôi phục {} thất bại: {}", fileName, output);
+            if (finished.exitCode() != 0) {
+                log.error("Khôi phục {} thất bại: {}", fileName, finished.output());
                 return new Result(false, null, 0, System.currentTimeMillis() - started,
-                        "pg_restore lỗi (cơ sở dữ liệu giữ nguyên): " + output.strip());
+                        "pg_restore lỗi (cơ sở dữ liệu giữ nguyên): " + finished.output().strip());
             }
             log.warn("Đã khôi phục cơ sở dữ liệu từ {} — bản trước khi khôi phục: {}", fileName, safety.file());
             return new Result(true, fileName, Files.size(source), System.currentTimeMillis() - started,
@@ -195,9 +199,45 @@ public class BackupService {
         }
     }
 
-    private void prune() {
+    /** Một lệnh đã chạy xong. */
+    private record Finished(int exitCode, String output) {
+    }
+
+    /**
+     * Chạy lệnh, trả null nếu quá giờ và đã bị dừng. Kết quả in ra được ghi vào tệp tạm, vì đọc thẳng từ tiến trình thì chờ tới
+     * khi tiến trình kết thúc nên giới hạn thời gian không có tác dụng.
+     */
+    private static Finished execute(ProcessBuilder pb, Duration timeout) throws IOException, InterruptedException {
+        Path output = Files.createTempFile("sfems-backup-", ".log");
+        try {
+            Process process = pb.redirectOutput(output.toFile()).start();
+            try {
+                if (process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                    // Không dùng readString vì công cụ có thể in chữ theo bảng mã của Windows, readString sẽ ném lỗi.
+                    return new Finished(process.exitValue(), new String(Files.readAllBytes(output), StandardCharsets.UTF_8));
+                }
+                return null;
+            } finally {
+                if (process.isAlive()) {
+                    process.descendants().forEach(ProcessHandle::destroyForcibly);
+                    process.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
+                }
+            }
+        } finally {
+            try {
+                Files.deleteIfExists(output);
+            } catch (IOException e) {
+                log.debug("Chưa xoá được tệp tạm {}", output);
+            }
+        }
+    }
+
+    private void prune(String keep) {
         List<BackupFile> files = list();
         for (int i = retention; i < files.size(); i++) {
+            if (files.get(i).name().equals(keep)) {
+                continue;
+            }
             try {
                 Files.deleteIfExists(dir.resolve(files.get(i).name()));
             } catch (IOException e) {

@@ -81,6 +81,10 @@ class CompilerAgreementTest {
         fixture.add(school("no-level", null, "Phuong 1"));
         fixture.add(school("no-ward", level, null));
         fixture.add(school("neither", null, null));
+        fixture.add(school("percent", null, "Giam 50% dien"));
+        fixture.add(school("underscore", null, "Khu_A"));
+        fixture.add(school("backslash", null, "Khu\\A"));
+        fixture.add(school("plain", null, "Khu-A 50 dien"));
 
         entityManager.flush();
     }
@@ -134,6 +138,17 @@ class CompilerAgreementTest {
                 { "field": "status", "op": "in", "value": { "lit": [] } }""",
                 """
                 { "field": "educationLevel.id", "op": "notIn", "value": { "lit": [] } }""",
+
+                // Chứa chuỗi con. Dấu %, _ và \\ là chữ thường, không phải ký tự đại diện của LIKE.
+                """
+                { "field": "wardText", "op": "like", "value": { "lit": "phuong" } }""",
+                """
+                { "field": "wardText", "op": "like", "value": { "lit": "50% d" } }""",
+                """
+                { "field": "wardText", "op": "like", "value": { "lit": "khu_a" } }""",
+                "{ \"field\": \"wardText\", \"op\": \"like\", \"value\": { \"lit\": \"u\\\\a\" } }",
+                """
+                { "field": "wardText", "op": "notLike", "value": { "lit": "_" } }""",
 
                 // Khoảng giá trị, phủ định của nó thành any[lt, gt].
                 """

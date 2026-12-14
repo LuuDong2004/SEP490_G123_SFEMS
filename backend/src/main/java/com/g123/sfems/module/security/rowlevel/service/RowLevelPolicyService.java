@@ -155,7 +155,9 @@ public class RowLevelPolicyService {
             compiler.compile(resource, action, tree);
             policy.setScope(codec.write(tree));
         }
-        if (request.checkScope() != null) {
+        if (request.checkScope() != null && request.checkScope().isNull()) {
+            policy.setCheckScope(null);
+        } else if (request.checkScope() != null) {
             ScopeTree checkTree = codec.parse(request.checkScope());
             compiler.compileCheck(resource, action, checkTree);
             policy.setCheckScope(codec.write(checkTree));
@@ -263,7 +265,8 @@ public class RowLevelPolicyService {
 
         // Chỉ bật hoặc tắt thì ghi đúng là bật, tắt, không ghi chung là sửa.
         if (request.enabled() != null && request.enabled() != wasEnabled
-                && request.scope() == null && request.role() == null && request.action() == null
+                && request.scope() == null && request.checkScope() == null
+                && request.role() == null && request.action() == null
                 && request.name() == null && request.policyGroup() == null && request.description() == null) {
             return request.enabled()
                     ? RowLevelPolicyAudit.Operation.ENABLE

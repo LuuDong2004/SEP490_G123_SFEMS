@@ -26,6 +26,9 @@ class OpeningBalanceImportTest {
     OnboardingValidator validator;
 
     @Autowired
+    EquipmentImport equipmentImport;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     long school;
@@ -46,6 +49,17 @@ class OpeningBalanceImportTest {
         assertThat(results.get(1L).status()).isEqualTo(OnboardingValidator.SKIPPED);
         assertThat(results.get(1L).messages()).anySatisfy(m -> assertThat(m.text()).contains("khoá khai thiết bị"));
         assertThat(results.get(2L).status()).isNotEqualTo(OnboardingValidator.SKIPPED);
+    }
+
+    /** 4294967297 vượt kiểu int (ép thẳng thành 1) nên vẫn phải bị chặn bởi giới hạn số cái một dòng. */
+    @Test
+    void quantityBeyondIntIsRejected() {
+        Map<Long, Result> results = validator.validate(school, List.of(new Staged(1L, OnboardingSheet.EQUIPMENT, 6,
+                Map.of("name", "Bàn thí nghiệm thử", "quantity", "4294967297"), false)));
+        assertThat(results.get(1L).messages()).anySatisfy(m -> assertThat(m.text()).contains("Một dòng tối đa"));
+
+        assertThat(equipmentImport.parse(Map.of("name", "Bàn thí nghiệm thử", "quantity", "4294967297"), school).errors())
+                .anySatisfy(e -> assertThat(e).contains("Một dòng khai tối đa"));
     }
 
     @Test

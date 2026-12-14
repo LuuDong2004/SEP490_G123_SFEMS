@@ -25,6 +25,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class PredicateCompiler {
 
+    private static final char ESCAPE = '\\';
+
     /** @param query cần để dựng truy vấn con, thiếu thì báo lỗi rõ khi gặp điều kiện trên bảng liên kết */
     public Predicate toPredicate(
             ScopePlan plan,
@@ -129,8 +131,8 @@ public class PredicateCompiler {
             case LTE -> cb.lessThanOrEqualTo(comparablePath(path), comparable(value));
             case GT -> cb.greaterThan(comparablePath(path), comparable(value));
             case GTE -> cb.greaterThanOrEqualTo(comparablePath(path), comparable(value));
-            case LIKE -> cb.like(lower(cb, path), pattern(value));
-            case NOT_LIKE -> cb.notLike(lower(cb, path), pattern(value));
+            case LIKE -> cb.like(lower(cb, path), pattern(value), ESCAPE);
+            case NOT_LIKE -> cb.notLike(lower(cb, path), pattern(value), ESCAPE);
             // BETWEEN đã được trình biên dịch tách ra, các phép còn lại đã xử lý ở trên.
             default -> throw new IllegalStateException("Unhandled operator " + op);
         };
@@ -154,8 +156,11 @@ public class PredicateCompiler {
         return cb.lower(path.as(String.class));
     }
 
+    /** Mẫu "chứa chuỗi con". Ký tự đại diện trong giá trị được thoát để khớp từng chữ như {@link EntityEvaluator}. */
     private static String pattern(Object value) {
-        return "%" + value.toString().toLowerCase(Locale.ROOT) + "%";
+        String text = value.toString().toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return "%" + text + "%";
     }
 
     @SuppressWarnings("unchecked")
