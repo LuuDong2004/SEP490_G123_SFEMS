@@ -12,9 +12,9 @@ type Identity = {
   passwordChangedAt?: string | null;
 };
 
-/** Mật khẩu dùng quá ngần này ngày thì nhắc đổi. */
+/** Mật khẩu dùng quá số ngày này thì nhắc đổi. */
 const PASSWORD_MAX_AGE_DAYS = 180;
-/** Lời nhắc KHÔNG bắt buộc tắt đi thì im ngần này ngày rồi mới nhắc lại. */
+/** Tắt lời nhắc thì sau số ngày này mới nhắc lại. */
 const SNOOZE_DAYS = 7;
 const DAY = 86_400_000;
 
@@ -31,19 +31,13 @@ function snooze(key: string) {
   try {
     localStorage.setItem(key, String(Date.now() + SNOOZE_DAYS * DAY));
   } catch {
-    // Trình duyệt chặn lưu: lời nhắc hiện lại lần sau, không sao.
+    // Trình duyệt chặn lưu thì lần sau nhắc lại.
   }
 }
 
 /**
- * Nhắc bảo mật trên toàn ứng dụng, một dải mỏng trên đầu nội dung:
- *
- * <ul>
- *   <li>Tài khoản chưa bật xác thực qua email — gợi ý, tắt được, nhắc lại sau {@link SNOOZE_DAYS} ngày.</li>
- *   <li>Mật khẩu đã dùng quá {@link PASSWORD_MAX_AGE_DAYS} ngày — tắt được như trên.</li>
- * </ul>
- *
- * Ẩn ở chính trang Hồ sơ, nơi việc cần làm đã ở ngay trước mắt.
+ * Dải nhắc bảo mật trên đầu nội dung: tài khoản chưa bật xác thực qua email, hoặc mật khẩu đã dùng quá
+ * {@link PASSWORD_MAX_AGE_DAYS} ngày. Tắt thì nhắc lại sau {@link SNOOZE_DAYS} ngày. Không hiện ở trang Hồ sơ.
  */
 export function SecurityReminder() {
   const { data: me } = useGetIdentity<Identity>();
@@ -64,7 +58,6 @@ export function SecurityReminder() {
   if (items.length === 0) return null;
 
   return (
-    // Dải gọn vừa chữ, dồn sang phải — không kéo hết bề ngang nội dung.
     <div className="flex flex-col items-end gap-2" data-print="hide">
       {items.map((it) => (
         <div key={it.key} role="status"
@@ -74,7 +67,6 @@ export function SecurityReminder() {
           <span className="min-w-0">{it.text}</span>
           <Link to={it.to} className="shrink-0 font-medium underline underline-offset-2">{it.action}</Link>
           {it.dismiss ? (
-            // Nút "Nhắc sau"
             <button type="button" aria-label="Nhắc sau" title={`Nhắc lại sau ${SNOOZE_DAYS} ngày`}
               className="shrink-0 opacity-70 hover:opacity-100"
               onClick={() => { snooze(it.key); rerender((n) => n + 1); }}>

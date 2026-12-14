@@ -4,7 +4,7 @@ import { cn } from "@/shared/lib/utils";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 
-/** Ô hệ thống tự đặt, không sửa được (ngày lập phiếu…): chữ mờ kèm ổ khoá — cùng dáng "Ngày lập phiếu" của phiếu ghi tăng. */
+/** Ô do hệ thống tự đặt, không sửa được (ngày lập phiếu): chữ mờ kèm ổ khoá. */
 export function LockedField({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
     <div className={cn("grid min-w-0 content-start gap-2", className)}>

@@ -1,7 +1,4 @@
-/**
- * Nhãn ô viết thường để ghép giữa câu ("Chọn loại CSVC", "Nhập mã Bộ") — giữ nguyên từ viết tắt toàn chữ hoa
- * (CSVC, GV, HS) thay vì `toLowerCase()` cả nhãn thành "csvc" (M2-12, 13/11/2026).
- */
+/** Viết thường nhãn để ghép giữa câu ("Chọn loại CSVC"), giữ nguyên từ viết tắt (CSVC, GV, HS). */
 export function lowerLabel(label: string): string {
   return label
     .split(" ")

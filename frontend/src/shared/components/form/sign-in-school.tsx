@@ -11,10 +11,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 export type SignInSchool = { id: number; name: string; area?: string | null; prefix: string };
 
 const STORAGE_KEY = "signin.school";
-/** Cùng số dòng một lần tải với máy chủ (`SchoolSignInLookupController.PAGE`). */
+/** Bằng số dòng mỗi lần tải của backend (`SchoolSignInLookupController.PAGE`). */
 const PAGE = 30;
 
-/** Trường đã chọn lần trước trên máy này — người của một trường đăng nhập lại thì khỏi chọn lại. */
+/** Trường đã chọn lần trước trên máy này. */
 export function rememberedSchool(): SignInSchool | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -29,14 +29,13 @@ function remember(school: SignInSchool | null) {
     if (school) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(school));
     else window.localStorage.removeItem(STORAGE_KEY);
   } catch {
-    // bộ nhớ trình duyệt bị chặn — chỉ mất phần "nhớ lần trước"
+    // trình duyệt chặn lưu thì chỉ mất phần nhớ trường
   }
 }
 
 /**
- * Ô "Đơn vị" của màn đăng nhập: chọn TRƯỜNG theo tên, màn tự ghép tiền tố tài khoản ({@code <mã trường>.})
- * — tài khoản người trong trường là {@code <mã trường>.<mã cán bộ>} và không ai nhớ nổi mã trường. Sở, UBND,
- * quản trị không chọn trường, gõ đủ tên đăng nhập. Tìm ở máy chủ (`/auth/schools`, mở, không cần phiên).
+ * Ô "Đơn vị" của màn đăng nhập: chọn trường theo tên để màn tự ghép tiền tố tài khoản (`<mã trường>.`).
+ * Tài khoản Sở và quản trị không chọn trường, gõ đủ tên đăng nhập. Gọi `/auth/schools`, không cần phiên đăng nhập.
  */
 export function SignInSchoolPicker({ value, onChange }: { value: SignInSchool | null; onChange: (s: SignInSchool | null) => void }) {
   const [open, setOpen] = useState(false);
@@ -45,7 +44,7 @@ export function SignInSchoolPicker({ value, onChange }: { value: SignInSchool | 
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
 
-  // Tải theo trang (30 trường một lần), cuộn tới cuối là tải tiếp — gần nghìn trường, không chỉ 20 dòng đầu.
+  // Mỗi lần tải 30 trường, cuộn tới cuối thì tải tiếp.
   const load = (from: number, signal?: AbortSignal) => {
     setLoading(true);
     return fetch(`${API_URL}/auth/schools?q=${encodeURIComponent(term.trim())}&_start=${from}`, { signal })
@@ -80,8 +79,7 @@ export function SignInSchoolPicker({ value, onChange }: { value: SignInSchool | 
 
   const row = (selected: boolean, icon: ReactNode, title: ReactNode, sub?: ReactNode) => (
     <span className="flex w-full min-w-0 items-center gap-3">
-      {/* Nền NHẠT kể cả khi đang chọn: CommandItem tô mọi biểu tượng màu chữ phụ, nên trên nền xanh đặc
-          biểu tượng chìm mất. Mục đang chọn chỉ đổi sang nền xanh nhạt + biểu tượng xanh. */}
+      {/* Dùng nền nhạt vì CommandItem tô mọi biểu tượng màu chữ phụ, đặt trên nền đậm thì không thấy. */}
       <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md [&_svg]:size-4",
         selected ? "bg-primary/12 [&_svg]:text-primary!" : "bg-muted [&_svg]:text-muted-foreground!")}>
         {icon}
@@ -97,7 +95,6 @@ export function SignInSchoolPicker({ value, onChange }: { value: SignInSchool | 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        {/* Nút "Chọn trường của bạn" */}
         <Button type="button" variant="outline" role="combobox" aria-expanded={open} className="h-10 w-full justify-between px-3 font-normal">
           <span className="flex min-w-0 items-center gap-2.5">
             {value ? <School className="text-primary size-4 shrink-0" /> : <Landmark className="text-muted-foreground size-4 shrink-0" />}

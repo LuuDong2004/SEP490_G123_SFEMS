@@ -14,7 +14,10 @@ import { FormField, FormItem, FormLabel, FormMessage } from "@/shared/ui/form";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Một người trên một dòng: "Họ tên — Chức vụ". Chữ cũ gõ tay (ngăn bằng dấu chấm phẩy) cũng tách được. */
+/**
+ * Tách chữ thành từng người, mỗi người một dòng "Họ tên — Chức vụ". Dữ liệu cũ ngăn bằng dấu chấm phẩy cũng
+ * tách được.
+ */
 const parse = (text: unknown): string[] =>
   String(text ?? "").split(/[\n;]+/).map((s) => s.trim()).filter(Boolean);
 
@@ -24,26 +27,21 @@ const lineOf = (r: StaffRow) => {
 };
 
 /**
- * Ô chọn NHIỀU cán bộ của trường (tổ kiểm kê, hội đồng…) từ danh sách nhân sự trong hệ thống — không gõ tay
- * họ tên. Hiện dạng DANH SÁCH thành viên (số thứ tự · họ tên · chức vụ · bỏ), nút "Chọn người" mở hộp chọn cán bộ
- * dùng chung ở chế độ chọn nhiều — tích một lượt cả tổ (trưởng nhóm 27/11/2026).
- *
- * <p>Giá trị của ô vẫn là CHỮ, mỗi người một dòng "Họ tên — Chức vụ": cột lưu là một ô chữ và bản in đọc
- * thẳng nó, nên thành phần ghi trên biên bản không đổi khi về sau cán bộ đổi chức vụ hay nghỉ việc.
+ * Ô chọn nhiều cán bộ của trường (tổ kiểm kê, hội đồng), hiện thành danh sách thành viên. Giá trị lưu dạng
+ * chữ, mỗi người một dòng, để thành phần trên biên bản không đổi khi cán bộ đổi chức vụ hay nghỉ việc.
  */
 export function StaffListField({ control, name, label, schoolId, hint, prefer, className, required, mustFill }: {
   control: Control<any>;
   name: string;
   label: string;
-  /** Trường của phiếu — chưa có thì ô khoá, nhắc chọn trường trước. */
+  /** Trường của phiếu. Chưa có thì khoá ô. */
   schoolId?: number | null;
   hint?: string;
   prefer?: StaffPrefer;
-  /** Mặc định MỘT cột như mọi ô chọn; thêm người thì ô cao lên, mỗi người một dòng — không trải ngang hai cột. */
   className?: string;
-  /** Hiện dấu * — ô phải có người khi TRÌNH phiếu (máy chủ kiểm), lưu nháp vẫn được để trống. */
+  /** Hiện dấu *. Ô này chỉ bắt buộc khi trình phiếu, lưu nháp vẫn để trống được. */
   required?: boolean;
-  /** Câu báo khi để trống — có thì ô bắt buộc ngay lúc LƯU, không chỉ lúc trình. */
+  /** Câu báo khi để trống. Có giá trị thì ô bắt buộc ngay khi lưu. */
   mustFill?: string;
 }) {
   const { result, query } = useList<StaffRow>({
@@ -53,7 +51,7 @@ export function StaffListField({ control, name, label, schoolId, hint, prefer, c
     queryOptions: { enabled: !!schoolId },
   });
   const rows = result?.data ?? [];
-  // Danh sách thu gọn mặc định: một dòng tóm tắt (số người · vài tên), bấm mũi tên mới mở; thêm người xong tự đóng lại.
+  // Danh sách mặc định thu gọn thành một dòng tóm tắt, thêm người xong tự thu lại.
   const [open, setOpen] = useState(false);
 
   return (
@@ -64,17 +62,15 @@ export function StaffListField({ control, name, label, schoolId, hint, prefer, c
       render={({ field }) => {
         const people = parse(field.value);
         const write = (list: string[]) => field.onChange(list.join("\n"));
-        // Người đã có trong danh sách không hiện lại trong hộp chọn.
+        // Người đã chọn không hiện lại trong hộp chọn.
         const left = rows.filter((r) => !people.includes(lineOf(r)));
         return (
-          // `min-w-0`: trong lưới, ô chọn này mặc định rộng theo nội dung — chữ "Vui lòng chọn …" dài
-          // đẩy nó tràn đè lên ô bên cạnh thay vì cắt bớt.
+          // Cần `min-w-0` để chữ dài bị cắt bớt thay vì tràn sang ô bên cạnh.
           <FormItem className={cn("min-w-0", className)}>
             <FormLabel required={required || undefined}>{label}</FormLabel>
             {hint ? <FormHint>{hint}</FormHint> : null}
             <div className="border-primary/25 bg-card min-w-0 overflow-hidden rounded-2xl border">
               <div className="bg-primary/5 flex items-center gap-2 py-1.5 ps-2 pe-2">
-                {/* Nút "Chọn trường trước / người" */}
                 <button type="button" disabled={people.length === 0} aria-expanded={open}
                   onClick={() => setOpen((o) => !o)}
                   className="hover:bg-primary/10 flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-start text-sm disabled:cursor-default disabled:hover:bg-transparent">
@@ -84,7 +80,7 @@ export function StaffListField({ control, name, label, schoolId, hint, prefer, c
                   ) : people.length ? (
                     <>
                       <span className="text-primary shrink-0 font-semibold tabular-nums">{people.length} người</span>
-                      {/* Đóng: vài tên đầu cho biết tổ gồm ai mà không phải mở. */}
+                      {/* Khi thu gọn thì hiện tên các thành viên. */}
                       {!open ? (
                         <span className="text-muted-foreground min-w-0 truncate">
                           · {people.map((p) => p.split(" — ")[0]).join(", ")}
@@ -104,7 +100,6 @@ export function StaffListField({ control, name, label, schoolId, hint, prefer, c
                   onChange={(row) => { if (row) { write([...people, lineOf(row)]); setOpen(false); } }}
                   onPickMany={(picked) => { write([...people, ...picked.map(lineOf)]); setOpen(false); }}
                   trigger={(openPicker) => (
-                    // Nút "Thêm người / Chọn người"
                     <Button type="button" variant="outline" size="sm" className="shrink-0" disabled={!schoolId} onClick={openPicker}>
                       {people.length ? <Plus /> : <UserPlus />}
                       {people.length ? "Thêm người" : "Chọn người"}
@@ -121,7 +116,6 @@ export function StaffListField({ control, name, label, schoolId, hint, prefer, c
                         <span className="text-muted-foreground w-5 shrink-0 text-end text-xs tabular-nums">{i + 1}</span>
                         <span className="min-w-0 truncate font-medium" title={who}>{who}</span>
                         {role ? <Badge variant="info" className="shrink-0">{role}</Badge> : null}
-                        {/* Nút "Bỏ …" */}
                         <button type="button" aria-label={`Bỏ ${who}`} title={`Bỏ ${who}`}
                           className="text-muted-foreground hover:text-destructive-text ms-auto shrink-0 rounded-sm p-1"
                           onClick={() => write(people.filter((_, at) => at !== i))}>

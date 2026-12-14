@@ -4,10 +4,8 @@ import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 
 /**
- * Lối thêm dòng của MỌI bảng dòng trên form phiếu — một kiểu cho cả ứng dụng:
- *  - bảng còn trống: `AddLinesEmpty`, ô viền đứt giữa thẻ (biểu tượng, chữ, một dòng gợi ý), bấm cả ô là thêm;
- *  - đã có dòng: `AddLinesButton` ở góc thẻ, nút viền cỡ thường có dấu +.
- * Không dùng nút nhỏ đổi màu theo trạng thái hay dòng chữ "Bấm … để chọn".
+ * Nút thêm dòng của mọi bảng dòng trên form phiếu. Bảng trống thì dùng `AddLinesEmpty` (ô viền đứt, bấm cả ô),
+ * đã có dòng thì dùng `AddLinesButton` ở góc thẻ.
  */
 export function AddLinesButton({ label, onClick, disabled, title }: {
   label: string;
@@ -25,11 +23,11 @@ export function AddLinesButton({ label, onClick, disabled, title }: {
 
 export function AddLinesEmpty({ label, hint, onClick, disabled, disabledLabel, icon }: {
   label: string;
-  /** Một dòng gợi ý dưới chữ chính, vd. "Chọn từ danh sách tài sản của trường". */
+  /** Dòng gợi ý dưới chữ chính. */
   hint?: ReactNode;
   onClick?: () => void;
   disabled?: boolean;
-  /** Chữ khi chưa bấm được, vd. "Chọn trường trước". */
+  /** Chữ khi chưa bấm được, ví dụ "Chọn trường trước". */
   disabledLabel?: string;
   icon?: ReactNode;
 }) {

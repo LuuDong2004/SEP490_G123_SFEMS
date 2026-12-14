@@ -32,17 +32,10 @@ import type { PickedCatalog } from "@/domains/equipment-catalog/types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Chỉ vật tư tiêu hao (vật tư, hoá chất) được quản lý theo số lượng — cùng luật máy chủ kiểm. */
+/** Chỉ vật tư và hoá chất được quản lý theo số lượng, cùng luật với backend. */
 const BULK_OK = new Set(["SUPPLY", "CHEMICAL"]);
 
-/**
- * Một nhóm ô nhập, có tên nhóm nhỏ ở trên.
- *
- * Chín ô xếp thành một lưới hai cột phẳng thì hàng nào cũng ghép hai thứ không liên quan — "Nguồn
- * gốc" cạnh "Loại thiết bị", "Môn học" cạnh "Đơn vị tính" — và người điền phải đọc từng nhãn mới
- * biết mình đang khai gì. Gom theo CÂU HỎI (thiết bị là gì · xếp vào nhóm nào · đếm thế nào) thì
- * mỗi nhóm trả lời một câu, và chỉ nhóm giữa là thứ quyết định báo cáo của Sở cộng đúng hay không.
- */
+/** Một nhóm ô nhập có tiêu đề. */
 function Group({
   title,
   caption,
@@ -51,14 +44,12 @@ function Group({
 }: {
   title: string;
   caption?: string;
-  /** Số cột trên màn rộng — nhóm "Đếm và quản lý" để ba ô chọn ngắn trên một hàng. */
+  /** Số cột trên màn rộng. */
   cols?: 2 | 3;
   children: React.ReactNode;
 }) {
   return (
     <section className="space-y-3">
-      {/* Lời giải thích nằm sau dấu "?" cạnh tên nhóm, không thành một dòng chữ dưới nó: hộp thoại có
-          chín ô, thêm ba bốn dòng chú thích là cao quá màn hình và phải cuộn mới thấy nút. */}
       <h3 className="text-overline text-muted-foreground flex items-center gap-1.5">
         {title}
         {caption ? <HelpHint>{caption}</HelpHint> : null}
@@ -78,18 +69,18 @@ function Field({
   children,
 }: {
   label: string;
-  /** Trần bề rộng của ô (vd. `max-w-[16rem]`) — ô không kéo hết cột khi nội dung ngắn. */
+  /** Bề rộng tối đa của ô, ví dụ `max-w-[16rem]`. */
   max?: string;
   required?: boolean;
-  /** Lỗi của ô (cùng luật máy chủ) — chỉ truyền khi đã đến lúc báo (rời ô / bấm lưu), không báo khi đang gõ. */
+  /** Lỗi của ô. Chỉ truyền khi đã rời ô hoặc bấm lưu, không báo khi đang gõ. */
   error?: string;
-  /** Câu giải thích của chính ô này, sau dấu "?" cạnh nhãn. */
+  /** Lời giải thích hiện ở dấu "?" cạnh nhãn. */
   hint?: string;
   wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    // Ô sai: viền đỏ ở chính ô nhập / ô chọn và một dòng lỗi ngay dưới — `data-invalid` để bấm lưu cuộn tới ô sai đầu.
+    // `data-invalid` để khi bấm lưu cuộn được tới ô sai đầu tiên.
     <div data-invalid={error ? "" : undefined}
       className={cn("min-w-0 space-y-1.5", wide && "col-span-full", max,
         error && "[&_button[role=combobox]]:border-destructive [&_input]:border-destructive [&_textarea]:border-destructive [&>button]:border-destructive")}>
@@ -109,10 +100,10 @@ function Field({
   );
 }
 
-/** So tên bỏ dấu, hoa thường, khoảng trắng thừa — "May chieu" và "Máy  chiếu" là một. */
+/** So tên bỏ dấu, hoa thường và khoảng trắng thừa. */
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ").trim();
 
-/** Dòng danh mục (đọc từ `/equipment_catalogs`) → thiết bị chọn được trên phiếu. */
+/** Đổi dòng của `/equipment_catalogs` thành thiết bị chọn được trên phiếu. */
 function toPicked(row: any): PickedCatalog {
   return {
     id: row.id,
@@ -130,10 +121,8 @@ function toPicked(row: any): PickedCatalog {
 }
 
 /**
- * Kiểm tên ngay khi gõ (chờ 400 ms) bằng đúng luật máy chủ dùng lúc lưu (`school-items/name-check`): so THEO TỪ —
- * bỏ dấu, hoa thường, dấu câu, không kể thứ tự — với thiết bị trường chọn được (của Sở đúng cấp học, và đồ ngoài danh
- * mục của chính trường). Cùng bộ từ ("Al bột" / "Al (Bột)") là trùng: chặn và mời chọn cái đã có; phần lớn từ chung
- * ("Bột nhôm Al") là gần giống: chỉ gợi ý.
+ * Kiểm tên khi gõ (chờ 400ms) bằng API `school-items/name-check`, cùng luật với lúc lưu: so theo từ, bỏ dấu,
+ * không kể thứ tự. Cùng bộ từ là trùng và bị chặn, gần giống thì chỉ gợi ý.
  */
 function useNameCheck(name: string, enabled: boolean, excludeId?: number) {
   const [found, setFound] = useState<{ same: any | null; similar: any[] }>({ same: null, similar: [] });
@@ -165,10 +154,10 @@ function useNameCheck(name: string, enabled: boolean, excludeId?: number) {
   return { ...found, checking: checking && key.length >= 2 };
 }
 
-/** Một thiết bị đã có, kèm nguồn (Sở / trường) và nút chọn nó thay vì thêm mới. */
+/** Một thiết bị đã có, kèm nguồn và nút chọn nó thay vì thêm mới. */
 function ExistingRow({ row, onPick }: { row: any; onPick?: () => void }) {
   return (
-    // Tên đứng một dòng riêng (hai dòng khi dài) — cạnh mã và nguồn trong hộp hẹp thì chỉ còn "Ampe kế m…".
+    // Tên để riêng một dòng vì hộp hẹp, đứng cạnh mã sẽ bị cắt.
     <li className="flex min-w-0 items-center gap-3 py-1.5">
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 text-sm font-medium" title={row.name}>{row.name}</p>
@@ -177,7 +166,6 @@ function ExistingRow({ row, onPick }: { row: any; onPick?: () => void }) {
         </p>
       </div>
       {onPick ? (
-        // Nút "Chọn"
         <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 px-2 text-xs" onClick={onPick}>Chọn</Button>
       ) : null}
     </li>
@@ -207,12 +195,8 @@ function Pick({ value, onChange, placeholder, items }: {
 }
 
 /**
- * Ô chọn NHIỀU môn: một thiết bị dùng được cho vài môn (cân điện tử: Toán, Hoá học). Thứ tự tích được giữ: môn đầu
- * là môn chính (đánh dấu trong danh sách), bỏ tích môn chính thì môn kế lên thay.
- *
- * "Dùng chung" là một MÔN có thật trong danh mục (mã 00 — danh mục của Sở gắn thiết bị dùng chung vào đó), đứng đầu
- * danh sách và loại trừ các môn khác: tích nó là bỏ hết môn đã chọn, tích một môn là bỏ nó. Không tích gì cũng là
- * dùng chung — lúc lưu gửi đúng môn đó, để báo cáo theo môn cộng chung một nhóm với thiết bị của Sở.
+ * Ô chọn nhiều môn, giữ thứ tự chọn, môn đầu là môn chính. "Dùng chung" là một môn trong danh mục (mã 00)
+ * và loại trừ các môn khác. Không chọn gì cũng tính là dùng chung.
  */
 function SubjectsPick({ value, onChange, items, common }: {
   value: string[];
@@ -226,10 +210,9 @@ function SubjectsPick({ value, onChange, items, common }: {
   const toggle = (id: string) => onChange(picked.includes(id) ? picked.filter((v) => v !== id) : [...picked, id]);
   const row = "hover:bg-accent flex cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-sm";
   return (
-    // `modal`: hộp thoại cha chặn cuộn ngoài nó — không modal thì danh sách môn (đổ ra ngoài hộp) không cuộn được.
+    // Cần `modal` vì hộp thoại cha chặn cuộn bên ngoài nó, không có thì danh sách môn không cuộn được.
     <Popover modal>
       <PopoverTrigger asChild>
-        {/* Nút "Dùng chung" */}
         <Button type="button" variant="outline" className="bg-field hover:bg-accent/60 border-input shadow-e1 h-9 w-full justify-between overflow-hidden px-3.5 text-sm font-normal">
           <span className="min-w-0 truncate text-left">{picked.length ? picked.map(label).join(", ") : "Dùng chung"}</span>
           <ChevronDown className="shrink-0 opacity-50" />
@@ -256,10 +239,8 @@ function SubjectsPick({ value, onChange, items, common }: {
 }
 
 /**
- * Nguồn hình thành của PHIẾU ghi tăng (mã dòng `origin_sources`) → nguồn gốc của thiết bị ngoài danh mục
- * thêm trên phiếu đó. Hai ô hỏi cùng một điều ("đồ này từ đâu ra"), nên khi phiếu đã nói thì thiết bị
- * theo phiếu, không hỏi lại — hỏi hai lần là có ngày phiếu ghi "Mua sắm" mà thiết bị ghi "Tự làm".
- * Ba nguồn còn lại của phiếu (được Sở phân bổ, kiểm kê thừa, khác) không suy ra được: người dùng tự chọn.
+ * Nguồn hình thành của phiếu ghi tăng (mã `origin_sources`) ứng với nguồn gốc của thiết bị thêm trên phiếu đó.
+ * Các nguồn không có ở đây thì người dùng tự chọn.
  */
 const ORIGIN_BY_VOUCHER: Record<string, string> = {
   TU_LAM: "SELF_MADE",
@@ -269,14 +250,9 @@ const ORIGIN_BY_VOUCHER: Record<string, string> = {
 };
 
 /**
- * Trường thêm một thiết bị NGOÀI danh mục của Sở — đồ tự làm, được tài trợ, mua ngoài danh mục —
- * ngay lúc ghi tăng, không phải chờ Sở bổ sung. Chỉ trường mình thấy và chọn được nó; mã do hệ thống
- * cấp. Hỏi đúng những nhãn báo cáo của Sở cộng theo (loại, môn, đơn vị tính, phân loại, nguồn gốc),
- * nên thiết bị này được tính đủ dù không có trong danh mục.
- *
- * <p>Có `record` là SỬA thiết bị đó (hồ sơ thiết bị trong danh mục, `PATCH /school-items/{id}`): điền sẵn
- * mọi ô, nguồn gốc tự chọn (không theo phiếu nào). Máy chủ chỉ cho trường sở hữu sửa, và không cho đổi
- * cách quản lý khi đã có tài sản.
+ * Hộp thoại để trường thêm thiết bị ngoài danh mục của Sở (tự làm, được tặng, mua ngoài), chỉ trường mình
+ * thấy và dùng. Có `record` là sửa thiết bị đó (`PATCH /school-items/{id}`). Đã có thiết bị vào sổ thì không
+ * đổi được cách quản lý.
  */
 export function SchoolItemDialog({
   open,
@@ -287,16 +263,16 @@ export function SchoolItemDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Từ khoá vừa tìm không ra — điền sẵn làm tên. */
+  /** Từ khoá vừa tìm không thấy, điền sẵn làm tên. */
   initialName?: string;
   onCreated: (row: PickedCatalog) => void;
-  /** Thiết bị ngoài danh mục đang sửa (bản ghi `equipment_catalogs`); vắng là thêm mới. */
+  /** Thiết bị đang sửa (bản ghi `equipment_catalogs`). Không có là thêm mới. */
   record?: any;
 }) {
   const editing = !!record?.id;
   const [name, setName] = useState("");
   const [typeId, setTypeId] = useState("");
-  // Các môn dùng thiết bị, THEO THỨ TỰ CHỌN: môn đầu là môn chính. Rỗng = dùng chung.
+  // Các môn theo thứ tự chọn, môn đầu là môn chính. Rỗng là dùng chung.
   const [subjectIds, setSubjectIds] = useState<string[]>([]);
   const [unitId, setUnitId] = useState("");
   const [category, setCategory] = useState("");
@@ -306,10 +282,10 @@ export function SchoolItemDialog({
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // Lỗi của ô chỉ báo sau khi rời ô (`touched`) hoặc đã bấm lưu (`tried`) — không đỏ cả hộp ngay lúc mở.
+  // Lỗi của ô chỉ hiện sau khi rời ô (`touched`) hoặc đã bấm lưu (`tried`).
   const [tried, setTried] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
-  // Máy chủ từ chối vì trùng tên (409): báo dưới ô Tên, không ở cuối hộp.
+  // Backend báo trùng tên (409) thì hiện lỗi dưới ô Tên.
   const [nameConflict, setNameConflict] = useState<string | null>(null);
   useEffect(() => setNameConflict(null), [name]);
 
@@ -330,7 +306,7 @@ export function SchoolItemDialog({
     setNote(record.note ?? "");
     setError(null);
   }, [open, initialName, record]);
-  // Hộp này mở từ form phiếu ghi tăng: đọc nguồn hình thành của phiếu (context của form đi qua portal).
+  // Hộp này mở từ form phiếu ghi tăng nên đọc được nguồn hình thành của phiếu qua context của form.
   const voucher = useFormContext();
   const voucherOriginId = voucher?.watch("originSource.id");
   const voucherRule = useOriginRules(open).ruleOf(voucherOriginId);
@@ -338,7 +314,7 @@ export function SchoolItemDialog({
   useEffect(() => {
     if (open && fixedOrigin) setOrigin(fixedOrigin);
   }, [open, fixedOrigin]);
-  // Đổi sang phân loại không phải vật tư tiêu hao thì không còn được quản lý theo số lượng.
+  // Phân loại khác vật tư, hoá chất thì phải quản lý từng cái.
   useEffect(() => {
     if (category && !BULK_OK.has(category)) setTracking("serial");
   }, [category]);
@@ -353,7 +329,7 @@ export function SchoolItemDialog({
   const { result: types } = useList<any>(list("equipment_types"));
   const { result: subjects } = useList<any>(list("subjects"));
   const { result: units } = useList<any>(list("units"));
-  // Môn "Dùng chung" (mã 00): không tích môn nào thì gửi môn này.
+  // Không chọn môn nào thì gửi môn "Dùng chung" (mã 00).
   const commonSubject = (subjects?.data ?? []).find((x: any) => x.code === "00");
   const common = commonSubject ? String(commonSubject.id) : undefined;
   const chosenSubjects = subjectIds.filter((id) => id !== common);
@@ -368,7 +344,7 @@ export function SchoolItemDialog({
   async function submit() {
     setError(null);
     if (invalid) {
-      // Bấm lưu khi còn ô sai: báo hết các ô, đưa ô sai đầu tiên vào tầm nhìn.
+      // Bấm lưu khi còn lỗi thì hiện lỗi ở mọi ô và cuộn tới ô sai đầu tiên.
       setTried(true);
       requestAnimationFrame(() => document.querySelector("[data-school-item] [data-invalid]")?.scrollIntoView({ block: "center", behavior: "smooth" }));
       return;
@@ -420,7 +396,7 @@ export function SchoolItemDialog({
     }
   }
 
-  // Cùng luật với `SchoolItemRequest` ở máy chủ: báo ngay khi gõ thay vì đợi 422.
+  // Cùng luật với `SchoolItemRequest` ở backend.
   const nameError = textError("NAME", "Tên thiết bị", name);
   const modelError = textError("SHORT_TEXT", "Model / quy cách", model);
   const noteError = textError("NOTE", "Ghi chú", note);
@@ -436,15 +412,14 @@ export function SchoolItemDialog({
     note: noteError ?? undefined,
   };
   /**
-   * Lỗi đến lúc báo của ô `k`. Thiếu ô bắt buộc chỉ báo khi đã bấm lưu; lỗi định dạng (quá dài, ký tự lạ) báo khi rời
-   * ô đã gõ. Không báo "Nhập tên" lúc vừa rời ô trống: dòng lỗi chen vào đẩy nút xuống, cú bấm "Thêm" trượt mất.
+   * Lỗi cần hiện của ô `k`. Thiếu ô bắt buộc chỉ báo khi đã bấm lưu, lỗi định dạng báo khi rời ô đã gõ.
+   * Báo ngay khi rời ô trống thì dòng lỗi đẩy nút Thêm xuống và cú bấm bị trượt.
    */
   const shown = (k: keyof typeof errors, filled = false) => (tried || (touched[k] && filled) ? errors[k] : undefined);
-  // Trùng hẳn tên một thiết bị đã có: chặn lưu — khung đỏ dưới ô Tên đã nói và mời chọn cái đó.
+  // Trùng hẳn tên thì không cho lưu.
   const invalid = Object.values(errors).some(Boolean) || !!check.same;
   const pickExisting = (row: any) => { reset(); onCreated(toPicked(row)); };
-  // Luật "theo số lượng chỉ cho vật tư, hoá chất" nói ngay dưới ô nó chi phối, và nói theo phân loại
-  // ĐANG chọn — một đoạn chung ở cuối phiếu thì lúc cần không ai còn đọc.
+  // Câu giải thích đổi theo phân loại đang chọn.
   const trackingHint = !category
     ? "Vật tư, hoá chất thì quản lý theo lô. Thiết bị khác thì từng cái, mỗi cái một mã."
     : BULK_OK.has(category)
@@ -461,20 +436,17 @@ export function SchoolItemDialog({
               Dùng khi thiết bị không có trong danh mục của Sở. Chỉ trường mình thấy thiết bị này.
             </HelpHint>
           </DialogTitle>
-          {/* Vẫn giữ cho trình đọc màn hình (Radix đòi hộp thoại có mô tả), chỉ không vẽ ra. */}
+          {/* Chỉ cho trình đọc màn hình, vì Radix yêu cầu hộp thoại có mô tả. */}
           <DialogDescription className="sr-only">
             Đồ trường tự làm, được tài trợ hoặc mua ngoài danh mục của Sở. Chỉ trường mình chọn được, mã được cấp tự động.
           </DialogDescription>
         </DialogHeader>
 
-        {/* Cao hơn màn hình thì cuộn phần ô nhập, không cuộn cả hộp thoại: tiêu đề và hàng nút phải
-            luôn nhìn thấy. `-mx-6 px-6` để viền sáng khi lấy nét không bị cắt mất ở mép vùng cuộn. */}
+        {/* Chỉ cuộn phần ô nhập. `-mx-6 px-6` để viền focus không bị cắt ở mép vùng cuộn. */}
         <div data-school-item className="-mx-6 max-h-[60vh] space-y-5 overflow-y-auto px-6 py-1">
           <Group title="Thiết bị">
             <Field label="Tên thiết bị" required error={shown("name", !!name.trim())}>
-              {/* Ô nhiều dòng: tên thiết bị trong danh mục thường dài cả câu ("Bộ tranh mô hình hoá các thành
-                  tố của các loại văn bản thơ") — ô một dòng chỉ thấy được nửa tên đang gõ. Tối đa 255 ký
-                  tự như máy chủ nhận; bộ đếm chỉ hiện khi sắp chạm trần. */}
+              {/* Dùng ô nhiều dòng vì tên thiết bị thường dài. */}
               <Textarea
                 autoFocus
                 rows={2}
@@ -489,7 +461,7 @@ export function SchoolItemDialog({
                 <p className="text-muted-foreground text-end text-xs tabular-nums">{name.length}/255</p>
               ) : null}
               {check.same ? (
-                // Trùng hẳn tên (bỏ dấu, hoa thường): chặn lưu, mời chọn thiết bị đã có.
+                // Trùng hẳn tên: không cho lưu, mời chọn thiết bị đã có.
                 <div role="alert" className="bg-destructive-subtle border-destructive/30 rounded-md border px-3 py-2">
                   <p className="text-destructive-text flex items-center gap-1.5 text-sm font-medium">
                     <CircleAlert className="size-3.5 shrink-0" />
@@ -498,7 +470,7 @@ export function SchoolItemDialog({
                   <ul><ExistingRow row={check.same} onPick={editing ? undefined : () => pickExisting(check.same)} /></ul>
                 </div>
               ) : check.similar.length ? (
-                // Gần giống: chỉ gợi ý, vẫn thêm mới được.
+                // Tên gần giống: chỉ gợi ý, vẫn thêm mới được.
                 <div className="bg-muted/60 rounded-md border px-3 py-2">
                   <p className="text-muted-foreground text-xs font-medium">Có thể đã có — chọn nếu đúng thiết bị này</p>
                   <ul className="divide-y">
@@ -512,7 +484,7 @@ export function SchoolItemDialog({
               ) : null}
             </Field>
             {fixedOrigin ? (
-              // Phiếu đã nói nguồn hình thành: nguồn gốc theo phiếu, chỉ xem.
+              // Phiếu đã có nguồn hình thành thì nguồn gốc lấy theo phiếu, chỉ xem.
               <ReadField label="Nguồn gốc" className="max-w-[14rem] gap-1.5">
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="truncate">{CATALOG_ORIGIN_LABELS[fixedOrigin]}</span>
@@ -544,8 +516,7 @@ export function SchoolItemDialog({
             </Field>
           </Group>
 
-          {/* Ba ô một hàng, "Cách quản lý" đứng ngay sau "Phân loại kế toán": theo lô chỉ mở khi phân loại là vật tư /
-              hoá chất, hai ô liền nhau thì thấy ngay ô này theo ô kia. */}
+          {/* "Cách quản lý" đặt ngay sau "Phân loại kế toán" vì phụ thuộc vào ô đó. */}
           <Group title="Đếm và quản lý" cols={3}>
             <Field label="Phân loại kế toán" required error={shown("category")}>
               <Pick value={category} onChange={setCategory} placeholder="Vui lòng chọn phân loại"
@@ -574,9 +545,7 @@ export function SchoolItemDialog({
         ) : null}
 
         <DialogFooter>
-          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
-          {/* Nút "Đang lưu… / Lưu thay đổi" */}
           <Button type="button" disabled={busy} onClick={() => void submit()}>
             {busy ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Lưu và chọn"}
           </Button>

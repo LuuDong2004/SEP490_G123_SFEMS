@@ -1,11 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
 /**
- * Kiểm thử đầu – cuối (E2E) trên bản chạy local: `npm run dev` (5555) + `./gradlew bootRun` (8888) phải đang chạy.
- * Dùng Chrome đã cài trên máy (`channel: "chrome"`), không tải trình duyệt riêng.
- *
- *   npm run e2e          — chạy hết (smoke + danh sách + quy trình; quy trình GHI dữ liệu mẫu)
- *   npm run e2e:smoke    — chỉ đi qua mọi màn của từng vai, không ghi gì
+ * Kiểm thử E2E trên bản chạy local, cần chạy sẵn `npm run dev` (5555) và `./gradlew bootRun` (8888).
+ * Dùng Chrome đã cài trên máy (`channel: "chrome"`).
  */
 export default defineConfig({
   testDir: "./e2e",

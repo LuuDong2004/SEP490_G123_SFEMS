@@ -30,35 +30,9 @@ import {
 } from "@/shared/components/form/sign-in-school";
 
 /**
- * The sign-in screen.
- *
- * Username *or* email, because the API accepts either and nobody should have to
- * remember which one this system keyed on.
- *
- * There is no self-registration and no password-reset link: accounts are
- * created by an administrator on the Users screen, and a forgotten password is
- * reset there too. Offering either link would send people to a page that cannot
- * help them.
- *
- * Một thẻ ở giữa trên nền toàn màn: gradient của bộ màu đang chọn, cảnh trường học vẽ
- * bằng SVG (hoặc ảnh thật ở `public/login-bg.jpg`) — màn duy nhất người dùng thấy trước
- * khi vào bên trong, nên nó phải tự nói hệ thống của ai. Khung vào nhanh theo vai nằm
- * trong một ngăn bên, mở bằng nút dưới thẻ, để thẻ chỉ còn việc đăng nhập.
- */
-/**
- * ĐĂNG NHẬP NHANH THEO VAI TRÒ — phần dành cho môi trường thử nghiệm.
- *
- * <p>Chỉ có khi chạy dev hoặc bản build mang `VITE_DEMO_LOGIN=true` (dev server,
- * UAT, và qltb_main khi còn thử nghiệm — `DEMO_LOGIN` trong `deploy/docker-compose.yml`, ảnh mặc định tắt). Cờ được
- * thay thẳng lúc build, nên ở bản production `DEMO_LOGIN` là `false` hằng và các
- * chuỗi mật khẩu dưới đây bị loại khỏi bundle — giữ chúng NẰM TRONG nhánh
- * `DEMO_LOGIN ? … : …`, đưa ra ngoài là chúng quay lại bundle. Ngày chạy thật, máy chủ
- * qltb_main còn tự khoá các tài khoản này (`DemoAccountGuard`, `LOCK_DEMO_ACCOUNTS=true`).
- *
- * <p>Tài khoản: `admin` từ `005-seed-security.sql`, phần còn lại từ
- * `056-seed-demo-operations.sql` (mật khẩu chung `Demo@123`). Mỗi cấp đều có
- * đủ CẶP lãnh đạo — chuyên viên, vì đó là điều kiện để bước duyệt có nghĩa:
- * người lập phiếu và người duyệt phiếu không bao giờ là một.
+ * Đăng nhập nhanh theo vai trò, chỉ có khi chạy dev hoặc build với `VITE_DEMO_LOGIN=true`. Cờ được thay
+ * thẳng lúc build nên các mật khẩu bên dưới phải nằm trong nhánh `DEMO_LOGIN ? … : …`, đưa ra ngoài thì
+ * chúng lọt vào bản production. Khi chạy thật, backend khoá các tài khoản này bằng `DemoAccountGuard`.
  */
 const DEMO_LOGIN =
   import.meta.env.DEV || import.meta.env.VITE_DEMO_LOGIN === "true";
@@ -66,23 +40,19 @@ const DEMO_LOGIN =
 type DemoAccount = {
   username: string;
   password: string;
-  /** Việc người này làm, không phải mã vai trò — người kiểm thử nghĩ theo việc. */
+  /** Việc người này làm, không phải mã vai trò. */
   role: string;
 };
 
-/**
- * Một hàng của khung: nhãn bên trái (tên trường), các vai của nó bên phải.
- * Cấp Sở và UBND chỉ có một hàng không nhãn.
- */
+/** Một hàng của khung: tên trường bên trái, các vai bên phải. Cấp Sở chỉ có một hàng không nhãn. */
 type DemoRow = { where?: string; accounts: DemoAccount[] };
 
 type DemoTier = { tier: string; hint: string; tone: string; dot: string; rows: DemoRow[] };
 
 /**
- * Tài khoản thử của RIÊNG máy này — `VITE_DEMO_ACCOUNTS` trong `frontend/.env.local` (đã gitignore, mật khẩu không vào
- * repo), một mảng JSON: `{ "tier": "so" | "school" | "admin", "where"?: "tên trường", "username", "password", "role" }`.
- * DB của máy đã xoá dữ liệu mẫu (`056-seed-demo-operations.sql`) thì khung vẫn đúng tài khoản thật. Không khai thì dùng
- * bộ tài khoản mẫu bên dưới. Mật khẩu để trống: bấm vai chỉ điền tên đăng nhập, người dùng gõ mật khẩu.
+ * Tài khoản thử của riêng máy này, khai ở `VITE_DEMO_ACCOUNTS` trong `frontend/.env.local`, là một mảng JSON
+ * `{ "tier": "so" | "school" | "admin", "where"?, "username", "password", "role" }`. Không khai thì dùng bộ
+ * tài khoản mẫu bên dưới. Mật khẩu để trống thì bấm vai chỉ điền tên đăng nhập.
  */
 type LocalAccount = DemoAccount & { tier: "so" | "school" | "admin"; where?: string };
 
@@ -102,7 +72,7 @@ const LOCAL_ACCOUNTS: LocalAccount[] | null = (() => {
 const SO_STYLE = { tier: "Sở GD&ĐT", hint: "đọc toàn thành phố", tone: "text-destructive", dot: "bg-destructive" };
 const SCHOOL_STYLE = { tier: "Trường", hint: "cán bộ lập · lãnh đạo duyệt", tone: "text-gold-600", dot: "bg-gold-500" };
 
-/** Dựng các cấp của khung từ danh sách của máy: Sở một hàng, trường mỗi trường một hàng (giữ thứ tự khai). */
+/** Dựng các cấp của khung từ danh sách của máy: Sở một hàng, mỗi trường một hàng. */
 function tiersOf(list: LocalAccount[]): DemoTier[] {
   const so = list.filter((a) => a.tier === "so");
   const schools = new Map<string, DemoAccount[]>();
@@ -122,9 +92,6 @@ const DEMO_TIERS: DemoTier[] = !DEMO_LOGIN
   ? tiersOf(LOCAL_ACCOUNTS)
   : [
       {
-        // Cùng bảng màu với màn Tổng quan (`explorer/body-grid.tsx`): Sở đỏ, UBND
-        // xanh, trường vàng. Màu đã mang nghĩa ở nơi khác thì ở đây phải mang đúng
-        // nghĩa đó, nếu không nó chỉ là trang trí.
         tier: "Sở GD&ĐT",
         hint: "đọc toàn thành phố",
         tone: "text-destructive",
@@ -147,9 +114,7 @@ const DEMO_TIERS: DemoTier[] = !DEMO_LOGIN
         ],
       },
       {
-        // Xếp theo TRƯỜNG chứ không theo vai: đổi vai trong cùng một trường là thao
-        // tác lặp nhiều nhất khi thử luồng duyệt, nên hai nút của một trường phải
-        // nằm cạnh nhau trên một hàng.
+        // Xếp theo trường để các vai của cùng một trường nằm cạnh nhau, tiện đổi vai khi thử luồng duyệt.
         tier: "Trường",
         hint: "cán bộ lập · lãnh đạo duyệt",
         tone: "text-gold-600",
@@ -158,7 +123,7 @@ const DEMO_TIERS: DemoTier[] = !DEMO_LOGIN
           {
             where: "THCS Bình An",
             accounts: [
-              // Hai cán bộ, mỗi người một cơ sở — để thử phạm vi theo cơ sở.
+              // Hai cán bộ, mỗi người một cơ sở, để thử phạm vi theo cơ sở.
               { username: "thcs.canbo", password: "Demo@123", role: "CB CS chính" },
               { username: "thcs.canbo2", password: "Demo@123", role: "CB CS phụ" },
               {
@@ -194,16 +159,14 @@ const DEMO_TIERS: DemoTier[] = !DEMO_LOGIN
       },
     ];
 
-/** Quản trị đứng riêng, cuối khung: nó không thuộc cây Sở — UBND — trường. */
+/** Quản trị viên đứng riêng ở cuối khung. */
 const DEMO_ADMIN: DemoAccount | null = !DEMO_LOGIN
   ? null
   : LOCAL_ACCOUNTS
   ? LOCAL_ACCOUNTS.find((a) => a.tier === "admin") ?? null
   : { username: "admin", password: "Admin@123", role: "Quản trị viên hệ thống" };
 
-// Điền sẵn tài khoản dùng nhiều nhất khi thử nghiệp vụ: cán bộ thiết bị của trường đầu tiên (danh sách của máy), hoặc
-// cán bộ thiết bị THCS Bình An (vai A8) của bộ mẫu.
-// Ưu tiên tài khoản đã khai mật khẩu — mở màn là bấm Đăng nhập được ngay.
+// Điền sẵn cán bộ thiết bị của trường đầu tiên, ưu tiên tài khoản đã khai mật khẩu.
 const LOCAL_FIRST = LOCAL_ACCOUNTS?.find((a) => a.tier === "school" && a.password)
   ?? LOCAL_ACCOUNTS?.find((a) => a.tier === "school") ?? null;
 const DEV_CREDENTIALS = !DEMO_LOGIN
@@ -214,19 +177,16 @@ const DEV_CREDENTIALS = !DEMO_LOGIN
   ? { username: "", password: "" }
   : { username: "thcs.canbo", password: "Demo@123" };
 
-/**
- * Một màn đăng nhập chung cho mọi loại tài khoản (Sở / UBND / trường / quản trị — docs/kien-truc/02): đăng nhập xong
- * giao diện tự vào cổng của loại. Quản trị viên vẫn qua kiểm IP và xác thực qua email ở máy chủ.
- */
+/** Màn đăng nhập chung cho mọi loại tài khoản (Sở, trường, quản trị). Đăng nhập xong thì vào cổng của loại đó. */
 export const SignInForm = () => {
   const initial = DEV_CREDENTIALS;
   const [username, setUsername] = useState(initial.username);
-  // Người trong trường: chọn trường, chỉ gõ phần sau của tài khoản (`<mã trường>.<mã cán bộ>`).
+  // Người trong trường chọn trường rồi chỉ gõ phần sau của tài khoản (`<mã trường>.<mã cán bộ>`).
   const [school, setSchool] = useState<SignInSchool | null>(() => rememberedSchool());
   const [password, setPassword] = useState(initial.password);
   const [code, setCode] = useState("");
   const [needCode, setNeedCode] = useState(false);
-  // Câu máy chủ trả khi cần mã: mã ứng dụng hay mã vừa gửi tới email nào.
+  // Câu backend trả về khi cần mã xác thực.
   const [codeHint, setCodeHint] = useState<string | null>(null);
 
   const { title } = useRefineOptions();
@@ -235,7 +195,7 @@ export const SignInForm = () => {
 
   const handleSignIn = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    // Đã chọn trường: ghép tiền tố — trừ khi người dùng gõ đủ tên (có dấu chấm) hoặc email.
+    // Đã chọn trường thì ghép tiền tố, trừ khi người dùng gõ đủ tên (có dấu chấm) hoặc email.
     const typed = username.trim();
     const full =
       school && !typed.includes(".") && !typed.includes("@")
@@ -254,7 +214,7 @@ export const SignInForm = () => {
     );
   };
 
-  /** Gửi lại mã qua email: đăng nhập lại KHÔNG kèm mã — máy chủ gửi mã mới (cách nhau tối thiểu 60 giây). */
+  /** Gửi lại mã qua email: đăng nhập lại không kèm mã để backend gửi mã mới (cách nhau tối thiểu 60 giây). */
   const resendCode = () => {
     const typed = username.trim();
     const full =
@@ -274,12 +234,8 @@ export const SignInForm = () => {
   };
 
   /**
-   * Bấm một vai là vào luôn, không phải bấm thêm "Đăng nhập" — đổi vai để xem
-   * bước duyệt là việc lặp lại hàng chục lần trong một buổi thử.
-   *
-   * <p>Gửi thẳng giá trị của tài khoản thay vì đọc state: `setUsername` chưa có
-   * hiệu lực trong chính lần render này, nên đọc state sẽ đăng nhập bằng vai
-   * TRƯỚC ĐÓ. Hai lời gọi `set*` chỉ để ô nhập hiện đúng người vừa chọn.
+   * Bấm một vai là đăng nhập luôn. Gửi thẳng giá trị của tài khoản, không đọc state, vì `setUsername` chưa
+   * có hiệu lực trong lần vẽ này.
    */
   const signInAs = (account: DemoAccount) => {
     setUsername(account.username);
@@ -287,7 +243,7 @@ export const SignInForm = () => {
     setCode("");
     setNeedCode(false);
     setCodeHint(null);
-    // Tài khoản trên máy chưa khai mật khẩu (`VITE_DEMO_ACCOUNTS`): chỉ điền tên, chờ người dùng gõ mật khẩu.
+    // Tài khoản chưa khai mật khẩu thì chỉ điền tên, chờ người dùng gõ mật khẩu.
     if (!account.password) {
       document.getElementById("password")?.focus();
       return;
@@ -303,7 +259,6 @@ export const SignInForm = () => {
         backgroundColor: "var(--sidebar)",
       }}
     >
-      {/* Nền trơn theo bộ màu — không cảnh vẽ, quầng sáng hay lưới chấm (theo trưởng nhóm). */}
       <header className="flex items-center gap-3 px-5 py-5 sm:px-10 sm:py-7 lg:hidden">
         {title.icon ? (
           <div className="shadow-e2 flex size-11 items-center justify-center overflow-hidden rounded-xl bg-white p-1 [&>img]:size-full">
@@ -318,8 +273,8 @@ export const SignInForm = () => {
         </div>
       </header>
 
-      {/* Màn rộng: hai nửa — trái là đơn vị và tên hệ thống (không câu giới thiệu, theo trưởng nhóm), phải là khung
-          đăng nhập; trải gần hết bề ngang để không thừa hai dải trống. Màn hẹp: chỉ khung đăng nhập dưới đầu trang. */}
+      {/* Màn rộng: bên trái là đơn vị và tên hệ thống, bên phải là khung đăng nhập. Màn hẹp chỉ có khung đăng
+          nhập. */}
       <main className="grid w-full flex-1 items-center gap-12 px-4 pb-10 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-16 lg:px-[7vw] lg:py-12">
         <section className="hidden space-y-12 lg:block lg:-mt-24">
           <div className="flex items-center gap-5">
@@ -339,7 +294,6 @@ export const SignInForm = () => {
         </section>
 
         <div className="mx-auto w-full max-w-[28rem]">
-          {/* Thẻ gọn, căn trái, góc vừa: tên hệ thống một lần dưới tiêu đề, không dòng nhãn nhỏ + câu nhắc thừa. */}
           <div className="bg-card text-card-foreground space-y-6 rounded-3xl p-7 shadow-[0_30px_70px_-20px_rgb(0_0_0/.55)] sm:p-9">
             <div className="space-y-1">
               <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
@@ -364,7 +318,7 @@ export const SignInForm = () => {
                       )}
                 </Label>
                 <div className="relative flex">
-                  {/* Tiền tố của trường đã chọn đứng sẵn trước ô — người dùng chỉ gõ mã của mình (vd. cb0001). */}
+                  {/* Tiền tố của trường đã chọn đứng trước ô, người dùng chỉ gõ mã của mình. */}
                   {school ? (
                     <span
                       className="bg-muted text-muted-foreground flex h-11 max-w-[55%] shrink-0 items-center truncate rounded-s-full border border-e-0 ps-4 pe-2 text-sm"
@@ -436,7 +390,6 @@ export const SignInForm = () => {
                     {codeHint ??
                       "Nhập mã 6 số vừa gửi tới email của bạn."}
                   </p>
-                  {/* Nút "Gửi lại mã" */}
                   <button
                     type="button"
                     onClick={resendCode}
@@ -469,13 +422,10 @@ export const SignInForm = () => {
             </p>
           </div>
 
-          {/* ------------------------------------------------------------------
-              ĐĂNG NHẬP NHANH THEO VAI TRÒ — chỉ khi DEMO_LOGIN. Xem ghi chú ở đầu file.
-             ------------------------------------------------------------------ */}
+          {/* Đăng nhập nhanh theo vai trò, chỉ khi `DEMO_LOGIN`. */}
           {DEMO_LOGIN ? (
             <Sheet>
               <SheetTrigger asChild>
-                {/* Nút "Vào bằng môi trường thử nghiệm" */}
                 <button
                   type="button"
                   className="mx-auto mt-5 flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-medium text-white/90 ring-1 ring-white/25 backdrop-blur transition-colors hover:bg-white/20"
@@ -493,7 +443,7 @@ export const SignInForm = () => {
                 </SheetHeader>
 
                 <div className="flex-1 space-y-6 overflow-y-auto p-4">
-                  {/* Trường đứng đầu: đổi vai trong một trường là thao tác lặp nhiều nhất khi thử luồng duyệt. */}
+                  {/* Các trường đứng đầu vì hay đổi vai trong cùng một trường. */}
                   {[...DEMO_TIERS].reverse().map((group) => (
                     <section key={group.tier} className="space-y-2.5">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -547,7 +497,6 @@ export const SignInForm = () => {
                   ))}
 
                   {DEMO_ADMIN ? (
-                    // Quản trị là một nhóm ngay dưới các nhóm trên (theo trưởng nhóm), không dồn xuống đáy bảng.
                     <section className="space-y-2.5">
                       <p className="text-muted-foreground flex items-center gap-2 text-sm font-semibold">
                         <span className="bg-muted-foreground size-2 rounded-full" />

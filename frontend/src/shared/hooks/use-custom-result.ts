@@ -1,27 +1,7 @@
 /**
- * Turns `useCustom`'s "no data yet" back into `undefined`.
- *
- * Refine does not hand back `undefined` when a custom query has not produced
- * anything — it hands back a frozen empty object:
- *
- * ```js
- * result: { data: queryResponse.data?.data || EMPTY_OBJECT }
- * ```
- *
- * That object is **truthy**, so the obvious guard (`if (!data) return null`)
- * passes and the very next property access reads `undefined.length`. It bites
- * hardest on a query that is `enabled: false` — a disabled react-query is not
- * "loading" either, so neither of the two natural guards catches it and the
- * component crashes on its first render.
- *
- * Everything here goes through this instead, so the emptiness is handled once
- * rather than at each of the several places that would otherwise have to
- * remember.
- *
- * @param probe a key the real payload always carries. The sentinel has no keys
- *              at all, so any one of them tells the two apart — naming it
- *              rather than counting keys keeps the check honest if the API ever
- *              legitimately answers with a sparse object
+ * Trả `undefined` khi `useCustom` chưa có dữ liệu. Refine trả về một đối tượng rỗng thay vì `undefined`, nên `if
+ * (!data) return null` không chặn được và đọc thuộc tính bên trong sẽ lỗi, nhất là khi truy vấn `enabled: false`.
+ * @param probe một khoá luôn có trong dữ liệu thật, dùng để phân biệt với đối tượng rỗng
  */
 export function customResult<T extends object>(
   data: T | undefined,

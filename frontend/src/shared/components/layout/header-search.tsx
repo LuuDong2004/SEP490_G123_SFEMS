@@ -13,13 +13,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Bỏ dấu, chữ thường — gõ "thiet bi" hay "Thiết bị" đều khớp. */
+/** Bỏ dấu và viết thường, để gõ "thiet bi" hay "Thiết bị" đều khớp. */
 const fold = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
 type Screen = { key: string; label: string; group: string; route: string; icon?: ReactNode };
 
-/** Mọi màn mở được trong menu, nhóm theo mục gốc của menu (như bảng lệnh cũ). */
+/** Mọi màn mở được trong menu, nhóm theo mục gốc. */
 function flatten(items: TreeMenuItem[], group?: string): Screen[] {
   return items.flatMap((item) => {
     const label = String(item.meta?.label ?? item.label ?? item.name);
@@ -33,20 +33,22 @@ function flatten(items: TreeMenuItem[], group?: string): Screen[] {
 }
 
 /**
- * Loại dữ liệu tìm được — mỗi loại một danh sách sẵn có của API với `q` (máy chủ đã tìm không phân biệt
- * dấu). Chỉ hỏi loại tài khoản có quyền đọc, nên không có 403 và không gợi ý thứ không mở được.
+ * Các loại dữ liệu tìm được, mỗi loại gọi một danh sách của API với `q`. Chỉ gọi loại mà tài khoản có quyền
+ * đọc.
  */
 const SOURCES: {
   resource: string;
-  /** Tài nguyên mở khi chọn, và mã quyền đọc — bảng chi tiết thiết bị đọc `equipment_items` nhưng quyền và
-   *  hồ sơ là của `equipment`. */
+  /**
+   * Resource mở khi chọn và dùng để xét quyền, khi khác với resource đang tìm (`equipment_items` mở
+   * `equipment`).
+   */
   open?: string;
   heading: string;
   icon: ReactNode;
   title: (r: any) => string;
   sub: (r: any) => string | undefined;
   id?: (r: any) => number;
-  /** Chỉ hỏi khi từ khoá trông như số phiếu (có chữ số) — khỏi mười request phiếu cho mỗi lần gõ một tên. */
+  /** Chỉ tìm khi từ khoá có chữ số, vì đây là số phiếu. */
   codeOnly?: boolean;
 }[] = [
   { resource: "equipment_items", open: "equipment", heading: "Thiết bị", icon: <Package />, title: (r) => r.name, sub: (r) => [r.code, r.room?.name, r.school?.name].filter(Boolean).join(" · "), id: (r) => r.equipmentId },
@@ -56,7 +58,7 @@ const SOURCES: {
   { resource: "equipment_catalogs", heading: "Danh mục thiết bị", icon: <ClipboardList />, title: (r) => r.name, sub: (r) => r.code },
   { resource: "equipment_intakes", heading: "Phiếu ghi tăng", icon: <FileInput />, title: (r) => r.code ?? "Phiếu nháp", sub: (r) => [r.school?.name, r.intakeDate].filter(Boolean).join(" · ") },
   { resource: "departments_of_education", heading: "Cơ quan quản lý", icon: <Building2 />, title: (r) => r.name, sub: (r) => r.code },
-  // Số phiếu (E2E-31): gõ "KK-2026-00023" hay "00023" ra đúng phiếu.
+  // Gõ "KK-2026-00023" hoặc "00023" đều ra đúng phiếu.
   { resource: "inventory_sessions", heading: "Phiếu kiểm kê", icon: <FileText />, title: (r) => r.code ?? "Phiếu nháp", sub: voucherSub, codeOnly: true },
   { resource: "purchase_proposals", heading: "Đề xuất mua sắm", icon: <FileText />, title: (r) => r.code ?? "Phiếu nháp", sub: voucherSub, codeOnly: true },
 ];
@@ -76,14 +78,8 @@ function useDebounced<T>(value: T, ms: number) {
 }
 
 /**
- * Ô tìm kiếm trên thanh đầu trang — như bảng lệnh cũ: bấm (hoặc Ctrl+K / ⌘K) mở hộp tìm giữa màn hình,
- * chưa gõ gì thì liệt kê các màn theo nhóm của menu. Khác bảng lệnh cũ của Refine ở hai chỗ:
- *
- * - tìm KHÔNG PHÂN BIỆT DẤU ("thiet bi" ra "Thiết bị") — bảng cũ so nguyên văn nên gõ không dấu không ra gì;
- * - tìm TOÀN VĂN trong dữ liệu: thiết bị, trường, cán bộ, phòng, danh mục, phiếu ghi tăng, cơ quan quản lý —
- *   mỗi loại vài dòng đầu, qua đúng danh sách của API nên phạm vi dữ liệu của tài khoản vẫn áp dụng.
- *
- * Danh sách màn lấy từ cây menu thanh bên đang vẽ (lọc quyền, theo góc nhìn).
+ * Ô tìm kiếm trên thanh đầu trang, mở bằng bấm chuột hoặc Ctrl+K. Chưa gõ gì thì liệt kê các màn theo nhóm của menu,
+ * gõ thì tìm không dấu trong tên màn và tìm trong dữ liệu (thiết bị, trường, cán bộ, phòng, phiếu) qua API.
  */
 export function HeaderSearch() {
   const [open, setOpen] = useState(false);
@@ -101,7 +97,6 @@ export function HeaderSearch() {
 
   return (
     <>
-      {/* Nút "Tìm kiếm… / Ctrl K" */}
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -155,8 +150,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
     queryKey: ["header-search", term, sources.map((s) => s.resource)],
     enabled: term.length >= 2,
     staleTime: 30_000,
-    // `signal`: gõ tiếp thì react-query huỷ đợt cũ, bảy request tìm toàn văn
-    // của từ khoá cũ dừng lại thay vì chạy hết trên máy chủ.
+    // Gõ tiếp thì react-query huỷ các yêu cầu của từ khoá cũ.
     queryFn: async ({ signal }) =>
       Promise.all(
         sources.map(async (s) => {
@@ -179,7 +173,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
     onDone();
   };
 
-  // Nhóm màn theo mục gốc của menu khi chưa gõ — như bảng lệnh cũ.
+  // Nhóm các màn theo mục gốc của menu khi chưa gõ.
   const byGroup = useMemo(() => {
     const m = new Map<string, Screen[]>();
     for (const s of shownScreens) m.set(s.group, [...(m.get(s.group) ?? []), s]);

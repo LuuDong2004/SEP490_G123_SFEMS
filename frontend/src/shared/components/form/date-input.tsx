@@ -9,7 +9,7 @@ import { Input } from "@/shared/ui/input";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { cn } from "@/shared/lib/utils";
 
-/** Giá trị gửi API: ngày lịch thuần "yyyy-MM-dd", hoặc null. */
+/** Giá trị gửi API: chuỗi "yyyy-MM-dd" hoặc null. */
 type IsoDate = string | null | undefined;
 
 const toDate = (iso: IsoDate) => {
@@ -17,7 +17,7 @@ const toDate = (iso: IsoDate) => {
   const d = parse(iso, "yyyy-MM-dd", new Date());
   return isValid(d) ? d : undefined;
 };
-/** Năm đầu của lịch — ngày ban hành văn bản, ngày mua tài sản cũ nhất còn gặp. */
+/** Năm đầu của lịch, đủ cho ngày ban hành văn bản và ngày mua thiết bị cũ. */
 const FIRST_YEAR = 1980;
 
 const toText = (iso: IsoDate) => {
@@ -26,15 +26,9 @@ const toText = (iso: IsoDate) => {
 };
 
 /**
- * Ô ngày theo giao diện dự án, thay cho `<input type="date">` của trình duyệt
- * (mỗi trình duyệt một kiểu, và lịch của nó không theo theme).
- *
- * <p>Gõ tay "dd/mm/yyyy" (tự thêm dấu /) hoặc bấm biểu tượng lịch. Lịch tiếng
- * Việt, tuần bắt đầu thứ Hai, có "Hôm nay" và "Xoá". Chọn nhanh tháng / năm bằng đầu lịch tự vẽ: bấm "Tháng 11, 2026"
- * → lưới 12 tháng, bấm năm → lưới 12 năm — không dùng ô xổ `<select>` của trình duyệt (lệch giao diện, và trong
- * popover lồng hộp thoại thì danh sách năm của trình duyệt bấm vào là đóng lịch).
- * Giá trị luôn là chuỗi "yyyy-MM-dd" — không qua `Date` khi gửi đi, nên không
- * lệch ngày vì múi giờ.
+ * Ô ngày theo giao diện dự án, thay cho `<input type="date">` của trình duyệt. Gõ tay "dd/mm/yyyy" (tự thêm dấu /)
+ * hoặc chọn trên lịch. Bấm tiêu đề lịch để chọn nhanh tháng, năm.
+ * Giá trị luôn là chuỗi "yyyy-MM-dd", không gửi `Date` nên không lệch ngày vì múi giờ.
  */
 export function DateInput({
   value,
@@ -53,7 +47,7 @@ export function DateInput({
   placeholder?: string;
   disabled?: boolean;
   className?: string;
-  /** Lớp của chính ô nhập — vd. ô trong bảng không khung (`CELL_INPUT` của bảng dòng phiếu). */
+  /** Class của chính ô nhập, ví dụ ô không khung trong bảng (`CELL_INPUT`). */
   inputClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -81,7 +75,7 @@ export function DateInput({
   const selected = toDate(value);
   const today = new Date();
   const lastYear = today.getFullYear() + 10;
-  // Lớp đang xem của lịch và tháng đang hiện — mở lịch thì về lớp ngày, tại tháng của ngày đã chọn (chưa chọn: hôm nay).
+  // Lớp đang xem của lịch và tháng đang hiện. Mở lịch thì về lớp ngày, ở tháng của ngày đã chọn hoặc hôm nay.
   const [view, setView] = useState<"days" | "months" | "years">("days");
   const [month, setMonth] = useState<Date>(selected ?? today);
   const [pageStart, setPageStart] = useState(today.getFullYear() - 6);
@@ -99,11 +93,9 @@ export function DateInput({
 
   return (
     <Popover open={open} onOpenChange={setOpen} modal>
-      {/* Neo lịch vào CẢ ô nhập (không phải nút lịch ở mép phải), để lịch
-          mở thẳng dưới ô, canh trái với ô. */}
+      {/* Neo lịch vào cả ô nhập để lịch mở ngay dưới ô và canh trái với ô. */}
       <PopoverAnchor asChild>
-      {/* Vừa đủ "dd/mm/yyyy" và biểu tượng lịch — một ô ngày kéo hết cột là một khoảng trống dài vô ích. Chỗ nào cần
-          rộng khác thì truyền `className` (tailwind-merge ghi đè `max-w`). */}
+      {/* Mặc định rộng vừa đủ "dd/mm/yyyy" và biểu tượng lịch. Cần rộng khác thì truyền `className`. */}
       <div data-date-input className={cn("relative w-full max-w-40", className)}>
         <Input
           name={name}
@@ -112,7 +104,6 @@ export function DateInput({
           placeholder={placeholder}
           inputMode="numeric"
           maxLength={10}
-          // Biểu tượng lịch ở MÉP PHẢI như ô chọn (mũi tên ⌄) — ô ngày vừa đủ "dd/mm/yyyy" nên lịch vẫn sát chữ ngày.
           className={cn("pe-9 tabular-nums", inputClassName)}
           onChange={(e) => {
             // Tự chèn "/" sau ngày và tháng khi gõ số.
@@ -132,7 +123,6 @@ export function DateInput({
           }}
         />
         <PopoverTrigger asChild>
-          {/* Nút "Mở lịch" */}
           <Button
             type="button"
             variant="ghost"
@@ -146,11 +136,11 @@ export function DateInput({
         </PopoverTrigger>
       </div>
       </PopoverAnchor>
-      {/* Màn thấp, ô ngày nằm giữa hộp thoại: trên lẫn dưới đều không đủ chỗ cho lịch. Giới hạn lịch theo chỗ còn trống
-          trong màn hình và cho cuộn bên trong, để đầu lịch (tháng, nút ‹ ›) không bị đẩy ra ngoài mép màn hình. */}
+      {/* Màn thấp thì giới hạn chiều cao theo chỗ còn trống và cuộn bên trong, để đầu lịch không bị đẩy ra
+          ngoài. */}
       <PopoverContent className="w-auto max-h-(--radix-popover-content-available-height) overflow-y-auto p-0"
         align="start" sideOffset={6} collisionPadding={8}>
-        {/* Cùng một khung cho ba lớp (ngày / tháng / năm) — đổi lớp lịch không co giãn. */}
+        {/* Ba lớp (ngày, tháng, năm) dùng chung một khung để đổi lớp lịch không co giãn. */}
         <div className="h-[21.75rem] w-[15.5rem]">
           {view === "days" ? (
             <Calendar
@@ -191,7 +181,6 @@ export function DateInput({
               />
               <div className="mt-4 grid grid-cols-3 gap-x-1 gap-y-2">
                 {Array.from({ length: 12 }, (_, m) => (
-                  // Nút "Tháng"
                   <GridButton key={m} active={selected?.getFullYear() === month.getFullYear() && selected?.getMonth() === m}
                     current={today.getFullYear() === month.getFullYear() && today.getMonth() === m}
                     onClick={() => { setMonth(setMonthOf(month, m)); setView("days"); }}>
@@ -224,11 +213,9 @@ export function DateInput({
           )}
         </div>
         <div className="flex justify-between border-t border-border px-3 py-2">
-          {/* Nút "Xoá" */}
           <Button type="button" variant="ghost" size="sm" onClick={() => pick(undefined)}>
             Xoá
           </Button>
-          {/* Nút "Hôm nay" */}
           <Button type="button" variant="outline" size="sm" onClick={() => pick(new Date())}>
             Hôm nay
           </Button>
@@ -238,7 +225,7 @@ export function DateInput({
   );
 }
 
-/** Đầu một lớp lịch: ‹ tiêu đề ›. Bấm tiêu đề để lên lớp trên (ngày → tháng → năm). */
+/** Đầu của một lớp lịch. Bấm tiêu đề để lên lớp trên (ngày, tháng, năm). */
 function PickerHeader({ title, onTitle, onPrev, onNext, prevLabel, nextLabel, prevDisabled, nextDisabled }: {
   title: string;
   onTitle?: () => void;
@@ -269,7 +256,7 @@ function PickerHeader({ title, onTitle, onPrev, onNext, prevLabel, nextLabel, pr
   );
 }
 
-/** Ô của lưới tháng / năm: đang chọn tô nền chính, hiện tại viền. */
+/** Một ô của lưới tháng, năm. */
 function GridButton({ active, current, disabled, onClick, children }: {
   active: boolean;
   current: boolean;

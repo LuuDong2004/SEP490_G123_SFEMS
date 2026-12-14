@@ -1,4 +1,4 @@
-/** Cơ sở vật chất (khối nhà, phòng): hiện trạng và tình trạng sử dụng. */
+/** Hiện trạng và tình trạng sử dụng của khối nhà, phòng. */
 
 export const CONDITION_LABELS: Record<string, string> = {
   TOT: "Tốt",
@@ -8,7 +8,7 @@ export const CONDITION_LABELS: Record<string, string> = {
   HU_HONG_NANG: "Hư hỏng nặng",
 };
 
-/** Kết cấu công trình theo mẫu CSDL HCM (201) — khác Hiện trạng (chất lượng). */
+/** Kết cấu công trình, khác với hiện trạng (chất lượng). */
 export const STRUCTURE_LABELS: Record<string, string> = {
   KIEN_CO: "Kiên cố",
   BAN_KIEN_CO: "Bán kiên cố",
@@ -16,13 +16,13 @@ export const STRUCTURE_LABELS: Record<string, string> = {
   NHO_MUON_THUE: "Nhờ, mượn, thuê",
 };
 
-/** Cơ sở: trường chính, phân hiệu, điểm trường (201). */
+/** Loại cơ sở: trường chính, phân hiệu, điểm trường. */
 export function campusKindLabel(c: { primaryCampus?: boolean | null; branch?: boolean | null } | null | undefined): string {
   if (!c) return "—";
   return c.primaryCampus ? "Trường chính" : c.branch ? "Phân hiệu" : "Điểm trường";
 }
 
-/** Lịch mở cửa của phòng (206): thứ theo ISO 1 = Thứ 2 … 7 = Chủ nhật; buổi SANG / CHIEU / TOI. */
+/** Lịch mở cửa của phòng. Thứ theo ISO: 1 là thứ 2, 7 là chủ nhật. */
 export const OPEN_DAYS = [
   { value: 1, short: "T2" },
   { value: 2, short: "T3" },
@@ -39,7 +39,7 @@ export const OPEN_SESSIONS = [
   { value: "TOI", label: "Tối" },
 ] as const;
 
-/** "T2, T3, T4 · sáng, chiều" — trống là mở mọi lúc. */
+/** Viết lịch mở cửa, ví dụ "T2, T3, T4 · sáng, chiều". Trống cả hai là mở mọi lúc. */
 export function openingText(days?: number[] | null, sessions?: string[] | null): string {
   const d = days?.length ? OPEN_DAYS.filter((x) => days.includes(x.value)).map((x) => x.short).join(", ") : "Mọi ngày";
   const s = sessions?.length

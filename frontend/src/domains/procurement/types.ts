@@ -2,8 +2,8 @@ import type { Details } from "@/domains/voucher/form-types";
 import type { ApprovalStep, VoucherBase, VoucherStatus } from "@/domains/voucher/types";
 
 /**
- * Một thiết bị đang được xin ở một đề xuất CÒN HIỆU LỰC khác của trường (`GET /purchase_proposals/overlaps`)
- * — nháp, chờ duyệt, đã duyệt, hoặc đã vào kế hoạch mà hàng chưa về. `code` trống với nháp chưa trình.
+ * Thiết bị đang được xin ở một đề xuất khác còn hiệu lực của trường (`GET /purchase_proposals/overlaps`):
+ * nháp, chờ duyệt, đã duyệt, hoặc đã vào kế hoạch mà chưa ghi tăng. Bản nháp chưa trình thì `code` trống.
  */
 export type ProposalOverlap = {
   catalogId: number;
@@ -18,7 +18,7 @@ export type ProposalOverlap = {
 
 type Ref = { id: number; code?: string; name: string };
 
-/** Đề xuất mua sắm: cán bộ lập → lãnh đạo trường → lãnh đạo Sở → vào kế hoạch của Sở. */
+/** Đề xuất mua sắm: cán bộ lập, lãnh đạo trường duyệt, lãnh đạo Sở duyệt, rồi đưa vào kế hoạch của Sở. */
 export type PurchaseLineKind = "NEW" | "REPLACE";
 
 export const PURCHASE_LINE_KIND_LABELS: Record<PurchaseLineKind, string> = {
@@ -87,7 +87,7 @@ export type CatalogTotal = {
   schools: number;
 };
 
-/** Một dòng thiết bị của một đề xuất trong kế hoạch: số trường đề nghị và số đưa vào kế hoạch (0 = bỏ dòng). */
+/** Một dòng đề xuất trong kế hoạch: số trường đề nghị và số đưa vào kế hoạch (0 là bỏ dòng). */
 export type PlanLine = {
   lineId: number;
   proposalId: number;
@@ -99,24 +99,24 @@ export type PlanLine = {
   unitName: string | null;
   requestedQuantity: number;
   plannedQuantity: number;
-  /** Đơn giá kế hoạch: Sở đặt trên kế hoạch, không thì giá trường ghi. */
+  /** Đơn giá Sở đặt trên kế hoạch. Chưa đặt thì lấy giá trường ghi. */
   unitPrice: number | null;
-  /** Đơn giá trường ghi trên đề xuất — không bắt buộc, có thể trống. */
+  /** Đơn giá trường ghi trên đề xuất, có thể trống. */
   proposedUnitPrice: number | null;
   amount: number;
 };
 
-/** Đề xuất chờ vào kế hoạch, kèm các dòng thiết bị của nó. */
+/** Đề xuất chờ đưa vào kế hoạch, kèm các dòng thiết bị. */
 export type PlanCandidate = { proposal: ProposalRow; lines: PlanLine[] };
 
 export type ProcurementPlan = {
   id: number;
-  /** KHMS-<năm ngân sách>-<số>, máy cấp lúc lập. */
+  /** KHMS-<năm ngân sách>-<số>, hệ thống cấp lúc lập. */
   code: string;
   managingBody: Ref;
   title: string;
   budgetYear: number;
-  /** Năm học của kế hoạch — hiện "2026-2027"; năm ngân sách là năm kết thúc của nó. */
+  /** Năm học của kế hoạch. Năm ngân sách là năm kết thúc của năm học này. */
   schoolYear: { id: number; code?: string; name: string } | null;
   planDate: string;
   status: ProcurementPlanStatus;
@@ -149,7 +149,7 @@ export type ProcurementSummary = {
     amount: number;
     approvedAmount: number;
   }[];
-  /** Theo trường: số đề xuất theo tình trạng và dự toán. */
+  /** Số đề xuất theo tình trạng và dự toán của từng trường. */
   schools: {
     schoolId: number;
     schoolName: string;
@@ -164,7 +164,7 @@ export type ProcurementSummary = {
   approvedAmount: number;
 };
 
-/** Mức đáp ứng Danh mục thiết bị tối thiểu — một dòng là một thiết bị của phụ lục, ở một trường. */
+/** Mức đáp ứng của một thiết bị trong Danh mục thiết bị tối thiểu, ở một trường. */
 export type NormRow = {
   normId: number;
   normCode: string;
@@ -176,26 +176,26 @@ export type NormRow = {
   typeId: number | null;
   typeName: string | null;
   basis: string;
-  /** Trống: phụ lục không ghi số — không tính tự động, không vào thống kê. */
+  /** Trống khi phụ lục không ghi số, khi đó không tính vào thống kê. */
   minQuantity: number | null;
   basisSize: number | null;
   quantityText: string | null;
   gradeLevels: string | null;
-  /** Dòng tự chọn — hiện để biết, không vào thống kê đủ / thiếu. */
+  /** Dòng tự chọn, không tính đủ hay thiếu. */
   optional: boolean;
   required: number | null;
   current: number;
   proposed: number;
   shortage: number | null;
-  /** Phần có nhiều hơn số phải có. */
+  /** Phần có nhiều hơn số cần có. */
   surplus: number | null;
   warning: string | null;
-  /** Số theo chuẩn Bộ (trước điều chỉnh); `required` / `current` ở trên đã tính theo điều chỉnh đã duyệt. */
+  /** Số theo chuẩn của Bộ. `required` và `current` ở trên là số sau điều chỉnh đã duyệt. */
   baseRequired: number | null;
   baseCurrent: number;
-  /** Sở cho điều chỉnh thiết bị này ở cấp học của trường. */
+  /** Sở có cho điều chỉnh thiết bị này ở cấp học của trường không. */
   adjustable: boolean;
-  /** Điều chỉnh đã duyệt đang có hiệu lực. */
+  /** Điều chỉnh đã duyệt và đang có hiệu lực. */
   adjustment: NormAdjustment | null;
 };
 
@@ -208,7 +208,7 @@ export type NormAdjustment = {
   substituteCode: string | null;
   substituteName: string | null;
   ratio: number | null;
-  /** Số thiết bị thay thế dùng được, trước khi quy đổi. */
+  /** Số thiết bị thay thế đang có, trước khi quy đổi. */
   substituteCount: number;
   reason: string;
   approvedAt: string | null;
@@ -223,11 +223,11 @@ export type SchoolAdequacy = {
   district: string | null;
   classCount: number | null;
   studentCount: number | null;
-  /** Số thiết bị (loại) của danh mục tối thiểu tính vào đủ / thiếu. */
+  /** Số loại thiết bị của danh mục tối thiểu được tính đủ hay thiếu. */
   norms: number;
   met: number;
   unknown: number;
-  /** Số thiết bị còn thiếu / đang thừa (đếm LOẠI) và tổng số đơn vị thiếu / thừa. */
+  /** `...Items` đếm số loại thiết bị, `...Total` là tổng số lượng thiếu hoặc thừa. */
   shortItems: number;
   shortageTotal: number;
   surplusItems: number;
@@ -235,17 +235,17 @@ export type SchoolAdequacy = {
   hasEquipment: boolean;
   inputs: StandardInputs;
   rows: NormRow[];
-  /** Số thiết bị đạt theo chuẩn Bộ, và số thiết bị đang có điều chỉnh. */
+  /** Số thiết bị đạt theo chuẩn của Bộ, và số thiết bị đang có điều chỉnh. */
   baseMet: number;
   adjusted: number;
 };
 
-/** Dữ liệu nền của trường mà chuẩn được tính từ đó. */
+/** Số lớp, học sinh, giáo viên của trường dùng để tính chuẩn. */
 export type StandardInputs = {
   classesDeclared: boolean;
   grades: { grade: number; classes: number; students: number; missingStudents: number }[];
   teachers: number;
-  /** Mỗi môn của danh mục: số giáo viên dạy, số phòng bộ môn, số thiết bị tính theo giáo viên / theo phòng. */
+  /** Theo từng môn: số giáo viên, số phòng bộ môn, số thiết bị tính theo giáo viên và theo phòng. */
   subjects: { subjectId: number; subjectName: string; teachers: number; rooms: number; perTeacher: number; perRoom: number }[];
 };
 

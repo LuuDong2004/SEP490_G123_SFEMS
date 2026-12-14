@@ -3,8 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { ACCOUNTS, Recorder, uiLogin, type Role } from "./lib";
 
 /**
- * Đăng xuất / đăng nhập lại trong cùng một tab: đăng xuất về gốc (màn đăng nhập, không mang trang cũ); người khác
- * đăng nhập sau thì vào trang chủ cổng của họ, không bị đưa vào địa chỉ của người trước (403); cùng người thì về trang cũ.
+ * Đăng xuất rồi đăng nhập lại trong cùng một tab. Người khác đăng nhập thì vào trang chủ của họ,
+ * cùng người thì quay về trang đang xem.
  */
 test.describe.configure({ mode: "serial" });
 const rec = new Recorder("flow-session");
@@ -39,7 +39,7 @@ test("L1 đăng xuất về gốc, thấy ngay màn đăng nhập", async ({ pag
 test("L2 người khác đăng nhập sau không bị đưa vào trang cũ của admin", async ({ page }) => {
   await uiLogin(page, "admin");
   await logout(page);
-  // Mở lại địa chỉ admin cũ (thanh địa chỉ, lịch sử trình duyệt) — bị đẩy ra màn đăng nhập kèm ?to=.
+  // Mở lại địa chỉ của admin khi đã đăng xuất thì bị đẩy ra màn đăng nhập kèm `?to=`.
   await page.goto("/admin/equipment-minimum?school=1&year=1");
   await page.waitForURL(/\/login/, { timeout: 15_000 });
   await signIn(page, "canbo");

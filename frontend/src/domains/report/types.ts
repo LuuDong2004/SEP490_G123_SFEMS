@@ -1,4 +1,4 @@
-/** Bảng điều khiển và báo cáo (`/api/reports`). */
+/** Trang chủ và báo cáo (`/api/reports`). */
 
 export type DashboardLevel = "CITY" | "BODY" | "SCHOOL" | "NONE";
 
@@ -12,39 +12,48 @@ export type Dashboard = {
     inUse: number;
     missing: number;
     pendingVouchers: number;
-    /** Tính trên các trường đã nhập thiết bị (`adequacySchools`), không phải mọi trường trong phạm vi. */
+    /** Chỉ tính trên các trường đã nhập thiết bị (`adequacySchools`). */
     adequacyPercent: number;
     adequacySchools: number;
-    /** % trường đạt chuẩn CSVC từ mức tối thiểu trở lên, trên số trường đã khai phòng (`facilitySchools`). */
+    /**
+     * Phần trăm trường đạt chuẩn cơ sở vật chất tối thiểu, tính trên số trường đã khai phòng
+     * (`facilitySchools`).
+     */
     facilityPercent: number;
     facilitySchools: number;
   };
   statuses: { key: string; label: string; count: number }[];
   pending: { key: string; label: string; count: number }[];
   months: { month: string; intake: number }[];
-  /** Trường cần đôn đốc (10 trường đầu): chưa nhập thiết bị, chưa khai phòng, chưa có biên bản kiểm kê của đợt đang mở. */
+  /**
+   * 10 trường đầu cần đôn đốc: chưa nhập thiết bị, chưa khai phòng hoặc chưa có biên bản của đợt kiểm kê
+   * đang mở.
+   */
   attention: { id: number; name: string; equipment: number; rooms: number; inventoryDue: boolean;
-    /** Đã khai thiết bị mà chưa đáp ứng danh mục tối thiểu. */
+    /** Đã khai thiết bị nhưng chưa đáp ứng danh mục tối thiểu. */
     equipmentShort: boolean;
-    /** Đã khai phòng mà chưa đạt chuẩn CSVC mức tối thiểu. */
+    /** Đã khai phòng nhưng chưa đạt chuẩn cơ sở vật chất tối thiểu. */
     facilityShort: boolean }[];
   attentionTotal: number;
-  /** Năm học đang xem là năm hiện tại — biểu đồ ghi tăng là 12 tháng gần nhất thay vì 12 tháng của năm học. */
+  /**
+   * Đang xem năm học hiện tại. Khi đó biểu đồ ghi tăng lấy 12 tháng gần nhất, không thì lấy 12 tháng của năm
+   * học.
+   */
   yearCurrent: boolean;
-  /** Kỳ của ô "tình trạng xử lý phiếu": month | quarter | year | all. */
+  /** Kỳ của khối tình trạng xử lý phiếu: month, quarter, year, all. */
   period: string;
-  /** Số phiếu lập trong kỳ, theo trạng thái. */
+  /** Số phiếu lập trong kỳ theo trạng thái. */
   vouchers: { key: string; label: string; count: number }[];
   days: number;
-  /** Phiếu lập ra / hoàn tất theo ngày. */
+  /** Số phiếu lập và số phiếu hoàn tất theo ngày. */
   daily: { date: string; created: number; completed: number }[];
-  /** Tình trạng kỹ thuật của tài sản còn trên sổ. */
+  /** Tình trạng kỹ thuật của thiết bị còn trên sổ. */
   conditions: { key: string; label: string; count: number }[];
-  /** Phiếu chờ duyệt theo nơi đang phải duyệt: SCHOOL (lãnh đạo trường), UBND, SO. */
+  /** Số phiếu chờ duyệt theo cấp đang phải duyệt. */
   waitingAt: { key: string; label: string; count: number }[];
 };
 
-/** Các phần của biểu đồ cơ cấu thiết bị. */
+/** Các nhóm của biểu đồ cơ cấu thiết bị. */
 export const ASSET_STATUS_GROUPS: { key: string; label: string; statuses: string[] }[] = [
   { key: "use", label: "Đang sử dụng", statuses: ["IN_USE"] },
   { key: "stock", label: "Trong kho", statuses: ["IN_STOCK"] },
@@ -54,20 +63,17 @@ export type ReportDefinition = {
   name: string;
   title: string;
   description: string;
-  /** Báo cáo theo kỳ: nhận `from`, `to`. */
+  /** Báo cáo theo kỳ, nhận tham số `from`, `to`. */
   period: boolean;
-  /** Báo cáo theo năm ngân sách: nhận `year`. */
+  /** Báo cáo theo năm ngân sách, nhận tham số `year`. */
   year: boolean;
-  /** Báo cáo xem được số liệu cuối một năm học đã qua: nhận `yearId`. */
+  /** Xem được số liệu cuối năm học đã qua, nhận tham số `yearId`. */
   byYear: boolean;
-  /** Các chiều tổng hợp chọn được (tham số `group`); rỗng là báo cáo có một hình cố định. Phần tử đầu là mặc định. */
+  /** Các cách tổng hợp (tham số `group`), phần tử đầu là mặc định. Rỗng là không có lựa chọn. */
   groups: { key: string; label: string }[];
-  /** Ô chọn riêng của báo cáo (tham số `choice`) — vd. trạng thái ở danh sách thiết bị; rỗng là không có. */
+  /** Ô chọn riêng của báo cáo (tham số `choice`), ví dụ trạng thái ở danh sách thiết bị. Rỗng là không có. */
   choices: { key: string; label: string }[];
-  /**
-   * Bộ lọc theo tài sản báo cáo nhận: `type` (tham số `typeId`, chọn từ danh mục loại thiết bị), `status`,
-   * `condition` (danh sách cố định ở `options`). Rỗng là báo cáo không lọc theo tài sản.
-   */
+  /** Các bộ lọc theo thiết bị mà báo cáo nhận. `type` gửi qua tham số `typeId`. Rỗng là không lọc được. */
   filters: ReportAssetFilter[];
 };
 
@@ -85,13 +91,12 @@ export type Report = {
   subtitle: string;
   columns: { key: string; label: string; type: ReportColumnType }[];
   rows: Record<string, string | number | null>[];
-  /** Số của dòng "Tổng" cho cột không cộng dồn được (vd. số người khác nhau); cột vắng ở đây thì cộng các dòng. */
+  /** Giá trị dòng "Tổng" của các cột không cộng được. Cột không có ở đây thì cộng các dòng. */
   totals?: Record<string, number>;
 };
 
 /**
- * Báo cáo trên menu — mỗi báo cáo một mục, đường dẫn `/reports/<name>`, resource
- * `report_<name>` (dùng quyền `reports:read`, xem `shared/lib/permissions.ts`).
+ * Các báo cáo trên menu, đường dẫn `/reports/<name>`, resource `report_<name>`, dùng chung quyền `reports:read`.
  * `name` phải khớp tên báo cáo của `/api/reports`.
  */
 export const REPORT_MENU: { name: string; resource: string; label: string; title: string }[] = [

@@ -16,15 +16,12 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
 /**
- * Nút biểu tượng Quá trình duyệt (cạnh ⚙) và menu ⚙ của màn chi tiết một phiếu — chỗ của những việc ÍT DÙNG: tải lại, và hai việc
- * nguy hiểm (Huỷ phiếu, Xoá). Hàng nút trên đầu trang chỉ còn việc chính của bước hiện tại (Sửa, Trình,
- * Duyệt…). Hộp hỏi lại của Huỷ / Xoá vẫn do `VoucherActions` mở: menu chỉ báo việc được chọn qua
- * `onAction`, màn truyền lại cho `VoucherActions` bằng prop `tucked`.
- *
- * <p>`children` là các mục riêng của loại phiếu, đứng đầu menu (vd. "Xem tài sản đã ghi tăng").
+ * Nút Quá trình duyệt và menu bánh răng của màn chi tiết phiếu (tải lại, Huỷ phiếu, Xoá). Menu báo việc được chọn
+ * qua `onAction`, màn truyền lại cho `VoucherActions` bằng prop `tucked` để mở hộp xác nhận.
+ * `children` là các mục riêng của loại phiếu, đứng đầu menu.
  */
 export function VoucherMoreMenu({ resource, record, onTimeline, onAction, children, timelineLabel = "Quá trình duyệt" }: {
-  /** Tên mục mở quá trình — phiếu không qua duyệt đặt tên khác. */
+  /** Tên của nút mở quá trình, phiếu không qua duyệt thì đặt tên khác. */
   timelineLabel?: string;
   resource: string;
   record: { id: number | string; _actions?: string[]; returnNote?: string | null } | undefined;
@@ -32,7 +29,7 @@ export function VoucherMoreMenu({ resource, record, onTimeline, onAction, childr
   onAction: (action: TuckedAction) => void;
   children?: ReactNode;
 }) {
-  // Phiếu bị trả về: nút Huỷ phiếu đã ở hàng nút ngoài (`VoucherActions`), menu không lặp lại.
+  // Phiếu bị trả về đã có nút Huỷ phiếu ở ngoài nên menu bỏ mục này.
   const actions = (record?._actions ?? []).filter((a) => !(a === "cancel" && record?.returnNote));
   const invalidate = useInvalidate();
   const queryClient = useQueryClient();
@@ -52,7 +49,6 @@ export function VoucherMoreMenu({ resource, record, onTimeline, onAction, childr
   };
   return (
     <>
-      {/* Chỉ biểu tượng, rê chuột hiện tên — cùng kiểu nút Lịch sử của hồ sơ thiết bị. */}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button type="button" variant="outline" size="icon" aria-label={timelineLabel} onClick={onTimeline}>
@@ -65,7 +61,6 @@ export function VoucherMoreMenu({ resource, record, onTimeline, onAction, childr
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
-              {/* Nút "Thao tác khác" */}
               <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác">
                 {reloading ? (
                   <Loader2 className="animate-spin" />

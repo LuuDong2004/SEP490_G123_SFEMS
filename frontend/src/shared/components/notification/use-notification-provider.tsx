@@ -17,24 +17,21 @@ export function useNotificationProvider(): NotificationProvider {
         case "success":
           toast.success(message, {
             id: key,
-            // Refine gắn dòng phụ `notifications.success` cho mọi lần lưu; khoá đó cố ý rỗng ở vi.json, nhưng
-            // i18n (`returnEmptyString: false`) trả về chữ mặc định tiếng Anh "Success" / "Successful" — bỏ dòng đó đi.
+            // Refine gắn dòng phụ `notifications.success` cho mọi lần lưu. Khoá đó để rỗng trong vi.json nhưng i18n
+            // (`returnEmptyString: false`) trả về chữ tiếng Anh mặc định, nên bỏ dòng đó.
             description: description && description !== "Success" && description !== "Successful" ? description : undefined,
             richColors: true,
           });
           return;
 
         case "error":
-          // Nơi gọi truyền `message` = câu lỗi của máy chủ (có khi dài), `description` = kết quả ("Đã lưu nháp
-          // nhưng chưa trình được"). Hiện kết quả làm dòng đầu, lý do ở dưới; chữ màu thường, chỉ biểu tượng đỏ —
-          // cả khối chữ đỏ trông như máy hỏng.
           {
-            // Refine truyền ngược lại: `message` = kết quả ("Lưu … không thành công (mã 422)"), `description` = câu
-            // của máy chủ. Câu ngắn hơn làm tiêu đề, câu dài làm dòng giải thích; câu kỹ thuật đổi thành câu dễ hiểu.
+            // Nơi gọi truyền `message` là câu lỗi của backend và `description` là kết quả, còn Refine truyền ngược
+            // lại. Câu ngắn hơn làm tiêu đề, câu dài làm dòng giải thích. Câu kỹ thuật được đổi thành câu dễ hiểu.
             const a = message ?? "";
             const b = description ?? "";
             const status = statusOf(a) ?? statusOf(b);
-            // Mất kết nối: giữ kết quả ("Thêm … không thành công") làm tiêu đề, dòng dưới là MSG04.
+            // Mất kết nối: giữ câu kết quả làm tiêu đề, dòng dưới là MSG04.
             if (isNetworkFailure(a, status) || isNetworkFailure(b, status)) {
               const result = withoutStatus(isNetworkFailure(a, status) ? b : a);
               toast.error(result && result !== "Lỗi" ? result : "Không kết nối được máy chủ", {
@@ -47,7 +44,7 @@ export function useNotificationProvider(): NotificationProvider {
             const [head, detail] = !b ? [a, ""] : a.length <= b.length ? [a, b] : [b, a];
             const title = withoutStatus(head);
             const reason = detail ? friendlyError(detail, status) : "";
-            // "Lỗi" trơn là lỗi khi đọc dữ liệu (`notifications.error` của Refine).
+            // "Lỗi" đứng một mình là lỗi khi đọc dữ liệu (`notifications.error` của Refine).
             const titleText = title === "Lỗi" ? "Không tải được dữ liệu"
               : title && friendlyError(title, status) === title ? title : "Không thực hiện được";
             toast.error(titleText, {

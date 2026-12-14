@@ -1,10 +1,4 @@
-/**
- * Resource `education_levels` theo đúng hình dạng API trả về —
- * `EducationLevelResponse` ở backend.
- *
- * Không có gì sinh file này ra từ Java record, nên hai bên giữ khớp bằng tay;
- * đó cũng là giao kèo mà phần còn lại của hợp đồng API đang chịu.
- */
+/** Cấp học, khớp với `EducationLevelResponse` ở backend. */
 export type EducationLevel = {
   id: number;
   code: string;
@@ -17,10 +11,7 @@ export type EducationLevel = {
   updatedAt: string | null;
 };
 
-/**
- * `active` là cờ chứ không phải enum trạng thái, nhưng vẫn hiển thị như một
- * chip: người dùng đọc "Đang hoạt động / Ngừng hoạt động" chứ không đọc true/false.
- */
+/** Nhãn của cờ `active`. */
 export const ACTIVE_LABELS: Record<"true" | "false", string> = {
   true: "Đang hoạt động",
   false: "Ngừng hoạt động",

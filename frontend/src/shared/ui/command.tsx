@@ -66,11 +66,10 @@ function CommandInput({
   return (
     <div
       data-slot="command-input-wrapper"
-      // Ô tìm dạng viên nằm trong khung, không phải dải xám kéo hết bề ngang.
       className="bg-muted/50 focus-within:bg-card focus-within:border-primary/40 m-2 mb-1 flex h-10 items-center gap-2 rounded-full border px-3.5 transition-colors"
     >
       <SearchIcon className="text-muted-foreground size-4 shrink-0" />
-      {/* Ô của Command luôn là ô tìm: mặc định `SEARCH_MAX` ký tự. */}
+      {/* Mặc định tối đa `SEARCH_MAX` ký tự như mọi ô tìm. */}
       <CommandPrimitive.Input
         maxLength={SEARCH_MAX}
         data-slot="command-input"

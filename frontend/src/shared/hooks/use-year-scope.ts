@@ -4,11 +4,10 @@ import { useEffect, useRef } from "react";
 import { useSchoolYear, yearLabel } from "@/shared/hooks/use-school-year";
 
 /**
- * Danh sách phiếu theo NĂM HỌC ĐANG LÀM VIỆC (ô năm học trên header): bộ lọc thường trực `schoolYear.id`, lọc ở máy chủ.
- * Bật "Chờ tôi duyệt" thì máy chủ bỏ qua năm học — việc chờ duyệt của năm cũ không được khuất.
- *
+ * Lọc danh sách phiếu theo năm học đang chọn ở đầu trang (`schoolYear.id`). Khi bật "Chờ tôi duyệt"
+ * thì backend bỏ qua năm học để không sót phiếu của năm cũ.
  * - `core`: trộn vào `refineCoreProps` của bảng.
- * - `empty`: chữ của bảng trống, nói rõ đang xem năm nào.
+ * - `empty`: chữ của bảng trống, ghi rõ đang xem năm nào.
  */
 export function useYearScope(noun = "phiếu") {
   const { id, year, loading } = useSchoolYear();
@@ -27,12 +26,12 @@ export function useYearScope(noun = "phiếu") {
   };
 }
 
-/** Đổi năm học thì về trang 1 — đang ở trang 3 của năm này mà năm kia chỉ có một trang là bảng trống. */
+/** Đổi năm học thì về trang 1, vì năm kia có thể ít trang hơn. */
 export function useResetPageOnYear(yearId: number | null, setCurrentPage: (page: number) => void) {
   const seen = useRef(yearId);
   useEffect(() => {
     if (seen.current === yearId) return;
-    // Lần đầu có năm (danh mục vừa tải xong) không phải là đổi năm: giữ trang trên địa chỉ.
+    // Lần đầu có năm (danh mục vừa tải xong) không tính là đổi năm.
     if (seen.current != null) setCurrentPage(1);
     seen.current = yearId;
   }, [yearId, setCurrentPage]);

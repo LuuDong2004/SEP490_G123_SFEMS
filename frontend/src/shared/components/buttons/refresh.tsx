@@ -7,24 +7,12 @@ import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 
 type RefreshButtonProps = {
-  /**
-   * Resource name for API data interactions. `identifier` of the resource can be used instead of the `name` of the resource.
-   * @default Inferred resource name from the route
-   */
+  /** Tên resource, mặc định lấy theo route. */
   resource?: string;
-  /**
-   * Data item identifier for the actions with the API
-   * @default Reads `:id` from the URL
-   */
+  /** Id bản ghi, mặc định lấy `:id` trên URL. */
   recordItemId?: BaseKey;
-  /**
-   * Target data provider name for API call to be made
-   * @default `"default"`
-   */
+  /** Tên data provider, mặc định là `"default"`. */
   dataProviderName?: string;
-  /**
-   * `meta` property is used when creating the URL for the related action and path.
-   */
   meta?: Record<string, unknown>;
 } & React.ComponentProps<typeof Button>;
 

@@ -8,24 +8,11 @@ import { logExport } from "@/shared/api/export-log";
 export type PrintTable = { headers: string[]; rows: ReactNode[][]; alignRight?: number[] };
 
 /**
- * Bản in của một chứng từ hoặc báo cáo: quốc hiệu, tên đơn vị, tên chứng từ,
- * các thông tin, bảng, và khối chữ ký.
- *
- * <p>Chỉ hiện khi in (`hidden print:block`); phần màn hình tương ứng mang
- * `print:hidden`. Tách hẳn hai bố cục thay vì in chính màn hình, vì thứ người ta
- * ký và đóng dấu có hình dạng riêng — quốc hiệu, "Người lập phiếu" / "Thủ trưởng
- * đơn vị" ở cuối trang — mà màn hình làm việc không có và không nên có.
- *
- * <p>"Lưu thành PDF" của hộp thoại in là đường xuất PDF: trình duyệt nhúng đúng
- * phông tiếng Việt đang hiển thị, thứ một bộ sinh PDF phía máy chủ phải tự lo.
- *
- * <p>Thân bản in chỉ DỰNG lúc trình duyệt in (`beforeprint` → `afterprint`): một biên bản kiểm kê 3.000 thiết bị dựng sẵn
- * ẩn là ~27.000 phần tử trên trang làm việc, màn giật từng lần gõ (rà soát 27/11/2026). `flushSync` để bản in có trên
- * trang ngay trước khi trình duyệt chụp trang in.
- *
- * <p>Mỗi lần mở hộp thoại in (nút In, menu, hay Ctrl+P) khi bản in đang có trên trang thì ghi một dòng
- * nhật ký hoạt động "xuất PDF" — tên bản in, phụ đề (phạm vi, bộ lọc), số dòng bảng. Trình duyệt không cho biết
- * người dùng in thật hay bấm Huỷ, nên dòng nhật ký là "đã mở bản in".
+ * Bản in của một chứng từ hoặc báo cáo: quốc hiệu, tên đơn vị, tên chứng từ, thông tin, bảng và khối chữ ký.
+ * Chỉ hiện khi in, phần màn hình tương ứng phải có `print:hidden`. Lưu PDF cũng qua hộp thoại in của trình
+ * duyệt. Thân bản in chỉ dựng khi trình duyệt bắt đầu in (`beforeprint`), vì dựng sẵn một biên bản vài nghìn
+ * dòng làm chậm màn. `flushSync` để bản in kịp có trên trang trước khi trình duyệt chụp. Mỗi lần mở hộp
+ * thoại in thì ghi một dòng nhật ký "xuất PDF", vì trình duyệt không báo người dùng in thật hay huỷ.
  */
 export type PrintSheetProps = {
   unit?: string | null;
@@ -36,7 +23,7 @@ export type PrintSheetProps = {
   table?: PrintTable;
   signers?: string[];
   children?: ReactNode;
-  /** Tài nguyên ghi vào nhật ký khi in; mặc định là resource của trang. */
+  /** Resource ghi vào nhật ký khi in, mặc định là resource của trang. */
   logResource?: string;
 };
 
@@ -70,10 +57,7 @@ export function PrintSheet(props: PrintSheetProps) {
   );
 }
 
-/**
- * Thân bản in (quốc hiệu, tên, bảng, chữ ký) — dùng cho {@link PrintSheet} khi in và cho hộp "Xem báo cáo"
- * ({@link ReportPreviewDialog}) trên màn hình: người xem thấy đúng tờ sẽ in / tải, không phải tải về mới biết.
- */
+/** Thân bản in, dùng cho {@link PrintSheet} khi in và cho hộp "Xem báo cáo" trên màn hình. */
 export function PrintSheetBody({ unit, parentUnit, title, subtitle, facts = [], table, signers = [], children }: PrintSheetProps) {
   const today = new Date();
   return (

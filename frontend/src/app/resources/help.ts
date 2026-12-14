@@ -4,8 +4,8 @@ import type { ScreenHelp } from "@/shared/components/layout/help-button";
 import { MODULES } from "@/app/resources/modules";
 
 /**
- * Trợ giúp của các màn KHÔNG thuộc phân hệ nghiệp vụ — chủ yếu quản trị hệ thống. Màn thuộc phân hệ lấy
- * trợ giúp từ chính các bước Quy trình của phân hệ ({@link withHelp}), nên không phải viết hai lần.
+ * Trợ giúp của các màn không thuộc phân hệ nghiệp vụ. Màn thuộc phân hệ lấy từ các bước Quy trình, xem
+ * {@link withHelp}.
  */
 const ADMIN_HELP: Record<string, ScreenHelp> = {
   users: {
@@ -70,8 +70,8 @@ const ADMIN_HELP: Record<string, ScreenHelp> = {
 };
 
 /**
- * Gắn `meta.help` vào mọi resource: màn thuộc phân hệ lấy các bước Quy trình nhắc tới nó (và lối tới trang Quy
- * trình), màn quản trị lấy {@link ADMIN_HELP}. Resource đã tự khai `meta.help` thì giữ nguyên.
+ * Gắn `meta.help` cho mọi resource: màn thuộc phân hệ lấy từ các bước Quy trình, màn quản trị lấy {@link
+ * ADMIN_HELP}. Resource đã tự khai `meta.help` thì giữ nguyên.
  */
 export function withHelp(resources: ResourceProps[]): ResourceProps[] {
   const fromModules = new Map<string, ScreenHelp>();

@@ -21,9 +21,8 @@ export function CreateView({ children, className }: CreateViewProps) {
       className={cn(
         "flex flex-col",
         "gap-4",
-        // Screen entrance. Lives here rather than on a route wrapper so
-        // it fires when a screen actually mounts — opening a route dialog
-        // over a list leaves the list, and its animation, alone.
+        // Hiệu ứng vào màn đặt ở đây để chỉ chạy khi màn được mount, mở hộp thoại trên danh sách thì danh sách
+        // không chạy lại.
         "screen-enter screen-enter-stagger",
         className
       )}
@@ -34,13 +33,13 @@ export function CreateView({ children, className }: CreateViewProps) {
 }
 
 type CreateHeaderProps = PropsWithChildren<{
-  /** Nút quay lại đi tới đâu — mặc định lùi lịch sử trình duyệt; form phiếu ghi tăng về danh sách. */
+  /** Hàm của nút quay lại, mặc định lùi lịch sử trình duyệt. */
   onBack?: () => void;
   resource?: string;
   title?: string;
-  /** Cạnh tiêu đề: trạng thái, bước của phiếu… — nhỏ, cùng hàng. */
+  /** Nội dung nhỏ cạnh tiêu đề: trạng thái, bước của phiếu. */
   meta?: ReactNode;
-  /** Nút của trang (Lưu nháp, Trình…) — dồn về tay phải, cùng hàng tiêu đề. */
+  /** Các nút của trang (Lưu nháp, Trình), nằm bên phải hàng tiêu đề. */
   actionsSlot?: ReactNode;
   wrapperClassName?: string;
   headerClassName?: string;
@@ -64,9 +63,7 @@ export const CreateViewHeader = ({
     resource: resourceFromProps,
   });
 
-  // Singular, like `ShowViewHeader` and unlike `ListViewHeader`: this screen is
-  // about the one record being written, not about the collection. The plural it
-  // used to ask for went unnoticed only because no page rendered this header.
+  // Tên số ít vì màn này làm việc với một bản ghi.
   const title =
     titleFromProps ??
     translate(
@@ -88,7 +85,6 @@ export const CreateViewHeader = ({
           headerClassName
         )}
       >
-        {/* Nút "Quay lại" */}
         <Button type="button" data-print="hide" variant="ghost" size="icon" onClick={onBack ?? back} aria-label="Quay lại">
           <ArrowLeftIcon className="h-4 w-4" />
         </Button>

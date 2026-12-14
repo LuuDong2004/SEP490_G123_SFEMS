@@ -1,10 +1,8 @@
 import { createContext, useContext } from "react";
 
 /**
- * Báo cho một khối nội dung (tệp đính kèm, thiết bị…) rằng nó đang là TRANG RIÊNG chiếm kín khung
- * bên phải của hộp hồ sơ (hộp phòng: Thiết bị · Hồ sơ, bản vẽ). Khi đó khối giãn kín chiều cao và
- * lúc trống thì biểu tượng + chữ đứng CHÍNH GIỮA khung (trưởng nhóm 13/11/2026), thay cho một dòng viền đứt dồn lên đầu.
- * Ngoài ngữ cảnh này (khối nằm giữa trang hồ sơ) khối giữ dáng gọn như cũ.
+ * Báo cho khối nội dung (tệp đính kèm, thiết bị) biết nó đang chiếm kín khung bên phải của hộp hồ sơ.
+ * Khi đó khối giãn kín chiều cao, lúc trống thì chữ nằm giữa khung. Ngoài trường hợp này khối giữ dáng gọn.
  */
 export const FillPanelContext = createContext(false);
 

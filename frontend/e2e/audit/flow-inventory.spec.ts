@@ -5,8 +5,8 @@ import { API, Recorder, apiLogin, call, shot, toastText, uiLogin, watch } from "
 import { bell, idFromUrl, loaded, main, voucherState } from "./ui";
 
 /**
- * Luồng kiểm kê đầu – cuối qua giao diện (KK-01 → KK-06, KK-02 phía Sở), kèm kiểm tra khoá số liệu (KK-05).
- * GHI dữ liệu thử "E2E-AUDIT". Trường thử: THPT An Lạc (thpt.canbo / thpt.hieutruong).
+ * Luồng kiểm kê từ đầu đến cuối qua giao diện (KK-01 đến KK-06), kèm kiểm tra khoá số liệu khi đang kiểm kê (KK-05).
+ * Có ghi dữ liệu thử "E2E-AUDIT". Trường thử là tài khoản `thptCanbo`, `thptHieuTruong`.
  */
 test.describe.configure({ mode: "serial" });
 test.use({ viewport: { width: 1600, height: 900 } });
@@ -39,7 +39,7 @@ test("K1 chuyên viên Sở phát động đợt kiểm kê, kiểm validate for
   const blankToast = await page.locator("[data-sonner-toast]").allInnerTexts();
   rec.check("K1:blank-title-client", "Validate", "Tên chỉ toàn dấu cách bị chặn ngay ở form (không cần gọi máy chủ)", posts.length === 0, "low", "chặn ở form", posts.length ? `form cho gửi, máy chủ trả ${posts[0]}: ${blankToast.join(" / ").replace(/\s+/g, " ")}` : "chặn ở form", { role: "soChuyenVien" });
   rec.check("K1:tech-code", "UI/UX", "Thông báo lỗi không lộ mã kỹ thuật cho người dùng", !/mã \d{3}/.test(blankToast.join(" ")), "low", "không có '(mã 422)'", blankToast.join(" / ").replace(/\s+/g, " ") || "-", { role: "soChuyenVien" });
-  // Luật: mỗi cơ quan một đợt đang mở cho cùng ngày chốt (đợt 20/11/2026 đã mở ở lần chạy tay).
+  // Mỗi cơ quan chỉ có một đợt đang mở cho cùng ngày chốt số liệu.
   const dupResp = page.waitForResponse((r) => r.request().method() === "POST" && /inventory_campaigns$/.test(r.url()));
   await dlg.locator("input[name=title]").fill(ctx.title);
   await dlg.getByRole("button", { name: "Lưu nháp" }).click();
@@ -52,7 +52,7 @@ test("K1 chuyên viên Sở phát động đợt kiểm kê, kiểm validate for
   await dlg.getByRole("button", { name: "Lưu nháp" }).click();
   const okR = await okResp;
   const created = okR.status();
-  // Đợt lưu nháp phải trình và được lãnh đạo Sở duyệt thì mới tới các trường (changelog 308).
+  // Đợt kiểm kê phải được lãnh đạo Sở duyệt thì mới tới các trường.
   const campaignId = ((await okR.json().catch(() => ({}))) as any)?.id;
   if (campaignId) {
     await call(request, await apiLogin(request, "soChuyenVien"), "POST", `inventory_campaigns/${campaignId}/submit`, {});
@@ -92,7 +92,7 @@ test("K2 cán bộ trường nhận thông báo, lập phiếu kiểm kê theo �
   const total = Number(((await m.innerText()).match(/Tất cả\s*\n?\s*(\d+)/) ?? [])[1] ?? 0);
   rec.check("K2:snapshot", "Luồng kiểm kê", "Lưu phiếu thì chụp danh sách thiết bị cần kiểm", total > 0, "critical", "> 0 dòng", `${total} dòng`, { role: "thptCanbo" });
 
-  // KK-05: trong lúc kiểm kê, phiếu ghi tăng của trường bị chặn ở bước trình.
+  // KK-05: trường đang kiểm kê thì không trình được phiếu ghi tăng.
   const s = await apiLogin(request, "thptCanbo");
   const drafts = await call(request, s, "GET", "equipment_intakes?status=DRAFT&_start=0&_end=1");
   if (Array.isArray(drafts.body) && drafts.body[0]) {
@@ -148,7 +148,7 @@ test("K3 hiệu trưởng duyệt biên bản; Sở xem tiến độ (KK-06, KK-
   await main(page).locator("tbody tr", { hasText: ctx.title }).first().click();
   await main(page).getByText(/Đã duyệt biên bản/).first().waitFor({ timeout: 20_000 }).catch(() => {});
   await loaded(page);
-  // Đợt của Sở phủ cả trăm trường, bảng phân trang: lọc theo tên trường trước khi đọc.
+  // Đợt của Sở có nhiều trường và bảng phân trang, nên lọc theo tên trường trước khi đọc.
   await main(page).getByLabel("Tìm trường").fill("THPT An Lạc").catch(() => {});
   await page.waitForTimeout(800);
   const prog = (await main(page).innerText()).replace(/\s+/g, " ");

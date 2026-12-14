@@ -50,10 +50,8 @@ export function Breadcrumb() {
       ),
     });
 
-    // Hai mục liền nhau cùng tên (phân hệ "Thiết bị" › màn "Thiết bị") là một bước lặp —
-    // giữ một, lấy mục có liên kết. Khoá theo VỊ TRÍ, không theo nhãn.
-    // Góc nhìn quản lý có cây menu riêng (`meta.mgmtParent`, `meta.mgmtLabel`): đường dẫn phải gọi đúng
-    // tên trên menu đó — "Kiểm kê › Đợt kiểm kê", không phải "Thiết bị › Đợt kiểm kê" của góc nhìn trường.
+    // Hai mục liền nhau cùng tên (phân hệ "Thiết bị", màn "Thiết bị") thì giữ một, lấy mục có liên kết.
+    // Góc nhìn quản lý có cây menu riêng (`meta.mgmtParent`, `meta.mgmtLabel`) nên đường dẫn lấy tên theo cây đó.
     let source: { label: string; href?: string }[] = breadcrumbs.map((c) => ({ label: c.label, href: c.href }));
     const meta = resource?.meta;
     if (perspective === "management" && meta && (meta.mgmtParent || meta.mgmt != null)) {
@@ -86,18 +84,17 @@ export function Breadcrumb() {
     return list;
   }, [breadcrumbs, Link, rootRouteResource, resources, resource, action, perspective]);
 
-  // Màn ngoài cây resource (vd. Tài khoản của tôi) vẫn có tên trên thanh đường dẫn — không để thanh trống.
+  // Màn ngoài cây resource (Tài khoản của tôi) lấy tên từ `STATIC_CRUMBS`.
   const staticLabel = STATIC_CRUMBS[pathname];
   const items = breadCrumbItems.length <= 1 && staticLabel
     ? [...breadCrumbItems, { key: "breadcrumb-item-static", href: pathname, Component: <span className="block truncate" title={staticLabel}>{staticLabel}</span> }]
     : breadCrumbItems;
-  // Chỉ có "Trang chủ" (tổng quan): không có gì để chỉ đường.
+  // Chỉ có "Trang chủ" thì không vẽ.
   if (items.length <= 1) return null;
 
   return (
     <ShadcnBreadcrumb data-print="hide" className="min-w-0 overflow-hidden">
-      {/* Luôn một hàng trong thanh đầu trang cao cố định: thiếu chỗ thì các mục giữa cắt "…" trước, mục cuối (đang ở đâu)
-          cắt sau cùng; rê chuột xem đủ tên. */}
+      {/* Luôn một hàng. Thiếu chỗ thì cắt các mục giữa trước, mục cuối cắt sau cùng. */}
       <ShadcnBreadcrumbList className="flex-nowrap whitespace-nowrap">
         {items.map((item, index) => {
           if (index === items.length - 1) {

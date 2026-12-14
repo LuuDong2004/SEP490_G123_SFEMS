@@ -1,10 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 
-/** Thao tác giao diện dùng chung cho các luồng phiếu (đề xuất, kế hoạch, ghi tăng, kiểm kê). */
+/** Vùng nội dung chính của màn. */
 
 export const main = (page: Page) => page.locator("#main-content");
 
-/** Bấm một nút hành động trên màn chi tiết phiếu, rồi xác nhận ở hộp hỏi lại (nếu có). */
+/** Bấm một nút trên màn chi tiết phiếu, rồi xác nhận ở hộp thoại nếu có. */
 export async function act(page: Page, label: RegExp | string, confirm?: RegExp | string, note?: string) {
   await main(page).getByRole("button", { name: label }).first().click();
   const dlg = page.locator('[role="alertdialog"],[role="dialog"]').last();
@@ -18,7 +18,6 @@ export async function act(page: Page, label: RegExp | string, confirm?: RegExp |
   await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
 }
 
-/** Chữ trạng thái ở cột phải của màn chi tiết phiếu. */
 /** Chờ màn hết "Đang tải…". */
 export async function loaded(page: Page) {
   await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});

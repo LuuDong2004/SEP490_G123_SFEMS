@@ -41,7 +41,7 @@ function TooltipContent({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content> & {
   arrow?: boolean;
-  /** `light`: thẻ nền trắng (lời giải thích của tab / nút chọn) — cùng dáng viên nhỏ có mũi nhọn với `brand`. */
+  /** `light` là thẻ nền trắng, dùng cho lời giải thích của tab và nút chọn. */
   tone?: "brand" | "light";
 }) {
   const light = tone === "light";

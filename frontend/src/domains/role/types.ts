@@ -1,13 +1,4 @@
-/**
- * The `roles` resource as the API reports it — `RoleResponse` on the backend.
- *
- * The permission catalogue itself lives in `pages/permissions/types.ts`; what
- * is re-exported below is imported from there rather than declared twice, so
- * the role form's picker and the permissions screen cannot drift apart. What
- * stays here is `PermissionSummary`: the *nested* shape a role's payload
- * carries, which is the backend's `RoleResponse.PermissionSummary` and not the
- * permissions endpoint's own response.
- */
+/** Vai trò, khớp với `RoleResponse` ở backend. Kiểu và hàm về quyền lấy lại từ `domains/permission`. */
 
 import { ACTION_LABELS, type PermissionScope } from "@/domains/permission/types";
 import type { UserType } from "@/domains/portal/types";
@@ -29,12 +20,9 @@ export type Role = {
   code: string;
   name: string;
   description: string | null;
-  /**
-   * True for the roles the application itself relies on. The API refuses to
-   * delete one or change its code, so the UI does not offer to.
-   */
+  /** Vai có sẵn của hệ thống. Backend không cho xoá hay đổi mã. */
   systemRole: boolean;
-  /** Loại tài khoản dùng vai — cố định từ lúc tạo (docs/kien-truc/11 §11). */
+  /** Loại tài khoản dùng vai này, không đổi sau khi tạo. */
   roleType: UserType;
   permissions: PermissionSummary[];
 };
@@ -50,10 +38,7 @@ export function actionLabel(action: string): string {
   return ACTION_LABELS[action] ?? action;
 }
 
-/**
- * Tên NGẮN của các vai hệ thống, cho chỗ chỉ đủ một dòng (menu tài khoản trên header). Tên đầy đủ
- * là `roles.name` do máy chủ giữ; vai do quản trị viên tự tạo không có ở đây thì hiện bằng mã.
- */
+/** Tên ngắn của các vai có sẵn, dùng ở menu tài khoản. Vai do quản trị viên tạo thì hiện bằng mã. */
 export const SYSTEM_ROLE_LABELS: Record<string, string> = {
   ADMIN: "Quản trị viên",
   SO_LEADER: "Lãnh đạo Sở",

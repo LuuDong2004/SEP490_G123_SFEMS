@@ -2,11 +2,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { ComponentType, ReactNode } from "react";
 import type { Control } from "react-hook-form";
 
-/**
- * Một mục danh mục dùng chung theo đúng hình dạng API trả về —
- * `CatalogResponse` ở backend, chung cho mọi danh mục cùng hình dạng
- * `CatalogEntity`.
- */
+/** Một mục danh mục, khớp với `CatalogResponse` ở backend. */
 export type CatalogItem = {
   id: number;
   code: string;
@@ -24,186 +20,131 @@ export const ACTIVE_LABELS: Record<"true" | "false", string> = {
 };
 
 /**
- * Mô tả một danh mục cho bộ màn dùng chung.
- *
- * <p>`resource` dùng gạch dưới vì nó đi vào mã quyền và đường dẫn API
- * (`/api/units`, `units:read`); `path` dùng gạch nối vì nó là URL người dùng
- * nhìn thấy. Hai thứ không được lẫn.
+ * Cấu hình một danh mục cho bộ màn dùng chung. `resource` dùng gạch dưới vì đi vào mã quyền và đường dẫn API,
+ * `path` dùng gạch nối vì là URL của trang.
  */
 export type CatalogConfig = {
   resource: string;
   path: string;
-  /**
-   * Nhóm con trên menu — tên một resource nhóm khai trong `routes.tsx`.
-   */
+  /** Nhóm con trên menu, là tên resource nhóm khai trong `app/resources`. */
   group: string;
-  /** Icon trên menu. */
   icon: import("lucide-react").LucideIcon;
-  /** Tên danh mục, dạng số ít, ví dụ "Đơn vị tính". */
+  /** Tên danh mục, ví dụ "Đơn vị tính". */
   label: string;
-  /** Một câu dưới tiêu đề màn danh sách. */
+  /** Một câu mô tả danh mục. */
   description: string;
-  /** Ví dụ gợi ý cho ô mã và ô tên. */
   codeExample: string;
-  /**
-   * Mã do hệ thống cấp, người dùng không gõ — câu giải thích hiện dưới ô Mã (chỉ đọc).
-   * Vd. thiết bị: mã chuẩn TT.TR.MH.LT.ST.NC do bộ đếm của Sở cấp.
-   */
+  /** Mã do hệ thống cấp nên ô Mã chỉ đọc. Giá trị là câu giải thích hiện dưới ô. */
   codeReadOnly?: string;
-  /** Mã khoá khi sửa (danh mục dùng chung): chỉ nhập lúc thêm, máy chủ cũng từ chối đổi mã (`codeLocked`). */
+  /** Khoá ô Mã khi sửa. Backend cũng từ chối đổi mã (`codeLocked`). */
   codeLockedOnEdit?: boolean;
-  /** Mã do form tự điền theo quy tắc mã của trường — vẫn sửa được; để nguyên thì máy chủ chốt mã gợi ý. */
+  /** Form tự điền mã theo quy tắc mã của trường, vẫn sửa được. */
   codeAuto?: boolean;
-  /** Luật riêng cho ô Mã khi nó không phải một mã ASCII — vd. tên lớp ("Mầm 1") có dấu và khoảng trắng. */
+  /** Luật riêng cho ô Mã khi mã có dấu hoặc khoảng trắng, ví dụ tên lớp. */
   codePattern?: { value: RegExp; message: string };
-  /** Dạng bắt buộc của ô Tên, ngoài kiểu chung — vd. năm học "Năm học 2026-2027" (cùng luật máy chủ). */
+  /** Dạng bắt buộc của ô Tên, ví dụ "Năm học 2026-2027". Cùng luật với backend. */
   namePattern?: { value: RegExp; message: string };
   nameExample: string;
-  /** Nhãn của ô/cột Tên nếu khác "Tên", ví dụ "Họ tên" cho cán bộ. */
+  /** Nhãn của ô và cột Tên nếu khác "Tên", ví dụ "Họ tên" cho cán bộ. */
   nameLabel?: string;
-  /** Kiểu chuẩn của ô Tên khi không phải tên một thứ — cán bộ: `PERSON_NAME` (họ tên người, tối đa 100). */
+  /** Kiểu kiểm của ô Tên, ví dụ `PERSON_NAME` cho họ tên cán bộ. */
   nameRule?: import("@/shared/lib/field-rules").TextRule;
-  /**
-   * Trần độ dài riêng, hẹp hơn trần chung của kiểu ô (mã 64, tên 255, ghi chú 500) — phòng: mã 20, tên 100, ghi chú
-   * 255 (chốt 12/11/2026). Máy chủ kiểm cùng số.
-   */
+  /** Giới hạn độ dài riêng của danh mục, hẹp hơn giới hạn chung. Phải khớp với backend. */
   codeMax?: number;
   nameMax?: number;
   noteMax?: number;
-  /** Nhãn của ô/cột Mã nếu khác "Mã", ví dụ "Tên lớp" cho lớp học (6A1). */
+  /** Nhãn của ô và cột Mã nếu khác "Mã", ví dụ "Tên lớp". */
   codeLabel?: string;
-  /**
-   * Ẩn ô Mã trên form — mã danh mục không phải thứ người nhập gõ (môn học: `code` là
-   * bản sao của `teaching_code`, máy chủ tự gán). Cột MÃ và chi tiết vẫn hiển thị.
-   */
+  /** Ẩn ô Mã trên form vì backend tự gán. Bảng và màn chi tiết vẫn hiện mã. */
   hideCode?: boolean;
-  /**
-   * Bỏ cột STT của bảng. Mã môn (08, 11, 12…) cũng là số, nên hai cột số đứng cạnh nhau làm người
-   * dùng đọc nhầm cột nọ sang cột kia (góp ý của tester). STT chỉ là số đếm hàng, bỏ đi không mất gì.
-   */
+  /** Bỏ cột STT, dùng khi mã cũng là số (mã môn) để không có hai cột số cạnh nhau. */
   hideIndex?: boolean;
-  /**
-   * Thứ tự mặc định của bảng, khi danh mục cần khác thứ tự chung của máy chủ (thứ tự hiển thị → tên).
-   * Môn học xếp theo mã môn tăng dần (góp ý của tester): người dùng dò môn theo mã, không theo thứ tự nhập.
-   */
+  /** Thứ tự mặc định của bảng. Không khai thì backend xếp theo thứ tự hiển thị rồi theo tên. */
   defaultSort?: { field: string; order: "asc" | "desc" };
-  /** Nhãn ô Mã trên màn XEM chi tiết nếu khác `codeLabel` — vd. cột "Mã môn", chi tiết "Mã môn dạy học". */
+  /** Nhãn của mã trên màn xem chi tiết nếu khác `codeLabel`. */
   codeShowLabel?: string;
-  /**
-   * Ẩn ô Tên trên form — tên do phần riêng của danh mục tự điền từ mã (lớp học: "6A1" → "Lớp 6A1").
-   * Hai ô cùng nói một thứ thì người nhập không biết phải gõ ô nào.
-   */
+  /** Ẩn ô Tên trên form vì tên tự điền từ mã (lớp học: "6A1" thành "Lớp 6A1"). */
   hideName?: boolean;
-  /** Ẩn ô Thứ tự trên form — máy chủ tự xếp (lớp học: theo khối rồi theo số lớp). */
+  /** Ẩn ô Thứ tự trên form vì backend tự xếp. */
   hideSortOrder?: boolean;
-  /**
-   * Form thêm/sửa mở TRANG riêng thay vì hộp thoại — cho danh mục nhiều trường
-   * (môn học, tổ chuyên môn, thiết bị...). Mặc định: hộp thoại.
-   */
+  /** Form thêm, sửa mở trang riêng, dùng cho danh mục nhiều trường. Mặc định là hộp thoại. */
   pageForm?: boolean;
   /**
-   * Đi cùng `pageForm`: màn chi tiết vẫn là TRANG (hồ sơ dài, có bảng), nhưng Thêm mới và Sửa từ danh sách
-   * mở HỘP THOẠI — danh sách ở lại phía sau, lưu xong là thấy dòng mới. Hộp thoại vẽ `extra.FormBody`.
+   * Đi cùng `pageForm`: xem chi tiết vẫn là trang riêng, còn thêm và sửa thì mở hộp thoại (vẽ
+   * `extra.FormBody`).
    */
   formDialog?: boolean;
-  /** Bề rộng ô mã khi giá trị rất ngắn (tên lớp "6A1"), thay cho 14rem chuẩn của `form-flow`. */
+  /** Bề rộng ô mã khi giá trị rất ngắn, ví dụ tên lớp "6A1". */
   codeWidth?: string;
-  /** Phần RIÊNG của danh mục (trường, cột, ô chi tiết) — vắng là danh mục thuần năm trường chung. */
+  /** Phần riêng của danh mục: trường, cột, ô chi tiết. Không có thì chỉ dùng các trường chung. */
   extra?: CatalogExtra;
-  /** Ẩn khỏi menu — dữ liệu trường vào qua màn Tổng quan, không qua menu rời. */
+  /** Ẩn khỏi menu. Dữ liệu của trường được mở từ màn Trường học. */
   hidden?: boolean;
 
-  /**
-   * Số đếm cạnh tên trên cột trái của Danh mục dùng chung đọc resource khác — bộ tiêu chuẩn đếm
-   * THIẾT BỊ trong các bộ (`equipment_norms`), không đếm ba bộ theo cấp học.
-   */
+  /** Số đếm cạnh tên danh mục lấy từ resource khác, ví dụ bộ tiêu chuẩn đếm số thiết bị (`equipment_norms`). */
   countResource?: string;
-  /** Lọc thêm khi đếm `countResource` — vd. chỉ thiết bị thuộc danh mục tối thiểu. */
+  /** Bộ lọc thêm khi đếm `countResource`. */
   countFilters?: { field: string; value: string }[];
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Phần RIÊNG của một danh mục, gắn thêm vào bộ màn dùng chung.
- *
- * <p>Mỗi feature gắn nó vào `CatalogConfig.extra` trong registry của mình — bộ
- * màn dùng chung (shared) không tra ngược lên feature nào.
+ * Phần riêng của một danh mục. Mỗi feature khai trong registry của mình vì `shared/` không được import
+ * feature.
  */
 export type CatalogExtra = {
-  /** Tiêu đề và gợi ý của nhóm ô riêng trên form. */
-  section: { title: string; /** Đứng luôn trong khối Thông tin cơ bản, không thành nhóm riêng. */ inline?: boolean };
-  /** Giá trị mặc định của các trường riêng khi tạo mới. */
+  /** Tiêu đề của nhóm ô riêng trên form. */
+  section: { title: string; /** Nằm luôn trong khối Thông tin cơ bản, không thành nhóm riêng. */ inline?: boolean };
+  /** Giá trị mặc định của các trường riêng khi thêm mới. */
   defaults: Record<string, unknown>;
-  /** Các ô nhập riêng. `record` chỉ có ở màn sửa — để ghép giá trị vào ô chọn. */
+  /** Các ô nhập riêng. `record` chỉ có ở màn sửa, dùng để ghép giá trị vào ô chọn. */
   Fields: (props: { control: Control<any>; record?: any }) => ReactNode;
   /** Các cột riêng, chèn sau cột Tên. */
   columns: ColumnDef<any, any>[];
   /** Các ô riêng trên màn chi tiết. */
   show: (record: any) => CatalogShowField[];
-  /** Các khối dưới thẻ chi tiết (lịch sử, tệp đính kèm...). */
+  /** Các khối dưới thẻ chi tiết (lịch sử, tệp đính kèm). */
   ShowBelow?: (props: { record: any }) => ReactNode;
-  /**
-   * Hộp thoại XEM chia tab: "Thông tin" (cùng các ô, cùng thứ tự với form sửa) rồi từng tab này — hồ sơ có
-   * nhiều khối (thiết bị, lịch sử, tệp) vẫn gọn một màn thay vì một cột dài phải cuộn. Trang chi tiết vẫn dùng
-   * `ShowBelow`.
-   */
+  /** Các tab đứng sau tab "Thông tin" trong hộp xem. Trang chi tiết dùng `ShowBelow`. */
   ShowTabs?: { key: string; label: string; Content: (props: { record: any }) => ReactNode }[];
-  /**
-   * Thân RIÊNG của tab "Thông tin" trong hộp xem (thay lưới ô chung) — phòng: dải ảnh + QR trên đầu rồi form chỉ đọc
-   * cùng nhóm, cùng lưới với form Sửa (trưởng nhóm chọn cách 2, 12/11/2026). Dải tab vẫn là Thông tin + `ShowTabs`.
-   */
+  /** Nội dung riêng của tab "Thông tin" trong hộp xem, thay cho lưới ô chung. */
   ShowInfo?: (props: { record: any }) => ReactNode;
-  /**
-   * Đầu hộp Thêm / Sửa vẽ riêng (cán bộ: ảnh đại diện + họ tên + loại, mockup D1 12/11/2026). `record` là bản ghi
-   * đang sửa (vắng khi thêm mới hoặc đang tải).
-   */
+  /** Phần đầu riêng của hộp thêm, sửa. `record` trống khi thêm mới hoặc đang tải. */
   FormHeading?: (props: { record?: any; creating: boolean }) => ReactNode;
-  /** Đầu hộp XEM vẽ riêng — đi cùng `FormHeading` để bấm Sửa đầu hộp không đổi (cán bộ). */
+  /** Phần đầu riêng của hộp xem, đi cùng `FormHeading`. */
   ShowHeading?: (props: { record?: any }) => ReactNode;
-  /** Thân hộp XEM vẽ riêng, thay lưới ô chung; hộp cùng cỡ với hộp Thêm / Sửa (`dialogSize`). */
-  ShowBody?: (props: { record: any; /** Thân tự chuyển phần (phòng: cột trái mở Thiết bị / Hồ sơ): nút Sửa chỉ hiện khi phần là `"info"`. */ onTab?: (key: string) => void }) => ReactNode;
-  /** Dòng nhắc ở chân hộp XEM, bên trái nút Đóng (phòng: "Còn N ô bắt buộc chưa khai: …"). */
+  /** Phần thân riêng của hộp xem, thay cho lưới ô chung. */
+  ShowBody?: (props: { record: any; /** Báo phần đang mở trong thân hộp. Nút Sửa chỉ hiện khi phần là `"info"`. */ onTab?: (key: string) => void }) => ReactNode;
+  /** Dòng nhắc ở chân hộp xem, bên trái nút Đóng. */
   ShowFooterNote?: (props: { record: any }) => ReactNode;
-  /** Dòng nhắc ở chân hộp Thêm / Sửa, bên trái nút Huỷ (phòng: "Còn N ô bắt buộc chưa điền"). */
+  /** Dòng nhắc ở chân hộp thêm, sửa, bên trái nút Huỷ. */
   FormFooterNote?: (props: { control: any }) => ReactNode;
-  /**
-   * Hộp thoại XEM kiểu thẻ tóm tắt (phòng): khối này (chip trạng thái, ô số, các nhóm thông tin) đứng TRÊN dải tab
-   * và thay cho tab "Thông tin" — dải tab chỉ còn `ShowTabs`. Vắng: hộp xem như cũ.
-   */
+  /** Thẻ tóm tắt đặt trên dải tab của hộp xem, thay cho tab "Thông tin". */
   ShowSummary?: (props: { record: any }) => ReactNode;
   /**
-   * Thân màn chi tiết RIÊNG (thay cho lưới trường chung) ở trang chi tiết — bản ghi có hồ sơ
-   * dày (thiết bị: ảnh, nhóm trường, lịch sử). Hộp thoại xem nhanh vẫn dùng lưới chung.
+   * Nội dung riêng của trang chi tiết, dùng cho bản ghi nhiều thông tin như thiết bị. Hộp xem vẫn dùng lưới
+   * chung.
    */
   Detail?: (props: { record: any }) => ReactNode;
-  /** Trang sửa (`FormBody`) đặt Huỷ / Lưu ở đầu trang thay cho thanh lưu dính đáy — form ngắn, thanh đáy chỉ để trống. */
+  /** Trang sửa (`FormBody`) đặt nút Huỷ và Lưu ở đầu trang thay vì thanh dính đáy. */
   saveInHeader?: boolean;
-  /** Các khối dưới form SỬA (vd. tệp đính kèm — thêm, xoá tệp là việc của lúc sửa). */
+  /** Các khối dưới form sửa, ví dụ tệp đính kèm. */
   EditBelow?: (props: { record: any }) => ReactNode;
-  /**
-   * Thân form Thêm/Sửa RIÊNG, thay cho khung chung (Thông tin cơ bản · phần riêng · Hiển thị) —
-   * để màn Sửa cùng bố cục với màn chi tiết (`Detail`). Nút Lưu / Huỷ vẫn do trang vẽ.
-   */
+  /** Nội dung riêng của form thêm, sửa, thay cho khung chung. Nút Lưu và Huỷ vẫn do trang vẽ. */
   FormBody?: (props: {
     control: any;
     record?: any;
     suggestedCode?: string | null;
     config: CatalogConfig;
-    /** Đang nằm trong hộp thoại: thân form không tự vẽ khung thẻ nữa (hộp thoại đã là khung). */
+    /** Đang nằm trong hộp thoại thì không tự vẽ khung thẻ. */
     inDialog?: boolean;
   }) => ReactNode;
-  /**
-   * Cỡ hộp thoại thêm / sửa khi có `FormBody` — mặc định `wide`; form ít ô (lớp học) dùng `form`, form nhiều
-   * ô mà muốn thấy hết không cuộn (phòng) dùng `formFit`.
-   */
+  /** Cỡ hộp thoại thêm, sửa khi có `FormBody`, mặc định `wide`. */
   dialogSize?: "form" | "formFit" | "formWide" | "wide";
-  /** Đầu hộp thoại thêm / sửa hiện biểu tượng và mô tả của danh mục (`icon`, `description`) dưới tiêu đề. */
+  /** Đầu hộp thêm, sửa hiện thêm `icon` và `description` của danh mục. */
   dialogHeader?: boolean;
-  /**
-   * Cột phải của trang Thêm / Sửa (đi cùng `FormBody`): thẻ tóm tắt dính khi cuộn như form phiếu — thông tin,
-   * "Cần hoàn thiện", nút Lưu · Huỷ — thay cho thanh lưu dưới đáy. Nút lưu là `type="submit"`: thẻ nằm trong form.
-   */
+  /** Cột phải của trang thêm, sửa (đi cùng `FormBody`): thẻ tóm tắt và nút Lưu, thay cho thanh dính đáy. */
   FormSide?: (props: {
     control: any;
     record?: any;
@@ -212,98 +153,67 @@ export type CatalogExtra = {
     submitting: boolean;
     onCancel: () => void;
   }) => ReactNode;
-  /** Nút "⋯" trên đầu trang chi tiết (thao tác phụ) — xem `ShowViewHeader.more`. */
+  /** Nút "⋯" trên đầu trang chi tiết, xem `ShowViewHeader.more`. */
   ShowMore?: (props: { record: any }) => ReactNode;
-  /**
-   * Nút lọc riêng trên hàng công cụ của bảng, sau ô tìm (phòng, khối nhà: Cơ sở). Ghi qua
-   * `table.reactTable.setColumnFilters` như mọi ô lọc.
-   */
+  /** Nút lọc riêng trên thanh công cụ, sau ô tìm. Ghi qua `table.reactTable.setColumnFilters`. */
   ListFilters?: import("react").ComponentType<{ table: any }>;
-  /** Nút riêng ở đầu màn danh sách, trước nút Thêm mới (thiết bị: tra cứu, in tem). */
+  /** Nút riêng ở đầu màn danh sách, trước nút Thêm mới. */
   ListActions?: () => ReactNode;
-  /** Bản ghi gắn với năm học (lớp): trường năm học — danh sách chỉ hiện bản ghi của năm đang làm việc trên header. */
+  /** Trường năm học của bản ghi. Có khai thì danh sách chỉ hiện bản ghi của năm học chọn ở đầu trang. */
   yearField?: string;
-  /** Lối PHỤ của màn danh sách, là các `DropdownMenuItem` — nằm trong menu bánh răng của bảng. */
+  /** Các mục thêm (`DropdownMenuItem`) trong menu bánh răng của bảng. */
   ListMenu?: () => ReactNode;
-  /**
-   * Cột bên trái bảng (thiết bị: cây nhóm và cây đơn vị). Nó báo bộ lọc của mình qua
-   * `onFiltersChange`; danh sách gộp chúng vào lọc cố định, nên không lẫn với ô lọc
-   * nâng cao và không lên chip lọc.
-   */
+  /** Cột bên trái bảng, ví dụ cây nhóm thiết bị. Bộ lọc báo qua `onFiltersChange` và không hiện thành chip lọc. */
   ListAside?: (props: {
     onFiltersChange: (filters: import("@refinedev/core").CrudFilter[]) => void;
   }) => ReactNode;
   /**
-   * Các CHẾ ĐỘ XEM khác của màn danh sách, đứng trước bảng từng bản ghi (vd. thiết bị:
-   * tổng hợp theo mặt hàng, theo kho/phòng). Dùng chung bộ lọc của `ListAside`; `drill`
-   * mở bảng từng bản ghi với bộ lọc thêm (bấm một dòng tổng hợp → các tài sản của nó).
+   * Các chế độ xem khác của danh sách, ví dụ thiết bị tổng hợp theo danh mục. Dùng chung bộ lọc với `ListAside`.
+   * `drill` mở bảng từng bản ghi với bộ lọc thêm.
    */
   ListViews?: {
     key: string;
     label: string;
-    /** Rê chuột lên nút chọn chế độ xem: một câu nói chế độ này cho xem gì. */
+    /** Câu giải thích khi rê chuột lên nút chọn chế độ xem. */
     hint?: string;
     render: (ctx: {
       filters: import("@refinedev/core").CrudFilter[];
       drill: (filters: import("@refinedev/core").CrudFilter[], label: string) => void;
     }) => ReactNode;
   }[];
-  /**
-   * Cột Tên của bảng: tiêu đề khác "Tên", và dòng phụ dưới tên thay cho ghi chú — vd.
-   * thiết bị: dòng phụ là mặt hàng, để không phải có hai cột Tên và Thiết bị cạnh nhau.
-   */
+  /** Cột Tên của bảng: đổi tiêu đề, và dòng phụ dưới tên thay cho ghi chú. */
   nameColumn?: { header?: string; subline?: (record: any) => ReactNode };
-  /**
-   * Ẩn cột "Trạng thái" (cờ đang dùng / ngừng dùng của bản ghi danh mục) — với bản ghi có
-   * trạng thái nghiệp vụ riêng (thiết bị: trong kho, đang dùng...) hai cột cùng tên chỉ gây nhầm.
-   */
+  /** Ẩn cột "Trạng thái" chung, dùng khi bản ghi có trạng thái nghiệp vụ riêng (thiết bị). */
   hideActiveColumn?: boolean;
-  /**
-   * Bỏ hẳn cờ hoạt động chung (ô trên form, dòng ở màn xem, cột ở bảng) — bản ghi đã có trạng thái
-   * nghiệp vụ riêng và máy chủ suy cờ ấy từ đó (phòng: Tình trạng sử dụng = Ngừng sử dụng).
-   */
+  /** Bỏ hẳn cờ hoạt động trên form, màn xem và bảng, vì backend suy ra từ trạng thái riêng (phòng). */
   hideActive?: boolean;
-  /** Bản ghi này còn sửa được không (luật nghiệp vụ, ngoài quyền) — vd. tài sản đã ra khỏi sổ thì không. */
+  /** Bản ghi còn sửa được không theo nghiệp vụ, ngoài phần quyền. */
   canEdit?: (record: any) => boolean;
-  /**
-   * Không vẽ nút "Thêm mới" mặc định — bản ghi này KHÔNG được tạo thẳng trong luồng thường
-   * (thiết bị vào sổ qua phiếu nhập); `ListActions` tự đưa lối đúng.
-   */
+  /** Ẩn nút "Thêm mới" vì bản ghi không được tạo trực tiếp (thiết bị vào sổ qua phiếu ghi tăng). */
   hideCreate?: boolean;
-  /**
-   * Thay CẢ màn danh sách bằng màn riêng của feature — khi bản ghi của danh mục chỉ là khung cho
-   * một thứ khác (bộ tiêu chuẩn: ba bộ theo cấp học, thứ người ta làm việc là các dòng thiết bị
-   * bên trong). Thêm / sửa / xem của chính danh mục vẫn đi qua các màn chung.
-   */
+  /** Thay cả màn danh sách bằng màn riêng của feature. Thêm, sửa, xem vẫn dùng các màn chung. */
   ListPage?: import("react").ComponentType<{ config: CatalogConfig }>;
-  /**
-   * Hộp thoại RIÊNG thay cho cặp hộp chung Thêm / Sửa (`CatalogFormDialog`) và Xem (`CatalogShowDialog`) — khi
-   * ba màn phải cùng một bố cục và có phần hộp chung không làm được (vd. văn bản căn cứ: PDF bắt buộc lúc thêm).
-   */
+  /** Hộp thoại riêng thay cho hộp thêm, sửa (`CatalogFormDialog`) và hộp xem (`CatalogShowDialog`). */
   RecordDialog?: import("react").ComponentType<{
     state: { mode: "create" | "edit" | "view"; id?: number } | null;
     onClose: () => void;
     onSaved?: (record: { id: number }) => void;
   }>;
-  /** Độ rộng cột Mã (px) khi mã dài hơn mặc định — vd. mã tài sản 79.T6.00.TB.007.26. */
+  /** Độ rộng cột Mã (px) khi mã dài hơn mặc định, ví dụ mã thiết bị 79.T6.00.TB.007.26. */
   codeSize?: number;
-  /** Cột Mã giữ đúng `codeSize`, không nhận phần bề rộng dư của bảng (dư dồn cho cột tên). */
+  /** Cột Mã giữ đúng `codeSize`, phần bề rộng dư dành cho cột tên. */
   codeFixed?: boolean;
-  /** Cột mã là MÃ TÀI SẢN chuẩn: tô nổi số thứ tự (`AssetCode`). */
+  /** Cột Mã là mã thiết bị chuẩn, tô đậm số thứ tự bằng `AssetCode`. */
   assetCode?: boolean;
-  /**
-   * Bản ghi này có được xoá không (theo TRẠNG THÁI, ngoài quyền) — vd. thiết bị chỉ xoá được
-   * khi đã ra khỏi sổ. Vắng = luôn cho (quyền quyết). Máy chủ kiểm lại lần nữa.
-   */
+  /** Bản ghi có xoá được không theo trạng thái. Không khai thì chỉ xét quyền. Backend vẫn kiểm tra lại. */
   canDelete?: (record: any) => boolean;
-  /** Nhãn của chế độ xem bảng từng bản ghi khi có `ListViews` — vd. "Chi tiết". */
+  /** Nhãn của chế độ xem từng bản ghi khi có `ListViews`. */
   itemsLabel?: string;
-  /** Lời giải thích của chế độ xem bảng từng bản ghi (cạnh `itemsLabel`). */
+  /** Câu giải thích của chế độ xem từng bản ghi. */
   itemsHint?: string;
   /**
-   * Thay bảng từng bản ghi mặc định bằng bảng riêng của feature (vd. thiết bị: tài sản từng
-   * cái VÀ lô hàng trong một bảng, đọc `/api/equipment_items`). Nhận bộ lọc đã gộp của cột
-   * trái và chip "Đang xem"; bảng mặc định khi đó không tải.
+   * Bảng riêng của feature thay cho bảng từng bản ghi mặc định, ví dụ thiết bị đọc `/api/equipment_items`.
+   * Nhận bộ lọc đã gộp của cột trái và chip "Đang xem".
    */
   ItemsView?: import("react").ComponentType<{
     filters: import("@refinedev/core").CrudFilter[];
@@ -316,15 +226,12 @@ export type CatalogExtra = {
 export type CatalogShowField = {
   label: string;
   value: ReactNode;
-  /** Số cột (lưới 4) — khớp ô nhập trên form. */
+  /** Số cột chiếm trong lưới, khớp với ô nhập trên form. */
   span?: 2 | 3 | 4;
-  /** Bắt đầu hàng mới ở hộp xem — như form xuống hàng ở ô này. */
+  /** Bắt đầu hàng mới ở hộp xem. */
   newRow?: boolean;
-  /**
-   * Nhóm của ô — khai khi form sửa chia nhóm (Thông tin phòng · Vị trí · Tình trạng…): hộp xem vẽ đúng các nhóm đó,
-   * cùng biểu tượng, cùng thứ tự, nên bấm Sửa thì mỗi ô nằm nguyên chỗ. Mã, Tên vào nhóm đầu; Ghi chú vào nhóm cuối.
-   */
+  /** Nhóm của ô, trùng với nhóm trên form sửa. Mã và Tên vào nhóm đầu, Ghi chú vào nhóm cuối. */
   group?: string;
-  /** Biểu tượng của nhóm (khai ở ô đầu của nhóm). */
+  /** Biểu tượng của nhóm, khai ở ô đầu của nhóm. */
   groupIcon?: ComponentType<{ className?: string }>;
 };

@@ -3,11 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/utils";
 import { Switch } from "@/shared/ui/switch";
 
-/**
- * Một cờ bật / tắt trong form, kiểu cài đặt của iOS: tên và một câu mô tả ngắn bên trái, nút gạt bên phải, bấm vào cả
- * dòng là đổi. Đang bật thì dòng có viền và nền màu chính nhạt — nhìn là biết. Thay cho kiểu cũ (một ô nhập chứa nút gạt
- * + chữ, nhãn nằm trên).
- */
+/** Một cờ bật, tắt trong form: tên và mô tả bên trái, nút gạt bên phải, bấm vào cả dòng là đổi. */
 export function SwitchRow({ checked, onCheckedChange, title, description, className, disabled }: {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;

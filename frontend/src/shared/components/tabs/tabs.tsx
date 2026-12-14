@@ -7,25 +7,8 @@ import { Tabs, TabsContent } from "@/shared/ui/tabs";
 import { cn } from "@/shared/lib/utils";
 
 /**
- * A segmented control whose selected tab is obvious.
- *
- * The stock primitive separates the two states by a single signal — the active
- * trigger swaps `bg-muted` for `bg-background` — and those two tokens are one
- * step apart on the neutral ramp, so the whole control reads as one flat block.
- * Worse, both states resolve to `text-foreground` in light mode, so the label
- * carries no information either.
- *
- * Four signals here instead of one, which is what makes it legible without any
- * of them having to be loud, and what keeps it legible in both modes:
- *
- *   surface   the active tab is a card, the inactive ones are the track
- *   text      inactive is `muted-foreground`, active is full `foreground`
- *   weight    the active label is semibold
- *   edge      the active tab carries a real border and an elevation
- *
- * The border matters most in dark mode, where the card is *darker* than the
- * track rather than lighter — a raised pill and a recessed one are equally
- * readable as long as the boundary itself is drawn.
+ * Thanh tab có tab đang chọn dễ nhận ra: nền thẻ, chữ đậm màu chính, có viền và bóng.
+ * Bản gốc của shadcn chỉ đổi nền giữa hai màu gần nhau nên khó phân biệt.
  */
 function TabsList({
   className,

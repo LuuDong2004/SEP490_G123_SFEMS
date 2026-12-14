@@ -5,22 +5,18 @@ import path from "path";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 /**
- * Bộ kiểm thử đánh giá (audit): GHI NHẬN kết quả thay vì dừng ở lỗi đầu tiên — mỗi kiểm tra là một dòng
- * `Finding` ghi ra `e2e-audit/<bộ>.json`, báo cáo tổng hợp đọc các tệp đó.
- *
- * Chỉ chạy trên bản local: frontend `E2E_BASE_URL` (mặc định của playwright.config), API `E2E_API_URL` (mặc định
- * localhost:8888). Chạy: `E2E_BASE_URL=http://127.0.0.1:5555 E2E_API_URL=http://localhost:8888 npx playwright test e2e/audit`.
- * Tài khoản là tài khoản dùng thử của bản dev (khung "Đăng nhập nhanh" ở màn đăng nhập).
+ * Công cụ chung của bộ audit. Mỗi kiểm tra ghi một dòng `Finding` vào `e2e-audit/<bộ>.json` thay vì dừng ở
+ * lỗi đầu tiên. Chỉ chạy trên bản local: `E2E_BASE_URL=http://127.0.0.1:5555
+ * E2E_API_URL=http://localhost:8888 npx playwright test e2e/audit`.
  */
 export const API = process.env.E2E_API_URL ?? "http://localhost:8888";
 export const OUT = path.resolve(process.cwd(), "e2e-audit");
 
 const DEMO = process.env.E2E_DEMO_PASSWORD ?? "Demo@123";
 /**
- * Tên đăng nhập đổi được qua biến `E2E_USER_<VAI>` (vd. `E2E_USER_CANBO=79000f01.cbtb`): dữ liệu demo THCS cũ
- * (thcs.* / thpt.* / so.*) đã bị changelog 210 xoá, CSDL kiểm thử hiện chỉ có trường THPT với tài khoản theo mã trường.
- * Ba trường thử: trường A (canbo, hieutruong), trường B (thptCanbo, thptHieuTruong), trường C (thcs2Canbo,
- * thcs2HieuTruong — cần trường CHƯA chốt số dư đầu kỳ). `canbo2` là tài khoản bị khoá thử 15 phút ở S10, dùng riêng.
+ * Tên đăng nhập đổi được qua biến `E2E_USER_<VAI>`, ví dụ `E2E_USER_CANBO=79000f01.cbtb`. Trường A: canbo,
+ * hieutruong. Trường B: thptCanbo, thptHieuTruong. Trường C: thcs2Canbo, thcs2HieuTruong, phải chưa chốt số
+ * dư đầu kỳ. `canbo2` bị khoá thử 15 phút ở S10 nên không dùng cho bộ khác.
  */
 const user = (role: string, fallback: string) => process.env[`E2E_USER_${role.toUpperCase()}`] ?? fallback;
 export const ACCOUNTS = {
@@ -50,7 +46,7 @@ export type Finding = {
   evidence?: string;
 };
 
-/** Gom kết quả của một bộ, ghi ra JSON khi xong. */
+/** Gom kết quả của một bộ rồi ghi ra JSON. */
 export class Recorder {
   readonly items: Finding[] = [];
   readonly suite: string;
@@ -83,7 +79,7 @@ export function auth(s: Session) {
   return { Authorization: `Bearer ${s.token}` };
 }
 
-/** Gọi API dưới cổng của phiên (`/api/<cổng>/...`). */
+/** Gọi API theo cổng của phiên (`/api/<cổng>/...`). */
 export async function call(request: APIRequestContext, s: Session | null, method: string, p: string, data?: unknown, portal?: string) {
   const prefix = portal ?? s?.portal;
   const url = `${API}/api/${prefix ? prefix + "/" : ""}${p.replace(/^\//, "")}`;
@@ -94,7 +90,7 @@ export async function call(request: APIRequestContext, s: Session | null, method
   return { status: r.status(), body, headers: r.headers(), text };
 }
 
-/** Đăng nhập qua màn hình (form thật), chờ rời màn đăng nhập. */
+/** Đăng nhập qua màn đăng nhập, chờ tới khi rời màn này. */
 export async function uiLogin(page: Page, role: Role) {
   const a = ACCOUNTS[role];
   await page.goto("/login");
@@ -107,7 +103,7 @@ export async function uiLogin(page: Page, role: Role) {
   await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
 }
 
-/** Ghi lỗi JS, lỗi console và lỗi API trong lúc chạy. */
+/** Ghi lại lỗi JS, lỗi console và lỗi API trong lúc chạy. */
 export function watch(page: Page) {
   const js: string[] = [];
   const consoleErr: string[] = [];

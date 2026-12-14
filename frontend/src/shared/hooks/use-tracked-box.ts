@@ -1,9 +1,8 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
 
 /**
- * Chuyển động trượt kiểu iOS (trưởng nhóm 13/11/2026: khung chọn trượt mượt "kiểu iPhone") — ra nhanh, hãm êm ở cuối,
- * không nảy; đổi cả vị trí lẫn cỡ. Người dùng bật "giảm chuyển động" thì nhảy thẳng. Gắn cùng `style` của
- * `trackedStyle` cho một thẻ `absolute top-0 left-0` nằm trong khung `relative`.
+ * Hiệu ứng trượt của khung chọn, đổi cả vị trí lẫn cỡ. Gắn cùng `style` của `trackedStyle`
+ * cho một thẻ `absolute top-0 left-0` nằm trong khung `relative`.
  */
 export const SLIDE_TRANSITION =
   "transition-[transform,width,height,opacity] duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none";
@@ -11,8 +10,8 @@ export const SLIDE_TRANSITION =
 export type TrackedBox = { top: number; left: number; width: number; height: number };
 
 /**
- * Vị trí của phần tử khớp `selector` trong `container` (phải là phần tử `relative`), theo toạ độ của `container`. Đo
- * bằng offset chứ không bằng `getBoundingClientRect`: hộp thoại phóng to dần lúc mở, toạ độ màn hình lúc đó bị co lại.
+ * Vị trí của phần tử khớp `selector` trong `container` (phải là `relative`). Đo bằng offset vì hộp thoại
+ * phóng to dần lúc mở, `getBoundingClientRect` khi đó bị sai.
  */
 function measure(container: HTMLElement | null, selector: string): TrackedBox | null {
   const el = container?.querySelector<HTMLElement>(selector);
@@ -29,8 +28,8 @@ function measure(container: HTMLElement | null, selector: string): TrackedBox | 
 }
 
 /**
- * Bám theo phần tử đang chọn để vẽ MỘT khung / vệt chọn trượt tới nó: đo lại khi đổi lựa chọn và khi khung đổi cỡ.
- * Lần đo đầu không trượt (hiện ngay đúng chỗ), các lần sau mới trượt (`animate`). `selector` null = không vẽ.
+ * Theo dõi vị trí phần tử đang chọn để vẽ một khung trượt tới nó. Lần đo đầu hiện ngay đúng chỗ,
+ * các lần sau mới trượt (`animate`). `selector` null thì không vẽ.
  */
 export function useTrackedBox(container: RefObject<HTMLElement | null>, selector: string | null) {
   const [box, setBox] = useState<TrackedBox | null>(null);
@@ -49,7 +48,7 @@ export function useTrackedBox(container: RefObject<HTMLElement | null>, selector
   return { box, animate };
 }
 
-/** `style` đặt khung trượt lên đúng chỗ của `box`. */
+/** `style` đặt khung trượt lên đúng vị trí của `box`. */
 export const trackedStyle = (box: TrackedBox) => ({
   transform: `translate(${box.left}px, ${box.top}px)`,
   width: box.width,

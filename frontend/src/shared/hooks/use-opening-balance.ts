@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { kyInstance } from "@/shared/api/data";
 import { currentPortal } from "@/shared/api/portal";
 
-/** Số dư đầu kỳ của trường: `closedAt` trống là chưa chốt. */
+/** Số dư đầu kỳ của trường, `closedAt` trống là chưa chốt. */
 export type OpeningBalanceState = {
   closedAt: string | null;
   closedBy: string | null;
@@ -14,8 +14,8 @@ export type OpeningBalanceState = {
 export const OPENING_BALANCE_KEY = ["equipment", "opening-balance"];
 
 /**
- * Trạng thái số dư đầu kỳ của trường đang đăng nhập — chỉ cổng trường có (Sở xem nhiều trường, không có một số dư).
- * Trước khi chốt: khai tay / nhập từ tệp được. Sau khi chốt: thiết bị mới chỉ vào sổ qua phiếu ghi tăng có duyệt.
+ * Trạng thái số dư đầu kỳ của trường đang đăng nhập, chỉ có ở cổng trường. Trước khi chốt thì khai tay hoặc
+ * nhập từ tệp được, sau khi chốt thì thiết bị mới chỉ vào sổ qua phiếu ghi tăng.
  */
 export function useOpeningBalance() {
   const school = currentPortal() === "school";

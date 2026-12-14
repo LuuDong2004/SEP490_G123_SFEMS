@@ -1,9 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-/**
- * Tài khoản mẫu của môi trường dev — cùng bộ với `056-seed-demo-operations.sql` / `005-seed-security.sql` và khung
- * "Tài khoản dùng thử" ở màn đăng nhập (chỉ có ở bản dev). Không dùng cho môi trường thật.
- */
+/** Tài khoản mẫu của môi trường dev, trùng với dữ liệu seed và khung "Tài khoản dùng thử" ở màn đăng nhập. */
 export const ACCOUNTS = {
   canbo: { username: "thcs.canbo", password: "Demo@123" },
   hieutruong: { username: "thcs.hieutruong", password: "Demo@123" },
@@ -13,11 +10,10 @@ export const ACCOUNTS = {
 
 export type Role = keyof typeof ACCOUNTS;
 
-/** Đăng xuất sạch rồi đăng nhập qua form, chờ tới khi rời màn đăng nhập. */
+/** Xoá phiên cũ, đăng nhập qua form, chờ tới khi rời màn đăng nhập. */
 export async function login(page: Page, role: Role) {
   const { username, password } = ACCOUNTS[role];
-  // Mọi vai đăng nhập ở màn chung /login; quản trị viên ở máy local tắt bắt buộc xác thực qua email
-  // (APP_PORTAL_ADMIN_MFA_REQUIRED=false) thì vào thẳng được.
+  // Tài khoản admin cần tắt xác thực qua email ở máy local (APP_PORTAL_ADMIN_MFA_REQUIRED=false).
   const loginPath = "/login";
   await page.goto(loginPath);
   await page.evaluate(() => {
@@ -33,8 +29,8 @@ export async function login(page: Page, role: Role) {
 }
 
 /**
- * Ghi lại lỗi JS và lỗi API trong lúc chạy một bước. Bỏ qua 401 lúc chuyển tài khoản (phiên cũ hết hạn) và
- * lỗi nghiệp vụ có chủ đích (422) — bước nào cần kiểm 422 thì tự đọc thông báo.
+ * Ghi lại lỗi JS và lỗi API trong lúc chạy một bước.
+ * Bỏ qua 401 (phiên cũ hết hạn khi đổi tài khoản) và 422 (lỗi nghiệp vụ).
  */
 export function watchErrors(page: Page) {
   const js: string[] = [];
@@ -56,7 +52,7 @@ export function watchErrors(page: Page) {
   };
 }
 
-/** Đường dẫn các mục menu đang thấy ở thanh bên (đã mở mọi nhóm). */
+/** Đường dẫn các mục menu ở thanh bên, sau khi mở mọi nhóm. */
 export async function sidebarLinks(page: Page): Promise<string[]> {
   for (let i = 0; i < 3; i++) {
     for (const b of await page.$$('button[aria-expanded="false"]')) {
@@ -76,19 +72,19 @@ export async function sidebarLinks(page: Page): Promise<string[]> {
   return [...new Set(links.map((h) => h.split("?")[0]))];
 }
 
-/** Các tab của phân hệ đang mở (thanh tab dưới đường dẫn). */
+/** Đường dẫn các tab của phân hệ đang mở. */
 export async function moduleTabs(page: Page): Promise<string[]> {
   return page.$$eval("nav[aria-label^='Chức năng của phân hệ'] a[href]", (as) =>
     as.map((a) => (a.getAttribute("href") ?? "").split("?")[0]),
   );
 }
 
-/** Đọc các thông báo nổi đang hiện. */
+/** Nội dung các thông báo nổi đang hiện. */
 export async function toasts(page: Page): Promise<string> {
   return (await page.locator("[data-sonner-toast]").allInnerTexts()).map((s) => s.replace(/\s+/g, " ")).join(" / ");
 }
 
-/** Mở chuông thông báo, trả về chữ trong hộp, rồi đóng. */
+/** Mở chuông thông báo, đọc nội dung rồi đóng. */
 export async function bellText(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Thông báo" }).first().click();
   const pop = page.locator("[data-radix-popper-content-wrapper]").last();

@@ -1,7 +1,6 @@
 /**
- * Câu giải thích hiện khi rê chuột lên một tab (`module-tabs.tsx`). Một câu ngắn, nói tab đó chứa gì.
- * Cặp `[trường, quản lý]` khi hai góc nhìn thấy phạm vi khác nhau (một trường / cả địa bàn).
- * Tab không có ở đây thì tooltip hiện tên đầy đủ của tab.
+ * Câu giải thích khi rê chuột lên một tab (`module-tabs.tsx`). Dùng cặp `[trường, quản lý]` khi hai góc nhìn thấy
+ * phạm vi khác nhau. Tab không có ở đây thì hiện tên đầy đủ.
  */
 export const TAB_HINTS: Record<string, string | [school: string, management: string]> = {
   // Quy trình của mỗi phân hệ
@@ -25,7 +24,7 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   departments_of_education: "Sở GD&ĐT quản lý trường",
   schools: "Danh sách trường trong địa bàn",
 
-  // Danh mục chung — tổ chức
+  // Danh mục chung: tổ chức
   education_levels: "Tiểu học, THCS, THPT",
   wards: "Phường, xã nơi trường đặt",
   room_types: "Phòng học, phòng bộ môn, sân, cổng…",
@@ -55,7 +54,7 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   school_classes: "Lớp học theo năm học",
   students: "Học sinh theo lớp — sĩ số lớp tự đếm",
 
-  // Báo cáo — tài sản
+  // Báo cáo thiết bị
   report_equipment_by_school: "Số thiết bị theo từng trường",
   report_equipment_by_catalog: "Số lượng theo từng thiết bị trong danh mục",
   report_equipment_by_status: "Đang dùng, trong kho",
@@ -81,7 +80,7 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   report_stale_schools: "Trường lâu chưa cập nhật dữ liệu",
   report_snapshots: "Báo cáo đã lưu lại để xem sau",
 
-  // Quản trị — tài khoản & phân quyền
+  // Quản trị: tài khoản và phân quyền
   users: "Tài khoản đăng nhập hệ thống",
   roles: "Vai trò và quyền của từng vai trò",
   permissions: "Danh sách quyền trên từng màn hình",

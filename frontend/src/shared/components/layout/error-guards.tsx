@@ -7,8 +7,8 @@ import { StatusScreen } from "@/shared/components/layout/status-screen";
 type Down = false | "offline" | "server";
 
 /**
- * Lỗi do không gọi được máy chủ. "offline": trình duyệt không gửi được yêu cầu (mất mạng) — báo MSG04.
- * "server": máy chủ trả 502 / 503 / 504 (đang khởi động lại, quá tải).
+ * Lỗi do không gọi được backend. "offline": trình duyệt không gửi được yêu cầu (mất mạng), báo MSG04.
+ * "server": trả 502, 503, 504 (đang khởi động lại hoặc quá tải).
  */
 function serverDown(error: unknown): Down {
   const e = error as { statusCode?: number; status?: number; response?: { status?: number }; name?: string; message?: string } | null;
@@ -18,9 +18,8 @@ function serverDown(error: unknown): Down {
 }
 
 /**
- * Màn 503 thay cho vùng nội dung khi máy chủ không phản hồi — thay vì các ô "Đang tải…" đứng mãi hay bảng trống không lời
- * giải thích. Theo dõi mọi truy vấn: một lượt hỏng vì máy chủ thì bật, một lượt thành công thì tự tắt. "Thử lại" gọi lại mọi
- * truy vấn đang mở.
+ * Màn 503 thay cho vùng nội dung khi backend không phản hồi. Theo dõi mọi truy vấn: một truy vấn hỏng vì
+ * backend thì bật, một truy vấn thành công thì tắt. "Thử lại" gọi lại mọi truy vấn đang mở.
  */
 export function ServerDownGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -50,10 +49,7 @@ export function ServerDownGate({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * Màn 500 khi một màn bị lỗi lúc hiển thị — thay cho trang trắng. Chỉ bọc vùng nội dung: menu, đầu trang vẫn dùng được.
- * Đổi màn (đường dẫn khác) là tự xoá lỗi.
- */
+/** Màn 500 khi một màn lỗi lúc vẽ. Chỉ bọc vùng nội dung nên menu vẫn dùng được, chuyển màn là xoá lỗi. */
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 

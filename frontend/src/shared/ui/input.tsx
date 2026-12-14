@@ -4,7 +4,7 @@ import { isSearchField, SEARCH_MAX } from "@/shared/lib/field-rules";
 import { cn } from "@/shared/lib/utils";
 
 function Input({ className, type, maxLength, ...props }: React.ComponentProps<"input">) {
-  // Ô tìm không truyền `maxLength` thì nhận mặc định `SEARCH_MAX` (xem `isSearchField`).
+  // Ô tìm không truyền `maxLength` thì lấy `SEARCH_MAX` (xem `isSearchField`).
   const max = maxLength ?? (isSearchField({ type, ...props }) ? SEARCH_MAX : undefined);
   return (
     <input

@@ -3,8 +3,8 @@ import { test, type Page } from "@playwright/test";
 import { ACCOUNTS, Recorder, shot, uiLogin, watch, type Role } from "./lib";
 
 /**
- * Đi qua MỌI màn trong menu (và mọi tab phân hệ) của từng vai, không ghi dữ liệu. Mỗi màn: lỗi JS, lỗi API, tiêu đề,
- * tràn ngang, thời gian tải, nút không có tên (khả năng tiếp cận). Thêm: màn hình điện thoại 390px cho vài màn chính.
+ * Mở mọi màn trong menu và mọi tab phân hệ của từng vai, không ghi dữ liệu. Kiểm lỗi JS, lỗi API, tiêu đề,
+ * tràn ngang, thời gian tải, nút không có tên. Vài màn chính kiểm thêm ở khổ điện thoại 390px.
  */
 test.describe.configure({ mode: "serial" });
 const rec = new Recorder("smoke");

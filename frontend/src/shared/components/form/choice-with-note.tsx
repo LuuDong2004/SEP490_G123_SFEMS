@@ -13,9 +13,8 @@ type Option = { value: string; label: string; disabled?: boolean };
 const NONE = "__none__";
 
 /**
- * Ô chọn có mục "Khác" là MỘT MÃ thật (luật máy chủ dựa vào nó) và phần ghi rõ lưu ở ô riêng: chọn "Khác" thì CHÍNH ô
- * này thành ô gõ phần ghi rõ — không hiện thêm ô "Ghi rõ …" bên dưới. Mũi tên bên phải mở lại danh sách. Khác
- * `SelectOrText` (chữ gõ tay thay cho mã): ở đây mã vẫn là "Khác", chữ gõ là phần ghi rõ.
+ * Ô chọn có mục "Khác" là một mã thật, phần ghi rõ lưu ở trường riêng. Chọn "Khác" thì ô này chuyển thành ô
+ * gõ phần ghi rõ, mũi tên bên phải mở lại danh sách. Khác với `SelectOrText`, ở đó chữ gõ tay thay cho mã.
  */
 export function ChoiceWithNote({ value, options, onChange, otherValue, note, onNoteChange, onNoteBlur, placeholder,
   notePlaceholder, disabled, invalid, clearable, noteMax = maxLengthOf("SHORT_TEXT") }: {
@@ -31,17 +30,17 @@ export function ChoiceWithNote({ value, options, onChange, otherValue, note, onN
   notePlaceholder?: string;
   disabled?: boolean;
   invalid?: boolean;
-  /** Có dòng "Bỏ chọn" khi đang có giá trị — chọn nó là `onChange("")`. */
+  /** Có dòng "Bỏ chọn" khi đang có giá trị, chọn dòng này gọi `onChange("")`. */
   clearable?: boolean;
   noteMax?: number;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  // Vừa chọn "Khác": ô gõ hiện ở lần vẽ sau, nên đánh dấu ở đây rồi trao con trỏ khi danh sách đóng.
+  // Ô gõ chỉ hiện ở lần vẽ sau, nên đánh dấu ở đây rồi đặt con trỏ khi danh sách đóng.
   const focusInput = useRef(false);
   const other = !!value && value === otherValue;
   const otherLabel = options.find((o) => o.value === otherValue)?.label ?? "Khác";
 
-  // Radix `Select` bắn `onValueChange("")` khi giá trị chưa khớp mục nào — không phải lựa chọn của người dùng.
+  // Radix `Select` gọi `onValueChange("")` khi giá trị chưa khớp mục nào, không phải do người dùng chọn.
   const pick = (v: string) => {
     if (!v) return;
     if (v === otherValue) focusInput.current = true;
@@ -104,9 +103,8 @@ type SelectNoteProps = {
 };
 
 /**
- * `SelectField` có mục "Khác" ghi rõ ngay trong ô (`ChoiceWithNote`): `name` là mã, `noteName` là phần ghi rõ. Phần ghi
- * rõ bắt buộc khi đang chọn "Khác" (`noteRules`); đổi sang mục khác thì phần ghi rõ bị xoá. Nằm trong `FormField` nên
- * nhãn tự có dấu * như mọi ô (bắt buộc khi lưu, hoặc khi trình qua `VoucherFormPage required`).
+ * `SelectField` có mục "Khác" ghi rõ ngay trong ô (`ChoiceWithNote`): `name` là mã, `noteName` là phần ghi rõ.
+ * Phần ghi rõ bắt buộc khi chọn "Khác" (`noteRules`), đổi sang mục khác thì bị xoá.
  */
 export function SelectNoteField(props: SelectNoteProps) {
   return (

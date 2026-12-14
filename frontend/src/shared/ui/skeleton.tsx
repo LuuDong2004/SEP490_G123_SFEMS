@@ -1,9 +1,6 @@
 import { cn } from "@/shared/lib/utils";
 
-/**
- * Khung chờ: khối nền nhạt có một vệt sáng lướt qua từ trái sang phải (kiểu iOS / Facebook) thay cho nhấp nháy mờ
- * — người dùng thấy "đang chạy" chứ không thấy "đứng hình".
- */
+/** Khung chờ có vệt sáng lướt qua từ trái sang phải. */
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

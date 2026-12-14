@@ -1,6 +1,6 @@
 import { StatusScreen } from "@/shared/components/layout/status-screen";
 
-/** Màn 404 — đường dẫn không khớp màn nào (gõ sai, liên kết cũ). */
+/** Màn 404 khi đường dẫn không khớp màn nào. */
 export function ErrorComponent() {
   return (
     <StatusScreen code="404" title="Không tìm thấy trang"

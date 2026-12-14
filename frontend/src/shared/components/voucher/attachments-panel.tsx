@@ -25,14 +25,14 @@ function size(bytes: number) {
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
-/** "02/11/2026 11:37" — gọn, đủ chỗ trong thẻ tệp (dạng "2 thg 11, 2026" bị cắt). */
+/** Ngày giờ dạng ngắn "02/11/2026 11:37". */
 function shortDateTime(value?: string | null) {
   const d = value ? new Date(value) : null;
   if (!d || Number.isNaN(d.getTime())) return "";
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** Biểu tượng theo loại tệp, để nhìn lưới là biết ảnh / bảng tính / văn bản. */
+/** Biểu tượng theo loại tệp. */
 function FileIcon({ file }: { file: AttachmentInfo }) {
   const type = file.contentType ?? "";
   const name = file.fileName.toLowerCase();
@@ -45,13 +45,9 @@ function FileIcon({ file }: { file: AttachmentInfo }) {
 }
 
 /**
- * Tệp đính kèm của một bản ghi: hoá đơn, biên bản, quyết định, ảnh thiết bị.
- *
- * <p>Tải về đi qua {@code kyInstance} rồi tạo liên kết tạm, không phải một thẻ
- * {@code <a href>} trỏ thẳng API: trình duyệt không gắn token vào liên kết thường,
- * và đưa token lên query string là để nó nằm lại trong lịch sử và nhật ký máy chủ.
- *
- * @param canWrite được thêm, xoá tệp — do bản ghi gốc quyết định
+ * Tệp đính kèm của một bản ghi. Tải về qua `kyInstance` rồi tạo liên kết tạm, vì liên kết `<a href>` không gắn
+ * được token và không nên đưa token lên địa chỉ.
+ * @param canWrite được thêm, xoá tệp, do bản ghi gốc quyết định
  */
 export function AttachmentsPanel({
   resource,
@@ -67,28 +63,25 @@ export function AttachmentsPanel({
   field,
   hint,
 }: {
-  /** Vẽ như một trường form (nhãn + vùng kéo thả, `FileDrop`) — cùng dáng với `PendingAttachments field` trước khi lưu. */
+  /** Vẽ như một trường của form (`FileDrop`), cùng dáng với `PendingAttachments field`. */
   field?: boolean;
-  /** Dòng phụ trong vùng kéo thả khi chưa có tệp (chỉ khi `field`). */
+  /** Dòng phụ trong vùng kéo thả khi chưa có tệp, chỉ dùng khi có `field`. */
   hint?: string;
-  /** Bắt buộc có ít nhất một tệp lúc trình — tiêu đề có dấu * như ô bắt buộc. */
+  /** Phải có ít nhất một tệp khi trình, tiêu đề có dấu *. */
   required?: boolean;
   resource: string;
   recordId: number | undefined;
   canWrite: boolean;
   description?: string;
-  /** Gọn: tiêu đề, số tệp và nút Thêm trên một hàng; mô tả thành chú thích khi rê chuột. */
+  /** Kiểu gọn: tiêu đề, số tệp và nút Thêm trên một hàng, mô tả hiện khi rê chuột. */
   compact?: boolean;
-  /** Tiêu đề khung — màn có hai khung tệp (vd. hồ sơ thiết bị: tệp của nó và hoá đơn nhập) phải gọi tên được từng khung. */
+  /** Tiêu đề khung, cần khi màn có hai khung tệp. */
   title?: string;
-  /** Một dòng luôn hiện dưới tiêu đề, kể cả khi gọn — vd. trên form sửa: tệp lưu ngay, không chờ nút Lưu. */
+  /** Một dòng luôn hiện dưới tiêu đề, kể cả khi gọn. */
   note?: string;
-  /** Lớp thêm cho khung — form trong hộp thoại bỏ viền thẻ (hộp thoại đã là khung). */
+  /** Class thêm cho khung, ví dụ bỏ viền khi nằm trong hộp thoại. */
   className?: string;
-  /**
-   * Khối trong hồ sơ (phòng, khối nhà, cơ sở), cùng khuôn với các khối lịch sử bên trên: tiêu đề chữ hoa nhỏ
-   * kèm số tệp, nút bên phải, không thẻ riêng; chưa có tệp thì một dòng viền đứt.
-   */
+  /** Là một khối trong hồ sơ (phòng, khối nhà, cơ sở): tiêu đề chữ hoa nhỏ, không có thẻ riêng. */
   section?: boolean;
 }) {
   const fill = useFillPanel();
@@ -97,7 +90,7 @@ export function AttachmentsPanel({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<PreviewSource | null>(null);
-  // Tệp đang chờ người dùng xác nhận xoá — bấm thùng rác chỉ mở hộp hỏi lại, xoá là không lấy lại được.
+  // Tệp đang chờ xác nhận xoá.
   const [removing, setRemoving] = useState<AttachmentInfo | null>(null);
   const key = ["attachments", resource, recordId];
 
@@ -147,8 +140,7 @@ export function AttachmentsPanel({
     }
   }
 
-  /** PDF và ảnh mở thẳng trong thẻ mới (trình duyệt tự xem được) — đọc thông tư không phải tải về. */
-  /** Xem trước ngay trong ứng dụng (ảnh, PDF, Word, văn bản) — không mở thẻ mới. */
+  /** Xem trước ngay trong ứng dụng (ảnh, PDF, Word, văn bản). */
   async function view(file: AttachmentInfo) {
     try {
       const blob = await kyInstance.get(`attachments/${file.id}/content`).blob();
@@ -203,12 +195,10 @@ export function AttachmentsPanel({
               onOpen: () => void (previewable(file.fileName, file.contentType) ? view(file) : download(file)),
               actions: (
                 <>
-                  {/* Nút "Tải về" */}
                   <Button type="button" variant="ghost" size="icon" className="size-8" title="Tải về" onClick={() => void download(file)}>
                     <Download />
                   </Button>
                   {canWrite ? (
-                    // Nút "Xoá tệp"
                     <Button type="button" variant="ghost" size="icon" className="size-8" title="Xoá tệp" disabled={busy} onClick={() => setRemoving(file)}>
                       <Trash2 className="text-destructive" />
                     </Button>
@@ -256,7 +246,6 @@ export function AttachmentsPanel({
                 if (e.target.files?.length) void upload(Array.from(e.target.files));
               }}
             />
-            {/* Nút "Thêm tệp" */}
             <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
               <Upload />
               Thêm tệp
@@ -268,7 +257,7 @@ export function AttachmentsPanel({
         {isLoading ? (
           <LoadingText />
         ) : files.length === 0 && fill ? (
-          // Trang riêng cao kín khung (hộp phòng → Hồ sơ, bản vẽ): biểu tượng + chữ đứng chính giữa (13/11/2026).
+          // Khối chiếm kín khung thì câu báo trống nằm giữa khung.
           <EmptyState icon={<Paperclip />} title="Chưa có tệp nào" />
         ) : files.length === 0 ? (
           <p className={cn("text-muted-foreground text-sm", section && "rounded-lg border border-dashed px-3 py-2.5")}>Chưa có tệp nào.</p>
@@ -292,17 +281,14 @@ export function AttachmentsPanel({
                 </button>
                 <div className="flex shrink-0">
                   {previewable(file.fileName, file.contentType) ? (
-                    // Nút "Xem"
                     <Button type="button" variant="ghost" size="icon" className="size-8" title="Xem" onClick={() => void view(file)}>
                       <Eye />
                     </Button>
                   ) : null}
-                  {/* Nút "Tải về" */}
                   <Button type="button" variant="ghost" size="icon" className="size-8" title="Tải về" onClick={() => void download(file)}>
                     <Download />
                   </Button>
                   {canWrite ? (
-                    // Nút "Xoá tệp"
                     <Button
                       type="button"
                       variant="ghost"

@@ -15,43 +15,24 @@ import { useConfirmDiscard } from "@/shared/components/form/unsaved-changes-guar
 import { cn } from "@/shared/lib/utils";
 
 type RouteDialogProps = PropsWithChildren<{
-  /** Heading of the dialog. */
+  /** Tiêu đề hộp thoại. */
   title: ReactNode;
-  /**
-   * Sub-heading. Always rendered: Radix uses it to describe the dialog to
-   * screen readers and warns when it is missing.
-   */
+  /** Dòng phụ dưới tiêu đề. Luôn phải có vì Radix dùng để mô tả hộp thoại cho trình đọc màn hình. */
   description: ReactNode;
-  /** Action row pinned below the scrollable body. */
+  /** Hàng nút dưới phần nội dung cuộn. */
   footer?: ReactNode;
-  /** Extra classes for the dialog surface. */
+  /** Class thêm cho hộp thoại. */
   className?: string;
-  /** Cỡ hộp thoại (`DialogContent`): form nhiều cột dùng `wideFit` / `wide` — không tự đặt `max-w-*`. */
+  /** Cỡ hộp thoại (`DialogContent`). Form nhiều cột dùng `wideFit` hoặc `wide`, không tự đặt `max-w-*`. */
   size?: ComponentProps<typeof DialogContent>["size"];
-  /** Extra classes for the scrollable body. */
+  /** Class thêm cho phần nội dung cuộn. */
   bodyClassName?: string;
 }>;
 
 /**
- * A dialog that *is* a route.
- *
- * The `create` / `edit` / `show` / `clone` routes of a resource are nested
- * under its `list` route (see `routes.tsx`), so the table stays mounted behind
- * the overlay and its filters, sorting and pagination survive the round trip.
- *
- * Because the dialog is the route, every way of dismissing it — the close
- * button, `Esc`, a click on the overlay, or a `<DialogClose>` inside `footer` —
- * navigates back to the list instead of flipping local state. The navigation
- * replaces the current entry, so `Back` returns to wherever the user was before
- * opening the dialog rather than re-opening it.
- *
- * That `replace` is also why the dismissal has to ask about unsaved changes
- * itself. `UnsavedChangesGuard` watches the history navigator's `push` and `go`,
- * which is every ordinary navigation, and deliberately leaves `replace` alone —
- * it is what `syncWithLocation` and the `<Navigate replace>` redirects ride on,
- * so guarding it would fire on a list syncing its own query string behind this
- * very dialog. `useConfirmDiscard` is the dismissal saying it is a dismissal.
- * With no unsaved edits it runs straight through.
+ * Hộp thoại là một route con của danh sách (xem `routes.tsx`), nên bảng phía sau giữ nguyên bộ lọc và trang.
+ * Đóng bằng cách nào cũng là quay về danh sách bằng `replace`, để nút Back của trình duyệt không mở lại hộp thoại.
+ * `UnsavedChangesGuard` không chặn `replace` nên ở đây phải tự hỏi qua `useConfirmDiscard`.
  */
 export function RouteDialog({
   title,

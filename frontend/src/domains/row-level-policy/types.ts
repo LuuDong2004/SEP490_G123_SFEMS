@@ -1,22 +1,8 @@
-/**
- * The `row_level_policies` resource as the API reports it, plus the metadata
- * that drives the condition builder.
- *
- * The shapes here mirror `RowLevelPolicyResponse` and `PolicyMetadataResponse`
- * on the backend. Nothing generates one from the other, so both sides are
- * changed together — the same hand-upheld contract the rest of this API has.
- */
+/** Phạm vi dữ liệu theo dòng, khớp với `RowLevelPolicyResponse` và `PolicyMetadataResponse` ở backend. */
 
 import { ACTION_LABELS } from "@/domains/permission/types";
 
-/**
- * A condition tree, exactly as the backend stores it.
- *
- * The grammar is four node shapes and two value shapes, and that is the whole
- * of it. Nothing here can call a method, construct a type or name a bean —
- * which is what makes a policy editable from a screen without being an
- * execution surface.
- */
+/** Cây điều kiện, đúng dạng backend lưu. Chỉ có so sánh trường với giá trị, không gọi được hàm nào. */
 export type ScopeNode =
   | { all: ScopeNode[] }
   | { any: ScopeNode[] }
@@ -26,13 +12,13 @@ export type ScopeNode =
 export type ScopeLeaf = {
   field: string;
   op: string;
-  /** Absent for `isNull` and `isNotNull`, which take no operand at all. */
+  /** `isNull` và `isNotNull` không có giá trị này. */
   value?: ScopeValue;
 };
 
 export type ScopeValue = { lit: unknown } | { ctx: string };
 
-/** The empty tree: always true, which is to say the full scope. */
+/** Cây rỗng, luôn đúng, tức là thấy toàn bộ. */
 export const EMPTY_SCOPE: ScopeNode = { all: [] };
 
 export type PolicyKind = "SCOPE" | "FILTER";
@@ -40,7 +26,7 @@ export type PolicyKind = "SCOPE" | "FILTER";
 export type RowLevelPolicy = {
   id: number;
   kind: PolicyKind;
-  /** Null, and only null, for a FILTER — which is what makes a FILTER inescapable. */
+  /** FILTER không gắn với vai nào (null) nên áp dụng cho mọi người. */
   role: { id: number; code: string; name: string } | null;
   resource: string;
   action: "read" | "write" | "delete";
@@ -49,21 +35,12 @@ export type RowLevelPolicy = {
   description: string | null;
   scope: ScopeNode;
   /**
-   * The `WITH CHECK` clause — what the row may look like *after* a write.
-   *
-   * Null means "the same as `scope`", which is Postgres's default and the safe
-   * one: the same condition on both sides is what stops a row being pushed out
-   * of its writer's own sight. It has to be separable, because the two clauses
-   * answer different questions once the condition is about workflow state
-   * rather than ownership — "you may edit drafts" must not also mean "and never
-   * publish one".
+   * Điều kiện mà dòng phải thoả sau khi ghi. Null thì dùng luôn `scope`.
+   * Tách riêng vì có trường hợp được sửa bản nháp và được chuyển nó sang trạng thái khác.
    */
   checkScope: ScopeNode | null;
   enabled: boolean;
-  /**
-   * Why the loader had to disable this. Shown beside the policy rather than
-   * only logged, because the person who can fix it is looking at this screen.
-   */
+  /** Lý do hệ thống phải tắt chính sách này, hiện ngay trên màn hình. */
   invalidReason: string | null;
   source: string;
   createdBy: { id: number; username: string; fullName: string } | null;
@@ -72,15 +49,15 @@ export type RowLevelPolicy = {
   updatedAt: string | null;
 };
 
-/** What `/metadata` answers: everything the builder needs to offer only valid choices. */
+/** Dữ liệu `/metadata` để bộ soạn điều kiện chỉ hiện các lựa chọn hợp lệ. */
 export type PolicyMetadata = {
   resource: string;
   defaultScope: "FULL" | "NONE";
   fields: MetadataField[];
   context: MetadataContext[];
-  /** Fields a `write` policy may not mention, because their value only exists after the flush. */
+  /** Các trường không dùng được trong chính sách `write`, vì giá trị chỉ có sau khi lưu. */
   notCheckSafe: string[];
-  /** Policies declared in source. Read-only here, but shown, so the whole rule set is visible. */
+  /** Các chính sách khai trong code, chỉ xem. */
   designTime: {
     kind: PolicyKind;
     action: string;
@@ -93,16 +70,12 @@ export type MetadataField = {
   path: string;
   type: "enum" | "long" | "number" | "boolean" | "date" | "datetime" | "string";
   nullable: boolean;
-  /** Enum constants, so the value input is a dropdown rather than free text. */
+  /** Các giá trị của enum, có thì ô nhập thành ô chọn. */
   values: string[];
   operators: string[];
   /**
-   * Whether a `not` on this field needs the three-valued-logic warning.
-   *
-   * `not(assignee.id = me)` does not match a task with no assignee: a null
-   * makes the comparison UNKNOWN, and UNKNOWN refuses the row. Saying so at the
-   * moment somebody writes the `not` — and offering the `isNull` branch beside
-   * it — is far better than letting the list and the save disagree later.
+   * Dùng `not` trên trường này có cần cảnh báo không. Trường trống thì phép so sánh không đúng cũng không sai,
+   * nên `not(assignee.id = me)` không khớp dòng chưa có người phụ trách.
    */
   warnNotNull: boolean;
 };
@@ -110,7 +83,7 @@ export type MetadataField = {
 export type MetadataContext = {
   key: string;
   type: string;
-  /** A set, so it works only with `in` and `notIn`. */
+  /** Giá trị là một tập, chỉ dùng được với `in` và `notIn`. */
   collection: boolean;
 };
 
@@ -148,23 +121,23 @@ export type ExplainRule = {
   role: string | null;
   name: string;
   reads: string;
-  /** The `WITH CHECK` half, only when it says something `reads` does not. */
+  /** Điều kiện sau khi ghi, chỉ có khi khác với `reads`. */
   checks: string | null;
   applies: boolean;
 };
 
 export const ACTIONS = ["read", "write", "delete"] as const;
 
-/** Operators that take no operand at all, so the value input disappears entirely. */
+/** Các phép so sánh không cần giá trị, khi đó ẩn ô nhập. */
 export const NULLARY_OPERATORS = new Set(["isNull", "isNotNull"]);
 
-/** Operators that take a set rather than one value. */
+/** Các phép so sánh nhận nhiều giá trị. */
 export const SET_OPERATORS = new Set(["in", "notIn"]);
 
-/** Operators that take exactly two bounds. */
+/** Các phép so sánh nhận hai mốc. */
 export const RANGE_OPERATORS = new Set(["between"]);
 
-/** How each operator reads, so the builder does not make people learn the wire names. */
+/** Nhãn tiếng Việt của từng phép so sánh. */
 export const OPERATOR_LABELS: Record<string, string> = {
   eq: "bằng",
   ne: "khác",
@@ -190,7 +163,7 @@ export function actionLabel(action: string): string {
   return ACTION_LABELS[action] ?? action;
 }
 
-/** Nhãn hiển thị của từng loại chính sách; giá trị enum vẫn là tiếng Anh. */
+/** Nhãn của từng loại chính sách. */
 export const KIND_LABELS: Record<string, string> = {
   SCOPE: "Phạm vi",
   FILTER: "Bộ lọc",

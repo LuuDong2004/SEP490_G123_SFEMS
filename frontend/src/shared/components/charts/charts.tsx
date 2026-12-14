@@ -18,11 +18,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { HelpHint } from "@/shared/components/form/help-hint";
 
-/**
- * Khung một biểu đồ: tiêu đề bên trái, bộ chọn kỳ bên phải, một đường kẻ mảnh dưới đầu
- * thẻ. Mọi biểu đồ trên bảng điều khiển và màn báo cáo dùng chung khung này để đọc như
- * một hệ, không phải mỗi thẻ một kiểu.
- */
+/** Khung của một biểu đồ: tiêu đề bên trái, bộ chọn kỳ bên phải. Dùng chung cho trang chủ và báo cáo. */
 export function ChartCard({
   title,
   description,
@@ -36,10 +32,7 @@ export function ChartCard({
   action?: ReactNode;
   children: ReactNode;
   className?: string;
-  /**
-   * Không viền thẻ — khi nằm chung một khung với nội dung khác (biểu đồ + bảng báo cáo). KHÔNG thu gọn được: thu gọn
-   * thì khung bên cạnh vẫn giữ chiều cao, để lại một vùng trắng lớn (góp ý của người dùng) — biểu đồ luôn hiện.
-   */
+  /** Bỏ viền thẻ, dùng khi biểu đồ nằm chung khung với nội dung khác. */
   bare?: boolean;
 }) {
   const Frame = bare ? "section" : Card;
@@ -85,10 +78,7 @@ export function RangeSelect({
 
 export type Slice = { key: string; label: string; count: number };
 
-/**
- * Một dải gradient SVG cho mỗi loạt — từ màu loạt sang chính nó pha sáng. GỌI NHƯ HÀM, không
- * như component: Recharts chỉ vẽ con trực tiếp mà nó nhận ra, và bỏ qua một <SeriesGradients/>.
- */
+/** Dải màu SVG cho từng loạt. Phải gọi như hàm vì Recharts chỉ nhận các con trực tiếp mà nó biết. */
 function seriesGradients({ id, keys, dir }: { id: string; keys: string[]; dir: "down" | "diag" }) {
   const [x2, y2] = dir === "down" ? ["0", "1"] : ["1", "1"];
   return (
@@ -103,10 +93,10 @@ function seriesGradients({ id, keys, dir }: { id: string; keys: string[]; dir: "
   );
 }
 
-/** Đang giảm chuyển động (Tuỳ chỉnh → Hiệu ứng chuyển động) thì biểu đồ hiện thẳng, không chạy. */
+/** Người dùng bật giảm chuyển động thì biểu đồ hiện ngay, không chạy hiệu ứng. */
 const reducedMotion = isMotionReduced;
 
-/** Con số đếm từ giá trị cũ (lần đầu: 0) lên giá trị mới, nhanh rồi chậm dần (~0,9 giây). */
+/** Số chạy dần từ giá trị cũ lên giá trị mới. */
 function useCountUp(value: number, ms = 900) {
   const [shown, setShown] = useState(reducedMotion() ? value : 0);
   const from = useRef(shown);
@@ -135,12 +125,12 @@ function CountUp({ value, className }: { value: number; className?: string }) {
   return <span className={className}>{count.format(useCountUp(value))}</span>;
 }
 
-/** Ô màu chú giải: cùng dải gradient với loạt. */
+/** Ô màu của chú giải, cùng dải màu với loạt. */
 function Swatch({ color }: { color: string }) {
   return <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: seriesGradient(color, 135) }} />;
 }
 
-/** Tỷ lệ của một phần: dưới 1% thì ghi một chữ số lẻ — 10 trên 5609 mà ghi 0% là sai. */
+/** Phần trăm của một phần. Dưới 1% thì ghi một số lẻ để không thành 0%. */
 const sharePercent = (part: number, total: number) => {
   const share = total ? (part / total) * 100 : 0;
   if (share > 0 && share < 1) return share < 0.1 ? "<0,1" : share.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
@@ -148,9 +138,8 @@ const sharePercent = (part: number, total: number) => {
 };
 
 /**
- * Vòng tròn cơ cấu + bảng chú giải (số lượng, %). Tổng nằm giữa vòng. Mỗi phần một
- * màu theo thứ tự cố định; chú giải luôn có nên không bao giờ đọc bằng màu một mình.
- * Tối đa 5 phần — nhiều hơn thì người gọi gộp trước.
+ * Biểu đồ vòng kèm chú giải (số lượng, phần trăm), tổng nằm giữa vòng.
+ * Tối đa 5 phần, nhiều hơn thì nơi gọi phải gộp trước.
  */
 export function DonutBreakdown({
   items,
@@ -160,17 +149,14 @@ export function DonutBreakdown({
   onPick,
   bars,
 }: {
-  /**
-   * Biểu đồ ĐỨNG MỘT MÌNH chiếm cả bề ngang khung: vòng tròn gọn bên trái, mỗi dòng chú giải có thêm thanh ngang dài
-   * theo số lượng, lấp kín bề ngang — không còn vòng nhỏ giữa khung và chú giải bị đẩy ra mép (góp ý của người dùng).
-   */
+  /** Dùng khi biểu đồ đứng một mình: mỗi dòng chú giải có thêm thanh ngang theo số lượng để lấp bề ngang. */
   bars?: boolean;
   items: Slice[];
   unit: string;
   emptyText?: string;
-  /** Bấm một phần của vòng hoặc một dòng chú giải (phần có số > 0) — báo cáo mở số liệu chi tiết của mục đó. */
+  /** Bấm một phần của vòng hoặc một dòng chú giải có số lớn hơn 0. */
   onPick?: (slice: Slice) => void;
-  /** Thẻ rộng (trang tổng hợp): vòng to hơn, vòng và chú giải rải đều bề ngang — không dồn giữa để trống hai bên. */
+  /** Dùng cho thẻ rộng: vòng to hơn, vòng và chú giải chia đều bề ngang. */
   spread?: boolean;
 }) {
   const total = items.reduce((s, i) => s + i.count, 0);
@@ -180,14 +166,14 @@ export function DonutBreakdown({
   const shown = items.filter((i) => i.count > 0);
   const gid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const animate = !reducedMotion();
-  // Dữ liệu vòng giữ nguyên tham chiếu giữa các lần vẽ: mảng mới mỗi lần là Recharts chạy lại hiệu ứng từ đầu.
+  // Giữ nguyên tham chiếu dữ liệu, mảng mới thì Recharts chạy lại hiệu ứng từ đầu.
   const sig = shown.map((i) => `${i.key}:${i.count}`).join("|");
   const pieData = useMemo(
     () => (total ? shown.map((it) => ({ ...it, fill: `var(--color-${it.key})` })) : [{ key: "__empty", label: emptyText, count: 1 }]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sig, total, emptyText],
   );
-  // Phần đang được trỏ (trên vòng hoặc trên dòng chú giải) phồng ra; dòng chú giải tương ứng sáng lên.
+  // Phần đang được trỏ: phồng ra trên vòng và sáng lên ở chú giải.
   const [active, setActive] = useState<string | null>(null);
   const activeIndex = active ? shown.findIndex((i) => i.key === active) : -1;
   const max = Math.max(0, ...items.map((i) => i.count));
@@ -199,12 +185,12 @@ export function DonutBreakdown({
         className={cn("aspect-square shrink-0", spread ? "size-52" : "size-48", animate && total > 0 && "animate-donut-sweep", onPick && total > 0 && "[&_.recharts-pie-sector]:cursor-pointer")}>
         <PieChart>
           {seriesGradients({ id: gid, keys: items.map((i) => i.key), dir: "diag" })}
-          {/* Không chú thích nổi khi rê chuột: dòng chú giải của phần đang trỏ đã sáng lên kèm số — ô nổi chỉ che vòng. */}
+          {/* Không dùng tooltip vì chú giải đã hiện số, tooltip chỉ che mất vòng. */}
           <Pie
             data={pieData}
             dataKey="count"
             nameKey="key"
-            // Chừa mép cho phần đang chọn phồng ra (+9px) mà không bị cắt ở cạnh khung.
+            // Chừa mép để phần phồng ra không bị cắt.
             innerRadius="62%"
             outerRadius="90%"
             paddingAngle={total && shown.length > 1 ? 2 : 0}
@@ -212,8 +198,8 @@ export function DonutBreakdown({
             startAngle={90}
             endAngle={-270}
             strokeWidth={0}
-            // Vòng vẽ dần quanh tâm (theo chiều kim đồng hồ từ 12 giờ), nhanh rồi chậm dần.
-            // Hiệu ứng vẽ của Recharts không chạy ổn trong khung tự đo cỡ — vòng vẽ dần bằng mặt nạ CSS ở khối bọc.
+            // Tắt hiệu ứng của Recharts vì không chạy ổn trong khung tự đo cỡ, vòng vẽ dần bằng mặt nạ CSS ở khối
+            // bọc.
             isAnimationActive={false}
             activeIndex={activeIndex >= 0 ? activeIndex : undefined}
             activeShape={(p: any) => (
@@ -232,19 +218,16 @@ export function DonutBreakdown({
           </Pie>
         </PieChart>
       </ChartContainer>
-        {/* Tổng ở giữa vòng: khối riêng đè lên biểu đồ để con số đếm lên mà không bắt cả vòng vẽ lại. */}
+        {/* Tổng ở giữa là khối riêng đè lên biểu đồ để số chạy không làm vẽ lại cả vòng. */}
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <CountUp value={total} className="text-foreground text-2xl leading-none font-bold tabular-nums" />
           <span className="text-muted-foreground mt-1 text-xs">{unit}</span>
         </div>
       </div>
-      {/* Chú giải là một cột gọn cạnh vòng tròn, không kéo hết bề ngang thẻ: nhãn ở đầu
-          này, số ở tận đầu kia là một khoảng trống mắt phải đi qua để ghép hai thứ lại. */}
-      {/* Chú giải rộng vừa đủ đọc (số không xa tên); khoảng trống còn lại chia đều hai mép và khe giữa vòng với chú
-          giải (`justify-evenly`) — không dồn thành một mảng trống lớn ở một bên (theo trưởng nhóm). */}
+      {/* Chú giải rộng vừa đủ, khoảng trống còn lại chia đều hai bên. */}
       <ul className={cn("w-full text-sm", bars ? "min-w-0" : "max-w-80 min-w-52 flex-1")}>
         {items.map((it, i) => (
-          // Các dòng hiện lần lượt từ trên xuống; trỏ vào dòng nào thì phần đó trên vòng phồng ra.
+          // Các dòng hiện lần lượt từ trên xuống.
           <li key={it.key} onMouseEnter={() => it.count > 0 && setActive(it.key)} onMouseLeave={() => setActive(null)}
             {...(onPick && it.count > 0 ? {
               role: "button",
@@ -260,7 +243,7 @@ export function DonutBreakdown({
             } : {})}
             style={{
               animationDelay: `${200 + i * 70}ms`,
-              // Dòng đang chọn nổi lên như một thẻ: nền pha màu của chính nhóm đó, viền mảnh cùng màu, bóng đổ.
+              // Dòng đang chọn có nền và viền theo màu của nhóm.
               ...(active === it.key ? {
                 background: `color-mix(in srgb, ${seriesColor(i)} 12%, var(--card))`,
                 boxShadow: `0 10px 22px -12px color-mix(in srgb, ${seriesColor(i)} 70%, transparent), 0 0 0 1px color-mix(in srgb, ${seriesColor(i)} 35%, transparent)`,
@@ -272,7 +255,7 @@ export function DonutBreakdown({
             <Swatch color={seriesColor(i)} />
             <span className={cn("text-foreground min-w-0 truncate", bars ? "w-[38%] shrink-0" : "flex-1")} title={bars ? it.label : undefined}>{it.label}</span>
             {bars ? (
-              // Thanh dài theo số lượng so với nhóm lớn nhất; nhóm 0 vẫn có rãnh rỗng để thấy là có nhóm đó.
+              // Thanh dài theo số lượng so với nhóm lớn nhất. Nhóm bằng 0 vẫn có rãnh trống.
               <span className="bg-muted relative h-2 min-w-0 flex-1 overflow-hidden rounded-full">
                 <span className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-700 ease-out"
                   style={{ width: `${max ? (it.count / max) * 100 : 0}%`, background: seriesGradient(seriesColor(i), 90) }} />
@@ -285,7 +268,6 @@ export function DonutBreakdown({
             </span>
           </li>
         ))}
-        {/* Tỷ lệ % trên cái gì: rê chuột vào ô % — không ghi công thức dưới chú giải. */}
         {total && onPick ? <li className="text-muted-foreground pt-1.5 text-xs">Bấm từng mục để xem chi tiết.</li> : null}
       </ul>
     </div>
@@ -294,11 +276,7 @@ export function DonutBreakdown({
 
 export type Series = { key: string; label: string };
 
-/**
- * Cột nhóm theo trục thời gian / danh mục: mỗi loạt một cột, đầu cột bo 4px, khe 2px
- * giữa các cột, lưới ngang mờ, chú giải dưới. Một trục Y duy nhất — hai đại lượng khác
- * đơn vị thì hai biểu đồ.
- */
+/** Biểu đồ cột nhóm theo thời gian hoặc danh mục, mỗi loạt một cột, chung một trục Y. */
 export function GroupedBars({
   data,
   xKey,
@@ -314,11 +292,11 @@ export function GroupedBars({
   series: Series[];
   xFormatter?: (v: string) => string;
   height?: string;
-  /** Bấm một cột: nhận dòng dữ liệu của nhóm đó. */
+  /** Bấm một cột, nhận dòng dữ liệu của nhóm đó. */
   onPick?: (row: Record<string, any>) => void;
-  /** Xếp chồng (cơ cấu trong một cột) thay vì đặt cạnh nhau. */
+  /** Xếp chồng các loạt trong một cột thay vì đặt cạnh nhau. */
   stacked?: boolean;
-  /** Hiện chú thích màu dưới biểu đồ (mặc định có khi nhiều hơn một loạt). */
+  /** Hiện chú giải màu dưới biểu đồ, mặc định có khi nhiều hơn một loạt. */
   legend?: boolean;
 }) {
   const config: ChartConfig = Object.fromEntries(
@@ -346,9 +324,9 @@ export function GroupedBars({
             stackId={stacked ? "a" : undefined}
             cursor={onPick ? "pointer" : undefined}
             onClick={onPick ? (entry: any) => onPick(entry.payload) : undefined}
-            // Ít nhóm (vd. hai tháng) thì cột rộng ra — 18px trên một trục 1.500px trông như vạch kẻ.
+            // Ít nhóm thì cho cột rộng hơn để không trông như vạch kẻ.
             maxBarSize={stacked ? 36 : data.length <= 4 ? 40 : 18}
-            // Cột mọc từ đáy lên, các loạt nối nhau một nhịp.
+            // Cột mọc từ đáy lên, các loạt lần lượt nối nhau.
             isAnimationActive={!reducedMotion()}
             animationBegin={150 + i * 120}
             animationDuration={900}
@@ -360,7 +338,7 @@ export function GroupedBars({
   );
 }
 
-/** Ô chỉ số: nhãn, số lớn, dòng phụ; biểu tượng trong một ô vuông tô nhẹ. */
+/** Ô chỉ số: nhãn, số lớn, dòng phụ và biểu tượng. */
 export function StatTile({
   icon,
   label,
@@ -375,22 +353,20 @@ export function StatTile({
   label: ReactNode;
   value: ReactNode;
   hint?: ReactNode;
-  /** Ô "?" cạnh nhãn: con số này tính từ đâu, theo công thức nào. */
+  /** Lời giải thích cách tính, hiện ở dấu "?" cạnh nhãn. */
   info?: ReactNode;
   tone?: "primary" | "warning" | "destructive" | "success";
   href?: string;
-  /** Không thẻ riêng — một ô trong dải chỉ số. */
+  /** Không có thẻ riêng, dùng khi là một ô trong dải chỉ số. */
   flat?: boolean;
 }) {
   const toneClass = {
-    // Biểu tượng không nền: chỉ tô màu theo sắc thái — ô màu đặc / nền nhạt sau mỗi icon làm dải chỉ số nặng.
     primary: "text-primary",
     warning: "text-warning-text",
     destructive: "text-destructive-text",
     success: "text-success-text",
   }[tone];
-  // Ô trong dải chỉ số: biểu tượng nhỏ đi cùng nhãn, số to bên dưới, chú thích xuống dòng được — biểu tượng to
-  // đứng riêng bên trái làm nội dung dồn về một góc ô và cắt cụt chú thích.
+  // Trong dải chỉ số: biểu tượng nhỏ cạnh nhãn, số to bên dưới, chú thích được xuống dòng.
   const body = flat ? (
     <div className={cn("h-full px-5 py-4", href && "hover:bg-accent/40 transition-colors")}>
       <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
@@ -422,13 +398,12 @@ export function StatTile({
 const compact = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 });
 const shorten = (v: string, max = 14) => (v.length > max ? `${v.slice(0, max - 1)}…` : v);
 
-/** Số trên trục: ghi đủ chữ số, chỉ rút gọn từ trăm nghìn trở lên ("6 N" không ai đọc ra 6000). */
+/** Số trên trục, chỉ rút gọn từ một trăm nghìn trở lên. */
 const axisNumber = (v: number) => (Math.abs(v) < 100_000 ? count.format(v) : compact.format(v));
 
 /**
- * Biểu đồ cột dọc theo nhóm (trường, loại thiết bị, phòng…): một loạt là cột đơn, nhiều loạt thì xếp chồng thành cơ
- * cấu trong từng cột. Nhãn trục rút gọn (đủ tên ở ô nổi khi rê chuột); nhiều nhóm thì nghiêng nhãn. Vẽ `limit` nhóm
- * đầu — người gọi sắp trước, phần còn lại xem ở số liệu chi tiết.
+ * Biểu đồ cột dọc theo nhóm (trường, loại thiết bị, phòng), nhiều loạt thì xếp chồng. Nhãn trục rút gọn,
+ * tên đầy đủ hiện khi rê chuột. Chỉ vẽ `limit` nhóm đầu, nơi gọi phải sắp xếp trước.
  */
 export function ColumnChart({
   rows,
@@ -443,10 +418,10 @@ export function ColumnChart({
   labelKey: string;
   series: Series[];
   limit?: number;
-  /** Bấm một cột: nhận dòng dữ liệu của nhóm đó. */
+  /** Bấm một cột, nhận dòng dữ liệu của nhóm đó. */
   onPick?: (row: Record<string, any>) => void;
   height?: string;
-  /** Đơn vị trong ô nổi khi chỉ có một loạt ("tài sản", "phiếu"). */
+  /** Đơn vị hiện trong tooltip khi chỉ có một loạt. */
   unit?: string;
 }) {
   const data: Record<string, unknown>[] = rows.slice(0, limit).map((r) => ({ ...r, __label: String(r[labelKey] ?? "Chưa phân loại") }));
@@ -456,8 +431,7 @@ export function ColumnChart({
   const gid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const tilt = data.length > 5;
   const stacked = series.length > 1;
-  // Dữ liệu đổi (chuyển báo cáo, đổi bộ lọc) thì dựng lại biểu đồ: Recharts chạy hiệu ứng từ hình cột CŨ, chuyển giữa
-  // hai bộ dữ liệu khác số nhóm là cột lệch chỗ, thiếu cột.
+  // Dữ liệu đổi thì dựng lại biểu đồ, vì Recharts chuyển từ hình cột cũ nên số nhóm khác nhau sẽ lệch cột.
   const sig = data.map((d) => [d.__label, ...series.map((x) => d[x.key])].join(":")).join("|") + series.map((x) => x.key).join(",");
   return (
     <div className="space-y-1.5">
@@ -491,7 +465,7 @@ export function ColumnChart({
   );
 }
 
-/** Đường xu hướng theo thời gian (tháng): mỗi loạt một vùng tô nhạt dưới đường — thấy ngay tháng nào tăng, giảm. */
+/** Biểu đồ đường theo tháng, mỗi loạt một vùng tô nhạt dưới đường. */
 export function TrendArea({
   data,
   xKey,
@@ -532,10 +506,7 @@ export function TrendArea({
   );
 }
 
-/**
- * Đồng hồ tỷ lệ (nửa vòng): một con số % lớn ở giữa, cung tô theo mức — đạt (≥ `good`) xanh, giữa vàng, thấp đỏ.
- * Dành cho chỉ số "bao nhiêu phần trăm" (hồ sơ chuẩn, đang dùng, đáp ứng định mức) — đọc nhanh hơn một ô số.
- */
+/** Đồng hồ phần trăm nửa vòng: từ `good` trở lên màu xanh, từ `warn` màu vàng, thấp hơn màu đỏ. */
 export function Meter({
   percent,
   label,
@@ -553,7 +524,7 @@ export function Meter({
   const shown = useCountUp(p);
   const color = percent == null ? "var(--muted-foreground)"
     : p >= good ? "var(--success)" : p >= warn ? "var(--warning)" : "var(--destructive)";
-  // Nửa vòng bán kính 80, tâm (100, 100): dài π·80 ≈ 251.
+  // Nửa vòng bán kính 80 nên dài π·80.
   const len = Math.PI * 80;
   return (
     <div className="my-auto flex flex-col items-center gap-1 py-2">

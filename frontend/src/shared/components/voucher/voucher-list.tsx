@@ -30,15 +30,13 @@ import { APPROVAL_STEP_LABELS, VOUCHER_STATUS_LABELS, voucherStatusText, type Ap
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Trạng thái phiếu — câu hỏi đầu tiên ở một danh sách phiếu ("cái nào còn nháp", "cái nào đang chờ"). */
 const STATUS_OPTIONS = Object.entries(VOUCHER_STATUS_LABELS).map(([value, label]) => ({ value, label }));
 
 const role = (step: ApprovalStep) => APPROVAL_STEP_LABELS[step].charAt(0).toUpperCase() + APPROVAL_STEP_LABELS[step].slice(1);
 
 /**
- * Cột "Người duyệt": VAI TRÒ duyệt, không phải tên người (tên xem ở quá trình duyệt của phiếu). Đang chờ: vai trò bước
- * đang chờ. Nháp / bị trả về: vai trò bước đầu, kèm "(khi trình)". Đã duyệt xong: vai trò bước CUỐI (người chốt). Bị từ
- * chối / đã huỷ: không còn ai duyệt.
+ * Cột "Người duyệt" ghi vai trò, không ghi tên. Đang chờ là bước đang chờ, nháp là bước đầu kèm "(khi trình)",
+ * đã duyệt xong là bước cuối. Bị từ chối hoặc đã huỷ thì không còn ai duyệt.
  */
 function ApproverRoleCell({ voucher, chain }: { voucher: VoucherBase; chain: ApprovalStep[] }) {
   if (voucher.status === "PENDING" && voucher.approvalStep) return <span className="font-medium">{role(voucher.approvalStep)}</span>;
@@ -49,7 +47,7 @@ function ApproverRoleCell({ voucher, chain }: { voucher: VoucherBase; chain: App
   return <span className="text-muted-foreground text-xs">Không còn chờ duyệt</span>;
 }
 
-/** Chữ của cột "Người duyệt" trong tệp Excel — cùng luật với {@link ApproverRoleCell}. */
+/** Chữ của cột "Người duyệt" trong tệp Excel, cùng luật với {@link ApproverRoleCell}. */
 function approverRoleText(voucher: VoucherBase, chain: ApprovalStep[]): string {
   if (voucher.status === "PENDING" && voucher.approvalStep) return role(voucher.approvalStep);
   if (voucher.status === "DRAFT" && chain.length) return `${role(chain[0])} (khi trình)`;
@@ -57,14 +55,7 @@ function approverRoleText(voucher: VoucherBase, chain: ApprovalStep[]): string {
   return "Không còn chờ duyệt";
 }
 
-/**
- * Màn danh sách của một loại phiếu: số phiếu, các cột riêng, trạng thái, trường,
- * thao tác. Bộ lọc luôn có số phiếu và trạng thái, cộng các ô riêng; nút "Chờ tôi
- * duyệt" hiện với người duyệt được.
- *
- * <p>Nút Sửa / Xoá trên từng dòng hiện theo {@code _actions} của server — phiếu
- * đã trình không có nút Sửa, thay vì có nút rồi trả về lỗi.
- */
+/** Màn danh sách của một loại phiếu. Nút Sửa, Xoá trên từng dòng hiện theo `_actions` của backend. */
 export function VoucherList<T extends VoucherBase>({
   resource,
   columns,
@@ -73,11 +64,11 @@ export function VoucherList<T extends VoucherBase>({
 }: {
   resource: string;
   columns: ColumnDef<T, any>[];
-  /** Các bước duyệt của loại phiếu (cố định) — có thì thêm cột "Người duyệt" sau cột trạng thái. */
+  /** Các bước duyệt của loại phiếu. Có thì thêm cột "Người duyệt" sau cột trạng thái. */
   approvalChain?: ApprovalStep[];
   /**
-   * Chọn nhiều phiếu để làm một việc chung (vd. đề xuất đã duyệt → lập kế hoạch): cột ô chọn đầu bảng, chỉ dòng
-   * `selectable` mới có ô; `action` là nút trên hàng công cụ, nhận các id đang chọn.
+   * Chọn nhiều phiếu để làm một việc chung, ví dụ lập kế hoạch từ các đề xuất đã duyệt. Chỉ dòng
+   * `selectable` mới có ô chọn, `action` là nút trên hàng công cụ, nhận các id đang chọn.
    */
   selection?: {
     enabled: boolean;
@@ -92,11 +83,11 @@ export function VoucherList<T extends VoucherBase>({
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
-  // Tài khoản của một trường chỉ thấy phiếu của trường mình — cột Trường lặp một tên ở mọi dòng.
+  // Tài khoản của một trường chỉ thấy phiếu trường mình nên không cần cột Trường.
   const { perspective } = usePerspective();
   const isMobile = useIsMobile();
   const { show } = useNavigation();
-  // Cột nhận phần bề rộng dư: cột riêng của loại phiếu nếu nó tự khai `meta.fill`, không thì cột Trường.
+  // Cột nhận bề rộng dư: cột riêng nếu có khai `meta.fill`, không thì cột Trường.
   const ownFill = columns.some((c) => (c.meta as { fill?: boolean } | undefined)?.fill);
   const allColumns: ColumnDef<T, any>[] = [
     ...(selecting ? [{
@@ -126,18 +117,16 @@ export function VoucherList<T extends VoucherBase>({
       id: "code",
       accessorKey: "code",
       header: "Số phiếu",
-      // Bề rộng theo nội dung: số phiếu / ngày / số đếm / trạng thái hẹp, cột tên nhận phần dư (`meta.fill`) —
-      // không thì mọi cột 150px rồi giãn đều, cột ngắn thừa chỗ còn cột tên bị cắt.
       size: 210,
       enableSorting: true,
-      // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn, chip xuất thành chữ, không để mã enum.
+      // Tệp Excel ghi đúng chữ trên màn, không ghi mã enum.
       meta: { exportValue: (r: T) => r.code ?? (r.status !== "DRAFT" ? "Không cấp số" : "Chưa cấp số") },
       cell: ({ row }) => (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           {row.original.code ? (
             <span className="font-mono text-xs font-medium">{row.original.code}</span>
           ) : row.original.status !== "DRAFT" ? (
-            // Huỷ từ lúc còn nháp: không bao giờ có số.
+            // Phiếu huỷ từ lúc còn nháp không bao giờ có số.
             <span className="text-muted-foreground text-xs">Không cấp số</span>
           ) : (
             <span className="text-warning-text text-xs">Chưa cấp số</span>
@@ -146,7 +135,7 @@ export function VoucherList<T extends VoucherBase>({
         </span>
       ),
     },
-    // Sở đọc phiếu của nhiều trường: "của trường nào" đứng ngay sau số phiếu.
+    // Sở xem phiếu của nhiều trường nên cột Trường đứng ngay sau số phiếu.
     ...(perspective === "school"
       ? []
       : [{
@@ -158,7 +147,7 @@ export function VoucherList<T extends VoucherBase>({
           cell: ({ row }) => row.original.school?.name ?? <span className="text-muted-foreground">Chưa gắn trường</span>,
         } satisfies ColumnDef<T, any>]),
     ...columns,
-    // Cơ sở mà phiếu chạm tới — chỉ hiện với tài khoản cả trường của trường nhiều cơ sở (bật / tắt ở dưới).
+    // Cơ sở của phiếu, chỉ hiện với tài khoản cả trường của trường nhiều cơ sở.
     {
       id: "campus",
       header: "Cơ sở",
@@ -172,7 +161,7 @@ export function VoucherList<T extends VoucherBase>({
       accessorKey: "status",
       header: "Trạng thái",
       size: 150,
-      // Lưu tên enum: sắp theo chữ cái, không theo thứ tự xử lý.
+      // Cột lưu tên enum nên sắp xếp sẽ theo chữ cái, không theo thứ tự xử lý.
       enableSorting: false,
       meta: { exportValue: (r: T) => voucherStatusText(r.status, r.approvalStep, !!r.returnNote) },
       cell: ({ row }) => <VoucherStatusBadge status={row.original.status} step={row.original.approvalStep} returned={!!row.original.returnNote} short />,
@@ -192,13 +181,10 @@ export function VoucherList<T extends VoucherBase>({
       cell: ({ row }) => (
         <RowActions>
           {row.original._actions?.includes("edit") ? (
-            // Nút "Sửa"
             <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
           ) : null}
-          {/* Nút "Xem chi tiết" */}
           <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
           {row.original._actions?.includes("delete") ? (
-            // Nút "Xoá"
             <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
           ) : null}
         </RowActions>
@@ -207,7 +193,7 @@ export function VoucherList<T extends VoucherBase>({
     },
   ];
 
-  // Danh sách theo năm học trên header.
+  // Danh sách theo năm học chọn ở đầu trang.
   const scope = useYearScope();
   const table = useTable<T>({
     columns: allColumns,
@@ -226,13 +212,12 @@ export function VoucherList<T extends VoucherBase>({
   useEffect(() => {
     table.reactTable.getColumn("campus")?.toggleVisibility(campusScope.show);
   }, [campusScope.show, table.reactTable]);
-  // Ô nào trong hộp "Bộ lọc" đang lọc — để tô viền xanh.
+  // Ô nào trong hộp "Bộ lọc" đang lọc.
   const filterOn = (field: string) => (table.reactTable.getState().columnFilters as unknown as { id: string; value: unknown }[])
     .some((e) => e.id === field && e.value != null && e.value !== "");
 
   return (
     <ListView>
-      {/* "Lập phiếu" chứ không "Thêm mới": việc ở đây là lập một chứng từ, không phải thêm một dòng danh mục. */}
       <ListViewHeader
         canCreate={false}
         actions={
@@ -246,14 +231,12 @@ export function VoucherList<T extends VoucherBase>({
       <DataTable
         table={table}
         empty={scope.empty}
-        // Phiếu đã huỷ không còn tác dụng gì nên chữ nhạt đi; phiếu nháp nhận ra qua chữ "Chưa cấp số" ở cột đầu.
+        // Làm mờ phiếu đã huỷ.
         rowClassName={(row) => (row.status === "CANCELLED" ? "text-muted-foreground" : undefined)}
-        // Điện thoại: bảng rộng chỉ còn thấy hai cột đầu, phải kéo ngang mới tới trạng thái (E2E-26). Mỗi phiếu một
-        // thẻ: số phiếu + trạng thái, trường, ngày lập, tài sản; bấm thẻ mở phiếu. Bộ lọc và phân trang vẫn của bảng.
+        // Trên điện thoại mỗi phiếu là một thẻ vì bảng quá rộng. Bộ lọc và phân trang vẫn của bảng.
         renderBody={isMobile ? (rows) => (
           <div className="divide-y">
             {rows.map((r) => (
-              // Nút "Chưa cấp số / Không cấp số"
               <button key={r.id} type="button" onClick={() => show(resource, r.id)}
                 className={cn("hover:bg-muted/50 grid w-full gap-1 px-4 py-3 text-start", r.status === "CANCELLED" && "text-muted-foreground")}>
                 <span className="flex items-center justify-between gap-2">
@@ -282,8 +265,7 @@ export function VoucherList<T extends VoucherBase>({
                 <>
                   <SchoolFilter table={table} />
                   <CampusTableFilter table={table} />
-                  {/* Ghi qua `columnFilters` (OptionChoices), không qua `refineCore.setFilters`: bộ lọc đặt thẳng vào lõi
-                      bị `useTable` xoá ngay ở lần render sau — trước đây chọn trạng thái không lọc được gì. */}
+                  {/* Phải ghi qua `columnFilters`, đặt qua `refineCore.setFilters` sẽ bị `useTable` xoá. */}
                   <FilterPopover table={table} fields={["status"]}>
                     <FilterField label="Trạng thái" icon={CircleDot} active={filterOn("status")}>
                       <OptionChoices table={table} field="status" options={STATUS_OPTIONS} />

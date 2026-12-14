@@ -3,18 +3,8 @@ import { ShieldAlert } from "lucide-react";
 
 import { StatusScreen } from "@/shared/components/layout/status-screen";
 
-/**
- * What a signed-in user sees when they reach a screen their roles do not cover.
- *
- * Distinct from the 404 in `error-component.tsx` on purpose. The page exists
- * and the address is right; what is missing is a permission, and saying so is
- * the difference between "you mistyped" and "ask an administrator".
- *
- * Reached by typing or bookmarking a URL — the sidebar already hides what it
- * leads to. The API refuses the same request independently, so this is a
- * courtesy, not the boundary.
- */
-// `resource` giữ trong chữ ký cho các chỗ gọi cũ; câu phụ không còn nêu tên màn (là mã kỹ thuật, vd. data_imports).
+/** Màn 403 khi tài khoản mở một màn không có quyền. Backend vẫn tự chặn, đây chỉ là phần hiển thị. */
+// `resource` không còn dùng, giữ lại cho các chỗ gọi cũ.
 export function Forbidden(props: { resource?: string }) {
   void props;
   const t = useTranslate();

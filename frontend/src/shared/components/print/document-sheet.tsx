@@ -5,57 +5,49 @@ import { cn } from "@/shared/lib/utils";
 export type DocumentTable = {
   headers: ReactNode[];
   rows: ReactNode[][];
-  /** Dòng cuối in đậm (tổng cộng) — cùng số ô với `headers`. */
+  /** Dòng cuối in đậm (tổng cộng), cùng số ô với `headers`. */
   footer?: ReactNode[];
   /** Chỉ số các cột canh phải (số lượng, tiền). */
   alignRight?: number[];
   /** Chỉ số các cột canh giữa (STT, đơn vị tính). */
   alignCenter?: number[];
-  /** Chỉ số cột CHỮ DÀI (tên) — nhận nhiều bề ngang nhất. */
+  /** Chỉ số cột chữ dài (tên), được rộng nhất. */
   grow?: number;
 };
 
 /**
- * Phông của văn bản hành chính. Phải là Times New Roman chứ không phải `font-serif` của Tailwind: chồng
- * phông mặc định rơi về Georgia, phông đó thiếu chữ Việt có dấu tổ hợp nên "Phiếu" vỡ thành "Phiê´u".
+ * Văn bản hành chính dùng Times New Roman. Phông mặc định của `font-serif` là Georgia, vỡ chữ tiếng Việt có
+ * dấu.
  */
 const DOCUMENT_FONT = '"Times New Roman", Times, "Liberation Serif", "Nimbus Roman", serif';
 
-/** 1 mm theo px của CSS (96 px / inch). */
+/** 1 mm tính ra px của CSS (96 px mỗi inch). */
 const MM = 96 / 25.4;
-/** Chiều cao phần chữ của một tờ A4: cao tờ trừ lề trên, dưới 20 mm, chừa 8 mm cho dòng "Trang x / y". */
+/** Chiều cao phần chữ của một tờ A4: trừ lề trên, dưới 20 mm và 8 mm cho dòng "Trang x / y". */
 const pageBody = (landscape: boolean) => ((landscape ? 210 : 297) - 40 - 8) * MM;
 
-/** Tờ A4 đứng trên màn hình, lề theo thể thức văn bản hành chính (trái 30, phải 15, trên dưới 20 mm). */
+/** Tờ A4 đứng, lề theo thể thức văn bản hành chính (trái 30, phải 15, trên dưới 20 mm). */
 const SHEET = "box-border w-[210mm] bg-white pt-[20mm] pr-[15mm] pb-[20mm] pl-[30mm] text-[13pt] leading-[1.5] text-black";
-/** Tờ A4 nằm ngang — cho văn bản có bảng nhiều cột (biên bản kiểm kê). */
+/** Tờ A4 ngang cho văn bản có bảng nhiều cột (biên bản kiểm kê). */
 const SHEET_LANDSCAPE = "box-border w-[297mm] bg-white pt-[20mm] pr-[15mm] pb-[20mm] pl-[25mm] text-[13pt] leading-[1.5] text-black";
 
 type Signer = {
   title: string;
   name?: string | null;
-  /** Dòng dưới chức danh. Vắng thì "(Ký, ghi rõ họ tên)" — người ký tay trên giấy. */
+  /** Dòng dưới chức danh, mặc định "(Ký, ghi rõ họ tên)". */
   hint?: string;
-  /** Dấu vết trên HỆ THỐNG thay cho chữ ký tay: "Đã duyệt lúc 16:25 07/10/2026". */
+  /** Dấu xác nhận trên hệ thống thay cho chữ ký tay, ví dụ "Đã duyệt lúc 16:25 07/10/2026". */
   stamp?: string | null;
 };
 
-/** Một tờ khi chia trang: có phần đầu không, dòng bảng nào, và các khối cuối nào nằm trên tờ này. */
+/** Nội dung của một tờ khi chia trang: có phần đầu không, các dòng bảng nào, các khối cuối nào. */
 type Page = { intro: boolean; rows: [number, number] | null; tfoot: boolean; extra: boolean; signers: boolean };
 
 /**
- * Một chứng từ trình bày như VĂN BẢN ngay trên màn hình, theo thể thức văn bản hành chính: tờ giấy trắng
- * ĐÚNG khổ A4 (210 × 297 mm, cỡ chữ tính bằng pt) trên nền xám; góc trái là tên đơn vị và số chứng từ, góc phải là
- * quốc hiệu và ngày tháng; tên chứng từ ở giữa; các dòng thông tin; bảng kẻ; khối chữ ký. Là "dạng xem thứ hai" của
- * một phiếu — thứ người ta ký, đóng dấu và lưu hồ sơ — bên cạnh dạng làm việc (bảng, thẻ, nút).
- *
- * <p><b>Chia trang.</b> Trên màn hình văn bản dài được xếp thành nhiều tờ A4 rời: đo chiều cao từng phần (đầu văn
- * bản, từng dòng bảng, khối chữ ký) ở một bản ẩn rồi xếp vào tờ. Bảng sang tờ mới thì lặp lại dòng tiêu đề, độ rộng
- * cột giữ nguyên giữa các tờ; khối chữ ký không bị cắt đôi; cuối tờ có "Trang x / y". Khi IN thì dùng một bản liền
- * và để trình duyệt tự ngắt trang theo khổ giấy của máy in (dòng tiêu đề bảng tự lặp lại) — lề máy in mỗi nơi một
- * khác, chia sẵn theo màn hình sẽ lệch. Lề in đặt bằng lề của tờ trên màn hình để hai bên ra cùng số trang.
- *
- * <p>Giấy luôn trắng chữ đen, kể cả khi giao diện ở chế độ tối: đây là hình của văn bản, không phải của ứng dụng.
+ * Chứng từ trình bày theo thể thức văn bản hành chính trên khổ A4, luôn giấy trắng chữ đen. Trên màn hình,
+ * nội dung được đo ở một bản ẩn rồi chia thành nhiều tờ. Bảng sang tờ mới lặp lại dòng tiêu đề và giữ độ
+ * rộng cột, khối chữ ký không bị cắt đôi. Khi in thì dùng một bản liền và để trình duyệt tự ngắt trang, lề
+ * in bằng lề của tờ trên màn để hai bên ra cùng số trang.
  */
 export function DocumentSheet({
   unit,
@@ -76,20 +68,20 @@ export function DocumentSheet({
   /** Cơ quan chủ quản, in trên tên đơn vị. */
   parentUnit?: string | null;
   title: string;
-  /** Số chứng từ; chưa có thì để chấm cho người ta thấy là chưa cấp. */
+  /** Số chứng từ, chưa có thì để chấm. */
   number?: string | null;
-  /** Ngày của chứng từ, dạng ISO `yyyy-mm-dd`. */
+  /** Ngày của chứng từ, dạng `yyyy-mm-dd`. */
   date?: string | null;
-  /** Địa danh đứng trước ngày tháng ("TP. Hồ Chí Minh, ngày…"); vắng thì chỉ có ngày. */
+  /** Địa danh đứng trước ngày tháng. Không có thì chỉ in ngày. */
   place?: string | null;
-  /** Các dòng "Nhãn: giá trị" dưới tiêu đề; dòng không có giá trị thì bỏ. `wide` chiếm cả hàng. */
+  /** Các dòng "Nhãn: giá trị" dưới tiêu đề, dòng không có giá trị thì bỏ. `wide` chiếm cả hàng. */
   facts?: { label: string; value: ReactNode; wide?: boolean }[];
   table?: DocumentTable;
-  /** Khối chữ ký cuối trang: chức danh và (nếu biết) họ tên người ký. */
+  /** Khối chữ ký ở cuối: chức danh và họ tên người ký. */
   signers?: Signer[];
   children?: ReactNode;
   className?: string;
-  /** In khổ A4 nằm ngang: bảng nhiều cột đủ chỗ, không phải bóp cột. */
+  /** In khổ A4 ngang. */
   landscape?: boolean;
 }) {
   const sheet = landscape ? SHEET_LANDSCAPE : SHEET;
@@ -100,15 +92,15 @@ export function DocumentSheet({
     : "ngày …… tháng …… năm ………";
   const shown = facts.filter((f) => f.value != null && f.value !== "");
   const measureRef = useRef<HTMLDivElement>(null);
-  // Ba mức gọn của bảng, chọn bằng cách đo ở bản ẩn (không đoán theo số cột):
-  //   0 — cỡ chữ thường, cột ngắn (mã, số, tiền) một dòng;
-  //   1 — cột tên bị ép hẹp hơn 35% bề ngang, hoặc bảng tràn: chữ 11pt, ô gọn, cột ngắn vẫn một dòng;
-  //   2 — mức 1 vẫn tràn (biên bản kiểm kê: phòng sổ ghi, phòng thực tế, kết quả…): mọi cột được xuống dòng.
+  // Ba mức gọn của bảng, chọn bằng cách đo ở bản ẩn:
+  //   0: cỡ chữ thường, cột ngắn (mã, số, tiền) một dòng.
+  //   1: cột tên hẹp hơn 35% bề ngang hoặc bảng tràn, chuyển sang chữ 11pt và ô gọn.
+  //   2: mức 1 vẫn tràn thì mọi cột được xuống dòng.
   const [density, setDensity] = useState<0 | 1 | 2>(0);
   const dense = density > 0;
   const [layout, setLayout] = useState<{ pages: Page[]; cols: number[] } | null>(null);
 
-  // Đo ở bản ẩn rồi xếp tờ. Chạy lại mỗi lần dựng (nội dung đổi), và sau khi phông Times tải xong (chữ đổi cao).
+  // Đo ở bản ẩn rồi chia tờ. Chạy lại khi nội dung đổi và sau khi phông tải xong.
   useLayoutEffect(() => {
     const run = () => {
       const root = measureRef.current;
@@ -126,7 +118,7 @@ export function DocumentSheet({
       const tableEl = root.querySelector("table");
       const sheetEl = root.firstElementChild as HTMLElement | null;
       if (density < 2 && tableEl && sheetEl && table) {
-        // Bề ngang chữ = tờ trừ lề trái, phải (khổ ngang lề trái 25 mm thay vì 30 mm).
+        // Bề ngang chữ bằng tờ trừ lề trái và phải. Khổ ngang có lề trái 25 mm.
         const room = sheetEl.clientWidth - ((landscape ? 25 : 30) + 15) * MM;
         const overflow = tableEl.getBoundingClientRect().width > room + 1;
         const squeezed = table.grow != null && (cols[table.grow] ?? room) < room * 0.35;
@@ -145,7 +137,7 @@ export function DocumentSheet({
         used = 0;
       };
       if (table) {
-        // Dòng bảng: hết chỗ thì sang tờ mới, tờ mới lặp lại dòng tiêu đề. "Chưa có dòng nào" là một dòng như mọi dòng.
+        // Hết chỗ thì sang tờ mới và lặp lại dòng tiêu đề. Dòng "Chưa có dòng nào" tính như một dòng thường.
         const count = Math.max(dataRows, 1);
         if (used + tablePad + thead + (rows[0] ?? 0) > PAGE_BODY) next();
         used += tablePad + thead;
@@ -173,7 +165,7 @@ export function DocumentSheet({
         used += extra;
       }
       if (signers.length) {
-        // Khối chữ ký đi nguyên khối: không đủ chỗ thì sang tờ mới, không để chức danh một tờ, họ tên tờ sau.
+        // Khối chữ ký không đủ chỗ thì chuyển cả khối sang tờ mới.
         if (used > 0 && used + sign > PAGE_BODY) next();
         cur.signers = true;
         used += sign;
@@ -192,13 +184,12 @@ export function DocumentSheet({
   const align = (t: DocumentTable, c: number) =>
     t.alignRight?.includes(c) ? "text-right tabular-nums" : t.alignCenter?.includes(c) ? "text-center" : "text-left";
   const cell = cn("border border-black align-middle break-words", dense ? "px-1.5 py-1.5" : "px-2.5 py-2");
-  // Cột chữ dài (tên) xuống dòng; cột ngắn (mã, số, tiền) giữ một dòng — trừ bảng nhiều cột, ở đó mọi cột phải được
-  // xuống dòng thì bảng mới vừa bề ngang tờ.
+  // Cột tên được xuống dòng, cột ngắn giữ một dòng, trừ khi bảng ở mức gọn 2.
   const wrap = (t: DocumentTable, c: number) => (density === 2 || t.grow === c ? undefined : "whitespace-nowrap");
 
   const introBlock = (
     <div data-part="intro">
-      {/* Thể thức: trái là đơn vị + số chứng từ, phải là quốc hiệu + ngày tháng — hai cột cân nhau. */}
+      {/* Bên trái là đơn vị và số chứng từ, bên phải là quốc hiệu và ngày tháng. */}
       <header className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-6 text-center leading-snug">
         <div>
           {parentUnit ? <div className="text-[12pt] uppercase">{parentUnit}</div> : null}
@@ -231,7 +222,7 @@ export function DocumentSheet({
     </div>
   );
 
-  /** Bảng của một tờ: các dòng [from, to); `cols` = độ rộng cột đã đo, để mọi tờ thẳng cột với nhau. */
+  /** Bảng của một tờ gồm các dòng [from, to). `cols` là độ rộng cột đã đo để các tờ thẳng cột với nhau. */
   const tableBlock = (t: DocumentTable, range: [number, number] | null, withFoot: boolean, cols?: number[]) => (
     <table
       className={cn("w-full border-collapse leading-snug", dense ? "text-[11pt]" : "text-[12pt]", cols && "table-fixed")}
@@ -275,8 +266,7 @@ export function DocumentSheet({
   );
 
   const signersBlock = signers.length ? (
-    // Ba hàng thẳng nhau ở mọi cột: chức danh · chỗ ký · họ tên. Lưới theo HÀNG nên chức danh dài
-    // ("Thủ trưởng đơn vị") không đẩy lệch dòng "(Ký, ghi rõ họ tên)" và họ tên của các cột bên cạnh.
+    // Lưới theo hàng (chức danh, chỗ ký, họ tên) để chức danh dài không làm lệch các cột bên cạnh.
     <div data-part="signers" className="pt-12 break-inside-avoid">
       <footer
         className="grid grid-flow-col gap-x-3 text-center"
@@ -284,10 +274,10 @@ export function DocumentSheet({
       >
         {signers.map((s) => (
           <div key={s.title} className="contents">
-            {/* Chức danh một dòng: cỡ nhỏ hơn thân văn bản và không xuống dòng, các cột vẫn thẳng hàng. */}
+            {/* Chức danh không xuống dòng để các cột thẳng hàng. */}
             <div className="text-[11pt] leading-snug font-bold tracking-tight whitespace-nowrap uppercase">{s.title}</div>
             <div className="text-[10.5pt] italic">{s.hint ?? "(Ký, ghi rõ họ tên)"}</div>
-            {/* Người đã làm việc đó TRÊN HỆ THỐNG không ký tay: chỗ ký là dấu xác nhận kèm thời điểm. */}
+            {/* Người đã xác nhận trên hệ thống thì chỗ ký là dấu xác nhận kèm thời điểm. */}
             <div className="flex items-center justify-center">
               {s.stamp ? (
                 <span className="rounded-sm border border-black/70 px-2 py-1 text-[9.5pt] leading-tight">{s.stamp}</span>
@@ -304,9 +294,9 @@ export function DocumentSheet({
   const total = pages?.length ?? 1;
 
   return (
-    // Nền xám cuộn ngang khi màn hẹp hơn tờ giấy — tờ A4 giữ đúng khổ chứ không co lại theo cột.
+    // Màn hẹp hơn tờ giấy thì cuộn ngang, tờ A4 giữ đúng khổ.
     <div className={cn("bg-foreground/10 overflow-x-auto rounded-lg p-4 sm:p-6 print:overflow-visible print:bg-transparent print:p-0", className)}>
-      {/* Bản đo: liền một khối, ẩn, đúng bề ngang chữ của tờ — chỉ để lấy chiều cao từng phần. */}
+      {/* Bản ẩn dùng để đo chiều cao từng phần. */}
       <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute top-0 left-[-10000px] print:hidden">
         <div style={{ fontFamily: DOCUMENT_FONT }} className={sheet}>
           {introBlock}
@@ -321,7 +311,7 @@ export function DocumentSheet({
         </div>
       </div>
 
-      {/* Màn hình: các tờ A4 rời, mỗi tờ cao đúng 297 mm. */}
+      {/* Trên màn hình: các tờ A4 rời. */}
       <div className="flex flex-col items-center gap-6 print:hidden">
         {(pages ?? [{ intro: true, rows: null, tfoot: true, extra: true, signers: true }]).map((p, i) => (
           <article
@@ -344,8 +334,7 @@ export function DocumentSheet({
         ))}
       </div>
 
-      {/* In: một bản liền, trình duyệt tự ngắt trang (dòng tiêu đề bảng tự lặp lại). Lề in bằng lề tờ trên màn hình
-          (dưới 28 mm = lề 20 + 8 cho số trang) nên số trang in ra khớp "Trang x / y" đang xem. */}
+      {/* Khi in: một bản liền. Lề dưới 28 mm bằng lề 20 cộng 8 cho số trang, nên số trang in khớp với trên màn. */}
       <style>{`@media print { @page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 20mm 15mm 28mm ${landscape ? 25 : 30}mm;${
         total > 1 ? ' @bottom-center { content: "Trang " counter(page) " / " counter(pages); font: italic 10.5pt "Times New Roman", serif; }' : ""
       } } }`}</style>

@@ -25,12 +25,8 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import { cn } from "@/shared/lib/utils";
 
 /**
- * The bell in the header: unread count, and the newest notifications behind it.
- *
- * Renders nothing at all for an account without `notifications:read`, rather
- * than an empty dropdown — the same reasoning as the sidebar filtering itself.
- * An empty control reads as a broken feature; an absent one reads as a feature
- * this account does not have.
+ * Chuông ở đầu trang: số chưa đọc và các thông báo mới nhất. Tài khoản không có `notifications:read` thì
+ * không hiện.
  */
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
@@ -62,8 +58,6 @@ export function NotificationBell() {
                 "bg-destructive text-destructive-foreground"
               )}
             >
-              {/* Past a point the exact number stops being useful and only
-                  makes the badge wider than the icon it sits on. */}
               {unreadCount > 99 ? "99+" : unreadCount}
             </Badge>
           )}
@@ -97,8 +91,8 @@ export function NotificationBell() {
             {t("notifications.empty", "Nothing to catch up on.")}
           </p>
         ) : (
-          // Không dùng ScrollArea: Radix đặt `max-h` lên gốc chứ không lên viewport, nên danh sách dài
-          // không cuộn mà tràn ra ngoài khung, đè lên "Xem tất cả" và cả trang bên dưới.
+          // Không dùng ScrollArea: Radix đặt `max-h` lên gốc chứ không lên viewport nên danh sách dài tràn ra
+          // ngoài khung.
           <div className="max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain border-t">
             <ul className="flex flex-col">
               {notifications.map((notification) => (
@@ -135,8 +129,7 @@ const LEVEL_ICON = {
   ERROR: CircleAlertIcon,
 } as const;
 
-// Every colour is a semantic token, so the bell follows the brand preset and
-// both themes without knowing either exists.
+// Dùng màu theo token để đổi theo theme.
 const LEVEL_TONE = {
   INFO: "text-info",
   SUCCESS: "text-success",
@@ -188,9 +181,7 @@ function NotificationRow({
 
   return (
     <li className="border-b border-border last:border-b-0">
-      {/* A notification with somewhere to go is a link; one without is a button
-          that only marks it read. Rendering both as a link would leave dead
-          navigations in the list. */}
+      {/* Thông báo có liên kết thì là liên kết, không có thì là nút chỉ đánh dấu đã đọc. */}
       {notification.link ? (
         <Link to={notification.link} onClick={onOpen} className={className}>
           {content}
@@ -204,13 +195,7 @@ function NotificationRow({
   );
 }
 
-/**
- * "just now", "5m ago", "3h ago", "2d ago", then the date.
- *
- * Hand-rolled rather than pulled from `date-fns`, which is already a dependency:
- * this is four thresholds, and the library's `formatDistanceToNow` says "about
- * 1 hour ago" where a notification list wants "1h ago".
- */
+/** Thời gian dạng ngắn: vừa xong, số phút, số giờ, số ngày, lâu hơn thì hiện ngày. */
 function relativeTime(iso: string, t: (key: string, options?: Record<string, unknown> | string, defaultMessage?: string) => string): string {
   const then = new Date(iso).getTime();
   const seconds = Math.max(0, Math.round((Date.now() - then) / 1000));

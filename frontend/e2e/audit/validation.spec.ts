@@ -5,8 +5,8 @@ import { ACCOUNTS, Recorder, apiLogin, call, shot, uiLogin, type Session } from 
 import { loaded, main } from "./ui";
 
 /**
- * Validate dữ liệu đầu vào: gửi thẳng API (đúng cái máy chủ phải chặn dù giao diện có chặn hay không) và vài ca trên
- * giao diện (XSS hiển thị, đổi mật khẩu, đăng nhập). Phiếu thử là nháp "E2E-AUDIT", xoá ngay sau khi kiểm.
+ * Kiểm tra dữ liệu đầu vào: gọi thẳng API với dữ liệu sai, thêm vài ca trên giao diện (XSS, đổi mật khẩu,
+ * đăng nhập). Phiếu thử là bản nháp "E2E-AUDIT", xoá ngay sau khi kiểm.
  */
 test.describe.configure({ mode: "serial" });
 const rec = new Recorder("validation");
@@ -38,7 +38,7 @@ test("V1 đề xuất mua sắm: số lượng, đơn giá, năm, độ dài", a
     ["đơn giá 10^16", { ...base(), lines: [line({ unitPrice: 1e16 })] }, false],
     ["năm ngân sách 1900", { ...base(), budgetYear: 1900, lines: [line({})] }, false],
     ["lý do 5000 ký tự", { ...base(), reason: "x".repeat(5000), lines: [line({})] }, false],
-    // Ngày đề xuất do hệ thống đặt — không gửi cũng lập được.
+    // Backend tự đặt ngày đề xuất nên không gửi vẫn lập được.
     ["thiếu ngày đề xuất", { ...base(), proposalDate: null, lines: [line({})] }, true],
     ["thiết bị không tồn tại", { ...base(), lines: [line({ catalog: { id: 999999999 } })] }, false],
     ["hợp lệ (đối chứng)", { ...base(), lines: [line({})] }, true],
@@ -51,7 +51,7 @@ test("V1 đề xuất mua sắm: số lượng, đơn giá, năm, độ dài", a
     rec.check(`V1:${name}`, "Validate", `Đề xuất mua sắm — ${name}`, accepted === valid && r.status < 500, r.status >= 500 ? "high" : "medium",
       valid ? "nhận (2xx)" : "từ chối 4xx kèm câu báo lỗi", `${r.status} ${String(msg ?? "").slice(0, 140)}`, { role: "canbo" });
   }
-  // Trình phiếu không có dòng / không lý do.
+  // Trình phiếu không có dòng và không có lý do.
   const empty = await call(request, S.canbo, "POST", "purchase_proposals", { ...base(), reason: null, lines: [] });
   if (empty.status < 300 && empty.body?.id) {
     const s = await call(request, S.canbo, "POST", `purchase_proposals/${empty.body.id}/submit`, {});

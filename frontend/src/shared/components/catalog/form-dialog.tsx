@@ -23,11 +23,8 @@ import { Form } from "@/shared/ui/form";
 export type FormDialogState = { open: boolean; id?: number };
 
 /**
- * Hộp thoại thêm / sửa dùng chung cho các màn ÍT trường: form của từng màn
- * truyền vào qua `children`. `id` có giá trị là sửa, vắng là thêm.
- *
- * <p>Form chỉ mount khi mở, nên mỗi lần mở là một form mới. Lưu xong đóng hộp
- * thoại và làm mới danh sách của resource.
+ * Hộp thoại thêm, sửa dùng chung cho các màn ít trường. Có `id` là sửa, không có là thêm.
+ * Form chỉ mount khi mở. Lưu xong thì đóng hộp và làm mới danh sách.
  */
 export function FormDialog({
   resource,
@@ -45,32 +42,32 @@ export function FormDialog({
   footerNote,
   children,
 }: {
-  /** Dòng nhắc ở chân hộp, bên trái nút Huỷ — đọc giá trị đang gõ qua `control`. */
+  /** Dòng nhắc ở chân hộp, bên trái nút Huỷ. Đọc giá trị đang gõ qua `control`. */
   footerNote?: (control: Control<any>) => ReactNode;
-  /** Biểu tượng trong ô màu cạnh tiêu đề — chỉ khi danh mục bật `dialogHeader`. */
+  /** Biểu tượng cạnh tiêu đề. */
   icon?: LucideIcon;
-  /** Một dòng mô tả dưới tiêu đề. */
+  /** Dòng mô tả dưới tiêu đề. */
   description?: string;
-  /** Chữ trên nút lưu khi THÊM ("Phát động"…) — mặc định "Lưu". Sửa vẫn là "Lưu thay đổi". */
+  /** Chữ trên nút lưu khi thêm, mặc định "Lưu". */
   submitLabel?: string;
-  /** Tiêu đề viết sẵn cả câu ("Thêm thiết bị vào danh mục") — thay cho "Thêm" / "Sửa" + `title`. */
+  /** Tiêu đề viết sẵn cả câu, thay cho "Thêm" hoặc "Sửa" ghép với `title`. */
   fullTitle?: string;
-  /** Vẽ riêng cả đầu hộp (tên phòng + nhãn "Đang sửa", cùng kiểu đầu hộp xem) — thay cho tiêu đề chữ. */
+  /** Phần đầu hộp tự vẽ, thay cho tiêu đề chữ. */
   heading?: ReactNode;
   resource: string;
-  /** Tên thực thể dạng thường, ví dụ "đơn vị tính" — thành "Thêm đơn vị tính". */
+  /** Tên loại bản ghi viết thường, ví dụ "đơn vị tính", ghép thành "Thêm đơn vị tính". */
   title: string;
   state: FormDialogState;
   onOpenChange: (open: boolean) => void;
   defaultValues: Record<string, unknown>;
-  /** `sm`: hộp vài ô (đợt kiểm kê) — hẹp, cao vừa nội dung. */
+  /** `sm`: hộp hẹp cho form chỉ có vài ô. */
   size?: "sm" | "form" | "formFit" | "formWide" | "wide";
   onSaved?: (record: any) => void | Promise<void>;
   children: (control: Control<any>, record: any) => ReactNode;
 }) {
   return (
     <Dialog open={state.open} onOpenChange={onOpenChange}>
-      {/* Cùng khung với hộp xem (`CatalogShowDialog`): đầu và chân đứng yên, chỉ thân cuộn. */}
+      {/* Đầu và chân hộp đứng yên, chỉ phần thân cuộn. Cùng khung với `CatalogShowDialog`. */}
       <DialogContent size={size} className="gap-0 p-0">
         <DialogHeader className={cn("border-b px-6 pt-6 pb-4 pr-12", Icon && "flex-row items-center gap-3 pt-5")}>
           {Icon ? (
@@ -131,10 +128,9 @@ function DialogForm({
     refineCore: { onFinish, query },
     ...form
   } = useForm({
-    // Huỷ trong hộp thoại là bỏ đi có chủ ý — không cảnh báo, và cờ cảnh báo
-    // của form đã đóng không được treo lại chặn lần chuyển trang sau.
+    // Bấm Huỷ là chủ động bỏ nên không cảnh báo mất dữ liệu.
     warnWhenUnsavedChanges: false,
-    // Báo lỗi ngay khi gõ (số quá lớn, quá số lẻ…), không đợi bấm Lưu mới biết.
+    // Báo lỗi ngay khi gõ.
     mode: "onChange",
     refineCoreProps: {
       resource,
@@ -150,7 +146,7 @@ function DialogForm({
   });
   const record = query?.data?.data;
 
-  // Nạp bằng `reset` để ô nào mount muộn (ô chọn trong phần riêng) cũng nhận giá trị.
+  // Dùng `reset` để cả những ô mount muộn cũng nhận được giá trị.
   const { reset } = form;
   useEffect(() => {
     if (!record) return;
@@ -164,12 +160,10 @@ function DialogForm({
         <DialogFooter className="border-t px-6 py-3">
           {footerNote ? <div className="me-auto flex min-w-0 items-center">{footerNote(form.control)}</div> : null}
           <DialogClose asChild>
-            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline">
               Huỷ
             </Button>
           </DialogClose>
-          {/* Nút "Đang lưu… / Lưu thay đổi" */}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? "Đang lưu…" : id ? "Lưu thay đổi" : submitLabel ?? "Lưu"}
           </Button>

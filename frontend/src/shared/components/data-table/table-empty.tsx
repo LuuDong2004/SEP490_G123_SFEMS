@@ -8,10 +8,7 @@ import { LoadingText } from "@/shared/components/spinner";
 
 const SKELETON_WIDTHS = ["72%", "48%", "86%", "60%", "38%", "66%", "54%"];
 
-/**
- * Dòng xương của bảng tự vẽ lúc đang tải — cùng hiệu ứng với `DataTable` (thanh dài ngắn khác nhau có vệt sáng, các
- * dòng hiện dần từ trên xuống): thấy trước hình dạng bảng, không phải chữ "Đang tải…" trơn.
- */
+/** Dòng xương lúc đang tải cho bảng tự vẽ, cùng hiệu ứng với `DataTable`. */
 export function TableSkeletonRows({ rows = 6, cols }: { rows?: number; cols: number }) {
   return Array.from({ length: rows }).map((_, r) => (
     <TableRow key={`sk-${r}`} aria-hidden="true" className="animate-skeleton-in hover:bg-transparent" style={{ animationDelay: `${r * 45}ms` }}>
@@ -27,9 +24,8 @@ export function TableSkeletonRows({ rows = 6, cols }: { rows?: number; cols: num
 }
 
 /**
- * Phần tử gần nhất (từ ô lên) tự cuộn — vùng mà ô trống phải lấp kín. Bỏ qua lớp bọc của chính bảng
- * (`data-slot="table-container"`): nó chỉ cuộn NGANG, nhưng `overflow-x: auto` làm trình duyệt coi `overflow-y` cũng là
- * `auto` trong khi cao theo nội dung — đo nó thì ô trống chỉ cao tối thiểu, chữ dính trên đầu khung.
+ * Phần tử cuộn gần nhất chứa ô. Bỏ qua lớp bọc của chính bảng (`data-slot="table-container"`): lớp đó chỉ cuộn ngang
+ * nhưng trình duyệt tính `overflow-y` cũng là `auto`, đo nó thì ô trống bị thấp.
  */
 function scrollParent(el: HTMLElement | null): HTMLElement | null {
   let node = el?.parentElement ?? null;
@@ -45,19 +41,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-/**
- * Dòng TRỐNG của mọi bảng tự vẽ (không qua `DataTable`): biểu tượng tròn, tiêu đề, gợi ý — đứng GIỮA và cao KÍN phần
- * còn lại của khung dưới đầu bảng (tự đo vùng cuộn chứa bảng, đổi theo khi khung đổi cỡ). Không dùng một dòng chữ nhỏ
- * trên đầu bảng: bảng trống trông như trang chưa tải xong (góp ý của trưởng nhóm, nhắc nhiều lần).
- *
- * - `filtered`: đang lọc / tìm mà không ra dòng nào — biểu tượng tìm, tiêu đề mặc định "Không có kết quả phù hợp".
- * - `compact`: bảng nhỏ nằm giữa form (dòng phiếu, bảng phụ) — cao vừa đủ (~10rem), không đo khung.
- * - `loading`: đang tải — cùng chỗ, chỉ chữ "Đang tải…" mờ, không biểu tượng "trống".
- */
-/**
- * Chiều cao còn lại của vùng cuộn dưới đầu bảng — cho ô "bảng trống" lấp kín khung (không để một khoảng trắng và vạch kẻ
- * ở giữa). `off` thì không đo (bảng nhỏ trong form).
- */
+/** Chiều cao còn lại của vùng cuộn dưới đầu bảng, để ô "bảng trống" lấp kín khung. `off` thì không đo. */
 export function useRemainingHeight(off?: boolean) {
   const ref = useRef<HTMLTableCellElement>(null);
   const [height, setHeight] = useState<number | null>(null);
@@ -68,7 +52,7 @@ export function useRemainingHeight(off?: boolean) {
     if (!cell || !box) return;
     const measure = () => {
       const head = cell.closest("table")?.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-      // Lấp phần còn lại của vùng cuộn; tối thiểu 12rem để không bẹp ở khung thấp.
+      // Tối thiểu 12rem để không bị bẹp ở khung thấp.
       setHeight(Math.max(192, box.clientHeight - head - 2));
     };
     measure();
@@ -79,11 +63,12 @@ export function useRemainingHeight(off?: boolean) {
   return [ref, height] as const;
 }
 
+/** Dòng trống của bảng tự vẽ, cao kín phần còn lại của khung. `compact` dùng cho bảng nhỏ trong form, không đo khung. */
 export function TableEmpty({ colSpan, title, description, action, filtered, compact, icon, loading }: {
   colSpan: number;
   title?: ReactNode;
   description?: ReactNode;
-  /** Lối ra khi bảng trống (nút "Thêm …") — đứng dưới tiêu đề, giữa khung. */
+  /** Nút đi tiếp khi bảng trống, ví dụ "Thêm …", nằm dưới tiêu đề. */
   action?: ReactNode;
   filtered?: boolean;
   compact?: boolean;
@@ -118,10 +103,7 @@ function EmptyBody({ title, description, action, filtered, icon, loading, classN
   );
 }
 
-/**
- * Trạng thái TRỐNG cho vùng KHÔNG phải bảng (danh sách thẻ, khung lưới): cùng dáng `TableEmpty`, giãn kín khung cha
- * (`flex-1`, tối thiểu 12rem) và đứng giữa. Vùng là bảng thì vẫn vẽ bảng + `TableEmpty`, không thay bảng bằng khối này.
- */
+/** Trạng thái trống cho vùng không phải bảng (danh sách thẻ, khung lưới), cùng dáng với `TableEmpty`. */
 export function EmptyState({ title, description, filtered, icon, loading, className }: {
   title?: ReactNode; description?: ReactNode; filtered?: boolean; icon?: ReactNode; loading?: boolean; className?: string;
 }) {

@@ -59,12 +59,8 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          // SỬA TAY so với bản shadcn gốc — giữ lại nếu sinh lại file này.
-          // Bản gốc chỉ có `max-h-(--radix-select-content-available-height)`,
-          // mà popover được portal ra `body` nên "chiều cao còn trống" là CẢ
-          // MÀN HÌNH: một danh sách 20 môn học nở kín trang và tràn ra ngoài
-          // hộp thoại đang mở, thay vì cuộn trong chính nó. `min()` giữ cả hai
-          // giới hạn — 18rem ở màn cao, và vẫn co lại khi gần mép dưới.
+          // Khác bản shadcn gốc, giữ lại nếu sinh lại file này. Bản gốc chỉ giới hạn theo chiều cao còn trống của
+          // màn hình nên danh sách dài tràn ra ngoài hộp thoại. `min()` giới hạn thêm ở 18rem.
           "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 relative z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] min-w-[8rem] max-w-[min(32rem,calc(100vw-2rem))] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border shadow-e4 border-border/80 ring-1 ring-black/[0.03] dark:ring-white/5",
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
@@ -73,11 +69,10 @@ function SelectContent({
         position={position}
         {...props}
       >
-        {/* Không có hai nút mũi tên tự cuộn khi rê chuột (SelectScrollUp/DownButton): danh sách tự trôi
-            dưới con trỏ làm bấm nhầm mục. Cuộn bằng con lăn / thanh cuộn mảnh của chính danh sách. */}
+        {/* Bỏ hai nút mũi tên tự cuộn khi rê chuột vì danh sách tự trôi dễ bấm nhầm mục. */}
         <SelectPrimitive.Viewport
           className={cn(
-            // Radix ẩn thanh cuộn của khung này; hiện lại bản mảnh để thấy danh sách còn dài.
+            // Radix ẩn thanh cuộn của khung này, hiện lại để thấy danh sách còn dài.
             "p-1 [scrollbar-width:thin]!",
             position === "popper" &&
               "h-[var(--radix-select-trigger-height)] w-full scroll-my-1"

@@ -7,12 +7,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 
 export type SearchOption = { value: string; label: string };
 
-/** Bỏ dấu, viết thường — "Phòng Hiệu trưởng" tìm được bằng "hieu truong". */
+/** Bỏ dấu và viết thường, để "hieu truong" tìm được "Phòng Hiệu trưởng". */
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
 /**
- * Ô chọn một mục từ danh sách ĐÃ TẢI SẴN, có ô tìm (không dấu). Cùng dáng `SelectTrigger`; dùng thay Radix `Select`
- * khi danh sách dài — `RefField` tự đổi sang ô này khi quá {@link SEARCH_THRESHOLD} lựa chọn.
+ * Ô chọn một mục từ danh sách đã tải sẵn, có ô tìm không dấu. Dùng thay Radix `Select` khi danh sách dài,
+ * `RefField` tự đổi sang ô này khi quá {@link SEARCH_THRESHOLD} lựa chọn.
  */
 export function SearchSelect({ options, value, onChange, placeholder, disabled, invalid, clearLabel }: {
   options: SearchOption[];
@@ -21,7 +21,7 @@ export function SearchSelect({ options, value, onChange, placeholder, disabled, 
   placeholder: string;
   disabled?: boolean;
   invalid?: boolean;
-  /** Có thì đầu danh sách có mục bỏ chọn (ô không bắt buộc). */
+  /** Có thì đầu danh sách có mục bỏ chọn, dùng cho ô không bắt buộc. */
   clearLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -38,7 +38,7 @@ export function SearchSelect({ options, value, onChange, placeholder, disabled, 
     setTerm("");
   };
   return (
-    // `modal`: trong hộp thoại, popover tự giữ cuộn (như AsyncCombobox).
+    // Nằm trong hộp thoại thì cần `modal` để cuộn được danh sách.
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setTerm(""); }} modal>
       <PopoverTrigger asChild>
         <button
@@ -65,7 +65,7 @@ export function SearchSelect({ options, value, onChange, placeholder, disabled, 
           e.preventDefault();
           const root = rootRef.current;
           root?.querySelector<HTMLElement>("[cmdk-input]")?.focus();
-          // Mở ra thấy ngay mục đang chọn, không phải đầu danh sách.
+          // Cuộn tới mục đang chọn khi mở.
           requestAnimationFrame(() => root?.querySelector("[cmdk-item][data-selected=true]")?.scrollIntoView({ block: "nearest" }));
         }}
       >

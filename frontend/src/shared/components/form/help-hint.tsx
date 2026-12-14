@@ -7,11 +7,8 @@ import { useFormField } from "@/shared/ui/form";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
 /**
- * Dấu "?" cạnh một nhãn — rê chuột, focus hoặc bấm thì hiện lời giải thích.
- *
- * Dùng cho thứ người ta chỉ cần đọc MỘT lần (ô này để làm gì, cột này đếm gì): để thành dòng chữ nhỏ
- * dưới mỗi ô thì form dài gấp rưỡi và hàng ô lệch nhau; để trong `title` thì không ai biết là có.
- * Thứ là TRẠNG THÁI của ô ("Đã chọn 3 môn", "Mã tự động") thì vẫn hiện thẳng, không giấu sau dấu "?".
+ * Dấu "?" cạnh một nhãn, rê chuột hoặc bấm thì hiện lời giải thích. Dùng cho thông tin chỉ cần đọc một lần.
+ * Trạng thái của ô ("Đã chọn 3 môn", "Mã tự động") thì hiện thẳng, không đặt ở đây.
  */
 export function HelpHint({ children, className, label = "Giải thích" }: {
   children: ReactNode;
@@ -19,7 +16,7 @@ export function HelpHint({ children, className, label = "Giải thích" }: {
   /** Tên của nút cho trình đọc màn hình. */
   label?: string;
 }) {
-  // Mở theo cả rê chuột lẫn BẤM: màn cảm ứng không có rê chuột.
+  // Mở được cả khi bấm vì màn cảm ứng không rê chuột được.
   const [open, setOpen] = useState(false);
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
@@ -27,12 +24,11 @@ export function HelpHint({ children, className, label = "Giải thích" }: {
         <button
           type="button"
           aria-label={label}
-          // Ngoài thứ tự Tab: hộp thoại mở ra tự focus phần tử đầu tiên, và nếu đó là dấu "?" thì chú
-          // thích của nó che luôn tiêu đề hộp thoại. Rê chuột hoặc bấm vẫn mở được.
+          // Để ngoài thứ tự Tab: hộp thoại tự focus phần tử đầu tiên, nếu là dấu "?" thì chú thích sẽ che tiêu đề.
           tabIndex={-1}
           data-print="hide"
           onClick={(e) => {
-            // Nằm trong <label> hoặc nút sắp xếp của tiêu đề cột: bấm dấu "?" không được kích ô nhập / sắp xếp.
+            // Bấm dấu "?" trong <label> hoặc trong tiêu đề cột không được kích ô nhập hay sắp xếp.
             e.preventDefault();
             e.stopPropagation();
             setOpen((o) => !o);
@@ -54,12 +50,9 @@ export function HelpHint({ children, className, label = "Giải thích" }: {
 }
 
 /**
- * Lời giải thích của một ô nhập, thay cho `FormDescription`: đặt ở đúng chỗ cũ (trong `FormItem`),
- * nhưng hiện thành dấu "?" NGAY CẠNH NHÃN của ô. Chữ vẫn nằm trong DOM (ẩn khỏi mắt) dưới đúng id
- * mà `FormControl` trỏ `aria-describedby` tới, nên trình đọc màn hình đọc như trước.
- *
- * Tìm nhãn theo `for` rồi đưa dấu "?" vào đó qua portal — nhờ vậy các form sẵn có chỉ đổi tên
- * component, không phải dời chữ lên nhãn ở từng chỗ. Ô không có nhãn thì dấu "?" nằm tại chỗ.
+ * Lời giải thích của một ô nhập, đặt trong `FormItem` như `FormDescription` nhưng hiện thành dấu "?" cạnh nhãn.
+ * Nhãn được tìm theo `for` rồi đưa dấu "?" vào qua portal, ô không có nhãn thì dấu "?" nằm tại chỗ.
+ * Chữ vẫn nằm trong DOM dưới id mà `aria-describedby` trỏ tới để trình đọc màn hình đọc được.
  */
 export function FormHint({ children }: { children: ReactNode; className?: string }) {
   const { formItemId, formDescriptionId } = useFormField();

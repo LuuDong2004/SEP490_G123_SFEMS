@@ -3,8 +3,8 @@ import { useState } from "react";
 export type VoucherView = "work" | "document";
 
 /**
- * Dạng xem của màn chi tiết một loại phiếu. Mở ra LUÔN là dạng "Làm việc" (trưởng nhóm 13/11/2026) — dạng
- * "Văn bản" chỉ bật khi người dùng chọn, và không nhớ sang lần mở sau. `name` giữ cho chỗ gọi không đổi.
+ * Dạng xem của màn chi tiết phiếu, luôn mở ở dạng "Làm việc" và không lưu lại. `_name` không dùng, giữ cho
+ * các chỗ gọi.
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function useVoucherView(_name: string) {

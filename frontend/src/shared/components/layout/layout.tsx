@@ -9,32 +9,21 @@ import { ModuleTabs } from "@/shared/components/layout/module-tabs";
 import { HubShell } from "@/shared/components/layout/hub-shell";
 import { Breadcrumb } from "@/shared/components/layout/breadcrumb";
 import { ScreenErrorBoundary, ServerDownGate } from "@/shared/components/layout/error-guards";
-// import { SecurityReminder } from "@/shared/components/layout/security-reminder";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { cn } from "@/shared/lib/utils";
 
 /**
- * How wide the rail is, expanded and collapsed.
- *
- * Exported because anything rendered through a portal — a dialog, a sheet —
- * lands on `document.body`, outside the element carrying `--sidebar-width`, and
- * so cannot read the variable however it is set. Something that wants to span
- * the content column rather than the viewport has to be told, and being told
- * from here is what keeps it in step when these change.
+ * Bề rộng thanh bên khi mở. Export cho các hộp thoại vẽ qua portal, vì chúng nằm ngoài phần tử khai
+ * `--sidebar-width`.
  */
 export const SHELL_SIDEBAR_WIDTH = "16rem";
 
-/**
- * Wider than the shadcn default (3rem): the icon rail needs room to breathe
- * once the nav rows are padded like Apex's.
- */
+/** Rộng hơn mặc định 3rem của shadcn cho vừa lề của các dòng menu. */
 export const SHELL_SIDEBAR_WIDTH_ICON = "4.25rem";
 
 /**
- * Application shell: fixed rail on the left, sticky header, scrolling content.
- *
- * `ThemeProvider` deliberately does not live here — it wraps the whole app in
- * `App.tsx` so the auth screens outside this layout are themed too.
+ * Khung ứng dụng: thanh bên, thanh đầu trang, vùng nội dung. `ThemeProvider` nằm ở `App.tsx` để màn đăng
+ * nhập cũng có theme.
  */
 export function Layout({ children }: PropsWithChildren) {
   const t = useTranslate();
@@ -68,21 +57,18 @@ export function Layout({ children }: PropsWithChildren) {
           className={cn(
             "@container/main",
             "mx-auto flex w-full max-w-(--shell-max-w) flex-1 flex-col",
-            // Gutters come from `styles/theme.css` so the header sits on the
-            // same column and the spacing tracks the density setting.
+            // Lề khai ở `styles/theme.css`, dùng chung với thanh đầu trang và đổi theo mật độ hiển thị.
             "gap-4 px-(--shell-gutter-x) py-(--shell-gutter-y)"
           )}
         >
-          {/* Breadcrumb nằm trên thanh header (lg trở lên); hẹp hơn header không đủ chỗ nên nó
-              về đầu trang, trên thanh tab phân hệ. */}
-          {/* Điện thoại: không có đường dẫn — màn nào cũng có mũi tên quay lại cạnh tiêu đề. */}
+          {/* Từ `lg` trở lên đường dẫn nằm trên thanh đầu trang, hẹp hơn thì nằm ở đây. */}
+          {/* Điện thoại không hiện đường dẫn vì màn nào cũng có nút quay lại. */}
           <div className="empty:hidden max-md:hidden lg:hidden">
             <Breadcrumb />
           </div>
-          {/* Tạm tắt dải nhắc bảo mật (xác thực qua email, đổi mật khẩu) — giai đoạn này chưa cần. Bật lại: bỏ comment. */}
-          {/* <SecurityReminder /> */}
+          {/* Dải nhắc bảo mật (`SecurityReminder`) đang tắt. */}
           <ModuleTabs />
-          {/* Màn lỗi thay cho trang trắng (500) và cho vùng "Đang tải…" mãi khi máy chủ không phản hồi (503). */}
+          {/* Màn 500 khi màn bị lỗi lúc vẽ, màn 503 khi backend không phản hồi. */}
           <ScreenErrorBoundary>
             <ServerDownGate>
               <HubShell>{children}</HubShell>
