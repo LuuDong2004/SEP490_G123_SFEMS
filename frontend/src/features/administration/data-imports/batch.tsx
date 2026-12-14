@@ -59,8 +59,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "SKIPPED", label: "Bỏ qua" },
 ];
 
-/** Màu nút lọc theo trạng thái — cùng màu với cột "Kết quả" của lưới. Đang chọn thì tô đặc, chưa chọn thì tô nhạt. */
-/** Màu số đếm của từng bộ lọc — cùng màu với ô "Kết quả" trên lưới. */
+/** Màu số đếm của từng bộ lọc, cùng màu với cột "Kết quả" trên lưới. */
 const FILTER_COUNT: Partial<Record<Filter, string>> = {
   ERROR: "bg-destructive-subtle text-destructive-text",
   WARNING: "bg-warning-subtle text-warning-text",
@@ -68,7 +67,7 @@ const FILTER_COUNT: Partial<Record<Filter, string>> = {
   EXISTS: "bg-info-subtle text-info-text",
 };
 
-/** Nền nút lọc ĐANG CHỌN theo màu trạng thái — chọn "Lỗi" thì nút đỏ, không phải xanh chung cho mọi nút. */
+/** Nền nút lọc đang chọn theo màu trạng thái. */
 const FILTER_ON: Partial<Record<Filter, string>> = {
   ERROR: "bg-destructive text-destructive-foreground",
   WARNING: "bg-warning text-warning-foreground",
@@ -77,7 +76,7 @@ const FILTER_ON: Partial<Record<Filter, string>> = {
   SKIPPED: "bg-neutral-subtle text-neutral-text ring-1 ring-border",
 };
 
-/** Một lô nhập: các trang của tệp, sửa trên vùng chờ, ghi vào hệ thống, hoàn tác. */
+/** Màn một lô nhập: sửa các trang của tệp trên vùng chờ, ghi vào hệ thống, hoàn tác. */
 export const DataImportBatch = () => {
   const { id } = useParams();
   const go = useGo();
@@ -87,15 +86,15 @@ export const DataImportBatch = () => {
   const mayDelete = useCan({ resource: "data_imports", action: "delete" }).data?.can ?? false;
   const [sheetKey, setSheetKey] = useState<ImportSheetKey | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
-  /** Các lần sửa đi lần lượt — lần dán sau không chạy đè lần trước. */
+  /** Các lần sửa chạy lần lượt, lần sau không đè lần trước. */
   const queue = useRef<Promise<void>>(Promise.resolve());
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<"commit" | "rollback" | "delete" | null>(null);
-  /** Tiến độ lượt ghi đang chạy (máy chủ báo, `GET data_imports/{id}/progress`) — null khi chưa bắt đầu ghi. */
+  /** Tiến độ lượt ghi đang chạy (`GET data_imports/{id}/progress`), null khi chưa ghi. */
   const [writing, setWriting] = useState<{ step: string; done: number; total: number } | null>(null);
-  // "So sánh với tệp gốc" của TRANG đang mở: thay bảng bằng diff của đúng trang đó (bấm lại để về bảng).
+  // Đang xem "So sánh với tệp gốc" của trang đang mở.
   const [compare, setCompare] = useState(false);
-  /** Dòng cần đến sau khi bấm toast lỗi — lưới của đúng trang cuộn tới và chọn ô lỗi. */
+  /** Dòng cần đến sau khi bấm toast lỗi. */
   const [jump, setJump] = useState<{ sheet: ImportSheetKey; rowNo: number; n: number } | null>(null);
 
   const batchKey = ["data_imports", "batch", id];
@@ -103,7 +102,7 @@ export const DataImportBatch = () => {
     queryKey: batchKey,
     queryFn: ({ signal }) => kyInstance.get(`data_imports/${id}`, { signal }).json<ImportBatch>(),
   });
-  // Giá trị chọn được cho các ô — tính lại khi dữ liệu lô đổi, vì mã phòng / cán bộ vừa thêm cũng chọn được.
+  // Giá trị chọn được cho các ô. Tính lại khi dữ liệu lô đổi vì mã phòng, cán bộ vừa thêm cũng chọn được.
   const { data: choices } = useQuery({
     queryKey: ["data_imports", id, "choices", JSON.stringify(batch?.sheets)],
     queryFn: ({ signal }) => kyInstance.get(`data_imports/${id}/choices`, { signal }).json<Record<string, Record<string, string[]>>>(),
@@ -115,23 +114,20 @@ export const DataImportBatch = () => {
     queryFn: ({ signal }) => kyInstance.get("data_imports/sheets", { signal }).json<ImportSheetInfo[]>(),
     staleTime: Infinity,
   });
-  // Lô chưa ghi: hiện MỌI trang của mẫu, kể cả trang chưa có dòng — tải tệp mẫu trống lên (hoặc tệp thiếu trang) vẫn
-  // điền tiếp được trên lưới. Lô đã ghi chỉ còn các trang có dòng.
+  // Lô chưa ghi hiện mọi trang của mẫu, kể cả trang trống, để điền tiếp trên lưới. Lô đã ghi chỉ hiện trang có dòng.
   const hasRows = (batch?.sheets ?? []).some((s) => s.total > 0);
   const present = batch?.status === "DRAFT" ? (batch?.sheets ?? []) : (batch?.sheets ?? []).filter((s) => s.total > 0);
   const active = sheetKey ?? present.find((s) => s.error > 0)?.sheet ?? present[0]?.sheet ?? null;
-  // Ghim trang mở mặc định (trang đầu còn lỗi): sửa hết lỗi trang này thì không tự nhảy sang trang lỗi kế tiếp.
+  // Giữ trang mở mặc định (trang đầu còn lỗi): sửa hết lỗi trang này thì không tự nhảy sang trang khác.
   useEffect(() => {
     if (sheetKey == null && active != null) setSheetKey(active);
   }, [sheetKey, active]);
   const sheet = (Array.isArray(sheets) ? sheets : []).find((s) => s.key === active);
-  // Viên của trang đang mở trượt sang trang mới (cùng chuyển động với thanh tab của app).
   const [sheetBox, sheetInd] = useLiquid<HTMLDivElement>(active, { selector: '[role="tab"][aria-selected="true"]' });
   const rowsKey = ["data_imports", "rows", id, active];
   const { data: rowsData, isFetching } = useQuery({
     queryKey: rowsKey,
-    // Ghi kèm trang: lúc đổi trang, bộ đệm còn trả dữ liệu của trang CŨ cho tới khi trang mới về — chụp tập
-    // dòng (bên dưới) vào lúc đó là chụp nhầm và lưới trống.
+    // Ghi kèm tên trang: khi đổi trang, bộ đệm còn trả dữ liệu trang cũ cho tới khi trang mới về.
     queryFn: async () => ({ sheet: active, rows: await kyInstance.get(`data_imports/${id}/rows?sheet=${active}`).json<ImportRow[]>() }),
     enabled: !!active,
   });
@@ -139,9 +135,8 @@ export const DataImportBatch = () => {
     () => (rowsData?.sheet === active && Array.isArray(rowsData.rows) ? rowsData.rows : []),
     [rowsData, active],
   );
-  // Lọc, tìm, sắp xếp như Excel: làm xong thì tập dòng và thứ tự ĐỨNG YÊN — sửa hết lỗi một dòng không làm nó
-  // biến mất hay nhảy chỗ (ô đang sửa dở sẽ rơi vào dòng khác). Bấm lại nút lọc / tiêu đề cột mới làm lại.
-  // Dòng thêm mới luôn hiện ở cuối.
+  // Lọc, tìm, sắp xếp xong thì tập dòng và thứ tự đứng yên, sửa hết lỗi một dòng không làm nó biến mất hay nhảy chỗ.
+  // Bấm lại nút lọc hoặc tiêu đề cột mới lọc lại. Dòng thêm mới luôn ở cuối.
   const [applied, setApplied] = useState(0);
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
@@ -150,7 +145,7 @@ export const DataImportBatch = () => {
     return () => clearTimeout(t);
   }, [search]);
   const [sort, setSort] = useState<SortState>(null);
-  // Vùng dòng đang hiện của lưới — "1–21 / 171 dòng" ở chân trang, cùng hàng với tab trang tính.
+  // Vùng dòng đang hiện của lưới, ví dụ "1–21 / 171 dòng" ở chân trang.
   const [visibleRows, setVisibleRows] = useState({ first: 0, count: 0 });
   const onVisibleChange = useCallback((first: number, count: number) =>
     setVisibleRows((v) => (v.first === first && v.count === count ? v : { first, count })), []);
@@ -174,7 +169,7 @@ export const DataImportBatch = () => {
   const draft = batch?.status === "DRAFT";
   const editable = draft && mayWrite;
 
-  /** Tải lại dòng, lịch sử sửa và danh sách lô — sau mọi thao tác, trừ sửa ô (xem `editRows`). */
+  /** Tải lại dòng, lịch sử sửa và danh sách lô sau mọi thao tác, trừ sửa ô (xem `editRows`). */
   const reloadRows = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: ["data_imports", "rows", id] });
     await queryClient.invalidateQueries({ queryKey: ["data_imports", "edits", id] });
@@ -183,7 +178,7 @@ export const DataImportBatch = () => {
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(reloadTimer.current), []);
 
-  /** Ghi cả lô; trong lúc chờ, hỏi tiến độ mỗi giây để hiện thanh tiến độ. */
+  /** Ghi cả lô, trong lúc chờ hỏi tiến độ mỗi giây. */
   function commitWithProgress() {
     const timer = setInterval(() => {
       void kyInstance.get(`data_imports/${id}/progress`)
@@ -203,9 +198,8 @@ export const DataImportBatch = () => {
         clearTimeout(reloadTimer.current);
         await reloadRows();
       } else {
-        // Sửa ô: số liệu của lô (đếm lỗi) đã về cùng PATCH, giá trị ô đã ghi sẵn vào bộ đệm (`editRows`).
-        // Tải lại cả trang tính (trạng thái, lời nhắn của từng dòng) MỘT lần khi người dùng ngừng sửa, chứ
-        // không sau mỗi ô — tệp vài nghìn dòng là vài MB mỗi lần.
+        // Số liệu của lô đã về cùng PATCH, giá trị ô đã có trong bộ đệm (`editRows`). Chỉ tải lại cả trang tính
+        // một lần khi người dùng ngừng sửa, vì tệp vài nghìn dòng nặng vài MB mỗi lần tải.
         clearTimeout(reloadTimer.current);
         reloadTimer.current = setTimeout(() => {
           queue.current = queue.current.then(reloadRows);
@@ -214,8 +208,8 @@ export const DataImportBatch = () => {
       if (success) notify?.({ type: "success", message: typeof success === "function" ? success(updated) : success });
     } catch (error) {
       notifyError(await errorMessage(error));
-      // Lần sửa không lên được: bỏ giá trị đã ghi sẵn vào bộ đệm, đọc lại bản thật. Cập nhật bị từ chối vì còn
-      // lỗi: máy chủ vừa kiểm lại và lưu kết quả — đọc lại số liệu của lô và các dòng để lỗi hiện lên bảng.
+      // Sửa không lưu được thì bỏ giá trị tạm trong bộ đệm và đọc lại. Ghi lô bị từ chối vì còn lỗi thì backend đã lưu
+      // kết quả kiểm, đọc lại để lỗi hiện lên bảng.
       void queryClient.invalidateQueries({ queryKey: batchKey });
       void reloadRows();
     } finally {
@@ -223,7 +217,7 @@ export const DataImportBatch = () => {
     }
   }
 
-  /** Mở trang tính, bỏ lọc / tìm / sắp xếp (dòng cần đến có thể đang bị ẩn), rồi đến dòng hoặc lọc dòng lỗi. */
+  /** Mở trang tính, bỏ lọc, tìm, sắp xếp (dòng cần đến có thể đang bị ẩn), rồi đến dòng hoặc lọc dòng lỗi. */
   const goTo = (sheetTo: ImportSheetKey, rowNo: number | null, to: Filter = "all") => {
     setCompare(false);
     setSheetKey(sheetTo);
@@ -236,11 +230,11 @@ export const DataImportBatch = () => {
   };
 
   /**
-   * Lỗi của máy chủ nói chỗ ("Trang Thiết bị, dòng 8: …", "Còn 3 dòng lỗi …") thì toast bấm được: đến đúng dòng /
-   * lọc dòng lỗi. Lỗi khác hiện như mọi toast.
+   * Lỗi có nêu chỗ ("Trang Thiết bị, dòng 8: …", "Còn 3 dòng lỗi …") thì toast bấm được để đến dòng đó hoặc lọc
+   * dòng lỗi.
    */
   const notifyError = (message: string) => {
-    // Tên trang Excel tối đa 31 ký tự: chặn trần độ dài để biểu thức không quay lui theo cả câu báo lỗi.
+    // Tên trang Excel ngắn nên giới hạn độ dài, tránh biểu thức quay lui theo cả câu báo lỗi.
     const at = /Trang\s([^,]{1,64}),\s*dòng\s+(\d+)/i.exec(message);
     const atSheet = at ? present.find((s) => s.title.trim().toLowerCase() === at[1].trim().toLowerCase()) : undefined;
     const withErrors = /Còn\s+\d+\s+(dòng\s+)?lỗi/i.test(message) ? present.find((s) => s.error > 0) : undefined;
@@ -266,8 +260,7 @@ export const DataImportBatch = () => {
   };
 
   const editRows = (edits: RowEdit[]) => {
-    // Ghi ngay vào bộ đệm dòng: lưới hiện giá trị mới tức thì, không chờ tải lại cả trang tính. Huỷ lần tải
-    // đang chạy trước — nó mang dữ liệu từ trước lần sửa này và sẽ ghi đè ô vừa gõ.
+    // Ghi ngay vào bộ đệm để lưới hiện giá trị mới. Huỷ lần tải đang chạy vì nó mang dữ liệu cũ và sẽ ghi đè ô vừa gõ.
     void queryClient.cancelQueries({ queryKey: rowsKey });
     const byId = new Map(edits.map((e) => [e.rowId, e]));
     queryClient.setQueryData<{ sheet: string | null; rows: ImportRow[] }>(rowsKey, (current) =>
@@ -284,7 +277,7 @@ export const DataImportBatch = () => {
       act(() => kyInstance.patch(`data_imports/${id}/rows`, { json: { edits }, timeout: 120_000 }).json<ImportBatch>(), undefined, "later"));
   };
 
-  /** Thêm các phòng còn thiếu vào trang Phòng (gợi ý sửa) — lần lượt, máy chủ kiểm lại cả lô sau mỗi dòng. */
+  /** Thêm các phòng còn thiếu vào trang Phòng, lần lượt từng dòng vì backend kiểm lại cả lô sau mỗi dòng. */
   const addRooms = (list: Record<string, string>[]) => {
     queue.current = queue.current.then(() => act(async () => {
       let last: ImportBatch | undefined;
@@ -300,11 +293,11 @@ export const DataImportBatch = () => {
   }
 
   const warnings = batch.sheets.reduce((n, s) => n + s.warning, 0);
-  // Hộp xác nhận nói lô sẽ THÊM gì, theo từng trang — "140 dòng" không cho biết sắp có gì trên hệ thống.
+  // Hộp xác nhận nêu số dòng sẽ thêm theo từng trang.
   const adding = batch.sheets.map((s) => ({ s, n: s.ok + s.warning })).filter((x) => x.n > 0)
     .map(({ s, n }) => `${n.toLocaleString("vi-VN", { useGrouping: false })} ${s.sheet === "equipment" ? "dòng thiết bị" : s.sheet === "equipment_outside" ? "dòng thiết bị ngoài danh mục" : s.title.toLowerCase()}`);
   const existing = batch.sheets.reduce((n, s) => n + s.exists, 0);
-  // Hoàn tác chỉ trong UNDO_HOURS giờ sau khi ghi — máy chủ kiểm lại (OnboardingService.UNDO_HOURS).
+  // Chỉ hoàn tác được trong UNDO_HOURS giờ sau khi ghi, backend kiểm lại (OnboardingService.UNDO_HOURS).
   const undoUntil = batch.committedAt ? new Date(batch.committedAt).getTime() + UNDO_HOURS * 3_600_000 : 0;
   const canUndo = !draft && Date.now() < undoUntil;
   const isEquipment = active === "equipment" || active === "equipment_outside";
@@ -314,12 +307,12 @@ export const DataImportBatch = () => {
 
   return (
     <ShowView>
-      {/* Tiêu đề là TRƯỜNG của lô (tên tệp thường viết không dấu, nối gạch — to lên khó đọc); tên tệp đứng nhỏ cạnh trạng thái. */}
-      {/* Thiếu chỗ thì tên trường cắt trước (rê xem đủ), nhãn trạng thái giữ nguyên. */}
+      {/* Tiêu đề là tên trường của lô, tên tệp đứng nhỏ cạnh trạng thái. */}
+      {/* Thiếu chỗ thì cắt tên trường trước, giữ nhãn trạng thái. */}
       <ShowViewHeader resource="data_imports" headerClassName="[&_h1]:shrink-[100]"
         title={subject}
         meta={<span className="me-3 flex min-w-0 items-center gap-x-3 overflow-hidden whitespace-nowrap">
-          {/* Màn hẹp (laptop) chỉ còn biểu tượng tệp — rê chuột xem tên; chừa chỗ cho tên trường và trạng thái. */}
+          {/* Màn hẹp chỉ còn biểu tượng tệp, rê chuột để xem tên. */}
           <span className="text-muted-foreground flex max-w-80 min-w-4 shrink items-center gap-1 text-sm" title={batch.fileName}>
             <FileSpreadsheet className="size-4 shrink-0" />
             <span className="hidden min-w-0 truncate min-[1800px]:inline">{batch.fileName}</span>
@@ -342,7 +335,6 @@ export const DataImportBatch = () => {
         more={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              {/* Nút "Thao tác khác" */}
               <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác" disabled={busy}>
                 <MoreHorizontal />
               </Button>
@@ -370,7 +362,6 @@ export const DataImportBatch = () => {
         }
         actions={<>
           {editable ? (
-            // Nút "Kiểm tra lại"
             <Button type="button" variant="outline" disabled={busy}
               onClick={() => void act(() => kyInstance.post(`data_imports/${id}/recheck`, { timeout: 60_000 }).json<ImportBatch>(), "Đã kiểm tra lại")}>
               <RefreshCw />
@@ -378,14 +369,12 @@ export const DataImportBatch = () => {
             </Button>
           ) : null}
           {mayWrite && draft && hasRows ? (
-            // Nút "Cập nhật"
             <Button type="button" disabled={busy || batch.errors > 0} onClick={() => setConfirm("commit")}>
               <Upload />
               Cập nhật
             </Button>
           ) : null}
           {mayWrite && canUndo ? (
-            // Nút "Hoàn tác"
             <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirm("rollback")}
               title={`Hoàn tác được tới ${formatDateTime(new Date(undoUntil).toISOString())}`}>
               <Undo2 />
@@ -414,8 +403,7 @@ export const DataImportBatch = () => {
             sort={sort} onSort={(k) => setSort((cur) => nextSort(cur, k))}
             search={search} onSearch={setSearch}
             onVisibleChange={onVisibleChange}
-            // Bộ lọc trạng thái là MỘT nhóm nút liền ngay cạnh ô tìm (chọn một), số đếm tô màu theo trạng thái; bên
-            // phải chỉ còn việc làm. Năm nút viền màu rời nhau cạnh bốn nút việc làm thì không biết nút nào là lọc.
+            // Bộ lọc trạng thái: nhóm nút chọn một, có số đếm theo màu trạng thái.
             filters={
               <div role="radiogroup" aria-label="Lọc theo kết quả" className="bg-muted/60 inline-flex shrink-0 flex-wrap gap-0.5 rounded-full border p-0.5">
                 {FILTERS.map((f) => {
@@ -439,7 +427,6 @@ export const DataImportBatch = () => {
             toolbar={<>
               {isFetching || busy ? <span className="text-muted-foreground text-xs">Đang kiểm tra…</span> : null}
               {editable && !catalog ? <QuickFixButton batchId={id!} sheet={sheet} rows={rows} onApply={editRows} onAddRooms={addRooms} /> : null}
-              {/* Nút "So sánh với tệp gốc" */}
               <Button type="button" size="sm" variant="outline" className="px-2" onClick={() => setCompare(true)}
                 title="So sánh với tệp gốc — xem trang này đã đổi gì" aria-label="So sánh với tệp gốc">
                 <History />
@@ -447,14 +434,13 @@ export const DataImportBatch = () => {
             </>} />
         ) : null}
       </Card>
-        {/* Các trang của tệp: dải viên dưới bảng, cùng dáng thanh tab của app — viên đang chọn trượt sang trang mới. */}
+        {/* Các trang của tệp. */}
         <div className="flex items-center gap-3 pt-2">
         <div role="tablist" ref={sheetBox} className={cn(TAB_STRIP, "flex min-w-0 overflow-x-auto [scrollbar-width:none]")}>
           <span ref={sheetInd} aria-hidden className="pill-on pointer-events-none absolute rounded-full opacity-0" />
           {present.map((s) => {
             const on = s.sheet === active;
             return (
-              // Nút tab chọn trang tính của tệp nhập
               <button key={s.sheet} type="button" role="tab" aria-selected={on}
                 title={`${s.total.toLocaleString("vi-VN", { useGrouping: false })} dòng${s.error ? ` · ${s.error} lỗi` : ""}${s.warning ? ` · ${s.warning} lưu ý` : ""}${s.exists ? ` · ${s.exists} đã có` : ""}`}
                 onClick={() => { setSheetKey(s.sheet); setFilter("all"); setSort(null); setSearch(""); setTerm(""); }}
@@ -503,7 +489,7 @@ export const DataImportBatch = () => {
             </div>}
             cancelLabel="Chưa, để sau" confirmLabel="Cập nhật" busy={busy} keepOpen
             onConfirm={() => void act(commitWithProgress,
-              // Nói luôn đã tạo gì — trước đây chỉ thấy khi rê chuột vào dòng "Đã ghi …" ở đầu trang.
+              // Thông báo số mục đã tạo theo từng loại.
               (b) => {
                 const made = Object.entries(b.created ?? {}).filter(([, n]) => n > 0)
                   .map(([k, n]) => `${n.toLocaleString("vi-VN", { useGrouping: false })} ${CREATED_LABELS[k] ?? k}`).join(", ");
@@ -533,7 +519,7 @@ export const DataImportBatch = () => {
   );
 };
 
-/** Thanh tiến độ của lượt ghi. Máy chủ chưa báo (đang kiểm lại cả lô trước khi ghi) thì nói đang kiểm. */
+/** Thanh tiến độ của lượt ghi. Chưa có tiến độ thì backend đang kiểm lại cả lô. */
 function WriteProgress({ writing }: { writing: { step: string; done: number; total: number } | null }) {
   const pct = writing && writing.total > 0 ? Math.min(100, Math.round((writing.done / writing.total) * 100)) : 0;
   return (

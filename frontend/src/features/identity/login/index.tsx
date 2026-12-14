@@ -3,8 +3,9 @@ import { useEffect } from "react";
 import { SignInForm } from "@/shared/components/form/sign-in-form";
 
 /**
- * `/login` — màn đăng nhập chung của mọi loại tài khoản. Bị đẩy ra khi phiên hết hạn trong một cổng thì router
- * (gốc = cổng cũ) dẫn tới `/<cổng>/login`: tải lại ở `/login` để người đăng nhập sau vào đúng cổng của họ.
+ * Màn đăng nhập chung của mọi loại tài khoản (`/login`).
+ * Phiên hết hạn trong một cổng thì router dẫn tới `/<cổng>/login`, khi đó tải lại ở `/login` để người đăng nhập sau
+ * vào đúng cổng của họ.
  */
 export const Login = () => {
   const { pathname, search } = window.location;

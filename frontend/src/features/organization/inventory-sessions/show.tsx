@@ -79,9 +79,9 @@ const RESOURCE = "inventory_sessions";
 
 const UNSET = "__unset__";
 const SAME = "__same__";
-/** Dòng mỗi trang của bảng kiểm đếm — phiếu cả trường có hàng trăm dòng, mỗi dòng vài ô nhập. */
+/** Số dòng mỗi trang của bảng kiểm đếm. */
 const PAGE = 20;
-/** Thẻ bên: tổ kiểm kê hiện chừng này người, còn lại bấm "Xem thêm". */
+/** Số người của tổ kiểm kê hiện sẵn, còn lại bấm "Xem thêm". */
 const COUNCIL_SHOWN = 3;
 
 type Draft = { found: string; room: string; condition: string; qty: string; note: string; details: Details };
@@ -92,10 +92,10 @@ const KIND_FILTERS: readonly Filter[] = ["MISSING", "WRONG_ROOM", "CONDITION"];
 function draftOf(line: InventoryLine): Draft {
   return {
     found: line.found == null ? UNSET : line.found ? "yes" : "no",
-    // Thấy đúng phòng / đúng tình trạng trên sổ thì là "đúng sổ", dù máy chủ có lưu lại giá trị đó.
+    // Giá trị giống sổ thì coi là "đúng sổ", dù backend có lưu lại giá trị đó.
     room: line.foundRoom && line.foundRoom.id !== line.expectedRoom?.id ? String(line.foundRoom.id) : SAME,
     condition: line.foundCondition && line.foundCondition !== line.expectedCondition ? line.foundCondition : SAME,
-    // Đếm theo số lượng: trống = đủ như sổ.
+    // Đếm theo số lượng: trống là đủ như sổ.
     qty: line.countedQuantity != null && line.countedQuantity !== line.expectedQuantity ? String(line.countedQuantity) : "",
     note: line.note ?? "",
     details: line.details ?? {},
@@ -106,22 +106,18 @@ const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3, useGro
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 
 /**
- * Bề rộng cột của bảng kiểm đếm (`table-fixed`: chữ dài cắt trong ô, cột không xô nhau khi lọc). Lúc XEM, ba cột
- * "Có thấy? / Thấy ở / Tình trạng" gộp thành một cột "Kết quả kiểm" chỉ nói cái KHÁC sổ; lúc KIỂM ĐẾM thì ba cột đó là
- * ô nhập. Cột không ghi bề rộng (tên tài sản) nhận phần còn lại: `min-w` của bảng phải lớn hơn tổng các cột cố định
- * ít nhất 12rem, không thì màn hẹp cột tên co về 0 và các tiêu đề đè lên nhau.
+ * Độ rộng cột của bảng kiểm đếm (`table-fixed`). Khi xem, ba cột thấy, vị trí, tình trạng gộp thành "Kết quả kiểm".
+ * Khi kiểm đếm thì là ô nhập.
+ * Cột tên nhận phần còn lại nên `min-w` của bảng phải lớn hơn tổng các cột cố định ít nhất 12rem, nếu không cột tên
+ * co về 0.
  */
-// Mã và tên chung một cột (tên trên, mã dưới), ghi chú là nút nhỏ: bảng vừa khung bên trái của màn 1366px, không cuộn
-// ngang (rà soát 27/11/2026 — cột Tình trạng từng bị cắt).
+// Mã và tên chung một cột để bảng vừa màn 1366px.
 const COLS_VIEW = ["", "w-44", "w-60", "w-40"];
 const COLS_EDIT = ["", "w-28", "w-44", "w-40", "w-34", "w-12"];
-/** Ô đầu và ô cuối của dòng thẳng mép với chữ trong thẻ. */
+/** Ô đầu và ô cuối thẳng mép với chữ trong thẻ. */
 const ROW_EDGE = "[&>*:first-child]:ps-4 [&>*:last-child]:pe-4";
 
-/**
- * Nhãn một ô của thanh lọc kết quả: chữ + số đếm. Số có màu theo nhóm (khớp xanh, chênh lệch đỏ) khi ô KHÔNG được
- * chọn; ô đang chọn nằm trên viên màu chính nên số theo màu chữ trắng của viên.
- */
+/** Nhãn một nút của thanh lọc kết quả: chữ và số đếm. */
 function FilterLabel({ label, count, tone, active }: {
   label: string;
   count: number;
@@ -160,9 +156,8 @@ function FoundToggle({ value, onChange }: { value: string; onChange: (v: string)
 }
 
 /**
- * Bảng kiểm đếm. Mỗi dòng: có thấy không, thấy ở đâu, tình trạng thế nào. Mặc định "như sổ" để
- * cán bộ chỉ sửa những dòng lệch. Bảng CUỘN TRONG KHUNG (không trải vài trăm dòng ra cả trang),
- * lọc được theo ô kết quả phía trên, theo phòng trên sổ và theo mã / tên; thanh lưu nằm ngay dưới.
+ * Bảng kiểm đếm thiết bị: có thấy không, thấy ở đâu, tình trạng thế nào. Mặc định như sổ, cán bộ chỉ sửa dòng lệch.
+ * Lọc theo kết quả, theo phòng trên sổ, theo mã và tên.
  */
 function CountingPanel({ record, editable, filter, setFilter }: {
   record: InventorySession;
@@ -176,14 +171,13 @@ function CountingPanel({ record, editable, filter, setFilter }: {
   const [busy, setBusy] = useState(false);
   const [term, setTerm] = useState("");
   const [roomFilter, setRoomFilter] = useState<string | null>(null);
-  // PHÂN TRANG có nút (trước: cuộn tới đâu vẽ thêm tới đó — cuộn sâu là vài nghìn dòng trên trang, màn giật). Mỗi
-  // trang cố định `pageSize` dòng; số dòng mỗi trang nhớ theo máy. Bản nháp giữ qua các trang, lưu một lần.
+  // Phân trang cố định `pageSize` dòng, số dòng nhớ theo máy. Bản nháp giữ qua các trang và lưu một lần.
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(true);
   const mobile = useIsMobile();
   const [pageSize, setPageSize] = usePersistentState<number>("inventory.count.pageSize.v2", PAGE, "local");
-  // KIỂM THEO TỪNG PHÒNG: mỗi phòng (theo hệ thống) một dòng tiêu đề có mũi tên, mặc định ĐÓNG — tổ kiểm kê đứng ở
-  // phòng nào mở phòng đó. Phòng nhiều thiết bị phân trang ngay trong phòng (`roomPages`), không vẽ cả trăm dòng.
+  // Kiểm theo phòng: mỗi phòng một dòng tiêu đề, mặc định đóng. Phòng nhiều thiết bị thì phân trang trong phòng
+  // (`roomPages`).
   const [openRooms, setOpenRooms] = useState<Set<string>>(() => new Set());
   const [roomPages, setRoomPages] = useState<Record<string, number>>({});
   const toggleRoom = (key: string) =>
@@ -202,8 +196,8 @@ function CountingPanel({ record, editable, filter, setFilter }: {
   });
   const roomList = useMemo(() => rooms?.data ?? [], [rooms?.data]);
 
-  // Bản nháp ban đầu của từng dòng. Dòng chưa ai đụng giữ NGUYÊN đối tượng này trong `drafts`, nên "đã sửa
-  // chưa" chỉ phải so chuỗi JSON cho những dòng đã đổi đối tượng — không phải mọi dòng ở mỗi lần bấm.
+  // Bản nháp ban đầu của từng dòng. Dòng chưa sửa giữ nguyên đối tượng này trong `drafts` nên chỉ cần so JSON các dòng
+  // đã đổi.
   const initial = useMemo(
     () => Object.fromEntries(record.lines.map((l) => [l.id, draftOf(l)])) as Record<number, Draft>,
     [record.lines],
@@ -219,13 +213,13 @@ function CountingPanel({ record, editable, filter, setFilter }: {
     }),
     [record.lines, drafts, initial],
   );
-  // Ổn định qua các lần vẽ: dòng là `memo`, bấm một dòng chỉ vẽ lại dòng đó (trước: cả 50 dòng, trễ 0,2–0,4 giây).
+  // Giữ hàm ổn định vì dòng là `memo`, bấm một dòng chỉ vẽ lại dòng đó.
   const set = useCallback(
     (id: number, patch: Partial<Draft>) => setDrafts((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } })),
     [],
   );
 
-  // Phòng trên sổ của các dòng — lọc theo đúng chỗ tổ kiểm kê đang đứng.
+  // Các phòng trên sổ, dùng cho bộ lọc.
   const expectedRooms = useMemo(() => {
     const m = new Map<string, { key: string; label: string; count: number }>();
     for (const l of record.lines) {
@@ -238,7 +232,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
   }, [record.lines]);
 
   const needle = fold(term.trim());
-  // Lọc + xếp chỉ theo DỮ LIỆU và bộ lọc — bấm "Có / Không" hay gõ ghi chú (đổi `drafts`) không làm lại.
+  // Lọc và sắp chỉ phụ thuộc dữ liệu và bộ lọc, đổi `drafts` không tính lại.
   const roomKey = (l: InventoryLine) => l.expectedRoom?.name ?? "Kho (chưa xếp phòng)";
   const { visible, roomTotals } = useMemo(() => {
     const visible = record.lines.filter((l) => {
@@ -258,8 +252,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
       }
     });
 
-    // Xếp theo PHÒNG TRÊN SỔ rồi mới theo số thứ tự: tổ kiểm kê đi từng phòng, nên các tài sản cùng phòng
-    // phải đứng liền nhau; dòng tiêu đề phòng chen vào mỗi khi phòng đổi.
+    // Sắp theo phòng trên sổ rồi theo số thứ tự để các thiết bị cùng phòng đứng liền nhau.
     visible.sort((x, y) => roomKey(x).localeCompare(roomKey(y), "vi") || x.lineNo - y.lineNo);
     const roomTotals = new Map<string, { total: number; checked: number }>();
     for (const l of visible) {
@@ -271,7 +264,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
     return { visible, roomTotals };
   }, [record.lines, needle, roomFilter, filter]);
 
-  // Các phòng theo thứ tự đã xếp — mỗi phòng giữ dòng của nó.
+  // Các dòng của từng phòng, theo thứ tự đã sắp.
   const groups = useMemo(() => {
     const m = new Map<string, InventoryLine[]>();
     for (const l of visible) {
@@ -283,12 +276,12 @@ function CountingPanel({ record, editable, filter, setFilter }: {
     return [...m.entries()].map(([key, lines]) => ({ key, lines }));
   }, [visible]);
 
-  // Đổi bộ lọc là về trang đầu; lưu xong vẫn ở trang đang làm. Đổi trang thì về đầu khung.
+  // Đổi bộ lọc thì về trang đầu, lưu xong vẫn ở trang đang làm.
   useEffect(() => {
     setPage(1);
     setRoomPages({});
   }, [term, roomFilter, filter, pageSize]);
-  // Đang tìm theo mã / tên: kết quả thường vài dòng — mở sẵn các phòng có kết quả cho thấy ngay.
+  // Đang tìm thì mở sẵn các phòng có kết quả.
   useEffect(() => {
     if (needle) setOpenRooms(new Set(groups.map((g) => g.key)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -327,7 +320,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
     }
   }
 
-  // Chỉ áp cho các dòng ĐANG HIỆN chưa kiểm — lọc theo một phòng rồi bấm là "cả phòng này đủ".
+  // Chỉ áp cho các dòng đang hiện chưa kiểm.
   function markFound(lines: InventoryLine[]) {
     setDrafts((prev) => {
       const next = { ...prev };
@@ -343,7 +336,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
     ["WRONG_ROOM", record.summary.wrongRoom],
     ["CONDITION", record.summary.wrongCondition],
   ] as const).filter(([, n]) => n > 0);
-  // Tiêu đề phòng chỉ có nghĩa khi bảng trải qua nhiều phòng.
+  // Chỉ có tiêu đề phòng khi bảng có nhiều phòng.
   const grouped = roomTotals.size > 1;
   const cols = editable ? COLS_EDIT : COLS_VIEW;
 
@@ -359,14 +352,12 @@ function CountingPanel({ record, editable, filter, setFilter }: {
 
   return (
     <Card className="gap-0 overflow-hidden pt-3 pb-0">
-      {/* MỘT hàng theo thứ tự dùng: tìm → lọc phòng, lọc loại chênh lệch (mỗi điều kiện một nút tròn) → nhóm kết quả →
-          việc làm cho cả nhóm. */}
       <CardContent className="px-4 pb-3">
-        {/* Tiêu đề khối có mũi tên (mặc định mở — chỗ làm việc chính) và nút kiểm kê bằng điện thoại. */}
+        {/* Tiêu đề khối thu gọn được và nút kiểm kê bằng điện thoại. */}
         <div className={cn("flex items-center justify-between gap-2", expanded && "mb-3")}>
           <StepTitle title="Thiết bị" open={expanded} onToggle={() => setExpanded(!expanded)}
             aside={<span className="tabular-nums">{record.summary.checked.toLocaleString("vi-VN")}/{record.summary.total.toLocaleString("vi-VN")} đã kiểm</span>} />
-          {/* Đang ở trên điện thoại thì không cần mã QR để mở trên điện thoại. */}
+          {/* Đang trên điện thoại thì không cần mã QR. */}
           {mobile ? null : <MobileQrButton sessionId={record.id} suggest={editable} />}
         </div>
         {expanded ? (
@@ -385,7 +376,6 @@ function CountingPanel({ record, editable, filter, setFilter }: {
               value={KIND_FILTERS.includes(filter) ? filter : null}
               onChange={(v) => setFilter((v as Filter | null) ?? "diff")} />
           ) : null}
-          {/* Nút chọn chung (`Segmented`): viên màu chính trượt sang ô mới — cùng kiểu với thanh tab, Làm việc / Văn bản. */}
           <Segmented<"all" | "unchecked" | "matched" | "diff">
             label="Lọc theo kết quả"
             value={inDiff ? "diff" : (filter as "all" | "unchecked" | "matched")}
@@ -399,8 +389,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
               { value: "diff" as const, hint: "Thiếu, thừa, sai vị trí hoặc sai tình trạng", label: <FilterLabel label="Chênh lệch" count={diffCount} tone="destructive" active={inDiff} /> },
             ]}
           />
-          {/* Thay nút "Đủ cả N dòng" (đánh dấu hàng nghìn dòng một lần bấm — dễ bấm nhầm): kiểm kê đi từng phòng bằng
-              điện thoại; "Đủ cả phòng" vẫn ở từng dòng phòng. */}
+          {/* Không có nút đánh dấu đủ cho cả biên bản vì dễ bấm nhầm, chỉ có "Đủ cả phòng" ở từng phòng. */}
         </div>
         ) : null}
       </CardContent>
@@ -408,8 +397,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
       {expanded ? (
       <>
 
-      {/* Bảng chung cuộn trong khung: bỏ cuộn riêng của `Table` để tiêu đề dính theo khung này. Khung cao gần kín màn —
-          đây là chỗ làm việc chính của phiếu; tổng hợp, thiết bị thừa, tệp ở dưới. */}
+      {/* Tắt cuộn riêng của `Table` để tiêu đề dính theo khung cuộn này. */}
       <div ref={scrollBox} className="h-[calc(100svh-17rem)] min-h-80 overflow-auto border-t [&>[data-slot=table-container]]:overflow-visible">
         <Table className={cn("table-fixed", !mobile && (editable ? "min-w-[48rem]" : "min-w-[46rem]"))}>
           {mobile ? null : (
@@ -443,7 +431,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
             ) : (
               grouped ? groups.map((g) => {
                 const isOpen = openRooms.has(g.key);
-                // Đếm theo BẢN NHÁP (cả ô vừa tích chưa lưu) — tích tới đâu số nhảy tới đó.
+                // Đếm theo bản nháp, gồm cả ô vừa tích chưa lưu.
                 const head = {
                   total: g.lines.length,
                   checked: g.lines.filter((l) => (drafts[l.id] ?? initial[l.id])?.found !== UNSET).length,
@@ -458,7 +446,6 @@ function CountingPanel({ record, editable, filter, setFilter }: {
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={cols.length} className={cn("bg-surface-subtle h-11 py-1 ps-2 pe-3 whitespace-normal", isOpen && "border-primary/30 border-b")}>
                         <div className="flex items-center gap-2">
-                          {/* Nút mở / thu gọn phòng */}
                           <button type="button" onClick={() => toggleRoom(g.key)} aria-expanded={isOpen}
                             className="hover:text-primary flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left">
                             <ChevronRight className={cn("text-muted-foreground size-4 shrink-0 transition-transform", isOpen && "rotate-90")} />
@@ -468,7 +455,6 @@ function CountingPanel({ record, editable, filter, setFilter }: {
                             </span>
                           </button>
                           {roomUnchecked > 0 ? (
-                            // Nút "Đủ cả phòng"
                             <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 text-xs"
                               title="Đánh dấu “Có, như hệ thống” cho mọi thiết bị chưa kiểm của phòng này"
                               onClick={() => {
@@ -476,7 +462,7 @@ function CountingPanel({ record, editable, filter, setFilter }: {
                                 setOpenRooms((prev) => new Set(prev).add(g.key));
                               }}>
                               <CheckCheck />
-                              {/* Điện thoại: chỉ biểu tượng — nhường chỗ cho tên phòng. */}
+                              {/* Trên điện thoại chỉ hiện biểu tượng để nhường chỗ cho tên phòng. */}
                               <span className="max-md:sr-only">Đủ cả phòng</span>
                             </Button>
                           ) : null}
@@ -493,12 +479,10 @@ function CountingPanel({ record, editable, filter, setFilter }: {
                             <span className="tabular-nums">
                               {(roomPage - 1) * pageSize + 1}–{Math.min(roomPage * pageSize, g.lines.length)} / {g.lines.length} · Trang {roomPage}/{roomPageCount}
                             </span>
-                            {/* Nút "Trang trước" */}
                             <Button type="button" variant="outline" size="icon-sm" aria-label="Trang trước" disabled={roomPage <= 1}
                               onClick={() => setRoomPages((p) => ({ ...p, [g.key]: roomPage - 1 }))}>
                               <ChevronLeft />
                             </Button>
-                            {/* Nút "Trang sau" */}
                             <Button type="button" variant="outline" size="icon-sm" aria-label="Trang sau" disabled={roomPage >= roomPageCount}
                               onClick={() => setRoomPages((p) => ({ ...p, [g.key]: roomPage + 1 }))}>
                               <ChevronRight />
@@ -522,7 +506,6 @@ function CountingPanel({ record, editable, filter, setFilter }: {
           {grouped ? (
             <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-xs">
               <span className="tabular-nums">{groups.length} phòng · {visible.length.toLocaleString("vi-VN")} thiết bị</span>
-              {/* Nút "Đóng hết / Mở hết" */}
               <Button type="button" variant="ghost" size="sm" className="h-7 text-xs"
                 onClick={() => setOpenRooms(openRooms.size ? new Set() : new Set(groups.map((g) => g.key)))}>
                 {openRooms.size ? "Đóng hết" : "Mở hết"}
@@ -536,13 +519,11 @@ function CountingPanel({ record, editable, filter, setFilter }: {
         {editable ? (
           <div className="flex items-center gap-2">
             {dirty.length ? <span className="text-primary text-xs font-medium tabular-nums">{dirty.length} dòng chưa lưu</span> : null}
-            {/* Nút "Bỏ thay đổi" */}
             <Button type="button" variant="outline" size="sm" disabled={busy || dirty.length === 0}
               onClick={() => setDrafts(initial)}>
               <Undo2 />
               Bỏ thay đổi
             </Button>
-            {/* Nút "Đang lưu… / Lưu kết quả…" */}
             <Button type="button" size="sm" disabled={busy || dirty.length === 0} onClick={() => void save()}>
               <Save />
               {busy ? "Đang lưu…" : `Lưu kết quả${dirty.length ? ` ${dirty.length} dòng` : ""}`}
@@ -558,16 +539,10 @@ function CountingPanel({ record, editable, filter, setFilter }: {
 
 type RoomOption = { id: number; name: string };
 
-/**
- * Một dòng kiểm đếm — `memo`: chỉ vẽ lại khi CHÍNH dòng này đổi (bản nháp, dữ liệu dòng), không theo dòng khác.
- * Bảng vài nghìn thiết bị bấm "Có / Không" liên tục, vẽ lại cả trang mỗi lần bấm là màn giật.
- */
+/** Một dòng kiểm đếm. Dùng `memo` để chỉ vẽ lại khi chính dòng này đổi, vì bảng có thể có vài nghìn thiết bị. */
 type RowProps = { l: InventoryLine; d: Draft; onSet: (id: number, patch: Partial<Draft>) => void };
 
-/**
- * Có / Không; thiết bị theo lô (một mã nhiều cái, hoá chất, vật tư) thêm hàng "Đếm được … / 10 Quả" bên dưới — trống là đủ
- * như hệ thống. Hàng riêng, không chen cạnh nút: cạnh nút thì ô bị ép còn vài pixel, không đọc được số.
- */
+/** Nút Có, Không. Thiết bị theo lô có thêm ô số đếm được, để trống là đủ như hệ thống. */
 function FoundPick({ l, d, onSet }: RowProps) {
   const lot = l.expectedQuantity != null && d.found === "yes";
   const unit = l.equipment?.unitName;
@@ -588,13 +563,12 @@ function FoundPick({ l, d, onSet }: RowProps) {
   );
 }
 
-/** Thấy ở phòng nào — mặc định là phòng trên sổ. */
+/** Phòng thấy thiết bị, mặc định là phòng trên sổ. */
 function RoomPick({ l, d, rooms, onSet }: RowProps & { rooms: RoomOption[] }) {
   return (
     <Select value={d.room} onValueChange={(v) => onSet(l.id, { room: v })}>
       <SelectTrigger className="h-8 w-full [&_[data-suffix]]:hidden"><SelectValue /></SelectTrigger>
       <SelectContent className="max-h-64">
-        {/* Lựa chọn mặc định nói thẳng GIÁ TRỊ trên sổ — "Như sổ" trống không buộc người kiểm nhìn sang cột khác mới biết là phòng nào. */}
         <SelectItem value={SAME}>{l.expectedRoom?.name ?? "Kho"} <span data-suffix className="text-muted-foreground">(đúng hệ thống)</span></SelectItem>
         {rooms.filter((r) => r.id !== l.expectedRoom?.id).map((r) => (
           <SelectItem key={r.id} value={String(r.id)}>{r.name}</SelectItem>
@@ -604,7 +578,7 @@ function RoomPick({ l, d, rooms, onSet }: RowProps & { rooms: RoomOption[] }) {
   );
 }
 
-/** Tình trạng thấy thực tế — mặc định là tình trạng trên sổ. */
+/** Tình trạng thấy thực tế, mặc định là tình trạng trên sổ. */
 function ConditionPick({ l, d, onSet }: RowProps) {
   return (
     <Select value={d.condition} onValueChange={(v) => onSet(l.id, { condition: v })}>
@@ -619,12 +593,11 @@ function ConditionPick({ l, d, onSet }: RowProps) {
   );
 }
 
-/** Ghi chú: nút nhỏ (tô màu khi đã có), bấm mở ô nhập. */
+/** Nút ghi chú, bấm để mở ô nhập. */
 function NotePop({ l, d, onSet }: RowProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        {/* Nút "Ghi chú" */}
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Ghi chú"
           title={d.note ? `Ghi chú: ${d.note}` : "Thêm ghi chú"} className={d.note ? "text-primary" : "text-muted-foreground"}>
           <MessageSquareText />
@@ -638,7 +611,7 @@ function NotePop({ l, d, onSet }: RowProps) {
   );
 }
 
-/** Kết quả kiểm (dạng xem): nhãn chênh lệch + điều khác sổ. */
+/** Kết quả kiểm ở dạng xem: nhãn chênh lệch và điều khác sổ. */
 function ResultText({ l }: { l: InventoryLine }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
@@ -652,7 +625,7 @@ function ResultText({ l }: { l: InventoryLine }) {
             <Badge key={x} variant={x === "MISSING" ? "destructive" : "warning"}>{DISCREPANCY_LABELS[x]}</Badge>
           ))}
           {(() => {
-            // Chỉ nói điều nhãn chưa nói: phòng thực tế và tình trạng khi khác sổ.
+            // Chỉ ghi phòng và tình trạng thực tế khi khác sổ.
             const room = l.found && l.foundRoom && l.foundRoom.id !== l.expectedRoom?.id ? `ở ${l.foundRoom.name}` : null;
             const cond = l.found && l.foundCondition && l.foundCondition !== l.expectedCondition
               ? EQUIPMENT_CONDITION_LABELS[l.foundCondition] : null;
@@ -673,7 +646,7 @@ const CountRow = memo(function CountRow({ line: l, draft: d, editable, rooms, on
   editable: boolean;
   rooms: RoomOption[];
   onSet: (id: number, patch: Partial<Draft>) => void;
-  /** Màn nhỏ (điện thoại): một THẺ xếp dọc thay cho năm cột — không cuộn ngang, nút bấm đủ to. */
+  /** Trên điện thoại mỗi dòng là một thẻ xếp dọc. */
   mobile?: boolean;
 }) {
   const changed = editable && JSON.stringify(d) !== JSON.stringify(draftOf(l));
@@ -713,7 +686,7 @@ const CountRow = memo(function CountRow({ line: l, draft: d, editable, rooms, on
   }
   return (
     <TableRow className={cn(ROW_EDGE, !editable && cn("group/row", LIFT_ROW), changed && "bg-primary/5")}>
-      {/* Tên trên, mã dưới — một cột thay cho ba (#, mã, tên). Không ghi số thứ tự toàn biên bản: chia theo phòng thì số nhảy cóc, vô nghĩa. */}
+      {/* Không ghi số thứ tự của biên bản vì chia theo phòng thì số không liền nhau. */}
       <TableCell className={cn(edit, "min-w-0")}>
         <div className="line-clamp-2 leading-tight whitespace-normal" title={l.equipmentName}>{l.equipmentName}</div>
         <div className="text-muted-foreground truncate font-mono text-xs font-normal">
@@ -744,14 +717,12 @@ const CountRow = memo(function CountRow({ line: l, draft: d, editable, rooms, on
           </TableCell>
           <TableCell className={edit}>
             <span className="flex justify-end gap-0.5">
-              {/* Ghi chú: nút nhỏ (tô màu khi đã có), bấm mở ô nhập — không chiếm một cột rộng trên mọi dòng. */}
               <NotePop l={l} d={d} onSet={onSet} />
             </span>
           </TableCell>
         </>
       ) : (
         <>
-          {/* Một cột: nhãn kết quả + điều khác sổ (thấy ở đâu, tình trạng gì). Khớp thì một chữ nhẹ. */}
           <TableCell>
             <ResultText l={l} />
           </TableCell>
@@ -764,12 +735,11 @@ const CountRow = memo(function CountRow({ line: l, draft: d, editable, rooms, on
   );
 });
 
-/** Tài sản thừa: thấy mà sổ không có. Duyệt biên bản xong sẽ thành một phiếu nhập nháp. */
+/** Thiết bị thừa: có thực tế mà sổ không có. Duyệt biên bản xong thì thành phiếu ghi tăng nháp. */
 function SurplusPanel({ record, editable }: { record: InventorySession; editable: boolean }) {
   const { open } = useNotification();
   const invalidate = useInvalidate();
-  // Thiết bị thừa CHỌN TỪ DANH MỤC (hộp chọn như phiếu ghi tăng; không có thì "Thêm ngoài danh mục" ngay trong hộp) —
-  // tên là tên trong danh mục, không gõ "tên thực tế" riêng.
+  // Thiết bị thừa chọn từ danh mục, tên lấy theo danh mục. Chưa có thì "Thêm ngoài danh mục" trong hộp chọn.
   type Row = { catalog: number; label: string; quantity: number; note: string };
   const toRows = (): Row[] => record.surplus.map((s) => ({
     catalog: s.catalog.id,
@@ -826,7 +796,6 @@ function SurplusPanel({ record, editable }: { record: InventorySession; editable
           />
           {editable ? (
             <div className="flex gap-2">
-              {/* Nút "Thêm thiết bị" */}
               <Button type="button" variant="outline" size="sm" onClick={() => {
                 setExpanded(true);
                 setPicking(true);
@@ -834,7 +803,6 @@ function SurplusPanel({ record, editable }: { record: InventorySession; editable
                 <Plus />
                 Thêm thiết bị
               </Button>
-              {/* Nút "Lưu" */}
               <Button type="button" size="sm" disabled={busy} onClick={() => void save()}>
                 <Save />
                 Lưu
@@ -842,7 +810,7 @@ function SurplusPanel({ record, editable }: { record: InventorySession; editable
             </div>
           ) : null}
         </div>
-        {/* Khung CAO CỐ ĐỊNH: thêm dòng không làm khối dài ra, bảng cuộn bên trong, tiêu đề dính. */}
+        {/* Khung cao cố định, bảng cuộn bên trong. */}
         {expanded ? (
         <div className="h-72 overflow-auto rounded-lg border [&>[data-slot=table-container]]:overflow-visible">
           <Table className="table-fixed">
@@ -884,7 +852,6 @@ function SurplusPanel({ record, editable }: { record: InventorySession; editable
                   </TableCell>
                   <TableCell className="px-1">
                     {editable ? (
-                      // Nút "Xoá dòng"
                       <Button type="button" variant="ghost" size="icon-sm" aria-label="Xoá dòng"
                         className="text-muted-foreground hover:text-destructive" onClick={() => setRows((all) => all.filter((_, j) => j !== i))}>
                         <Trash2 />
@@ -919,10 +886,7 @@ function SurplusPanel({ record, editable }: { record: InventorySession; editable
   );
 }
 
-/**
- * Một khuôn bảng cho biên bản kiểm kê (KK-07) — cả dạng văn bản trên màn lẫn bản in: số lượng sổ ghi / đếm được với
- * hoá chất, vật tư theo lô, kết quả đối chiếu và ghi chú của từng dòng.
- */
+/** Các cột của bảng trong biên bản kiểm kê, dùng cho cả dạng văn bản trên màn và bản in. */
 const REPORT_HEADERS = ["STT", "Mã thiết bị", "Tên thiết bị", "Hệ thống ghi", "Thực tế", "Kết quả", "Ghi chú"];
 
 function reportRows(record: InventorySession): (string | number)[][] {
@@ -939,10 +903,10 @@ function reportRows(record: InventorySession): (string | number)[][] {
   ]);
 }
 
-/** Phiếu kiểm kê ở các trạng thái này khoá số liệu (máy chủ: `InventoryFreeze.COUNTING`). */
+/** Phiếu kiểm kê ở các trạng thái này thì khoá số liệu (`InventoryFreeze.COUNTING` ở backend). */
 const FROZEN: VoucherStatus[] = ["DRAFT", "PENDING"];
 
-/** Câu "đang ở đâu, việc kế tiếp là gì" trong thẻ tóm tắt — thay cho dải mũi tên bước lớn trên đầu trang. */
+/** Câu ở thẻ tóm tắt cho biết phiếu đang ở bước nào và việc kế tiếp. */
 const STAGE: Record<VoucherStatus, { icon: ReactNode; tone: string; text: string }> = {
   DRAFT: { icon: <FilePen />, tone: "bg-neutral-subtle text-neutral-text", text: "Đang kiểm đếm. Kiểm xong thì trình biên bản." },
   PENDING: { icon: <Clock />, tone: "bg-warning-subtle text-warning-text", text: "Kết quả đã chốt, chờ duyệt." },
@@ -952,14 +916,7 @@ const STAGE: Record<VoucherStatus, { icon: ReactNode; tone: string; text: string
   CANCELLED: { icon: <AlertCircle />, tone: "bg-neutral-subtle text-neutral-text", text: "Phiếu đã huỷ." },
 };
 
-/**
- * Biên bản kiểm kê — cùng khuôn HAI CỘT với phiếu ghi tăng (`VoucherTwoColumn`). Trái là việc: hàng
- * công cụ (số đếm cũng là bộ lọc), bảng kiểm đếm cuộn trong khung, tài sản thừa, thông tin bổ sung,
- * tệp đính kèm. Phải là thẻ tóm tắt dính khi cuộn: thông tin phiếu, phiếu đang ở bước nào, số đã
- * kiểm, tổ kiểm kê. Trạng thái nằm cạnh tiêu đề; không còn dải mũi tên bước. Duyệt xong biên bản
- * chỉ ghi nhận; phiếu xử lý chênh lệch do người dùng lập nhanh ở `InventoryFollowUps`.
- */
-/** Câu kết luận gợi ý theo số liệu kiểm đếm — tổ kiểm kê sửa lại nếu cần. */
+/** Câu kết luận gợi ý theo số liệu kiểm đếm, tổ kiểm kê sửa lại được. */
 function suggestConclusion(record: InventorySession) {
   const s = record.summary;
   const n = (x: number) => x.toLocaleString("vi-VN");
@@ -974,9 +931,9 @@ function suggestConclusion(record: InventorySession) {
 }
 
 /**
- * Khối "Kết luận" (sau Thông tin bổ sung): AI kết luận và nội dung — bắt buộc trước khi trình (validateSubmit). Chỉ nhập
- * được khi đã kiểm ĐỦ mọi thiết bị (máy chủ cũng chặn). Người kết luận chọn trong tổ kiểm kê, hoặc "Người khác" gõ họ tên;
- * nội dung điền sẵn câu gợi ý theo số liệu.
+ * Khối "Kết luận": người kết luận và nội dung, bắt buộc trước khi trình.
+ * Chỉ nhập được khi đã kiểm đủ mọi thiết bị, backend cũng chặn. Người kết luận chọn trong tổ kiểm kê hoặc gõ họ tên
+ * ở "Người khác".
  */
 function ConclusionPanel({ record }: { record: InventorySession }) {
   const { open } = useNotification();
@@ -996,15 +953,15 @@ function ConclusionPanel({ record }: { record: InventorySession }) {
     setText(record.conclusion ?? suggestConclusion(record));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [record.id, record.updatedAt]);
-  // Lưu kết quả kiểm đếm không đổi `updatedAt` của phiếu, chỉ đổi `summary`. Chưa kết luận mà ô vẫn là câu gợi ý cũ
-  // (người dùng chưa sửa) thì tính lại theo số liệu mới, nếu không ô vẫn ghi số lúc mới mở biên bản ("0/5.438…").
+  // Lưu kết quả kiểm đếm chỉ đổi `summary`, không đổi `updatedAt`.
+  // Chưa kết luận và chưa sửa câu gợi ý thì tính lại câu đó theo số liệu mới.
   const suggestion = suggestConclusion(record);
   const lastSuggestion = useRef(suggestion);
   useEffect(() => {
     if (!record.conclusion) setText((cur) => (cur === lastSuggestion.current ? suggestion : cur));
     lastSuggestion.current = suggestion;
   }, [suggestion, record.conclusion]);
-  // Kiểm xong mà chưa kết luận: mở sẵn khối.
+  // Kiểm xong mà chưa kết luận thì mở sẵn khối.
   useEffect(() => {
     if (canEdit && !record.conclusion) setExpanded(true);
   }, [canEdit, record.conclusion]);
@@ -1078,7 +1035,6 @@ function ConclusionPanel({ record }: { record: InventorySession }) {
               {textErr ? <p className="text-destructive-text text-xs">{textErr}</p> : null}
             </div>
             <div className="flex justify-end sm:col-span-2">
-              {/* Nút "Đang lưu… / Lưu kết luận" */}
               <Button type="button" size="sm" disabled={busy || !dirty || !!byError || !!textErr} onClick={() => void save()}>
                 <Save />
                 {busy ? "Đang lưu…" : "Lưu kết luận"}
@@ -1091,7 +1047,7 @@ function ConclusionPanel({ record }: { record: InventorySession }) {
   );
 }
 
-/** Màn biên bản kiểm kê: kiểm đếm, kết luận, trình, duyệt. */
+/** Màn biên bản kiểm kê (`/inventory-sessions/show/:id`): kiểm đếm, kết luận, trình, duyệt. */
 export const InventorySessionShow = () => {
   const { result: record, query } = useShow<InventorySession>({});
   const config = useVoucherForm(RESOURCE);
@@ -1101,12 +1057,11 @@ export const InventorySessionShow = () => {
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [councilOpen, setCouncilOpen] = useState(false);
   const councilPeople = (record?.council ?? "").split("\n").filter(Boolean);
-  // Tài khoản trường chỉ thấy trường mình: dòng Trường lặp đúng tên đó.
+  // Tài khoản trường chỉ thấy trường mình nên ẩn dòng Trường.
   const { perspective } = usePerspective();
   const pct = s && s.total ? Math.round((s.checked / s.total) * 100) : 0;
   const stage = record ? STAGE[record.status] : null;
-  // Biên bản đã chốt (không còn kiểm đếm) mà có chênh lệch: mở sẵn nhóm "Có chênh lệch" — người duyệt cần
-  // thấy vài dòng lệch, không phải cuộn qua hai trăm dòng khớp. Chỉ đặt một lần cho mỗi phiếu.
+  // Biên bản đã chốt mà có chênh lệch thì mở sẵn nhóm "Có chênh lệch" cho người duyệt. Chỉ đặt một lần cho mỗi phiếu.
   const lineDiffs = s ? s.missing + s.wrongRoom + s.wrongCondition : 0;
   const preset = useRef<number | null>(null);
   useEffect(() => {
@@ -1114,12 +1069,11 @@ export const InventorySessionShow = () => {
     preset.current = record.id;
     setFilter(!editable && lineDiffs > 0 ? "diff" : "all");
   }, [record, editable, lineDiffs]);
-  // Hai dạng xem của cùng một biên bản, như phiếu ghi tăng: "Làm việc" (bảng kiểm đếm) và "Văn bản" (tờ A4).
-  // Điện thoại: chỉ dạng Làm việc (dạng Văn bản là tờ A4 để đọc trên máy tính) — bỏ luôn nút chuyển dạng.
+  // Hai dạng xem "Làm việc" và "Văn bản". Điện thoại chỉ có dạng Làm việc.
   const [storedView, setView] = useVoucherView("inventory");
   const mobile = useIsMobile();
   const view = mobile ? "work" : storedView;
-  // Huỷ phiếu và Xoá nằm trong menu ⚙ — menu báo việc được chọn, `VoucherActions` mở hộp hỏi lại.
+  // Huỷ phiếu và Xoá nằm trong menu, hộp hỏi lại do `VoucherActions` mở.
   const [menuAction, setMenuAction] = useState<TuckedAction | null>(null);
   const tucked = useMemo(() => ({ request: menuAction, clear: () => setMenuAction(null) }), [menuAction]);
 
@@ -1135,14 +1089,13 @@ export const InventorySessionShow = () => {
             Nếu phiếu đang khóa nghiệp vụ, hãy liên hệ cán bộ thiết bị đang lập phiếu để hoàn tất hoặc hủy.
           </AlertDescription>
         </Alert>
-        {/* Nút "Về danh sách kiểm kê" */}
         <Button asChild variant="outline" className="w-fit"><Link to="/inventory-sessions">Về danh sách kiểm kê</Link></Button>
       </ShowView>
     );
   }
 
-  // Dạng làm việc: nút nằm trong thẻ tóm tắt bên phải. Dạng chứng từ ẩn cột đó nên nút về hàng đầu trang — chỉ gắn
-  // MỘT cụm mỗi lúc (hai cụm cùng nghe menu ⚙ thì hộp hỏi lại mở hai lần).
+  // Nút nằm ở thẻ bên phải, dạng văn bản ẩn thẻ này nên nút chuyển lên đầu trang.
+  // Chỉ gắn một cụm mỗi lúc, nếu không hộp hỏi lại mở hai lần.
   const voucherActions = (layout: "bar" | "side") => (
     <VoucherActions
       resource={RESOURCE}
@@ -1152,7 +1105,7 @@ export const InventorySessionShow = () => {
       invalidates={["equipment", "equipment_intakes"]}
       text={{
         submit: {
-          // Cùng điều kiện máy chủ chặn (validateSubmit): kiểm hết mọi dòng, có kết luận — nói trước, không để bấm rồi báo lỗi.
+          // Cùng điều kiện với validateSubmit ở backend: kiểm hết mọi dòng và có kết luận.
           blocked: !record ? null
             : record.summary.total - record.summary.checked > 0
               ? `Còn ${(record.summary.total - record.summary.checked).toLocaleString("vi-VN")} thiết bị chưa kiểm (hoặc chưa lưu kết quả)`
@@ -1248,7 +1201,6 @@ export const InventorySessionShow = () => {
                 ) : null}
 
                 {record ? <CountingPanel record={record} editable={editable} filter={filter} setFilter={setFilter} /> : null}
-                {/* Kiểm xong thiết bị là tới hạng mục CSVC (cùng một vòng đi từng phòng), rồi mới tổng hợp, thiết bị thừa. */}
                 {record ? <InventoryFacilityPanel record={record} /> : null}
                 {record ? <InventoryBreakdown record={record} /> : null}
                 {record ? <SurplusPanel record={record} editable={editable} /> : null}
@@ -1256,7 +1208,6 @@ export const InventorySessionShow = () => {
                 <VoucherDetailsView config={config} details={record?.details} draft={record?.status === "DRAFT"} foldable />
                 {record ? <ConclusionPanel record={record} /> : null}
 
-                {/* Biên bản chỉ ghi nhận — phiếu xử lý chênh lệch do người dùng lập nhanh từ đây. */}
                 <InventoryFollowUps sessionId={record?.id} approved={record?.status === "COMPLETED"} />
                 <RelatedVouchers resource={RESOURCE} id={record?.id} />
 
@@ -1264,7 +1215,7 @@ export const InventorySessionShow = () => {
                   compact
                   resource={RESOURCE}
                   recordId={record?.id}
-                  // Đã trình duyệt: tệp khoá, không thêm, không xoá (cùng luật máy chủ).
+                  // Đã trình duyệt thì khoá tệp, không thêm, không xoá (backend chặn cùng luật).
                   canWrite={record?._can?.write === true && record?.status === "DRAFT"}
                   description="Biên bản kiểm kê có chữ ký tổ kiểm kê, ảnh hiện trường."
                 />
@@ -1274,7 +1225,6 @@ export const InventorySessionShow = () => {
             side={
               <Card className="gap-0 py-0">
                 <SideSection title="Phiếu kiểm kê">
-                  {/* Tên phiếu làm tiêu đề (thường trùng tên đợt — không ghi hai lần), số phiếu ngay dưới. */}
                   <div className="space-y-0.5">
                     <p className="text-sm leading-5 font-semibold">{record?.title}</p>
                     <p className="text-muted-foreground text-xs">
@@ -1307,7 +1257,6 @@ export const InventorySessionShow = () => {
                     </div>
                   ) : null}
                 </SideSection>
-                {/* Nút việc của phiếu ngay dưới thông tin phiếu — cùng chỗ với đề xuất mua sắm, phiếu ghi tăng. */}
               {view === "document" ? null : voucherActions("side")}
 
                 {s ? (
@@ -1319,7 +1268,7 @@ export const InventorySessionShow = () => {
                     <div className="bg-muted h-1.5 overflow-hidden rounded-full">
                       <div className={cn("h-full rounded-full transition-all", pct === 100 ? "bg-success" : "bg-brand-gradient")} style={{ width: `${pct}%` }} />
                     </div>
-                    {/* Đếm dòng lệch như nút "Chênh lệch" bên trái; tài sản thừa không nằm trên dòng nào nên tách riêng. */}
+                    {/* Số dòng lệch, không tính thiết bị thừa vì chúng không nằm trên dòng nào. */}
                     <SideFact label="Chênh lệch">
                       {lineDiffs > 0
                         ? <span className="text-destructive-text tabular-nums">{lineDiffs}</span>
@@ -1348,7 +1297,6 @@ export const InventorySessionShow = () => {
                     <p className="text-muted-foreground text-sm">Chưa ghi.</p>
                   )}
                   {councilPeople.length > COUNCIL_SHOWN ? (
-                    // Nút "Thu gọn / Xem thêm … người"
                     <button type="button" className="text-primary text-xs font-medium hover:underline" onClick={() => setCouncilOpen(!councilOpen)}>
                       {councilOpen ? "Thu gọn" : `Xem thêm ${councilPeople.length - COUNCIL_SHOWN} người`}
                     </button>

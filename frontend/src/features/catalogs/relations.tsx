@@ -38,15 +38,8 @@ type LevelRow = {
 };
 
 /**
- * Môn học được dạy ở cấp nào, và ở cấp đó là bắt buộc hay tự chọn.
- *
- * <p>Mỗi cấp học là một dòng cố định: đánh dấu là "dạy ở cấp này", rồi chọn
- * loại. Không phải danh sách thêm/xoá dòng tự do — với ba cấp học, một bảng cố
- * định không cho phép chọn trùng một cấp hai lần, thứ mà backend vẫn chặn
- * nhưng người dùng không nên phải gặp.
- *
- * <p>Ô chọn loại có tuỳ chọn là hằng số cục bộ, luôn mount sẵn, nên không vướng
- * bẫy "Select so khớp trước khi item tới".
+ * Cấp học giảng dạy của môn và môn đó bắt buộc hay tự chọn ở từng cấp.
+ * Mỗi cấp học là một dòng cố định nên không chọn trùng cấp được.
  */
 export function SubjectLevelsField({ control, creating }: { control: Control<any>; /** Môn mới: hệ thống một cấp học thì tích sẵn cấp đó. */ creating?: boolean }) {
   const { single } = useEducationLevels();

@@ -19,13 +19,12 @@ import { SchoolYearProfileBody } from "@/features/organization/school-year/profi
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Bàn làm việc của MỘT trường — cái tài khoản trường thấy khi mở "Tổng quan trường học". Cố ý ít
- * thứ: chỉ dải tab mang số đếm của chính chúng, không thẻ tên trường (tên nằm ở đầu tab Hồ sơ trường). Số lớp, cán bộ, phòng chỉ nằm ở MỘT chỗ — trên tab —
- * chứ không lặp lại ở một hàng ô chỉ số ngay phía trên.
+ * Màn làm việc của một trường, hiện khi tài khoản trường mở "Tổng quan trường học". Số lớp, cán bộ, phòng nằm trên
+ * tab.
  */
 export function SchoolWorkspace({ stats, tab: tabProp, onTab }: {
   stats: SchoolStats;
-  /** Trang riêng của trường giữ tab trên địa chỉ (`?tab=`); vắng thì nhớ theo phiên như ở Tổng quan. */
+  /** Trang riêng của trường giữ tab trên địa chỉ (`?tab=`). Không có thì nhớ theo phiên. */
   tab?: string;
   onTab?: (tab: string) => void;
 }) {
@@ -35,11 +34,10 @@ export function SchoolWorkspace({ stats, tab: tabProp, onTab }: {
   const tab = tabProp ?? savedTab;
   const setTab = onTab ?? setSavedTab;
   const { result: school } = useOne<any>({ resource: "schools", id });
-  // Năm học đang làm việc (header) — hồ sơ trường ghi "Năm học …" theo năm đó.
+  // Năm học đang chọn trên header.
   const { year: workingYear } = useSchoolYear();
   const mayEdit = useCan({ resource: "schools", action: "edit", params: { id } }).data?.can ?? false;
-  // Trường tự sửa phần hồ sơ của mình (ảnh, địa chỉ, mã Bộ — 239). Người sửa được cả hồ sơ (UBND / Sở) dùng nút
-  // "Sửa hồ sơ" như cũ, không cần lối hẹp này.
+  // Trường tự sửa phần hồ sơ của mình (ảnh, địa chỉ, mã Bộ). Người sửa được cả hồ sơ thì dùng nút "Sửa hồ sơ".
   const mayEditOwn = (useCan({ resource: "school_profile", action: "edit" }).data?.can ?? false) && !mayEdit;
   const invalidate = useInvalidate();
   const saveOwn = async (field: OwnProfileField, value: string) => {
@@ -50,7 +48,7 @@ export function SchoolWorkspace({ stats, tab: tabProp, onTab }: {
     }
     await invalidate({ resource: "schools", id, invalidates: ["detail", "list"] });
   };
-  // Ban giám hiệu suy từ CHỨC VỤ của cán bộ; một trường vài chục người nên đọc một lần, chỉ khi mở tab Hồ sơ trường.
+  // Ban giám hiệu lấy theo chức vụ của cán bộ, chỉ đọc khi mở tab Hồ sơ trường.
   const { result: staffResult } = useList<any>({
     resource: "staff",
     filters: [{ field: "school.id", operator: "eq", value: id }],
@@ -61,7 +59,7 @@ export function SchoolWorkspace({ stats, tab: tabProp, onTab }: {
     (staffResult?.data ?? []).filter((p: any) => p.position === code && p.active !== false);
 
   const [editOpen, setEditOpen] = useState(false);
-  // Mục ở cột trái cho hai phần CSVC: số đỏ = diện tích chưa khai, số xám = số cơ sở.
+  // Các số liệu CSVC chưa khai và số cơ sở, hiện ở cột trái.
   const { data: facility } = useFacilityInfo(id);
   const csvcMissing = [facility && facility.landArea == null ? "Diện tích đất" : null, facility && facility.constructionArea == null ? "Diện tích xây dựng" : null].filter(Boolean) as string[];
 
@@ -70,24 +68,20 @@ export function SchoolWorkspace({ stats, tab: tabProp, onTab }: {
 
       <SchoolDialog open={editOpen} id={id} onOpenChange={setEditOpen} />
 
-      {/* Cơ quan quản lý xem một trường: dải trạng thái hồ sơ năm học của trường trong năm đang làm việc (mở lại năm đã
-          chốt). Tài khoản trường làm hồ sơ năm học ở tab "Năm học" bên dưới. */}
+      {/* Cơ quan quản lý thấy trạng thái hồ sơ năm học của trường và mở lại năm đã chốt. Tài khoản trường dùng tab
+          "Năm học". */}
       {own ? null : <SchoolYearStatus schoolId={id} schoolName={stats.name} />}
 
-      {/* Dải tab đứng đầu, thẻ trường nằm dưới nó, nội dung của tab trên một tấm (trong SchoolFacilityTabs). */}
       <SchoolFacilityTabs
         schoolId={id}
         tab={tab}
         onTab={setTab}
-        // Không vẽ thẻ / dòng tên trường: người dùng đã chọn trường mới vào màn này (tên ở đường dẫn, ở đầu hồ sơ).
-        // Vẫn giữ h1 ẩn — tiêu đề của cả màn cho trình đọc màn hình (E2E-28).
+        // Chỉ giữ h1 ẩn làm tiêu đề cho trình đọc màn hình, tên trường đã có ở đầu hồ sơ.
         header={<h1 className="sr-only">{stats.name}</h1>}
-        // Hồ sơ năm học (xác nhận điểm trường, chốt năm) là dữ liệu của trường — tab của màn Trường học, chỉ ở tài khoản
-        // của chính trường (cơ quan quản lý thấy dải trạng thái ở trên).
+        // Tab Năm học (xác nhận điểm trường, chốt năm) chỉ có ở tài khoản của chính trường.
         year={own ? <SchoolYearProfileBody /> : undefined}
         profile={
-          // Hồ sơ trường: đầu hồ sơ (ảnh, tên, nút Sửa), dải quy mô, rồi các khối cùng một dáng xếp lưới hai cột —
-          // Thông tin trường, Địa bàn, Số liệu chung CSVC, Cơ sở, Ban giám hiệu. Không thẻ lồng thẻ.
+          // Nội dung tab Hồ sơ trường.
           <SchoolInfoSections
             record={school}
             year={workingYear?.name}
@@ -98,7 +92,6 @@ export function SchoolWorkspace({ stats, tab: tabProp, onTab }: {
               <div className="flex items-center gap-2">
                 <UncertainDepartment source={school?.departmentSource} />
                 {mayEdit ? (
-                  // Nút "Sửa hồ sơ"
                   <Button type="button" variant="outline" onClick={() => setEditOpen(true)}>
                     <Pencil />
                     Sửa hồ sơ

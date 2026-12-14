@@ -4,12 +4,12 @@ import { textError } from "@/shared/lib/field-rules";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Nhóm của form lập phiếu mà một mục thuộc về — "Trước khi trình" xếp theo đúng ba khối của form. */
+/** Khối của form mà một mục "Trước khi trình" thuộc về. */
 export type ReadinessGroup = "source" | "lines" | "handover";
 
 /**
- * Một mục "cần hoàn thiện". `lines` là chỉ số (từ 0) các dòng dính mục này — bấm mục là mở dòng
- * đầu tiên; `head` là mục của Biên bản giao nhận; `field` là tên ô trên form để đưa con trỏ tới.
+ * Một mục cần hoàn thiện. `lines` là chỉ số (từ 0) các dòng liên quan, bấm mục thì mở dòng đầu tiên.
+ * `head` là mục của biên bản giao nhận, `field` là tên ô để đưa con trỏ tới.
  */
 export type ReadinessItem = {
   key: string;
@@ -18,7 +18,7 @@ export type ReadinessItem = {
   hint?: string;
   lines?: number[];
   head?: boolean;
-  /** Mục của ô Nguồn hình thành ở đầu phiếu. */
+  /** Mục của ô Nguồn hình thành. */
   origin?: boolean;
   group?: ReadinessGroup;
   field?: string;
@@ -27,31 +27,30 @@ export type ReadinessItem = {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const filled = (v: unknown) => v != null && v !== "" && !(Array.isArray(v) && v.length === 0);
 
-/** Mã nguồn hình thành "Mua sắm" — nguồn duy nhất bắt buộc hoá đơn và đơn giá. */
+/** Mã nguồn hình thành "Kế hoạch mua sắm". */
 export const PURCHASE_CODE = "MUA_SAM";
-/** Hàng MUA — theo hay ngoài kế hoạch: cùng đòi hoá đơn, đơn giá (`OriginRule.purchase` ở máy chủ). */
+/** Các nguồn là hàng mua, theo hay ngoài kế hoạch, đều cần hoá đơn và đơn giá (`OriginRule.purchase` ở backend). */
 export const PURCHASE_CODES: readonly string[] = [PURCHASE_CODE, "MUA_NGOAI_KH"];
 export const isPurchaseCode = (code: string | null | undefined) => !!code && PURCHASE_CODES.includes(code);
 
 type CatalogOf = (line: any) => { trackingType?: string; unit?: unknown; assetCategory?: string | null } | undefined;
 
-/** Số serial của một dòng: ô nhiều dòng trên form (`serialText`), hoặc danh sách đã lưu (`serialNumbers`). */
+/** Số serial của một dòng, từ ô nhiều dòng trên form (`serialText`) hoặc danh sách đã lưu (`serialNumbers`). */
 export function serialsOf(line: any): string[] {
   const text = line?.serialText ?? ((line?.serialNumbers ?? []) as string[]).join("\n");
   return String(text ?? "").split(/\r?\n/).map((s) => s.replace(/\s+/g, "").toUpperCase()).filter(Boolean);
 }
 
 /**
- * Lỗi số serial của một dòng — cùng luật máy chủ (`EquipmentIntakeService.serialProblem` + `FieldRule.SERIAL`):
- * không quá số lượng nhận, mỗi số 3–50 ký tự theo kiểu SERIAL, không lặp trong dòng. Trùng thiết bị khác của trường
- * thì chỉ máy chủ biết.
+ * Lỗi số serial của một dòng, cùng luật `EquipmentIntakeService.serialProblem` và `FieldRule.SERIAL` ở backend.
+ * Trùng với thiết bị khác của trường thì chỉ backend biết.
  */
 export function serialError(line: any): string | undefined {
   const serials = serialsOf(line);
   if (!serials.length) return undefined;
   const received = Number(line?.receivedQuantity ?? 0);
   if (serials.length > received) return `Có ${serials.length} số serial, nhiều hơn số lượng (${received})`;
-  // Theo vị trí: serial khai cho máy thứ k mà dòng chỉ còn nhận ít hơn k cái.
+  // Có serial ở vị trí thứ k mà dòng chỉ còn nhận ít hơn k cái.
   const slots = String(line?.serialText ?? "").split(/\r?\n/);
   const last = slots.map((s) => s.trim()).lastIndexOf(slots.map((s) => s.trim()).filter(Boolean).pop() ?? "\u0000");
   if (last >= received) return `Có số serial cho máy thứ ${last + 1}, nhiều hơn số lượng (${received})`;
@@ -63,7 +62,7 @@ export function serialError(line: any): string | undefined {
   return dup ? `Số serial ${dup} nhập hai lần` : undefined;
 }
 
-/** Số serial lặp giữa các dòng của phiếu: chỉ số dòng (từ 0) → số trùng với dòng trước. */
+/** Serial lặp giữa các dòng của phiếu: chỉ số dòng (từ 0) và số trùng với dòng trước. */
 function crossLineDuplicates(lines: any[]): Map<number, string> {
   const seen = new Map<string, number>();
   const out = new Map<number, string>();
@@ -78,18 +77,17 @@ function crossLineDuplicates(lines: any[]): Map<number, string> {
 }
 
 /**
- * Nguồn kinh phí của một dòng so với luật của nguồn hình thành — cùng phép với `requireSources` ở máy
- * chủ: thiếu khi bắt buộc, không đi với nguồn hình thành, hoặc "nguồn khác" mà chưa ghi rõ. Chưa chọn
- * nguồn hình thành thì chưa xét (mục đó có dòng riêng trong danh sách cần hoàn thiện).
+ * Lỗi nguồn kinh phí của một dòng theo nguồn hình thành, cùng luật `requireSources` ở backend. Chưa chọn nguồn hình
+ * thành thì chưa xét.
  */
 function fundingIssue(line: any, headFunding: string | null | undefined, rule: OriginRule | undefined): string | null {
   if (!rule || Number(line?.receivedQuantity ?? 0) <= 0) return null;
   const funding = filled(line?.fundingSource) ? line.fundingSource : filled(headFunding) ? headFunding : null;
   if (!funding) return fundingRequired(rule, line?.unitPrice) ? "Thiếu nguồn kinh phí" : null;
   if (!fundingAllowed(rule, funding)) return "Nguồn kinh phí không đi với nguồn hình thành";
-  // "Nguồn khác" phải ghi rõ — dòng theo phiếu mang phần ghi rõ của phiếu lúc lưu.
+  // "Nguồn khác" phải ghi rõ. Dòng theo phiếu lấy phần ghi rõ của phiếu lúc lưu.
   if (funding === "OTHER" && !filled(line?.fundingNote) && filled(line?.fundingSource)) return "Chưa ghi rõ nguồn kinh phí";
-  // Hình thức mua sắm "Khác" phải ghi rõ — cùng luật với máy chủ lúc trình.
+  // Hình thức mua sắm "Khác" phải ghi rõ, cùng luật với backend lúc trình.
   if (rule.acquisitionMethod && line?.acquisitionMethod?.id && line?.acquisitionMethod?.systemKey === OTHER_ACQUISITION_KEY && !filled(line?.acquisitionNote)) {
     return "Chưa ghi rõ hình thức mua sắm";
   }
@@ -99,10 +97,7 @@ function fundingIssue(line: any, headFunding: string | null | undefined, rule: O
 const isPurchase = (rule: OriginRule | undefined) => isPurchaseCode(rule?.code);
 const unpriced = (line: any) => Number(line?.receivedQuantity ?? 0) > 0 && !(Number(line?.unitPrice ?? 0) > 0);
 
-/**
- * Những gì MỘT dòng còn thiếu trước khi trình — bảng dòng hiện thành dấu ⚠N trên dòng đó. Cùng luật với
- * {@link intakeReadiness}.
- */
+/** Những gì một dòng còn thiếu trước khi trình, cùng luật với {@link intakeReadiness}. */
 export function lineIssues(line: any, catalog: ReturnType<CatalogOf>, config: VoucherFormConfig | undefined, headFunding?: string | null, rule?: OriginRule): string[] {
   const out: string[] = [];
   if (!line?.catalog?.id) return ["Chưa chọn thiết bị"];
@@ -121,13 +116,11 @@ export function lineIssues(line: any, catalog: ReturnType<CatalogOf>, config: Vo
 }
 
 /**
- * "Trình được chưa?" — cùng các luật máy chủ kiểm lúc TRÌNH (`requireAssetProfileData`, `requirePurchaseDocuments`,
- * `requireLineComplete`, `requireComplete`, `checkCodeCapacity`), tính sẵn ở trình duyệt để người nhập thấy còn
- * thiếu gì TRƯỚC khi bấm. Máy chủ vẫn là nơi quyết; đây chỉ là danh sách việc. Tệp đính kèm (bắt buộc ít nhất một)
- * do form thêm vì chỉ form biết số tệp.
- *
- * @param catalogOf thiết bị của một dòng (cách quản lý, đơn vị tính) — form tra từ danh mục đã
- *   nạp, màn xem đọc thẳng trên dòng.
+ * Danh sách việc cần hoàn thiện trước khi trình, tính sẵn theo các luật backend kiểm lúc trình
+ * (`requireAssetProfileData`, `requirePurchaseDocuments`, `requireLineComplete`, `requireComplete`,
+ * `checkCodeCapacity`).
+ * Tệp đính kèm do form thêm vì chỉ form biết số tệp.
+ * @param catalogOf thiết bị của một dòng: form tra từ danh mục đã nạp, màn xem đọc trên dòng
  */
 export function intakeReadiness(
   values: {
@@ -143,15 +136,15 @@ export function intakeReadiness(
     documentNo?: string | null;
     documentDate?: string | null;
     intakeDate?: string | null;
-    /** Phiếu nghiệp vụ phiếu ghi tăng đi từ đó (đề xuất mua sắm, biên bản kiểm kê) — có khi phiếu đã lưu. */
+    /** Phiếu nguồn (đề xuất mua sắm, biên bản kiểm kê), có khi phiếu đã lưu. */
     source?: { resource?: string | null } | null;
-    /** Hoá đơn (chứng từ) của phiếu (254); dòng thuộc hoá đơn qua `docKey`. */
+    /** Các hoá đơn (chứng từ) của phiếu, dòng thuộc hoá đơn qua `docKey`. */
     documents?: any[];
   },
   catalogOf: CatalogOf,
   config: VoucherFormConfig | undefined,
   rule?: OriginRule,
-  /** `noun`: tên chứng từ theo nguồn ("hoá đơn"…); `hasFile`: hoá đơn đã có tệp chưa (chỉ form biết). */
+  /** `noun`: tên chứng từ theo nguồn hình thành. `hasFile`: hoá đơn đã có tệp chưa. */
   opts?: { noun?: string | null; hasFile?: (doc: any, index: number) => boolean },
 ): ReadinessItem[] {
   const lines = (values.lines ?? []).filter(Boolean);
@@ -168,16 +161,15 @@ export function intakeReadiness(
   if (rule?.noteRequired) {
     items.push({ key: "originNote", label: "Ghi rõ nguồn hình thành", ok: filled(values.originNote), origin: true, group: "source", field: "originNote" });
   }
-  // Chỉ "Kế hoạch mua sắm" phải đi từ kế hoạch — "Trường tự mua sắm" thì không (cùng `requirePlanLink`).
+  // Chỉ nguồn "Kế hoạch mua sắm" cần phiếu nguồn, "Trường tự mua sắm" thì không (cùng `requirePlanLink`).
   if (rule?.code === PURCHASE_CODE) {
-    // "Kế hoạch mua sắm" phải đi từ một đề xuất trong kế hoạch — cùng `requirePlanLink` ở máy chủ. Bấm mục này mở
-    // ô Nguồn hình thành, dưới ô có nút chọn đề xuất.
+    // Phải lập từ một đề xuất trong kế hoạch, cùng `requirePlanLink` ở backend.
     items.push({
       key: "planLink", label: "Chọn kế hoạch mua sắm", ok: values.source?.resource === "purchase_proposals",
       origin: true, group: "source", field: "originSource.id",
     });
   }
-  // "Kiểm kê thừa" cũng phải đi từ một biên bản kiểm kê đã duyệt — cùng `requirePlanLink` ở máy chủ.
+  // "Kiểm kê thừa" phải lập từ một biên bản kiểm kê đã duyệt, cùng `requirePlanLink` ở backend.
   if (rule?.code === "KIEM_KE_THUA") {
     items.push({
       key: "sessionLink", label: "Chọn biên bản kiểm kê", ok: values.source?.resource === "inventory_sessions",
@@ -188,7 +180,7 @@ export function intakeReadiness(
   const noun = cap(opts?.noun ?? "chứng từ");
   const centralized = rule?.code === PURCHASE_CODE && values.details?.centralized === true;
   if (centralized) {
-    // Quyết định giao tài sản + biên bản bàn giao của cả phiếu (cùng `requireAssignment` máy chủ).
+    // Quyết định giao và biên bản bàn giao của cả phiếu, cùng `requireAssignment` ở backend.
     const need: [string, string][] = [
       ["deliveringUnit", "đơn vị giao"], ["assignmentDecisionNo", "số"], ["assignmentDecisionDate", "ngày quyết định"], ["handoverDate", "ngày bàn giao"],
     ];
@@ -198,17 +190,16 @@ export function intakeReadiness(
       ok: lack.length === 0, group: "handover", field: `details.${(lack[0] ?? need[0])[0]}`,
     });
   }
-  /** "Hoá đơn 1, 3" — một chứng từ thì chỉ "Hoá đơn". */
+  /** Tên chứng từ kèm số thứ tự, ví dụ "Hoá đơn 1, 3". Chỉ có một chứng từ thì bỏ số. */
   const docTitle = (idx: number[]) => (docs.length > 1 ? `${noun} ${idx.map((i) => i + 1).join(", ")}` : noun);
-  // Khối bên phải phải NGẮN (trưởng nhóm 14/11/2026, hai lần): chứng từ chưa có thiết bị thì chưa đòi ô nào của nó —
-  // chỉ một mục "chưa có thiết bị" chung cho mọi chứng từ trống; các chứng từ thiếu CÙNG những ô thì gộp một mục.
+  // Chứng từ chưa có thiết bị thì chưa đòi các ô của nó. Các chứng từ thiếu cùng những ô thì gộp một mục.
   const docState = docs.map((d, i) => {
-    // Form: dòng thuộc hoá đơn qua `docKey`; màn xem (bản ghi đã lưu): qua `documentId`.
+    // Trên form, dòng thuộc hoá đơn qua `docKey`. Bản ghi đã lưu thì qua `documentId`.
     const own = numbered.filter((x) => (d?.key != null && x.l?.docKey === d.key) || (d?.id != null && x.l?.documentId === d.id));
     const checks: { label: string; ok: boolean; field: string; wrong?: boolean }[] = [];
     if (isPurchase(rule)) {
       checks.push({ label: "nhà cung cấp", ok: filled(String(d?.supplier ?? "").trim()), field: `documents.${i}.supplier` });
-      // Cấp trên mua tập trung: số / ngày / tệp hoá đơn có thì ghi, không đòi (cùng `requirePurchaseDocuments`).
+      // Cấp trên mua tập trung thì không đòi số, ngày, tệp hoá đơn (cùng `requirePurchaseDocuments`).
       if (!centralized) {
         checks.push({ label: "số", ok: filled(String(d?.documentNo ?? "").trim()), field: `documents.${i}.documentNo` });
         checks.push({ label: "ngày", ok: filled(d?.documentDate), field: `documents.${i}.documentDate` });
@@ -226,7 +217,7 @@ export function intakeReadiness(
       if (d?.fundingSource === "OTHER") {
         checks.push({ label: "ghi rõ nguồn kinh phí", ok: filled(String(d?.fundingNote ?? "").trim()), field: `documents.${i}.fundingSource` });
       }
-      // Cùng luật `fitSources` ở máy chủ — lưu nháp cũng bị từ chối.
+      // Cùng luật `fitSources` ở backend, lưu nháp cũng bị từ chối.
       if (rule.acquisitionMethod && d?.acquisitionMethod?.id && rule.excludedAcquisitionMethods?.includes(d.acquisitionMethod.systemKey ?? "")) {
         checks.push({ label: "hình thức mua sắm không đi với nguồn hình thành", ok: false, wrong: true, field: `documents.${i}.acquisitionMethod` });
       }
@@ -240,7 +231,7 @@ export function intakeReadiness(
     return { i, empty: own.length === 0, checked: checks.length > 0, parts, field: checks.find((c) => !c.ok)?.field ?? checks[0]?.field };
   });
 
-  // Chưa có dòng nào: chỉ nói "thêm thiết bị" và các ô của chứng từ đầu — chưa nhắc các chứng từ trống còn lại.
+  // Chưa có dòng nào thì chỉ nhắc thêm thiết bị và các ô của chứng từ đầu.
   const relevant = docState.filter((s) => s.checked && (!s.empty || docs.length === 1 || (lines.length === 0 && s.i === 0)));
   const byParts = new Map<string, typeof relevant>();
   for (const s of relevant) byParts.set(s.parts, [...(byParts.get(s.parts) ?? []), s]);
@@ -259,7 +250,7 @@ export function intakeReadiness(
       ok: false, group: "lines", field: `documents.${emptyDocs[0].i}`,
     });
   }
-  // Mục của từng dòng chỉ có khi đã có dòng — chưa có dòng thì "đã đủ" là sai.
+  // Chưa có dòng thì không tính các mục của dòng là đã đủ.
   if (lines.length) items.push(item("catalog", "Thiết bị của từng dòng", numbered.filter((x) => !x.l?.catalog?.id)));
   if (isPurchase(rule) && lines.length) items.push(item("price", "Đơn giá lớn hơn 0", numbered.filter((x) => unpriced(x.l))));
   if (serial.length) items.push(item("unit", "Đơn vị tính của thiết bị", serial.filter((x) => !x.c?.unit)));

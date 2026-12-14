@@ -27,7 +27,7 @@ import { voucherStatusText } from "@/domains/voucher/types";
 import { ExportButton, PlanEditor, PlanReviewButton, PlanStatusBadge, RESOURCE } from "./plan-editor";
 import { StandardTraceBlock } from "../school-year/standard-trace";
 
-/** Kế hoạch trình trước khi có nhật ký duyệt (30/11/2026): không có bước nào để hiện. */
+/** Chữ hiện với kế hoạch trình trước khi có nhật ký duyệt. */
 const EMPTY_LOG = "Các bước trước ngày 30/11/2026 chưa được ghi lại.";
 
 const PLAN_SORTS = [
@@ -37,14 +37,14 @@ const PLAN_SORTS = [
   { label: "Theo trạng thái", field: "status", order: "asc" as const },
 ];
 
-/** Màn danh sách kế hoạch mua sắm. */
+/** Màn danh sách kế hoạch mua sắm (`/procurement-plans`). */
 export const ProcurementPlanList = () => {
   const columns = useMemo(() => {
     const h = createColumnHelper<ProcurementPlan>();
     return [
       h.accessor("code", { id: "code", header: "Mã", size: 140, cell: ({ getValue }) => <span className="font-mono text-xs">{getValue()}</span> }),
       h.accessor("title", { id: "title", header: "Kế hoạch", enableSorting: true }),
-      // Tệp Excel (BC-06) ghi đúng chữ trên màn: trạng thái bằng nhãn, không để mã enum.
+      // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
       h.display({ id: "body", header: "Sở", meta: { exportValue: (r: ProcurementPlan) => r.managingBody.name }, cell: ({ row }) => row.original.managingBody.name }),
       h.display({ id: "schoolYear", header: "Năm học", meta: { exportValue: (r: ProcurementPlan) => r.schoolYear?.name.replace(/^Năm học\s*/i, "") ?? r.budgetYear }, cell: ({ row }) => row.original.schoolYear?.name.replace(/^Năm học\s*/i, "") ?? row.original.budgetYear }),
       h.accessor("status", { id: "status", header: "Trạng thái", enableSorting: false,
@@ -54,11 +54,8 @@ export const ProcurementPlanList = () => {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
-            {/* Nút "Sửa" */}
             {row.original._can?.write ? <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" /> : null}
-            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
-            {/* Nút "Xoá" */}
             {row.original._can?.delete ? <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" /> : null}
           </RowActions>
         ),
@@ -88,7 +85,7 @@ export const ProcurementPlanList = () => {
             search={<DataTableQuickFilter table={table} />}
             filters={
               <>
-                {/* Trường: kế hoạch có đề xuất của trường đó (máy chủ lọc qua đề xuất trong kế hoạch). */}
+                {/* Chọn trường thì lọc kế hoạch có đề xuất của trường đó (backend lọc). */}
                 <SchoolFilter table={table} />
                 <OptionFilter table={table} field="status" all="Mọi trạng thái" className="w-40"
                   options={Object.entries(PLAN_STATUS_LABELS).map(([value, label]) => ({ value, label }))} />
@@ -111,8 +108,8 @@ export const ProcurementPlanCreate = () => (
 );
 
 /**
- * Xem và sửa là CÙNG một màn: kế hoạch nháp mà người xem thuộc Sở lập thì các ô mở để sửa ngay tại đây; còn
- * lại (đã trình, đã duyệt, Sở khác, trường) thì chỉ xem. Đường dẫn `edit` đưa về đúng màn này.
+ * Màn xem và sửa kế hoạch là một: kế hoạch nháp của Sở mình thì sửa được, còn lại chỉ xem. Đường dẫn `edit` cũng
+ * vào màn này.
  */
 export const ProcurementPlanShow = () => {
   const { result: plan, query } = useShow<ProcurementPlan>({});
@@ -131,14 +128,13 @@ export const ProcurementPlanShow = () => {
   return (
     <ShowView>
       <ShowViewHeader
-        // Hàng nút chỉ giữ việc chính (Trả lại / Duyệt); Tải lại, In, Xuất Excel, Xoá gập vào menu ⚙.
+        // Các việc phụ (Tải lại, In, Xuất Excel, Xoá) nằm trong menu.
         more={
           <>
-          {/* Cùng nút Quá trình duyệt của đề xuất, cạnh ⚙. Nhật ký duyệt là việc của Sở: tài khoản trường không xem. */}
+          {/* Nhật ký duyệt là việc của Sở, tài khoản trường không xem. */}
           {perspective === "school" ? null : (
             <Tooltip>
               <TooltipTrigger asChild>
-                {/* Nút "Quá trình duyệt" */}
                 <Button type="button" variant="outline" size="icon" aria-label="Quá trình duyệt" onClick={() => setTimelineOpen(true)}>
                   <History />
                 </Button>
@@ -148,11 +144,9 @@ export const ProcurementPlanShow = () => {
           )}
           <RowActions gear label="Thao tác khác">
             <RefreshItem resource={RESOURCE} id={plan?.id} />
-            {/* Nút "Xuất Excel" */}
             {plan ? <ExportButton plan={plan} /> : null}
-            {/* Chỉ kế hoạch chưa trình lần nào; bị trả về thì huỷ (nút cạnh Trình duyệt). Xoá xong về danh sách. */}
+            {/* Chỉ xoá được kế hoạch chưa trình lần nào, bị trả về thì huỷ. */}
             {plan && actions.has("delete") ? (
-              // Nút "Xoá"
               <DeleteButton recordItemId={plan.id} record={plan} onSuccess={() => list(RESOURCE, "replace")} />
             ) : null}
           </RowActions>
@@ -172,15 +166,15 @@ export const ProcurementPlanShow = () => {
           wording={{ empty: plan?.status === "DRAFT" && !plan.approvalNote ? "Kế hoạch còn là nháp, chưa trình lần nào." : EMPTY_LOG }} />
       )}
       <LoadingOverlay loading={query.isLoading}>
-        {/* `key` theo lần sửa: lưu xong, bản ghi mới về thì form dựng lại từ đúng dữ liệu đã lưu. */}
+        {/* Đổi `key` theo lần sửa để form dựng lại từ dữ liệu vừa lưu. */}
         {plan ? <PlanEditor key={`${plan.id}-${plan.updatedAt}-${plan.status}`} plan={plan} onChanged={refresh}
           onTimeline={perspective === "school" ? undefined : () => setTimelineOpen(true)} /> : null}
-        {/* Bước 7: dòng kế hoạch truy ngược về điểm trường, chuẩn thông tư, điều chỉnh, căn cứ (đề xuất lập từ chuẩn). */}
+        {/* Căn cứ của từng dòng kế hoạch: điểm trường, chuẩn, điều chỉnh. Có khi đề xuất lập từ chuẩn tối thiểu. */}
         {plan ? <div className="mt-4"><StandardTraceBlock planId={plan.id} /></div> : null}
       </LoadingOverlay>
     </ShowView>
   );
 };
 
-/** Màn sửa kế hoạch mua sắm — cùng màn chi tiết. */
+/** Màn sửa kế hoạch mua sắm, dùng chung màn chi tiết. */
 export const ProcurementPlanEdit = ProcurementPlanShow;

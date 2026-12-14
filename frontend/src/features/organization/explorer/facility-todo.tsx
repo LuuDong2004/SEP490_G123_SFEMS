@@ -7,14 +7,14 @@ import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { FACILITY_TODO_ACTION_LABELS, type FacilityTodoActionKind, type FacilityTodoItem, type FacilityTodoFilter } from "@/domains/facility/todo";
 
-/** Số dòng hiện sẵn; còn lại mở bằng "Xem thêm". */
+/** Số dòng hiện sẵn, còn lại mở bằng "Xem thêm". */
 const VISIBLE = 6;
 
 const facilityTodoKey = (schoolId: number) => ["facility_todo", schoolId];
 
 /**
- * Giá trị `tab` của màn trường cho từng loại việc. Màn trường đọc nó như liên kết cũ: `classes` / `rooms` / `buildings`
- * mở đúng mục ở cột trái tab Cơ sở vật chất, `info` mở tab Hồ sơ trường (nơi sửa diện tích đất).
+ * Tab của màn trường cho từng loại việc. `classes`, `rooms`, `buildings` mở mục tương ứng ở tab Cơ sở vật chất,
+ * `info` mở tab Hồ sơ trường.
  */
 const FACILITY_TODO_TAB: Record<FacilityTodoActionKind, string> = {
   classes: "classes",
@@ -23,19 +23,19 @@ const FACILITY_TODO_TAB: Record<FacilityTodoActionKind, string> = {
   landArea: "info",
 };
 
-/** Lớp đã có mà sĩ số lệch: mở danh sách để xem, không phải nhập mới. */
+/** Sĩ số lệch thì chỉ mở danh sách để xem. */
 const label = (item: FacilityTodoItem) =>
   item.key === "class_size_outlier" ? "Xem" : FACILITY_TODO_ACTION_LABELS[item.action.kind];
 
 /**
- * Khối "Cần hoàn thiện" đầu tab Đánh giá CSVC: dữ liệu còn thiếu (đỏ) và số đáng ngờ (vàng), mỗi dòng một nút mở đúng
- * chỗ sửa. Không có việc gì thì không vẽ gì.
+ * Khối "Cần hoàn thiện": dữ liệu còn thiếu và số đáng ngờ, mỗi dòng có nút mở đúng chỗ sửa. Không có việc gì thì
+ * không hiện.
  */
 export function FacilityTodo({ schoolId, onNavigate, strip }: {
   schoolId: number;
-  /** `todo`: việc có danh sách hạng mục riêng — màn trường mở danh sách đã lọc đúng các dòng đó. */
+  /** `todo`: việc có danh sách hạng mục riêng, màn trường mở danh sách đã lọc theo việc đó. */
   onNavigate: (tab: string, todo?: FacilityTodoFilter) => void;
-  /** Một dải gọn: mỗi việc là một liên kết, không dòng giải thích (tab Đánh giá CSVC, phương án C — 12/11/2026). */
+  /** Dạng một dải gọn, mỗi việc là một liên kết. */
   strip?: boolean;
 }) {
   const { data } = useQuery({
@@ -49,7 +49,6 @@ export function FacilityTodo({ schoolId, onNavigate, strip }: {
     onNavigate(FACILITY_TODO_TAB[item.action.kind], item.action.filter ? { key: item.action.filter, title: item.title } : undefined);
   if (strip) {
     return (
-      // Vừa nội dung, không nền kín bề ngang (trưởng nhóm 12/11/2026) — đứng cùng hàng với ô lọc.
       <section className="border-warning/40 bg-warning-subtle text-warning-text flex w-fit max-w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-full border px-3.5 py-1.5 text-sm">
         <span className="flex items-center gap-1.5 font-semibold"><AlertTriangle className="size-4" />Cần hoàn thiện</span>
         {items.map((item) => (
@@ -89,7 +88,6 @@ export function FacilityTodo({ schoolId, onNavigate, strip }: {
       </ul>
       {items.length > VISIBLE ? (
         <div className="border-t px-4 py-1.5">
-          {/* Nút "Thu gọn / Xem thêm …" */}
           <Button type="button" variant="ghost" size="sm" onClick={() => setAll((v) => !v)}>
             {all ? "Thu gọn" : `Xem thêm ${items.length - VISIBLE}`}
           </Button>

@@ -12,7 +12,7 @@ import { POSITION_LABELS } from "@/domains/staff/types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Chức vụ khi người nhận không có trong danh sách cán bộ, hoặc hồ sơ chưa khai chức vụ. */
+/** Chức vụ khi người nhận không có trong danh sách cán bộ hoặc hồ sơ chưa khai chức vụ. */
 const UNKNOWN_POSITION = "Chưa xác định";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
@@ -26,12 +26,12 @@ function useSchoolStaff(schoolId?: number | null) {
   });
   return {
     rows: (result?.data ?? []) as (StaffRow & { account?: { id: number } | null })[],
-    // Đã có câu trả lời (kể cả lỗi / không có quyền đọc cán bộ) — từ đó mới biết người lập có hồ sơ hay không.
+    // Danh sách cán bộ đã trả lời, kể cả lỗi. Khi đó mới biết người lập có hồ sơ hay không.
     settled: !!query?.isFetched,
   };
 }
 
-/** Cán bộ mang đúng tên này (bỏ dấu, bỏ khoảng trắng thừa) — chỉ khi DUY NHẤT một người, trùng tên thì không đoán. */
+/** Cán bộ có đúng tên này (không phân biệt dấu). Trùng tên nhiều người thì không chọn. */
 function byName(rows: StaffRow[], name: unknown) {
   const n = fold(String(name ?? ""));
   if (!n) return null;
@@ -40,13 +40,10 @@ function byName(rows: StaffRow[], name: unknown) {
 }
 
 /**
- * Ô "Người nhận" của phiếu ghi tăng (trưởng nhóm 13/11/2026): ô CHỮ — người ký nhận có khi không có trong danh sách
- * cán bộ — kèm nút chọn cán bộ của trường bằng hộp chọn chuẩn (`StaffPicker`). "Chức vụ người nhận" KHÔNG gõ được:
- * nó đi theo người nhận — chức vụ trong hồ sơ cán bộ, hồ sơ chưa khai hoặc người ngoài danh sách thì "Chưa xác
- * định". Lưu vẫn là chữ (`details.receiverName` / `receiverPosition`), máy chủ không đổi.
- *
- * <p>Lúc LẬP phiếu, ô trống thì điền sẵn người đang lập (hồ sơ cán bộ nối với tài khoản, không có thì tên tài
- * khoản). Không đánh dấu form "đã sửa".
+ * Ô "Người nhận": gõ tên hoặc chọn cán bộ của trường (`StaffPicker`).
+ * Chức vụ lấy theo hồ sơ cán bộ, người ngoài danh sách thì ghi "Chưa xác định". Lưu dạng chữ ở
+ * `details.receiverName`, `receiverPosition`.
+ * Khi lập phiếu, ô trống thì điền sẵn người đang lập.
  */
 export function ReceiverField({ control, schoolId, creating, label, max, min }: {
   control: Control<any>;
@@ -62,9 +59,8 @@ export function ReceiverField({ control, schoolId, creating, label, max, min }: 
   const mine = rows.find((r) => r.account?.id != null && r.account.id === me?.id);
   const name = useWatch({ control, name: "details.receiverName" });
 
-  // Lập phiếu: người nhận mặc định là người đang lập — ĐỢI danh sách cán bộ về: điền tên tài khoản trước rồi hồ sơ
-  // mới tới là ô đã có chữ, không điền lại được nữa (tên hồ sơ mới là tên đúng). Tên tài khoản không qua luật họ tên
-  // (vd. "Lưu Văn Test 2" có chữ số) thì để trống cho người dùng gõ, không điền sẵn một giá trị mà chính form chặn.
+  // Chờ danh sách cán bộ về rồi mới điền, vì đã điền tên tài khoản thì không điền lại bằng tên trong hồ sơ được nữa.
+  // Tên tài khoản không hợp luật họ tên (ví dụ có chữ số) thì để trống.
   useEffect(() => {
     if (!creating || !settled) return;
     const mineName = mine?.name ?? me?.fullName;
@@ -72,9 +68,9 @@ export function ReceiverField({ control, schoolId, creating, label, max, min }: 
     if (!String(getValues("details.receiverName") ?? "").trim()) setValue("details.receiverName", mineName);
   }, [creating, settled, mine?.name, me?.fullName, getValues, setValue, label, max, min]);
 
-  // Chức vụ luôn suy từ người nhận: gõ tay đúng tên một cán bộ cũng nhận ra; trống người nhận thì trống chức vụ.
+  // Chức vụ luôn suy từ người nhận, kể cả khi gõ tay đúng tên một cán bộ.
   useEffect(() => {
-    if (!settled && String(name ?? "").trim()) return; // danh sách chưa về — đợi, không ghi "Chưa xác định" vội
+    if (!settled && String(name ?? "").trim()) return; // danh sách chưa về thì chờ
     const next = String(name ?? "").trim() ? positionOf(byName(rows, name) ?? (mine && fold(mine.name) === fold(String(name)) ? mine : null)) : "";
     if ((getValues("details.receiverPosition") ?? "") !== next) setValue("details.receiverPosition", next);
   }, [name, rows, settled, mine, getValues, setValue]);
@@ -100,7 +96,6 @@ export function ReceiverField({ control, schoolId, creating, label, max, min }: 
                 setValue("details.receiverPosition", positionOf(row), { shouldDirty: true });
               }}
               trigger={(open) => (
-                // Nút "Chọn cán bộ của trường"
                 <button type="button" onClick={open} title="Chọn cán bộ của trường" aria-label="Chọn cán bộ của trường"
                   className="text-muted-foreground hover:bg-muted hover:text-foreground absolute top-1/2 right-1.5 flex size-7 -translate-y-1/2 items-center justify-center rounded-md">
                   <Users className="size-4" />
@@ -114,7 +109,7 @@ export function ReceiverField({ control, schoolId, creating, label, max, min }: 
   );
 }
 
-/** "Chức vụ người nhận": chỉ hiện, khoá — giá trị do {@link ReceiverField} đặt theo người nhận. */
+/** Ô "Chức vụ người nhận" chỉ đọc, giá trị do {@link ReceiverField} đặt. */
 export function ReceiverPositionField({ control, label }: { control: Control<any>; label: string }) {
   const value = useWatch({ control, name: "details.receiverPosition" }) as string | undefined;
   return (

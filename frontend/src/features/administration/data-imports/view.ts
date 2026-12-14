@@ -1,15 +1,15 @@
 import type { ImportRow, ImportRowStatus } from "@/domains/data-import/types";
 
-/** Sắp xếp theo một cột: `key` là khoá dữ liệu của trang, hoặc `_row` / `_status` / `_messages` / `_catalog`. */
+/** Sắp xếp theo một cột: `key` là khoá dữ liệu của trang, hoặc `_row`, `_status`, `_messages`, `_catalog`. */
 export type SortState = { key: string; dir: "asc" | "desc" } | null;
 
-/** Bấm tiêu đề: chưa xếp → A→Z → Z→A → bỏ xếp. */
+/** Bấm tiêu đề lần lượt: A→Z, Z→A, bỏ xếp. */
 export function nextSort(current: SortState, key: string): SortState {
   if (current?.key !== key) return { key, dir: "asc" };
   return current.dir === "asc" ? { key, dir: "desc" } : null;
 }
 
-/** Bỏ dấu, viết thường — gõ "tu sach" vẫn tìm ra "Tủ sách". */
+/** Bỏ dấu và viết thường để gõ "tu sach" vẫn tìm ra "Tủ sách". */
 export function fold(text: string) {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "d").toLowerCase();
 }
@@ -39,7 +39,7 @@ function sortValue(row: ImportRow, key: string): string | number {
   }
 }
 
-/** Như Excel: ô trống luôn xuống cuối, số so như số ("A.9" trước "A.10"). */
+/** Sắp như Excel: ô trống luôn xuống cuối, số so như số ("A.9" trước "A.10"). */
 export function sortRows(rows: ImportRow[], sort: SortState) {
   if (!sort) return rows;
   const sign = sort.dir === "asc" ? 1 : -1;

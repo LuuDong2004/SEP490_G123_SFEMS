@@ -13,15 +13,12 @@ import { LoadingText } from "@/shared/components/spinner";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 
-/** Mục của cột trái; `g:<id>` là một khối CSVC, `g:none` là hạng mục chưa phân loại. */
+/** Mục của cột trái. `g:<id>` là một khối CSVC, `g:none` là hạng mục chưa phân loại. */
 type NavItem = { value: string; label: string; icon: LucideIcon; tone: string; count?: number | null; warn?: boolean };
 
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
 
-/**
- * Biểu tượng và MÀU theo khối CSVC (mã khối của Sở) — nhìn là biết khối nào. Màu lấy từ token của theme (chart-*,
- * success, warning…) nên đổi theme sáng / tối vẫn đúng; component không tự giữ mã màu.
- */
+/** Biểu tượng và màu theo khối CSVC (mã khối của Sở). Màu lấy từ token của theme. */
 export const GROUP_ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   "03": { icon: Warehouse, tone: "text-chart-2" }, // phụ trợ: y tế, kho, cổng, để xe, vệ sinh
   "04": { icon: Briefcase, tone: "text-chart-1" }, // hành chính quản trị
@@ -33,16 +30,15 @@ export const GROUP_ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
 };
 
 /**
- * Cột trái của tab Cơ sở vật chất — bố trí như phần mềm CSDL HCM của Sở: khai báo theo KHỐI, thêm khối nhà / điểm
- * trường. Số đếm cạnh từng mục; khối chưa có hạng mục nào nhạt đi. Màn hẹp thành một ô chọn. Báo cáo, chuẩn ở tab
- * Đánh giá CSVC; số liệu chung ở tab Hồ sơ trường.
+ * Cột trái của tab Cơ sở vật chất: các khối CSVC, khối nhà, lớp học, học sinh, kèm số đếm. Màn hẹp thì thành ô
+ * chọn.
  */
 export function FacilityNav({ schoolId, value, onChange, counts, showStudents }: {
   schoolId: number;
   value: string;
   onChange: (v: string) => void;
   counts?: { rooms?: number | null; buildings?: number | null; campuses?: number | null; classes?: number | null; students?: number | null };
-  /** Có mục Học sinh — chỉ tài khoản được xem danh sách học sinh (vai loại trường). */
+  /** Có mục Học sinh, chỉ với tài khoản được xem danh sách học sinh (vai loại trường). */
   showStudents?: boolean;
 }) {
   const { data } = useFacilityInfo(schoolId);
@@ -72,9 +68,9 @@ export function FacilityNav({ schoolId, value, onChange, counts, showStudents }:
       ],
     },
     {
-      // Lớp gắn với phòng học: quản lý lớp (sĩ số, GV chủ nhiệm, phòng) ở đây, không còn tab riêng.
+      // Quản lý lớp (sĩ số, GV chủ nhiệm, phòng) nằm ở đây.
       title: "Sử dụng",
-      // Học sinh cạnh Lớp học: lớp có danh sách học sinh thì sĩ số tự đếm từ đó.
+      // Lớp có danh sách học sinh thì sĩ số tự đếm từ đó.
       items: [
         { value: "classes", label: "Lớp học", icon: GraduationCap, tone: "text-chart-3", count: counts?.classes },
         ...(showStudents
@@ -85,7 +81,7 @@ export function FacilityNav({ schoolId, value, onChange, counts, showStudents }:
   ];
   return (
     <>
-      {/* Màn hẹp: một ô chọn thay cho cột trái. */}
+      {/* Màn hẹp dùng một ô chọn thay cho cột trái. */}
       <div className="lg:hidden">
         <Select value={value} onValueChange={onChange}>
           <SelectTrigger className="w-full"><SelectValue placeholder="Chọn mục" /></SelectTrigger>
@@ -102,7 +98,7 @@ export function FacilityNav({ schoolId, value, onChange, counts, showStudents }:
         </Select>
       </div>
       <nav ref={navRef} aria-label="Cơ sở vật chất" className="relative hidden min-h-0 overflow-y-auto border-r pr-3 lg:block">
-        {/* Vệt chọn TRƯỢT giữa các mục, kiểu iOS (trưởng nhóm 13/11/2026) — cùng chuyển động với cột mục của hộp hồ sơ. */}
+        {/* Nền của mục đang chọn, trượt theo khi đổi mục. */}
         {pill.box ? (
           <span aria-hidden className={cn("bg-primary/10 pointer-events-none absolute top-0 left-0 rounded-md", pill.animate && SLIDE_TRANSITION)}
             style={trackedStyle(pill.box)} />
@@ -119,7 +115,6 @@ export function FacilityNav({ schoolId, value, onChange, counts, showStudents }:
                       className={cn("relative z-[1] flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors duration-300",
                         on ? "text-primary font-medium" : "hover:bg-foreground/[0.04] text-foreground",
                         i.count === 0 && !on && "text-muted-foreground")}>
-                      {/* Mỗi khối một màu; khối chưa có hạng mục nào thì icon nhạt đi cùng chữ. */}
                       <i.icon className={cn("size-4 shrink-0", i.tone, i.count === 0 && !on && "opacity-45")} />
                       <span className="min-w-0 flex-1 truncate" title={i.label}>{i.label}</span>
                       {i.count != null ? (
@@ -140,7 +135,7 @@ export function FacilityNav({ schoolId, value, onChange, counts, showStudents }:
   );
 }
 
-/** Tên của một mục (tiêu đề trên bảng bên phải). */
+/** Tên của một mục, làm tiêu đề bảng bên phải. */
 export function useFacilitySectionTitle(schoolId: number, value: string): string | null {
   const { data } = useFacilityInfo(schoolId);
   if (!value.startsWith("g:")) return null;
@@ -166,9 +161,8 @@ type RoomRow = {
 const areaFmt = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
 /**
- * Biểu số liệu CSVC của một trường ngay trong tab, THEO TỪNG PHÒNG: cùng khối, cùng dòng loại với mẫu Sở, dưới mỗi loại
- * là từng phòng / khu (mã, kết cấu, diện tích, nhà, cơ sở) — đọc nhanh, đối chiếu được từng phòng. Tải Excel đúng bảng này.
- * Biểu tổng hợp theo mẫu Sở vẫn ở phân hệ Báo cáo.
+ * Biểu số liệu CSVC của một trường theo từng phòng, cùng khối và loại với mẫu của Sở. Có nút tải Excel đúng bảng
+ * này.
  */
 export function CsvcStatisticsPanel({ schoolId }: { schoolId: number }) {
   const params = { schoolId: String(schoolId) };
@@ -198,7 +192,6 @@ export function CsvcStatisticsPanel({ schoolId }: { schoolId: number }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {/* Nút "Đang xuất… / Tải Excel" */}
         <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void exportXlsx()}>
           <Download />
           {busy ? "Đang xuất…" : "Tải Excel"}
@@ -208,7 +201,7 @@ export function CsvcStatisticsPanel({ schoolId }: { schoolId: number }) {
       {rooms.isLoading ? <LoadingText className="py-6" /> : rooms.error ? (
         <p className="text-destructive-text py-6 text-sm">Không tải được biểu số liệu.</p>
       ) : (
-        // Khung này là chỗ cuộn duy nhất (khung bọc riêng của Table để tràn ra), nên tiêu đề cột `sticky` đứng yên khi cuộn.
+        // Khung này là chỗ cuộn duy nhất để tiêu đề cột dính lại khi cuộn.
         <div className="bg-card min-h-0 flex-1 overflow-auto rounded-lg border [&>[data-slot=table-container]]:overflow-visible">
           <CsvcRoomsTable rows={rooms.data ?? []} />
         </div>
@@ -217,7 +210,7 @@ export function CsvcStatisticsPanel({ schoolId }: { schoolId: number }) {
   );
 }
 
-/** Bảng theo từng phòng: dòng khối (đậm, nền nhạt), dòng loại (số lượng, tổng diện tích), rồi từng phòng. */
+/** Bảng theo từng phòng: dòng khối, dòng loại (số lượng, tổng diện tích), rồi từng phòng. */
 function CsvcRoomsTable({ rows }: { rows: RoomRow[] }) {
   const head = "text-overline text-muted-foreground";
   return (

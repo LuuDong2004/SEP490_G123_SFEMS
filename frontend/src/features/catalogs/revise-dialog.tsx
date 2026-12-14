@@ -14,10 +14,10 @@ import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
 
 type Kind = "AMENDMENT" | "CORRECTION";
 
-/** Một thông tư Sở có thể chọn điều chỉnh — bộ đang áp dụng của một cấp. */
+/** Một thông tư Sở chọn điều chỉnh được: bộ đang áp dụng của một cấp. */
 export type ReviseTarget = { id: number; circular: string; level: string; version?: string | null; busy: boolean };
 
-/** Tên cấp gọn cho ba thông tư đứng một hàng. */
+/** Tên cấp viết gọn. */
 const SHORT_LEVEL: Record<string, string> = { "Trung học cơ sở": "THCS", "Trung học phổ thông": "THPT" };
 
 
@@ -43,17 +43,14 @@ const EMPTY: Values = {
 };
 
 /**
- * Lập bộ mới — một lần sửa danh mục tối thiểu phải có CĂN CỨ. Danh mục mỗi cấp chỉ có một thông tư gốc; Bộ chỉ sửa nó
- * bằng thông tư sửa đổi, bổ sung (khai văn bản) hoặc đính chính (ghi lý do, có quyết định thì khai kèm). Máy chủ kiểm
- * lại cùng luật (`EquipmentStandardService.reviseMany`) và báo lỗi theo ô.
- *
- * Sở chọn thông tư cần điều chỉnh — chỉ TT 37, hay 38 và 39, hay cả ba (TT 26/2023 sửa chung cả ba). Mỗi thông tư được
- * chọn có một bản nháp riêng, cùng văn bản; kiểm tra xong thì Áp dụng từng bộ — từ lúc đó mới tính đủ / thiếu theo nó.
+ * Hộp lập bộ mới khi có thông tư sửa đổi (khai văn bản) hoặc đính chính (ghi lý do).
+ * Sở chọn một hoặc nhiều thông tư gốc cần điều chỉnh, mỗi thông tư có một bản nháp riêng và áp dụng riêng.
+ * Backend kiểm lại cùng luật (`EquipmentStandardService.reviseMany`) và báo lỗi theo ô.
  */
 export function ReviseDialog({ targets, initialId, open, onOpenChange, onCreated }: {
-  /** Bộ đang áp dụng của các cấp — mỗi bộ là một thông tư gốc. */
+  /** Bộ đang áp dụng của các cấp. */
   targets: ReviseTarget[];
-  /** Thông tư của cấp đang xem — chọn sẵn. */
+  /** Bộ của cấp đang xem, chọn sẵn. */
   initialId: number | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -85,7 +82,7 @@ export function ReviseDialog({ targets, initialId, open, onOpenChange, onCreated
             kind: v.kind,
             document: v.document,
             reason: v.reason.trim() || null,
-            // Phiên bản máy chủ tự đặt theo văn bản căn cứ (`EquipmentStandardService.defaultVersion`).
+            // Backend tự đặt phiên bản theo văn bản căn cứ (`EquipmentStandardService.defaultVersion`).
             standardVersion: null,
           },
         })
@@ -105,7 +102,6 @@ export function ReviseDialog({ targets, initialId, open, onOpenChange, onCreated
 
   return (
     <Dialog open={open} onOpenChange={(o) => !form.formState.isSubmitting && onOpenChange(o)}>
-      {/* Cao vừa nội dung (formFit): Sửa đổi / Đính chính ít ô, cao cố định chỉ dư khoảng trống trên nút. */}
       <DialogContent size="formFit">
         <DialogHeader>
           <DialogTitle>Lập bộ mới</DialogTitle>
@@ -131,7 +127,6 @@ export function ReviseDialog({ targets, initialId, open, onOpenChange, onCreated
               render={() => (
                 <FormItem>
                   <FormLabel required>Thông tư điều chỉnh</FormLabel>
-                  {/* Ba thông tư một hàng: tên cấp viết gọn (THCS, THPT). */}
                   <div className="grid gap-2 sm:grid-cols-3">
                     {targets.map((t) => (
                       <label key={t.id} title={t.busy ? "Đang có bản nháp chưa áp dụng" : t.level}
@@ -141,7 +136,6 @@ export function ReviseDialog({ targets, initialId, open, onOpenChange, onCreated
                         <Checkbox checked={picked.includes(t.id)} disabled={t.busy} onCheckedChange={(v) => toggle(t.id, v === true)} />
                         <span className="font-medium">TT {t.circular}</span>
                         <span className="text-muted-foreground min-w-0 truncate">{SHORT_LEVEL[t.level] ?? t.level}</span>
-                        {/* Cấp đang có nháp: chữ ngắn ở cuối, chi tiết ở title. */}
                         {t.busy ? <span className="text-muted-foreground ms-auto shrink-0 text-xs">có nháp</span> : null}
                       </label>
                     ))}
@@ -157,7 +151,6 @@ export function ReviseDialog({ targets, initialId, open, onOpenChange, onCreated
                 <TextField control={control} name="document.issuingAuthority" label="Cơ quan ban hành" rule="NAME" max={200} min={2} />
                 <TextareaField control={control} name="document.documentName" label="Trích yếu" rule="NOTE" min={10} className="sm:col-span-2"
                   placeholder="Sửa đổi, bổ sung Danh mục thiết bị dạy học tối thiểu…" rules={{ required: "Vui lòng nhập trích yếu" }} />
-                {/* Hai ô ngày đứng sát nhau — không mỗi ô một nửa hàng. */}
                 <div className="flex flex-wrap items-start gap-x-4 gap-y-5 sm:col-span-2">
                   <DateField control={control} name="document.issueDate" label="Ngày ban hành" dateRule="PAST_OR_TODAY"
                     rules={{ required: "Vui lòng nhập ngày ban hành", deps: ["document.effectiveDate"] }} />
@@ -188,11 +181,9 @@ export function ReviseDialog({ targets, initialId, open, onOpenChange, onCreated
             ) : null}
 
             <DialogFooter>
-              {/* Nút "Huỷ" */}
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={form.formState.isSubmitting}>
                 Huỷ
               </Button>
-              {/* Nút "Đang lập… / Lập bộ nháp" */}
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Đang lập…" : "Lập bộ nháp"}
               </Button>

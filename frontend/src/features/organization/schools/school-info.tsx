@@ -11,10 +11,10 @@ import { ORG_STATUS_VARIANTS as STATUS_VARIANTS } from "@/shared/lib/status-vari
 import type { School } from "@/domains/school/types";
 import { STATUS_LABELS } from "@/domains/school/types";
 
-/** Ô trường tự sửa được trên hồ sơ của chính mình (`/api/school_profile`, 239). */
+/** Các ô trường tự sửa được trên hồ sơ của mình (`/api/school_profile`). */
 export type OwnProfileField = "address" | "moetCode";
 
-/** Ổ khoá nhỏ cạnh nhãn: ô do UBND / Sở cập nhật, trường không sửa. */
+/** Biểu tượng khoá cạnh nhãn: ô do cơ quan quản lý cập nhật, trường không sửa. */
 function LockMark() {
   return (
     <span className="text-muted-foreground/70 inline-flex" title="Do Sở cập nhật" aria-label="Do Sở cập nhật">
@@ -24,14 +24,13 @@ function LockMark() {
 }
 
 /**
- * Sửa tại chỗ một ô của hồ sơ (phương án A, 12/11/2026): giá trị + bút chì; bấm thì thành ô nhập ngay đó, Enter
- * lưu, Esc huỷ — không mở hộp thoại. Ô còn trống hiện "Chưa khai" màu cam kèm bút chì (13/11/2026) — nhắc nhẹ tại ô, không chèn khung
- * cảnh báo. `check` trả lỗi của bản nháp theo bộ luật chuẩn (`field-rules`); máy chủ kiểm lại cùng luật.
+ * Sửa tại chỗ một ô của hồ sơ: bấm bút chì thì thành ô nhập, Enter để lưu, Esc để huỷ.
+ * `check` trả lỗi theo luật chung (`field-rules`), backend kiểm lại cùng luật.
  */
 export function InlineEdit({ value, display, label, check, maxLength, inputMode, mono, onSave }: {
-  /** Giá trị thô đưa vào ô nhập; rỗng / null = chưa khai. */
+  /** Giá trị đưa vào ô nhập, rỗng hoặc null là chưa khai. */
   value?: string | null;
-  /** Cách hiện giá trị khi không sửa (vd. số đã định dạng kèm đơn vị); mặc định là `value`. */
+  /** Cách hiện giá trị khi không sửa, ví dụ số kèm đơn vị. Mặc định là `value`. */
   display?: React.ReactNode;
   label: string;
   check: (draft: string) => string | undefined;
@@ -76,18 +75,15 @@ export function InlineEdit({ value, display, label, check, maxLength, inputMode,
               if (e.key === "Escape") { e.preventDefault(); close(); }
             }}
             aria-invalid={!!error || !!problem}
-            // Sửa tại chỗ: không vẽ vòng sáng xanh khi đang gõ (trưởng nhóm, 12/11); sai luật thì viền đỏ.
             className={cn(
               "bg-field h-8 text-sm focus-visible:border-input focus-visible:ring-0",
               (error || problem) && "border-destructive focus-visible:border-destructive",
               mono && "font-mono",
             )}
           />
-          {/* Nút "Lưu" */}
           <Button type="button" size="icon" className="size-8 shrink-0" disabled={busy || !!error} onClick={() => void save()} aria-label="Lưu">
             <Check />
           </Button>
-          {/* Nút "Huỷ" */}
           <Button type="button" size="icon" variant="ghost" className="size-8 shrink-0" disabled={busy} onClick={close} aria-label="Huỷ">
             <X />
           </Button>
@@ -98,7 +94,6 @@ export function InlineEdit({ value, display, label, check, maxLength, inputMode,
   }
   if (!value) {
     return (
-      // Nút "Chưa khai"
       <button type="button" onClick={() => setDraft("")} title="Nhập" className="text-warning-text hover:text-warning-text/80 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium">
         Chưa khai
         <Pencil className="size-3.5" />
@@ -108,7 +103,6 @@ export function InlineEdit({ value, display, label, check, maxLength, inputMode,
   return (
     <span className="group/edit inline-flex max-w-full items-start gap-1.5">
       <span className={cn("min-w-0 break-words", mono && "font-mono")}>{display ?? value}</span>
-      {/* Nút "Sửa …" */}
       <button
         type="button"
         onClick={() => setDraft(value)}
@@ -132,7 +126,7 @@ function InlineText({ rule, max, label, ...rest }: Omit<React.ComponentProps<typ
   );
 }
 
-/** Dòng nguồn nhỏ dưới một số tự tính: "sĩ số 24 lớp", "Xem chi tiết ›". */
+/** Dòng nguồn dưới một số tự tính, ví dụ "sĩ số 24 lớp", "Xem chi tiết". */
 export function SourceLink({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) {
   if (!onClick) return <span className="text-muted-foreground text-[0.6875rem] leading-tight">{children}</span>;
   return (
@@ -144,7 +138,7 @@ export function SourceLink({ children, onClick }: { children: React.ReactNode; o
 
 export type SchoolPerson = { id: number; name: string; phone?: string | null };
 
-/** Người giữ một chức vụ; quá hai người thì gộp "+N người khác" — đủ danh sách ở tab Cán bộ. */
+/** Người giữ một chức vụ. Quá hai người thì gộp "+N người khác". */
 function People({ people }: { people?: SchoolPerson[] }) {
   if (!people?.length) return <span className="text-muted-foreground font-normal">Chưa khai báo</span>;
   const shown = people.slice(0, 2);
@@ -165,9 +159,7 @@ function People({ people }: { people?: SchoolPerson[] }) {
 
 const count = new Intl.NumberFormat("vi-VN", { useGrouping: false });
 
-/**
- * Một ô "nhãn — giá trị" của hồ sơ. Nhãn có dấu ":" (trưởng nhóm 13/11/2026); ô trống ghi chữ, không "—" (12/11/2026).
- */
+/** Một ô nhãn và giá trị của hồ sơ. Trống thì ghi chữ, không ghi "—". */
 export function Fact({ label, children, className, locked }: { label: string; children?: React.ReactNode; className?: string; locked?: boolean }) {
   return (
     <div className={cn("min-w-0", className)}>
@@ -179,16 +171,12 @@ export function Fact({ label, children, className, locked }: { label: string; ch
   );
 }
 
-/** Lưới ô của một phần hồ sơ — 4 cột như hộp phòng, 2 cột ở màn hẹp. */
+/** Lưới ô của một phần hồ sơ: 4 cột, màn hẹp thì 2 cột. */
 export const PROFILE_GRID = "grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4";
 
 const ActiveProfileSection = createContext<string | null>(null);
 
-/**
- * Một phần của tab Hồ sơ trường (phương án A, trưởng nhóm chốt 13/11/2026): tiêu đề chữ đậm thường (không biểu tượng,
- * không thẻ riêng), nút phụ bên phải, thân tự do. Phần đang chọn ở cột mục trái nổi lên bằng nền xanh rất nhạt — cùng
- * cách với hộp phòng. `k` khớp với khoá mục ở cột trái.
- */
+/** Một phần của tab Hồ sơ trường: tiêu đề, nút phụ bên phải và nội dung. `k` khớp với khoá mục ở cột trái. */
 export function ProfileSection({ k, title, action, children }: {
   k: string;
   title: string;
@@ -209,14 +197,10 @@ export function ProfileSection({ k, title, action, children }: {
   );
 }
 
-/** Một mục ở cột trái của tab Hồ sơ trường. `missing`: ô bắt buộc còn trống (số đỏ); `count`: số đếm xám. */
+/** Một mục ở cột trái của tab Hồ sơ trường. `missing`: ô bắt buộc còn trống. `count`: số đếm. */
 export type ProfileNavItem = { key: string; title: string; icon: LucideIcon; group: string; missing?: string[]; count?: number | null };
 
-/**
- * Tab Hồ sơ trường — phương án A (trưởng nhóm chốt 13/11/2026), cùng dáng tab Cơ sở vật chất: cột mục bên trái (ảnh
- * trường, các mục — không chia nhóm, trưởng nhóm 13/11/2026 — vệt chọn TRƯỢT như các cột mục khác), bên phải là đầu hồ sơ (tên, nhãn,
- * bốn số quy mô, nút Sửa) rồi các phần xếp dọc, lưới 4 cột. Bấm mục là cuộn tới phần đó.
- */
+/** Tab Hồ sơ trường: cột mục bên trái, bên phải là đầu hồ sơ và các phần. Bấm mục thì cuộn tới phần đó. */
 export function SchoolInfoSections({
   record,
   leaders,
@@ -230,22 +214,22 @@ export function SchoolInfoSections({
   onGo,
 }: {
   /**
-   * Người xem là chính trường đó (có `school_profile:write`, không có quyền sửa cả hồ sơ): ô trường tự sửa được
-   * (địa chỉ, mã Bộ) sửa tại chỗ, các ô còn lại mang ổ khoá "Do Sở cập nhật".
+   * Có khi người xem là chính trường đó và không có quyền sửa cả hồ sơ: chỉ sửa tại chỗ địa chỉ, mã Bộ, các ô còn
+   * lại bị khoá.
    */
   own?: { save: (field: OwnProfileField, value: string) => Promise<void> };
-  /** Mở tab / mục nguồn của một số tự tính ("classes", "staff", "rooms"…). */
+  /** Mở tab nguồn của một số tự tính ("classes", "staff", "rooms"…). */
   onGo?: (tab: string) => void;
   record?: School;
-  /** Lấy từ danh sách cán bộ theo chức vụ — trường không có cột "hiệu trưởng" riêng. */
+  /** Lấy từ danh sách cán bộ theo chức vụ, vì trường không có cột hiệu trưởng riêng. */
   leaders?: { principal: SchoolPerson[]; vice: SchoolPerson[]; equipment: SchoolPerson[] };
   scale?: { classes: number; students: number; staff: number; rooms: number };
   /** Ảnh trường ở đầu cột trái. */
   photo?: React.ReactNode;
   year?: string;
-  /** Nút bên phải đầu hồ sơ (vd. Sửa). */
+  /** Nút bên phải đầu hồ sơ, ví dụ Sửa. */
   action?: React.ReactNode;
-  /** Các phần thêm (`ProfileSection`) đứng sau Ban giám hiệu — vd. Số liệu chung CSVC, Cơ sở. */
+  /** Các phần thêm (`ProfileSection`) đứng sau Ban giám hiệu. */
   extra?: React.ReactNode;
   /** Mục ở cột trái cho các phần thêm. */
   extraNav?: ProfileNavItem[];
@@ -257,8 +241,7 @@ export function SchoolInfoSections({
     ...extraNav,
   ];
   const groups = [...new Set(nav.map((n) => n.group))].map((g) => ({ title: g, items: nav.filter((n) => n.group === g) }));
-  // Không chọn sẵn mục nào: mở tab không có nền xanh. Bấm mục là chọn (nền xanh + cuộn tới); bấm lại chính mục đó,
-  // bấm chỗ trống hay Esc là BỎ chọn — mất cả vệt bên trái lẫn nền của phần (trưởng nhóm 13/11/2026).
+  // Mở tab thì chưa chọn mục nào. Bấm lại mục đang chọn, bấm chỗ trống hoặc Esc thì bỏ chọn.
   const [active, setActive] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -273,7 +256,6 @@ export function SchoolInfoSections({
       <aside className="flex min-h-0 flex-col gap-4 lg:border-r lg:pr-3">
         {photo ? <div className="hidden lg:block">{photo}</div> : null}
         <nav ref={navRef} aria-label="Hồ sơ trường" className="relative hidden min-h-0 overflow-y-auto lg:block">
-          {/* Vệt chọn TRƯỢT giữa các mục — cùng chuyển động với cột mục tab Cơ sở vật chất. */}
           {pill.box ? (
             <span aria-hidden className={cn("bg-primary/10 pointer-events-none absolute top-0 left-0 rounded-md", pill.animate && SLIDE_TRANSITION)}
               style={trackedStyle(pill.box)} />
@@ -286,7 +268,6 @@ export function SchoolInfoSections({
                   const gaps = i.missing ?? [];
                   return (
                     <li key={i.key}>
-                      {/* Nút "Còn thiếu: …" */}
                       <button type="button" onClick={() => pick(i.key)} aria-current={on ? "true" : undefined} data-profile-nav={i.key}
                         title={gaps.length ? `Còn thiếu: ${gaps.join(", ")}` : undefined}
                         className={cn("relative z-[1] flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors duration-300",
@@ -346,7 +327,7 @@ export function SchoolInfoSections({
             const key = (e.target as HTMLElement).closest?.("[data-profile-section]")?.getAttribute("data-profile-section");
             if (key && key !== active) setActive(key);
           }}
-          // Bấm vào khoảng trống ngoài mọi phần thì bỏ chọn.
+          // Bấm khoảng trống ngoài mọi phần thì bỏ chọn.
           onClick={(e) => {
             const t = e.target as HTMLElement;
             if (e.currentTarget.contains(t) && !t.closest("[data-profile-section]")) setActive(null);
@@ -381,9 +362,8 @@ export function SchoolInfoSections({
             </ProfileSection>
             {leaders ? (
               <ProfileSection k="leaders" title="Ban giám hiệu"
-                // Ban giám hiệu là chữ lấy từ chức vụ trong hồ sơ cán bộ — sửa ở tab Nhân sự.
+                // Ban giám hiệu lấy theo chức vụ trong hồ sơ cán bộ nên sửa ở tab Nhân sự.
                 action={onGo ? (
-                  // Nút "Cập nhật nhân sự ›"
                   <button type="button" onClick={() => onGo("staff")} className="text-primary text-xs font-medium hover:underline">
                     Cập nhật nhân sự ›
                   </button>
@@ -403,7 +383,7 @@ export function SchoolInfoSections({
   );
 }
 
-/** Trạng thái của trường dạng nhãn — cho đầu hộp thoại hồ sơ. */
+/** Nhãn trạng thái của trường. */
 export function SchoolStatusBadge({ record }: { record?: School }) {
   return record ? (
     <Badge variant={STATUS_VARIANTS[record.status] ?? "secondary"}>{STATUS_LABELS[record.status] ?? record.status}</Badge>

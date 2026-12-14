@@ -21,7 +21,7 @@ import type { School } from "@/domains/school/types";
 import { STATUS_LABELS } from "@/domains/school/types";
 import { ORG_STATUS_VARIANTS as STATUS_VARIANTS } from "@/shared/lib/status-variants";
 
-/** Màn danh sách trường. */
+/** Màn danh sách trường (`/schools`). */
 export const SchoolList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<School>();
@@ -31,7 +31,6 @@ export const SchoolList = () => {
         id: "code",
         header: "Mã trường",
         enableSorting: true,
-        // Cỡ cột theo nội dung: mã, cấp học, trạng thái giữ cỡ vừa đủ, phần rộng dư chia cho tên trường và cơ quan quản lý.
         size: 130,
         meta: { fixed: true },
         cell: ({ getValue }) => (
@@ -45,8 +44,6 @@ export const SchoolList = () => {
         enableSorting: true,
         size: 260,
         meta: { fill: true },
-        // Một dòng tên, không dòng phụ phường / xã: cột Cơ quan quản lý ngay bên cạnh đã nói trường thuộc
-        // phường nào, và hai dòng làm bảng cao gấp đôi.
         cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
       }),
       columnHelper.display({
@@ -54,11 +51,9 @@ export const SchoolList = () => {
         enableResizing: true,
         header: "Cơ quan quản lý",
         size: 380,
-        // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn thay cho mã enum, không để ô trống.
+        // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
         meta: { fill: true, exportValue: (r: School) => r.departmentOfEducation?.name ?? "Chưa gán" },
-        // Không sắp xếp được: API sắp theo thuộc tính của chính trường, không
-        // theo tên của bảng liên kết. Bật cờ này lên sẽ cho một cột trông như
-        // sắp được mà thật ra bị bỏ qua.
+        // API không sắp được theo tên của bảng liên kết nên tắt sắp xếp ở cột này.
         enableSorting: false,
         cell: ({ row }) => {
           const department = row.original.departmentOfEducation;
@@ -105,9 +100,7 @@ export const SchoolList = () => {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
-            {/* Nút "Sửa" */}
             <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
-            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
           </RowActions>
         ),
@@ -128,8 +121,7 @@ export const SchoolList = () => {
 
   return (
     <ListView>
-      {/* Cùng bố cục với Tổng quan các trường (không tiêu đề to, thẻ đầu, nút cách xem rồi Thêm trường ở hàng công cụ):
-          đây là cách xem "Danh sách" của nhóm đó, chuyển qua lại không xô lệch. */}
+      {/* Cùng bố cục với màn Tổng quan để đổi cách xem không bị xô lệch. */}
       <h1 className="sr-only">Trường học</h1>
       <SchoolScopeHeader />
       <DataTable
@@ -142,7 +134,6 @@ export const SchoolList = () => {
               actions={
                 <div className="flex items-center gap-2">
                   <SchoolViewSwitch current="list" />
-                  {/* Nút "Thêm trường" */}
                   <CreateButton size="sm">Thêm trường</CreateButton>
                 </div>
               }
@@ -150,7 +141,7 @@ export const SchoolList = () => {
           </>
         }
       />
-      {/* Chỗ hộp thoại Thêm / Sửa trường mở ra: danh sách ở lại sau lớp phủ, đóng là về đúng bộ lọc / trang. */}
+      {/* Chỗ mở hộp thoại thêm, sửa trường. */}
       <Suspense fallback={null}>
         <Outlet />
       </Suspense>

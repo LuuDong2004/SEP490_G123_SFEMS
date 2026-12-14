@@ -23,7 +23,7 @@ import { FlowDesigner, FlowMini, flowSentence, type FlowDraft } from "./flow-des
 
 const KEY = ["approval_flows"];
 
-/** Hộp thiết kế luồng của MỘT loại phiếu: sơ đồ kéo thả, căn cứ, lưu. */
+/** Hộp sửa luồng của một loại phiếu: sơ đồ kéo thả, căn cứ, lưu. */
 function EditFlowDialog({ flow, onClose }: { flow: ApprovalFlow | null; onClose: () => void }) {
   const [draft, setDraft] = useState<FlowDraft>({ steps: [] });
   const [note, setNote] = useState("");
@@ -38,7 +38,7 @@ function EditFlowDialog({ flow, onClose }: { flow: ApprovalFlow | null; onClose:
   }, [flow]);
 
   if (!flow) return null;
-  // Cùng luật `ApprovalFlowService` (NOTE cho ghi chú).
+  // Cùng luật với `ApprovalFlowService` ở backend (NOTE cho ghi chú).
   const noteError = textError("NOTE", "Căn cứ / ghi chú", note);
 
   async function save() {
@@ -71,7 +71,7 @@ function EditFlowDialog({ flow, onClose }: { flow: ApprovalFlow | null; onClose:
         <div className="flex min-h-0 flex-col gap-4">
           <FlowDesigner value={draft} onChange={setDraft} />
 
-          {/* Panel cài đặt: tóm tắt luồng bằng lời, căn cứ. */}
+          {/* Tóm tắt luồng bằng lời và ô căn cứ. */}
           <aside className="grid items-start gap-4 md:grid-cols-2">
             <section className="bg-surface-subtle space-y-2 rounded-xl border p-3">
               <h4 className="text-overline text-muted-foreground">Tóm tắt luồng</h4>
@@ -89,9 +89,7 @@ function EditFlowDialog({ flow, onClose }: { flow: ApprovalFlow | null; onClose:
         </div>
 
         <DialogFooter>
-          {/* Nút "Đóng" */}
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Đóng</Button>
-          {/* Nút "Lưu luồng" */}
           <Button type="button" disabled={busy || !!noteError} onClick={() => void save()}>
             <Check />
             Lưu luồng
@@ -103,11 +101,10 @@ function EditFlowDialog({ flow, onClose }: { flow: ApprovalFlow | null; onClose:
 }
 
 /**
- * Luồng phê duyệt của từng loại phiếu — quản trị viên cấu hình cấp nào phải duyệt. Loại phiếu chưa cấu hình chạy luồng
- * mặc định của hệ thống. Đề xuất mua sắm có luồng cố định (lãnh đạo trường rồi lãnh đạo Sở), chỉ xem.
- *
- * Đổi luồng có hiệu lực với lần trình / duyệt KẾ TIẾP (chậm nhất một phút ở máy chủ khác); phiếu đang chờ
- * duyệt đi tiếp theo luồng mới từ đúng cấp nó đang đứng.
+ * Màn luồng phê duyệt theo loại phiếu: quản trị viên chọn cấp nào phải duyệt. Loại chưa cấu hình chạy luồng mặc
+ * định.
+ * Đề xuất mua sắm có luồng cố định (lãnh đạo trường rồi lãnh đạo Sở), chỉ xem.
+ * Luồng mới áp dụng từ lần trình hoặc duyệt kế tiếp, phiếu đang chờ đi tiếp từ cấp đang đứng.
  */
 export function ApprovalFlowsPage() {
   const mayWrite = useCan({ resource: "approval_flows", action: "edit" }).data?.can ?? false;
@@ -178,13 +175,11 @@ export function ApprovalFlowsPage() {
                   {mayWrite && f.configurable ? (
                     <div className="flex shrink-0 items-center gap-1">
                       {f.customized ? (
-                        // Nút "Mặc định"
                         <Button type="button" variant="ghost" size="sm" onClick={() => setResetting(f)} title="Về luồng mặc định của hệ thống">
                           <RotateCcw />
                           Mặc định
                         </Button>
                       ) : null}
-                      {/* Nút "Sửa" */}
                       <Button type="button" variant="outline" size="sm" onClick={() => setEditing(f)}>
                         <Pencil />
                         Sửa

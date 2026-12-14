@@ -10,24 +10,10 @@ import {
   type DepartmentOfEducationFormValues,
 } from "@/features/organization/departments-of-education/fields";
 
-/**
- * Nút bấm nằm ở chân hộp thoại, tức là NGOÀI thẻ `form`, nên phải nối lại bằng
- * thuộc tính `form` của HTML. Không có nó thì nút Lưu không gửi gì cả.
- */
+/** Nút Lưu ở chân hộp, ngoài thẻ `form`, nối vào form bằng thuộc tính `form`. */
 const FORM_ID = "department-of-education-create";
 
-/**
- * Thêm cơ quan quản lý — một HỘP THOẠI mở trên chính màn danh sách.
- *
- * <p>Trước đây đây là một trang riêng. Thêm một đơn vị chỉ có sáu ô nhập, nên
- * rời khỏi danh sách để điền sáu ô rồi quay lại là ba lần chuyển trang cho một
- * việc nhỏ — và mỗi lần quay lại là bộ lọc, thứ tự, trang đang xem đều dựng
- * lại từ đầu.
- *
- * <p>Vẫn là một ROUTE chứ không phải trạng thái cục bộ: địa chỉ
- * `/departments-of-education/create` mở được thẳng, gửi cho người khác được,
- * và mọi lối đóng hộp thoại đều quay về danh sách đứng sau nó.
- */
+/** Hộp thoại thêm cơ quan quản lý, mở trên màn danh sách theo route `/departments-of-education/create`. */
 export const DepartmentOfEducationCreate = () => {
   const {
     refineCore: { onFinish },
@@ -43,7 +29,6 @@ export const DepartmentOfEducationCreate = () => {
       description="Sở GD&ĐT quản lý các trường trong hệ thống."
       footer={
         <>
-          {/* Nút "Đang lưu... / Thêm mới" */}
           <Button type="submit" form={FORM_ID} disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? "Đang lưu..." : "Thêm mới"}
           </Button>

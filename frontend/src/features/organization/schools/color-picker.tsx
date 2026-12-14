@@ -3,7 +3,7 @@ import { Check, Palette } from "lucide-react";
 import { Input } from "@/shared/ui/input";
 import { cn } from "@/shared/lib/utils";
 
-/** Bảng màu gợi ý — các màu đậm vừa, đọc rõ chữ trắng trên nhãn in. */
+/** Bảng màu gợi ý, đủ đậm để đọc được chữ trắng. */
 const PRESETS = [
   "#1D4ED8", "#0369A1", "#0F766E", "#15803D", "#4D7C0F",
   "#A16207", "#C2410C", "#B91C1C", "#BE185D", "#7E22CE",
@@ -12,10 +12,7 @@ const PRESETS = [
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
-/**
- * Chọn màu chủ đạo theo ba cách: bấm một ô trong bảng màu gợi ý, mở bộ chọn
- * màu của trình duyệt, hoặc gõ tay mã hex. Cả ba cùng ghi vào một giá trị.
- */
+/** Ô chọn màu chủ đạo: bấm màu gợi ý, mở bộ chọn màu của trình duyệt hoặc gõ mã hex. */
 export function ColorPicker({
   value,
   onChange,
@@ -31,7 +28,6 @@ export function ColorPicker({
         {PRESETS.map((c) => {
           const active = current.toUpperCase() === c;
           return (
-            // Nút "Chọn màu …"
             <button
               key={c}
               type="button"
@@ -50,7 +46,7 @@ export function ColorPicker({
         })}
       </div>
       <div className="flex items-center gap-2">
-        {/* Bộ chọn màu của trình duyệt: bấm ô màu để mở dải màu đầy đủ. */}
+        {/* Mở bộ chọn màu của trình duyệt. */}
         <label
           className={cn(
             "border-input shadow-e1 relative flex size-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border",

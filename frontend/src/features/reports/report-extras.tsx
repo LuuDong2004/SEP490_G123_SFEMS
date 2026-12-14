@@ -5,7 +5,7 @@ import type { ReportColumnType } from "@/domains/report/types";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 const number = new Intl.NumberFormat("vi-VN", { useGrouping: false });
-// Số đếm, số lượng không có dấu ngăn nghìn (trưởng nhóm 24/11/2026). Tiền vẫn có: 2.500.000.000 đ dễ đọc hơn 2500000000.
+// Số đếm, số lượng không có dấu ngăn nghìn, tiền thì có.
 const money = new Intl.NumberFormat("vi-VN");
 
 export function format(value: string | number | null | undefined, type: ReportColumnType) {
@@ -18,12 +18,8 @@ export function format(value: string | number | null | undefined, type: ReportCo
 
 export const numeric = (t: ReportColumnType) => t === "number" || t === "money";
 
-/**
- * Bộ lọc theo cột của từng báo cáo — lọc NGAY trên các dòng đã tải (không hỏi lại máy chủ), giá trị lấy từ chính
- * cột đó. Báo cáo không có ở đây thì không có ô lọc thêm. Xuất Excel vẫn ra đủ các dòng.
- */
+/** Bộ lọc theo cột của từng báo cáo, lọc trên các dòng đã tải. Xuất Excel vẫn ra đủ các dòng. */
 export const REPORT_FILTERS: Record<string, { key: string; label: string }[]> = {
-  // Môn, loại phòng, kết luận.
   "room-standard": [
     { key: "subject", label: "môn" },
     { key: "room_type", label: "loại phòng" },
@@ -32,15 +28,15 @@ export const REPORT_FILTERS: Record<string, { key: string; label: string }[]> = 
 };
 
 /**
- * Bấm một dòng thì làm gì: mở hồ sơ tài sản / phòng, hoặc xem đánh giá chuẩn CSVC của một trường.
- * Id đi kèm dòng dưới dạng khoá ẩn (không có trong `columns`, không ra Excel).
+ * Hành động khi bấm một dòng: mở hồ sơ thiết bị, phòng, hoặc xem đánh giá chuẩn CSVC của một trường.
+ * Id là khoá ẩn của dòng, không có trong `columns` và không ra Excel.
  */
 export type RowAction =
   | { to: string; title: string }
   | { standard: { id: number; name: string }; title: string };
 
 export function rowAction(report: string, row: Record<string, any>): RowAction | null {
-  // Một trường trên "Đánh giá mức độ chuẩn CSVC" mở bản đánh giá chi tiết của trường đó.
+  // Mở bản đánh giá chi tiết của trường.
   if (report === "facility-standard" && row.school_id != null)
     return { standard: { id: Number(row.school_id), name: String(row.name ?? "") }, title: "Xem đánh giá chi tiết" };
   if (row.room_id != null) return { to: `/rooms/show/${row.room_id}`, title: "Mở hồ sơ phòng" };
@@ -48,7 +44,10 @@ export function rowAction(report: string, row: Record<string, any>): RowAction |
   return null;
 }
 
-/** Đường tới phiếu đã gây ra dòng lịch sử: `equipment_intakes` → `/equipment-intakes/show/1`. Loại phiếu không có màn thì không có liên kết. */
+/**
+ * Đường dẫn tới phiếu của dòng lịch sử: `equipment_intakes` ra `/equipment-intakes/show/1`. Loại phiếu không có màn
+ * thì trả null.
+ */
 export function voucherLink(row: Record<string, any>): string | null {
   const route = row.voucher_resource ? VOUCHER_ROUTES[String(row.voucher_resource)] : undefined;
   if (!route || row.voucher_id == null) return null;

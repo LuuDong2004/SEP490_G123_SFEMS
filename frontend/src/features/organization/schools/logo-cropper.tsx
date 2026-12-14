@@ -17,12 +17,9 @@ const VIEW = 280;
 const OUTPUT = 256;
 
 /**
- * Cắt logo về tỉ lệ 1:1: kéo ảnh để căn, thanh trượt để phóng to. Khung tròn
- * cho thấy phần sẽ hiện ở các chỗ dùng logo; ảnh xuất ra là hình VUÔNG 256px
- * (góc ngoài vòng tròn vẫn giữ, để nhãn in dùng được cả hình vuông).
- *
- * <p>Ảnh luôn phủ kín khung: mức thu nhỏ tối thiểu là mức vừa khít cạnh ngắn,
- * và vị trí bị kẹp để không lộ khoảng trống.
+ * Cắt logo về tỉ lệ 1:1: kéo để căn, thanh trượt để phóng. Khung tròn chỉ để xem trước, ảnh xuất ra là hình vuông
+ * 256px.
+ * Ảnh luôn phủ kín khung, vị trí bị giới hạn để không lộ khoảng trống.
  */
 export function LogoCropper({
   file,
@@ -43,7 +40,7 @@ export function LogoCropper({
     const url = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
-      // Mở ra ở mức vừa khít, căn giữa ảnh trong khung.
+      // Mở ra thì ảnh vừa khít và căn giữa khung.
       const s0 = VIEW / Math.min(image.width, image.height);
       setImg(image);
       setZoom(1);
@@ -122,7 +119,6 @@ export function LogoCropper({
                 style={{ left: pos.x, top: pos.y, width: w, height: h }}
               />
             ) : null}
-            {/* Khung tròn: phần ngoài vòng tròn làm tối để thấy logo sẽ hiện ra sao. */}
             <div
               className="pointer-events-none absolute inset-0 rounded-full"
               style={{ boxShadow: "0 0 0 999px rgb(0 0 0 / 0.45)", outline: "2px solid white" }}
@@ -137,12 +133,10 @@ export function LogoCropper({
         </div>
         <DialogFooter>
           <DialogClose asChild>
-            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline">
               Huỷ
             </Button>
           </DialogClose>
-          {/* Nút "Dùng ảnh này" */}
           <Button type="button" onClick={exportImage} disabled={!img}>
             Dùng ảnh này
           </Button>

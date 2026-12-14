@@ -10,7 +10,7 @@ import { sourceUsage, type SourceLine, type SourcePick } from "./source-lines";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Tên hoá đơn cho đi: một hoá đơn thì gọi tên, nhiều thì nói chung. */
+/** Tên hoá đơn mà thiết bị được chuyển đi. Nhiều hoá đơn thì nói chung. */
 function giver(places: { key: string; label: string }[], docKey: string) {
   const list = places.filter((p) => p.key !== docKey);
   return list.length === 1 ? list[0].label.toLowerCase() : "các chứng từ khác";
@@ -19,8 +19,8 @@ function giver(places: { key: string; label: string }[], docKey: string) {
 const money = new Intl.NumberFormat("vi-VN");
 
 /**
- * "Thêm từ kế hoạch" / "Thêm từ biên bản": chỉ thiết bị của phiếu nguồn, lấy vào MỘT hoá đơn. Phần chưa xếp hoá đơn nào
- * điền sẵn; muốn tách hoá đơn thì gõ số cần chuyển từ hoá đơn khác sang.
+ * Hộp thêm thiết bị của phiếu nguồn vào một hoá đơn. Phần chưa xếp hoá đơn nào được điền sẵn, muốn tách thì gõ số
+ * cần chuyển từ hoá đơn khác.
  */
 export function SourceLinesDialog({ open, onOpenChange, sources, lines, docKey, target, noun, plan, labelOf, onPick }: {
   open: boolean;
@@ -29,10 +29,10 @@ export function SourceLinesDialog({ open, onOpenChange, sources, lines, docKey, 
   lines: any[];
   /** Hoá đơn đang thêm vào. */
   docKey: string;
-  /** "Hoá đơn 2" — null khi nguồn không có chứng từ. */
+  /** Tên hoá đơn, ví dụ "Hoá đơn 2". null khi nguồn hình thành không có chứng từ. */
   target: string | null;
   noun: string | null;
-  /** Phiếu nguồn là đề xuất trong kế hoạch (không thì biên bản kiểm kê). */
+  /** Phiếu nguồn là đề xuất trong kế hoạch, nếu không thì là biên bản kiểm kê. */
   plan: boolean;
   labelOf: (key: string) => string;
   onPick: (picks: SourcePick[]) => void;
@@ -49,7 +49,7 @@ export function SourceLinesDialog({ open, onOpenChange, sources, lines, docKey, 
     }));
     return { source, usage, take, places, moving: Math.max(0, take - usage.unplaced) };
   });
-  // Cột chỉ có nghĩa khi có phiếu ghi tăng khác của cùng phiếu nguồn.
+  // Cột chỉ hiện khi có phiếu ghi tăng khác của cùng phiếu nguồn.
   const hasOthers = sources.some((s) => s.others > 0);
   const columns = 4 + (hasOthers ? 1 : 0) + (noun ? 1 : 0);
   const chosen = rows.filter((r) => r.take > 0);
@@ -111,7 +111,7 @@ export function SourceLinesDialog({ open, onOpenChange, sources, lines, docKey, 
                         const n = Math.min(Number(e.target.value.replace(/\D/g, "") || 0), usage.max);
                         setTyped((prev) => ({ ...prev, [source.catalogId]: n }));
                       }} />
-                    {/* Nói rõ số gõ vào lấy từ đâu: phần chưa xếp, hay chuyển từ hoá đơn khác. */}
+                    {/* Nói rõ số gõ vào lấy từ phần chưa xếp hay chuyển từ hoá đơn khác. */}
                     <div className="text-muted-foreground mt-1 text-xs whitespace-normal">
                       {moving > 0 ? <span className="text-info-text">Chuyển {money.format(moving)} từ {giver(places, docKey)}</span>
                         : usage.max === 0 ? "Đã xếp hết vào đây" : `Tối đa ${money.format(usage.max)}`}
@@ -123,9 +123,7 @@ export function SourceLinesDialog({ open, onOpenChange, sources, lines, docKey, 
           </Table>
         </div>
         <DialogFooter>
-          {/* Nút "Đóng" */}
           <Button type="button" variant="outline" onClick={() => close(false)}>Đóng</Button>
-          {/* Nút "Thêm … thiết bị / Thêm" */}
           <Button type="button" disabled={!chosen.length}
             onClick={() => {
               onPick(chosen.map((r) => ({ source: r.source, quantity: r.take })));

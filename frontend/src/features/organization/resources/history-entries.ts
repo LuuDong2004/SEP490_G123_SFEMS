@@ -6,21 +6,15 @@ import {
 } from "@/domains/equipment/types";
 
 /**
- * Gộp lịch sử tài sản thành các mục của dòng thời gian — phần thuần dữ liệu của `equipment-history.tsx`:
- * cùng một phiếu thành một mục; mỗi mục có một dòng kết quả ngắn và phần "Chi tiết" (giá trị cũ → mới, các bước).
- */
-
-/**
- * Một mục trên dòng thời gian. `repeat = false`: các dòng của CÙNG MỘT PHIẾU (mới trước). `repeat = true`: nhiều
- * lần giống hệt nhau liền nhau, mỗi dòng một phiếu khác — vd. mười lần "Kiểm kê: khớp sổ" — hiện "N lần".
+ * Một mục trên dòng thời gian của lịch sử thiết bị. `repeat = false`: các dòng của cùng một phiếu, mới trước.
+ * `repeat = true`: nhiều lần giống nhau liên tiếp, mỗi dòng một phiếu khác, hiện "N lần".
  */
 export type HistoryEntryData = { rows: EquipmentHistoryRow[]; repeat: boolean };
 
 /**
- * Gộp lịch sử (đã xếp mới trước) thành các mục:
- * 1. Mọi dòng của cùng một phiếu thành MỘT mục, kể cả khi không liền nhau — mục đứng ở
- *    mốc mới nhất của phiếu. Dòng không gắn phiếu (hệ thống tự cập nhật) đứng riêng.
- * 2. Các mục một dòng giống hệt nhau và liền nhau gộp tiếp thành "N lần", như trước.
+ * Gộp lịch sử (đã sắp mới trước) thành các mục:
+ * 1. Mọi dòng của cùng một phiếu thành một mục, đứng ở mốc mới nhất của phiếu. Dòng không gắn phiếu đứng riêng.
+ * 2. Các mục một dòng giống nhau và liền nhau gộp tiếp thành "N lần".
  */
 export function buildEntries(rows: EquipmentHistoryRow[]): HistoryEntryData[] {
   const byVoucher = new Map<string, EquipmentHistoryRow[]>();
@@ -52,12 +46,12 @@ export function buildEntries(rows: EquipmentHistoryRow[]): HistoryEntryData[] {
   return out;
 }
 
-/** Trường nào đứng trước trong một mục; trường không có tên ở đây xếp sau cùng. */
+/** Thứ tự các trường trong một mục, trường không có ở đây xếp cuối. */
 const FIELD_ORDER = ["status", "condition", "room", "manager", "school", "code"];
 
 /**
  * Mỗi trường đã đổi trong phiếu thành một chuỗi giá trị theo thời gian: "Trong kho → Đang sử dụng → Mất".
- * `asc` là các dòng cũ trước. Giá trị đầu "—" = trước đó trống (lúc ghi tăng).
+ * `asc` là các dòng cũ trước. Giá trị đầu "—" nghĩa là trước đó để trống.
  */
 export function fieldChains(asc: EquipmentHistoryRow[]): { field: string; values: string[] }[] {
   const chains = new Map<string, string[]>();
@@ -71,7 +65,6 @@ export function fieldChains(asc: EquipmentHistoryRow[]): { field: string; values
     const next = r.toValue ?? "—";
     if (values[values.length - 1] !== next) values.push(next);
   }
-  // Thứ tự cố định để mắt luôn gặp trạng thái đầu tiên, dù trường nào được ghi trước trong cùng một lần bấm.
   const rank = (field: string) => {
     const i = FIELD_ORDER.indexOf(field);
     return i < 0 ? FIELD_ORDER.length : i;
@@ -80,8 +73,8 @@ export function fieldChains(asc: EquipmentHistoryRow[]): { field: string; values
 }
 
 /**
- * Một bước của phiếu: các dòng cùng việc, cùng người làm, cách nhau dưới một phút — một lần bấm ghi nhiều trường
- * (trạng thái + tình trạng, trạng thái + phòng). Khác việc là khác bước dù sát giờ.
+ * Một bước của phiếu: các dòng cùng việc, cùng người làm, cách nhau dưới một phút, vì một lần bấm có thể ghi nhiều
+ * trường.
  */
 export type Step = { at: string; actor: string; action: string; notes: string[] };
 
@@ -103,13 +96,13 @@ export function stepsOf(asc: EquipmentHistoryRow[]): Step[] {
   return steps;
 }
 
-/** Tên một bước: vế đầu của ghi chú, không có thì tên việc. */
+/** Tên một bước: phần đầu của ghi chú, không có thì tên việc. */
 function stepLabel(step: Step): string {
   const note = step.notes[0];
   return note ? note.split(/ — |; /)[0] : (EQUIPMENT_HISTORY_ACTION_LABELS[step.action] ?? step.action);
 }
 
-/** Nhóm của nút lọc nhanh, theo việc của mục. */
+/** Các nhóm của nút lọc, theo việc của mục. */
 export type HistoryGroupKey = "GHI_TANG" | "KIEM_KE" | "CAP_NHAT";
 
 export const HISTORY_GROUP_LABELS: Record<HistoryGroupKey, string> = {
@@ -118,13 +111,13 @@ export const HISTORY_GROUP_LABELS: Record<HistoryGroupKey, string> = {
   CAP_NHAT: "Cập nhật hồ sơ",
 };
 
-/** Mục thuộc nhóm nào — theo việc của dòng mới nhất. */
+/** Nhóm của một mục, theo việc của dòng mới nhất. */
 export function entryGroup(entry: HistoryEntryData): HistoryGroupKey | null {
   const action = entry.rows[0].action;
   return action in HISTORY_GROUP_LABELS ? (action as HistoryGroupKey) : null;
 }
 
-/** Khoá và nhãn tháng của một mốc: các mục gom dưới "Tháng 10 / 2026". */
+/** Khoá và nhãn tháng của một mốc, ví dụ "Tháng 10 / 2026". */
 export function monthOf(iso: string): { key: string; label: string } {
   const d = new Date(iso);
   return { key: `${d.getFullYear()}-${d.getMonth()}`, label: `Tháng ${d.getMonth() + 1} / ${d.getFullYear()}` };
@@ -133,26 +126,26 @@ export function monthOf(iso: string): { key: string; label: string } {
 const two = (n: number) => String(n).padStart(2, "0");
 const hhmm = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`;
 
-/** Thời điểm của một mục, đủ ngày giờ: "27/10/2026 16:40". */
+/** Ngày giờ đầy đủ: "27/10/2026 16:40". */
 export function fullDateTime(iso: string): string {
   const d = new Date(iso);
   return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${hhmm(d)}`;
 }
 
-/** Giờ của một lần trong mục "N lần", gọn: "28/10 22:05" (năm khác thì "28/10/2025 22:05"). */
+/** Ngày giờ rút gọn: "28/10 22:05", khác năm thì "28/10/2025 22:05". */
 export function shortDateTime(iso: string, now = new Date()): string {
   const d = new Date(iso);
   const day = `${two(d.getDate())}/${two(d.getMonth() + 1)}${d.getFullYear() === now.getFullYear() ? "" : `/${d.getFullYear()}`}`;
   return `${day} ${hhmm(d)}`;
 }
 
-/** Đuôi tên trường trong tên tài khoản kiểu "Cán bộ thiết bị THCS Bình An" — từ chữ chỉ cấp học trở đi. */
+/** Phần tên trường trong tên tài khoản kiểu "Cán bộ thiết bị THCS Bình An", tính từ chữ chỉ cấp học. */
 const SCHOOL_SUFFIX = /\s(?:THPT|THCS|TH|Tiểu học|Trường)\s.*$/s;
 
 /**
- * Tên người làm cho gọn: bỏ đuôi "(demo)" và tên trường — "Cán bộ thiết bị THCS Bình An (demo)" → "Cán bộ thiết
- * bị". Tên trường vẫn bị bỏ kể cả khi tài sản đã chuyển sang trường khác: tên người thật không mang chữ "THCS",
- * "Trường"…, nên chỉ tài khoản đặt theo vai bị cắt.
+ * Rút gọn tên người làm: bỏ đuôi "(demo)" và tên trường, "Cán bộ thiết bị THCS Bình An (demo)" thành "Cán bộ thiết
+ * bị".
+ * Không chỉ so với trường hiện tại vì người làm có thể thuộc trường khác.
  */
 export function shortActor(name: string, schoolName?: string | null): string {
   let out = withoutDemoTag(name);
@@ -162,9 +155,8 @@ export function shortActor(name: string, schoolName?: string | null): string {
 }
 
 /**
- * Ghi chú của một mục, bỏ phần lặp tiêu đề: "Ghi tăng theo
- * phiếu, dòng 1" dưới "Ghi tăng". Ghi chú dạng "Tiêu đề: nội dung" giữ phần nội dung — và khi mục không đổi
- * trường nào (kiểm kê khớp sổ) thì nội dung đó ghép thẳng vào tiêu đề: "Kiểm kê — khớp sổ".
+ * Ghi chú của một mục, bỏ phần lặp lại tiêu đề. Ghi chú dạng "Tiêu đề: nội dung" chỉ giữ nội dung.
+ * Mục không đổi trường nào thì ghép nội dung vào tiêu đề: "Kiểm kê — khớp sổ".
  */
 export function tidyNotes(title: string, notes: string[], hasChanges: boolean): { title: string; notes: string[] } {
   const norm = (s: string) => s.trim().toLowerCase();
@@ -186,23 +178,23 @@ export function tidyNotes(title: string, notes: string[], hasChanges: boolean): 
   return { title: outTitle, notes: kept };
 }
 
-/** Trạng thái cuối mà dòng kết quả phải tô đỏ: mất. */
+/** Các trạng thái cuối mà dòng kết quả phải tô đỏ. */
 const BAD_STATUSES = new Set(["LOST"].map((code) => ASSET_STATUS_LABELS[code]));
 
-/** Một mục đã đọc xong: tên việc, dòng kết quả ngắn, và phần "Chi tiết". */
+/** Nội dung hiển thị của một mục: tên việc, dòng kết quả và phần "Chi tiết". */
 export type EntrySummary = {
   title: string;
-  /** Một dòng kết quả ngắn dưới tên việc — chỉ khi cần. */
+  /** Một dòng kết quả ngắn dưới tên việc, không cần thì null. */
   result: string | null;
-  /** Kết quả xấu (mất) — tô đỏ. */
+  /** Kết quả xấu (mất) thì tô đỏ. */
   bad: boolean;
-  /** Chi tiết: mỗi trường một chuỗi giá trị cũ → mới. */
+  /** Chi tiết: mỗi trường một chuỗi giá trị cũ đến mới. */
   changes: { field: string; values: string[] }[];
-  /** Chi tiết: các bước của phiếu hoặc ghi chú không lên dòng kết quả, nối bằng "; ". */
+  /** Chi tiết: các bước của phiếu hoặc ghi chú không lên dòng kết quả, nối bằng dấu chấm phẩy. */
   steps: string | null;
 };
 
-/** "Kho thiết bị → Phòng học 101": đầu → cuối; trước đó trống thì chỉ giá trị cuối. */
+/** "Kho thiết bị → Phòng học 101". Trước đó trống thì chỉ lấy giá trị cuối. */
 const fromTo = (values: string[]) => {
   const first = values[0];
   const last = values[values.length - 1];
@@ -210,10 +202,9 @@ const fromTo = (values: string[]) => {
 };
 
 /**
- * Đọc một phiếu (các dòng cũ trước) thành dòng kết quả + chi tiết, như mockup lịch sử thiết bị:
- * - đổi chỗ / người giữ: "Kho → Phòng 101 · Người quản lý: …";
- * - còn lại: ghi chú của bước cuối.
- * Ghi chú chỉ nhắc lại số phiếu bị bỏ: số phiếu đã nằm ngay dưới.
+ * Tóm tắt một phiếu (các dòng cũ trước). Đổi chỗ hoặc người giữ thì kết quả là giá trị cũ đến mới, còn lại lấy ghi
+ * chú của bước cuối.
+ * Ghi chú chỉ nhắc lại số phiếu thì bỏ.
  */
 export function summarize(asc: EquipmentHistoryRow[]): EntrySummary {
   const changes = fieldChains(asc);
@@ -221,8 +212,7 @@ export function summarize(asc: EquipmentHistoryRow[]): EntrySummary {
   const last = asc[asc.length - 1].action;
   const code = asc[asc.length - 1].voucherCode;
   const tidied = tidyNotes(EQUIPMENT_HISTORY_ACTION_LABELS[last] ?? last, steps[steps.length - 1].notes, changes.length > 0);
-  // Một lần bấm ghi nhiều trường thường kèm ghi chú lồng nhau ("Khớp sổ" và "Khớp sổ, đổi phòng"):
-  // giữ câu đầy đủ.
+  // Một lần bấm ghi nhiều trường thường có ghi chú lồng nhau ("Khớp sổ" và "Khớp sổ, đổi phòng"), chỉ giữ câu đầy đủ.
   const notes = tidied.notes
     .filter((n) => !code || !n.includes(code))
     .filter((n, _, all) => !all.some((o) => o !== n && o.startsWith(n)));

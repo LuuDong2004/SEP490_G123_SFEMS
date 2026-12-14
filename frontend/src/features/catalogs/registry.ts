@@ -21,15 +21,12 @@ import type { CatalogConfig } from "@/shared/components/catalog/types";
 import { CATALOG_EXTRAS } from "@/features/catalogs/extras";
 
 /**
- * Các danh mục dùng chung dựng trên lớp nền `CatalogEntity`.
- *
- * <p>`routes.tsx` sinh CẢ HAI nửa của khai báo — mục trong `resources` và cây
- * `<Route>` — từ mảng này, nên chúng không thể lệch nhau.
- *
- * <p>`group` và `icon` quyết định chỗ của danh mục trên menu; thứ tự trong mảng là thứ tự trong nhóm.
+ * Các danh mục dùng chung dựng trên `CatalogEntity`.
+ * `routes.tsx` sinh mục `resources` và `<Route>` từ mảng này.
+ * `group` và `icon` quyết định chỗ trên menu, thứ tự trong mảng là thứ tự trong nhóm.
  */
 const BASE: CatalogConfig[] = [
-  // ---- Tổ chức và cơ sở vật chất (Cấp học khai riêng trong routes.tsx) ----
+  // Tổ chức và cơ sở vật chất (Cấp học khai riêng trong routes.tsx)
   {
     resource: "wards",
     path: "/wards",
@@ -78,7 +75,7 @@ const BASE: CatalogConfig[] = [
     hideSortOrder: true,
   },
 
-  // ---- Năm học và môn học ----
+  // Năm học và môn học
   {
     resource: "school_years",
     path: "/school-years",
@@ -88,7 +85,8 @@ const BASE: CatalogConfig[] = [
     description: "Các năm học và năm đang diễn ra.",
     codeExample: "2026-2027",
     nameExample: "Năm học 2026-2027",
-    // Cùng luật SchoolYearService: "Năm học YYYY-YYYY", năm sau = năm trước + 1 (máy chủ kiểm thêm ngày khớp tên).
+    // Cùng luật `SchoolYearService`: "Năm học YYYY-YYYY", năm sau bằng năm trước cộng 1. Backend kiểm thêm ngày khớp
+    // tên.
     namePattern: {
       value: /^Năm học (\d{4})\s*[-–]\s*(\d{4})$/,
       message: "Tên năm học phải có dạng \"Năm học 2026-2027\"",
@@ -111,13 +109,12 @@ const BASE: CatalogConfig[] = [
     icon: BookOpenText,
     label: "Môn học",
     description: "Môn học và cấp học có dạy môn.",
-    // Mã duy nhất là mã môn dạy học (hai chữ số, đi vào đoạn MH của mã tài sản);
-    // `code` nội bộ do máy chủ tự gán từ nó — ô Mã riêng ẩn khỏi form.
+    // Mã môn dạy học (hai chữ số) là mã duy nhất và nằm trong đoạn MH của mã thiết bị.
+    // Backend gán `code` từ nó nên form ẩn ô Mã.
     hideCode: true,
-    // Mã môn là số, đứng cạnh cột STT (cũng là số) thì dễ đọc nhầm — tester đề xuất bỏ STT.
+    // Mã môn là số, bỏ cột STT để không đọc nhầm.
     hideIndex: true,
-    // Xếp theo mã môn tăng dần (00, 08, 09, 10…) — tester đề xuất. Mã luôn đủ hai chữ số nên xếp
-    // theo chuỗi ra đúng thứ tự số.
+    // Sắp theo mã môn. Mã luôn đủ hai chữ số nên sắp theo chuỗi vẫn đúng thứ tự số.
     defaultSort: { field: "code", order: "asc" },
     codeLabel: "Mã môn",
     codeShowLabel: "Mã môn dạy học",
@@ -125,22 +122,18 @@ const BASE: CatalogConfig[] = [
     nameExample: "Toán",
   },
 
-  // ---- Tài sản và thiết bị ----
+  // Thiết bị
   {
     resource: "equipment_catalogs",
-    // Không còn tab riêng: thiết bị xem trong Danh mục thiết bị tối thiểu (theo cấp học, và tab "Ngoài danh mục").
-    // Route giữ nguyên cho trang hồ sơ, trang sửa và các liên kết cũ.
+    // Không có tab riêng, thiết bị xem trong Danh mục thiết bị tối thiểu. Vẫn giữ route cho trang hồ sơ và trang sửa.
     hidden: true,
     pageForm: true,
-    // Thêm / Sửa từ danh sách mở hộp thoại; hồ sơ chi tiết (có bảng định mức) vẫn là trang.
+    // Thêm, sửa từ danh sách mở hộp thoại. Hồ sơ chi tiết vẫn là trang.
     formDialog: true,
     path: "/equipment-catalogs",
     group: "catalog_equip",
     icon: FolderTree,
-    // Nhãn menu là "Danh mục thiết bị" chứ không phải "Thiết bị" như nhãn ô
-    // nhập: menu đã có một mục "Thiết bị" ở nhóm Quản lý thiết bị, và đó là
-    // TÀI SẢN CÓ THẬT. Hai mục trùng tên ở hai nhóm là cách chắc chắn người
-    // dùng bấm nhầm.
+    // Nhãn là "Danh mục thiết bị" để không trùng mục "Thiết bị" (thiết bị thật của trường) trên menu.
     label: "Danh mục thiết bị",
     codeLabel: "Mã DM thiết bị",
     description: "Thiết bị dùng chung cho mọi trường, chọn khi lập phiếu ghi tăng.",
@@ -154,7 +147,7 @@ const BASE: CatalogConfig[] = [
     icon: Package,
     label: "Loại thiết bị",
     description: "Nhóm của phụ lục danh mục tối thiểu: tranh ảnh, bản đồ, dụng cụ, hoá chất…",
-    // Mã hai chữ cái. Không phải thành phần LT của mã tài sản — LT là TB / PM / HL.
+    // Mã hai chữ cái. Khác thành phần LT của mã thiết bị (TB, PM, HL).
     codeExample: "HC",
     nameExample: "Hoá chất",
     codePattern: { value: /^[A-Z]{2}$/, message: "Mã loại thiết bị gồm 2 chữ cái in hoa, vd. HC" },
@@ -172,14 +165,14 @@ const BASE: CatalogConfig[] = [
 
   {
     resource: "equipment_standards",
-    // Sửa bộ (văn bản căn cứ nhiều dòng) mở TRANG riêng, không hộp thoại.
+    // Form dài (nhiều văn bản căn cứ) nên mở trang riêng.
     pageForm: true,
     path: "/equipment-standards",
     group: "catalog_equip",
     icon: FileBadge,
-    // Một màn cho bộ tiêu chuẩn theo cấp học VÀ định mức theo môn (`extra.ListPage`).
+    // Một màn cho cả bộ tiêu chuẩn và định mức theo môn (`extra.ListPage`).
     label: "Danh mục thiết bị tối thiểu",
-    // Đếm THIẾT BỊ (1.720), không đếm dòng phụ lục (1.777) — cùng con số với Danh mục thiết bị.
+    // Đếm số thiết bị, không đếm số dòng phụ lục.
     countResource: "equipment_catalogs",
     countFilters: [{ field: "minimumRequired", value: "true" }],
     description: "Danh mục thiết bị dạy học tối thiểu theo cấp học (TT 37, 38, 39/2021, sửa đổi bởi TT 26/2023).",
@@ -202,7 +195,7 @@ const BASE: CatalogConfig[] = [
   },
   {
     resource: "equipment_norms",
-    // Không còn mục menu riêng: các dòng định mức xem / sửa trong màn Danh mục thiết bị tối thiểu.
+    // Không có mục menu riêng, dòng định mức xem và sửa trong màn Danh mục thiết bị tối thiểu.
     hidden: true,
     pageForm: true,
     path: "/equipment-norms",
@@ -214,7 +207,7 @@ const BASE: CatalogConfig[] = [
     nameExample: "Bộ thước vẽ bảng dạy học",
   },
 
-  // ---- Tài chính ----
+  // Tài chính
   {
     resource: "origin_sources",
     path: "/origin-sources",
@@ -236,9 +229,7 @@ const BASE: CatalogConfig[] = [
     nameExample: "Đấu thầu",
   },
 
-  // ---- Quản trị hệ thống ----
-  // Không phải danh mục nghiệp vụ, nhưng cùng hình dạng CatalogEntity nên dùng
-  // chung bộ màn.
+  // Quản trị hệ thống. Không phải danh mục nghiệp vụ nhưng cùng dạng CatalogEntity nên dùng chung bộ màn.
   {
     resource: "code_rules",
     path: "/code-rules",
@@ -253,8 +244,7 @@ const BASE: CatalogConfig[] = [
 
 ];
 
-/** Mỗi danh mục kèm phần riêng của nó — bộ màn dùng chung đọc `config.extra`. */
-// Mã của danh mục dùng chung khoá khi sửa — trừ chuẩn CSVC, định mức: mã do máy chủ sinh lại theo loại / cấp / mức.
+// Mã danh mục khoá khi sửa, trừ chuẩn CSVC và định mức vì backend sinh lại mã theo loại, cấp, mức.
 const CODE_DERIVED = new Set(["facility_standard_rules", "equipment_norms"]);
 export const CATALOGS: CatalogConfig[] = BASE.map((c) => ({
   ...c,

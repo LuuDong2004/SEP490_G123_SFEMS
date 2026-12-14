@@ -10,7 +10,7 @@ import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import type { ImportEdit, ImportEditSource, ImportRow, ImportSheetInfo } from "@/domains/data-import/types";
 
-/** Nguồn sửa: nhãn và màu — cùng màu với ô "Dòng" trên lưới (`import-grid.tsx`). */
+/** Nhãn và màu của nguồn sửa, cùng màu với ô "Dòng" trên lưới (`import-grid.tsx`). */
 export const EDIT_SOURCE: Record<ImportEditSource, { label: string; badge: "neutral" | "outline" }> = {
   manual: { label: "Sửa tay", badge: "outline" },
   rule: { label: "Sửa nhanh", badge: "neutral" },
@@ -18,7 +18,7 @@ export const EDIT_SOURCE: Record<ImportEditSource, { label: string; badge: "neut
 
 const ALL = "__all";
 
-/** Một ô đã đổi của một dòng: giá trị GỐC (lần sửa đầu) và giá trị HIỆN TẠI (lần sửa cuối) — nhiều lần sửa gộp một. */
+/** Một ô đã đổi: giá trị gốc và giá trị hiện tại, nhiều lần sửa gộp làm một. */
 type CellDiff = { field: string; from: string | null; to: string | null; sources: Set<ImportEditSource> };
 type RowDiff = {
   key: string;
@@ -32,7 +32,7 @@ type RowDiff = {
   by: Set<string>;
 };
 
-/** Một giá trị trong bảng so sánh: chip vừa chữ (không kéo hết ô), cũ đỏ gạch / mới xanh, trống in nghiêng. */
+/** Một giá trị trong bảng so sánh: cũ màu đỏ gạch, mới màu xanh, trống in nghiêng. */
 function Value({ v, tone }: { v: string | null; tone: "old" | "new" }) {
   if (v == null || v === "") return <span className="text-muted-foreground text-xs italic">trống</span>;
   return (
@@ -45,20 +45,19 @@ function Value({ v, tone }: { v: string | null; tone: "old" | "new" }) {
 }
 
 /**
- * "So sánh với tệp gốc" của MỘT trang: dữ liệu TỆP GỐC so với dữ liệu HIỆN TẠI của vùng chờ, như xem diff — mỗi
- * dòng đã đổi là một khối, trong đó mỗi ô đổi một hàng "cũ → mới" (đỏ gạch → xanh); dòng bị bỏ tô đỏ cả khối. Ô
- * sửa đi sửa lại chỉ hiện gốc → hiện tại. Lọc theo cách sửa để xem riêng những gì sửa nhanh đã đổi. Thay chỗ
- * bảng của trang đó, nút "Về bảng" quay lại.
+ * So sánh dữ liệu tệp gốc với dữ liệu hiện tại của một trang, kiểu diff: mỗi ô đổi một hàng "cũ → mới", dòng bị bỏ
+ * tô đỏ.
+ * Ô sửa nhiều lần chỉ hiện gốc và hiện tại. Lọc được theo cách sửa.
  */
 export function EditHistory({ batchId, sheet, rows, onClose }: {
   batchId: string;
   sheet: ImportSheetInfo;
-  /** Dòng hiện tại của trang — để ghi mã, tên cạnh số dòng. */
+  /** Dòng hiện tại của trang, để lấy mã và tên. */
   rows: ImportRow[];
   onClose: () => void;
 }) {
   const [source, setSource] = useState<string>(ALL);
-  // Cùng chiều cao với vùng bảng (`import-grid.tsx`): bật / tắt so sánh không làm khung co giãn.
+  // Cùng chiều cao với lưới (`import-grid.tsx`) để bật, tắt so sánh không làm khung co giãn.
   const fill = useFillHeight(56, 1024, 360);
   const { data, isLoading } = useQuery({
     queryKey: ["data_imports", "edits", batchId],
@@ -67,7 +66,7 @@ export function EditHistory({ batchId, sheet, rows, onClose }: {
 
   const diffs = useMemo(() => {
     const byRow = new Map<string, RowDiff>();
-    // API trả mới nhất trước — đảo lại để đi theo thời gian: "from" là gốc, "to" cuối là hiện tại.
+    // API trả mới nhất trước. Đảo lại để "from" đầu là gốc, "to" cuối là hiện tại.
     for (const e of [...(data ?? [])].reverse()) {
       if (e.sheet.toLowerCase() !== sheet.key) continue;
       const key = `${e.sheet}#${e.rowNo}#${e.rowId ?? ""}`;
@@ -89,7 +88,7 @@ export function EditHistory({ batchId, sheet, rows, onClose }: {
       }
       byRow.set(key, r);
     }
-    // Ô sửa rồi sửa lại về đúng giá trị gốc thì không còn là thay đổi.
+    // Ô đã sửa về đúng giá trị gốc thì không tính là thay đổi.
     return [...byRow.values()]
       .map((r) => ({ ...r, cells: r.cells.filter((c) => (c.from ?? "") !== (c.to ?? "")) }))
       .filter((r) => r.cells.length || r.skipped != null)
@@ -109,7 +108,6 @@ export function EditHistory({ batchId, sheet, rows, onClose }: {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-        {/* Nút "Về bảng" */}
         <Button type="button" variant="ghost" size="sm" onClick={onClose}><ArrowLeft /> Về bảng</Button>
         <History className="text-muted-foreground size-4" />
         <span className="text-sm font-semibold">{sheet.title} · thay đổi so với tệp gốc</span>
@@ -135,8 +133,7 @@ export function EditHistory({ batchId, sheet, rows, onClose }: {
           {diffs.length ? "Không có dòng nào sửa theo cách này." : `Trang ${sheet.title} vẫn y như tệp gốc — chưa sửa ô nào.`}
         </div>
       ) : (
-        // Một bảng như diff: mỗi ô đổi một hàng (gốc → hiện tại); số dòng / tên chỉ ghi ở hàng đầu của dòng đó,
-        // giờ và người sửa nằm trong tooltip của nhãn cách sửa — không lặp lại trên từng hàng.
+        // Mỗi ô đổi một hàng. Số dòng và tên chỉ ghi ở hàng đầu của dòng, giờ và người sửa nằm trong tooltip.
         <div ref={fill.ref} style={{ height: fill.height ?? "70vh" }} className="overflow-auto">
           <table className="w-full table-fixed border-collapse text-sm">
             <colgroup>
@@ -163,7 +160,7 @@ export function EditHistory({ batchId, sheet, rows, onClose }: {
               const name = nameOf(r);
               const when = `${r.lastAt}${r.by.size ? ` · ${[...r.by].join(", ")}` : ""}`;
               const lines = r.cells.length ? r.cells : [null];
-              // Dòng có nhiều ô đổi: số dòng / tên / cách sửa đứng ở hàng đầu; một ô thì nằm giữa như các ô khác.
+              // Dòng có nhiều ô đổi thì căn trên, một ô thì căn giữa.
               const span = lines.length > 1 ? "align-top" : "align-middle";
               return (
                 <tbody key={r.key} className={cn("border-b", r.skipped && "bg-destructive-subtle/60")}>

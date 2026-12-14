@@ -26,7 +26,7 @@ import { yearLabel, useSchoolYear } from "@/shared/hooks/use-school-year";
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
 const RESOURCE = "school_year_profiles";
 
-/** Màn khai từng phần dữ liệu còn thiếu. */
+/** Màn để khai từng phần dữ liệu còn thiếu. */
 const TODO_LINKS: Record<ProfileTodo["part"], { to: string; label: string }> = {
   classes: { to: "/school-classes", label: "Lớp học" },
   teachers: { to: "/staff-assignments", label: "Phân công giáo viên" },
@@ -38,7 +38,7 @@ const TODO_LINKS: Record<ProfileTodo["part"], { to: string; label: string }> = {
 export function useYearProfile(schoolId: number | null, yearId: number | null) {
   return useQuery({
     queryKey: [RESOURCE, "profile", schoolId ?? "own", yearId],
-    // Không chỉ rõ trường thì là trường của người gọi — chỉ cổng trường có.
+    // Không truyền trường thì là trường của người gọi, chỉ dùng được ở cổng trường.
     enabled: yearId != null && (schoolId != null || currentPortal() === "school"),
     queryFn: ({ signal }) => kyInstance.get(RESOURCE, {
       signal,
@@ -47,14 +47,13 @@ export function useYearProfile(schoolId: number | null, yearId: number | null) {
   });
 }
 
-/** Khoá `usePersistentState` của tab đang mở ở màn trường (`SchoolWorkspace`), và giá trị của tab Năm học. */
+/** Khoá `usePersistentState` của tab đang mở ở `SchoolWorkspace` và giá trị của tab Năm học. */
 const SCHOOL_TAB_KEY = "explorer.schoolTab";
 const YEAR_TAB = "year";
 
 /**
- * `/school-year-profile` — đường cũ (thông báo đã gửi, dấu trang). Hồ sơ năm học nay là tab "Năm học" của màn
- * Trường học: lớp, phân công, phòng, thiết bị theo điểm trường là dữ liệu của trường, không phải của phân hệ Thiết bị.
- * Tài khoản trường: mở tab đó (giữ `?year=`). Cơ quan quản lý: trạng thái năm của từng trường xem ở trang trường đó.
+ * Đường dẫn cũ `/school-year-profile`, còn trong thông báo đã gửi. Hồ sơ năm học nay là tab "Năm học" của màn
+ * Trường học nên chuyển sang đó.
  */
 export function SchoolYearProfilePage() {
   const location = useLocation();
@@ -62,7 +61,7 @@ export function SchoolYearProfilePage() {
     try {
       window.sessionStorage.setItem(SCHOOL_TAB_KEY, JSON.stringify(YEAR_TAB));
     } catch {
-      // bộ nhớ bị chặn: vẫn chuyển sang màn trường, chỉ không mở sẵn tab
+      // bộ nhớ bị chặn thì vẫn chuyển sang màn trường, chỉ không mở sẵn tab
     }
     return <Navigate to={{ pathname: "/school-explorer", search: location.search }} replace />;
   }
@@ -78,10 +77,9 @@ export function SchoolYearProfilePage() {
 }
 
 /**
- * Hồ sơ năm học của trường đang đăng nhập — nội dung tab "Năm học" của màn Trường học (trưởng nhóm 25/11/2026). Năm học
- * mới thành hiện hành thì có nút "Khai dữ liệu năm học …" (lên lớp, chép phân công, điều chỉnh từ năm trước); trường rà
- * soát, sửa từng điểm trường rồi lãnh đạo trường "Xác nhận đã khai" — Sở được báo. Không khoá: xác nhận rồi vẫn sửa được,
- * hồ sơ ghi lần sửa cuối.
+ * Nội dung tab "Năm học": trường rà soát dữ liệu từng điểm trường rồi lãnh đạo trường "Xác nhận đã khai", Sở được
+ * báo.
+ * Xác nhận rồi vẫn sửa được, hồ sơ ghi lần sửa cuối. Năm học mới thì có nút "Khai dữ liệu năm học …".
  */
 export function SchoolYearProfileBody() {
   const { open: notify } = useNotification();
@@ -117,7 +115,6 @@ export function SchoolYearProfileBody() {
         {p ? <Badge variant={PROFILE_STATUS_VARIANTS[p.status]}>{PROFILE_STATUS_LABELS[p.status]}</Badge> : null}
         <span className="flex-1" />
         {p?.initYear ? (
-          // Nút "Khai dữ liệu"
           <Button type="button" onClick={() => setInitOpen(true)}>
             <CalendarPlus />
             Khai dữ liệu {p.initYear.name.replace("Năm học ", "năm học ")}
@@ -140,7 +137,7 @@ export function SchoolYearProfileBody() {
           </span>
         </div>
       ) : null}
-      {/* Nói luôn quy trình: màn chỉ có số và nút mờ thì không ai hiểu vì sao chưa xác nhận được (góp ý 23/11/2026). */}
+      {/* Các bước cần làm, hiện khi chưa xác nhận. */}
       {p && !confirmed ? (
         <ol className="text-muted-foreground grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
           <li><span className="text-foreground font-medium">1. Khai đủ dữ liệu</span> từng điểm trường. Ô cam là còn thiếu.</li>
@@ -177,7 +174,7 @@ export function SchoolYearProfileBody() {
                     <TableCell>{cell("equipment", `${num.format(c.equipment)} thiết bị`)}</TableCell>
                     <TableCell>
                       {c.todos.length > 0 ? (
-                        // Còn thiếu: nói còn mấy việc, bấm ra danh sách việc.
+                        // Còn thiếu thì ghi số việc, bấm để xem danh sách.
                         <button type="button" onClick={() => setTodos(c)}
                           className="text-warning-text inline-flex items-center gap-1.5 text-sm font-medium hover:underline">
                           <CircleAlert className="size-4" />
@@ -187,7 +184,6 @@ export function SchoolYearProfileBody() {
                         <Badge variant="success"><Check />Đủ dữ liệu</Badge>
                       )}
                       {c.pendingAdjustments ? (
-                        // Nút "Điều chỉnh chờ xác nhận lại"
                         <button type="button" onClick={() => setTodos(c)} className="text-warning-text mt-1 block text-xs hover:underline">
                           {c.pendingAdjustments} điều chỉnh chờ xác nhận lại
                         </button>
@@ -208,7 +204,6 @@ export function SchoolYearProfileBody() {
                 {!p.ready ? (
                   <span className="text-muted-foreground text-xs">Khai đủ dữ liệu ở {p.campuses.length} điểm trường thì mới xác nhận được</span>
                 ) : null}
-                {/* Nút "Xác nhận đã khai" */}
                 <Button type="button" disabled={!p.ready || busy} onClick={() => setConfirming(true)}>
                   <FileCheck2 />
                   Xác nhận đã khai
@@ -258,11 +253,7 @@ export function SchoolYearProfileBody() {
   );
 }
 
-/** Ô một phần dữ liệu: đủ thì dấu ✓ xanh; còn thiếu thì chữ vàng, bấm mở danh sách việc. */
-/**
- * Một phần dữ liệu của điểm trường: số đã khai (có đơn vị), dấu ✓ khi đủ; còn thiếu thì dòng cam nói thiếu gì và một
- * liên kết tới đúng màn để sửa — trước đây chỉ có số trơ "173" và dòng cam, không biết là gì, sửa ở đâu.
- */
+/** Một phần dữ liệu của điểm trường: số đã khai, còn thiếu thì ghi thiếu gì kèm liên kết tới màn để sửa. */
 function PartCell({ todo, text, link }: { todo?: ProfileTodo; text: ReactNode; link: { to: string; label: string } }) {
   if (!todo) {
     return (

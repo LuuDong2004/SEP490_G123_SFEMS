@@ -49,13 +49,13 @@ import { TableEmpty } from "@/shared/components/data-table/table-empty";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Màn danh sách đợt kiểm kê của Sở. */
+/** Màn danh sách đợt kiểm kê của Sở (`/inventory-campaigns`). */
 export const InventoryCampaignList = () => {
   const columns = useMemo(() => {
     const h = createColumnHelper<InventoryCampaign>();
     return [
       h.accessor("title", { id: "title", header: "Đợt kiểm kê", enableSorting: true }),
-      // Tệp Excel (BC-06) ghi đúng chữ trên màn: ngày dd/mm/yyyy, tình trạng bằng nhãn, không để ô trống.
+      // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
       h.accessor("documentNo", { id: "documentNo", header: "Số công văn", meta: { exportValue: (r: InventoryCampaign) => r.documentNo ?? "Chưa có số" }, cell: ({ getValue }) => getValue() ?? <span className="text-muted-foreground">Chưa có số</span> }),
       h.display({ id: "body", header: "Cơ quan phát động", meta: { exportValue: (r: InventoryCampaign) => r.managingBody.name }, cell: ({ row }) => row.original.managingBody.name }),
       h.accessor("cutoffDate", { id: "cutoffDate", header: "Ngày hiệu lực", enableSorting: true, meta: { exportValue: (r: InventoryCampaign) => formatPlainDate(r.cutoffDate) }, cell: ({ getValue }) => formatPlainDate(getValue()) }),
@@ -79,11 +79,8 @@ export const InventoryCampaignList = () => {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
-            {/* Nút "Sửa" */}
             {row.original._can?.write ? <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" /> : null}
-            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
-            {/* Nút "Xoá" */}
             {row.original._can?.delete ? <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" /> : null}
           </RowActions>
         ),
@@ -91,7 +88,7 @@ export const InventoryCampaignList = () => {
       }),
     ];
   }, []);
-  // Đợt của năm học đang làm việc (ô năm học trên header) — 306.
+  // Đợt của năm học đang chọn trên header.
   const { id: yearId } = useSchoolYear();
   const table = useTable<InventoryCampaign>({
     columns,
@@ -109,22 +106,22 @@ export const InventoryCampaignList = () => {
     <ListView>
       <ListViewHeader />
       <DataTable table={table} toolbar={<ListToolbar table={table} search={<DataTableQuickFilter table={table} />} />} />
-      {/* Hộp thoại phát động / sửa đợt (route lồng dưới danh sách). */}
+      {/* Hộp thoại phát động, sửa đợt (route lồng dưới danh sách). */}
       <Outlet />
     </ListView>
   );
 };
 
-/** Chữ tình trạng của đợt (tệp Excel) — cùng luật với {@link CampaignStateBadge}. */
+/** Chữ tình trạng của đợt cho tệp Excel, cùng luật với {@link CampaignStateBadge}. */
 function campaignStateText(campaign: InventoryCampaign): string {
   if (campaign.status === "DRAFT" && campaign.approvalNote) return voucherStatusText("DRAFT", null, true);
   if (campaign.status !== "APPROVED") return CAMPAIGN_APPROVAL_LABELS[campaign.status];
   return CAMPAIGN_STATE_LABELS[campaignStateOf(campaign, todayLocal())];
 }
 
-/** Nhãn tình trạng của đợt — chữ ở `domains/inventory`, màu ở `status-variants`. */
+/** Nhãn tình trạng của đợt. Chữ ở `domains/inventory`, màu ở `status-variants`. */
 function CampaignStateBadge({ campaign }: { campaign: InventoryCampaign }) {
-  // Chưa duyệt (nháp, chờ duyệt) thì nhãn duyệt; đã duyệt (phát động) thì tình trạng theo ngày.
+  // Chưa duyệt thì hiện trạng thái duyệt. Đã duyệt thì hiện tình trạng theo ngày.
   if (campaign.status === "DRAFT" && campaign.approvalNote) return <Badge variant="returned">{voucherStatusText("DRAFT", null, true)}</Badge>;
   if (campaign.status !== "APPROVED") {
     return <Badge variant={VOUCHER_STATUS_VARIANTS[campaign.status]}>{CAMPAIGN_APPROVAL_LABELS[campaign.status]}</Badge>;
@@ -133,7 +130,7 @@ function CampaignStateBadge({ campaign }: { campaign: InventoryCampaign }) {
   return <Badge variant={CAMPAIGN_STATE_VARIANTS[state]}>{CAMPAIGN_STATE_LABELS[state]}</Badge>;
 }
 
-/** Một dòng thông tin của đợt — cùng dáng ô "Thông tin phiếu" (nhãn mờ, giá trị đậm); chưa khai thì ghi "Chưa có". */
+/** Một dòng thông tin của đợt. Chưa khai thì ghi "Chưa có". */
 function Fact({ label, value, className }: { label: string; value?: React.ReactNode; className?: string }) {
   const blank = value == null || value === "";
   return (
@@ -145,8 +142,8 @@ function Fact({ label, value, className }: { label: string; value?: React.ReactN
 }
 
 /**
- * Trình / duyệt / trả lại đợt (308) — một hộp xác nhận; trả lại bắt buộc ghi lý do, duyệt ghi ý kiến nếu muốn. Duyệt xong
- * đợt được phát động: các trường thấy đợt và nhận thông báo.
+ * Nút trình, duyệt, trả lại đợt kèm hộp xác nhận. Trả lại bắt buộc ghi lý do.
+ * Duyệt xong đợt được phát động, các trường thấy đợt và nhận thông báo.
  */
 function CampaignStepButton({ campaign, step }: { campaign: InventoryCampaign; step: "submit" | "approve" | "return" }) {
   const { open: notify } = useNotification();
@@ -194,10 +191,10 @@ function CampaignStepButton({ campaign, step }: { campaign: InventoryCampaign; s
   );
 }
 
-/** Ngày dd/mm/yyyy của một ngày lịch "yyyy-MM-dd". */
+/** Đổi ngày "yyyy-MM-dd" thành dd/mm/yyyy. */
 const day = (iso?: string | null) => (iso ? formatPlainDate(iso) : "");
 
-/** Công văn, kế hoạch kiểm kê kèm theo đợt: Sở tải lên, các trường tải về. */
+/** Gợi ý của ô tệp: công văn, kế hoạch kiểm kê Sở tải lên để các trường tải về. */
 const FILE_HINT = "Công văn, kế hoạch kiểm kê (PDF, Word, Excel, ảnh) — tối đa 10 MB mỗi tệp.";
 
 function CampaignFields({ control, yearName, yearStart, nextStart, files }: {
@@ -207,7 +204,6 @@ function CampaignFields({ control, yearName, yearStart, nextStart, files }: {
   nextStart: string | null;
   files: React.ReactNode;
 }) {
-  // Hộp hẹp một cột: tên; hai ngày đứng cạnh nhau theo bề rộng ô ngày (không giãn chừa khoảng trống); nội dung; tệp.
   return (
     <div className="grid gap-y-5">
       <TextField control={control} name="documentNo" label="Số công văn" rule="DOC_NO" placeholder="VD: 1234/SGDĐT-KHTC" className="max-w-64" />
@@ -218,7 +214,7 @@ function CampaignFields({ control, yearName, yearStart, nextStart, files }: {
           rules={{
             required: "Vui lòng chọn ngày hiệu lực",
             deps: ["deadline"],
-            // Cùng luật với máy chủ: ngày hiệu lực (ngày chốt số liệu đối chiếu sổ) thuộc năm học của đợt.
+            // Cùng luật với backend: ngày hiệu lực (ngày chốt số liệu đối chiếu sổ) thuộc năm học của đợt.
             validate: (v: string) => !v || !yearStart || (v >= yearStart && (!nextStart || v < nextStart))
               || `Ngày hiệu lực phải trong ${yearName ?? "năm học"} (${day(yearStart)} – trước ${day(nextStart)})`,
           }} />
@@ -242,9 +238,9 @@ function CampaignFields({ control, yearName, yearStart, nextStart, files }: {
 }
 
 /**
- * Phát động / sửa đợt là HỘP THOẠI hẹp trên danh sách đợt: route `create` / `edit/:id` lồng dưới danh sách, đóng hộp
- * là về danh sách. Phát động xong đẩy tệp đã chọn lên rồi mở màn đợt để theo dõi tiến độ. Hộp sửa đính kèm ngay.
- * Đợt mới thuộc năm học đang làm việc (306).
+ * Hộp thoại phát động, sửa đợt (route `create`, `edit/:id` lồng dưới danh sách). Đợt mới thuộc năm học đang làm
+ * việc.
+ * Lập xong thì tải tệp đã chọn lên rồi mở màn đợt. Khi sửa thì đính kèm ngay.
  */
 function CampaignDialog({ mode }: { mode: "create" | "edit" }) {
   const navigate = useNavigate();
@@ -254,7 +250,7 @@ function CampaignDialog({ mode }: { mode: "create" | "edit" }) {
   const close = () => navigate("/inventory-campaigns", { replace: true });
   const nextStart = year ? years.filter((y) => y.startDate > year.startDate).map((y) => y.startDate).sort((a, b) => a.localeCompare(b, "vi"))[0] ?? null : null;
   const today = todayLocal();
-  // Ngày hiệu lực gợi ý: hôm nay nếu nằm trong năm học, không thì ngày kết thúc năm học.
+  // Ngày hiệu lực gợi ý là hôm nay nếu nằm trong năm học, không thì là ngày kết thúc năm học.
   const inYear = !!year && today >= year.startDate && (!nextStart || today < nextStart);
   const editId = mode === "edit" && id ? Number(id) : undefined;
   return (
@@ -262,7 +258,7 @@ function CampaignDialog({ mode }: { mode: "create" | "edit" }) {
       resource="inventory_campaigns"
       title="đợt kiểm kê"
       fullTitle={mode === "create" ? "Lập đợt kiểm kê" : "Sửa đợt kiểm kê"}
-      // Lập là nháp (308): mở màn đợt để trình Lãnh đạo Sở duyệt — duyệt rồi mới phát động tới các trường.
+      // Đợt mới là nháp, phải trình Lãnh đạo Sở duyệt rồi mới phát động tới các trường.
       submitLabel={mode === "create" ? "Lưu nháp" : "Lưu thay đổi"}
       size="sm"
       state={{ open: true, id: editId }}
@@ -296,8 +292,8 @@ export const InventoryCampaignCreate = () => <CampaignDialog mode="create" />;
 export const InventoryCampaignEdit = () => <CampaignDialog mode="edit" />;
 
 /**
- * Chi tiết đợt và bảng tiến độ: mỗi trường trong phạm vi, phiếu kiểm kê của nó đang ở đâu. Cùng cách chia với máy chủ
- * (`campaignStageOf`); trường cần Sở xử lý trước đứng trên.
+ * Thứ tự tình trạng phiếu của các trường, trường cần Sở xử lý đứng trước. Cách chia giống backend
+ * (`campaignStageOf`).
  */
 const STAGE_ORDER: Record<CampaignStage, number> = { pending: 0, rejected: 1, drafting: 2, done: 3, none: 4 };
 const STAGE_KEYS: CampaignStage[] = ["done", "pending", "drafting", "rejected", "none"];
@@ -311,7 +307,7 @@ export const InventoryCampaignShow = () => {
     queryOptions: { enabled: record?.id != null },
   });
   const p = customResult(progressResult?.data, "total");
-  // Số chênh lệch theo trường — chỉ của biên bản người xem mở được, cần quyền đọc phiếu kiểm kê.
+  // Số chênh lệch theo trường, chỉ của biên bản người xem mở được, cần quyền đọc phiếu kiểm kê.
   const canReadSessions = useCan({ resource: "inventory_sessions", action: "list" }).data?.can ?? false;
   const { result: diffResult } = useCustom<CampaignDiscrepancyRow[]>({
     url: `${API_URL}/inventory_campaigns/${record?.id}/discrepancies`,
@@ -343,13 +339,11 @@ export const InventoryCampaignShow = () => {
   const rows = all.filter((s) => (stage === "all" || s.stage === stage) && (!q || s.schoolName.toLowerCase().includes(q)));
   const paged = usePagedRows(rows, { resetKey: `${stage}|${q}`, sizeKey: "campaignProgress", pageSizeLabel: "Số trường mỗi trang" });
   return (
-    // Màn đợt kéo kín chiều cao vùng làm việc: thẻ tiến độ giãn tới đáy, lọc ra ít trường vẫn là một khối liền.
     <ShowView className="flex-1">
-      {/* Nút theo trạng thái duyệt: nháp thì Sửa + Trình duyệt; chờ duyệt thì lãnh đạo Trả lại / Duyệt; đã duyệt thì khoá
-          (fragment rỗng để khung không tự vẽ nút Sửa). */}
+      {/* Nháp thì có Sửa và Trình duyệt, chờ duyệt thì lãnh đạo có Trả lại và Duyệt, đã duyệt thì khoá.
+          Trả fragment rỗng để khung không tự vẽ nút Sửa. */}
       <ShowViewHeader actions={record ? (
         <>
-          {/* Nút "Sửa" */}
           {record._can?.write ? <EditButton recordItemId={record.id} /> : null}
           {record._can?.submit ? <CampaignStepButton campaign={record} step="submit" /> : null}
           {record._can?.approve ? <CampaignStepButton campaign={record} step="return" /> : null}
@@ -360,8 +354,7 @@ export const InventoryCampaignShow = () => {
         <ReturnedNotice note={record.approvalNote} noun="Đợt kiểm kê" by="Lãnh đạo Sở" />
       ) : null}
       <div className="flex flex-1 flex-col gap-4">
-        {/* Một khối liền, cùng khuôn "Thông tin phiếu": đầu thẻ là tên đợt; giữa là các
-            dòng thông tin (nhãn mờ trên, giá trị đậm dưới); cuối thẻ, ngăn bằng đường kẻ, là tệp đính kèm chạy hết bề ngang. */}
+        {/* Thông tin đợt ở trên, tệp đính kèm ở cuối thẻ. */}
         <Card className="@container gap-0 py-0">
           <div className="grid gap-5 p-5">
             <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
@@ -378,12 +371,11 @@ export const InventoryCampaignShow = () => {
               <Fact label="Số công văn" value={record?.documentNo} />
               <Fact label="Ngày hiệu lực" value={formatPlainDate(record?.cutoffDate)} />
               <Fact label="Ngày kết thúc" value={formatPlainDate(record?.deadline)} />
-              {/* Tiến độ là một dòng thông tin như các dòng khác; số theo từng tình trạng đã có ở bộ lọc của bảng dưới. */}
               <Fact label="Đã duyệt biên bản" value={p ? `${p.completed}/${p.total} trường (${done}%)` : "…"} />
               <Fact label="Nội dung" value={record?.note} className="@md:col-span-2 @3xl:col-span-5 [&_dd]:font-normal [&_dd]:whitespace-pre-line" />
             </dl>
           </div>
-          {/* Công văn, kế hoạch Sở gửi kèm: trường xem / tải về, Sở thêm bớt ngay tại đây. */}
+          {/* Công văn, kế hoạch của Sở: trường xem và tải về, Sở thêm bớt tại đây. */}
           {record?.id != null ? (
             <div className="border-t px-5 py-4">
               <AttachmentsPanel field compact resource="inventory_campaigns" recordId={record.id}
@@ -392,7 +384,7 @@ export const InventoryCampaignShow = () => {
           ) : null}
         </Card>
         <Card className="flex flex-1 flex-col gap-0 py-0">
-          {/* Lọc theo tình trạng: đợt toàn thành phố có gần nghìn trường, phần lớn "chưa bắt đầu". */}
+          {/* Lọc theo tình trạng vì một đợt có thể có gần nghìn trường. */}
           <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
             <Segmented label="Lọc theo tình trạng" value={stage} onChange={setStage} size="sm"
               options={[
@@ -427,7 +419,7 @@ export const InventoryCampaignShow = () => {
                   <TableRow key={s.schoolId} className={cn("group/row", LIFT_ROW)}>
                     <TableCell className="px-4">{s.schoolName}</TableCell>
                     <TableCell className="px-4 font-mono text-xs">
-                      {/* Biên bản còn ở trường (nháp, chờ hiệu trưởng) thì cơ quan chưa mở được — hiện số, không gắn đường dẫn. */}
+                      {/* Biên bản còn ở trường thì cơ quan chưa mở được nên chỉ hiện số, không gắn đường dẫn. */}
                       {s.sessionId && s.canOpen ? (
                         <Link className="text-primary hover:underline" to={`/inventory-sessions/show/${s.sessionId}`}>{s.sessionCode ?? "Nháp"}</Link>
                       ) : s.sessionId ? (
@@ -450,7 +442,7 @@ export const InventoryCampaignShow = () => {
                           <TableCell className="pe-4 text-right tabular-nums">{d.surplus || <span className="text-muted-foreground">0</span>}</TableCell>
                         </>
                       ) : (
-                        // Chưa có biên bản thì chưa có số đối chiếu: một dòng chữ trên cả khối cột số, không rải dấu gạch từng ô.
+                        // Chưa có số đối chiếu thì ghi một dòng chữ trên cả khối cột số.
                         <TableCell colSpan={COUNT_HEADS.length + 1} className="text-muted-foreground pe-4 text-center text-sm">
                           {s.sessionId ? "Đang kiểm, chưa có số liệu đối chiếu" : "Chưa có số liệu đối chiếu"}
                         </TableCell>
@@ -468,7 +460,6 @@ export const InventoryCampaignShow = () => {
               </TableBody>
             </Table>
           </div>
-          {/* Thanh lật trang ở ĐÁY thẻ (thẻ giãn kín màn), không treo ngay dưới dòng cuối của trang ít dòng. */}
           <div className="mt-auto">{paged.pager}</div>
         </Card>
       </div>

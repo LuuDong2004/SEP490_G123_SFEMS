@@ -11,10 +11,7 @@ import { formatDate } from "@/shared/lib/format";
 import { AlertDialog } from "@/shared/ui/alert-dialog";
 import { Button } from "@/shared/ui/button";
 
-/**
- * Nút "Chốt số dư đầu kỳ" cho lãnh đạo trường (quyền duyệt ghi tăng): chốt một lần, không mở lại. Đã chốt thì nút
- * thành dòng chữ nói ngày chốt — để ai cũng biết vì sao không còn lối nhập thiết bị đang có từ tệp.
- */
+/** Nút "Chốt số dư đầu kỳ" cho lãnh đạo trường, chỉ chốt một lần, không mở lại. Đã chốt thì hiện ngày chốt. */
 export function OpeningBalanceButton() {
   const { data } = useOpeningBalance();
   const canApprove = useCan({ resource: "equipment_intakes", action: "approve" }).data?.can ?? false;
@@ -50,7 +47,6 @@ export function OpeningBalanceButton() {
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      {/* Nút "Chốt số dư đầu kỳ" */}
       <Button type="button" variant="outline" onClick={() => setOpen(true)}>
         <LockKeyhole />Chốt số dư đầu kỳ
       </Button>

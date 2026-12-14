@@ -1,9 +1,12 @@
-/** Trục tổ chức và dữ liệu của từng trường: Sở, trường, màn Tổng quan, cán bộ/cơ sở vật chất/thiết bị. */
+/**
+ * Tổ chức và dữ liệu của từng trường: cơ quan quản lý, trường, cán bộ, cơ sở vật chất, thiết bị, phiếu ghi tăng,
+ * kiểm kê, mua sắm, năm học.
+ */
 import { lazyNamed } from "@/shared/lib/lazy-named";
 
 export { ORG_RESOURCES } from "./resources/registry";
 
-// Màn hình: tải khi mở tới (mỗi thư mục một chunk) — xem `lazyNamed`.
+// Màn hình tải khi mở tới, mỗi thư mục một chunk (xem `lazyNamed`).
 export const FacilityLookup = lazyNamed(() => import("./resources/facility-qr"), "FacilityLookup");
 export const EquipmentAdequacy = lazyNamed(() => import("./purchase-proposals/adequacy"), "EquipmentAdequacy");
 export const EquipmentMinimum = lazyNamed(() => import("./minimum-standard/page"), "EquipmentMinimum");

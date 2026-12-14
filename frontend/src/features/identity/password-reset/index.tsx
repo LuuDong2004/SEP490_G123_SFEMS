@@ -10,7 +10,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 
-/** Khung chung của hai màn — cùng nền và thẻ với màn đăng nhập. */
+/** Khung chung của hai màn, cùng nền và thẻ với màn đăng nhập. */
 function Shell({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-h-svh items-center justify-center px-4 py-10 text-white"
@@ -47,8 +47,8 @@ async function post(path: string, body: unknown): Promise<{ message?: string }> 
 }
 
 /**
- * Quên mật khẩu: nhập tên đăng nhập hoặc email, máy chủ gửi link đặt lại tới email của tài khoản.
- * Câu trả lời luôn như nhau dù tài khoản có hay không — màn này không phải chỗ dò tài khoản.
+ * Màn quên mật khẩu: nhập tên đăng nhập hoặc email, backend gửi link đặt lại qua email.
+ * Câu trả lời luôn như nhau dù tài khoản có hay không, để không dò được tài khoản.
  */
 export function ForgotPassword() {
   const [login, setLogin] = useState("");
@@ -83,7 +83,6 @@ export function ForgotPassword() {
             <Input id="login" autoFocus required value={login} onChange={(e) => setLogin(e.target.value)} className="h-10" maxLength={254} />
           </div>
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
-          {/* Nút "Đang gửi… / Gửi link đặt lại mật khẩu" */}
           <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !login.trim()}>
             {busy ? "Đang gửi…" : "Gửi link đặt lại mật khẩu"}
           </Button>
@@ -93,13 +92,12 @@ export function ForgotPassword() {
   );
 }
 
-/** Đặt mật khẩu mới từ link trong thư (`/reset-password?token=…`). Xong thì về màn đăng nhập. */
+/** Màn đặt mật khẩu mới từ link trong thư (`/reset-password?token=…`). */
 export function ResetPassword() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = params.get("token") ?? "";
-  // Link trong thư mời tài khoản mới (`&invite=1`): cùng cơ chế, nhưng người nhận chưa từng có mật khẩu — nói
-  // "đặt mật khẩu", không nói "đặt lại" hay "đăng xuất phiên cũ".
+  // Link trong thư mời tài khoản mới (`&invite=1`) thì ghi "đặt mật khẩu", vì người nhận chưa từng có mật khẩu.
   const invite = params.get("invite") === "1";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -151,7 +149,6 @@ export function ResetPassword() {
             {mismatch ? <p className="text-destructive text-xs">Hai mật khẩu không khớp.</p> : null}
           </div>
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
-          {/* Nút "Đang lưu… / Đặt mật khẩu" */}
           <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !passwordOk(password) || password !== confirm}>
             {busy ? "Đang lưu…" : invite ? "Đặt mật khẩu" : "Đặt mật khẩu mới"}
           </Button>

@@ -9,9 +9,9 @@ import { Button } from "@/shared/ui/button";
 import { EmailMfaCard } from "../profile/mfa-card";
 
 /**
- * Tài khoản quản trị chưa có lớp xác thực thứ hai (cổng Admin cách ly, `mfaSetupRequired`): máy chủ trả 403 cho mọi
- * API ngoài `/auth/*`, nên thay cả khung ứng dụng bằng màn này — chỉ bật xác thực qua email hoặc đăng xuất. Bật xong thì đọc lại
- * `/auth/me` và vào trang đầu của cổng.
+ * Màn bắt buộc bật xác thực qua email (`mfaSetupRequired`). Khi chưa bật, backend trả 403 cho mọi API ngoài
+ * `/auth/*` nên màn này thay cả khung ứng dụng.
+ * Bật xong thì đọc lại `/auth/me` và vào trang đầu của cổng.
  */
 export function AdminMfaSetup() {
   const { mutate: logout, isPending: leaving } = useLogout();
@@ -28,7 +28,7 @@ export function AdminMfaSetup() {
         return;
       }
     } catch {
-      // Đọc lại hỏng: ở lại màn này, người dùng thử lại hoặc tải lại trang.
+      // Đọc lại lỗi thì ở lại màn này để thử lại.
     }
     setEntering(false);
   }
@@ -47,7 +47,6 @@ export function AdminMfaSetup() {
         </div>
         <EmailMfaCard onChange={(on) => void onChange(on)} />
         <div className="flex justify-end">
-          {/* Nút "Đăng xuất" */}
           <Button type="button" variant="outline" disabled={leaving} onClick={() => logout()}>
             <LogOut />
             Đăng xuất

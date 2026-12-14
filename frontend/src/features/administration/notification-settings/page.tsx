@@ -23,8 +23,9 @@ const EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]
 type TestResult = { sent: boolean; message: string };
 
 /**
- * `/notification-settings` — Cài đặt thông báo toàn hệ thống (chỉ quản trị): bật / tắt từng loại trên hệ
- * thống và qua email; tình trạng máy chủ thư và gửi thư thử. Người dùng tắt email loại của mình ở Hồ sơ cá nhân.
+ * Màn cài đặt thông báo toàn hệ thống (`/notification-settings`), chỉ quản trị viên: bật tắt từng loại trên hệ
+ * thống và qua email.
+ * Người dùng tự tắt email của mình ở Hồ sơ cá nhân.
  */
 export function NotificationSettingsPage() {
   const { open: notify } = useNotification();
@@ -140,7 +141,6 @@ export function NotificationSettingsPage() {
               onChange={(e) => setTo(e.target.value)}
               disabled={!canWrite}
             />
-            {/* Nút "Gửi thử" */}
             <Button type="submit" variant="outline" disabled={!canWrite || !validTo || sending}>
               {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
               Gửi thử

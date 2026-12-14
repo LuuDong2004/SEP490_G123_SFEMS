@@ -8,9 +8,8 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 const EMPTY = "__empty__";
 
 /**
- * Ô chọn trong lưới nhập dữ liệu: cột có danh mục (loại phòng, khối, đơn vị tính, tình trạng, nguồn…) hoặc mã
- * tham chiếu (cơ sở, khối nhà, phòng, cán bộ) mở danh sách có ô tìm thay cho gõ tự do. Gõ chữ khi ô đang chọn thì chữ đó
- * thành từ tìm. Enter / bấm chọn ghi giá trị; Esc thôi, giữ giá trị cũ.
+ * Ô chọn trong lưới nhập dữ liệu, cho cột có danh mục hoặc mã tham chiếu: mở danh sách có ô tìm thay cho gõ tự do.
+ * Gõ chữ khi ô đang chọn thì chữ đó thành từ tìm. Enter hoặc bấm để ghi, Esc giữ giá trị cũ.
  */
 export function choiceEditor(options: string[]): ProvideEditorComponent<TextCell> {
   return function ChoiceEditor({ value, initialValue, onFinishedEditing, target }) {
@@ -23,10 +22,9 @@ export function choiceEditor(options: string[]): ProvideEditorComponent<TextCell
         ref={rootRef}
         className="bg-popover text-popover-foreground shadow-e3 rounded-lg border"
         style={{ width: Math.max(target.width, 240) }}
-        // Mở ra đứng ở giá trị đang có, không ở mục đầu.
+        // Mở ra ở giá trị đang có.
         defaultValue={term ? undefined : options.includes(current) ? current : undefined}
-        // "Để trống" chỉ hiện khi chưa gõ gì: đang tìm mà nó vẫn khớp thì nó đứng đầu, Enter xoá trắng ô thay vì chọn
-        // mục vừa tìm.
+        // "Để trống" chỉ hiện khi chưa gõ gì, nếu không nó đứng đầu danh sách và Enter sẽ xoá trắng ô.
         filter={(item, search) => (item === EMPTY ? (search.trim() ? 0 : 1) : fold(item).includes(fold(search.trim())) ? 1 : 0)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -39,7 +37,7 @@ export function choiceEditor(options: string[]): ProvideEditorComponent<TextCell
         <CommandInput autoFocus value={term} onValueChange={setTerm} placeholder="Tìm…" />
         <CommandList className="max-h-72">
           <CommandEmpty>Không có trong danh mục.</CommandEmpty>
-          {/* Mọi mục trong CommandGroup: Command sắp lại DOM khi tìm, gặp thẻ lạ là lỗi appendChild. */}
+          {/* Mọi mục phải nằm trong CommandGroup: Command sắp lại DOM khi tìm, gặp thẻ lạ sẽ lỗi appendChild. */}
           <CommandGroup>
             {current ? (
               <CommandItem value={EMPTY} onSelect={() => pick("")}>

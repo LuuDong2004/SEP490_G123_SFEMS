@@ -13,7 +13,7 @@ import { VOUCHER_ROUTES } from "@/domains/equipment/types";
 
 type Kind = "SURPLUS";
 
-/** `GET /inventory_sessions/{id}/follow-ups` — mỗi nhóm chênh lệch: số biên bản ghi, số còn chưa có phiếu. */
+/** Kết quả `GET /inventory_sessions/{id}/follow-ups`: mỗi nhóm chênh lệch có tổng số và số chưa có phiếu. */
 type FollowUpState = { kind: Kind; resource: string; total: number; pending: number };
 
 const TEXT: Record<Kind, { finding: string; action: string }> = {
@@ -39,7 +39,7 @@ function Row({ sessionId, state }: { sessionId: number; state: FollowUpState }) 
       await client.invalidateQueries({ queryKey: ["voucher_links", "inventory_sessions", sessionId] });
       const route = VOUCHER_ROUTES[result.resource];
       if (result.ids.length === 1 && route) {
-        // Một phiếu: mở luôn để sửa / bớt dòng rồi trình.
+        // Chỉ có một phiếu thì mở luôn để sửa rồi trình.
         void navigate(`${route}/edit/${result.ids[0]}`);
       } else {
         open?.({ type: "success", message: `Đã lập ${result.ids.length} phiếu nháp — xem ở khối Phiếu liên quan` });
@@ -77,8 +77,8 @@ function Row({ sessionId, state }: { sessionId: number; state: FollowUpState }) 
 }
 
 /**
- * Thiết bị thừa sau kiểm kê: duyệt biên bản đã tự lập phiếu ghi tăng nháp; nếu phiếu đó bị huỷ thì nút ở đây lập lại.
- * Thiếu, sai vị trí không có phiếu — duyệt biên bản ghi thẳng vào hồ sơ thiết bị (KK-06).
+ * Thiết bị thừa sau kiểm kê: duyệt biên bản đã tự lập phiếu ghi tăng nháp, phiếu đó bị huỷ thì nút ở đây lập lại.
+ * Thiếu, sai vị trí thì duyệt biên bản ghi thẳng vào hồ sơ thiết bị.
  */
 export function InventoryFollowUps({ sessionId, approved }: { sessionId?: number; approved: boolean }) {
   const [open, setOpen] = useState(false);

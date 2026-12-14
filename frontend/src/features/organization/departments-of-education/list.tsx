@@ -27,7 +27,7 @@ import {
 } from "@/domains/department-of-education/types";
 import { ORG_STATUS_VARIANTS as STATUS_VARIANTS } from "@/shared/lib/status-variants";
 
-/** Màn danh sách Sở Giáo dục và Đào tạo. */
+/** Màn danh sách cơ quan quản lý (`/departments-of-education`). */
 export const DepartmentOfEducationList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<DepartmentOfEducation>();
@@ -61,10 +61,9 @@ export const DepartmentOfEducationList = () => {
         id: "type",
         header: "Loại",
         enableSorting: true,
-        // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn thay cho mã enum, không để ô trống.
+        // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
         meta: { exportValue: (r: DepartmentOfEducation) => MANAGING_BODY_TYPE_SHORT_LABELS[r.type] ?? r.type },
-        // Nhãn ngắn: "UBND" đứng cạnh "Sở" trong một cột hẹp, và loại là thứ
-        // người đọc quét mắt để biết cơ quan này quản trường cấp nào.
+        // Cột hẹp nên dùng nhãn ngắn.
         cell: ({ getValue }) => (
           <Badge variant="neutral">
             {MANAGING_BODY_TYPE_SHORT_LABELS[getValue()] ?? getValue()}
@@ -97,11 +96,8 @@ export const DepartmentOfEducationList = () => {
         header: () => <span className="sr-only">Thao tác</span>,
         cell: ({ row }) => (
           <RowActions>
-            {/* Nút "Sửa" */}
             <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
-            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
-            {/* Nút "Xoá" */}
             <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
           </RowActions>
         ),
@@ -134,9 +130,7 @@ export const DepartmentOfEducationList = () => {
           </>
         }
       />
-      {/* Chỗ hộp thoại Thêm / Sửa mở ra. Danh sách ở lại phía sau lớp phủ, nên
-          đóng hộp thoại là về đúng bộ lọc và trang đang xem. */}
-      {/* Hộp thoại lập / sửa là chunk tải sau: chờ tại chỗ, không che cả danh sách. */}
+      {/* Hộp thoại thêm, sửa mở trên danh sách. */}
       <Suspense fallback={null}>
         <Outlet />
       </Suspense>

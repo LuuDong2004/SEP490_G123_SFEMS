@@ -24,7 +24,7 @@ type Group = {
   name: string;
   unit: string;
   catalog?: string;
-  /** Vật tư theo số lượng (hoá chất, giấy…): số lượng tính theo đơn vị đo, không cộng vào số thiết bị. */
+  /** Vật tư theo số lượng (hoá chất, giấy…) tính theo đơn vị đo, không cộng vào số thiết bị. */
   bulk: boolean;
   qty: number;
   items: any[];
@@ -34,7 +34,7 @@ type Group = {
 const PAGE_SIZE = 10;
 const fmt = (n: number) => n.toLocaleString("vi-VN", { useGrouping: false });
 
-/** Chú thích khi rê chuột lên một mã: chỉ tên loại mã ("Mã danh mục thiết bị" / "Mã thiết bị"). */
+/** Chú thích loại mã khi rê chuột lên một mã. */
 function CodeHint({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Tooltip delayDuration={200}>
@@ -60,10 +60,8 @@ function StatusBadges({ status }: { status: Record<string, number> }) {
 }
 
 /**
- * Tab Thiết bị của hộp phòng — dạng CÂY như cây cơ quan quản lý (trưởng nhóm 13/11/2026, thay hai bảng
- * cạnh nhau): mỗi dòng là một thiết bị GỘP (cùng tên, cùng đơn vị) với số lượng và tình trạng; bấm mũi tên xổ ra từng
- * tài sản ngay bên dưới (mã, serial, năm sử dụng, tình trạng) — bấm một tài sản là mở hồ sơ. Ô tìm lọc theo tên, mã,
- * serial và tự mở nhóm có kết quả. Vật tư theo số lượng (10.000 gam NaOH) đếm riêng. Chỉ xem: vào / ra phòng qua phiếu.
+ * Tab Thiết bị của hộp phòng: mỗi dòng gộp các thiết bị cùng tên, cùng đơn vị, bấm để mở từng thiết bị bên dưới.
+ * Vật tư theo số lượng đếm riêng. Chỉ xem, thiết bị vào và ra phòng qua phiếu.
  */
 export function RoomEquipment({ record }: { record: any }) {
   const navigate = useNavigate();
@@ -94,7 +92,7 @@ export function RoomEquipment({ record }: { record: any }) {
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "vi"));
   }, [result?.data]);
 
-  // Tìm: nhóm khớp tên / mã danh mục thì giữ cả nhóm; không thì chỉ giữ tài sản khớp mã / serial.
+  // Nhóm khớp tên hoặc mã danh mục thì giữ cả nhóm, không thì chỉ giữ thiết bị khớp mã, serial.
   const term = fold(q.trim());
   const shown = useMemo(() => {
     if (!term) return groups;
@@ -106,7 +104,7 @@ export function RoomEquipment({ record }: { record: any }) {
   }, [groups, term]);
 
   if (!enabled) return null;
-  // Cột chi tiết chỉ hiện khi có ít nhất một tài sản có giá trị — phòng không ghi serial thì không để cột rỗng.
+  // Cột chi tiết chỉ hiện khi có ít nhất một thiết bị có giá trị.
   const all = groups.flatMap((g) => g.items);
   const cols = {
     serial: all.some((r) => r.serialNumber),
@@ -120,7 +118,7 @@ export function RoomEquipment({ record }: { record: any }) {
   const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
   const visible = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  // Đang tìm: mở sẵn mọi nhóm có kết quả. Chỉ một nhóm: mở sẵn.
+  // Đang tìm hoặc chỉ có một nhóm thì mở sẵn.
   const isOpen = (key: string) => !!term || shown.length === 1 || open.has(key);
   const allOpen = visible.length > 0 && visible.every((g) => isOpen(g.key));
   const toggle = (key: string) => setOpen((s) => {
@@ -148,7 +146,6 @@ export function RoomEquipment({ record }: { record: any }) {
               <Input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Tìm tên, mã, serial..."
                 className="h-8 rounded-full pl-8" />
             </div>
-            {/* Nút "Thu gọn tất cả / Mở tất cả" */}
             <Button type="button" variant="ghost" size="sm" disabled={!!term}
               onClick={() => setOpen(allOpen ? new Set() : new Set(visible.map((g) => g.key)))}>
               {allOpen ? <ChevronsDownUp /> : <ChevronsUpDown />}
@@ -180,14 +177,14 @@ export function RoomEquipment({ record }: { record: any }) {
                 const expanded = isOpen(g.key);
                 return (
                   <Fragment key={g.key}>
-                    {/* Dòng cha: mã danh mục + tên thiết bị; bấm cả dòng để xổ / gọn. */}
                     <TableRow onClick={() => !term && toggle(g.key)} aria-expanded={expanded}
                       className={cn("group/row cursor-pointer", LIFT_ROW, expanded && "bg-primary/[0.03]")}>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
                           <ChevronRight className={cn("text-muted-foreground size-4 shrink-0 transition-transform duration-200", expanded && "rotate-90")} />
                           <Package className="text-info-text size-4 shrink-0" />
-                          {/* Mã DANH MỤC thiết bị (dòng cha) khác mã THIẾT BỊ (dòng con): rê chuột thấy tên loại mã (13/11/2026). */}
+                          {/* Dòng nhóm hiện mã danh mục, dòng con hiện mã thiết bị, rê chuột để biết là loại mã
+                              nào. */}
                 <CodeHint label="Mã danh mục thiết bị">
                   <span className="text-muted-foreground font-mono text-xs">{g.catalog ?? "Ngoài danh mục"}</span>
                 </CodeHint>
@@ -204,7 +201,7 @@ export function RoomEquipment({ record }: { record: any }) {
                       </TableCell>
                       <TableCell><StatusBadges status={g.status} /></TableCell>
                     </TableRow>
-                    {/* Dòng con: từng tài sản, mã thụt vào dưới dòng cha — bấm mở hồ sơ. */}
+                    {/* Từng thiết bị của nhóm, bấm để mở hồ sơ. */}
                     {expanded ? g.items.map((r) => {
                       const clickable = r.equipmentId != null;
                       return (

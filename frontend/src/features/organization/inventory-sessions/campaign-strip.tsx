@@ -15,30 +15,21 @@ import type { CampaignProgress, InventoryCampaign } from "@/domains/inventory/ty
 import type { VoucherStatus } from "@/domains/voucher/types";
 
 /**
- * Các ĐỢT KIỂM KÊ cấp trên đang mở, ngay trên danh sách phiếu kiểm kê của trường.
- *
- * <p>Với một trường, "đợt kiểm kê" không phải thứ để quản lý — nó là một LỜI YÊU CẦU: cơ quan nào đòi,
- * chốt số liệu ngày nào, hạn nộp bao giờ, và trường mình đã có phiếu cho đợt đó chưa. Một tab riêng chỉ
- * để đọc ba dòng ấy là một tab thừa; đặt nó ở đây thì việc phải làm (lập phiếu cho đợt này) nằm ngay
- * cạnh lời yêu cầu. Màn quản lý đợt (phát động, sửa, bảng tiến độ các trường) vẫn là màn riêng của
- * Sở / UBND.
- *
- * <p>Tình trạng của trường đọc từ `/inventory_campaigns/{id}/progress` — máy chủ chỉ trả các trường
- * người xem thấy, nên tài khoản một trường nhận đúng một dòng; tài khoản thấy nhiều trường nhận số tổng.
+ * Các đợt kiểm kê của cấp trên đang mở, hiện trên danh sách phiếu kiểm kê của trường.
+ * Tình trạng đọc từ `/inventory_campaigns/{id}/progress`, backend chỉ trả các trường người xem thấy:
+ * tài khoản một trường nhận một dòng, tài khoản thấy nhiều trường nhận số tổng.
  */
 export function CampaignStrip() {
   const { perspective } = usePerspective();
-  // Phiếu theo đợt phủ mọi cơ sở của trường — tài khoản chỉ quản lý một cơ sở không lập được (máy chủ cũng từ chối).
+  // Phiếu theo đợt gồm mọi cơ sở của trường nên tài khoản chỉ quản lý một cơ sở không lập được, backend cũng từ chối.
   const pinned = getPinnedCampusId() != null;
-  // Chỉ cán bộ thiết bị lập phiếu kiểm kê (KK-03). Lãnh đạo trường xem, duyệt — trước đây vẫn thấy nút "Lập phiếu cho
-  // đợt này", bấm vào thì gặp màn "không có quyền" (tester báo 29/11/2026).
+  // Chỉ cán bộ thiết bị lập phiếu kiểm kê, lãnh đạo trường xem và duyệt.
   const canCreate = useCan({ resource: "inventory_sessions", action: "create" }).data?.can ?? false;
   const { result } = useList<InventoryCampaign>({
     resource: "inventory_campaigns",
     pagination: { currentPage: 1, pageSize: 20 },
     sorters: [{ field: "deadline", order: "asc" }],
-    // Chỉ đợt đã duyệt, lọc ở máy chủ — lấy một trang rồi lọc ở đây là mất đợt mới khi có nhiều đợt cũ.
-    // Đợt nháp / chờ duyệt chưa phát động tới trường nên không phải "đợt đang mở" (Sở xem chúng ở màn Đợt kiểm kê).
+    // Chỉ lấy đợt đã duyệt và lọc ở backend. Lọc ở trình duyệt sẽ mất đợt mới khi có nhiều đợt cũ.
     filters: [{ field: "status", operator: "eq", value: "APPROVED" }],
   });
   const open = (result?.data ?? []).filter((c) => c.status === "APPROVED");
@@ -46,12 +37,11 @@ export function CampaignStrip() {
     queries: open.map((c) => ({
       queryKey: ["inventory_campaigns", c.id, "progress"],
       queryFn: ({ signal }) => kyInstance.get(`inventory_campaigns/${c.id}/progress`, { signal }).json<CampaignProgress>(),
-      // Sau khi hoàn tất phiếu rồi quay về danh sách, lấy tiến độ mới ngay cả khi cache còn mới.
+      // Hoàn tất phiếu rồi quay lại danh sách thì phải lấy tiến độ mới, kể cả khi cache còn hạn.
       refetchOnMount: "always" as const,
     })),
   });
-  // Đợt vẫn mở với Sở/UBND, nhưng không còn là việc cần làm của trường đã hoàn tất phiếu.
-  // Đợi tiến độ tải xong để không chớp lại một đợt đã hoàn tất từ cache cũ.
+  // Trường đã hoàn tất phiếu thì ẩn đợt. Chờ tiến độ tải xong để không hiện lại đợt đã hoàn tất từ cache cũ.
   const visible = open.flatMap((campaign, index) => {
     const state = progress[index];
     if (perspective === "school" && state?.isFetching) return [];
@@ -84,7 +74,7 @@ export function CampaignStrip() {
               </div>
               {own ? (
                 own.sessionId && !own.canOpen ? (
-                  // Lãnh đạo trường không xem phiếu nháp của cán bộ thiết bị: chỉ nói phiếu đang ở đâu, không cho mở.
+                  // Lãnh đạo trường không xem phiếu nháp của cán bộ thiết bị, chỉ thấy tình trạng.
                   <>
                     <Badge variant="info">{own.status === "DRAFT" ? "Đang kiểm kê" : "Đã lập phiếu"}</Badge>
                     <span className="text-muted-foreground text-xs">
@@ -94,7 +84,6 @@ export function CampaignStrip() {
                 ) : own.sessionId ? (
                   <>
                     <VoucherStatusBadge status={own.status as VoucherStatus} short />
-                    {/* Nút "Mở phiếu của trường" */}
                     <Button asChild type="button" variant="outline" size="sm">
                       <Link to={`/inventory-sessions/show/${own.sessionId}`}>Mở phiếu của trường</Link>
                     </Button>
@@ -107,7 +96,6 @@ export function CampaignStrip() {
                     ) : pinned ? (
                       <span className="text-muted-foreground text-xs">Tài khoản quản lý cả trường lập phiếu cho đợt này</span>
                     ) : (
-                      // Nút "Lập phiếu cho đợt này"
                       <Button asChild type="button" size="sm">
                         <Link to={`/inventory-sessions/create?campaign=${c.id}`}>Lập phiếu cho đợt này</Link>
                       </Button>
@@ -119,7 +107,6 @@ export function CampaignStrip() {
                   <span className="text-muted-foreground text-xs tabular-nums">
                     {p?.completed ?? 0}/{p?.total ?? 0} trường đã có biên bản được duyệt
                   </span>
-                  {/* Nút "Xem tiến độ" */}
                   <Button asChild type="button" variant="outline" size="sm">
                     <Link to={`/inventory-campaigns/show/${c.id}`}>Xem tiến độ</Link>
                   </Button>

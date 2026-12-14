@@ -1,15 +1,15 @@
 import { formatPlainDate, todayLocal } from "@/shared/lib/format";
 
-/**
- * Ngày lập của phiếu — khớp `VoucherDates` ở máy chủ. Không sau hôm nay đã có `dateRule="PAST_OR_TODAY"`; ở đây chặn
- * lùi quá xa (01/01/1951 trước đây vẫn lưu được, tester báo 29/11/2026). Giá trị `yyyy-MM-dd`.
- */
+/** Ngày xa nhất được chọn cho ngày lập phiếu, cùng luật `VoucherDates` ở backend. Giá trị dạng `yyyy-MM-dd`. */
 const oneYearAgo = () => {
   const t = todayLocal();
   return `${Number(t.slice(0, 4)) - 1}${t.slice(4)}`;
 };
 
-/** Lùi tối đa một năm so với hôm nay. `keep`: ngày đang lưu của phiếu nháp cũ — gửi lại đúng ngày đó thì không chặn. */
+/**
+ * Ngày lập lùi tối đa một năm so với hôm nay. `keep` là ngày đang lưu của phiếu nháp cũ, gửi lại đúng ngày đó thì
+ * không chặn.
+ */
 export function recentDateIssue(label: string, value: unknown, keep?: string | null): string | undefined {
   const s = String(value ?? "").slice(0, 10);
   if (!s || s === keep) return undefined;
@@ -17,7 +17,10 @@ export function recentDateIssue(label: string, value: unknown, keep?: string | n
   return s < from ? `${label} không được trước ${formatPlainDate(from)} — chỉ ghi lùi tối đa một năm so với hôm nay` : undefined;
 }
 
-/** Kế hoạch mua sắm lập trong năm học của nó hoặc năm học liền trước — ngày lập do hệ thống đặt nên lỗi nằm ở năm học được chọn. */
+/**
+ * Kế hoạch mua sắm phải lập trong năm học của nó hoặc năm học liền trước. Ngày lập do hệ thống đặt nên lỗi báo ở ô
+ * năm học.
+ */
 export function planYearIssue(planDate: string, year?: { name: string; startDate: string; endDate: string } | null): string | undefined {
   const s = planDate.slice(0, 10);
   if (!s || !year) return undefined;

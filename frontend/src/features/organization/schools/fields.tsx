@@ -30,16 +30,12 @@ import {
 } from "@/shared/ui/form";
 import { STATUS_OPTIONS, type School, type SchoolStatus } from "@/domains/school/types";
 
-/** Giá trị mà ô chọn "Cấp học" dùng để nói "chưa chọn". */
+/** Giá trị "chưa chọn" của ô Cấp học. */
 const NO_LEVEL = "__none__";
 
 /**
- * Payload gửi lên khi tạo/sửa — tương ứng `SchoolRequest` /
- * `SchoolPatchRequest`.
- *
- * <p>Hai tham chiếu là đối tượng lồng, khớp đúng hình dạng API nhận VÀ hình
- * dạng API trả về. Nhờ vậy màn sửa chỉ cần `reset(record)` là xong, không phải
- * dẹt hoá rồi phồng lại.
+ * Dữ liệu của form, khớp `SchoolRequest`, `SchoolPatchRequest`. Hai tham chiếu là đối tượng lồng như API trả về nên
+ * màn sửa chỉ cần `reset(record)`.
  */
 export type SchoolFormValues = {
   code: string;
@@ -49,12 +45,12 @@ export type SchoolFormValues = {
   shortCode: string;
   moetCode: string;
   ward: { id: number | null };
-  /** Chỉ đọc — chữ người dùng từng gõ trước khi có danh mục phường/xã. */
+  /** Chỉ đọc: tên phường, xã gõ tay từ trước khi có danh mục. */
   wardText?: string | null;
   address: string;
   primaryColor: string;
   status: SchoolStatus;
-  /** Logo — gửi riêng sau khi lưu trường, xem `saveSchoolLogo`. */
+  /** Logo gửi riêng sau khi lưu trường, xem `saveSchoolLogo`. */
   logo?: LogoValue;
 };
 
@@ -73,10 +69,8 @@ export const DEFAULT_VALUES: SchoolFormValues = {
 };
 
 /**
- * Các ô nhập của trường học, dùng chung cho màn thêm và màn sửa.
- *
- * <p>`record` chỉ có ở màn sửa, và nó ở đây vì MỘT lý do: ghép giá trị hiện
- * tại của hai ô chọn vào danh sách tuỳ chọn. Xem `mergedOptions` bên dưới.
+ * Các ô nhập của trường học, dùng chung cho màn thêm và sửa.
+ * `record` chỉ có ở màn sửa, để ghép giá trị hiện tại vào danh sách của ô chọn (xem `mergeCurrent`).
  */
 export function SchoolFields({
   control,
@@ -88,14 +82,7 @@ export function SchoolFields({
   /** Bố cục gọn cho hộp thoại. */
   compact?: boolean;
 }) {
-  // Đọc Sở và đọc cấp học là hai quyền RIÊNG so với đọc trường, nên một vai
-  // trò có thể có quyền này mà không có quyền kia. Hỏi bừa là tiêu một request
-  // cho một cái 403 chắc chắn và dựng một toast lỗi đè lên form — trong khi
-  // giá trị hiện tại vẫn hiện được, vì nó đến từ bản ghi chứ không từ danh
-  // sách này.
-  // Chữ địa bàn gõ tay từ trước khi có danh mục. Hiện trên nút chọn khi bản
-  // ghi chưa ghép được với phường/xã nào, để người sửa không tưởng là mất dữ
-  // liệu.
+  // Tên địa bàn gõ tay, hiện trên nút chọn khi bản ghi chưa ghép được với phường, xã nào.
   const watchedWardText = useWatch({ control, name: "wardText" }) ?? record?.wardText ?? null;
 
   const mayReadLevels =
@@ -110,23 +97,16 @@ export function SchoolFields({
   });
 
   /**
-   * Ghép giá trị của chính bản ghi vào danh sách, thay vì chờ nó tới.
-   *
-   * <p>`Select` của Radix so khớp `value` với những item ĐANG mount ở thời
-   * điểm đó và KHÔNG so lại khi item tới sau. Nên Sở của bản ghi phải là một
-   * tuỳ chọn chậm nhất là ở lần vẽ mà form được nạp từ bản ghi. Truy vấn danh
-   * sách đang chạy đua với lần vẽ đó, và thua cuộc đua thì ô chọn hiện
-   * placeholder đè lên một giá trị thật sự đang được đặt — trông y hệt ô rỗng,
-   * và bấm Lưu là mất dữ liệu. Với danh sách bị từ chối hẳn thì nó sẽ không
-   * bao giờ hiện ra.
+   * Ghép giá trị của bản ghi vào danh sách thay vì chờ danh sách tải xong.
+   * `Select` của Radix chỉ so `value` với các item đang có, item tới sau không được so lại. Thiếu bước này ô chọn
+   * hiện trống và bấm Lưu là mất dữ liệu.
    */
   const levelItems = useMemo(
     () => mergeCurrent(levelOptions, record?.educationLevel),
     [levelOptions, record?.educationLevel],
   );
 
-  // Thêm mới: ô nào chỉ có MỘT lựa chọn (hệ thống một Sở, một cấp học) thì điền sẵn — không bắt người dùng chọn cái
-  // duy nhất có. Sửa thì giữ đúng giá trị của bản ghi.
+  // Khi thêm mới, ô nào chỉ có một lựa chọn thì điền sẵn.
   const mayReadBodies = useCan({ resource: "departments_of_education", action: "list" }).data?.can ?? false;
   const { result: bodyList } = useList<DepartmentOfEducationRow>({
     resource: "departments_of_education",
@@ -155,12 +135,11 @@ export function SchoolFields({
           : "space-y-8"
       }
     >
-      {/* Trong hộp thoại: hai cột để vừa một màn, không phải cuộn. */}
+      {/* Trong hộp thoại thì hai cột để không phải cuộn. */}
       <div className={compact ? "space-y-5" : "space-y-8"}>
       <FormSection title="Thông tin cơ bản" compact={compact}>
           <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          {/* Mã trường tự sinh theo quy tắc sinh mã "schools" (TR0001…): thêm mới điền sẵn mã gợi ý,
-              sửa được nếu muốn; để trống thì máy chủ tự cấp. */}
+          {/* Mã trường gợi ý theo quy tắc sinh mã "schools" (TR0001…), sửa được. Để trống thì backend tự cấp. */}
           {record ? null : <SuggestCode target="schools" />}
           <FormField
             control={control}
@@ -211,11 +190,6 @@ export function SchoolFields({
                 : "grid items-start gap-5 sm:grid-cols-3"
             }
           >
-          {/* Từng là một ô CHỈ ĐỌC ghim cứng vào Sở GD&ĐT TP.HCM, vì lúc đó
-              hệ thống chỉ có đúng một cơ quan quản lý. Không còn đúng nữa:
-              Sở quản lý trực tiếp THPT, còn Tiểu học và THCS thuộc UBND
-              phường/xã — 169 cơ quan. Ghim cứng nghĩa là mọi trường tạo mới
-              đều rơi về Sở, tức là sai phân quyền ngay từ dòng đầu tiên. */}
           <FormField
             control={control}
             name="departmentOfEducation.id"
@@ -274,8 +248,7 @@ export function SchoolFields({
               <FormItem>
                 <FormLabel>Cấp học</FormLabel>
                 <Select
-                  // Radix không cho `SelectItem` mang value rỗng, nên "chưa chọn"
-                  // phải là một giá trị canh gác rồi dịch ngược về null ở đây.
+                  // Radix không nhận `SelectItem` có value rỗng nên dùng NO_LEVEL rồi đổi về null.
                   onValueChange={(value) =>
                     field.onChange(value === NO_LEVEL ? null : Number(value))
                   }
@@ -304,8 +277,8 @@ export function SchoolFields({
             rules={{ pattern: { value: /^$|^[A-Za-z0-9]{2}$/, message: "Mã hai ký tự phải đúng 2 ký tự chữ hoặc số" } }}
             render={({ field }) => (
               <FormItem>
-                {/* Mã 2 ký tự (thành phần TR của mã tài sản): để trống thì hệ thống cấp tổ hợp còn trống.
-                    Sửa được, nhưng đổi sau khi đã in tem tài sản là lệch với mã trên tem. */}
+                {/* Phần mã trường trong mã thiết bị, để trống thì hệ thống tự cấp. Đổi sau khi đã in tem thì không
+                    còn khớp với mã trên tem. */}
                 <FormLabel>Mã 2 ký tự</FormLabel>
                 <FormControl>
                   <Input
@@ -381,8 +354,7 @@ export function SchoolFields({
       </FormSection>
       </div>
       <div className={compact ? "space-y-5 lg:border-l lg:border-border lg:pl-8" : "space-y-8"}>
-      {/* Không hỏi Số lớp / Số học sinh: hai số này đếm từ LỚP HỌC của trường (tab Lớp học) —
-          định mức (AdequacyService) đọc từ đó, chỉ rơi về số cũ khi trường chưa khai lớp nào. */}
+      {/* Không có ô Số lớp, Số học sinh vì hai số này đếm từ lớp học của trường. */}
       <FormSection title="Hiển thị" compact={compact}>
           <FormField
             control={control}
@@ -421,15 +393,12 @@ export function SchoolFields({
   );
 }
 
-/** Một dòng trong ô chọn, sau khi đã chuẩn hoá `value` về chuỗi. */
+/** Một lựa chọn của ô chọn, `value` đã đổi về chuỗi. */
 type Option = { label: string; value: string };
 
 /**
- * Xem javadoc của `departmentItems` về việc vì sao phải ghép.
- *
- * <p>`useSelect` khai `value` là `unknown` (nó không biết `optionValue` trỏ
- * vào cột kiểu gì), nên chuẩn hoá về chuỗi ngay tại đây — đó cũng là kiểu mà
- * `SelectItem` và React `key` cần.
+ * Ghép giá trị hiện tại vào danh sách nếu chưa có (lý do xem `levelItems`).
+ * `useSelect` trả `value` kiểu `unknown` nên đổi về chuỗi ở đây.
  */
 function mergeCurrent(
   options: { label: string; value: unknown }[] | undefined,

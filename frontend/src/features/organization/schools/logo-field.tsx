@@ -6,16 +6,15 @@ import { kyInstance } from "@/shared/api/data";
 import { LogoCropper } from "@/features/organization/schools/logo-cropper";
 
 /**
- * Giá trị trong form: `undefined` = không đổi, `null` = xoá logo, chuỗi = data
- * URL của ảnh mới (đã thu nhỏ). Ảnh gửi riêng qua `/api/schools/{id}/logo` SAU
- * khi lưu trường — xem {@link saveSchoolLogo}.
+ * Giá trị logo trong form: `undefined` là không đổi, `null` là xoá, chuỗi là data URL của ảnh mới.
+ * Ảnh gửi riêng sau khi lưu trường, xem {@link saveSchoolLogo}.
  */
 export type LogoValue = string | null | undefined;
 
-/** Ghi logo sau khi trường đã lưu (cần id). Không đổi thì không gọi gì. */
+/** Ghi logo sau khi trường đã lưu vì cần id. Không đổi thì không gọi gì. */
 export async function saveSchoolLogo(schoolId: number, logo: LogoValue) {
   if (logo === undefined) return;
-  // Đường dẫn TƯƠNG ĐỐI: kyInstance đã gắn sẵn tiền tố API — ghép thêm API_URL là gọi /api/http://….
+  // Dùng đường dẫn tương đối vì kyInstance đã gắn tiền tố API.
   const url = `schools/${schoolId}/logo`;
   if (logo === null) {
     await kyInstance.delete(url);
@@ -38,7 +37,7 @@ export function LogoField({
   const [error, setError] = useState<string | null>(null);
   const [cropping, setCropping] = useState<File | null>(null);
 
-  // Logo đang lưu (màn sửa): tải bằng ky để có kèm token, rồi hiện qua blob URL.
+  // Logo đang lưu phải tải bằng ky để có token, rồi hiện qua blob URL.
   useEffect(() => {
     if (!schoolId) return;
     let url: string | null = null;
@@ -70,13 +69,11 @@ export function LogoField({
       </div>
       <div className="space-y-2">
         <div className="flex gap-2">
-          {/* Nút "Đổi ảnh / Chọn ảnh" */}
           <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
             <ImageUp />
             {shown ? "Đổi ảnh" : "Chọn ảnh"}
           </Button>
           {shown ? (
-            // Nút "Xoá"
             <Button
               type="button"
               variant="ghost"

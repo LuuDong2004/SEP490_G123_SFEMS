@@ -28,9 +28,8 @@ import { Skeleton } from "@/shared/ui/skeleton";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Hộp thoại Văn bản căn cứ (thông tư của Bộ về thiết bị và cơ sở vật chất) — Thêm, Xem và Sửa dùng CHUNG một bố cục
- * (trưởng nhóm 17/11/2026); Xem là chính form đó ở chế độ chỉ đọc, bấm Sửa thì mở khoá tại chỗ. Tệp thông tư (PDF hoặc Word) bắt buộc:
- * thêm mới thì chọn tệp trước, tải lên ngay sau khi lưu.
+ * Hộp thoại Văn bản căn cứ. Thêm, xem, sửa dùng chung một bố cục, đang xem bấm Sửa thì mở khoá tại chỗ.
+ * Bắt buộc có tệp thông tư (PDF hoặc Word). Khi thêm mới thì chọn tệp trước, tải lên ngay sau khi lưu.
  */
 
 export type LegalDocDialogState = { mode: "create" | "edit" | "view"; id?: number } | null;
@@ -39,7 +38,7 @@ const RESOURCE = "legal_documents";
 const MAX_PDF = 20 * 1024 * 1024;
 const PDF_TITLE = "Bản thông tư";
 const PDF_LIMIT = "PDF hoặc Word, tối đa 20 MB";
-/** Cùng tập đuôi với `LegalDocumentAttachmentAccess`. */
+/** Cùng tập đuôi tệp với `LegalDocumentAttachmentAccess` ở backend. */
 const DOC_FILE = /\.(pdf|docx?)$/i;
 
 const EMPTY = { code: "", name: "", issuedOn: null, effectiveFrom: null, effectiveTo: null, replaces: { id: null }, note: "" };
@@ -73,7 +72,7 @@ function DateBox({ control, name, label, required, rule = "ANY", validate, disab
   );
 }
 
-/** Ô PDF lúc THÊM: giữ tệp trong bộ nhớ, tải lên sau khi văn bản được lưu. */
+/** Ô tệp lúc thêm: giữ tệp trong bộ nhớ, tải lên sau khi văn bản được lưu. */
 function PendingPdf({ file, onChange, missing }: { file: File | null; onChange: (f: File | null) => void; missing: boolean }) {
   const { open } = useNotification();
   const [preview, setPreview] = useState<PreviewSource | null>(null);
@@ -100,7 +99,6 @@ function PendingPdf({ file, onChange, missing }: { file: File | null; onChange: 
           icon: <FileTypeIcon name={file.name} type={file.type} />,
           onOpen: () => setPreview({ name: file.name, type: file.type, blob: file }),
           actions: (
-            // Nút "Bỏ tệp này"
             <Button type="button" variant="ghost" size="icon" className="size-8" title="Bỏ tệp này" onClick={() => onChange(null)}>
               <X />
             </Button>
@@ -113,8 +111,8 @@ function PendingPdf({ file, onChange, missing }: { file: File | null; onChange: 
 }
 
 /**
- * Đổi hiệu lực của văn bản (trưởng nhóm 17/11/2026, cách A): "Hết hiệu lực" hỏi ngày rồi ghi; ghi nhầm thì "Còn hiệu lực
- * lại". Văn bản bị thay thế thì máy chủ tự ghi ngày — nút này cho văn bản bị bãi bỏ không có văn bản thay.
+ * Đổi hiệu lực của văn bản: "Hết hiệu lực" hỏi ngày rồi ghi, ghi nhầm thì "Còn hiệu lực lại".
+ * Văn bản bị thay thế thì backend tự ghi ngày, nút này dùng cho văn bản bị bãi bỏ mà không có văn bản thay.
  */
 function EffectAction({ record }: { record: any }) {
   const [asking, setAsking] = useState(false);
@@ -130,7 +128,7 @@ function EffectAction({ record }: { record: any }) {
       setError("Vui lòng chọn ngày hết hiệu lực");
       return;
     }
-    // Cùng luật `LegalDocumentService.end`: hết hiệu lực đúng ngày có hiệu lực là văn bản chưa từng có hiệu lực ngày nào.
+    // Cùng luật `LegalDocumentService.end`: ngày hết hiệu lực phải sau ngày có hiệu lực.
     if (!ended && record.effectiveFrom && String(date) <= String(record.effectiveFrom).slice(0, 10)) {
       setError("Ngày hết hiệu lực phải sau ngày có hiệu lực");
       return;
@@ -151,7 +149,6 @@ function EffectAction({ record }: { record: any }) {
   };
   return (
     <>
-      {/* Nút "Còn hiệu lực lại / Hết hiệu lực" */}
       <Button type="button" variant="outline" className="me-auto" onClick={() => {
         const d = new Date();
         setDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
@@ -196,7 +193,7 @@ function Info({ label, children, className }: { label: string; children: ReactNo
   );
 }
 
-/** Màn XEM: cùng bố cục với form (cùng hàng, cùng thứ tự ô) nhưng là chữ, không phải ô nhập khoá. */
+/** Phần xem: cùng bố cục với form nhưng hiện chữ thường. */
 function ViewFields({ record }: { record: any }) {
   return (
     <div className="grid min-w-0 items-start gap-x-4 gap-y-5">
@@ -219,7 +216,7 @@ function ViewFields({ record }: { record: any }) {
   );
 }
 
-/** Tệp của màn XEM: xếp ngay dưới nhãn, bấm là xem trước trong ứng dụng. */
+/** Danh sách tệp ở màn xem, bấm để xem trước. */
 function ViewFiles({ id }: { id: number }) {
   const { open } = useNotification();
   const [preview, setPreview] = useState<PreviewSource | null>(null);
@@ -241,7 +238,6 @@ function ViewFiles({ id }: { id: number }) {
       {files.length ? (
         <div className="flex flex-wrap gap-2">
           {files.map((f) => (
-            // Nút "Xem …"
             <button key={f.id} type="button" onClick={() => void view(f)} title={`Xem ${f.fileName}`}
               className="bg-card hover:border-primary flex max-w-[22rem] items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left">
               <FileTypeIcon name={f.fileName} type={f.contentType} />
@@ -261,7 +257,7 @@ function ViewFiles({ id }: { id: number }) {
 export function LegalDocDialog({ state, onClose, onSaved }: {
   state: LegalDocDialogState;
   onClose: () => void;
-  /** Sau khi lưu, kèm bản ghi vừa lưu (popup chọn văn bản chọn sẵn nó). */
+  /** Gọi sau khi lưu, kèm bản ghi vừa lưu để hộp chọn văn bản chọn sẵn nó. */
   onSaved?: (record: { id: number }) => void;
 }) {
   const [mode, setMode] = useState<"create" | "edit" | "view">("view");
@@ -288,7 +284,7 @@ export function LegalDocDialog({ state, onClose, onSaved }: {
   const invalidate = useInvalidate();
   const queryClient = useQueryClient();
 
-  // Mở hộp: thêm mới thì form trống; xem / sửa thì nạp bản ghi.
+  // Mở hộp: thêm mới thì form trống, xem hoặc sửa thì nạp bản ghi.
   useEffect(() => {
     if (!state) return;
     setPdf(null);
@@ -326,7 +322,7 @@ export function LegalDocDialog({ state, onClose, onSaved }: {
       issuer: record?.issuer ?? "Bộ Giáo dục và Đào tạo",
       issuedOn: v.issuedOn,
       effectiveFrom: v.effectiveFrom,
-      // Không còn ô Hết hiệu lực: văn bản hết hiệu lực khi có thông tư mới thay thế (máy chủ tự ghi) — giữ nguyên giá trị cũ.
+      // Không có ô Hết hiệu lực trên form nên gửi lại giá trị cũ. Backend tự ghi khi có thông tư thay thế.
       effectiveTo: record?.effectiveTo ?? null,
       replaces: { id: v.replaces?.id ?? null },
       active: true,
@@ -415,10 +411,8 @@ export function LegalDocDialog({ state, onClose, onSaved }: {
               {readOnly ? (
                 <>
                   {mayWrite && record ? <EffectAction record={record} /> : null}
-                  {/* Nút "Đóng" */}
                   <Button type="button" variant="outline" onClick={onClose}>Đóng</Button>
                   {mayWrite && record ? (
-                    // Nút "Sửa"
                     <Button key="edit" type="button" onClick={(e) => { e.preventDefault(); setMode("edit"); }}>
                       <Pencil />
                       Sửa
@@ -427,9 +421,7 @@ export function LegalDocDialog({ state, onClose, onSaved }: {
                 </>
               ) : (
                 <>
-                  {/* Nút "Huỷ" */}
                   <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
-                  {/* Nút "Lưu / Lưu thay đổi" */}
                   <Button key="save" type="submit" disabled={saving}>{mode === "create" ? "Lưu" : "Lưu thay đổi"}</Button>
                 </>
               )}

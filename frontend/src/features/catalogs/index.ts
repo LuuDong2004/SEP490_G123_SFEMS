@@ -4,7 +4,7 @@ import { lazyNamed } from "@/shared/lib/lazy-named";
 export { CATALOGS } from "./registry";
 export { ENUM_CATALOGS } from "./enum-registry";
 
-// Màn hình: tải khi mở tới (mỗi thư mục một chunk) — xem `lazyNamed`.
+// Màn hình tải khi mở tới, mỗi thư mục một chunk (xem `lazyNamed`).
 export const EducationLevelList = lazyNamed(() => import("./education-levels/list"), "EducationLevelList");
 export const EducationLevelCreate = lazyNamed(() => import("./education-levels/create"), "EducationLevelCreate");
 export const EducationLevelEdit = lazyNamed(() => import("./education-levels/edit"), "EducationLevelEdit");

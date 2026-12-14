@@ -3,7 +3,7 @@ import { todayLocal } from "@/shared/lib/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Một hoá đơn (chứng từ) trên form (254). `key` chỉ có trên form — dòng chỉ tới hoá đơn của nó bằng `docKey`. */
+/** Một hoá đơn (chứng từ) trên form. `key` chỉ có trên form, dòng thiết bị trỏ tới hoá đơn bằng `docKey`. */
 export type DocumentForm = {
   id?: number | null;
   key: string;
@@ -16,7 +16,7 @@ export type DocumentForm = {
   fundingNote: string;
   acquisitionMethod: { id: number | null; code?: string | null; name?: string | null; systemKey?: string | null };
   acquisitionNote: string;
-  /** Chỉ trên form: tệp chọn khi hoá đơn chưa lưu — tải lên ngay sau khi lưu phiếu. */
+  /** Chỉ trên form: tệp chọn khi hoá đơn chưa lưu, tải lên sau khi lưu phiếu. */
   pendingFiles: File[];
 };
 
@@ -31,15 +31,13 @@ export function newDocument(over: Partial<DocumentForm> = {}): DocumentForm {
 }
 
 /**
- * Các ô THÔNG TIN CHUNG của phiếu nhập.
- *
- * <p>Chứng từ đi theo HOÁ ĐƠN (254, trưởng nhóm 14/11/2026): mỗi hoá đơn có nhà cung cấp, mã số thuế, số, ngày, nguồn kinh
- * phí, hình thức mua sắm và tệp; thiết bị nằm dưới hoá đơn của nó (`docKey`). Máy chủ chép chứng từ của hoá đơn xuống
- * từng dòng khi lưu.
+ * Giá trị mặc định của form phiếu ghi tăng. Chứng từ đi theo từng hoá đơn, thiết bị thuộc hoá đơn nào thì mang
+ * `docKey` của hoá đơn đó.
+ * Backend chép chứng từ của hoá đơn xuống từng dòng khi lưu.
  */
 export const INTAKE_DEFAULT_VALUES = {
   school: { id: null },
-  // Getter: tính lúc form mount (khi `defaults` được trải ra), không chốt lúc tải trang.
+  // Dùng getter để tính lúc mở form, không phải lúc tải trang.
   get intakeDate() {
     return todayLocal();
   },
@@ -47,19 +45,19 @@ export const INTAKE_DEFAULT_VALUES = {
   documentDate: null,
   supplier: "",
   fundingSource: null,
-  /** Phần ghi rõ của nguồn kinh phí "Nguồn khác" ở đầu phiếu — chỉ trên form, chép xuống các dòng theo phiếu. */
+  /** Phần ghi rõ của nguồn kinh phí "Nguồn khác", chỉ trên form. */
   fundingNoteHead: "",
   originSource: { id: null },
   originNote: "",
   schoolYear: { id: null },
   acquisitionMethod: { id: null },
-  /** Phần ghi rõ của hình thức "Khác" ở đầu phiếu — chỉ trên form, chép xuống các dòng theo phiếu. */
+  /** Phần ghi rõ của hình thức mua sắm "Khác", chỉ trên form. */
   acquisitionNoteHead: "",
   warrantyMonths: null,
   note: "",
   details: {},
   lines: [] as unknown[],
-  // Getter: mỗi form mới một hoá đơn trống với khoá riêng.
+  // Dùng getter để mỗi form mới có một hoá đơn trống với khoá riêng.
   get documents(): DocumentForm[] {
     return [newDocument()];
   },
@@ -67,24 +65,27 @@ export const INTAKE_DEFAULT_VALUES = {
 
 export type IntakeFormValues = typeof INTAKE_DEFAULT_VALUES;
 
-/** Khoá chứng từ của một dòng — trống là theo đầu phiếu. */
+/** Các ô chứng từ của một dòng. Trống là theo hoá đơn. */
 const LINE_DOCUMENT_KEYS = ["supplier", "documentNo", "documentDate", "fundingSource", "fundingNote", "acquisitionMethod", "acquisitionNote"] as const;
 
-/** Chỉ có trên form, không gửi lên máy chủ. */
+/** Chỉ có trên form, không gửi lên backend. */
 const FORM_ONLY_LINE_KEYS = ["ownDocuments", "differs", "serialText", "unitRooms", "units", "pendingFiles", "docKey"] as const;
 
-/** Thông tin của TỪNG cái (256): model, hãng, bảo hành, thông tin khác — vắng ô nào thì theo ô cùng tên của dòng. */
+/** Thông tin riêng của từng cái. Ô trống thì lấy theo ô cùng tên của dòng. */
 export type UnitInfo = { model?: string | null; manufacturer?: string | null; warrantyMonths?: number | null; otherInfo?: string | null };
 export const UNIT_KEYS = ["model", "manufacturer", "warrantyMonths", "otherInfo"] as const;
-/** Giá trị ô `key` của cái thứ i: của riêng nó nếu đã có, không thì của dòng. */
+/** Giá trị ô `key` của cái thứ i: của riêng nó, không có thì của dòng. */
 export const unitValue = (line: any, i: number, key: (typeof UNIT_KEYS)[number]) => {
   const own = (line?.units as UnitInfo[] | undefined)?.[i];
   return own && own[key] !== undefined ? own[key] : (line?.[key] ?? null);
 };
 
-/** "SN 001\nsn-002" → ["SN001", "SN-002"]: mỗi dòng một số, bỏ khoảng trắng, viết hoa, bỏ dòng trống. */
+/**
+ * Tách số serial, mỗi dòng một số, bỏ khoảng trắng và viết hoa: "SN 001
+ * sn-002" ra ["SN001", "SN-002"].
+ */
 export function parseSerials(text: unknown): string[] {
-  // Theo VỊ TRÍ (máy thứ i ↔ phần tử thứ i): ô trống giữ chỗ, chỉ bỏ phần trống ở cuối.
+  // Giữ theo vị trí (máy thứ i ứng với phần tử thứ i): ô trống giữ chỗ, chỉ bỏ phần trống ở cuối.
   const list = String(text ?? "")
     .split(/\r?\n/)
     .map((s) => s.replace(/\s+/g, "").toUpperCase());
@@ -93,18 +94,15 @@ export function parseSerials(text: unknown): string[] {
 }
 
 /**
- * Giá trị form → payload gửi máy chủ:
- * - dòng theo phiếu (không "Hoá đơn riêng") gửi chứng từ TRỐNG — máy chủ đọc theo đầu phiếu; phần ghi rõ của nguồn
- *   kinh phí / hình thức mua sắm "Khác" ở đầu phiếu được chép xuống các dòng đó (máy chủ giữ ghi rõ theo dòng);
- * - số serial gõ trong ô nhiều dòng thành danh sách;
- * - các khoá chỉ có trên form được bỏ đi.
+ * Đổi giá trị form thành dữ liệu gửi lên backend: chứng từ của dòng gửi trống vì lấy theo hoá đơn,
+ * số serial tách thành danh sách, bỏ các khoá chỉ có trên form.
  */
 export function toPayload(values: any) {
   const { fundingNoteHead: _fn, acquisitionNoteHead: _an, supplier: _s, documentNo: _d, documentDate: _dd, fundingSource: _f, acquisitionMethod: _a, ...head } = values ?? {};
   void _fn; void _an; void _s; void _d; void _dd; void _f; void _a;
   const docs = ((values?.documents ?? []) as DocumentForm[]);
   const docIndex = new Map(docs.map((d, i) => [d.key, i]));
-  // Dòng xếp theo hoá đơn (thứ tự hoá đơn, rồi thứ tự trên form) — số dòng và mã tài sản đi theo thứ tự này.
+  // Dòng xếp theo thứ tự hoá đơn, số dòng và mã thiết bị đi theo thứ tự này.
   const ordered = ((values?.lines ?? []) as any[])
     .map((l, i) => ({ l, i, d: docIndex.get(l?.docKey) ?? 0 }))
     .sort((a, b) => a.d - b.d || a.i - b.i);
@@ -122,13 +120,13 @@ export function toPayload(values: any) {
   }));
   const lines = ordered.map(({ l, d }) => {
     const out: any = { ...l };
-    // Chứng từ của dòng là của hoá đơn nó thuộc — máy chủ chép xuống khi lưu.
+    // Chứng từ của dòng lấy theo hoá đơn, backend chép xuống khi lưu.
     for (const k of LINE_DOCUMENT_KEYS) out[k] = null;
     out.documentIndex = d;
     out.serialNumbers = parseSerials(l?.serialText);
-    // Phòng riêng của từng cái theo vị trí (255); null = theo phòng nhận của dòng.
+    // Phòng riêng của từng cái theo vị trí, null là theo phòng nhận của dòng.
     out.unitRoomIds = ((l?.unitRooms ?? []) as (number | null)[]).map((x) => (x == null ? null : Number(x)));
-    // Từng cái: gửi đủ theo vị trí; ô nào mọi cái giống nhau thì đó cũng là giá trị của dòng (tóm tắt, phiếu cũ).
+    // Gửi đủ thông tin từng cái theo vị trí. Ô nào mọi cái giống nhau thì cũng là giá trị của dòng.
     if ((l?.units ?? []).length) {
       const n = Number(l?.receivedQuantity ?? 0);
       const col = (key: (typeof UNIT_KEYS)[number]) => Array.from({ length: n }, (_, i) => {
@@ -144,7 +142,7 @@ export function toPayload(values: any) {
       out.documentQuantity = l?.receivedQuantity;
       out.varianceReason = null;
     }
-    // Không quy đổi bao bì nữa: lưu lại một phiếu cũ thì gỡ quy cách đã khai.
+    // Không còn quy đổi bao bì, lưu lại phiếu cũ thì gỡ quy cách đã khai.
     out.packUnit = null;
     out.packSize = null;
     if (!out.room?.id) out.room = null;
@@ -154,7 +152,7 @@ export function toPayload(values: any) {
   return { ...head, documents, lines };
 }
 
-/** Chứng từ "thật" của một dòng: của dòng nếu có, không thì của đầu phiếu. */
+/** Chứng từ của một dòng: của dòng nếu có, không thì của đầu phiếu. */
 function effectiveDocument(line: any, head: any) {
   return {
     supplier: line?.supplier ?? head?.supplier ?? null,
@@ -177,8 +175,9 @@ const sameDocument = (a: any, b: any) =>
   && (a.acquisitionNote ?? "") === (b.acquisitionNote ?? "");
 
 /**
- * Bản ghi đã lưu → giá trị form của màn SỬA. Hoá đơn lấy từ `documents` (254); phiếu chưa có (lập từ đề xuất mua sắm,
- * biên bản kiểm kê) thì gom các dòng theo chứng từ THẬT của dòng — mỗi bộ chứng từ khác nhau thành một hoá đơn.
+ * Đổi bản ghi đã lưu thành giá trị form. Hoá đơn lấy từ `documents`.
+ * Phiếu chưa có hoá đơn (lập từ đề xuất mua sắm, biên bản kiểm kê) thì gom các dòng theo chứng từ, mỗi bộ chứng từ
+ * thành một hoá đơn.
  */
 export function toFormValues(record: any) {
   const head = record ?? {};
@@ -198,8 +197,8 @@ export function toFormValues(record: any) {
     const groups: { doc: ReturnType<typeof effectiveDocument>; key: string }[] = [];
     const lineKeys = effs.map((e) => {
       let g = groups.find((x) => sameDocument(x.doc, e));
-      // Khoá CỐ ĐỊNH theo thứ tự nhóm: hàm này chạy lại mỗi lần truy vấn \`select\`; khoá ngẫu nhiên làm dữ liệu "khác" mỗi
-      // lần → form bị reset liên tục (vòng lặp vẽ lại ở phiếu lập từ kế hoạch mua sắm).
+      // Khoá phải cố định theo thứ tự nhóm. Hàm này chạy lại mỗi lần `select`, khoá ngẫu nhiên làm dữ liệu luôn khác và
+      // form bị reset liên tục.
       if (!g) {
         g = { doc: e, key: `g${groups.length + 1}` };
         groups.push(g);

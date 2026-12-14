@@ -14,22 +14,21 @@ export const TONE: Record<Tone, string> = {
 };
 
 
-/**
- * Một con số đứng đầu trang: nhãn, số lớn, một dòng phụ, và (nếu có) một thanh tỷ lệ. Cả thẻ là lối
- * tới màn của con số đó — người ta nhìn thấy "54 hỏng" thì việc kế tiếp là mở danh sách 54 cái ấy.
- */
+/** Thẻ một con số: nhãn, số lớn, dòng phụ và thanh tỷ lệ nếu có. */
 export function Kpi({ to, icon, label, value, hint, tone = "primary", meter, info }: {
-  /** Màn của con số — có thì cả thẻ bấm được. */
+  /** Màn của con số. Có thì bấm được cả thẻ. */
   to?: string;
-  /** Giải thích cách tính, hiện trong dấu "?" cạnh nhãn. */
+  /** Giải thích cách tính, hiện ở dấu "?" cạnh nhãn. */
   info?: ReactNode;
   icon: ReactNode;
   label: string;
   value: ReactNode;
   hint?: ReactNode;
   tone?: Tone;
-  /** `title`: rê chuột vào tỷ lệ để biết nó tính từ đâu. */
-  /** Thanh tỷ lệ: `label` nói thanh đo cái gì (vd. "Đang sử dụng 255 / 643"), số % đứng bên phải. */
+  /**
+   * Thanh tỷ lệ. `label` ghi thanh đo gì, ví dụ "Đang sử dụng 255 / 643". `title` giải thích cách tính khi rê
+   * chuột.
+   */
   meter?: { percent: number; label: string; title?: string };
 }) {
   const body = (
@@ -41,8 +40,6 @@ export function Kpi({ to, icon, label, value, hint, tone = "primary", meter, inf
       <p className="-mt-1 text-3xl leading-tight font-bold tracking-tight tabular-nums">{value}</p>
       {meter ? (
         <div className="mt-2 space-y-1.5" title={meter.title}>
-          {/* Nhãn của thanh nằm NGAY TRÊN thanh (đo cái gì · bao nhiêu %), dòng phụ của thẻ tách riêng bên dưới —
-              không để hai thông tin khác nhau chung một dòng hai đầu thanh. */}
           {meter.label ? (
             <p className="text-muted-foreground flex items-baseline justify-between gap-2 text-xs">
               <span className="truncate tabular-nums">{meter.label}</span>

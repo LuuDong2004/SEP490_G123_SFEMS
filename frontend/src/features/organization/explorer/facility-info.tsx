@@ -19,18 +19,18 @@ import { QueryError } from "@/shared/components/query-error";
 import { LoadingText } from "@/shared/components/spinner";
 import { numberError } from "@/shared/lib/field-rules";
 
-/** Thông tin chung CSVC của một trường như `GET /api/facility_info/{id}` trả. */
+/** Số liệu CSVC của một trường, từ `GET /api/facility_info/{id}`. */
 export type FacilityInfo = {
   schoolId: number;
   landArea: number | null;
   constructionArea: number | null;
-  /** null = chưa có lớp năm học hiện hành. Học sinh chỉ cộng lớp đã có sĩ số. */
+  /** null là chưa có lớp của năm học hiện hành. Chỉ cộng học sinh của lớp đã có sĩ số. */
   studentCount: number | null;
   classCount: number | null;
   /** Số lớp năm nay chưa có sĩ số (trống hoặc 0). */
   classesMissingSize: number;
   landPerStudent: number | null;
-  /** Học sinh / lớp của cơ sở: tính từ phòng học của lớp, chỉ đọc. */
+  /** Học sinh, lớp của cơ sở tính từ phòng học của lớp, chỉ đọc. */
   campuses: { id: number; code: string; name: string; kind: "MAIN" | "BRANCH" | "POINT"; studentCount: number | null; classCount: number | null }[];
   rooms: number;
   areas: number;
@@ -39,9 +39,9 @@ export type FacilityInfo = {
   diningSeats: number;
   boardingSeats: number;
   librarySeats: number;
-  /** Số hạng mục theo khối CSVC; `id` null = chưa phân loại. */
+  /** Số hạng mục theo khối CSVC, `id` null là chưa phân loại. */
   groups: { id: number | null; code: string | null; name: string; count: number; area: number | null }[];
-  /** Số hạng mục, diện tích theo kết cấu; `key` null = chưa khai. */
+  /** Số hạng mục, diện tích theo kết cấu, `key` null là chưa khai. */
   structures: { key: string | null; count: number; area: number }[];
   totalArea: number;
 };
@@ -51,27 +51,27 @@ export const facilityInfoKey = (schoolId: number) => ["facility_info", schoolId]
 const num = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2, useGrouping: false });
 const KIND: Record<string, string> = { MAIN: "Trường chính", BRANCH: "Phân hiệu", POINT: "Điểm trường" };
 
-/** Diện tích gõ kiểu Việt ("1.250,5" hoặc "1250,5") → số; rỗng → null (xoá). */
+/** Đổi diện tích gõ kiểu Việt ("1.250,5" hoặc "1250,5") thành số, rỗng là null. */
 function parseArea(text: string): number | null {
   const s = text.trim().replace(/\s/g, "");
   if (s === "") return null;
   return Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
 }
 
-/** Lỗi của ô diện tích theo luật chuẩn AREA (field-rules) — cùng luật máy chủ kiểm. */
+/** Lỗi của ô diện tích theo luật AREA (field-rules), cùng luật với backend. */
 function areaError(label: string, text: string): string | undefined {
   const n = parseArea(text);
   if (n == null) return undefined;
   return numberError("AREA", label, Number.isNaN(n) ? text : n);
 }
 
-/** Diện tích xây dựng nằm trên đất của trường — cùng luật máy chủ (`SchoolService.requireAreasFit`). */
+/** Diện tích xây dựng không lớn hơn diện tích đất, cùng luật `SchoolService.requireAreasFit`. */
 function areasFitError(land: number | null | undefined, construction: number | null | undefined): string | undefined {
   return land != null && construction != null && !Number.isNaN(land) && !Number.isNaN(construction) && construction > land
     ? "Diện tích xây dựng không được lớn hơn diện tích đất" : undefined;
 }
 
-/** Danh sách làm nên một số tự tính của khối Số liệu chung CSVC. */
+/** Loại danh sách chi tiết của một số tự tính. */
 type FacilityDetailKind =
   | { kind: "rooms"; typeCode: string; title: string; seats: string; beds?: boolean }
   | { kind: "classes"; title: string };
@@ -84,13 +84,10 @@ const DETAILS = {
 } satisfies Record<string, FacilityDetailKind>;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/**
- * "Xem chi tiết" của một số tự tính: hộp `DetailTable` (khuôn chung của hộp xem danh sách chi tiết) liệt kê đúng các
- * phòng / lớp được cộng vào số đó — phòng đang dùng của loại tương ứng, hoặc lớp của năm học hiện hành.
- */
+/** Hộp "Xem chi tiết" của một số tự tính: liệt kê các phòng hoặc lớp được cộng vào số đó. */
 function FacilityDetailDialog({ schoolId, kind, onClose }: { schoolId: number; kind: FacilityDetailKind; onClose: () => void }) {
   const rooms = kind.kind === "rooms";
-  // Lớp của năm học đang làm việc (header).
+  // Lớp của năm học đang chọn trên header.
   const { id: yearId } = useSchoolYear();
   const { result, query } = useList<any>({
     resource: rooms ? "rooms" : "school_classes",
@@ -158,7 +155,7 @@ export function useFacilityInfo(schoolId: number) {
   });
 }
 
-/** Dòng nhắc khi số học sinh / lớp chưa đủ: chưa có lớp năm nay, hoặc có lớp chưa nhập sĩ số. */
+/** Dòng nhắc khi chưa có lớp năm nay hoặc có lớp chưa nhập sĩ số. */
 function ClassWarning({ info }: { info: FacilityInfo }) {
   const text = info.classCount == null ? "Chưa có danh sách lớp năm học hiện hành"
     : info.classesMissingSize > 0 ? `${num.format(info.classesMissingSize)} lớp chưa có sĩ số` : null;
@@ -166,8 +163,8 @@ function ClassWarning({ info }: { info: FacilityInfo }) {
 }
 
 /**
- * Một ô "nhãn nhỏ — giá trị" như khối hồ sơ trường. `onFill`: ô trường tự nhập — còn trống thì hiện "Chưa khai ·
- * Nhập" màu cam ngay tại ô (nhắc nhẹ, không chèn khung cảnh báo). `source`: ô tự tính — dòng nguồn nhỏ dưới số.
+ * Một ô nhãn và giá trị. `onFill`: ô trường tự nhập, còn trống thì hiện "Chưa khai · Nhập". `source`: nguồn của số
+ * tự tính.
  */
 function Fact({ label, value, unit, onFill, source, empty = "Chưa có" }: {
   label: string;
@@ -175,7 +172,7 @@ function Fact({ label, value, unit, onFill, source, empty = "Chưa có" }: {
   unit?: string;
   onFill?: () => void;
   source?: React.ReactNode;
-  /** Chữ khi chưa có số (không để "—" — trưởng nhóm 12/11/2026), vd. "Cần diện tích đất". */
+  /** Chữ khi chưa có số, ví dụ "Cần diện tích đất". */
   empty?: string;
 }) {
   return (
@@ -184,7 +181,6 @@ function Fact({ label, value, unit, onFill, source, empty = "Chưa có" }: {
       <dd className="mt-0.5 text-sm font-medium tabular-nums">
         {value == null ? (
           onFill ? (
-            // Nút "Chưa khai"
             <button type="button" onClick={onFill} title="Nhập" className="text-warning-text hover:text-warning-text/80 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium">
               Chưa khai
               <Pencil className="size-3.5" />
@@ -198,7 +194,7 @@ function Fact({ label, value, unit, onFill, source, empty = "Chưa có" }: {
   );
 }
 
-/** Một ô số: nhãn nhỏ trên, số to dưới. */
+/** Một ô số: nhãn ở trên, số lớn ở dưới. */
 function Stat({ label, value, unit, tone }: { label: string; value: number | null | undefined; unit?: string; tone?: "warn" }) {
   return (
     <div className="bg-surface-subtle min-w-0 rounded-lg border px-3 py-2.5">
@@ -212,14 +208,13 @@ function Stat({ label, value, unit, tone }: { label: string; value: number | nul
 }
 
 /**
- * Thông tin chung CSVC của trường — phần A của biểu số liệu Sở: diện tích đất / xây dựng, học sinh, lớp,
- * trường chính / phân hiệu / điểm trường, số chỗ nhà ăn / nội trú / thư viện; kèm số mục chưa khai kết cấu, chờ xác
- * nhận để trường biết còn thiếu gì trước khi lập biểu.
+ * Thông tin chung CSVC của trường: diện tích, học sinh, lớp, cơ sở, chỗ nhà ăn, nội trú, thư viện và số mục còn
+ * thiếu dữ liệu.
  */
 export function FacilityInfoPanel({ schoolId, general, onGo }: {
   schoolId: number;
   general?: boolean;
-  /** Mở tab / mục nguồn của một số tự tính ("classes", "rooms"…). */
+  /** Mở tab nguồn của một số tự tính ("classes", "rooms"…). */
   onGo?: (tab: string) => void;
 }) {
   const query = useFacilityInfo(schoolId);
@@ -228,7 +223,6 @@ export function FacilityInfoPanel({ schoolId, general, onGo }: {
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<FacilityDetailKind | null>(null);
   const queryClient = useQueryClient();
-  // Lỗi thì nói lỗi, không để "Đang tải..." quay mãi.
   if (query.isError) return <QueryError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
   if (isLoading || !data) return <LoadingText className="py-6" />;
   if (general) {
@@ -258,12 +252,11 @@ export function FacilityInfoPanel({ schoolId, general, onGo }: {
       ) : <Fact label={label} value={value} unit="m²" />;
     };
     const more = (kind: FacilityDetailKind) => <SourceLink onClick={() => setDetail(kind)}>Xem chi tiết</SourceLink>;
-    // Tab Hồ sơ trường (phương án A, 13/11/2026): HAI phần cùng dáng các phần hồ sơ — tám số chung lưới 4 cột, rồi bảng
-    // cơ sở / điểm trường. Diện tích sửa ngay tại ô (không hộp thoại); số tự tính có "Xem chi tiết" mở danh sách.
+    // Tab Hồ sơ trường: diện tích sửa ngay tại ô, số tự tính có "Xem chi tiết".
     return (
       <>
         <ProfileSection k="campuses" title="Cơ sở, điểm trường">
-          {/* Cùng dáng các phần khác (nhãn: giá trị, lưới 4 cột) — mỗi cơ sở một hàng, không bảng riêng. */}
+          {/* Mỗi cơ sở một hàng. */}
           {data.campuses.length === 0 ? (
             <p className="text-muted-foreground text-sm">Chưa có cơ sở nào.</p>
           ) : (
@@ -301,7 +294,6 @@ export function FacilityInfoPanel({ schoolId, general, onGo }: {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-end gap-2">
         {mayEdit ? (
-          // Nút "Sửa số liệu chung"
           <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
             <Pencil />
             Sửa số liệu chung
@@ -364,7 +356,7 @@ function EditDialog({ info, onClose }: { info: FacilityInfo; onClose: () => void
   });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // Cùng cách đọc số và luật AREA như ô sửa tại chỗ của tab Hồ sơ trường.
+  // Cùng cách đọc số và luật AREA với ô sửa tại chỗ của tab Hồ sơ trường.
   const toNum = parseArea;
   const errors = [areaError("Diện tích đất", v.landArea), areaError("Diện tích xây dựng", v.constructionArea),
     areasFitError(toNum(v.landArea), toNum(v.constructionArea))].filter(Boolean) as string[];
@@ -373,7 +365,7 @@ function EditDialog({ info, onClose }: { info: FacilityInfo; onClose: () => void
     setBusy(true);
     setProblem(null);
     try {
-      // Chỉ gửi ô đã đổi: ô vắng là để nguyên, null là xoá.
+      // Chỉ gửi ô đã đổi: không gửi là để nguyên, null là xoá.
       const json: Record<string, number | null> = {};
       if (toNum(v.landArea) !== info.landArea) json.landArea = toNum(v.landArea);
       if (toNum(v.constructionArea) !== info.constructionArea) json.constructionArea = toNum(v.constructionArea);
@@ -403,16 +395,14 @@ function EditDialog({ info, onClose }: { info: FacilityInfo; onClose: () => void
           {field("landArea", "Diện tích đất (m²)")}
           {field("constructionArea", "Diện tích xây dựng (m²)")}
         </div>
-        {/* Số học sinh, số lớp không nhập ở đây: tính từ danh sách lớp đã khai của năm học hiện tại. */}
+        {/* Số học sinh, số lớp không nhập ở đây, tính từ danh sách lớp của năm học hiện tại. */}
         <p className="text-muted-foreground text-xs">
           Số học sinh {info.studentCount == null ? "chưa tính được" : num.format(info.studentCount)} · số lớp {info.classCount == null ? "chưa tính được" : num.format(info.classCount)}: tính từ danh sách lớp năm học hiện hành.
         </p>
         {errors.map((e) => <p key={e} className="text-destructive-text text-xs">{e}</p>)}
         {problem ? <p role="alert" className="text-destructive-text text-xs">{problem}</p> : null}
         <DialogFooter>
-          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
-          {/* Nút "Đang lưu… / Lưu" */}
           <Button type="button" disabled={busy || bad} onClick={() => void save()}>{busy ? "Đang lưu…" : "Lưu"}</Button>
         </DialogFooter>
       </DialogContent>

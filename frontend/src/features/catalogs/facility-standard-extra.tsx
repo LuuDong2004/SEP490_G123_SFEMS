@@ -25,7 +25,7 @@ const levelName = (code: string | null | undefined) => FACILITY_LEVELS.find((l) 
 
 function RuleFields({ control, record }: { control: Control<any>; record?: FacilityStandardRule }) {
   const level = useWatch({ control, name: "levelCode" }) as string | undefined;
-  // Một cấp học: tự điền, không hỏi (xem `useFacilityLevels`).
+  // Hệ thống một cấp học thì tự điền (xem `useFacilityLevels`).
   const levels = useFacilityLevels();
   const single = levels.length === 1 ? levels[0].code : null;
   const { setValue } = useFormContext();
@@ -78,11 +78,11 @@ const TIER_VARIANTS: Record<StandardTier, "neutral" | "info" | "success"> = {
 };
 
 /**
- * Chuẩn CSVC (203): Sở khai quy tắc cho từng loại CSVC × cấp × mức. Mã và tên do máy chủ sinh (loại · cấp ·
- * mức), nên form không có ô Mã / Tên. Ít nhất một điều kiện; điều kiện để trống là không xét.
+ * Chuẩn CSVC: Sở khai quy tắc theo loại CSVC, cấp và mức. Mã và tên do backend sinh nên form không có hai ô này.
+ * Phải có ít nhất một điều kiện, điều kiện để trống là không xét.
  */
 export const FACILITY_STANDARD_EXTRA: CatalogExtra = {
-  // Màn danh sách riêng: theo cấp học, chia khối, lọc khối / mức, sắp theo cột (như Danh mục thiết bị tối thiểu).
+  // Màn danh sách riêng: theo cấp học, chia khối.
   ListPage: FacilityStandardRulesPage,
   section: { title: "Quy tắc", inline: true },
   codeSize: 200,

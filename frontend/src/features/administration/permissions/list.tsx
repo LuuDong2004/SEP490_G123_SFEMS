@@ -24,7 +24,7 @@ import {
   type Permission,
 } from "@/domains/permission/types";
 
-/** Màn danh sách mã quyền. */
+/** Màn danh sách mã quyền (`/permissions`). */
 export const PermissionList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<Permission>();
@@ -35,9 +35,7 @@ export const PermissionList = () => {
         enableResizing: true,
         header: "Mã",
         enableSorting: true,
-        // The whole point of the row: this exact string is what @PreAuthorize
-        // matches and what the access control provider asks for, so it is
-        // shown verbatim and in mono rather than prettified.
+        // Hiện nguyên mã quyền, đúng chuỗi mà @PreAuthorize và access control dùng.
         cell: ({ getValue }) => (
           <span className="font-mono text-xs">{getValue()}</span>
         ),
@@ -45,16 +43,14 @@ export const PermissionList = () => {
       columnHelper.display({
         id: "resource",
         header: "Tài nguyên",
-        // Tệp Excel (BC-06) ghi đúng chữ trên màn: nhãn thay cho mã enum, không để ô trống.
+        // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
         meta: {
           exportValue: (r: Permission) => {
             const { resource, action } = splitPermissionCode(r.code);
             return `${humanizeResource(resource)} · ${ACTION_LABELS[action] ?? action}`;
           },
         },
-        // Derived from the code rather than sent by the API, which is why it
-        // does not sort: there is no column behind it to sort on. Sorting by
-        // `code` groups by resource anyway, since the resource is its prefix.
+        // Không sắp xếp được vì suy từ mã, API không có cột này.
         enableSorting: false,
         cell: ({ row }) => {
           const { resource, action } = splitPermissionCode(row.original.code);
@@ -103,13 +99,9 @@ export const PermissionList = () => {
       columnHelper.display({
         id: "actions",
         header: "Thao tác",
-        // Show only. Edit and delete would be hidden by access control anyway
-        // — no `permissions:write` or `permissions:delete` code exists to
-        // grant — but the endpoints do not exist either, so they are not
-        // offered at all rather than offered and then refused.
+        // Chỉ xem: API không có sửa, xoá mã quyền.
         cell: ({ row }) => (
           <div className="flex gap-1">
-            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
           </div>
         ),
@@ -121,22 +113,11 @@ export const PermissionList = () => {
 
   const table = useTable({
     columns,
-    // Drag the divider in the header to resize; double-click it to go back to
-    // the column's default width.
-    // Resizing is opt-in per column: `RESIZABLE_COLUMN_DEFAULTS` turns it off
-    // by default and a column asks for a handle with `enableResizing: true`.
+    // Kéo vạch ở tiêu đề để đổi độ rộng cột, bấm đúp để về mặc định. Cột nào cần thì bật `enableResizing: true`.
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
-    // The row's actions are the cell somebody scrolls sideways *in order to*
-    // reach, so they are the one cell that must not be what scrolls away.
-    // `getCommonStyles` in `data-table.tsx` renders a pinned column sticky, but
-    // only ever reads pinning state and never sets it, so a column stays where
-    // it was declared until a table asks for this.
-    //
-    // Sticky positioning costs nothing while the table fits its card — the cell
-    // never leaves its static position — so this is unconditional rather than
-    // switched on once the table is measured to overflow.
+    // Ghim cột thao tác bên phải để không bị cuộn mất khi bảng rộng.
     initialState: {
       columnPinning: { right: ["actions"] },
     },

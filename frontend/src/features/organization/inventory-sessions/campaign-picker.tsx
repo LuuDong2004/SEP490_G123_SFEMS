@@ -20,17 +20,16 @@ type Row = InventoryCampaign & { name?: string };
 const nameOf = (c: Row) => c.title ?? c.name ?? "";
 
 /**
- * Ô chọn đợt kiểm kê của Sở / UBND — mở hộp thoại liệt kê các đợt ĐANG MỞ kèm cơ quan phát động, ngày chốt
- * số liệu và hạn nộp. Danh sách xổ chỉ có tên thì người lập không biết đợt nào của ai, hạn bao giờ.
- *
- * Để trống là trường tự kiểm kê, nên ô trống hiện đúng câu đó chứ không hiện "Vui lòng chọn".
+ * Ô chọn đợt kiểm kê của cấp trên: hộp thoại liệt kê các đợt đang mở kèm cơ quan phát động, ngày chốt số liệu và
+ * hạn nộp.
+ * Để trống là trường tự kiểm kê.
  */
 export function CampaignPickerField({ control, name, label, hint, current, onPicked }: {
   control: Control<any>;
   name: string;
   label: string;
   hint?: string;
-  /** Đợt đã chọn sẵn (mở form từ "Lập phiếu cho đợt này") — vẽ được tên trước khi danh sách tải xong. */
+  /** Đợt chọn sẵn khi mở form từ "Lập phiếu cho đợt này", để hiện tên trước khi danh sách tải xong. */
   current?: { id: number; name: string };
   onPicked?: (campaign: { id: number; name: string } | null) => void;
 }) {
@@ -39,8 +38,7 @@ export function CampaignPickerField({ control, name, label, hint, current, onPic
     resource: "inventory_campaigns",
     pagination: { currentPage: 1, pageSize: 50 },
     sorters: [{ field: "deadline", order: "asc" }],
-    // Chỉ đợt đã duyệt (đã phát động tới trường), lọc ở máy chủ — lấy một trang rồi lọc ở đây là mất đợt mới khi có
-    // nhiều đợt cũ.
+    // Chỉ lấy đợt đã duyệt và lọc ở backend. Lọc ở trình duyệt sẽ mất đợt mới khi có nhiều đợt cũ.
     filters: [{ field: "status", operator: "eq", value: "APPROVED" }],
   });
   const rows = result?.data ?? [];
@@ -64,7 +62,6 @@ export function CampaignPickerField({ control, name, label, hint, current, onPic
               {hint ? <FormHint>{hint}</FormHint> : null}
             </FormLabel>
             <FormControl>
-              {/* Nút "Trường tự kiểm kê" */}
               <button
                 type="button"
                 onClick={() => setOpen(true)}
@@ -122,13 +119,11 @@ export function CampaignPickerField({ control, name, label, hint, current, onPic
                 </div>
                 <div className="flex items-center justify-end gap-3 border-t pt-4">
                   {field.value ? (
-                    // Nút "Bỏ chọn"
                     <Button type="button" variant="ghost" onClick={() => pick(null)}>
                       <X />
                       Bỏ chọn
                     </Button>
                   ) : null}
-                  {/* Nút "Đóng" */}
                   <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                     Đóng
                   </Button>

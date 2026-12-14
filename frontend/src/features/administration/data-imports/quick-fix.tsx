@@ -18,11 +18,11 @@ import type { ImportFixSuggestion, ImportRow, ImportSheetInfo } from "@/domains/
 
 import type { RowEdit } from "./import-grid";
 
-/** Ô giả của sửa nhanh: nhận là BỎ dòng (`OnboardingQuickFix.SKIP`). */
+/** Ô giả của sửa nhanh: nhận gợi ý này là bỏ dòng (`OnboardingQuickFix.SKIP`). */
 const SKIP = "_skip";
-/** Ô giả: dòng được GIỮ NGUYÊN trong một nhóm trùng mã (`OnboardingQuickFix.KEEP`) — chỉ để thấy đủ nhóm. */
+/** Ô giả: dòng được giữ nguyên trong nhóm trùng mã (`OnboardingQuickFix.KEEP`), chỉ hiện cho đủ nhóm. */
 const KEEP = "_keep";
-/** Gợi ý có làm gì không — dòng giữ nguyên không tích, không đếm, áp dụng thì bỏ qua. */
+/** Gợi ý có làm gì không. Dòng giữ nguyên không tích, không đếm, không áp dụng. */
 const acts = (it: { field: string }) => it.field !== KEEP;
 /** Mục "Phòng còn thiếu" ở danh sách vấn đề. */
 const ROOMS_KEY = "__rooms";
@@ -31,15 +31,14 @@ type Item = ImportFixSuggestion;
 type NewRoom = { code: string; building: string | null; floor: string | null; roomType: string | null; basedOn: string; usedBy: number };
 
 /**
- * Nút "Sửa nhanh" trên hàng công cụ của lưới: chuẩn hoá dữ liệu theo LUẬT ở máy chủ (`OnboardingQuickFix`) — mã trùng /
- * sai dạng, phòng viết khác, phòng còn thiếu, năm, số lượng 0, tình trạng, đơn vị tính, nguồn kinh phí. Không gọi dịch
- * vụ ngoài, cùng dữ liệu thì ra cùng gợi ý. Hộp thoại: tích chọn rồi Áp dụng — sửa ô qua PATCH như sửa tay, phòng còn
- * thiếu thì thêm dòng vào trang Phòng. Máy chủ kiểm lại cả lô sau khi sửa.
+ * Nút "Sửa nhanh": chuẩn hoá dữ liệu theo luật ở backend (`OnboardingQuickFix`), như mã trùng, phòng còn thiếu, đơn
+ * vị tính.
+ * Tích chọn rồi Áp dụng: sửa ô qua PATCH như sửa tay, phòng còn thiếu thì thêm dòng vào trang Phòng.
  */
 export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
   batchId: string | number;
   sheet: ImportSheetInfo;
-  /** MỌI dòng của trang (không theo bộ lọc) — gợi ý xét hết dòng lỗi trong một lần bấm. */
+  /** Mọi dòng của trang, không theo bộ lọc. */
   rows: ImportRow[];
   onApply: (edits: RowEdit[]) => void;
   onAddRooms: (rooms: Record<string, string>[]) => void;
@@ -50,9 +49,9 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
   const [rooms, setRooms] = useState<NewRoom[]>([]);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [pickedRooms, setPickedRooms] = useState<Set<string>>(new Set());
-  /** Giá trị người dùng gõ đè lên gợi ý (theo chỉ số gợi ý) — áp dụng lấy giá trị này thay gợi ý. */
+  /** Giá trị người dùng gõ đè lên gợi ý, theo chỉ số gợi ý. */
   const [typed, setTyped] = useState<Map<number, string>>(new Map());
-  /** Vấn đề đang xem ở cột trái, và trang của bảng bên phải. */
+  /** Vấn đề đang xem ở cột trái và trang của bảng bên phải. */
   const [active, setActive] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const rowOf = new Map(rows.map((r) => [r.id, r]));
@@ -93,7 +92,7 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
     items.forEach((s, k) => {
       if (!picked.has(k) || !acts(s)) return;
       const e = byRow.get(s.rowId) ?? { rowId: s.rowId, source: "rule" };
-      // Người dùng đã đổi giá trị gợi ý thì đó là sửa tay (máy chủ ghi "manual" khi không có nguồn).
+      // Người dùng đã đổi giá trị gợi ý thì tính là sửa tay (không gửi nguồn, backend ghi "manual").
       const own = typed.get(k);
       if (own !== undefined && own.trim() !== s.to) manual.add(s.rowId);
       if (s.field === SKIP) e.skipped = true;
@@ -126,13 +125,11 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
 
   return (
     <>
-      {/* Nút "Sửa nhanh" */}
       <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void ask()}
         title="Sửa nhanh theo luật: mã trùng, mã sai dạng, phòng còn thiếu…">
         <Wand2 className="text-primary" />
         Sửa nhanh
       </Button>
-      {/* Đang tìm: màn chờ giữa màn hình (như lúc tải trang), không nhét chữ tiến độ vào nút trên thanh công cụ. */}
       {busy ? createPortal(<QuickFixBusy />, document.body) : null}
       <Dialog open={items !== null} onOpenChange={(o) => !o && setItems(null)}>
         <DialogContent size="wide" className="flex flex-col gap-0 p-0">
@@ -144,7 +141,7 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
             </DialogTitle>
             <DialogDescription className="text-xs">{total} gợi ý</DialogDescription>
           </DialogHeader>
-          {/* Trái: danh sách vấn đề. Phải: MỘT bảng của vấn đề đang chọn, có phân trang — không xếp chồng cả chục bảng. */}
+          {/* Trái: danh sách vấn đề. Phải: bảng của vấn đề đang chọn, có phân trang. */}
           <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] sm:grid-cols-[17rem_minmax(0,1fr)] sm:grid-rows-1">
             <ul className="space-y-0.5 overflow-y-auto border-b p-2 max-sm:max-h-36 sm:border-e sm:border-b-0">
               {rooms.length ? (
@@ -152,7 +149,6 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
                   <Checkbox className="mt-0.5" aria-label="Chọn cả nhóm phòng còn thiếu"
                     checked={pickedRooms.size === rooms.length ? true : pickedRooms.size ? "indeterminate" : false}
                     onCheckedChange={(v) => setPickedRooms(v === true ? new Set(rooms.map((r) => r.code)) : new Set())} />
-                  {/* Nút "Phòng còn thiếu / Chọn" */}
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => open(ROOMS_KEY)}>
                     <span className="block text-sm font-medium">Phòng còn thiếu</span>
                     <span className="text-muted-foreground block text-xs tabular-nums">Chọn {pickedRooms.size}/{rooms.length}</span>
@@ -171,7 +167,6 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
                         keys.forEach((k) => (v === true ? next.add(k) : next.delete(k)));
                         return next;
                       })} />
-                    {/* Nút "Chọn / Cần chọn" */}
                     <button type="button" className="min-w-0 flex-1 text-left" onClick={() => open(g.key)}>
                       <span className="line-clamp-2 text-sm font-medium" title={titleOf(g, items!)}>{titleOf(g, items!)}</span>
                       <span className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs tabular-nums">
@@ -310,7 +305,7 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
                                       </Select>
                                     </span>
                                   ) : (
-                                    // Thấy chưa đúng thì gõ sửa luôn, áp dụng lấy giá trị đã gõ.
+                                    // Gõ sửa trực tiếp, khi áp dụng lấy giá trị đã gõ.
                                     <span role="presentation" className="flex" onClick={(e) => e.stopPropagation()}>
                                       <Input value={typed.get(k) ?? it.to} placeholder="Để trống" aria-label={`${fieldLabel} mới, dòng ${row?.rowNo ?? ""}`}
                                         className={cn("h-8", typed.has(k) && typed.get(k) !== it.to && "border-warning")}
@@ -334,11 +329,9 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
               {activeTotal > PAGE_SIZE ? (
                 <div className="flex items-center justify-end gap-2 border-t px-4 py-2 text-sm">
                   <span className="text-muted-foreground tabular-nums">{from + 1}–{Math.min(from + PAGE_SIZE, activeTotal)} / {activeTotal}</span>
-                  {/* Nút "Trang trước" */}
                   <Button type="button" variant="outline" size="icon-sm" aria-label="Trang trước" disabled={from === 0} onClick={() => setPage((n) => n - 1)}>
                     <ChevronLeft />
                   </Button>
-                  {/* Nút "Trang sau" */}
                   <Button type="button" variant="outline" size="icon-sm" aria-label="Trang sau" disabled={from + PAGE_SIZE >= activeTotal} onClick={() => setPage((n) => n + 1)}>
                     <ChevronRight />
                   </Button>
@@ -347,7 +340,6 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
             </div>
           </div>
           <DialogFooter className="items-center border-t px-6 py-3">
-            {/* Nút "Bỏ chọn tất cả / Chọn tất cả" */}
             <Button type="button" variant="ghost" size="sm" className="sm:me-auto" onClick={() => {
               const all = chosen === total;
               setPicked(all ? new Set() : new Set(items?.flatMap((it, k) => (acts(it) ? [k] : []))));
@@ -355,9 +347,7 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
             }}>
               {chosen === total ? "Bỏ chọn tất cả" : "Chọn tất cả"}
             </Button>
-            {/* Nút "Đóng" */}
             <Button type="button" variant="outline" onClick={() => setItems(null)}>Đóng</Button>
-            {/* Nút "Áp dụng / gợi ý" */}
             <Button type="button" disabled={!chosen} onClick={apply}>Áp dụng {chosen} gợi ý</Button>
           </DialogFooter>
         </DialogContent>
@@ -366,10 +356,7 @@ export function QuickFixButton({ batchId, sheet, rows, onApply, onAddRooms }: {
   );
 }
 
-/**
- * Gom gợi ý theo lý do: cùng lý do là cùng một chuyện — cùng một mã lặp (giữ / bỏ / đổi mã), cùng kiểu sai dạng. Nhóm theo
- * thứ tự dòng đầu tiên của nhóm, giữ nguyên chỉ số `k` để tích / bỏ tích trỏ đúng gợi ý.
- */
+/** Gom gợi ý theo lý do, thứ tự theo dòng đầu tiên của nhóm. Giữ chỉ số `k` để tích, bỏ tích trỏ đúng gợi ý. */
 function groupsOf(items: Item[]) {
   const map = new Map<string, { key: string; reason: string; keys: number[] }>();
   items.forEach((it, k) => {
@@ -377,7 +364,7 @@ function groupsOf(items: Item[]) {
     if (!map.has(reason)) map.set(reason, { key: reason, reason, keys: [] });
     map.get(reason)!.keys.push(k);
   });
-  // Nhóm cần người dùng chọn lên đầu: đó là việc chưa thể áp dụng ngay.
+  // Nhóm cần người dùng chọn đứng đầu vì chưa áp dụng ngay được.
   const needsChoice = (g: { keys: number[] }) => (g.keys.some((k) => items[k].review) ? 0 : 1);
   return [...map.values()].sort((a, b) => needsChoice(a) - needsChoice(b));
 }
@@ -389,7 +376,7 @@ function titleOf(g: Group, items: Item[]) {
   return isDuplicate(g) ? `Trùng mã “${items[g.keys[0]].from}”, ${g.keys.length} dòng` : g.reason;
 }
 
-/** Một câu nói sẽ xử lý nhóm trùng mã ra sao; nhóm khác thì tiêu đề đã đủ. */
+/** Câu giải thích cách xử lý nhóm trùng mã. Nhóm khác không cần. */
 function explainOf(g: Group, items: Item[]) {
   if (!isDuplicate(g)) return null;
   const skips = g.keys.filter((k) => items[k].field === SKIP).length;
@@ -399,7 +386,7 @@ function explainOf(g: Group, items: Item[]) {
       : "Dòng giống hệt thì bỏ, dòng khác nhau thì đặt mã riêng.";
 }
 
-/** Màn chờ giữa màn hình lúc đang tìm gợi ý. */
+/** Màn chờ lúc đang tìm gợi ý. */
 function QuickFixBusy() {
   return (
     <div role="status" aria-live="polite"

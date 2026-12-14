@@ -28,7 +28,7 @@ import { autoVisible, useColumnsKey } from "@/shared/components/data-table/colum
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Tiến độ kiểm đếm: thanh mảnh + "đã kiểm / tổng". Xong hết thì thanh xanh. */
+/** Tiến độ kiểm đếm: thanh và số "đã kiểm / tổng". */
 function Progress({ checked, total }: { checked: number; total: number }) {
   const pct = total ? Math.round((checked / total) * 100) : 0;
   return (
@@ -43,11 +43,7 @@ function Progress({ checked, total }: { checked: number; total: number }) {
   );
 }
 
-/**
- * Danh sách phiếu kiểm kê — cùng kiểu bảng với Ghi tăng: cao vừa khung màn hình và cuộn bên trong,
- * có STT, số phiếu chữ đơn cách, tiến độ kiểm đếm dạng thanh, chênh lệch gộp một số (rê chuột xem
- * từng loại); nhấp đúp một dòng mở biên bản.
- */
+/** Màn danh sách phiếu kiểm kê (`/inventory-sessions`). */
 export const InventorySessionList = () => {
   const { show } = useNavigation();
   const offset = useRef(0);
@@ -62,7 +58,7 @@ export const InventorySessionList = () => {
       }),
       h.accessor("code", {
         id: "code", header: "Số phiếu", size: 160, enableSorting: true,
-        // Tệp Excel (BC-06) ghi đúng chữ trên màn: cột nhãn, chip, thanh tiến độ xuất thành chữ, ngày dd/mm/yyyy.
+        // Tệp Excel ghi đúng chữ trên màn hình, ngày dd/mm/yyyy.
         meta: { exportValue: (r: InventorySession) => r.code ?? "Chưa cấp số" },
         cell: ({ getValue, row }) => (
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -111,14 +107,11 @@ export const InventorySessionList = () => {
         ...ROW_ACTIONS_COLUMN,
         cell: ({ row }) => (
           <RowActions>
-            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
             {row.original._actions?.includes("edit") ? (
-              // Nút "Sửa"
               <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
             ) : null}
             {row.original._actions?.includes("delete") ? (
-              // Nút "Xoá"
               <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
             ) : null}
           </RowActions>
@@ -140,11 +133,11 @@ export const InventorySessionList = () => {
   useResetPageOnYear(scope.yearId, table.refineCore.setCurrentPage);
   offset.current = (table.refineCore.currentPage - 1) * table.refineCore.pageSize;
 
-  // Cột Trường chỉ có nghĩa với cơ quan quản lý và quản trị viên — theo TÀI KHOẢN, không theo các dòng đang
-  // hiện: lọc còn một trường thì cột vẫn phải ở đó.
+  // Cột Trường chỉ hiện với cơ quan quản lý và quản trị viên. Xét theo tài khoản, vì lọc còn một trường vẫn phải có
+  // cột.
   const { perspective } = usePerspective();
   const many = perspective !== "school";
-  // Trừ khi người dùng đã tự tắt cột ở "Cột hiển thị" — lựa chọn đó được nhớ, màn không bật đè lại.
+  // Không bật lại nếu người dùng đã tự tắt cột ở "Cột hiển thị".
   const columnsKey = useColumnsKey(table);
   useEffect(() => {
     table.reactTable.getColumn("school")?.toggleVisibility(autoVisible(columnsKey, "school", many));
@@ -161,7 +154,7 @@ export const InventorySessionList = () => {
           </CreateButton>
         }
       />
-      {/* Đợt kiểm kê cấp trên đang mở nằm ngay trên danh sách phiếu — trường không cần một tab riêng cho nó. */}
+      {/* Các đợt kiểm kê của cấp trên đang mở. */}
       <CampaignStrip />
       <div ref={fillBox.ref} style={{ height: fillBox.height }} className="flex min-h-0 flex-col">
         <DataTable

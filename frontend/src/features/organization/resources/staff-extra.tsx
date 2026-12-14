@@ -53,7 +53,7 @@ function EnumSelect({
   control: Control<any>;
   name: string;
   label: string;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích ở dấu "?" cạnh nhãn. */
   hint?: string;
   options: Record<string, string>;
   required?: boolean;
@@ -73,7 +73,7 @@ function EnumSelect({
           <Select
             disabled={disabled}
             onValueChange={(v) => {
-              // Radix bắn `""` lúc màn sửa nạp bản ghi — bỏ qua, nếu không giá trị bị xoá và lưu ra 400.
+              // Radix gửi `""` lúc màn sửa nạp bản ghi. Phải bỏ qua, nếu không giá trị bị xoá và lưu báo lỗi 400.
               if (v === "") return;
               field.onChange(v === NONE ? null : v);
             }}
@@ -112,13 +112,13 @@ function TextField({
   control: Control<any>;
   name: string;
   label: string;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích ở dấu "?" cạnh nhãn. */
   hint?: string;
   placeholder?: string;
   rules?: any;
-  /** Kiểu chữ chuẩn — cùng trần, cùng câu báo lỗi với máy chủ. */
+  /** Kiểu chữ chuẩn, cùng giới hạn và câu báo lỗi với backend. */
   rule: TextRule;
-  /** Trần riêng, nhỏ hơn trần của kiểu (email cán bộ: 100). */
+  /** Giới hạn riêng, nhỏ hơn giới hạn của kiểu (email cán bộ: 100). */
   max?: number;
 }) {
   return (
@@ -142,8 +142,8 @@ function TextField({
 }
 
 /**
- * Cơ sở làm việc (271) — chỉ hiện khi trường có từ hai cơ sở. Trống = trường chính. Tài khoản một cơ sở không chọn:
- * máy chủ gán cơ sở của họ.
+ * Cơ sở làm việc, chỉ hiện khi trường có từ hai cơ sở. Trống là trường chính.
+ * Tài khoản một cơ sở không chọn, backend gán cơ sở của họ.
  */
 function StaffCampusField({ control, record }: { control: Control<any>; record?: any }) {
   const chosen = useWatch({ control, name: "school.id" });
@@ -163,24 +163,24 @@ function StaffCampusField({ control, record }: { control: Control<any>; record?:
 
 function StaffFields({ control, record }: { control: Control<any>; record?: any }) {
   useSchoolNextCode("staff", control, record);
-  // Phòng ban / bộ phận là của cán bộ; giáo viên thuộc tổ bộ môn (tab Tổ bộ môn), không gõ ở đây.
+  // Phòng ban, bộ phận chỉ dành cho cán bộ. Giáo viên thuộc tổ bộ môn, khai ở tab Tổ bộ môn.
   const staffType = useWatch({ control, name: "staffType" });
   const position = useWatch({ control, name: "position" });
   const { setValue } = useFormContext();
   const isTeacher = staffType === "teacher";
-  // Chức vụ lãnh đạo chỉ người có quyền bổ nhiệm mới được đổi theo cả hai chiều.
-  // Giữ chức vụ hiện tại trong danh sách khi sửa hồ sơ, kể cả lúc đổi Loại.
+  // Chỉ người có quyền bổ nhiệm mới đổi được chức vụ lãnh đạo, cả lên và xuống. Khi sửa thì giữ chức vụ hiện tại trong
+  // danh sách.
   const mayAssignLeadership = useCan({ resource: "staff", action: "assign_leadership" }).data?.can ?? false;
   const currentIsLeadership = LEADERSHIP_POSITIONS.has(record?.position);
   const lockedLeadership = currentIsLeadership && !mayAssignLeadership;
   const keep = currentIsLeadership || staffType === record?.staffType ? record?.position : null;
   const positions = assignablePositions(mayAssignLeadership, staffType, keep);
-  // Đổi Loại làm chức vụ đang chọn không còn hợp lệ thì xoá về trống.
+  // Đổi loại làm chức vụ đang chọn không còn hợp lệ thì xoá về trống.
   useEffect(() => {
     if (position && !(position in positions)) setValue("position", null, { shouldDirty: true });
   }, [position, positions, setValue]);
-  // Môn dạy là của giáo viên. Người dùng đổi sang Cán bộ thì bỏ môn đã chọn — hai ô đã ẩn, để lại
-  // thì vẫn gửi đi. Hồ sơ cũ mang sẵn môn mà Loại chưa đổi thì để yên.
+  // Chỉ giáo viên có môn dạy. Đổi sang Cán bộ thì xoá môn đã chọn, vì ô đã ẩn nhưng giá trị vẫn được gửi.
+  // Hồ sơ cũ có sẵn môn mà loại chưa đổi thì giữ nguyên.
   const changedToStaff = !isTeacher && staffType !== record?.staffType;
   useEffect(() => {
     if (!changedToStaff) return;
@@ -190,7 +190,6 @@ function StaffFields({ control, record }: { control: Control<any>; record?: any 
   return (
     <>
       <SchoolField control={control} record={record} hideWhenFixed />
-      {/* Lưới chuẩn 4 cột: mỗi ô một cột, không ô nào tự kéo giãn hết bề ngang thẻ. */}
       <div className="form-flow">
         <EnumSelect control={control} name="staffType" label="Loại" hint="Giáo viên thì có môn dạy, cán bộ thì không." options={STAFF_TYPE_LABELS} required />
         <EnumSelect
@@ -244,7 +243,7 @@ function StaffFields({ control, record }: { control: Control<any>; record?: any 
   );
 }
 
-/** Ô bắt buộc còn trống của form cán bộ — theo phần, cho cột mục và chân hộp. */
+/** Các ô bắt buộc còn trống của form cán bộ, theo từng phần. */
 function useStaffMissing(control: Control<any>) {
   const [name, staffType, position, mainSubject] = useWatch({ control, name: ["name", "staffType", "position", "mainSubject"] });
   const blank = (v: unknown) => v == null || v === "" || (typeof v === "object" && (v as { id?: unknown }).id == null);
@@ -256,10 +255,7 @@ function useStaffMissing(control: Control<any>) {
   };
 }
 
-/**
- * Họ tên 2–50 ký tự (trưởng nhóm chốt 12/11/2026). Trùng họ tên với người khác cùng trường thì nhắc ngay dưới ô —
- * vẫn cho lưu (có thể trùng tên thật), nhưng hay là một người bị tách thành nhiều hồ sơ theo môn.
- */
+/** Ô họ tên, 2–50 ký tự. Trùng họ tên với người khác cùng trường thì chỉ nhắc, vẫn cho lưu. */
 function StaffNameField({ control, record }: { control: Control<any>; record?: any }) {
   const [name, formSchool] = useWatch({ control, name: ["name", "school.id"] });
   const schoolId = record?.school?.id ?? formSchool;
@@ -298,7 +294,7 @@ function StaffNameField({ control, record }: { control: Control<any>; record?: a
   );
 }
 
-/** Mã khoá sau khi tạo (trưởng nhóm 12/11/2026, như mã phòng): ô chỉ xem có ổ khoá; giá trị cũ vẫn gửi đi khi Lưu. */
+/** Mã khoá sau khi tạo, giá trị vẫn được gửi khi lưu. */
 function StaffCodeField({ control, record, config }: { control: Control<any>; record?: any; config: CatalogConfig }) {
   if (!record?.id) return <CatalogCodeField control={control} config={config} fill />;
   return (
@@ -317,9 +313,8 @@ function StaffCodeField({ control, record, config }: { control: Control<any>; re
 }
 
 /**
- * Hộp Thêm / Sửa cán bộ, giáo viên — mockup D1 (trưởng nhóm 12/11/2026): đầu hộp có ảnh đại diện (`StaffFormHeading`),
- * cột mục bên trái Thông tin chung · Công tác · Giảng dạy (chỉ giáo viên) · Liên hệ. Ngoài hộp thoại (trang sửa) các
- * phần xếp dọc, không có cột mục.
+ * Thân form cán bộ: Thông tin chung, Công tác, Giảng dạy (chỉ giáo viên), Liên hệ. Ngoài hộp thoại thì không có cột
+ * mục.
  */
 function StaffFormBody({ control, record, config, inDialog }: { control: any; record?: any; config: CatalogConfig; inDialog?: boolean }) {
   useSchoolNextCode("staff", control, record);
@@ -401,10 +396,10 @@ function StaffFormBody({ control, record, config, inDialog }: { control: any; re
   return inDialog ? <SectionFormNav control={control} sections={sections}>{body}</SectionFormNav> : <div className="space-y-3">{body}</div>;
 }
 
-/** Đầu hộp Thêm / Sửa cán bộ (D1, không ảnh bìa): ảnh đại diện (chữ viết tắt tên) + họ tên + loại + mã · chức vụ. */
+/** Đầu hộp cán bộ: ảnh đại diện, họ tên, loại, mã, chức vụ. */
 function StaffFormHeading({ record, creating, viewing }: { record?: any; creating: boolean; viewing?: boolean }) {
   const teacher = record?.staffType === "teacher";
-  // Hàng thông tin nhanh dưới tên, trải hết bề ngang đầu hộp (trưởng nhóm 12/11/2026: đầu hộp chiếm nhiều chỗ hơn).
+  // Thông tin nhanh dưới tên.
   const facts = creating || !record ? [] : [
     { icon: Hash, text: record.code },
     { icon: BriefcaseBusiness, text: POSITION_LABELS[record.position] },
@@ -414,7 +409,7 @@ function StaffFormHeading({ record, creating, viewing }: { record?: any; creatin
   ].filter((f) => f.text);
   return (
     <div className="flex min-w-0 items-center gap-5 py-1 text-start">
-      {/* Ảnh đại diện to, tải / đổi / gỡ ngay tại đây (trưởng nhóm 13/11/2026). Thêm mới: lưu xong mới gắn ảnh được. */}
+      {/* Đang thêm mới thì phải lưu xong mới gắn ảnh được. */}
       <StaffAvatar recordId={creating ? undefined : record?.id} name={creating ? null : record?.name} />
 
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -444,7 +439,7 @@ function StaffFormHeading({ record, creating, viewing }: { record?: any; creatin
   );
 }
 
-/** Một ô chỉ đọc của hộp xem: nhãn + giá trị; trống thì chữ mờ nghiêng (ô bắt buộc trống: "Chưa khai" màu cam). */
+/** Một ô chỉ đọc của hộp xem. Trống thì ô bắt buộc ghi "Chưa khai", ô khác ghi `blank`. */
 function ViewCell({ label, value, required, blank = "Chưa có", wide }: {
   label: string;
   value?: ReactNode;
@@ -464,10 +459,7 @@ function ViewCell({ label, value, required, blank = "Chưa có", wide }: {
   );
 }
 
-/**
- * Hộp XEM cán bộ, giáo viên — cùng kiểu hộp Sửa (D1, trưởng nhóm 12/11/2026): đầu hộp ảnh đại diện (`ShowHeading`),
- * cột mục bên trái, các phần chỉ đọc. Bấm Sửa thì hộp không đổi cỡ, không đổi bố cục.
- */
+/** Hộp xem cán bộ, giáo viên, cùng bố cục với hộp sửa. */
 function StaffView({ record }: { record: any }) {
   const teacher = record?.staffType === "teacher";
   const sections = [
@@ -478,7 +470,7 @@ function StaffView({ record }: { record: any }) {
   ];
   const others = (record?.subjects ?? []).filter((s: any) => s.id !== record?.mainSubject?.id).map((s: any) => s.name);
   return (
-    // Lịch sử là trang RIÊNG dưới đường kẻ (trưởng nhóm 13/11/2026), không cuộn chung với các phần hồ sơ.
+    // Lịch sử là trang riêng ở cột mục.
     <SectionFormNav sections={sections} pages={record?.id ? [{
       key: "history", title: "Lịch sử", icon: History,
       content: <StaffHistory recordId={record.id} createdAt={record.createdAt} />,
@@ -506,12 +498,12 @@ function StaffView({ record }: { record: any }) {
   );
 }
 
-/** Đầu hộp XEM: cùng đầu hộp Sửa, bỏ chữ "Đang sửa". */
+/** Đầu hộp xem, giống hộp sửa nhưng không có chữ "Đang sửa". */
 function StaffShowHeading({ record }: { record?: any }) {
   return <StaffFormHeading record={record} creating={false} viewing />;
 }
 
-/** Chân hộp: còn bao nhiêu ô bắt buộc chưa điền (cùng đếm với cột mục). */
+/** Chân hộp: số ô bắt buộc chưa điền. */
 function StaffFormFooterNote({ control }: { control: any }) {
   const m = useStaffMissing(control);
   const n = m.info.length + m.work.length + m.teach.length;
@@ -528,8 +520,7 @@ export const STAFF_EXTRA = {
   section: { title: "Thông tin công tác" },
   defaults: {
     school: { id: null },
-    // Không chọn sẵn Loại: thêm từ danh sách "Tất cả" thì người nhập chọn Giáo viên hay Cán bộ trước,
-    // thay vì form mở sẵn dạng giáo viên. Thêm từ chế độ xem Cán bộ / Giáo viên thì điền theo nó.
+    // Không chọn sẵn loại để người nhập tự chọn. Thêm từ cách xem Cán bộ, Giáo viên thì điền theo cách xem đó.
     staffType: null,
     position: null,
     department: "",
@@ -574,7 +565,7 @@ export const STAFF_EXTRA = {
     ...(r?.campus ? [{ label: "Cơ sở", value: r.campus.name }] : []),
     { label: "Số điện thoại", value: r?.phone ?? "—" },
     { label: "Email", value: r?.email ?? "—" },
-    // Môn dạy chỉ có nghĩa với giáo viên — hồ sơ cán bộ không hiện hai dòng "—" này.
+    // Chỉ giáo viên có môn dạy.
     ...(r?.staffType === "teacher"
       ? [
           { label: "Môn chính", value: r?.mainSubject?.name ?? "—" },

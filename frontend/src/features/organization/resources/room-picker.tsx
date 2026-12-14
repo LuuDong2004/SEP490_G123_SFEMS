@@ -32,17 +32,12 @@ export type RoomRow = {
 
 const ALL = "__all__";
 const NO_BUILDING = "none";
-/** Một trang của hộp chọn — vừa đúng chiều cao bảng, như hộp chọn cán bộ. */
 /** Số dòng hiện thêm mỗi lần cuộn tới đáy. */
 const PAGE_SIZE = 30;
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 
-/**
- * Chọn kho / phòng bằng HỘP THOẠI một lần bấm, cùng khuôn với hộp chọn cán bộ: ô tìm, lọc theo khối
- * nhà, bảng phân trang (mã · phòng · khối nhà · loại · tầng), bấm một dòng là xong. Chỉ phòng của
- * ĐÚNG trường tài sản.
- */
+/** Ô chọn phòng bằng hộp thoại: ô tìm, lọc theo khối nhà, bấm một dòng là chọn. Chỉ có phòng của trường đang chọn. */
 export function RoomPickerField({
   control,
   name,
@@ -64,12 +59,12 @@ export function RoomPickerField({
   schoolId: number | null | undefined;
   current?: { id: number; name?: string } | null;
   hideLabel?: boolean;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích ở dấu "?" cạnh nhãn. */
   hint?: string;
   placeholder?: string;
-  /** Có giá trị = ô bị khoá, hiện câu nhắc này ("Chọn trường trước"). */
+  /** Có giá trị thì khoá ô và hiện câu này, ví dụ "Chọn trường trước". */
   disabledHint?: string;
-  /** Gọi khi chọn (hoặc bỏ chọn) một phòng. */
+  /** Gọi khi chọn hoặc bỏ chọn một phòng. */
   onPicked?: (room: RoomRow | null) => void;
 }) {
   const { field, fieldState } = useController({
@@ -91,7 +86,6 @@ export function RoomPickerField({
   const selectedId = field.value?.id ?? null;
   const selected = rooms.find((r) => r.id === selectedId) ?? (selectedId === current?.id ? current : null);
 
-  // Khối nhà là Ô LỌC và là một cột, không còn là tiêu đề nhóm — bảng phân trang thì nhóm bị cắt giữa chừng.
   const [building, setBuilding] = useState(ALL);
   const buildings = useMemo(() => {
     const map = new Map<string, string>();
@@ -105,10 +99,10 @@ export function RoomPickerField({
       return !n || fold(`${r.name} ${r.code} ${r.building?.name ?? ""} ${r.roomType?.name ?? ""} ${r.managingStaff?.name ?? ""}`).includes(n);
     });
   }, [rooms, q, building]);
-  // Cuộn tới đâu hiện thêm tới đó, không phân trang "Trước / Sau" (trưởng nhóm 13/11/2026).
+  // Cuộn tới đâu hiện thêm tới đó.
   const more = useShowMore(shown.length, PAGE_SIZE);
   const pageRows = shown.slice(0, more.count);
-  // Mở hộp đã hiện tới phòng đang chọn.
+  // Mở hộp thì hiện tới phòng đang chọn.
   const openDialog = () => {
     const at = selectedId == null ? -1 : shown.findIndex((r) => r.id === selectedId);
     more.reveal(at + 1);
@@ -146,11 +140,10 @@ export function RoomPickerField({
         )}
         <ChevronDown className="text-muted-foreground size-4 shrink-0 opacity-60" />
       </button>
-      {/* Ô dùng useController, không nằm trong FormField: FormMessage không tự đọc được lỗi, phải truyền vào. */}
+      {/* Ô dùng useController, không nằm trong FormField nên phải truyền lỗi vào FormMessage. */}
       <FormMessage>{fieldState.error?.message}</FormMessage>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        {/* Cùng khuôn với hộp chọn cán bộ và hộp chọn thiết bị: hàng lọc, bảng một trang cao cố định, thanh chân. */}
         <DialogContent size="picker">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -172,7 +165,7 @@ export function RoomPickerField({
                   setQ(e.target.value);
                   more.reset();
                 }}
-                // Hộp này mở TRONG form của màn: Enter ở ô tìm không được submit form bên ngoài.
+                // Hộp này mở trong form khác nên chặn Enter ở ô tìm, nếu không form bên ngoài bị submit.
                 onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
                 placeholder="Tìm tên, mã phòng…"
                 className="rounded-full pl-8"
@@ -246,7 +239,6 @@ export function RoomPickerField({
             <LoadMore attach={more.attach} hasMore={more.hasMore} />
           </div>
 
-          {/* Số dòng đang hiện / tổng bên trái; nút bấm dồn về tay phải. */}
           <div className="flex flex-wrap items-center gap-3 border-t pt-4">
             <span className="text-muted-foreground me-auto text-sm">
               {more.hasMore ? <><span className="tabular-nums">{pageRows.length}</span> / </> : null}
@@ -254,13 +246,11 @@ export function RoomPickerField({
             </span>
             <div className="flex items-center gap-3">
               {selectedId ? (
-                // Nút "Bỏ chọn"
                 <Button type="button" variant="ghost" onClick={() => pick(null)}>
                   <X />
                   Bỏ chọn
                 </Button>
               ) : null}
-              {/* Nút "Đóng" */}
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Đóng
               </Button>

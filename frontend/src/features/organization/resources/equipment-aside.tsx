@@ -15,26 +15,14 @@ import type { BodyStats } from "@/features/organization/explorer/body-grid";
 import { hueColor, hueOf } from "./equipment-colors";
 import { EquipmentAdvancedFilter, FILTER_STATUSES, type AdvancedFilter } from "./equipment-advanced-filter";
 
-/**
- * Cột trái của màn Thiết bị: cây NHÓM THIẾT BỊ và cây ĐƠN VỊ (cơ quan quản lý → trường).
- * Một danh sách ba trăm tài sản trải phẳng không trả lời
- * được "trường này có gì" hay "máy chiếu ở đâu"; bấm một nút trên cây thì có ngay.
- *
- * <p>Chọn một nhóm là chọn cả nhánh (`catalogTree` — server tự gom nhóm con cháu);
- * chọn một cơ quan là mọi trường nó quản lý (`schoolBody`); chọn một trường là
- * `school.id`. Hai cây lọc độc lập và cộng dồn: "máy chiếu CỦA trường X".
- *
- * <p>Lựa chọn nhớ theo phiên của tab, như chỗ đang đứng ở màn Tổng quan trường.
- * Tài khoản chỉ thấy một trường thì không có cây đơn vị — chỉ còn một nút để bấm.
- */
 type Picked = { id: number | null; name: string; kind: "body" | "school" };
-/** Nút đang chọn ở tab Thiết bị: một LOẠI (thư mục) hoặc một mặt hàng. `id = null` ở loại = "Chưa phân loại". */
+/** Mục đang chọn ở cột trái: một loại hoặc một mặt hàng. Loại có `id = null` là "Chưa phân loại". */
 type CatalogPick = { kind?: "type" | "item"; id: number | null; name: string };
 type Selection = {
   catalog: CatalogPick | null;
   unit: Picked | null;
   subject?: { id: number | null; name: string } | null;
-  /** Bộ lọc nâng cao (nút "Bộ lọc" trên hàng công cụ): trạng thái, tình trạng — chọn được nhiều. */
+  /** Bộ lọc nâng cao trên hàng công cụ. */
   advanced?: AdvancedFilter;
 };
 
@@ -43,7 +31,7 @@ const EMPTY: Selection = { catalog: null, unit: null };
 
 function toFilters(sel: Selection): CrudFilter[] {
   const out: CrudFilter[] = [];
-  // Lựa chọn lưu từ bản trước không có `kind` — khi đó nó là một mặt hàng.
+  // Lựa chọn lưu từ bản cũ không có `kind`, khi đó nó là một mặt hàng.
   if (sel.catalog?.kind === "type") {
     out.push({ field: "catalogType", operator: "eq", value: sel.catalog.id ?? "none" });
   } else if (sel.catalog?.id != null) {
@@ -52,11 +40,11 @@ function toFilters(sel: Selection): CrudFilter[] {
   if (sel.subject) out.push({ field: "subject", operator: "eq", value: sel.subject.id ?? "none" });
   if (sel.unit?.kind === "school") out.push({ field: "school.id", operator: "eq", value: sel.unit.id });
   if (sel.unit?.kind === "body") out.push({ field: "schoolBody", operator: "eq", value: sel.unit.id ?? "none" });
-  // Tên tham số riêng (`assetStatus`, không phải `status`): bảng Theo tài sản đã dùng `status` cho nút "Đã ra khỏi sổ".
-  // Chỉ trạng thái còn trong bộ lọc: lựa chọn cũ đã lưu (vd. Hỏng) không còn ô để bỏ chọn thì bỏ qua.
+  // Tên tham số là `assetStatus` vì `status` đã dùng cho mục "Chỉ xem thiết bị đã ra khỏi sổ".
+  // Trạng thái đã lưu mà không còn trong bộ lọc thì bỏ qua.
   const statuses = (sel.advanced?.statuses ?? []).filter((s) => (FILTER_STATUSES as readonly string[]).includes(s));
   if (statuses.length) out.push({ field: "assetStatus", operator: "eq", value: statuses.join(",") });
-  // Chỉ tình trạng còn trong bộ lọc: lựa chọn Hỏng đã lưu từ trước thì bỏ qua.
+  // Tình trạng đã lưu mà không còn trong bộ lọc thì bỏ qua.
   const conditions = (sel.advanced?.conditions ?? []).filter((c) => c in EQUIPMENT_CONDITION_LABELS);
   if (conditions.length) out.push({ field: "condition", operator: "eq", value: conditions.join(",") });
   if (sel.advanced?.catalogScope) out.push({ field: "catalogScope", operator: "eq", value: sel.advanced.catalogScope });
@@ -65,10 +53,7 @@ function toFilters(sel: Selection): CrudFilter[] {
 
 export function EquipmentAside({ onFiltersChange }: { onFiltersChange: (filters: CrudFilter[]) => void }) {
   const [stored, setSel] = usePersistentState<Selection>("equipment.aside", EMPTY);
-  // Bản cũ lưu lựa chọn một MẶT HÀNG trên cây — cột này giờ chỉ lọc theo loại / môn; mặt
-  // hàng mở từ dòng của bảng tổng hợp. Bỏ lựa chọn cũ đó thay vì lọc ngầm.
-  // Cây Đơn vị cũng đã bỏ (lọc theo trường nằm trên hàng công cụ): lựa chọn "cả một cơ quan" lưu từ trước
-  // không còn chỗ nào hiện ra, nên cũng bỏ.
+  // Bỏ các lựa chọn lưu từ bản cũ không còn chỗ hiển thị (một mặt hàng, cả một cơ quan), tránh lọc ngầm.
   const sel: Selection = {
     ...stored,
     catalog: stored.catalog && stored.catalog.kind !== "type" ? null : stored.catalog,
@@ -77,7 +62,7 @@ export function EquipmentAside({ onFiltersChange }: { onFiltersChange: (filters:
 
   useEffect(() => {
     onFiltersChange(toFilters(sel));
-    // Chỉ theo lựa chọn — hàm của trang cha đổi mỗi lần vẽ.
+    // Chỉ chạy theo lựa chọn, vì hàm của component cha đổi mỗi lần vẽ.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(sel)]);
 
@@ -87,12 +72,11 @@ export function EquipmentAside({ onFiltersChange }: { onFiltersChange: (filters:
     [bodyResult],
   );
   const schoolCount = bodies.reduce((n, b) => n + b.schools, 0);
-  // Tài khoản thấy nhiều trường mới có gì để lọc theo trường.
+  // Chỉ tài khoản thấy nhiều trường mới có ô lọc theo trường.
   const showUnits = schoolCount > 1;
 
-  // Ô lọc theo MỘT trường nằm trên hàng công cụ của bảng, cạnh ô tìm — cùng chỗ với các danh sách khác.
-  // Trạng thái lọc sống ở cột này nên ô được đưa lên đó bằng portal; chỗ đặt xuất hiện sau khi bảng vẽ xong
-  // và đổi theo chế độ xem — `useToolbarFilterSlot` báo mỗi khi nó có / mất.
+  // Trạng thái lọc giữ ở cột này nhưng ô lọc nằm trên hàng công cụ của bảng nên đưa lên bằng portal.
+  // `useToolbarFilterSlot` báo khi chỗ đặt xuất hiện hoặc mất.
   const slot = useToolbarFilterSlot();
   const advanced = sel.advanced ?? { statuses: [], conditions: [] };
   const toolbar = slot
@@ -119,9 +103,6 @@ export function EquipmentAside({ onFiltersChange }: { onFiltersChange: (filters:
       )
     : null;
 
-  // Cột trái luôn đứng yên (trưởng nhóm 24/11/2026), kể cả khi trường đang lọc chưa có thiết bị nào: cột tự ẩn thì
-  // bảng nhảy sang trái và người dùng tưởng mất bộ lọc.
-
   return (
     <aside className="bg-card shadow-e1 flex min-h-0 flex-col overflow-hidden rounded-lg border max-lg:max-h-[28rem] lg:h-full">
       {toolbar}
@@ -138,10 +119,7 @@ export function EquipmentAside({ onFiltersChange }: { onFiltersChange: (filters:
   );
 }
 
-/**
- * Một dòng của cây. Cột mũi tên chỉ có khi cây THẬT SỰ có nhánh (`branchy`) — một
- * danh sách phẳng mà vẫn chừa chỗ mũi tên thì mọi dòng bị đẩy lệch sang phải.
- */
+/** Một dòng của cột trái. Chỉ chừa chỗ cho mũi tên khi có nhánh (`branchy`). */
 export function AsideRow({
   depth = 0,
   branchy = false,
@@ -167,11 +145,11 @@ export function AsideRow({
   icon: ReactNode;
   label: ReactNode;
   count?: number;
-  /** Nhạt đi — đơn vị chưa có thiết bị nào, để mắt lướt qua. */
+  /** Làm nhạt mục chưa có thiết bị nào. */
   dim?: boolean;
-  /** Mờ và không bấm được — mục không có thiết bị nào trong lựa chọn của nhóm kia. */
+  /** Mờ và không bấm được, khi mục không có thiết bị trong lựa chọn của nhóm kia. */
   disabled?: boolean;
-  /** Dòng "Tất cả" trên đầu: chữ đậm hơn, không thụt. */
+  /** Dòng "Tất cả" trên đầu. */
   root?: boolean;
 }) {
   return (
@@ -188,7 +166,6 @@ export function AsideRow({
       style={{ paddingInlineStart: `${6 + depth * 16}px` }}
     >
       {branchy ? (
-        // Nút "Thu gọn / Mở rộng"
         <button
           type="button"
           onClick={onToggle}
@@ -220,12 +197,6 @@ export function AsideRow({
   );
 }
 
-/**
- * Biểu tượng theo kiểu trình quản lý tệp: nhóm là thư mục vàng (mở/đóng theo nhánh), thiết bị
- * là hộp nhỏ nhạt màu. Màu vàng/sắc thương hiệu giữ nguyên cả khi dòng đang chọn — chữ và nền
- * đã nói "đang chọn", đổi màu biểu tượng nữa thì mất dấu nó là thư mục hay lá.
- */
-
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 
@@ -233,9 +204,8 @@ type SummaryRow = { type_id: number | null; type: string | null; subject_id: num
 type Facet = { id: number | null; name: string; qty: number };
 
 /**
- * Gộp theo một khoá (loại / môn); khoá rỗng thành một mục "Chưa …" ở cuối. Đếm SỐ HỒ SƠ thiết bị
- * (một tài sản = 1, một lô vật tư = 1), không cộng số lượng: một loại gồm nhiều mặt hàng khác đơn
- * vị (kg, bình, cái) thì tổng số lượng không nghĩa gì — "Hóa học 86,75" là cộng kg với bình.
+ * Gộp theo một khoá (loại hoặc môn), khoá rỗng thành mục "Chưa …" ở cuối.
+ * Đếm số hồ sơ thiết bị, không cộng số lượng vì các mặt hàng khác đơn vị (kg, bình, cái).
  */
 function facets(rows: SummaryRow[], id: (r: SummaryRow) => number | null, name: (r: SummaryRow) => string | null, none: string): Facet[] {
   const map = new Map<string, Facet>();
@@ -249,12 +219,8 @@ function facets(rows: SummaryRow[], id: (r: SummaryRow) => number | null, name: 
 }
 
 /**
- * Lọc nhanh theo LOẠI thiết bị và theo MÔN HỌC — thay cho cây loại → mặt hàng: cây lặp lại
- * đúng các dòng của bảng tổng hợp, và số trên nhánh là số mặt hàng trong danh mục chứ không
- * phải số thiết bị. Ở đây số cạnh mỗi mục là SỐ LƯỢNG thiết bị thật trong phạm vi (cùng
- * nguồn với bảng: `/equipment/summary`), và chỉ hiện loại / môn đang có thiết bị. Chọn loại
- * và môn cộng dồn ("máy móc của môn Tin học"), và số của nhóm này tính trong lựa chọn của nhóm
- * kia; mặt hàng thì mở từ dòng của bảng.
+ * Lọc nhanh theo loại thiết bị và theo môn học, chọn cả hai thì cộng dồn. Số cạnh mỗi mục lấy từ
+ * `/equipment/summary`.
  */
 function Facets({
   query, unitFilters, type, subject, onType, onSubject, onClear,
@@ -275,8 +241,7 @@ function Facets({
     queryFn: ({ signal }) => kyInstance.get("equipment/summary", { signal,  searchParams: search }).json<{ rows: SummaryRow[] }>(),
   });
   const rows = data?.rows ?? [];
-  // Đủ mọi loại thiết bị và mọi môn trong danh mục (đang dùng), như cột trái màn CSVC: trường chưa có thiết bị vẫn thấy
-  // cả bộ lọc, mỗi mục số 0, mờ, không bấm được — thay vì một cột trống trơn.
+  // Lấy đủ mọi loại và môn trong danh mục để trường chưa có thiết bị vẫn thấy bộ lọc, mục không có thiết bị thì ghi 0.
   const { result: typeList } = useList<{ id: number; name: string }>({
     resource: "equipment_types",
     pagination: { pageSize: 200 },
@@ -289,10 +254,8 @@ function Facets({
     filters: [{ field: "active", operator: "eq", value: true }],
     sorters: [{ field: "sortOrder", order: "asc" }],
   });
-  // Hai nhóm LỌC CHÉO nhau: số cạnh một loại là số thiết bị của loại đó TRONG MÔN đang chọn, và
-  // ngược lại. Danh sách mục vẫn đủ (mọi loại / môn đang có thiết bị) và giữ nguyên thứ tự; mục
-  // về 0 trong lựa chọn của nhóm kia thì MỜ và không bấm được — không biến mất, để người dùng vẫn
-  // thấy cả bộ lọc, nhưng không chọn ra được một bảng trống.
+  // Hai nhóm lọc chéo nhau: số cạnh một loại là số thiết bị của loại đó trong môn đang chọn, và ngược lại.
+  // Mục về 0 thì mờ và không bấm được, không ẩn đi.
   const inType = (r: SummaryRow) => !type || type.kind !== "type" || (r.type_id ?? null) === type.id;
   const inSubject = (r: SummaryRow) => !subject || (r.subject_id ?? null) === subject.id;
   const total = rows.filter((r) => inType(r) && inSubject(r)).reduce((n, r) => n + Number(r.records ?? 0), 0);
@@ -305,7 +268,7 @@ function Facets({
   };
   const typeOf = (list: SummaryRow[]) => facets(list, (r) => r.type_id, (r) => r.type, "Chưa phân loại");
   const subjectOf = (list: SummaryRow[]) => facets(list, (r) => r.subject_id, (r) => r.subject, "Chưa gắn môn");
-  // Mục của danh mục (số 0) cộng mục đang có thiết bị; trùng id thì giữ một.
+  // Các mục của danh mục cộng các mục đang có thiết bị, trùng id thì giữ một.
   const withCatalog = (have: Facet[], list: { id: number; name: string }[] | undefined) => {
     const ids = new Set(have.map((f) => String(f.id)));
     const extra = (list ?? []).filter((x) => !ids.has(String(x.id))).map((x) => ({ id: x.id, name: x.name, qty: 0 }));
@@ -316,13 +279,9 @@ function Facets({
 
   return (
     <>
-      {/* Dải đầu cùng chiều cao với hàng công cụ của bảng bên phải (62px: nút chuyển chế độ xem cao hơn ô tìm một chút),
-          nên "Tất cả thiết bị" nằm ngang ô tìm kiếm. */}
       <div className="shrink-0 border-b px-2 py-[13px]">
         <AsideRow root selected={!type && !subject} onClick={onClear} icon={<LayoutGrid />} label="Tất cả thiết bị" count={total} />
       </div>
-      {/* `scrollbar-gutter: stable` giữ sẵn chỗ cho thanh cuộn: mở một nhánh làm cây dài ra,
-          thanh cuộn hiện lên mà không bóp hẹp nội dung, nên các dòng không xê dịch. */}
       <div className="no-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
       <p className="text-overline text-muted-foreground px-2 pt-1 pb-0.5">Loại thiết bị</p>
       {types.map((f) => (

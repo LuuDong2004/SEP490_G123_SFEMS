@@ -22,7 +22,7 @@ import { CredentialsDialog, type Issued } from "@/features/organization/explorer
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Vai phía trường (vai loại trường, docs/kien-truc/11 §11). */
+/** Các vai phía trường. */
 const ROLES = [
   { code: "SCHOOL_STAFF", label: "Cán bộ thiết bị (CSVC)" },
   { code: "SCHOOL_LEADER", label: "Lãnh đạo trường" },
@@ -59,8 +59,8 @@ function toIssued(res: IssuedResponse): Issued {
 }
 
 /**
- * Hộp thoại thêm (`user` rỗng) / sửa một tài khoản của trường. Sửa: họ tên, email, vai, khoá / mở;
- * kèm đặt lại mật khẩu và xoá. Mật khẩu không bao giờ gõ ở đây — máy sinh, hiện một lần.
+ * Hộp thoại thêm (`user` rỗng) hoặc sửa một tài khoản của trường, kèm đặt lại mật khẩu và xoá.
+ * Mật khẩu do backend sinh và chỉ hiện một lần.
  */
 function UserDialog({ open, user, onClose, onIssued }: {
   open: boolean;
@@ -78,7 +78,7 @@ function UserDialog({ open, user, onClose, onIssued }: {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { open: notify } = useNotification();
   const invalidate = useInvalidate();
-  // Chính mình: không tự đổi vai / tự khoá (máy chủ cũng chặn) — tự khoá mình là mất lối vào.
+  // Không tự đổi vai, tự khoá tài khoản của mình, backend cũng chặn.
   const self = !!user && String(user.id) === String(getIdentity()?.id);
   const mayDelete = useCan({ resource: "school_users", action: "delete" }).data?.can ?? false;
   const usernameError = user ? undefined : textError("USERNAME", "Tên đăng nhập", username, 100);
@@ -180,7 +180,6 @@ function UserDialog({ open, user, onClose, onIssued }: {
         <DialogFooter className="sm:justify-between">
           {user ? (
             <div className="flex gap-2">
-              {/* Nút "Đặt lại mật khẩu" */}
               <Button type="button" variant="outline" disabled={busy}
                 onClick={() => run(async () => {
                   const res = await kyInstance.post(`school_users/${user.id}/password`).json<IssuedResponse>();
@@ -191,7 +190,6 @@ function UserDialog({ open, user, onClose, onIssued }: {
                 Đặt lại mật khẩu
               </Button>
               {mayDelete ? (
-                // Nút "Bấm lần nữa để xoá / Xoá"
                 <Button type="button" variant={confirmDelete ? "destructive" : "ghost"} disabled={busy}
                   onClick={() => (confirmDelete
                     ? run(async () => {
@@ -207,9 +205,7 @@ function UserDialog({ open, user, onClose, onIssued }: {
             </div>
           ) : <span />}
           <div className="flex gap-2">
-            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
-            {/* Nút "Lưu / Thêm tài khoản" */}
             <Button type="button" disabled={busy || invalid || (!user && (!username || !fullName))} onClick={() => void save()}>
               {user ? "Lưu" : "Thêm tài khoản"}
             </Button>
@@ -221,9 +217,9 @@ function UserDialog({ open, user, onClose, onIssued }: {
 }
 
 /**
- * "Tài khoản của trường" (Quản trị hệ thống) — lãnh đạo trường quản trị tài khoản đăng nhập của
- * trường mình qua `/school_users` (quyền `school_users:*`). Máy chủ tự giới hạn trong trường và
- * trong ba vai phía trường.
+ * Màn "Tài khoản của trường": lãnh đạo trường quản lý tài khoản của trường mình qua `/school_users` (quyền
+ * `school_users:*`).
+ * Backend giới hạn trong trường và trong các vai phía trường.
  */
 export function SchoolUsersPage() {
   const [dialog, setDialog] = useState<{ open: boolean; user: any | null }>({ open: false, user: null });

@@ -41,7 +41,7 @@ const GROUP_LABELS: Record<ReadinessGroup, string> = {
   handover: "Giao nhận và tệp đính kèm",
 };
 
-/** Đưa con trỏ tới một ô theo tên (`data-field`, không thì thuộc tính `name`), cuộn ô vào giữa màn hình. */
+/** Đưa con trỏ tới một ô theo `data-field` hoặc thuộc tính `name`, cuộn ô vào giữa màn hình. */
 function focusField(name: string) {
   const box = document.querySelector<HTMLElement>(`[data-field="${name}"]`);
   const el = box?.querySelector<HTMLElement>("input:not([type=hidden]), textarea, button[role=combobox], button")
@@ -51,25 +51,15 @@ function focusField(name: string) {
 }
 
 /**
- * Thân form Lập / Sửa phiếu ghi tăng — MỘT TRANG, hai cột (mẫu chốt 13/11/2026). Cột trái, từ trên xuống:
- *
- * <ol>
- *   <li>"Thông tin phiếu" (`IntakeSourceCard`): nguồn hình thành, nguồn kinh phí, ngày nhập, năm học; rồi khối chứng từ
- *       mang tên theo nguồn, kèm tệp chứng từ;</li>
- *   <li>"Danh sách thiết bị ghi tăng": ô tìm ở đầu bảng, bảng lưới, ⌄ mở chi tiết ngay dưới dòng;</li>
- *   <li>"Giao nhận": người giao, người nhận, chức vụ, kết quả kiểm tra, số biên bản, ghi chú.</li>
- * </ol>
- *
- * Cột phải dính khi cuộn: tổng giá trị và tóm tắt; "Trước khi trình" (thanh tiến độ, đúng những chỗ còn thiếu, bấm
- * là tới ô đó); "Khi được duyệt" (sẽ sinh bao nhiêu hồ sơ, bao nhiêu lô). Lưu nháp / Trình duyệt ở đầu trang
- * (`header`), không còn thanh chân đè lên nội dung.
- *
- * <p>"Trình" = lưu rồi trình trong một lần bấm; cùng luật máy chủ kiểm lúc trình.
+ * Thân form lập, sửa phiếu ghi tăng, hai cột.
+ * Cột trái: Thông tin phiếu (`IntakeSourceCard`), Hoá đơn và thiết bị, Giao nhận.
+ * Cột phải: tổng giá trị, "Trước khi trình" (những chỗ còn thiếu, bấm là tới ô đó), "Khi được duyệt".
+ * "Trình duyệt" là lưu rồi trình, cùng luật backend kiểm lúc trình.
  */
 export function IntakeFormBody({ record, onFinish, header }: {
   record?: any;
   onFinish: (values: any) => Promise<any> | void;
-  /** Đầu trang (Lập / Sửa) — form đưa vào đó hai nút Lưu nháp, Trình duyệt. */
+  /** Đầu trang, form đưa các nút Lưu nháp, Trình duyệt vào đây. */
   header: (actions: ReactNode) => ReactNode;
 }) {
   const form = useFormContext();
@@ -79,20 +69,20 @@ export function IntakeFormBody({ record, onFinish, header }: {
   const invalidate = useInvalidate();
   const { open } = useNotification();
   const config = useVoucherForm("equipment_intakes");
-  // Phiếu hệ thống VỪA LẬP SẴN khi chọn kế hoạch mua sắm (`?fresh=1`): người dùng chưa quyết lưu. Rời màn thì hỏi
-  // "Lưu nháp?" — không lưu thì xoá phiếu đó (trưởng nhóm 14/11/2026: thoát không tự lưu nháp, về danh sách).
+  // Phiếu do hệ thống lập sẵn khi chọn kế hoạch mua sắm (`?fresh=1`), người dùng chưa quyết lưu.
+  // Rời màn thì hỏi "Lưu nháp?", không lưu thì xoá phiếu đó.
   const [params] = useSearchParams();
   const saved = useRef(false);
   const markSaved = () => { saved.current = true; };
-  // Ghi nhận NGAY lúc mở: đường dẫn bị viết lại sau khi trang tải (mất `?fresh=1`).
+  // Ghi nhận ngay lúc mở vì `?fresh=1` bị mất sau khi trang tải.
   const openedFresh = useRef(params.get("fresh") === "1");
-  // Cùng giá trị, đọc được lúc render: phiếu lập sẵn từ kế hoạch điền người nhận mặc định như lập tay (B10).
+  // Cùng giá trị nhưng đọc được lúc render, để điền người nhận mặc định như khi lập tay.
   const [freshAtOpen] = useState(() => params.get("fresh") === "1");
   const isFresh = () => openedFresh.current && record?.status === "DRAFT" && !saved.current;
   const values = useWatch({ control }) as any;
-  // D-018 (PN-01, MSG07): Refine chỉ bật hỏi khi rời màn lúc một ô bắn sự kiện "change". Chọn nguồn hình thành, thêm
-  // dòng từ danh mục, tách / gộp dòng… ghi bằng setValue / insert nên không bật, rời màn là mất. Bật theo isDirty của
-  // form, chỉ sau khi người dùng đã thao tác trên form: hiệu ứng tự điền lúc nạp phiếu không phải thay đổi của họ.
+  // Refine chỉ hỏi khi rời màn nếu có ô bắn sự kiện "change", còn chọn nguồn, thêm dòng… ghi bằng setValue nên không
+  // tính.
+  // Vì vậy bật theo isDirty của form, và chỉ sau khi người dùng đã thao tác (bỏ qua phần tự điền lúc nạp phiếu).
   const { isDirty, submitCount } = useFormState({ control });
   const { setWarnWhen } = useWarnAboutChange();
   const userActed = useRef(false);
@@ -105,29 +95,28 @@ export function IntakeFormBody({ record, onFinish, header }: {
   const originId = values.originSource?.id;
   const rule = ruleOf(originId);
   const originCode = origins.find((o) => String(o.id) === String(originId ?? ""))?.systemKey;
-  // Cấp trên (Sở / UBND) mua tập trung rồi giao về — `details.centralized` (trưởng nhóm 17/11/2026).
+  // Cấp trên mua tập trung rồi giao về (`details.centralized`).
   const centralized = isCentralized(originCode, values.details?.centralized);
   const [busy, setBusy] = useState<"save" | "submit" | null>(null);
   const [reveal, setReveal] = useState<{ index: number; at: number } | null>(null);
-  // Ba khối thu gọn được (trưởng nhóm 13/11/2026). Bấm một mục "Trước khi trình" hay lưu hỏng thì mở hết ra rồi
-  // mới tới ô — ô nằm trong khối đang thu gọn thì không cuộn tới được.
+  // Ba khối thu gọn được. Bấm mục "Trước khi trình" hoặc lưu hỏng thì mở hết, vì không cuộn tới được ô trong khối đang
+  // thu gọn.
   const [opened, setOpened] = useState({ info: true, lines: true, handover: true });
   const toggle = (key: keyof typeof opened) => setOpened((o) => ({ ...o, [key]: !o[key] }));
-  // Mở mọi hoá đơn đang thu gọn: ô cần tới có thể nằm trong một hoá đơn.
+  // Mở mọi hoá đơn đang thu gọn vì ô cần tới có thể nằm trong đó.
   const [expandAt, setExpandAt] = useState(0);
   const openAll = (then: () => void) => {
     setOpened({ info: true, lines: true, handover: true });
     setExpandAt(Date.now());
     setTimeout(then, 0);
   };
-  // Lãnh đạo trường là người DUYỆT phiếu nhập — không có nút Trình; phiếu đã lưu thì theo
-  // danh sách hành động máy chủ trả về.
+  // Lãnh đạo trường là người duyệt nên không có nút Trình. Phiếu đã lưu thì theo danh sách hành động backend trả về.
   const canApprove = useCan({ resource: "equipment_intakes", action: "approve" }).data?.can ?? false;
   const { perspective } = usePerspective();
   const maySubmit = record ? (record._actions ?? ["submit"]).includes("submit") : !(canApprove && perspective === "school");
   const chooseSchool = !record && perspective !== "school";
 
-  // Đọc ĐÚNG các thiết bị mà các dòng đang dùng — danh mục có hơn một nghìn thiết bị.
+  // Chỉ đọc các thiết bị mà các dòng đang dùng.
   const catalogIds: number[] = [...new Set(lines.map((l: any) => Number(l?.catalog?.id)).filter((id: number) => Number.isFinite(id) && id > 0))];
   const { result: catalogList } = useMany<any>({
     resource: "equipment_catalogs",
@@ -140,13 +129,13 @@ export function IntakeFormBody({ record, onFinish, header }: {
   const documents = (values.documents ?? []) as any[];
   const documentIds = documents.map((d) => Number(d?.id)).filter((id) => Number.isFinite(id) && id > 0);
   const files = useIntakeFiles(record?.id, documentIds, pending.files);
-  // Tệp của chính phiếu (quyết định giao / biên bản bàn giao khi mua tập trung) — không tính tệp hoá đơn.
+  // Tệp của chính phiếu (quyết định giao, biên bản bàn giao khi mua tập trung), không tính tệp hoá đơn.
   const ownFiles = useIntakeFiles(record?.id, [], pending.files);
   const docFileCounts = useDocumentFileCounts(documentIds);
   const queryClient = useQueryClient();
   const noun = documentNoun(originCode);
 
-  // "Trước khi trình": luật máy chủ kiểm lúc trình + lỗi của từng ô đang có trên form + tệp đính kèm.
+  // "Trước khi trình": luật backend kiểm lúc trình, lỗi của từng ô trên form và tệp đính kèm.
   const errors = form.formState.errors as any;
   const fieldErrors: ReadinessItem[] = [];
   const pushError = (field: string, group: ReadinessGroup) => {
@@ -169,7 +158,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
       noun,
       hasFile: (d) => (d?.id ? (docFileCounts.get(Number(d.id)) ?? 0) > 0 : (d?.pendingFiles ?? []).length > 0),
     }),
-    // Hàng mua: tệp theo từng hoá đơn (mục ở trên). Nguồn khác: ít nhất một tệp — của chứng từ hoặc ở khối Giao nhận.
+    // Hàng mua cần tệp theo từng hoá đơn. Nguồn khác cần ít nhất một tệp, của chứng từ hoặc ở khối Giao nhận.
     ...(centralized ? [{
       key: "files", label: "Đính kèm quyết định giao / biên bản bàn giao", group: "handover" as const, field: "attachments",
       ok: ownFiles.length > 0,
@@ -180,16 +169,16 @@ export function IntakeFormBody({ record, onFinish, header }: {
     ...fieldErrors,
   ];
   const missing = items.filter((i) => !i.ok);
-  // Thông tin phiếu chưa khai xong thì chưa thêm thiết bị (trưởng nhóm 13/11/2026): dòng thiết bị đọc nguồn hình thành,
-  // nguồn kinh phí của phiếu. Chỉ các ô bắt buộc của hàng đầu — chứng từ (hoá đơn…) đòi lúc trình, không chặn ở đây.
+  // Chưa khai xong các ô bắt buộc của Thông tin phiếu thì chưa thêm được thiết bị, vì dòng thiết bị đọc nguồn hình
+  // thành của phiếu.
   const headMissing = [
     chooseSchool && (values.school?.id == null || values.school?.id === "") ? "trường" : null,
     originId == null || originId === "" ? "nguồn hình thành" : null,
     rule?.noteRequired && !String(values.originNote ?? "").trim() ? "ghi rõ nguồn hình thành" : null,
   ].filter(Boolean);
   const linesLocked = headMissing.length ? `Khai ${headMissing.join(", ")} trước` : undefined;
-  // Phiếu lập từ đề xuất trong kế hoạch / biên bản kiểm kê: chỉ ghi tăng thiết bị của phiếu nguồn, không quá số còn lại
-  // (máy chủ chặn lúc lưu — checkSource). Nút thêm mở danh sách thiết bị của phiếu nguồn: tách nhiều hoá đơn được.
+  // Phiếu lập từ đề xuất mua sắm hoặc biên bản kiểm kê: chỉ ghi tăng thiết bị của phiếu nguồn, không quá số còn lại
+  // (backend chặn ở checkSource).
   const source = record?.source as { resource?: string; id?: number | null } | null | undefined;
   const sourceKind = source?.id == null ? undefined
     : source.resource === "purchase_proposals" ? "plan" as const
@@ -212,7 +201,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
     }
   });
 
-  /** Không lưu được: mở dòng đầu tiên dính lỗi, không thì tới ô đầu tiên báo lỗi. */
+  /** Không lưu được thì mở dòng đầu tiên có lỗi, không có thì tới ô đầu tiên báo lỗi. */
   const onInvalid = (errs: any) => openAll(() => {
     const bad = Array.isArray(errs?.lines) ? errs.lines.findIndex((e: any) => !!e) : lines.findIndex((l) => lineSaveProblem(l));
     if (bad >= 0) setReveal({ index: bad, at: Date.now() });
@@ -222,14 +211,14 @@ export function IntakeFormBody({ record, onFinish, header }: {
     }
   });
 
-  // Tệp chọn lúc lập phiếu được đẩy lên ngay sau khi phiếu có id.
+  // Tệp chọn lúc lập phiếu được tải lên sau khi phiếu có id.
   const finish = async (formValues: any) => {
     const res: any = await onFinish(toPayload(formValues));
     await pending.uploadTo(res?.data?.id);
     await uploadDocumentFiles(formValues, res?.data);
     return res;
   };
-  /** Tệp chọn ở hoá đơn CHƯA lưu: hoá đơn thứ i của form ↔ hoá đơn số i+1 của phiếu vừa lưu. */
+  /** Tải tệp của hoá đơn chưa lưu: hoá đơn thứ i trên form ứng với hoá đơn số i+1 của phiếu vừa lưu. */
   const uploadDocumentFiles = async (formValues: any, saved: any) => {
     const savedDocs: any[] = saved?.documents ?? [];
     const formDocs: any[] = formValues?.documents ?? [];
@@ -266,7 +255,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
     }
   }, onInvalid);
 
-  // Hộp hỏi khi rời màn: thêm nút "Lưu nháp" (lưu rồi đi tiếp); phiếu lập sẵn mà chọn không lưu thì xoá nó.
+  // Hộp hỏi khi rời màn có thêm nút "Lưu nháp". Phiếu lập sẵn mà không lưu thì xoá.
   useLeaveOptions({
     save: () => new Promise<boolean>((resolve) => {
       void form.handleSubmit(async (formValues) => {
@@ -285,7 +274,6 @@ export function IntakeFormBody({ record, onFinish, header }: {
       void invalidate({ resource: "equipment_intakes", invalidates: ["list"] });
     },
     force: isFresh,
-    // Một câu, không dòng phụ (trưởng nhóm 14/11/2026).
     title: "Thông tin phiếu ghi tăng chưa được lưu",
     message: "",
   });
@@ -294,7 +282,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
     setBusy("submit");
     let id: number | undefined;
     try {
-      // Lưu hỏng thì Refine đã tự báo lỗi — chỉ dừng lại.
+      // Lưu hỏng thì Refine đã báo lỗi, chỉ dừng lại.
       const res: any = await finish(formValues).catch(() => null);
       id = res?.data?.id ?? record?.id;
       if (!res || !id) return;
@@ -305,17 +293,16 @@ export function IntakeFormBody({ record, onFinish, header }: {
       show("equipment_intakes", id, "replace");
     } catch (error) {
       open?.({ type: "error", message: await errorMessage(error), description: "Đã lưu nháp nhưng chưa trình được" });
-      // Lập mới mà lưu được, trình hỏng: sang màn SỬA của chính phiếu vừa lưu. Đứng lại ở màn lập thì bấm "Trình duyệt"
-      // lần nữa là lưu thêm một phiếu nháp mới — mỗi lần thử lại đẻ một bản trùng.
+      // Lưu được mà trình hỏng thì sang màn sửa của phiếu vừa lưu. Ở lại màn lập thì bấm lại sẽ tạo thêm một phiếu nháp
+      // trùng.
       if (!record?.id && id) edit("equipment_intakes", id, "replace");
     } finally {
       setBusy(null);
     }
   }, onInvalid);
 
-  // Dấu * của ô bắt buộc LÚC TRÌNH (lưu nháp không đòi): biên bản giao nhận và, với hàng mua sắm, chứng từ.
-  // Cấp trên mua tập trung (trưởng nhóm 17/11/2026): quyết định giao + biên bản bàn giao của CẢ phiếu — khối riêng ở đầu
-  // "Thông tin giao nhận", bắt buộc lúc trình (cùng `requireAssignment` máy chủ).
+  // Dấu * của ô bắt buộc khi trình (lưu nháp không đòi): biên bản giao nhận và chứng từ của hàng mua.
+  // Mua tập trung thì bắt buộc quyết định giao và biên bản bàn giao của cả phiếu, cùng `requireAssignment` ở backend.
   const decisionFields = (config?.sections ?? []).filter((s) => s.when?.field === "centralized").flatMap((s) => s.fields)
     .filter((f) => f.key !== "centralized");
   const submitRequired = new Set<string>([
@@ -324,7 +311,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
   ]);
   const handoverFields = (config?.sections ?? []).filter((s) => !s.when).flatMap((s) => s.fields);
 
-  // "Khi được duyệt": nói trước hệ thống sẽ sinh gì — mỗi cái một hồ sơ, mỗi dòng vật tư một lô.
+  // "Khi được duyệt": số hồ sơ và số lô sẽ sinh ra, mỗi cái một hồ sơ, mỗi dòng vật tư một lô.
   const trackingOf = (l: any) => l?.trackingType ?? catalogs.get(Number(l?.catalog?.id))?.trackingType;
   const serialUnits = lines.filter((l) => trackingOf(l) !== "bulk").reduce((s, l) => s + Number(l?.receivedQuantity ?? 0), 0);
   const bulkLines = lines.filter((l) => trackingOf(l) === "bulk" && Number(l?.receivedQuantity ?? 0) > 0).length;
@@ -336,7 +323,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
   const doc = docMetaOf(originCode);
   const done = items.length - missing.length;
   const join = (parts: unknown[]) => parts.filter((x) => x != null && x !== "").join(" · ");
-  /** Chỗ còn thiếu trong dòng tóm tắt in chữ đỏ — thu gọn khối vẫn thấy ngay cần khai gì. */
+  /** Chỗ còn thiếu trong dòng tóm tắt in màu đỏ. */
   const missingText = (text: string) => <span className="text-destructive">{text}</span>;
   const infoParts: ReactNode[] = [
     originName ? (values.originNote ? `${originName} (${values.originNote})` : originName) : missingText("Chưa chọn nguồn hình thành"),
@@ -348,8 +335,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
     join(handoverFields.map((f) => values.details?.[f.key])) || missingText("Chưa khai"),
     files.length ? `${files.length} tệp` : missingText("Chưa có tệp"),
   ]);
-  // Ghi chú lấp nốt hàng cuối của lưới bốn cột, không đứng riêng một hàng dài.
-  // Khối Giao nhận chia hai bên + phần chung; ô nào cấu hình thêm mà không thuộc hai bên thì vào phần chung.
+  // Khối Giao nhận chia hai bên và phần chung. Ô nào không thuộc hai bên thì vào phần chung.
   const GIVER_KEYS = ["deliveredBy", "delivererPhone"];
   const RECEIVER_KEYS = ["receiverName", "receiverPosition"];
   const giverFields = handoverFields.filter((f) => GIVER_KEYS.includes(f.key));
@@ -374,18 +360,16 @@ export function IntakeFormBody({ record, onFinish, header }: {
         : f.key === "handoverMinutesNo" ? "VD: 15/BB-THCS" : f.key === "assignmentDecisionNo" ? "VD: 1234/QĐ-SGDĐT" : undefined} />
   );
 
-  // Lưu nháp / Trình duyệt đứng ngay dưới "Trước khi trình" (trưởng nhóm 13/11/2026): xem còn thiếu gì rồi bấm.
+  // Nút Lưu nháp, Trình duyệt đứng dưới "Trước khi trình".
   const actions = (
     <div className="grid gap-2">
       {linesError ? <span className="text-destructive text-xs">{linesError}</span> : null}
       <div className={cn("grid gap-2", maySubmit && "grid-cols-2")}>
-      {/* Nút "Lưu nháp" */}
       <Button type="button" variant={maySubmit ? "outline" : "default"} disabled={busy != null} onClick={() => void save()}>
         {busy === "save" ? <Loader2 className="animate-spin" /> : <Save />}
         Lưu nháp
       </Button>
       {maySubmit ? (
-        // Nút "Trình duyệt"
         <Button type="button" disabled={busy != null || missing.length > 0}
           title={missing.length ? `Còn ${missing.length} chỗ trong "Trước khi trình"` : "Lưu và trình lãnh đạo trường duyệt"}
           onClick={() => void saveAndSubmit()}>
@@ -399,22 +383,21 @@ export function IntakeFormBody({ record, onFinish, header }: {
 
   return (
     <form
-      // Sự kiện React đi qua cả portal: bấm trong hộp chọn thiết bị, chọn nguồn cũng tính là thao tác trên form.
+      // Sự kiện React đi qua cả portal nên thao tác trong hộp chọn cũng tính là thao tác trên form.
       onPointerDownCapture={markActed}
       onKeyDownCapture={markActed}
       onSubmit={(e) => { e.preventDefault(); void save(); }}
-      // Enter trong một ô không lưu phiếu: lưu là việc của nút, gõ dở một ô số mà phiếu đã đi là mất chỗ.
+      // Enter trong ô nhập không được lưu phiếu.
       onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault(); }}
       className="grid w-full gap-4"
     >
       {header(null)}
-      {/* Trường đang kiểm kê thì trình phiếu bị chặn — nói trước, khỏi điền xong cả phiếu mới biết (KK-05). */}
+      {/* Trường đang kiểm kê thì không trình được phiếu, báo trước ở đây. */}
       <InventoryFreezeNotice resource="equipment_intakes" />
       <RequiredFieldsProvider names={submitRequired}>
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="grid min-w-0 gap-4">
-            {/* MỘT khung cho cả phiếu (trưởng nhóm 14/11/2026: ba thẻ rời rối mắt) — ba phần ngăn bằng đường kẻ, mỗi phần
-                vẫn thu gọn được. */}
+            {/* Một khung cho cả phiếu, ba phần thu gọn được. */}
             <Card className="gap-0 divide-y overflow-visible py-0">
               <IntakeSourceCard control={control} record={record} chooseSchool={chooseSchool}
                 open={opened.info} onToggle={() => toggle("info")} summary={infoSummary} />
@@ -432,8 +415,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
                   </div>
                 </section>
               ) : null}
-              {/* Hai bên ký biên bản đứng cạnh nhau (trưởng nhóm 13/11/2026): bên giao — họ tên, số điện thoại để liên hệ khi
-                  hàng có vấn đề; bên nhận — người nhận, chức vụ theo hồ sơ cán bộ. Dưới là phần chung của biên bản. */}
+              {/* Bên giao và bên nhận đứng cạnh nhau, phần chung của biên bản ở dưới. */}
               <div className={cn("grid items-start gap-4 lg:grid-cols-2", !opened.handover && "hidden")}>
                 {([["Bên giao", giverFields], ["Bên nhận", receiverFields]] as const).map(([title, fields]) => (
                   <section key={title} className="bg-surface-subtle grid content-start gap-3 rounded-lg border px-4 pt-3 pb-4">
@@ -449,8 +431,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
                     className="max-w-none @2xl:max-w-none @4xl:max-w-none [&_textarea]:min-h-9" />
                 </div>
               </div>
-              {/* Tệp hoá đơn, biên bản đứng cuối khối Giao nhận (trưởng nhóm 13/11/2026) — cùng nhóm "Giao nhận và tệp đính
-                  kèm" của "Trước khi trình". Dạng trường form, trước và sau khi lưu cùng một dáng; chỉ khác tệp lưu lúc nào. */}
+              {/* Tệp của phiếu ở cuối khối Giao nhận. Phiếu đã lưu thì lưu tệp ngay, chưa lưu thì chờ lưu phiếu. */}
               <div data-field="attachments" className={cn(!opened.handover && "hidden")}>
                 {record?.id ? (
                   <AttachmentsPanel field compact resource="equipment_intakes" recordId={record.id} canWrite required={!noun || centralized} title={centralized ? "Tệp quyết định giao / biên bản bàn giao" : noun ? "Tệp khác (biên bản giao nhận…)" : doc.files}
@@ -474,7 +455,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
                 <SummaryFact label="Nguồn hình thành">{originName}</SummaryFact>
                 <SummaryFact label="Thiết bị">{lines.length ? countText(lines) : null}</SummaryFact>
               </dl>
-              {/* Một phiếu nhiều nguồn kinh phí (theo hoá đơn): cộng tiền theo từng nguồn. */}
+              {/* Tổng tiền theo từng nguồn kinh phí. */}
               {byFunding.length ? (
                 <dl className="space-y-1.5 border-t px-4 py-3.5 text-sm">
                   <dt className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">Theo nguồn kinh phí</dt>
@@ -508,7 +489,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
             {actions}
 
             {outcome ? (
-              // Màu cảnh báo (trưởng nhóm 14/11/2026): duyệt rồi là không sửa được — kiểm tra kỹ trước khi trình.
+              // Duyệt rồi không sửa được nên nhắc kiểm tra kỹ trước khi trình.
               <div className="bg-warning-subtle border-warning/30 space-y-1 rounded-xl border px-4 py-3.5">
                 <p className="text-warning-text flex items-center gap-1.5 text-sm font-semibold"><TriangleAlert className="size-4 shrink-0" />Kiểm tra kỹ trước khi trình</p>
                 <p className="text-sm leading-relaxed">Phiếu được duyệt sẽ không sửa được nữa. Hệ thống cấp số phiếu khi trình và tạo {outcome} khi phiếu được duyệt.</p>
@@ -522,7 +503,7 @@ export function IntakeFormBody({ record, onFinish, header }: {
   );
 }
 
-/** Một cặp nhãn — giá trị trong thẻ tổng của cột phải; chưa có thì gạch ngang mờ. */
+/** Một cặp nhãn và giá trị trong thẻ tổng. Chưa có thì gạch ngang. */
 function SummaryFact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
@@ -533,8 +514,8 @@ function SummaryFact({ label, children }: { label: string; children: ReactNode }
 }
 
 /**
- * "Trước khi trình" theo ba khối của form: khối nào đủ thì một dòng xanh mang tên khối, khối nào thiếu thì liệt kê
- * đúng chỗ thiếu — bấm là tới ô đó (hoặc mở dòng đó).
+ * "Trước khi trình" theo ba khối của form: khối đủ thì một dòng xanh, khối thiếu thì liệt kê chỗ thiếu, bấm là tới
+ * ô đó.
  */
 function Checklist({ items, onGo, labels = GROUP_LABELS }: { items: ReadinessItem[]; onGo: (i: ReadinessItem) => void; labels?: Record<ReadinessGroup, string> }) {
   return (
@@ -571,9 +552,8 @@ function Checklist({ items, onGo, labels = GROUP_LABELS }: { items: ReadinessIte
 }
 
 /**
- * Năm học LUÔN là năm học chứa ngày nhập (trưởng nhóm 13/11/2026: không chọn được năm học đã qua) — ô Năm
- * học chỉ hiện, đổi ngày nhập là đổi năm, cả ở màn sửa. Ngày nhập không rơi vào năm học nào thì lấy năm học hiện hành.
- * Máy chủ tự đặt theo cùng luật và bỏ qua năm học form gửi lên; ở đây điền để người lập thấy ngay.
+ * Năm học luôn là năm học chứa ngày nhập, không chọn được. Không thuộc năm học nào thì lấy năm học hiện hành.
+ * Backend tự đặt theo cùng luật, ở đây chỉ điền để người lập thấy.
  */
 function useDefaultSchoolYear() {
   const { control, setValue } = useFormContext();

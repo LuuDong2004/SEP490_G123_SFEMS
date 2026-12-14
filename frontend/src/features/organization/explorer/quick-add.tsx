@@ -17,10 +17,8 @@ import { useSchoolCodeRules } from "@/features/organization/explorer/code-rules"
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * "Thêm nhanh" cho khối nhà, cán bộ ở màn của một trường — cùng khuôn với Thêm nhanh lớp
- * học: chọn vài thông số bằng dropdown, xem trước từng mục sẽ tạo (mục đã có trong hệ thống gạch
- * mờ), một nút tạo tất cả. Tạo lần lượt qua đúng endpoint thêm mới của từng loại, nên quyền và
- * kiểm tra y như thêm tay; mã trùng (409) được tính là "đã có" và bỏ qua.
+ * "Thêm nhanh" khối nhà, cán bộ của một trường: chọn vài thông số, xem trước các mục sẽ tạo, một nút tạo tất cả.
+ * Tạo lần lượt qua API thêm mới của từng loại nên kiểm tra và quyền như thêm tay. Mã trùng (409) thì bỏ qua.
  */
 
 type Item = { code: string; name: string; label?: string; body: Record<string, unknown> };
@@ -37,7 +35,7 @@ function Field({ label, children, className }: { label: string; children: ReactN
   );
 }
 
-/** Dropdown chọn số — gọn hơn ô gõ số cho những con số nhỏ (số tầng, số phòng). */
+/** Ô chọn số, dùng cho các số nhỏ. */
 function NumberSelect({ value, onChange, from, to, unit }: {
   value: number;
   onChange: (v: number) => void;
@@ -85,7 +83,7 @@ function QuickAddShell({ resource, schoolId, title, description, items, open, on
   const { open: notify } = useNotification();
   const invalidate = useInvalidate();
 
-  // Mã đã có trong trường — để xem trước nói ngay mục nào sẽ bị bỏ qua.
+  // Mã đã có trong trường, để xem trước báo mục nào bị bỏ qua.
   const { result: existingResult } = useList<any>({
     resource,
     filters: [{ field: "school.id", operator: "eq", value: schoolId }],
@@ -167,9 +165,7 @@ function QuickAddShell({ resource, schoolId, title, description, items, open, on
         </div>
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
         <DialogFooter>
-          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
-          {/* Nút "Đang thêm… / Thêm … mục" */}
           <Button type="button" disabled={busy || !ready || fresh.length === 0} onClick={() => void submit()}>
             {busy ? "Đang thêm…" : ready ? `Thêm ${fresh.length} mục` : "Thêm"}
           </Button>
@@ -181,10 +177,7 @@ function QuickAddShell({ resource, schoolId, title, description, items, open, on
 
 const ADD_NEW = "__add_new__";
 
-/**
- * Ô chọn cấp cha (cơ sở, khối nhà) có thêm dòng cuối "+ Thêm …": trường chưa có khối nhà thì
- * vẫn đi tiếp được — mở form thêm khối nhà ngay trên hộp thoại này, lưu xong là có trong danh sách.
- */
+/** Ô chọn cấp cha (cơ sở, khối nhà), cuối danh sách có "+ Thêm …" để thêm ngay khi trường chưa có. */
 function ParentSelect({ value, onChange, options, placeholder, emptyText, addLabel, onAdd }: {
   value: string;
   onChange: (v: string) => void;
@@ -210,7 +203,7 @@ function ParentSelect({ value, onChange, options, placeholder, emptyText, addLab
   );
 }
 
-/** Hộp "Thêm nhanh" mở bằng nút riêng, hoặc do bên gọi điều khiển (mục "Thêm nhanh…" trong nút Thêm mới) — khi đó không vẽ nút. */
+/** Trạng thái mở của hộp "Thêm nhanh": tự giữ, hoặc do bên gọi điều khiển (khi đó không vẽ nút). */
 type OpenProps = { open?: boolean; onOpenChange?: (open: boolean) => void };
 function useOpen({ open, onOpenChange }: OpenProps) {
   const [inner, setInner] = useState(false);
@@ -219,7 +212,6 @@ function useOpen({ open, onOpenChange }: OpenProps) {
 
 function OpenButton({ onClick }: { onClick: () => void }) {
   return (
-    // Nút "Thêm nhanh"
     <Button type="button" size="sm" variant="outline" onClick={onClick}>
       <ListPlus />
       Thêm nhanh
@@ -227,9 +219,9 @@ function OpenButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-// ---------------------------------------------------------------- khối nhà
+// Khối nhà
 
-/** Khối nhà: Nhà A, Nhà B… (hoặc Nhà 1, Nhà 2…) trong một cơ sở. */
+/** Tạo nhiều khối nhà (Nhà A, Nhà B… hoặc Nhà 1, Nhà 2…) trong một cơ sở. */
 export function QuickAddBuildings({ schoolId, onAddCampus, ...openProps }: { schoolId: number; onAddCampus?: () => void } & OpenProps) {
   const [open, setOpen, controlled] = useOpen(openProps);
   const [style, setStyle] = useState<"letter" | "number">("letter");
@@ -241,7 +233,7 @@ export function QuickAddBuildings({ schoolId, onAddCampus, ...openProps }: { sch
     if (!campusId && campuses.length === 1) setCampusId(String(campuses[0].id));
   }, [campuses, campusId]);
 
-  // Mã theo quy tắc mã của trường (mặc định "NHA-"): Nhà A → NHA-A, Nhà 1 → NHA-01.
+  // Mã theo quy tắc mã của trường (mặc định "NHA-"): Nhà A ra NHA-A, Nhà 1 ra NHA-01.
   const { byTarget } = useSchoolCodeRules(schoolId, open);
   const bRule = byTarget.buildings;
   const bPrefix = bRule?.prefix ?? "NHA-";
@@ -298,15 +290,15 @@ export function QuickAddBuildings({ schoolId, onAddCampus, ...openProps }: { sch
   );
 }
 
-// ---------------------------------------------------------------- cán bộ
+// Cán bộ
 
-/** Cán bộ, giáo viên: dán danh sách họ tên, mỗi dòng một người; mã cấp nối tiếp theo quy tắc mã của trường. */
+/** Dán danh sách họ tên cán bộ, giáo viên, mỗi dòng một người. Mã cấp nối tiếp theo quy tắc mã của trường. */
 export function QuickAddStaff({ schoolId, ...openProps }: { schoolId: number } & OpenProps) {
   const [open, setOpen, controlled] = useOpen(openProps);
   const [names, setNames] = useState("");
   const [staffType, setStaffType] = useState("teacher");
   const [position, setPosition] = useState("GIAO_VIEN");
-  // Hiệu trưởng / Phó hiệu trưởng chỉ người có quyền quản lý chức vụ lãnh đạo mới đặt được.
+  // Chỉ người có quyền `staff:assign_leadership` mới đặt được Hiệu trưởng, Phó hiệu trưởng.
   const mayAssignLeadership = useCan({ resource: "staff", action: "assign_leadership" }).data?.can ?? false;
   const positions = assignablePositions(mayAssignLeadership, staffType);
   const { result: existingResult } = useList<any>({
@@ -319,7 +311,7 @@ export function QuickAddStaff({ schoolId, ...openProps }: { schoolId: number } &
   const sRule = byTarget.staff;
   const prefix = sRule?.prefix ?? "CB";
   const width = sRule?.numberLength ?? 4;
-  // Số kế tiếp sau mã lớn nhất cùng tiền tố đang có: đã có GV01–GV06 thì bắt đầu GV07.
+  // Số kế tiếp sau mã lớn nhất cùng tiền tố, ví dụ đã có GV01–GV06 thì bắt đầu từ GV07.
   const next = useMemo(() => {
     const re = new RegExp(`^${prefix}(\\d+)$`, "i");
     const taken = (existingResult?.data ?? []).map((s: any) => Number(re.exec(String(s.code))?.[1])).filter(Number.isFinite);
@@ -327,7 +319,7 @@ export function QuickAddStaff({ schoolId, ...openProps }: { schoolId: number } &
   }, [existingResult, prefix, sRule?.startNumber]);
 
   const people = names.split("\n").map((n) => n.trim().replace(/\s+/g, " ")).filter(Boolean).slice(0, 100);
-  // Cùng luật họ tên với hồ sơ cán bộ; số dòng theo đúng dòng trong ô.
+  // Cùng luật họ tên với hồ sơ cán bộ. Số dòng báo lỗi theo đúng dòng trong ô.
   const namesError = names.split("\n").map((n, i) => {
     const e = textError("PERSON_NAME", "Họ tên", n.trim().replace(/\s+/g, " "));
     return e ? `Dòng ${i + 1}: ${e}` : undefined;
@@ -349,7 +341,7 @@ export function QuickAddStaff({ schoolId, ...openProps }: { schoolId: number } &
         open={open}
         onOpenChange={(o) => {
           setOpen(o);
-          // Đóng hộp (đã thêm xong hoặc huỷ) là xong lượt này: mở lại thì danh sách trống.
+          // Đóng hộp thì xoá danh sách.
           if (!o) setNames("");
         }}
         ready={people.length > 0 && !namesError}

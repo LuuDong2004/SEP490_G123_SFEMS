@@ -23,15 +23,14 @@ import { FacilityTodo } from "@/features/organization/explorer/facility-todo";
 
 const num = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1, useGrouping: false });
 
-/** Tiền tố của từng mức trong `requirements` máy chủ ghi ("tối thiểu: ≥ 15 phòng (0,6 phòng/lớp × 24 lớp)"). */
+/** Tiền tố của từng mức trong `requirements` của backend, ví dụ "tối thiểu: ≥ 15 phòng (0,6 phòng/lớp × 24 lớp)". */
 const TIER_PREFIX: Record<StandardTier, string> = { MIN: "tối thiểu", LEVEL1: "mức độ 1", LEVEL2: "mức độ 2" };
 
 const unitOf = (item: StandardItem) => (item.kind === "AREA" ? "khu" : "phòng");
 
 /**
- * Điều kiện chưa đạt của một mức, đọc thành chữ ngắn — đúng cái đang thiếu (máy chủ tách sẵn từng điều kiện, `gaps`):
- * thiếu mấy phòng / khu, phòng nhỏ hơn mức đòi, thiếu bao nhiêu m² tổng. Trước đây đọc vế đầu của chuỗi quy tắc nên
- * phòng y tế đủ số mà thiếu diện tích vẫn ghi "Cần 1 phòng", cổng / khu vệ sinh bị gọi là "phòng".
+ * Điều kiện chưa đạt của một mức, viết thành chữ ngắn từ `gaps`: thiếu số phòng, phòng nhỏ hơn yêu cầu, thiếu tổng
+ * diện tích.
  */
 type Need = { kind: "count" | "room" | "total"; text: string; action: "Thêm" | "Sửa" };
 function needsOf(item: StandardItem, tier: StandardTier): Need[] {
@@ -56,7 +55,7 @@ const MISSING_TEXT: Record<StandardItem["missing"][number], string> = {
   classes: "Chưa có số lớp",
 };
 
-/** Còn thiếu ở mức THẤP NHẤT có điều kiện riêng chưa đạt; thiếu dữ liệu để đánh giá thì nói thiếu dữ liệu gì. */
+/** Phần còn thiếu ở mức thấp nhất chưa đạt. Thiếu dữ liệu để đánh giá thì nói thiếu dữ liệu gì. */
 function shortfall(item: StandardItem): { text: string; action: string | null } | null {
   for (const t of STANDARD_TIERS) {
     if (item.status[t.key] !== "FAIL") continue;
@@ -75,14 +74,14 @@ function GroupIcon({ code }: { code: string | null }) {
   return <Icon className={cn("size-4 shrink-0", spec?.tone ?? "text-muted-foreground")} aria-hidden />;
 }
 
-/** Yêu cầu đầy đủ của một mức, đọc thành câu — chú thích khi rê chuột ("Cần ít nhất 15 phòng (0,6 phòng/lớp × 24 lớp)"). */
+/** Yêu cầu đầy đủ của một mức, hiện khi rê chuột. */
 function tierExplain(item: StandardItem, tier: StandardTier): string | undefined {
   const prefix = `${TIER_PREFIX[tier]}:`;
   const line = item.requirements.find((r) => r.startsWith(prefix));
   return line ? `Chuẩn ${TIER_PREFIX[tier]}: ${line.slice(prefix.length).trim().replace(/≥/g, "ít nhất")}` : undefined;
 }
 
-/** Chữ của một ô, kèm khung gợi ý của hệ thống (không dùng `title` của trình duyệt). */
+/** Chữ của một ô kèm khung gợi ý. */
 function Hint({ tip, children }: { tip?: string; children: React.ReactNode }) {
   if (!tip) return <>{children}</>;
   return (
@@ -93,10 +92,7 @@ function Hint({ tip, children }: { tip?: string; children: React.ReactNode }) {
   );
 }
 
-/**
- * Kết quả một mức, cùng chữ với Excel "Đánh giá mức độ đạt chuẩn": ĐẠT (xanh), CHƯA ĐẠT (đỏ); mức không đặt điều kiện
- * cho loại này thì để trống như Excel.
- */
+/** Kết quả một mức: ĐẠT, CHƯA ĐẠT. Mức không đặt điều kiện cho loại này thì để trống như bản Excel. */
 function StatusText({ status, strong }: { status: StandardStatus; strong?: boolean }) {
   if (status === "NONE") return null;
   return status === "PASS"
@@ -105,20 +101,19 @@ function StatusText({ status, strong }: { status: StandardStatus; strong?: boole
 }
 
 /**
- * Tab Đánh giá CSVC của một trường — phương án C (trưởng nhóm chốt 12/11/2026): dải đầu = kết luận mức đạt + ba mức
- * (đạt / tổng loại có chuẩn) + xuất Excel mẫu Sở, Biểu số liệu; dải "Cần hoàn thiện"; rồi bảng chuẩn theo khối, mỗi
- * loại một dòng với kết quả ba mức (✕ kèm yêu cầu) và còn thiếu bao nhiêu. Không dòng giải thích phụ.
+ * Tab Đánh giá CSVC của một trường: kết luận mức đạt, việc cần hoàn thiện, rồi bảng chuẩn theo khối với kết quả ba
+ * mức của từng loại.
  */
 export function FacilityAssessment({ schoolId, onTab, onTodo, onAdd }: {
   schoolId: number;
   /**
-   * "Thêm ›" ở một loại còn thiếu: mở hộp Thêm phòng điền sẵn loại đó, ở lại tab này (M2-11, 13/11/2026). Vắng thì
-   * chuyển sang tab Cơ sở vật chất như cũ.
+   * Bấm "Thêm" ở loại còn thiếu thì mở hộp thêm phòng điền sẵn loại đó. Không có thì chuyển sang tab Cơ sở vật
+   * chất.
    */
   onAdd?: (roomType: { id: number; code: string; name: string; kind: "ROOM" | "AREA" }) => void;
-  /** Bấm một việc có danh sách hạng mục riêng: màn trường lọc danh sách hạng mục theo việc đó. */
+  /** Bấm một việc có danh sách hạng mục riêng thì màn trường lọc danh sách theo việc đó. */
   onTodo?: (todo: FacilityTodoFilter | null) => void;
-  /** Chuyển tab của màn trường. Vắng thì ghi `?tab=` lên địa chỉ — trang riêng của trường đọc nó. */
+  /** Chuyển tab của màn trường. Không có thì ghi `?tab=` lên địa chỉ. */
   onTab?: (tab: string) => void;
 }) {
   const [, setParams] = useSearchParams();
@@ -132,8 +127,7 @@ export function FacilityAssessment({ schoolId, onTab, onTodo, onAdd }: {
   const [busy, setBusy] = useState(false);
   const [stats, setStats] = useState(false);
 
-  // "Xuất đánh giá" tải thẳng (bảng đánh giá đã ở ngay tab); "Biểu số liệu" mở hộp xem, trong hộp có nút tải (trưởng
-  // nhóm 12/11/2026: xem rồi thích thì tải).
+  // Tải thẳng tệp đánh giá vì bảng đã hiện ở tab này.
   async function download() {
     if (!data) return;
     setBusy(true);
@@ -155,7 +149,7 @@ export function FacilityAssessment({ schoolId, onTab, onTodo, onAdd }: {
   if (query.isError) return <QueryError error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
 
   const groups = (data?.groups ?? []).map((g) => ({ ...g, items: g.items.filter((i) => i.hasRules) })).filter((g) => g.items.length > 0);
-  // STT như Excel: đánh trên mọi loại có chuẩn — khớp số 2.3, 3.1… của bản xuất.
+  // STT đánh trên mọi loại có chuẩn, khớp số 2.3, 3.1… của bản Excel.
   const numbers = new Map<string, { no: number; items: Map<number, string> }>();
   (data?.groups ?? []).filter((g) => g.items.some((i) => i.hasRules)).forEach((g, gi) => {
     const items = new Map<number, string>();
@@ -199,12 +193,10 @@ export function FacilityAssessment({ schoolId, onTab, onTodo, onAdd }: {
           })}
         </div>
         <div className="flex flex-col gap-1.5">
-          {/* Nút "Xuất đánh giá" */}
           <Button type="button" size="sm" disabled={!data || busy} onClick={() => void download()}>
             {busy ? <Loader2 className="animate-spin" /> : <Download />}
             Xuất đánh giá
           </Button>
-          {/* Nút "Biểu số liệu" */}
           <Button type="button" size="sm" variant="outline" onClick={() => setStats(true)}>
             <FileSpreadsheet />
             Biểu số liệu
@@ -216,13 +208,9 @@ export function FacilityAssessment({ schoolId, onTab, onTodo, onAdd }: {
         <FacilityTodo strip schoolId={schoolId} onNavigate={(tab, todo) => { onTodo?.(todo ?? null); goTab(tab); }} />
       </div>
 
-      {/* Bảng cao kín phần còn lại của tab; dòng gọn để thường vừa màn, dài hơn thì lăn chuột — không vẽ thanh cuộn. */}
-      {/* Khung tự lăn, khung ngang của Table để tràn (overflow-visible) — nếu không, tiêu đề dính vào khung ngang không
-          lăn dọc nên không đứng lại khi lướt. */}
+      {/* Khung này tự cuộn và khung ngang của Table để tràn, nếu không tiêu đề cột không dính lại khi cuộn dọc. */}
       <div className="bg-card shadow-e1 no-scrollbar min-h-0 flex-1 overflow-auto rounded-lg border [&>[data-slot=table-container]]:overflow-visible">
-        {/* Cùng bố cục bảng Excel "Đánh giá mức độ đạt chuẩn" (FacilityStandardExcel): STT theo khối, ba mức ĐẠT /
-            CHƯA ĐẠT, cột điều kiện cảnh báo thiếu ghi đủ các dòng — xem trên màn là thấy đúng thứ sẽ xuất. Tiêu đề hai
-            tầng: một ô "Tiêu chuẩn" chia ba cột mức. */}
+        {/* Cùng bố cục với tệp Excel "Đánh giá mức độ đạt chuẩn" (FacilityStandardExcel). */}
         <Table>
           <TableHeader sticky className="bg-surface-subtle [&_th]:h-9">
             <TableRow className="border-b-0">
@@ -234,7 +222,6 @@ export function FacilityAssessment({ schoolId, onTab, onTodo, onAdd }: {
             </TableRow>
             <TableRow>
               {STANDARD_TIERS.map((t) => (
-                // Kẻ dọc giữa ba mức và hai mép khối "Tiêu chuẩn" — đọc thẳng cột xuống không lẫn mức.
                 <TableHead key={t.key} className="border-border w-28 border-x text-center">{t.short}</TableHead>
               ))}
             </TableRow>

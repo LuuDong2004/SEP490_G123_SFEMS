@@ -34,7 +34,7 @@ const DEFAULTS = {
   school: { id: null },
   campaign: { id: null },
   title: "",
-  // Getter: tính lúc form mount (khi `defaults` được trải ra), không chốt lúc tải trang.
+  // Dùng getter để tính lúc mở form, không phải lúc tải trang.
   get inventoryDate() {
     return todayLocal();
   },
@@ -45,7 +45,7 @@ const DEFAULTS = {
   details: {},
 };
 
-/** Ô chỉ xem cùng hình với ô nhập — thứ hệ thống điền hoặc đã chốt lúc lập phiếu. */
+/** Ô chỉ xem cùng dạng với ô nhập. */
 function ReadOnlyCell({ label, value, placeholder, mono }: { label: string; value?: string | null; placeholder: string; mono?: boolean }) {
   return (
     <div className="flex flex-col gap-2">
@@ -64,15 +64,12 @@ function ReadOnlyCell({ label, value, placeholder, mono }: { label: string; valu
 }
 
 /**
- * Thân form Lập / Sửa phiếu kiểm kê — cùng khuôn với phiếu nhập: thẻ "Thông tin phiếu" (gồm cả tổ kiểm
- * kê), thông tin bổ sung, thẻ tóm tắt bên phải.
- *
- * <p>Phạm vi (cả trường / một phòng) và đợt của cấp trên chỉ chọn lúc LẬP: lưu phiếu là chụp sổ tài
- * sản đúng phạm vi đó thành các dòng kiểm đếm, nên đổi phạm vi sau đó nghĩa là phải lập lại phiếu.
+ * Thân form lập, sửa phiếu kiểm kê.
+ * Phạm vi và đợt chỉ chọn lúc lập, vì lưu phiếu là chụp sổ thiết bị của phạm vi đó thành các dòng kiểm đếm.
  */
 function InventoryFormBody({ control, record, setValue, creating, submitting, campaign }: {
   control: Control<any>;
-  /** Đợt đã chọn sẵn (mở form từ dòng "Lập phiếu cho đợt này") — để ô chọn vẽ được tên trước khi danh sách tải xong. */
+  /** Đợt chọn sẵn khi mở form từ "Lập phiếu cho đợt này", để hiện tên trước khi danh sách tải xong. */
   campaign?: { id: number; name: string };
   record?: InventorySession;
   setValue: any;
@@ -84,14 +81,14 @@ function InventoryFormBody({ control, record, setValue, creating, submitting, ca
   const schoolId = useVoucherSchoolId(control, record);
   const scoped = schoolId ? [{ field: "school.id", operator: "eq" as const, value: schoolId }] : [];
   const title = useWatch({ control, name: "title" });
-  // Đợt của cấp trên là kiểm kê TOÀN BỘ: đã chọn đợt thì phạm vi là cả trường, không chọn phòng (máy chủ
-  // cũng từ chối). Trường tự kiểm kê định kỳ (không gắn đợt) mới chọn được một phòng.
+  // Phiếu theo đợt luôn kiểm cả trường, không chọn phòng (backend cũng từ chối). Trường tự kiểm kê mới chọn được một
+  // phòng.
   const campaignId = useWatch({ control, name: "campaign.id" });
   const roomId = useWatch({ control, name: "room.id" }) as number | null | undefined;
   useEffect(() => {
     if (creating && campaignId) setValue("room.id", null);
   }, [creating, campaignId, setValue]);
-  // Đợt là kiểm kê mọi cơ sở của trường: tài khoản chỉ quản lý một cơ sở không chọn đợt được (máy chủ cũng từ chối).
+  // Tài khoản chỉ quản lý một cơ sở không chọn đợt được vì đợt gồm mọi cơ sở, backend cũng từ chối.
   const pinned = getPinnedCampusId() != null;
 
   const main = (
@@ -120,11 +117,10 @@ function InventoryFormBody({ control, record, setValue, creating, submitting, ca
             ) : creating ? (
               <CampaignPickerField control={control} name="campaign" label="Đợt của Sở"
                 hint="Chọn khi kiểm kê theo đợt cấp trên phát động." current={campaign}
-                // Chọn đợt thì tên đợt của cấp trên thành tên phiếu, nếu người lập chưa gõ gì.
+                // Chọn đợt thì lấy tên đợt làm tên phiếu nếu chưa gõ tên.
                 onPicked={(c) => { if (!title && c?.name) setValue("title", c.name, { shouldDirty: true }); }} />
             ) : null}
-            {/* Phạm vi chỉ CHỌN được khi trường tự kiểm kê (không theo đợt) lúc lập; đợt của Sở luôn là cả trường, và
-                khi sửa thì đợt / phạm vi đã chốt — các trường hợp đó chỉ ghi ở thẻ bên phải, không vẽ ô xám chỉ đọc. */}
+            {/* Phạm vi chỉ chọn được khi lập và không theo đợt. Trường hợp khác chỉ ghi ở thẻ bên phải. */}
             {creating && !campaignId ? (
               <RefField control={control} name="room" resource="rooms" label="Phạm vi kiểm kê" placeholder="Cả trường"
                 hint="Chọn một phòng nếu chỉ kiểm kê phòng đó."
@@ -132,7 +128,7 @@ function InventoryFormBody({ control, record, setValue, creating, submitting, ca
             ) : null}
             <TextField control={control} name="title" label="Tên phiếu" rule="NAME" rules={{ required: "Vui lòng nhập tên phiếu kiểm kê" }}
               placeholder="VD: Kiểm kê cuối năm" className="col-span-2" />
-            {/* Tổ kiểm kê chọn từ nhân sự của trường, không gõ tay họ tên — rộng như ô Tên phiếu, thu gọn thành một dòng tóm tắt. */}
+            {/* Tổ kiểm kê chọn từ nhân sự của trường. */}
             <StaffListField control={control} name="council" label="Tổ kiểm kê" schoolId={schoolId} required
               mustFill="Vui lòng chọn người trong tổ kiểm kê" className="col-span-2" />
             <TextareaField control={control} name="note" label="Ghi chú" rule="NOTE" inGrid />
@@ -175,14 +171,11 @@ function InventoryFormBody({ control, record, setValue, creating, submitting, ca
         </p>
       </SideSection>
       <SideSection>
-        {/* Nút chính trọn hàng (chữ không bị cắt), Huỷ bên dưới. */}
         <div className="grid gap-2">
-          {/* Nút "Đang lưu… / Lập phiếu" */}
           <Button type="submit" disabled={submitting}>
             <Save />
             {submitting ? "Đang lưu…" : creating ? "Lập phiếu" : "Lưu thay đổi"}
           </Button>
-          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => navigate(-1)}>
             Huỷ
           </Button>
@@ -201,9 +194,9 @@ export const InventorySessionCreate = () => {
     ...form
   } = useForm({ refineCoreProps: { redirect: "show" }, defaultValues: DEFAULTS as any });
 
-  // Mở từ "Lập phiếu cho đợt này" (?campaign=<id>): chọn sẵn đợt và lấy tên đợt làm tên phiếu.
+  // Mở từ "Lập phiếu cho đợt này" (?campaign=<id>) thì chọn sẵn đợt và lấy tên đợt làm tên phiếu.
   const [params] = useSearchParams();
-  // Tài khoản một cơ sở không lập phiếu theo đợt: không chọn sẵn đợt nào cho họ.
+  // Tài khoản một cơ sở không lập phiếu theo đợt.
   const pinned = getPinnedCampusId() != null;
   const campaignId = pinned ? null : Number(params.get("campaign")) || null;
   const { result: picked } = useOne<any>({ resource: "inventory_campaigns", id: campaignId ?? "", queryOptions: { enabled: campaignId != null } });
@@ -214,12 +207,11 @@ export const InventorySessionCreate = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked?.id]);
 
-  // Không mở từ một đợt cụ thể mà Sở đang mở ĐÚNG MỘT đợt: chọn sẵn đợt đó — phần lớn phiếu kiểm kê là theo đợt của
-  // Sở; người lập vẫn đổi được sang "Trường tự kiểm kê".
+  // Sở đang mở đúng một đợt thì chọn sẵn đợt đó, người lập vẫn đổi được.
   const { result: openCampaigns } = useList<any>({
     resource: "inventory_campaigns",
     pagination: { currentPage: 1, pageSize: 50 },
-    // Chỉ đợt đã duyệt, lọc ở máy chủ — lấy một trang rồi lọc ở đây là mất đợt mới khi có nhiều đợt cũ.
+    // Chỉ lấy đợt đã duyệt và lọc ở backend. Lọc ở trình duyệt sẽ mất đợt mới khi có nhiều đợt cũ.
     filters: [{ field: "status", operator: "eq", value: "APPROVED" }],
     queryOptions: { enabled: campaignId == null && !pinned },
   });
@@ -299,7 +291,6 @@ export const InventorySessionEdit = () => {
           <AlertTitle>Biên bản không còn sửa được</AlertTitle>
           <AlertDescription>
             <p>Chỉ sửa được phiếu nháp. Biên bản đã trình thì chờ lãnh đạo trả lại mới sửa được, đã duyệt thì không sửa nữa.</p>
-            {/* Nút "Quay lại biên bản" */}
             <Button type="button" variant="outline" size="sm" onClick={() => navigate(-1)}>
               Quay lại biên bản
             </Button>
@@ -309,7 +300,7 @@ export const InventorySessionEdit = () => {
     );
   }
 
-  // Không sửa được (quản trị viên, Sở): xem ở trang chi tiết, không mở form.
+  // Không có quyền sửa thì chuyển sang trang chi tiết.
   if (record?._actions && !record._actions.includes("edit")) {
     return <Navigate to={showUrl("inventory_sessions", record.id)} replace />;
   }

@@ -13,14 +13,13 @@ import { SchoolField, schoolColumn } from "@/features/organization/resources/sch
 const TEACHERS: CrudFilter[] = [{ field: "staffType", operator: "eq", value: "teacher" }];
 
 /**
- * Form tổ bộ môn: tổ trưởng, các môn tổ phụ trách, và giáo viên thuộc tổ — chọn bằng ô tích từ danh
- * sách giáo viên của CHÍNH trường đó. Một giáo viên một tổ: tích một người đang ở tổ khác là chuyển
- * người đó về tổ này (máy chủ gỡ khỏi tổ cũ).
+ * Form tổ bộ môn: tổ trưởng, các môn phụ trách và giáo viên của tổ.
+ * Mỗi giáo viên chỉ thuộc một tổ, tích người đang ở tổ khác thì chuyển người đó về tổ này (backend gỡ khỏi tổ cũ).
  */
 function TeamFields({ control, record }: { control: Control<any>; record?: any }) {
   const chosen = useWatch({ control, name: "school.id" });
   const schoolId = record?.school?.id ?? chosen;
-  // Mã do máy chủ cấp theo quy tắc mã của trường (mặc định TO01, TO02…).
+  // Mã do backend cấp theo quy tắc mã của trường (mặc định TO01, TO02…).
   useSchoolNextCode("subject_teams", control, record);
   const ofSchool: CrudFilter[] = [
     ...(schoolId ? [{ field: "school.id", operator: "eq" as const, value: schoolId }] : []),
@@ -43,11 +42,9 @@ function TeamFields({ control, record }: { control: Control<any>; record?: any }
 
 const names = (list: any[] | undefined) => (list ?? []).map((x) => x.name).join(", ");
 
-/** Mỗi mục một thẻ nhỏ; `leadId` đánh dấu tổ trưởng trong danh sách giáo viên. */
+/** Mỗi mục một thẻ nhỏ, `leadId` đánh dấu tổ trưởng. */
 const chips = (list: any[] | undefined, leadId?: number) =>
   list?.length ? (
-    // Không đệm dọc riêng: một hàng thẻ phải cao đúng bằng ô chữ bên cạnh (`min-h-9` của `ReadField`),
-    // nếu không ô "Môn phụ trách" cao hơn ô "Tổ trưởng" cùng hàng.
     <div className="flex flex-wrap gap-1.5">
       {list.map((x) => (
         <Badge key={x.id} variant={x.id === leadId ? "info" : "neutral"}>
@@ -93,7 +90,6 @@ export const SUBJECT_TEAM_EXTRA = {
   show: (r: any) => [
     { label: "Tổ trưởng", value: r?.leader?.name ?? "—" },
     { label: "Môn phụ trách", value: chips(r?.subjects) },
-    // Danh sách giáo viên trải hết bề ngang: mỗi người một thẻ nhỏ, không dồn thành một đoạn chữ.
     { label: `Giáo viên (${r?.memberCount ?? 0})`, value: chips(r?.members, r?.leader?.id), span: 4 as const },
   ],
 };

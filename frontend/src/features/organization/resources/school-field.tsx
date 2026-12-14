@@ -12,21 +12,10 @@ import { isScopedResource } from "@/shared/api/session";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Trường sở hữu của dữ liệu thuộc trường.
- *
- * <p>Màn sửa: ô khoá chỉ đọc, vì dữ liệu không đổi trường bằng một lần sửa form.
- *
- * <p>Màn thêm: ô chọn — TRỪ tài khoản chỉ với tới đúng một trường, thì hiện tên
- * trường đó trong một ô khoá chỉ đọc thay cho ô chọn. Cán bộ và hiệu trưởng chỉ có một lựa chọn duy
- * nhất; bắt họ mở danh sách một dòng rồi bấm vào chính trường mình là hỏi một
- * câu đã biết trước câu trả lời, và để trống thì phiếu lại báo "Chọn trường".
- * Máy chủ vẫn tự điền khi payload vắng {@code school.id}
- * ({@code SchoolOwnedService.resolveSchool}), nên ô này chỉ là chuyện màn hình.
- *
- * <p>Điều kiện là "bị thu hẹp phạm vi dòng ở resource schools VÀ chỉ với tới
- * một trường", không phải "danh sách có một dòng": chuyên viên Sở không bị thu
- * hẹp (thấy 947 trường) và chuyên viên UBND thấy 57 — cả hai vẫn phải chọn, vì
- * với họ "trường nào" là một câu hỏi thật.
+ * Ô Trường của dữ liệu thuộc trường. Màn sửa thì khoá.
+ * Màn thêm là ô chọn, trừ tài khoản chỉ thấy đúng một trường thì điền sẵn và khoá. Xét theo phạm vi dòng của
+ * resource schools, không xét số dòng của danh sách.
+ * Backend cũng tự điền khi không gửi `school.id` (`SchoolOwnedService.resolveSchool`).
  */
 export function SchoolField({
   control,
@@ -38,20 +27,16 @@ export function SchoolField({
 }: {
   control: Control<any>;
   record?: any;
-  /** Trường đã cố định (sửa, tài khoản một trường, hay mở từ màn của một trường) thì không vẽ ô — chỉ giữ giá trị. */
+  /** Trường đã cố định (sửa, tài khoản một trường, mở từ màn của một trường) thì không vẽ ô, chỉ giữ giá trị. */
   hideWhenFixed?: boolean;
-  /** Chỉ ẩn ô KHOÁ (màn sửa, tài khoản một trường) — người phải chọn trường thì ô vẫn ở đó sau khi chọn. */
+  /** Chỉ ẩn khi ô bị khoá (màn sửa, tài khoản một trường). Người phải chọn trường thì vẫn thấy ô. */
   hideWhenLocked?: boolean;
-  /**
-   * Ô nằm trong một ô lưới đã định bề rộng (phiếu ghi tăng: rộng hai cột) — lấp đủ ô đó. Mặc định ô tự chặn ở
-   * `max-w-md` để khỏi kéo dài cả hàng khi đứng riêng, và trong ô hai cột thì chừa ra một khoảng trống.
-   */
+  /** Ô rộng hết ô lưới chứa nó. Mặc định tối đa `max-w-md`. */
   wide?: boolean;
-  /** Ô bắt buộc (phiếu): dấu * và câu nhắc "Chọn trường" khi bỏ trống. */
+  /** Ô bắt buộc: có dấu * và câu nhắc khi bỏ trống. */
   required?: boolean;
 }) {
-  // Trường điền sẵn từ màn Tổng quan (?school.id=): nạp tên để ô chọn hiện
-  // đúng ngay, không chờ danh sách trường về (bẫy Radix Select).
+  // Trường điền sẵn từ màn Tổng quan (?school.id=): nạp tên ngay để ô chọn Radix hiện đúng, không chờ danh sách trường.
   const presetId = useWatch({ control, name: "school.id" });
 
   const scoped = isScopedResource("schools");
@@ -62,9 +47,7 @@ export function SchoolField({
   });
   const onlySchool = scoped && reachable?.total === 1 ? reachable.data[0] : undefined;
 
-  // Tên trường đã nằm sẵn trong `reachable`, nên khi tự điền thì không tra lại:
-  // hiệu ứng dưới ghi `school.id`, và một `useOne` không canh sẽ đuổi theo
-  // chính giá trị vừa ghi để lấy về đúng dòng đang cầm trong tay.
+  // Trường tự điền đã có tên trong `reachable` nên không cần đọc lại.
   const { result: preset } = useOne<any>({
     resource: "schools",
     id: presetId ?? "",
@@ -82,8 +65,7 @@ export function SchoolField({
   if (hideWhenLocked && (record || onlySchool)) return null;
 
   if (record || onlySchool) {
-    // Vẫn là một Ô như mọi ô khác trên form — cùng khung, cùng hàng — chỉ khoá không cho
-    // sửa. Một dòng chữ trơn giữa hàng ô nhập làm lệch hàng và đọc như nhãn, không như dữ liệu.
+    // Ô khoá vẫn dùng khung của ô nhập để thẳng hàng với các ô khác.
     const why = record ? "Không đổi được trường sau khi tạo" : "Tài khoản của bạn chỉ thuộc trường này";
     return (
       <div className="grid gap-2">
@@ -119,7 +101,7 @@ export const schoolColumn = {
   id: "school",
   header: "Trường",
   enableSorting: false,
-  // Tên trường dài ("Trường THCS và THPT …") cắt bằng dấu ba chấm thay vì nới cả bảng ra.
+  // Tên trường dài thì cắt.
   size: 200,
   cell: ({ row }: any) => (
     <span className="block max-w-56 truncate" title={row.original.school?.name ?? undefined}>

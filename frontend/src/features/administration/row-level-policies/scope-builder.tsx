@@ -26,26 +26,16 @@ import {
 } from "@/domains/row-level-policy/types";
 
 /**
- * The condition builder.
- *
- * **There is no free-text expression box here, and its absence is the point.**
- * Every field, operator, context key and enum value is a dropdown built from
- * `/metadata`, which is the server's own declaration of what a policy on this
- * resource may say. A condition that would not compile is one this screen will
- * not let anybody write — and the reason it can work that way is that there is
- * no expression language at runtime to have to render an editor for.
- *
- * The tree it edits is the same shape the API stores, so nothing is translated
- * on the way in or out. What the server normalises (a `not` pushed down into
- * the leaves) is deliberately *not* mirrored here: people write `not`, and the
- * show page reports back what actually runs.
+ * Bộ dựng điều kiện của chính sách. Trường, toán tử, khoá ngữ cảnh, giá trị đều chọn từ `/metadata`, không có ô gõ
+ * biểu thức tự do.
+ * Cây điều kiện cùng dạng với dữ liệu API lưu nên không cần chuyển đổi.
  */
 
 type ScopeBuilderProps = {
   metadata: PolicyMetadata | undefined;
   value: ScopeNode;
   onChange: (next: ScopeNode) => void;
-  /** `write` policies may not mention a field whose value only exists after the flush. */
+  /** Chính sách `write` không dùng được trường chỉ có giá trị sau khi flush. */
   action: string;
   disabled?: boolean;
 };
@@ -159,7 +149,6 @@ function GroupEditor({
 
         <div className="flex-1" />
 
-        {/* Nút "Điều kiện" */}
         <Button
           type="button"
           variant="outline"
@@ -170,7 +159,6 @@ function GroupEditor({
           <Plus className="h-3.5 w-3.5" />
           Điều kiện
         </Button>
-        {/* Nút "Nhóm" */}
         <Button
           type="button"
           variant="outline"
@@ -182,7 +170,6 @@ function GroupEditor({
           Nhóm
         </Button>
         {onRemove && (
-          // Nút "Xoá nhóm"
           <Button
             type="button"
             variant="ghost"
@@ -206,8 +193,7 @@ function GroupEditor({
         <div className="flex flex-col gap-2">
           {children.map((child, index) => (
             <NodeEditor
-              // Index is the identity here: the children have nothing stable of
-              // their own, and reordering is not offered.
+              // Dùng chỉ số làm key vì nút con không có id và không đổi thứ tự được.
               key={index}
               metadata={metadata}
               node={child}
@@ -240,7 +226,6 @@ function NotEditor({
       <div className="flex items-center gap-2">
         <Badge variant="outline">NOT</Badge>
         <div className="flex-1" />
-        {/* Nút "Bỏ NOT" */}
         <Button
           type="button"
           variant="ghost"
@@ -251,7 +236,6 @@ function NotEditor({
           Bỏ NOT
         </Button>
         {onRemove && (
-          // Nút "Xoá điều kiện"
           <Button
             type="button"
             variant="ghost"
@@ -289,8 +273,7 @@ function LeafEditor({
   const leaf = node as ScopeLeaf;
   const field = metadata.fields.find((candidate) => candidate.path === leaf.field);
 
-  // Refused by the server when the policy is saved, with the reason. Saying it
-  // here as well means nobody has to submit the form to find out.
+  // Backend cũng từ chối khi lưu, báo trước ở đây.
   const notCheckSafe =
     action === "write" &&
     field !== undefined &&
@@ -303,8 +286,7 @@ function LeafEditor({
   function changeField(path: string) {
     const target = metadata.fields.find((candidate) => candidate.path === path);
     if (!target) return;
-    // The operator and the value belong to the old field's type, so both are
-    // reset rather than carried across into a comparison that cannot hold.
+    // Đổi trường thì đặt lại toán tử và giá trị vì chúng theo kiểu của trường cũ.
     const op = target.operators.includes(leaf.op) ? leaf.op : target.operators[0];
     onChange(defaultLeaf(target, op));
   }
@@ -356,7 +338,6 @@ function LeafEditor({
 
         <div className="flex-1" />
 
-        {/* Nút "Phủ định" */}
         <Button
           type="button"
           variant="ghost"
@@ -367,7 +348,6 @@ function LeafEditor({
           Phủ định
         </Button>
         {onRemove && (
-          // Nút "Xoá điều kiện"
           <Button
             type="button"
             variant="ghost"
@@ -395,13 +375,9 @@ function LeafEditor({
 }
 
 /**
- * The three-valued-logic warning, offered where it is actually needed.
- *
- * `not(assignee.id = me)` does not match a task with no assignee: a null makes
- * the comparison UNKNOWN, and UNKNOWN refuses the row. Rather than leave that
- * to be discovered as a row that mysteriously never appears, the builder says
- * so the moment a `not` lands on a nullable field, and offers to write the
- * `isNull` branch out.
+ * Cảnh báo khi dùng `not` trên trường có thể null.
+ * Ví dụ `not(assignee.id = me)` không khớp dòng chưa có người phụ trách, vì so với null ra UNKNOWN và bị từ chối.
+ * Có nút thêm nhánh `isNull`.
  */
 function NullWarning({
   metadata,
@@ -428,7 +404,6 @@ function NullWarning({
           <span className="font-mono">{field.path}</span> có thể để trống. Điều
           kiện phủ định <b>không</b> khớp những dòng mà ô này trống.
         </span>
-        {/* Nút "Khớp cả các dòng mà nó trống" */}
         <Button
           type="button"
           variant="outline"
@@ -464,9 +439,7 @@ function ValueEditor({
 }) {
   const isContext = value !== undefined && "ctx" in value;
 
-  // Only the keys whose type can actually be compared with this field, and
-  // whose shape suits the operator. Offering the rest would be offering a
-  // choice the server refuses.
+  // Chỉ đưa ra khoá ngữ cảnh cùng kiểu với trường và hợp với toán tử.
   const usableKeys = metadata.context.filter(
     (candidate) =>
       candidate.collection === SET_OPERATORS.has(op) &&
@@ -678,16 +651,14 @@ function newLeaf(metadata: PolicyMetadata): ScopeNode {
   return defaultLeaf(field, field.operators[0]);
 }
 
-/** A leaf whose value is the right shape for its operator, so nothing is half-built. */
+/** Điều kiện mặc định có giá trị đúng dạng theo toán tử. */
 function defaultLeaf(
   field: MetadataField,
   op: string,
   previous?: ScopeValue
 ): ScopeLeaf {
   if (NULLARY_OPERATORS.has(op)) {
-    // The two operators that take no operand. Carrying a value across would be
-    // rejected by the API, and rightly: a condition that quietly ignores half
-    // of what it was given is worse than one that refuses.
+    // Hai toán tử này không có giá trị đi kèm, gửi kèm thì API từ chối.
     return { field: field.path, op };
   }
   if (previous && "ctx" in previous) {
@@ -709,7 +680,7 @@ function inputType(type: string): string {
   return "text";
 }
 
-/** Numeric widths are interchangeable; everything else has to match, as on the server. */
+/** Các kiểu số dùng lẫn được, kiểu khác phải trùng, giống backend. */
 function compatible(contextType: string, fieldType: string): boolean {
   if (contextType === fieldType) return true;
   const numeric = new Set(["long", "number"]);

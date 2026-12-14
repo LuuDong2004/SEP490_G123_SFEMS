@@ -1,5 +1,7 @@
-/* Thanh trượt của lưới nhập dữ liệu: mảnh, luôn hiện, kéo được bằng chuột.
-   Chrome / Firefox đọc `scrollbar-width` + `scrollbar-color`; Safari đọc phần `::-webkit-scrollbar`. */
+/*
+ * Thanh cuộn của lưới nhập dữ liệu: mảnh và luôn hiện.
+ * Chrome, Firefox đọc `scrollbar-width` và `scrollbar-color`. Safari đọc `::-webkit-scrollbar`.
+ */
 .import-grid .dvn-scroller {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklch, var(--muted-foreground) 45%, transparent) transparent;

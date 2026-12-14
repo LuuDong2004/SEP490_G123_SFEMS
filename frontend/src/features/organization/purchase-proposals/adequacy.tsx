@@ -24,12 +24,9 @@ import { usePagedRows } from "@/shared/components/data-table/use-paged-rows";
 const money = new Intl.NumberFormat("vi-VN");
 
 /**
- * Tổng hợp đề xuất mua sắm theo năm ngân sách — phần riêng của phân hệ Mua sắm, chỉ có nghĩa với Sở (một trường thì
- * xem đề xuất của mình ở tab Đề xuất mua sắm). Hệ thống một Sở: không chọn Sở — luôn là Sở của người đăng nhập (quản trị
- * viên: mọi trường).
- *
- * <p>Thẻ đầu: năm ngân sách (mặc định theo năm học đang làm việc ở header: 2026-2027 → 2027) và bốn con số. Bên dưới hai
- * bảng cao bằng nhau, kéo tới cuối trang: thiết bị cần mua (phần chính) và theo trường.
+ * Tổng hợp đề xuất mua sắm theo năm ngân sách, dành cho Sở. Năm mặc định theo năm học trên header (2026-2027 ứng
+ * với 2027).
+ * Gồm các chỉ số, bảng thiết bị cần mua và bảng theo trường.
  */
 function ProcurementSummaryCard() {
   const { year: working, years } = useSchoolYear();
@@ -48,7 +45,7 @@ function ProcurementSummaryCard() {
     }).json<ProcurementSummary>(),
   });
   const sum = (key: "proposals" | "pending" | "approved" | "planned") => (p?.bodies ?? []).reduce((n, b) => n + b[key], 0);
-  // Tên trùng (máy chiếu của danh mục THCS và THPT là hai thiết bị) thì kèm mã để phân biệt.
+  // Tên trùng giữa hai thiết bị thì kèm mã để phân biệt.
   const dupNames = new Set((p?.catalogs ?? []).map((c) => c.catalogName).filter((n, i, all) => all.indexOf(n) !== i));
   const head = "text-overline text-muted-foreground";
   const catalogs = p?.catalogs ?? [];
@@ -81,7 +78,6 @@ function ProcurementSummaryCard() {
         </div>
       </Card>
 
-      {/* Hai bảng cùng cao (lưới kéo giãn), tới gần cuối khung nhìn — trống thì chữ "chưa có" nằm giữa thẻ. */}
       <div className="grid gap-4 xl:min-h-[calc(100dvh-19rem)] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card className="flex min-h-80 flex-col gap-0 overflow-hidden py-0">
           <div className="border-b px-4 py-3">
@@ -134,9 +130,8 @@ function Figure({ icon, label, value, hint, tone }: { icon: ReactNode; label: st
 }
 
 /**
- * Mức đáp ứng định mức và nhu cầu mua sắm (phân hệ Mua sắm): cùng màn Thiết bị dạy học tối thiểu của
- * phân hệ Thiết bị — một trường thấy chuẩn của mình, Sở thấy tổng hợp các trường — và với
- * Sở thêm bảng tổng hợp đề xuất mua sắm theo năm ngân sách ở dưới.
+ * Màn mức đáp ứng định mức và nhu cầu mua sắm. Trường thấy chuẩn của mình, Sở thấy tổng hợp đề xuất mua sắm theo
+ * năm ngân sách.
  */
 export const EquipmentAdequacy = () => {
   const { perspective } = usePerspective();
@@ -144,8 +139,7 @@ export const EquipmentAdequacy = () => {
   return (
     <ListView>
       <ListViewHeader />
-      {/* Góc nhìn quản lý đã có "Thiết bị tối thiểu các trường" trong nhóm Thiết bị: ở đây chỉ còn phần
-          riêng của mua sắm, không vẽ lại cả màn kia lần nữa. */}
+      {/* Sở đã có màn "Thiết bị tối thiểu các trường" nên ở đây chỉ hiện phần mua sắm. */}
       {perspective === "management" && !params.get("school") ? null : <MinimumStandardBody />}
       {perspective !== "school" && !params.get("school") ? <ProcurementSummaryCard /> : null}
     </ListView>
