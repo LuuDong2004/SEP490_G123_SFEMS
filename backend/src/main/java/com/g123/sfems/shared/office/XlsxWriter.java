@@ -41,11 +41,17 @@ public final class XlsxWriter {
     public record Column(String key, String label, String type) {
     }
 
+    /** {@code total} là dòng Tổng in đậm ở cuối bảng, {@code null} thì không có. */
     public record Sheet(String title, String subtitle, List<Column> columns, List<Map<String, Object>> rows,
-            Format format) {
+            Format format, Map<String, Object> total) {
 
         public Sheet(String title, String subtitle, List<Column> columns, List<Map<String, Object>> rows) {
-            this(title, subtitle, columns, rows, Format.NONE);
+            this(title, subtitle, columns, rows, Format.NONE, null);
+        }
+
+        public Sheet(String title, String subtitle, List<Column> columns, List<Map<String, Object>> rows,
+                Format format) {
+            this(title, subtitle, columns, rows, format, null);
         }
     }
 
@@ -154,7 +160,7 @@ public final class XlsxWriter {
                 <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7E6E6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F3F3"/></patternFill></fill></fills>
                 <borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></borders>
                 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-                <cellXfs count="10">
+                <cellXfs count="13">
                 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"/>
                 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment wrapText="1" vertical="center"/></xf>
                 <xf numFmtId="3" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1"/>
@@ -165,6 +171,9 @@ public final class XlsxWriter {
                 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"/>
                 <xf numFmtId="0" fontId="0" fillId="3" borderId="1" applyFill="1" applyBorder="1"/>
                 <xf numFmtId="3" fontId="0" fillId="3" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/>
+                <xf numFmtId="0" fontId="1" fillId="0" borderId="1" applyFont="1" applyBorder="1"/>
+                <xf numFmtId="3" fontId="1" fillId="0" borderId="1" applyNumberFormat="1" applyFont="1" applyBorder="1"/>
+                <xf numFmtId="165" fontId="1" fillId="0" borderId="1" applyNumberFormat="1" applyFont="1" applyBorder="1"/>
                 </cellXfs>
                 </styleSheet>""");
     }
@@ -304,6 +313,9 @@ public final class XlsxWriter {
         xml.append("<cols>");
         for (int i = 0; i < columns.size(); i++) {
             int width = width(columns.get(i), report.rows());
+            if (report.total() != null) {
+                width = Math.max(width, width(columns.get(i), List.of(report.total())));
+            }
             xml.append("<col min=\"").append(i + 1).append("\" max=\"").append(i + 1).append("\" width=\"")
                     .append(width).append("\" customWidth=\"1\"/>");
         }
@@ -325,6 +337,14 @@ public final class XlsxWriter {
                 Column c = columns.get(i);
                 Object v = values.get(c.key());
                 xml.append(format.shaded().contains(c.key()) ? shaded(i, row, v) : cell(i, row, c.type(), v));
+            }
+            xml.append("</row>");
+        }
+        if (report.total() != null) {
+            row++;
+            xml.append("<row r=\"").append(row).append("\">");
+            for (int i = 0; i < columns.size(); i++) {
+                xml.append(totalCell(i, row, report.total().get(columns.get(i).key())));
             }
             xml.append("</row>");
         }
@@ -413,6 +433,15 @@ public final class XlsxWriter {
                     + "</v></c>";
         }
         return text(col, row, String.valueOf(value), 0);
+    }
+
+    /** Ô của dòng Tổng: chữ đậm, số vẫn là số thật. */
+    private static String totalCell(int col, int row, Object value) {
+        if (value instanceof Number n) {
+            boolean fraction = new BigDecimal(n.toString()).stripTrailingZeros().scale() > 0;
+            return "<c r=\"" + ref(col, row) + "\" s=\"" + (fraction ? 12 : 11) + "\"><v>" + n + "</v></c>";
+        }
+        return value == null ? "<c r=\"" + ref(col, row) + "\" s=\"10\"/>" : text(col, row, String.valueOf(value), 10);
     }
 
     private static String text(int col, int row, String value, int style) {

@@ -130,7 +130,7 @@ public class ReportController {
         byte[] body = CsvcStatisticsReport.NAME.equals(name) ? reports.csvcWorkbook(params)
                 : XlsxWriter.write(new XlsxWriter.Sheet(report.title(), report.subtitle(),
                 report.columns().stream().map(c -> new XlsxWriter.Column(c.key(), c.label(), c.type())).toList(),
-                report.rows()));
+                report.rows(), XlsxWriter.Format.NONE, report.totalRow()));
         String file = DownloadNames.safe(report.title()) + " - " + LocalDate.now() + ".xlsx";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,

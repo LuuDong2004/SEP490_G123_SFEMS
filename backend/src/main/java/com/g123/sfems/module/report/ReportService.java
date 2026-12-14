@@ -10,6 +10,7 @@ import com.g123.sfems.module.school.procurement.YearAdequacyService;
 import com.g123.sfems.module.school.yearprofile.YearStandardService;
 import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import com.g123.sfems.shared.office.XlsxWriter;
+import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -68,6 +69,32 @@ public class ReportService {
         public Report(String name, String title, String subtitle, List<Column> columns,
                 List<Map<String, Object>> rows) {
             this(name, title, subtitle, columns, rows, Map.of());
+        }
+
+        /**
+         * Dòng Tổng của bản xuất Excel, cùng cách tính với màn Báo cáo: cột có trong {@code totals} lấy số đó, cột số
+         * còn lại cộng các dòng. "Số trường" và cột % không cộng được thì để trống. Bảng một dòng thì không có.
+         */
+        Map<String, Object> totalRow() {
+            if (rows.size() < 2) {
+                return null;
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            for (int i = 1; i < columns.size(); i++) {
+                Column c = columns.get(i);
+                if (totals.get(c.key()) != null) {
+                    out.put(c.key(), totals.get(c.key()));
+                } else if ("money".equals(c.type()) || "number".equals(c.type()) && !"schools".equals(c.key())
+                        && !c.label().contains("%")) {
+                    out.put(c.key(), rows.stream().map(r -> r.get(c.key())).filter(Number.class::isInstance)
+                            .map(v -> new BigDecimal(v.toString())).reduce(BigDecimal.ZERO, BigDecimal::add));
+                }
+            }
+            if (out.values().stream().noneMatch(Number.class::isInstance)) {
+                return null;
+            }
+            out.put(columns.getFirst().key(), "Tổng");
+            return out;
         }
     }
 
