@@ -53,7 +53,7 @@ type Page = { intro: boolean; rows: [number, number] | null; tfoot: boolean; ext
  * bản, từng dòng bảng, khối chữ ký) ở một bản ẩn rồi xếp vào tờ. Bảng sang tờ mới thì lặp lại dòng tiêu đề, độ rộng
  * cột giữ nguyên giữa các tờ; khối chữ ký không bị cắt đôi; cuối tờ có "Trang x / y". Khi IN thì dùng một bản liền
  * và để trình duyệt tự ngắt trang theo khổ giấy của máy in (dòng tiêu đề bảng tự lặp lại) — lề máy in mỗi nơi một
- * khác, chia sẵn theo màn hình sẽ lệch.
+ * khác, chia sẵn theo màn hình sẽ lệch. Lề in đặt bằng lề của tờ trên màn hình để hai bên ra cùng số trang.
  *
  * <p>Giấy luôn trắng chữ đen, kể cả khi giao diện ở chế độ tối: đây là hình của văn bản, không phải của ứng dụng.
  */
@@ -344,9 +344,11 @@ export function DocumentSheet({
         ))}
       </div>
 
-      {/* In: một bản liền, trình duyệt tự ngắt trang theo khổ giấy (dòng tiêu đề bảng tự lặp lại). */}
-      {/* Khổ ngang khi in: chỉ đè `@page` lúc văn bản này đang mở. */}
-      {landscape ? <style>{"@media print { @page { size: A4 landscape; } }"}</style> : null}
+      {/* In: một bản liền, trình duyệt tự ngắt trang (dòng tiêu đề bảng tự lặp lại). Lề in bằng lề tờ trên màn hình
+          (dưới 28 mm = lề 20 + 8 cho số trang) nên số trang in ra khớp "Trang x / y" đang xem. */}
+      <style>{`@media print { @page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 20mm 15mm 28mm ${landscape ? 25 : 30}mm;${
+        total > 1 ? ' @bottom-center { content: "Trang " counter(page) " / " counter(pages); font: italic 10.5pt "Times New Roman", serif; }' : ""
+      } } }`}</style>
       <article data-print-doc style={{ fontFamily: DOCUMENT_FONT }} className="hidden text-[13pt] leading-[1.5] text-black print:block">
         {introBlock}
         {table ? <div className="mt-6">{tableBlock(table, null, true)}</div> : null}
