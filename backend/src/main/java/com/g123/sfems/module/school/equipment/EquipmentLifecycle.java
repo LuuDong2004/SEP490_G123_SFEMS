@@ -8,6 +8,7 @@ import com.g123.sfems.domain.school.facility.Room;
 import com.g123.sfems.domain.school.staff.Staff;
 import com.g123.sfems.module.school.equipment.history.EquipmentHistoryService;
 import com.g123.sfems.module.school.equipment.history.EquipmentHistoryService.VoucherRef;
+import java.math.BigDecimal;
 import org.springframework.stereotype.Component;
 
 /**
@@ -53,6 +54,20 @@ public class EquipmentLifecycle {
         String from = conditionLabel(item.getCondition());
         item.setCondition(condition);
         history.change(item, action, "condition", from, conditionLabel(condition), voucher, note);
+    }
+
+    /** Đổi số lượng của lô theo số lượng, vd. kiểm kê đếm thiếu. */
+    public void quantity(Equipment item, BigDecimal quantity, Action action, VoucherRef voucher, String note) {
+        if (quantity == null) {
+            return;
+        }
+        String from = quantityLabel(item.getQuantity());
+        item.setQuantity(quantity);
+        history.change(item, action, "quantity", from, quantityLabel(quantity), voucher, note);
+    }
+
+    public static String quantityLabel(BigDecimal quantity) {
+        return quantity == null ? null : quantity.stripTrailingZeros().toPlainString();
     }
 
     /** Ghi một sự kiện không đổi dữ liệu nào, vd. kiểm kê thấy đúng. */

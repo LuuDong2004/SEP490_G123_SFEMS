@@ -4,6 +4,7 @@ import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.domain.security.user.UserType;
 import com.g123.sfems.shared.security.PasswordPolicy;
 import com.g123.sfems.domain.organization.DepartmentOfEducation;
+import com.g123.sfems.domain.organization.OrgStatus;
 import com.g123.sfems.domain.organization.School;
 import com.g123.sfems.domain.security.role.Role;
 import com.g123.sfems.domain.security.user.AgencyUser;
@@ -40,6 +41,7 @@ import java.util.TreeSet;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,6 +70,8 @@ public class UserService {
 
     // Khoá tài khoản hoặc đặt lại mật khẩu thì đóng ngay các phiên đang mở.
     private final RefreshTokenService refreshTokenService;
+    /** Sai mật khẩu hiện tại khi đổi mật khẩu cũng đếm như đăng nhập sai. */
+    private final LoginGuard loginGuard;
 
     private final PasswordEncoder passwordEncoder;
 
@@ -80,7 +84,9 @@ public class UserService {
                        DepartmentOfEducationService managingBodyService,
                        RefreshTokenService refreshTokenService,
                        PasswordEncoder passwordEncoder,
-                       ApplicationEventPublisher events) {
+                       ApplicationEventPublisher events,
+                       LoginGuard loginGuard) {
+        this.loginGuard = loginGuard;
         this.repository = repository;
         this.roleService = roleService;
         this.schoolService = schoolService;
@@ -131,6 +137,10 @@ public class UserService {
             roleCodes.add((String) role[1]);
         }
         Set<String> permissions = new TreeSet<>(repository.authorityPermissionCodes(id));
+        if (h.length > 6 && h[6] == OrgStatus.INACTIVE) {
+            // Trường đã ngưng hoạt động thì tài khoản của trường chỉ còn xem và xuất.
+            permissions.removeIf(code -> !code.endsWith(":read") && !code.endsWith(":export"));
+        }
         return Optional.of(new AuthorityFacts(
                 h[0] == UserStatus.ACTIVE, roleCodes, roleIds, permissions,
                 h[1] == null ? null : ((Number) h[1]).longValue(),
@@ -287,13 +297,22 @@ public class UserService {
         return rawPassword != null && passwordEncoder.matches(PasswordPolicy.strip(rawPassword), get(id).getPasswordHash());
     }
 
+    static final String WRONG_CURRENT_PASSWORD = "Mật khẩu hiện tại không đúng";
+
     /** Người dùng tự đổi mật khẩu. Bắt nhập đúng mật khẩu hiện tại để người cầm phiên đang mở không đổi được. */
     @Transactional
     public User changeOwnPassword(Long id, String currentPassword, String newPassword) {
         User user = get(id);
-        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
-            throw new ConflictException("Mật khẩu hiện tại không đúng");
+        // Sai mật khẩu hiện tại đếm chung với đăng nhập sai, lỗi báo vào ô Mật khẩu hiện tại.
+        try {
+            loginGuard.requireNotLocked(user, Instant.now());
+            if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+                loginGuard.recordFailure(user.getId(), WRONG_CURRENT_PASSWORD);
+            }
+        } catch (BadCredentialsException e) {
+            throw new FieldValidationException("currentPassword", e.getMessage());
         }
+        loginGuard.recordSuccess(user);
         // Mật khẩu mới trùng mật khẩu cũ thì coi như không đổi.
         if (newPassword != null && passwordEncoder.matches(newPassword, user.getPasswordHash())) {
             throw new FieldValidationException("newPassword", "Mật khẩu mới phải khác mật khẩu hiện tại");

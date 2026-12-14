@@ -710,7 +710,11 @@ public class ReportService {
                     " LEFT JOIN equipment_catalogs gc ON gc.id = l.catalog_id ", "gc.id, gc.name", "Thiết bị");
             default -> dim(group);
         };
-        String amount = "l.quantity * COALESCE(l.planned_unit_price, l.unit_price, 0)";
+        // Dự toán theo số xin, dự toán đã duyệt theo số vào kế hoạch, cùng luật với màn Tổng hợp kế hoạch.
+        String price = "CASE WHEN " + PLANNED + " THEN COALESCE(l.planned_unit_price, l.unit_price, 0)"
+                + " ELSE COALESCE(l.unit_price, 0) END";
+        String amount = "l.quantity * " + price;
+        String approvedAmount = "COALESCE(l.planned_quantity, l.quantity) * " + price;
         String approved = "p.status IN ('APPROVED', 'COMPLETED')";
         String counts = " COUNT(DISTINCT p.id) AS proposals,"
                 + " COUNT(DISTINCT p.id) FILTER (WHERE p.status = 'PENDING') AS pending,"
@@ -728,7 +732,7 @@ public class ReportService {
                 + " COALESCE(SUM(done.received), 0) AS received,"
                 + " COALESCE(SUM(done.planned_quantity - done.received), 0) AS remaining,"
                 + " COALESCE(SUM(" + amount + "), 0) AS amount,"
-                + " COALESCE(SUM(" + amount + ") FILTER (WHERE " + approved + "), 0) AS approved_amount"
+                + " COALESCE(SUM(" + approvedAmount + ") FILTER (WHERE " + approved + "), 0) AS approved_amount"
                 + from + d.joins() + where + " GROUP BY " + d.groupBy() + " ORDER BY amount DESC, name", year, year);
         // Tính tổng riêng vì một đề xuất có thể nằm ở nhiều nhóm, cộng các dòng sẽ ra số sai.
         Map<String, Object> totals = jdbc.queryForMap("SELECT" + counts + from + where, year, year);

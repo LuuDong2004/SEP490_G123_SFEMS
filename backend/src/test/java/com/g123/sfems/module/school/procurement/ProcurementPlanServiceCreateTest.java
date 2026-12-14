@@ -193,4 +193,16 @@ class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
                 "Ngày lập 23/11/2026 không hợp với năm học 2028-2029 — kế hoạch lập trong năm học đó hoặc năm học liền"
                         + " trước (từ 05/09/2027 đến 31/05/2029)");
     }
+
+    @Test
+    @DisplayName("UTCID18 - A: chỉ gửi năm ngân sách 2024 đã qua → lấy năm học 2023-2024, ngày lập không hợp với năm học")
+    void utcid18() {
+        SchoolYear year = new SchoolYear();
+        year.setName("Năm học 2023-2024");
+        year.setStartDate(LocalDate.of(2023, 9, 5));
+        year.setEndDate(LocalDate.of(2024, 5, 31));
+        when(jdbc.queryForList(contains("FROM school_years"), eq(Long.class), eq(2024))).thenReturn(List.of(77L));
+        when(schoolYears.get(77L)).thenReturn(year);
+        expectError(input(TITLE, 2024, null), "không hợp với năm học 2023-2024 — kế hoạch lập trong năm học đó");
+    }
 }

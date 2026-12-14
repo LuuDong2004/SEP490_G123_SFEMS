@@ -368,8 +368,8 @@ public class InventorySessionService
 
     /**
      * Phiếu được duyệt thì ghi kết quả vào hồ sơ từng thiết bị: không thấy là "Mất", sai vị trí thì chuyển về phòng đã
-     * thấy và đổi trạng thái theo phòng đó, khác tình trạng thì ghi tình trạng đã thấy. Thiếu số lượng chỉ ghi trong
-     * phiếu. Thiết bị không còn ở trạng thái trên sổ thì chỉ ghi lịch sử.
+     * thấy và đổi trạng thái theo phòng đó, khác tình trạng thì ghi tình trạng đã thấy. Lô theo số lượng đếm thiếu thì
+     * số lượng trên sổ thành số đếm được. Thiết bị không còn ở trạng thái trên sổ thì chỉ ghi lịch sử.
      */
     @Override
     protected void onApproved(InventorySession voucher) {
@@ -404,6 +404,15 @@ public class InventorySessionService
                     if (item.getStatus() != status) {
                         lifecycle.status(item, status, Action.KIEM_KE, ref, note);
                     }
+                } else {
+                    lifecycle.event(item, Action.KIEM_KE, ref, note);
+                }
+            }
+            if (found.contains(Discrepancy.SHORTAGE)) {
+                String note = "Kiểm kê: đếm được " + EquipmentLifecycle.quantityLabel(line.getCountedQuantity())
+                        + ", sổ ghi " + EquipmentLifecycle.quantityLabel(line.getExpectedQuantity());
+                if (onBook) {
+                    lifecycle.quantity(item, line.getCountedQuantity(), Action.KIEM_KE, ref, note);
                 } else {
                     lifecycle.event(item, Action.KIEM_KE, ref, note);
                 }

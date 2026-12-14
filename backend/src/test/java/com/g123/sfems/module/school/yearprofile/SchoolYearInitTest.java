@@ -8,6 +8,7 @@ import com.g123.sfems.module.security.user.repo.UserRepository;
 import com.g123.sfems.shared.security.JwtService;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -68,26 +69,47 @@ class SchoolYearInitTest {
                 + " AND school_year_id = ?)", school, target);
         jdbc.update("DELETE FROM school_classes WHERE school_id = ? AND school_year_id = ?", school, target);
         jdbc.update("DELETE FROM staff_assignments WHERE school_id = ? AND school_year_id = ?", school, target);
+        // Lớp chưa ở khối cuối cấp = khối của nó còn khối sau trong cùng cấp học (như SchoolYearInitService).
         int notLast = jdbc.queryForObject("""
                 SELECT count(*)::int FROM school_classes k JOIN grades g ON g.id = k.grade_id
-                WHERE k.school_id = ? AND k.school_year_id = ? AND k.active AND g.name <> 'Lớp 12'""", Integer.class,
-                school, current);
-        Assumptions.assumeTrue(notLast > 0, "Trường mẫu chưa có lớp dưới khối 12");
+                WHERE k.school_id = ? AND k.school_year_id = ? AND k.active
+                  AND EXISTS (SELECT 1 FROM grades n WHERE n.education_level_id = g.education_level_id
+                              AND n.sort_order > g.sort_order)""", Integer.class, school, current);
+        Assumptions.assumeTrue(notLast > 0, "Trường mẫu chưa có lớp dưới khối cuối cấp");
+        String firstGrade = jdbc.queryForObject("""
+                SELECT g.name FROM grades g JOIN schools s ON s.education_level_id = g.education_level_id AND s.id = ?
+                ORDER BY g.sort_order LIMIT 1""", String.class, school);
+        // Một lớp mẫu dưới khối cuối và tên khối kế tiếp của nó — sau khi lên lớp phải thấy "<mã mới>:<khối kế tiếp>".
+        List<Map<String, Object>> sample = jdbc.queryForList("""
+                SELECT k.code, (SELECT n.name FROM grades n WHERE n.education_level_id = g.education_level_id
+                                AND n.sort_order > g.sort_order ORDER BY n.sort_order LIMIT 1) AS next_grade
+                FROM school_classes k JOIN grades g ON g.id = k.grade_id
+                WHERE k.school_id = ? AND k.school_year_id = ? AND k.active
+                  AND EXISTS (SELECT 1 FROM grades n WHERE n.education_level_id = g.education_level_id
+                              AND n.sort_order > g.sort_order)
+                ORDER BY k.code LIMIT 1""", school, current);
         int teachers = jdbc.queryForObject("""
                 SELECT count(*)::int FROM staff_assignments a JOIN staff st ON st.id = a.staff_id
                 WHERE a.school_id = ? AND a.school_year_id = ? AND st.active AND st.staff_type = 'TEACHER'""",
                 Integer.class, school, current);
-        // Một em đang học và một em đã nghỉ ở khối dưới 12, một em lớp 12.
-        addStudent(school, current, "<> 'Lớp 12'", "TEST-HS-1", true);
-        addStudent(school, current, "<> 'Lớp 12'", "TEST-HS-2", false);
-        addStudent(school, current, "= 'Lớp 12'", "TEST-HS-3", true);
-        // Học sinh đang học ở khối dưới 12 lên lớp, khối 12 ra trường. Em đã nghỉ không chuyển.
+        // Khối cuối cấp theo cấp học của trường thử.
+        String lastGrade = jdbc.queryForObject("""
+                SELECT g.name FROM grades g JOIN schools s ON s.education_level_id = g.education_level_id AND s.id = ?
+                ORDER BY g.sort_order DESC LIMIT 1""", String.class, school);
+        String below = "<> '" + lastGrade + "'";
+        String last = "= '" + lastGrade + "'";
+        // Một em đang học và một em đã nghỉ ở khối dưới khối cuối, một em khối cuối.
+        addStudent(school, current, below, "TEST-HS-1", true);
+        addStudent(school, current, below, "TEST-HS-2", false);
+        addStudent(school, current, last, "TEST-HS-3", true);
+        // Học sinh đang học ở khối dưới lên lớp, khối cuối ra trường. Em đã nghỉ không chuyển.
         int movable = jdbc.queryForObject("SELECT count(*)::int FROM students s JOIN school_classes k ON k.id = s.class_id"
                 + " JOIN grades g ON g.id = k.grade_id WHERE k.school_id = ? AND k.school_year_id = ? AND k.active"
-                + " AND s.active AND g.name <> 'Lớp 12'", Integer.class, school, current);
+                + " AND s.active AND g.name " + below, Integer.class, school, current);
         int leaving = jdbc.queryForObject("SELECT count(*)::int FROM students s JOIN school_classes k ON k.id = s.class_id"
                 + " JOIN grades g ON g.id = k.grade_id WHERE k.school_id = ? AND k.school_year_id = ? AND k.active"
-                + " AND s.active AND g.name = 'Lớp 12'", Integer.class, school, current);
+                + " AND s.active AND g.name " + last, Integer.class, school, current);
+        makeCurrent(target);
         SchoolYearInitService.InitResult r = init.init(new SchoolYearInitService.InitRequest(target,
                 SchoolYearInitService.Classes.PROMOTE, true, true, true));
         assertThat(r.classes()).isEqualTo(notLast);
@@ -102,14 +124,13 @@ class SchoolYearInitTest {
                 + " AND k.school_year_id = ? AND EXISTS (SELECT 1 FROM students s WHERE s.class_id = k.id)"
                 + " AND k.student_count <> (SELECT count(*) FROM students s WHERE s.class_id = k.id AND s.active)",
                 Integer.class, school, target)).isZero();
-        // Khối 10 chưa có ai lên nên không có lớp. "11A1" năm trước thành "12A1" khối 12.
+        // Khối đầu cấp chưa có ai lên nên không có lớp. Lớp mẫu năm trước lên khối kế tiếp.
         List<String> codes = jdbc.queryForList("SELECT k.code || ':' || g.name FROM school_classes k JOIN grades g"
                 + " ON g.id = k.grade_id WHERE k.school_id = ? AND k.school_year_id = ?", String.class, school, target);
-        assertThat(codes).noneMatch(c -> c.endsWith(":Lớp 10"));
-        boolean had11A1 = jdbc.queryForObject("SELECT count(*) > 0 FROM school_classes WHERE school_id = ?"
-                + " AND school_year_id = ? AND code = '11A1'", Boolean.class, school, current);
-        if (had11A1) {
-            assertThat(codes).contains("12A1:Lớp 12");
+        assertThat(codes).noneMatch(c -> c.endsWith(":" + firstGrade));
+        String code = (String) sample.get(0).get("code");
+        if (!SchoolYearInitService.promote(code).equals(code)) {
+            assertThat(codes).contains(SchoolYearInitService.promote(code) + ":" + sample.get(0).get("next_grade"));
         }
         // Chạy lại không nhân đôi lớp.
         SchoolYearInitService.InitResult again = init.init(new SchoolYearInitService.InitRequest(target,
@@ -145,6 +166,7 @@ class SchoolYearInitTest {
         int expected = jdbc.queryForObject("SELECT count(*)::int FROM students s JOIN school_classes k ON k.id = s.class_id"
                 + " WHERE k.school_id = ? AND k.school_year_id = ? AND k.code = ? AND s.active", Integer.class, school,
                 current, me.fromClass());
+        makeCurrent(target);
         SchoolYearInitService.InitResult r = init.init(new SchoolYearInitService.InitRequest(target,
                 SchoolYearInitService.Classes.PROMOTE, false, false, true));
         assertThat(r.unplaced()).isEqualTo(expected);
@@ -169,6 +191,7 @@ class SchoolYearInitTest {
         List<SchoolYearInitService.StudentDecision> leave = plan.stream().filter(p -> p.fromClass().equals(from))
                 .map(p -> new SchoolYearInitService.StudentDecision(p.studentId(), SchoolYearInitService.Outcome.LEAVE))
                 .toList();
+        makeCurrent(target);
         init.init(new SchoolYearInitService.InitRequest(target, SchoolYearInitService.Classes.PROMOTE, false, false, true,
                 leave));
         assertThat(jdbc.queryForObject("SELECT student_count FROM school_classes WHERE school_id = ? AND school_year_id = ?"
@@ -223,6 +246,7 @@ class SchoolYearInitTest {
                 Integer.class, school, target)).isZero();
 
         // Trường sửa lại: một em lưu ban, một em chuyển trường, em lớp 12 lưu ban.
+        makeCurrent(target);
         SchoolYearInitService.InitResult r = init.init(new SchoolYearInitService.InitRequest(target,
                 SchoolYearInitService.Classes.PROMOTE, false, false, true, List.of(
                         new SchoolYearInitService.StudentDecision(repeat.studentId(), SchoolYearInitService.Outcome.REPEAT),
@@ -268,6 +292,7 @@ class SchoolYearInitTest {
                 .findFirst().orElse(null);
         Assumptions.assumeTrue(other != null, "Trường mẫu chỉ có một lớp trong khối");
         String wanted = SchoolYearInitService.promote(other);
+        makeCurrent(target);
         init.init(new SchoolYearInitService.InitRequest(target, SchoolYearInitService.Classes.PROMOTE, false, false, true,
                 List.of(new SchoolYearInitService.StudentDecision(me.studentId(), SchoolYearInitService.Outcome.PROMOTE,
                         wanted))));
@@ -294,6 +319,7 @@ class SchoolYearInitTest {
         SchoolYearInitService.StudentPlan me = init.preview(target).stream().filter(p -> p.code().equals("TEST-HS-SAI"))
                 .findFirst().orElseThrow();
         // Lên lớp mà xếp vào lớp cùng khối cũ thì bị chặn.
+        makeCurrent(target);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> init.init(new SchoolYearInitService.InitRequest(target,
                 SchoolYearInitService.Classes.PROMOTE, false, false, true,
                 List.of(new SchoolYearInitService.StudentDecision(me.studentId(), SchoolYearInitService.Outcome.PROMOTE,
@@ -317,10 +343,30 @@ class SchoolYearInitTest {
         jdbc.update("DELETE FROM school_classes WHERE school_id = ? AND school_year_id = ?", school, target);
         addStudent(school, current, "= 'Lớp 12'", "TEST-HS-12", true);
         Long id = jdbc.queryForObject("SELECT id FROM students WHERE code = 'TEST-HS-12' AND school_id = ?", Long.class, school);
+        makeCurrent(target);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> init.init(new SchoolYearInitService.InitRequest(target,
                 SchoolYearInitService.Classes.PROMOTE, false, false, true,
                 List.of(new SchoolYearInitService.StudentDecision(id, SchoolYearInitService.Outcome.PROMOTE)))))
                 .isInstanceOf(com.g123.sfems.shared.exception.FieldValidationException.class);
+    }
+
+    // Chỉ khai được năm hiện hành nên năm thử thành năm hiện hành trong giao dịch của test.
+    private void makeCurrent(Long year) {
+        // Tắt năm cũ trước vì chỉ mục duy nhất trên năm hiện hành.
+        jdbc.update("UPDATE school_years SET is_current = FALSE WHERE is_current");
+        jdbc.update("UPDATE school_years SET is_current = TRUE WHERE id = ?", year);
+    }
+
+    @Test
+    void onlyTheCurrentYearCanBeInitialised() {
+        signIn(TestAccounts.schoolLeader(jdbc));
+        Long notCurrent = jdbc.queryForList("SELECT id FROM school_years WHERE NOT is_current ORDER BY start_date LIMIT 1",
+                Long.class).stream().findFirst().orElse(null);
+        Assumptions.assumeTrue(notCurrent != null, "Danh mục chỉ có một năm học");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> init.init(new SchoolYearInitService.InitRequest(notCurrent,
+                SchoolYearInitService.Classes.PROMOTE, false, false, false, null)))
+                .isInstanceOf(com.g123.sfems.shared.exception.FieldValidationException.class)
+                .hasMessageContaining("năm học hiện hành");
     }
 
     /**
@@ -328,6 +374,11 @@ class SchoolYearInitTest {
      * 12'".
      */
     private void addStudent(Long school, Long year, String grade, String code, boolean active) {
+        // "Lớp 12" trong ca thử nghĩa là khối cuối cấp — đổi sang khối cuối thật theo cấp học của trường thử.
+        String lastGrade = jdbc.queryForObject("""
+                SELECT g.name FROM grades g JOIN schools s ON s.education_level_id = g.education_level_id AND s.id = ?
+                ORDER BY g.sort_order DESC LIMIT 1""", String.class, school);
+        grade = grade.replace("'Lớp 12'", "'" + lastGrade.replace("'", "''") + "'");
         Long klass = jdbc.queryForList("SELECT k.id FROM school_classes k JOIN grades g ON g.id = k.grade_id"
                 + " WHERE k.school_id = ? AND k.school_year_id = ? AND k.active AND g.name " + grade
                 + " ORDER BY k.code LIMIT 1", Long.class, school, year).stream().findFirst().orElse(null);

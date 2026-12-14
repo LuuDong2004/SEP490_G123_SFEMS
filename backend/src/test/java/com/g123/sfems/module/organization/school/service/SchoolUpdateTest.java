@@ -39,7 +39,7 @@ class SchoolUpdateTest {
     private final EducationLevelService levels = mock(EducationLevelService.class);
     private final RowLevelSecurity rowLevel = mock(RowLevelSecurity.class, RETURNS_MOCKS);
     private final SchoolService service = new SchoolService(repository, departments, levels, mock(WardService.class),
-            rowLevel, mock(ManagedSchoolsCache.class));
+            rowLevel, mock(ManagedSchoolsCache.class), mock(org.springframework.context.ApplicationEventPublisher.class));
 
     private final DepartmentOfEducation so = new DepartmentOfEducation("SGD", "Sở GD&ĐT", ManagingBodyType.SO);
     private final EducationLevel thpt = new EducationLevel("THPT", "Trung học phổ thông");

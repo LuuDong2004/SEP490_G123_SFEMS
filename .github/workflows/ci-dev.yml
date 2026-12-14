@@ -1,0 +1,98 @@
+# CI cho nhánh dev: chạy các bước của verify.sh trên máy GitHub, mỗi lần push hoặc mở PR vào dev.
+# Máy chủ dev tự triển khai một commit của dev CHỈ KHI hai job "frontend" và "backend" xanh.
+name: CI dev
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Kiểm kiểu (tsc)
+        run: npx tsc --noEmit
+      - name: Lint (eslint)
+        run: npx eslint . --quiet
+      - name: Luật tầng (verify:arch)
+        run: npm run --silent verify:arch
+      - name: Bảng cổng (verify:portal)
+        run: npm run --silent verify:portal
+      - name: Build
+        run: npx refine build
+        env:
+          REFINE_NO_TELEMETRY: "true"
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - name: Biên dịch (main + test)
+        run: sh ./gradlew --no-daemon compileJava compileTestJava --console=plain
+
+  # Unit test cần PostgreSQL. Chỉ để báo cáo, chưa chặn triển khai.
+  backend-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: backend
+    continue-on-error: true
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: sfems
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: "123"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sfems"
+          --health-interval 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - name: Unit test
+        run: sh ./gradlew --no-daemon test --console=plain
+      - name: Lưu báo cáo test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-report
+          path: backend/build/reports/tests/test
+          retention-days: 7

@@ -15,6 +15,7 @@ import com.g123.sfems.shared.exception.ConflictException;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import java.math.BigDecimal;
 import com.g123.sfems.shared.exception.ResourceNotFoundException;
+import com.g123.sfems.shared.security.AuthoritiesChanged;
 import com.g123.sfems.shared.security.rowlevel.Action;
 import com.g123.sfems.shared.web.ListParams;
 import java.util.ArrayList;
@@ -22,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -43,6 +45,7 @@ public class SchoolService {
     private final WardService wards;
     private final RowLevelSecurity rowLevel;
     private final ManagedSchoolsCache managedSchools;
+    private final ApplicationEventPublisher events;
     private CodeGenerator codes;
 
     /** Tiêm qua setter, dùng để cấp mã trường. */
@@ -57,8 +60,10 @@ public class SchoolService {
             EducationLevelService educationLevels,
             WardService wards,
             RowLevelSecurity rowLevel,
-            ManagedSchoolsCache managedSchools) {
+            ManagedSchoolsCache managedSchools,
+            ApplicationEventPublisher events) {
         this.repository = repository;
+        this.events = events;
         this.managedSchools = managedSchools;
         this.departments = departments;
         this.educationLevels = educationLevels;
@@ -234,8 +239,10 @@ public class SchoolService {
         if (request.landArea() != null || request.constructionArea() != null) {
             requireAreasFit(school.getLandArea(), school.getConstructionArea());
         }
-        if (request.status() != null) {
+        if (request.status() != null && request.status() != school.getStatus()) {
             school.setStatus(request.status());
+            // Trường ngưng hoạt động thì tài khoản chỉ còn quyền xem, xoá bộ nhớ đệm quyền để có hiệu lực ngay.
+            events.publishEvent(new AuthoritiesChanged.ForEveryone());
         }
 
         rowLevel.checkWritable(school);

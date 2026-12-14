@@ -257,9 +257,10 @@ public class DashboardService {
                 }, w.getValue()))
                 .toList();
 
-        List<Count> statuses = jdbc.query("""
-                SELECT e.status, COUNT(*) FROM equipment e WHERE TRUE""" + eq + " GROUP BY 1 ORDER BY 2 DESC",
-                (rs, i) -> new Count(rs.getString(1), rs.getString(1), rs.getLong(2)));
+        List<Count> statuses = jdbc.query("SELECT e.status, " + ReportService.statusLabel("e.status")
+                + ", COUNT(*) FROM equipment e WHERE TRUE" + eq + " GROUP BY 1, 2 ORDER BY 3 DESC",
+                // Nhãn trạng thái tiếng Việt như báo cáo.
+                (rs, i) -> new Count(rs.getString(1), rs.getString(2), rs.getLong(3)));
 
         // Chỉ đọc lịch sử của 12 tháng đang vẽ. Lùi thêm một ngày vì mốc so ở UTC còn tháng tính theo giờ Việt Nam,
         // dòng lọt sang tháng trước không khớp tháng nào nên tự rơi ra.

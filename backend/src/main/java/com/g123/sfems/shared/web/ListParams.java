@@ -73,7 +73,15 @@ public final class ListParams {
         int page = start / size;
 
         Sort sort = sort(sortable);
-        return PageRequest.of(page, size, sort.isSorted() ? sort : fallback);
+        return PageRequest.of(page, size, stable(sort.isSorted() ? sort : fallback));
+    }
+
+    /** Thêm {@code id} làm khoá sắp xếp cuối để thứ tự giữa các trang ổn định. */
+    static Sort stable(Sort sort) {
+        if (sort.isUnsorted() || sort.getOrderFor("id") != null) {
+            return sort;
+        }
+        return sort.and(Sort.by(Sort.Order.asc("id")));
     }
 
     /** Đổi {@code _sort=a,b} và {@code _order=asc,desc} thành {@link Sort}. */

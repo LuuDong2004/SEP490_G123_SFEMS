@@ -79,6 +79,23 @@ public class InventoryFreeze {
         }
     }
 
+    /** Báo lỗi nếu sửa hồ sơ thiết bị đang nằm trong phòng có phiếu kiểm kê chưa duyệt xong. */
+    public void requireItemNotFrozen(Long schoolId, Long roomId, String field) {
+        if (schoolId == null) {
+            return;
+        }
+        Map<String, Object> session = countingSession("SELECT CAST(? AS BIGINT), CAST(? AS BIGINT)",
+                new Object[] {schoolId, roomId});
+        if (session != null) {
+            throw new FieldValidationException(field, editMessage(session));
+        }
+    }
+
+    static String editMessage(Map<String, Object> session) {
+        return "Đang kiểm kê %s theo %s — số liệu đang khoá. Sửa hồ sơ thiết bị sau khi phiếu kiểm kê hoàn tất"
+                .formatted(scope(session), which(session));
+    }
+
     /** Phiếu kiểm kê chưa duyệt xong có phạm vi chứa một trong các cặp (trường, phòng) của câu {@code touched}. */
     private Map<String, Object> countingSession(String touched, Object[] touchedArgs) {
         // Kiểm kê toàn cơ sở chỉ khoá phòng của cơ sở đó, chưa có phòng thì tính vào cơ sở chính.

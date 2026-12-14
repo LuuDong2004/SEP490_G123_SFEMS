@@ -75,3 +75,33 @@ export function ScreenErrorBoundary({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   return <Boundary key={pathname}>{children}</Boundary>;
 }
+
+/** Id bản ghi trên đường dẫn `/…/show/12` hoặc `/…/edit/abc`. */
+function routeRecordId(pathname: string): string | null {
+  const m = /\/(?:show|edit)\/([^/]+)\/?$/.exec(pathname);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+/** Màn 404 khi bản ghi chính trên đường dẫn không có, chỉ bật khi truy vấn đọc một bản ghi đúng id đó lỗi 404 / 400. */
+export function RecordNotFoundGate({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const { pathname } = useLocation();
+  const [missing, setMissing] = useState<string | null>(null);
+  useEffect(() => {
+    const wanted = routeRecordId(pathname);
+    if (wanted == null) return;
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== "updated" || event.action.type !== "error") return;
+      const key = event.query.queryKey as unknown[];
+      if (key[0] !== "data" || key[3] !== "one" || String(key[4]) !== wanted) return;
+      const e = event.action.error as { statusCode?: number; status?: number } | null;
+      const status = e?.statusCode ?? e?.status;
+      if (status === 404 || status === 400) setMissing(pathname);
+    });
+  }, [queryClient, pathname]);
+  if (missing !== pathname) return <>{children}</>;
+  return (
+    <StatusScreen code="404" title="Không tìm thấy bản ghi"
+      description="Bản ghi này không có, đã bị xoá hoặc nằm ngoài phạm vi của bạn. Quay lại danh sách để chọn bản ghi khác." />
+  );
+}

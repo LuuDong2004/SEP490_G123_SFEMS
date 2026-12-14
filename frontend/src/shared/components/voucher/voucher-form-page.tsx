@@ -102,12 +102,15 @@ export function VoucherFormPage({
   }
   // Lưu rồi trình thì chỉ báo một câu kết quả, không báo thêm câu đã lưu.
   const silentSave = useRef(false);
+  // Gửi kèm dấu đã sửa lúc của bản đang mở, người khác lưu trước thì máy chủ trả 409.
+  const [seenAt, setSeenAt] = useState<string>();
   const {
     refineCore: { onFinish, query },
     ...form
   } = useForm({
     refineCoreProps: {
       redirect: "show",
+      mutationMeta: mode === "edit" && seenAt ? { headers: { "If-Match": `"${seenAt}"` } } : undefined,
       successNotification: () => (silentSave.current ? false : { type: "success", message: "Đã lưu phiếu" }),
     },
     defaultValues: { ...defaults, ...presets, details: {} } as Record<string, any>,
@@ -137,6 +140,7 @@ export function VoucherFormPage({
   const dismiss = () => confirmDiscard(() => go({ to: listUrl, type: "replace" }));
   useEffect(() => {
     if (mode === "edit" && record && toForm) form.reset({ ...toForm(record), details: record.details ?? {} });
+    if (mode === "edit") setSeenAt(record?.updatedAt ?? undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, record?.id, record?.updatedAt]);
   // Ô bị đánh dấu thiếu thì tự gỡ lỗi khi đã điền.

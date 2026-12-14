@@ -1,3 +1,4 @@
+import { watchSignOutElsewhere } from "@/shared/api/session";
 import { Refine, type I18nProvider, type ResourceProps } from "@refinedev/core";
 import { portalBase } from "@/shared/api/portal";
 import { useEffect, useState } from "react";
@@ -34,6 +35,10 @@ function App() {
       alive = false;
     };
   }, []);
+  // Tab khác đăng xuất thì về màn đăng nhập và tải lại trang.
+  useEffect(() => watchSignOutElsewhere(() => {
+    if (window.location.pathname !== "/login") window.location.replace("/login");
+  }), []);
 
   /**
    * Refine gọi `translate` theo hai cách: `(key, defaultMessage)` và `(key, options, defaultMessage)`.

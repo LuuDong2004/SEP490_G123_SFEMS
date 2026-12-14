@@ -8,7 +8,7 @@ import { Sidebar } from "@/shared/components/layout/sidebar";
 import { ModuleTabs } from "@/shared/components/layout/module-tabs";
 import { HubShell } from "@/shared/components/layout/hub-shell";
 import { Breadcrumb } from "@/shared/components/layout/breadcrumb";
-import { ScreenErrorBoundary, ServerDownGate } from "@/shared/components/layout/error-guards";
+import { RecordNotFoundGate, ScreenErrorBoundary, ServerDownGate } from "@/shared/components/layout/error-guards";
 import { SidebarInset, SidebarProvider } from "@/shared/ui/sidebar";
 import { cn } from "@/shared/lib/utils";
 
@@ -67,10 +67,12 @@ export function Layout({ children }: PropsWithChildren) {
             <Breadcrumb />
           </div>
           <ModuleTabs />
-          {/* Màn 500 khi màn bị lỗi lúc vẽ, màn 503 khi backend không phản hồi. */}
+          {/* Màn 500 khi màn bị lỗi lúc vẽ, màn 503 khi backend không phản hồi, màn 404 khi bản ghi không có. */}
           <ScreenErrorBoundary>
             <ServerDownGate>
-              <HubShell>{children}</HubShell>
+              <RecordNotFoundGate>
+                <HubShell>{children}</HubShell>
+              </RecordNotFoundGate>
             </ServerDownGate>
           </ScreenErrorBoundary>
         </main>

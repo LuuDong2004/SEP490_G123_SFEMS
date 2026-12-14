@@ -55,6 +55,11 @@ public class StaffAccountService {
     @Transactional
     public Issued create(Long staffId, String requestedUsername, String requestedRole, Long campusId) {
         Staff person = staff.getWritable(staffId);
+        if (!Boolean.TRUE.equals(person.getActive())) {
+            // Cán bộ đã nghỉ không được cấp tài khoản.
+            throw new FieldValidationException("staff",
+                    "%s đã nghỉ việc — không cấp tài khoản được. Đặt lại đang làm việc nếu cán bộ quay lại".formatted(person.getName()));
+        }
         if (person.getAccount() != null) {
             throw new ConflictException("Cán bộ này đã có tài khoản " + person.getAccount().getUsername());
         }

@@ -24,6 +24,8 @@ export const queryClient = new QueryClient({
         return failureCount < 1;
       },
     },
+    // Gửi lệnh ghi luôn kể cả khi mất mạng để báo lỗi ngay, không treo nút Đang lưu.
+    mutations: { networkMode: "always" },
   },
 });
 

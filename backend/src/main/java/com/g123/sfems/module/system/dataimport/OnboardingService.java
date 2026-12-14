@@ -462,6 +462,10 @@ public class OnboardingService {
     }
 
 
+    /** Câu báo khi ghi lô mà trường đã chốt số dư đầu kỳ, dòng Thiết bị bị bỏ qua. */
+    static final String EQUIPMENT_LOCKED_COMMIT = "Trường đã chốt số dư đầu kỳ — trang Thiết bị không còn nhận: %d dòng"
+            + " Thiết bị của lô đã được bỏ qua, không vào sổ. Thiết bị mới lập phiếu ghi tăng. Bấm Ghi lại để ghi phần còn lại";
+
     /** Câu báo khi tệp chỉ có trang Thiết bị mà trường đã khoá khai thiết bị ban đầu. */
     static final String EQUIPMENT_LOCKED_FILE = "Trường đã khoá khai thiết bị ban đầu — trang Thiết bị không nhận nữa, "
             + "tệp không còn trang nào khác. Thiết bị mới lập phiếu ghi tăng";
@@ -714,6 +718,15 @@ public class OnboardingService {
         }
         long schoolId = requireDraft(id);
         List<Staged> staged = staged(id);
+        // Đã chốt số dư đầu kỳ thì dòng Thiết bị của lô tải trước đó bị bỏ qua và báo rõ.
+        if (equipmentLocked(schoolId)) {
+            long dropped = staged.stream().filter(r -> r.sheet().equipment() && !r.skipped()).count();
+            if (dropped > 0) {
+                jdbc.update("UPDATE data_import_rows SET skipped = TRUE WHERE batch_id = ? AND sheet IN (?, ?)", id,
+                        OnboardingSheet.EQUIPMENT.name(), OnboardingSheet.EQUIPMENT_OUTSIDE.name());
+                throw new RowsInError(EQUIPMENT_LOCKED_COMMIT.formatted(dropped));
+            }
+        }
         Map<Long, Result> results = validator.validate(schoolId, staged);
         persist(results);
         long errors = results.values().stream().filter(r -> OnboardingValidator.ERROR.equals(r.status())).count();
@@ -810,6 +823,11 @@ public class OnboardingService {
             created.computeIfAbsent(rs.getString("resource"), k -> new ArrayList<>()).add(rs.getLong("record_id"));
         }, id);
         Long[] equipmentIds = ids(created, "equipment");
+        // Đã chốt số dư đầu kỳ thì thiết bị chỉ ra khỏi sổ qua kiểm kê, không hoàn tác lô.
+        if (equipmentIds.length > 0 && equipmentLocked(((Number) batch.get("school_id")).longValue())) {
+            throw new ConflictException("Trường đã chốt số dư đầu kỳ — thiết bị của lô đã vào sổ, không hoàn tác được."
+                    + " Thiết bị chỉ ra khỏi sổ qua biên bản kiểm kê");
+        }
         Integer historyAtCommit = (Integer) batch.get("history_count");
         if (equipmentIds.length > 0) {
             Integer history = jdbc.queryForObject("SELECT COUNT(*) FROM equipment_history WHERE equipment_id = ANY (?)",

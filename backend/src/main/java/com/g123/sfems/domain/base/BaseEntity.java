@@ -48,6 +48,11 @@ public abstract class BaseEntity {
         }
     }
 
+    /** Đánh dấu bản ghi vừa đổi kể cả khi chỉ dòng con đổi, để kiểm xung đột khi hai người cùng sửa. */
+    public void touch() {
+        onUpdate();
+    }
+
     @PreUpdate
     void onUpdate() {
         updatedAt = Instant.now();

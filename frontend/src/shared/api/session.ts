@@ -179,6 +179,17 @@ export function clearSession() {
   }
 }
 
+/** Đăng xuất ở một tab thì các tab khác cùng trình duyệt về màn đăng nhập ngay. Trả về hàm gỡ. */
+export function watchSignOutElsewhere(onSignedOut: () => void): () => void {
+  const handler = (e: StorageEvent) => {
+    // key null là cả localStorage bị xoá.
+    const ended = e.key === null || (e.key === STORAGE_KEYS.refreshToken && !e.newValue);
+    if (ended && !getRefreshToken()) onSignedOut();
+  };
+  window.addEventListener("storage", handler);
+  return () => window.removeEventListener("storage", handler);
+}
+
 /**
  * Góc nhìn của giao diện, quyết định menu và trang chủ: `school` cho tài khoản trường, `management` cho Sở,
  * `full` cho quản trị viên. Không ảnh hưởng tới quyền hay phạm vi dữ liệu.

@@ -579,6 +579,11 @@ public class EquipmentCatalogService extends CatalogService<
             item.setManufacturer(blankToNull(request.manufacturer()));
         }
         if (request.trackingType() != null) {
+            // Đã có thiết bị thì không đổi cách quản lý, cùng luật với updateForSchool.
+            if (request.trackingType() != item.getTrackingType() && assetCount(item.getId()) > 0) {
+                throw new FieldValidationException("trackingType",
+                        "Đã có thiết bị thuộc mục này trong hệ thống nên không đổi được cách quản lý");
+            }
             item.setTrackingType(request.trackingType());
         }
         if (request.assetCategory() != null) {

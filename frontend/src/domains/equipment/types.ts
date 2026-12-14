@@ -114,6 +114,7 @@ export const EQUIPMENT_HISTORY_FIELD_LABELS: Record<string, string> = {
   assetCategory: "Phân loại kế toán",
   note: "Ghi chú",
   remainingValue: "Giá trị còn lại",
+  quantity: "Số lượng",
 };
 
 /** Đường dẫn màn phiếu theo tên resource, để mở phiếu gốc từ lịch sử và thông báo. */

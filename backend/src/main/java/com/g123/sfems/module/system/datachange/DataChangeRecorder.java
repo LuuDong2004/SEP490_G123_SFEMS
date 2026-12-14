@@ -193,9 +193,15 @@ class DataChangeRecorder implements PostUpdateEventListener, PostInsertEventList
         });
     }
 
-    /** Tên bảng của entity nếu được theo dõi, không thì {@code null}. */
-    private static String resourceOf(Object entity) {
-        Table table = entity.getClass().getAnnotation(Table.class);
+    /** Tên bảng của entity nếu được theo dõi, không thì {@code null}. Lấy bảng của lớp gốc vì tài khoản kế thừa JOINED. */
+    static String resourceOf(Object entity) {
+        Table table = null;
+        for (Class<?> type = entity.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            Table own = type.getAnnotation(Table.class);
+            if (own != null) {
+                table = own;
+            }
+        }
         if (table == null) {
             return null;
         }

@@ -162,7 +162,9 @@ export function StaffAccountCell({ staff }: { staff: any }) {
     );
   }
 
-  if (!canManage) {
+  // Cán bộ đã nghỉ thì không cấp tài khoản, chỉ báo.
+  const left = staff?.active === false;
+  if (!canManage || left) {
     return (
       <div className="flex justify-center">
         <Tooltip>
@@ -171,7 +173,7 @@ export function StaffAccountCell({ staff }: { staff: any }) {
               <UserMinus className="size-4" />
             </span>
           </TooltipTrigger>
-          <TooltipContent>Chưa có tài khoản</TooltipContent>
+          <TooltipContent>{left ? "Chưa có tài khoản · cán bộ đã nghỉ, không cấp được" : "Chưa có tài khoản"}</TooltipContent>
         </Tooltip>
       </div>
     );

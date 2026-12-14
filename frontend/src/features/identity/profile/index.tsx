@@ -1,3 +1,4 @@
+import { errorMessage } from "@/shared/lib/api-error";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 
@@ -248,6 +249,8 @@ function ChangePasswordCard() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  /** Lỗi máy chủ báo vào ô Mật khẩu hiện tại. */
+  const [currentError, setCurrentError] = useState<string | null>(null);
 
   const privileged = isPrivileged(getAuthorities()?.roles);
   const mismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
@@ -268,8 +271,18 @@ function ChangePasswordCard() {
         // Rest provider gửi body dạng chuỗi nên phải đặt Content-Type, nếu không Spring trả 415.
         config: { headers: { "Content-Type": "application/json" } },
         successNotification: false,
+        // Lỗi lưu thì báo đúng ô, không dùng thông báo mặc định.
+        errorNotification: false,
       },
       {
+        onError: async (error) => {
+          const field = (error as { errors?: Record<string, string> })?.errors?.currentPassword;
+          if (field) {
+            setCurrentError(field);
+            return;
+          }
+          open?.({ type: "error", message: "Không đổi được mật khẩu", description: await errorMessage(error) });
+        },
         onSuccess: ({ data }) => {
           // Backend kết thúc các phiên khác và trả cặp token mới cho phiên này. Phải lưu lại, nếu không người vừa đổi
           // mật khẩu cũng bị đăng xuất.
@@ -308,8 +321,13 @@ function ChangePasswordCard() {
               autoComplete="current-password"
               required
               value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
+              aria-invalid={currentError ? true : undefined}
+              onChange={(e) => {
+                setCurrentPassword(e.target.value);
+                setCurrentError(null);
+              }}
             />
+            {currentError ? <p className="text-destructive text-sm">{currentError}</p> : null}
           </div>
 
           <div className="flex flex-col gap-4">

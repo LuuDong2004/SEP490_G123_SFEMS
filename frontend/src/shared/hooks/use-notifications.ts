@@ -25,6 +25,10 @@ export type Notification = {
 const RECENT_KEY = ["notifications", "recent"];
 const UNREAD_KEY = ["notifications", "unread"];
 
+/** Báo các tab khác của cùng trình duyệt là tin đã đọc, trình duyệt không có BroadcastChannel thì bỏ qua. */
+const READ_CHANNEL = "sfems-notifications-read";
+const readChannel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(READ_CHANNEL);
+
 /** Dùng `kyInstance` để có token, tự làm mới token khi gặp 401 và kiểm `X-Auth-Version`. */
 async function get<T>(path: string): Promise<T> {
   // Đường dẫn tương đối, không có dấu / ở đầu, vì ky tự ghép `prefixUrl`. Truyền địa chỉ đầy đủ thì bị ghép hai lần.
@@ -53,11 +57,21 @@ export function useNotifications({ live = false }: { live?: boolean } = {}) {
     queryKey: UNREAD_KEY,
     queryFn: () => get<{ unread: number }>("unread-count"),
     enabled,
+    // Quay lại tab thì đọc lại số chưa đọc, phòng khi đã đọc ở tab hay máy khác.
+    refetchOnWindowFocus: true,
   });
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["notifications"] });
   }, [queryClient]);
+
+  // Tab khác vừa đánh dấu đã đọc thì đọc lại ngay, chỉ chuông nghe.
+  useEffect(() => {
+    if (!enabled || !live || !readChannel) return;
+    const onMessage = () => refresh();
+    readChannel.addEventListener("message", onMessage);
+    return () => readChannel.removeEventListener("message", onMessage);
+  }, [enabled, live, refresh]);
 
   useEffect(() => {
     if (!enabled || !live) return;
@@ -103,6 +117,7 @@ export function useNotifications({ live = false }: { live?: boolean } = {}) {
     async (id: number) => {
       await kyInstance.post(`notifications/${id}/read`);
       afterMark();
+      readChannel?.postMessage("read");
     },
     [afterMark]
   );
@@ -110,6 +125,7 @@ export function useNotifications({ live = false }: { live?: boolean } = {}) {
   const markAllRead = useCallback(async () => {
     await kyInstance.post(`notifications/read-all`);
     afterMark();
+    readChannel?.postMessage("read");
   }, [afterMark]);
 
   return {

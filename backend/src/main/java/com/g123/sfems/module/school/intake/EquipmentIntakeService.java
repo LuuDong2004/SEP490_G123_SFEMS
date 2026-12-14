@@ -53,7 +53,6 @@ import java.math.BigDecimal;
 import com.g123.sfems.domain.catalog.enums.FundingSource;
 import java.time.LocalDate;
 import org.hibernate.Hibernate;
-import com.g123.sfems.domain.school.equipment.EquipmentEnums;
 import com.g123.sfems.module.school.voucher.InventoryFindings;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -517,7 +516,8 @@ public class EquipmentIntakeService implements RecordAccess {
             line.setLineNo(lineNo++);
             line.setCatalog(catalogs.get(item.catalogId()));
             line.setName(item.name());
-            line.setPhysicalOrDigital(EquipmentEnums.PhysicalDigitalType.PHYSICAL);
+            // Loại theo nhóm thiết bị để phần mềm ra mã PM.
+            line.setPhysicalOrDigital(line.getCatalog().getPhysicalOrDigital());
             line.setDocumentQuantity(item.quantity());
             line.setReceivedQuantity(item.quantity());
             // Không chép đơn giá của đề xuất vì đó chỉ là dự toán.
@@ -587,7 +587,8 @@ public class EquipmentIntakeService implements RecordAccess {
             line.setLineNo(lineNo++);
             line.setCatalog(catalogs.get(item.catalogId()));
             line.setName(item.name());
-            line.setPhysicalOrDigital(EquipmentEnums.PhysicalDigitalType.PHYSICAL);
+            // Loại theo nhóm thiết bị để phần mềm ra mã PM.
+            line.setPhysicalOrDigital(line.getCatalog().getPhysicalOrDigital());
             line.setDocumentQuantity(item.quantity());
             line.setReceivedQuantity(item.quantity());
             line.setRoom(item.roomId() == null ? null : rooms.getAcrossCampuses(item.roomId()));
@@ -758,7 +759,9 @@ public class EquipmentIntakeService implements RecordAccess {
             line.setCatalog(catalog);
             String name = trimToNull(input.name());
             line.setName(name == null ? catalog.getName() : name);
-            line.setPhysicalOrDigital(input.physicalOrDigital());
+            // Không gửi loại thì lấy theo nhóm thiết bị.
+            line.setPhysicalOrDigital(input.physicalOrDigital() != null ? input.physicalOrDigital()
+                    : catalog.getPhysicalOrDigital());
             line.setAssetCategory(input.assetCategory());
             line.setDocumentQuantity(input.documentQuantity());
             line.setReceivedQuantity(input.receivedQuantity());
@@ -880,7 +883,7 @@ public class EquipmentIntakeService implements RecordAccess {
             intake.setFundingSource(null);
         }
         if (intake.getAcquisitionMethod() != null
-                && rule.excludedAcquisitionMethods().contains(intake.getAcquisitionMethod().getSystemKey())) {
+                && rule.excludesAcquisitionMethod(intake.getAcquisitionMethod().getSystemKey())) {
             intake.setAcquisitionMethod(null);
         }
         for (EquipmentIntakeDocument document : intake.getDocuments()) {
@@ -888,7 +891,7 @@ public class EquipmentIntakeService implements RecordAccess {
                 document.setAcquisitionMethod(null);
             }
             if (document.getAcquisitionMethod() != null
-                    && rule.excludedAcquisitionMethods().contains(document.getAcquisitionMethod().getSystemKey())) {
+                    && rule.excludesAcquisitionMethod(document.getAcquisitionMethod().getSystemKey())) {
                 throw new FieldValidationException("documents",
                         "%s %d: hình thức mua sắm \"%s\" không đi với nguồn hình thành \"%s\""
                                 .formatted(documentWord(rule), document.getDocNo(), document.getAcquisitionMethod().getName(), rule.label()));
@@ -913,7 +916,7 @@ public class EquipmentIntakeService implements RecordAccess {
                 applyDocument(line, line.getDocument());
             }
             if (!rule.acquisitionMethod() || line.getAcquisitionMethod() != null
-                    && rule.excludedAcquisitionMethods().contains(line.getAcquisitionMethod().getSystemKey())) {
+                    && rule.excludesAcquisitionMethod(line.getAcquisitionMethod().getSystemKey())) {
                 line.setAcquisitionMethod(null);
             }
             FundingSource funding = line.getFundingSource();
@@ -1362,6 +1365,10 @@ public class EquipmentIntakeService implements RecordAccess {
             }
             if (line.getUnitPrice() == null || line.getUnitPrice().signum() <= 0) {
                 throw new FieldValidationException("lines", where + ": hàng mua sắm phải có đơn giá lớn hơn 0");
+            }
+            // Hàng tự mua phải có hình thức mua sắm, mua tập trung đã kiểm ở requireAssignment.
+            if (!centralized && line.effectiveAcquisitionMethod() == null) {
+                throw new FieldValidationException("acquisitionMethod", where + ": hàng mua sắm phải chọn hình thức mua sắm");
             }
         }
     }

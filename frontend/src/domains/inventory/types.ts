@@ -104,14 +104,12 @@ export const DISCREPANCY_LABELS: Record<Discrepancy, string> = {
   SHORTAGE: "Thiếu số lượng",
 };
 
-/**
- * Duyệt biên bản thì làm gì với từng loại chênh lệch. Thiếu số lượng (hoá chất, vật tư theo lô)
- * chỉ ghi trong biên bản nên không có ở đây.
- */
-export const DISCREPANCY_OUTCOMES: Record<Exclude<Discrepancy, "SHORTAGE"> | "SURPLUS", string> = {
+/** Duyệt biên bản thì làm gì với từng loại chênh lệch. */
+export const DISCREPANCY_OUTCOMES: Record<Discrepancy | "SURPLUS", string> = {
   MISSING: "ghi trạng thái Mất vào hồ sơ thiết bị",
   WRONG_ROOM: "chuyển thiết bị về phòng thực tế thấy (về kho thì Trong kho, về phòng khác thì Đang sử dụng)",
   CONDITION: "ghi tình trạng thực tế vào hồ sơ thiết bị",
+  SHORTAGE: "ghi số lượng đếm được vào hồ sơ thiết bị",
   SURPLUS: "lập phiếu ghi tăng nháp (nguồn Kiểm kê thừa)",
 };
 

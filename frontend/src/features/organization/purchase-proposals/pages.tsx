@@ -583,6 +583,13 @@ export const PurchaseProposalShow = () => {
   const normCatalogs = normCatalogSet(adequacy);
   const outsideCount = normCatalogs ? (record?.lines ?? []).filter((l) => !normCatalogs.has(l.catalog.id)).length : 0;
   const replaceCount = (record?.lines ?? []).filter((l) => l.kind === "REPLACE").length;
+  // Thiếu điều kiện trình thì nút Trình mờ, cùng luật backend chặn lúc trình.
+  const submitBlocked = record?.status !== "DRAFT" ? null
+    : !record.lineCount ? "Đề xuất chưa có dòng nào"
+    : !record.reason?.trim() ? "Vui lòng nhập lý do đề xuất trước khi trình"
+    : record.reason.trim().length < 10 ? "Lý do đề xuất tối thiểu 10 ký tự"
+    : !record.budgetYear ? "Vui lòng nhập năm ngân sách trước khi trình"
+    : null;
   return (
     <VoucherShowShell
       sideFacts={record ? [
@@ -627,8 +634,9 @@ export const PurchaseProposalShow = () => {
       ]}
       actions={{
         text: {
-          ...(openYear ? {
-            submit: {
+          submit: {
+            blocked: submitBlocked,
+            ...(openYear ? {
               description: (
                 <div className="grid gap-1.5">
                   <div>Phiếu được chuyển tới người duyệt. Trong lúc chờ duyệt thì không sửa được.</div>
@@ -638,8 +646,8 @@ export const PurchaseProposalShow = () => {
                   </div>
                 </div>
               ),
-            },
-          } : {}),
+            } : {}),
+          },
           approve: { description: "Lãnh đạo trường xác nhận nhu cầu. Lãnh đạo Sở đồng ý để chuyên viên Sở đưa vào kế hoạch mua sắm." },
           reject: { description: "Đề xuất dừng hẳn. Còn nhu cầu thì trường lập đề xuất mới." },
         },

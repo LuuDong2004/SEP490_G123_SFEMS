@@ -861,6 +861,9 @@ public class ProcurementPlanService {
             plan.setBudgetYear(year.getEndDate().getYear());
         } else if (input.budgetYear() != null) {
             plan.setBudgetYear(input.budgetYear());
+            // Chỉ gửi năm ngân sách thì lấy năm học kết thúc trong năm đó để luật ngày lập vẫn áp.
+            jdbc.queryForList("SELECT id FROM school_years WHERE EXTRACT(YEAR FROM end_date) = ? ORDER BY end_date DESC LIMIT 1",
+                    Long.class, input.budgetYear()).stream().findFirst().ifPresent(id -> plan.setSchoolYear(schoolYears.get(id)));
         }
         if (input.note() != null) {
             plan.setNote(trimToNull(input.note()));

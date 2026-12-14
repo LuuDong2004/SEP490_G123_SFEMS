@@ -344,6 +344,8 @@ public class InventoryCampaignService {
                     SELECT COUNT(*) FILTER (WHERE l.checked) AS checked, COUNT(*) AS total
                     FROM inventory_facility_lines l WHERE l.session_id = x.id) f ON TRUE
                 WHERE (? OR s.department_of_education_id = ?)
+                  -- Trường đã ngưng không tính vào đợt, trừ khi đã có biên bản của đợt.
+                  AND (s.status = 'ACTIVE' OR x.id IS NOT NULL)
                 ORDER BY s.name""",
                 (rs, n) -> new ProgressRow(rs.getLong(1), rs.getString(2), rs.getString(3),
                         (Long) rs.getObject(4), rs.getString(5), rs.getString(6), false, rs.getInt(7), rs.getInt(8)),

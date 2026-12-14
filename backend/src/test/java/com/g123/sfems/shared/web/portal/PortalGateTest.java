@@ -7,9 +7,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.g123.sfems.support.TempPassword;
 import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.User;
+import com.g123.sfems.module.catalog.equipmentcatalog.CatalogNames;
 import com.g123.sfems.module.security.user.repo.UserRepository;
 import com.g123.sfems.shared.security.JwtService;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
@@ -131,8 +135,7 @@ class PortalGateTest {
 
     /**
      * Trường thêm thiết bị ngoài danh mục qua cổng của mình. Danh mục chỉ Sở ghi nhưng {@code school-items} mở cho cổng
-     * trường ({@code PortalRoutes.EXTRA_WRITE}). Phép kiểm tên so theo từ nên "Mg Băng magnesium" trùng "Băng magnesium
-     * (Mg)".
+     * trường ({@code PortalRoutes.EXTRA_WRITE}). Phép kiểm tên so theo từ nên tên danh mục gõ đảo thứ tự từ vẫn là trùng.
      */
     @Test
     void schoolWritesOwnOutOfCatalogItemsThroughItsPortal() throws Exception {
@@ -143,10 +146,23 @@ class PortalGateTest {
         // Phần còn lại của danh mục vẫn chỉ Sở ghi.
         assertThat(status(post("/api/school/equipment_catalogs").contentType(MediaType.APPLICATION_JSON).content("{}"), school))
                 .isIn(404, 405);
-        var res = mvc.perform(get("/api/school/equipment_catalogs/school-items/name-check").param("name", "Mg Băng magnesium")
+        // Một thiết bị dùng chung của danh mục ở cấp học của trường thử (THCS trên CSDL dev / CI, THPT trên qltb_main),
+        // gõ đảo thứ tự từ: phải được nhận là TRÙNG với dòng danh mục có cùng bộ từ.
+        long schoolId = TestAccounts.school(jdbc);
+        String catalogName = jdbc.queryForList("""
+                SELECT c.name FROM equipment_catalogs c JOIN schools s ON s.id = ?
+                WHERE c.active AND c.owner_school_id IS NULL AND c.education_level_id = s.education_level_id
+                  AND array_length(regexp_split_to_array(trim(c.name), '\\s+'), 1) >= 3
+                ORDER BY c.id LIMIT 1""", String.class, schoolId).stream().findFirst().orElse(null);
+        Assumptions.assumeTrue(catalogName != null, "Danh mục ở cấp học của trường thử chưa có thiết bị tên từ ba từ");
+        List<String> reversed = new ArrayList<>(List.of(catalogName.trim().split("\\s+")));
+        Collections.reverse(reversed);
+        var res = mvc.perform(get("/api/school/equipment_catalogs/school-items/name-check").param("name", String.join(" ", reversed))
                 .header("Authorization", "Bearer " + school)).andReturn().getResponse();
         assertThat(res.getStatus()).isEqualTo(200);
-        assertThat(res.getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).contains("Băng magnesium (Mg)");
+        String sameName = json.readTree(res.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .path("same").path("name").asString();
+        assertThat(CatalogNames.same(sameName, catalogName)).as("'%s' trùng '%s'", sameName, catalogName).isTrue();
     }
 
     private String token(String username) {

@@ -147,6 +147,15 @@ public class EquipmentNormExcel {
                     catalogs.putIfAbsent(rs.getLong("subject_id") + "|" + fold(rs.getString("name")), rs.getLong("id"));
                 }, prefix + "%");
 
+        // Dòng trùng hệt mọi ô trong tệp hoặc đã có trong bộ thì báo lỗi, khác ghi chú là hai dòng thật.
+        Map<String, Integer> seen = new HashMap<>();
+        java.util.Set<String> existing = new java.util.HashSet<>();
+        jdbc.query("""
+                SELECT subject_id, name, topic, quantity_text, unit_id, unit_text, note FROM equipment_norms
+                WHERE standard_id = ?""", rs -> {
+            existing.add(rowKey(rs.getLong("subject_id"), rs.getString("name"), rs.getString("topic"),
+                    rs.getString("quantity_text"), (Long) rs.getObject("unit_id"), rs.getString("unit_text"), rs.getString("note")));
+        }, standardId);
         List<EquipmentNormRequest> requests = new ArrayList<>();
         List<String> errors = new ArrayList<>();
         for (int r = headerAt + 1; r < sheet.size(); r++) {
@@ -178,6 +187,19 @@ public class EquipmentNormExcel {
             Long unit = v.get("unit") == null ? null : units.get(fold(v.get("unit")));
             String unitText = unit == null ? v.get("unit") : null;
             check(rowErrors, unitText, 50, "đơn vị");
+            // Số lượng âm thì báo lỗi, không lưu trống.
+            if (v.get("quantity") != null && v.get("quantity").strip().matches("^[-−–].*")) {
+                rowErrors.add("số lượng không được âm (\"" + v.get("quantity") + "\")");
+            }
+            if (rowErrors.isEmpty()) {
+                String key = rowKey(subject, name, v.get("topic"), v.get("quantity"), unit, unitText, v.get("note"));
+                Integer first = seen.putIfAbsent(key, line);
+                if (first != null) {
+                    rowErrors.add("trùng hệt dòng " + first);
+                } else if (existing.contains(key)) {
+                    rowErrors.add("đã có trong bộ định mức này");
+                }
+            }
             if (!rowErrors.isEmpty()) {
                 errors.add("Dòng " + line + ": " + String.join(", ", rowErrors));
                 continue;
@@ -229,6 +251,17 @@ public class EquipmentNormExcel {
     }
 
     private record Quantity(BigDecimal min, NormBasis basis, Integer size) {
+    }
+
+    /** Khoá so dòng trùng hệt: chữ không dấu, không phân biệt hoa thường; ô trống coi như chuỗi rỗng. */
+    private static String rowKey(Long subject, String name, String topic, String quantity, Long unit, String unitText,
+            String note) {
+        return subject + "|" + foldOrEmpty(name) + "|" + foldOrEmpty(topic) + "|" + foldOrEmpty(quantity) + "|"
+                + (unit == null ? "" : unit) + "|" + foldOrEmpty(unitText) + "|" + foldOrEmpty(note);
+    }
+
+    private static String foldOrEmpty(String text) {
+        return text == null || text.isBlank() ? "" : fold(text);
     }
 
     /**

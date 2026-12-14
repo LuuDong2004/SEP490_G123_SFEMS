@@ -48,6 +48,7 @@ class EquipmentIntakeCreateTest {
     Long room;
     FundingSource funding;
     List<String> serials;
+    PhysicalDigitalType kind;
 
     @BeforeEach
     void setUp() {
@@ -64,10 +65,11 @@ class EquipmentIntakeCreateTest {
         room = IntakeFixture.ROOM_101;
         funding = FundingSource.STATE_BUDGET;
         serials = null;
+        kind = PhysicalDigitalType.PHYSICAL;
     }
 
     private EquipmentIntake create() {
-        EquipmentIntakeLineInput line = new EquipmentIntakeLineInput(new IdRef(IntakeFixture.PROJECTOR), null, PhysicalDigitalType.PHYSICAL,
+        EquipmentIntakeLineInput line = new EquipmentIntakeLineInput(new IdRef(IntakeFixture.PROJECTOR), null, kind,
                 null, documentQty, receivedQty, varianceReason, new BigDecimal("12000000"),
                 room == null ? null : new IdRef(room), null, null, null, null, funding, null, null, null, null, null,
                 null, null, null, null, null, serials, null, null, null, null, null, null, null);
@@ -245,5 +247,13 @@ class EquipmentIntakeCreateTest {
         serials = List.of("X4YK620001", "X4YK620002");
         when(f.equipment.serialHolder(eq(IntakeFixture.SCHOOL), eq("X4YK620001"), any())).thenReturn(Optional.of("79.D2.00.TB.0001.25"));
         assertRefused("Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): số serial X4YK620001 đã có ở thiết bị 79.D2.00.TB.0001.25");
+    }
+
+    @Test
+    @DisplayName("TS-T05: dòng không gửi loại thiết bị → theo loại của nhóm (phần mềm ra mã PM, không bị ép thành TB)")
+    void lineWithoutKindFollowsTheCatalog() {
+        f.projector.setPhysicalOrDigital(PhysicalDigitalType.DIGITAL);
+        kind = null;
+        assertThat(assertSavedDraft().getLines().get(0).getPhysicalOrDigital()).isEqualTo(PhysicalDigitalType.DIGITAL);
     }
 }

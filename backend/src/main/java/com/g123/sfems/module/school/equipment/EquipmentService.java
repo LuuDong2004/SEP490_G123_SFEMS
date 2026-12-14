@@ -220,7 +220,8 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         item.setModel(blankToNull(request.model()));
         item.setManufacturer(blankToNull(request.manufacturer()));
         // Không gửi thì lấy theo danh mục: tệp nhập số dư không có cột đơn vị, thiếu đơn vị là hồ sơ chưa chuẩn.
-        item.setUnit(request.unit() != null && request.unit().id() != null ? units.get(request.unit().id())
+        item.setUnit(request.unit() != null && request.unit().id() != null
+                ? usableUnit(units.get(request.unit().id()), null)
                 : item.getCatalog().getUnit());
         item.setQuantity(request.quantity());
         requireQuantityFitsUnit(item);
@@ -405,6 +406,9 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         Equipment item = getWritable(id);
         // Khoá và đọc lại bản mới nhất rồi mới so, để form mở từ trước không ghi đè kết quả kiểm kê vừa duyệt.
         em.refresh(item, LockModeType.PESSIMISTIC_WRITE);
+        // Thiết bị ở phòng đang kiểm kê thì không sửa hồ sơ giữa chừng.
+        inventoryFreeze.requireItemNotFrozen(item.getSchool().getId(),
+                item.getRoom() == null ? null : item.getRoom().getId(), "room");
         requireVoucherOwnedUnchanged(item, request);
         requireRecordFieldsKept(item, request);
         requireCatalogFits(item, request);
@@ -523,6 +527,10 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         }
         requireDatesConsistent(item, datesBefore);
         requireSameSchool(item);
+        // Xếp phòng lần đầu vào phòng đang kiểm kê thì chặn như lúc khai tay.
+        if (unplaced && item.getRoom() != null) {
+            inventoryFreeze.requirePlaceNotFrozen(item.getSchool().getId(), item.getRoom().getId(), "room");
+        }
         // Xếp phòng lần đầu thì trạng thái theo phòng vừa xếp, như lúc khai tay.
         if (unplaced && item.getRoom() != null
                 && (item.getStatus() == AssetStatus.IN_STOCK || item.getStatus() == AssetStatus.IN_USE)) {
@@ -642,7 +650,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
             item.setManufacturer(blankToNull(request.manufacturer()));
         }
         if (request.unit() != null) {
-            item.setUnit(ref(request.unit(), units::get));
+            item.setUnit(usableUnit(ref(request.unit(), units::get), item.getUnit()));
         }
         if (request.quantity() != null) {
             item.setQuantity(request.quantity());
@@ -1097,5 +1105,16 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
     @Override
     protected CampusRule<Equipment> campusRule() {
         return campusScope.byRoom(Equipment::getRoom, Equipment::getSchool);
+    }
+
+    /** Đơn vị tính vừa chọn phải còn dùng, đơn vị đang mang sẵn thì giữ được. */
+    private static Unit usableUnit(Unit chosen, Unit current) {
+        if (chosen == null || (current != null && java.util.Objects.equals(current.getId(), chosen.getId()))) {
+            return chosen;
+        }
+        if (!Boolean.TRUE.equals(chosen.getActive())) {
+            throw new FieldValidationException("unit", "Đơn vị tính \"" + chosen.getName() + "\" đã ngừng dùng — chọn đơn vị khác");
+        }
+        return chosen;
     }
 }

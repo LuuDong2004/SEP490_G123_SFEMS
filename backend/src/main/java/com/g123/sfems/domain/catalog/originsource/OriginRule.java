@@ -97,6 +97,11 @@ public enum OriginRule {
         };
     }
 
+    /** Hình thức mua sắm có bị loại với nguồn này không, hình thức không có khoá hệ thống thì không bị loại. */
+    public boolean excludesAcquisitionMethod(String systemKey) {
+        return systemKey != null && excludedAcquisitionMethods().contains(systemKey);
+    }
+
     /** Hàng mua, trong hay ngoài kế hoạch: bắt buộc nhà cung cấp, hoá đơn và đơn giá lớn hơn 0. */
     public boolean purchase() {
         return this == MUA_SAM || this == MUA_NGOAI_KH;

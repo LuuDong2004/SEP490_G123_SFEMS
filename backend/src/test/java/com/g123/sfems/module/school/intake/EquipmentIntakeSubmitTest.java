@@ -244,4 +244,12 @@ class EquipmentIntakeSubmitTest {
         f.onlyLine(intake, f.line(intake, f.nacl, 500, 500, null, new BigDecimal("2000")));
         assertThat(f.service.submit(311L).getStatus()).isEqualTo(VoucherStatus.PENDING);
     }
+
+    @Test
+    @DisplayName("PN-T01: hàng trường tự mua chưa chọn hình thức mua sắm → không trình được")
+    void purchaseWithoutAcquisitionMethodIsRefused() {
+        intake.setAcquisitionMethod(null);
+        assertThatThrownBy(() -> f.service.submit(311L)).isInstanceOf(FieldValidationException.class)
+                .hasMessageContaining("chọn hình thức mua sắm");
+    }
 }

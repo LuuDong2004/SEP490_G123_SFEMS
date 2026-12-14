@@ -17,7 +17,9 @@ export function useAcquisitionMethods(): Method[] {
 }
 
 /** Ô chọn hình thức mua sắm. Chọn "Khác" thì ghi rõ ngay trong ô (`ChoiceWithNote`). */
-export function AcquisitionChoice({ label, hint, value, onChange, note, onNoteChange, clearable, exclude }: {
+export function AcquisitionChoice({ label, hint, value, onChange, note, onNoteChange, clearable, exclude, required }: {
+  /** Bắt buộc với hàng tự mua, nhãn có dấu *. */
+  required?: boolean;
   /**
    * `systemKey` của các hình thức không dùng được với nguồn hình thành đang chọn
    * (`OriginRule.excludedAcquisitionMethods`).
@@ -47,7 +49,7 @@ export function AcquisitionChoice({ label, hint, value, onChange, note, onNoteCh
   const other = methods.find((m) => m.systemKey === OTHER_ACQUISITION_KEY);
   return (
     <FormItem>
-      <FormLabel>{label}</FormLabel>
+      <FormLabel required={required || undefined}>{label}</FormLabel>
       {hint ? <FormHint>{hint}</FormHint> : null}
       <ChoiceWithNote value={value?.id ? String(value.id) : ""} options={options} otherValue={other ? String(other.id) : "__"}
         clearable={clearable} placeholder="Vui lòng chọn hình thức mua sắm" notePlaceholder="Hình thức khác: ghi rõ"

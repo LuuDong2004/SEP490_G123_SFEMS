@@ -18,6 +18,7 @@ import { ROW_ACTIONS_COLUMN, RowActions } from "@/shared/components/data-table/r
 import { ListToolbar, ToolbarExtrasProvider, useToolbarExtras } from "@/shared/components/views/list-view";
 import { DOWNLOAD_TIMEOUT, kyInstance } from "@/shared/api/data";
 import { EquipmentExportDialog } from "./equipment-export-dialog";
+import { cropStyle, parseCrop, useImageUrl } from "./equipment-photo";
 import { DEFAULT_PAGE_SIZE, quantityFormat, readableUnit } from "@/shared/lib/format";
 import { usePerspective } from "@/shared/hooks/use-perspective";
 import { cn } from "@/shared/lib/utils";
@@ -27,6 +28,8 @@ import { autoVisible, useColumnsKey } from "@/shared/components/data-table/colum
 
 type ItemRow = {
   id: number;
+  /** Ảnh đại diện: id tệp và khung cắt "x,y,zoom", chưa đặt thì `null`. */
+  cover?: { id: number; crop: string | null } | null;
   /** Cách quản lý: từng cái (mỗi bản ghi một cái) hoặc theo số lượng (mỗi bản ghi một lô vật tư). */
   kind: "serial" | "bulk";
   equipmentId: number;
@@ -83,7 +86,12 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
       }),
       h.accessor("name", {
         id: "name", header: "Thiết bị", size: 200, enableSorting: false, meta: { fill: true },
-        cell: ({ row }) => <span className="block truncate font-medium">{row.original.name}</span>,
+        cell: ({ row }) => (
+          <span className="flex min-w-0 items-center gap-2">
+            {row.original.cover ? <CoverThumb cover={row.original.cover} /> : null}
+            <span className="block truncate font-medium">{row.original.name}</span>
+          </span>
+        ),
       }),
       h.accessor("serialNumber", {
         id: "serialNumber", header: "Số serial", size: 120, enableSorting: false,
@@ -313,4 +321,14 @@ function emptyWhenFiltered(permanent: CrudFilter[], tableFilters: CrudFilter[] |
     filteredTitle: `Không có thiết bị nào ${parts.join(", ")}`,
     filteredDescription: "Bỏ bớt điều kiện ở ô tìm, Bộ lọc hoặc cột trái để xem thêm.",
   };
+}
+
+/** Ảnh đại diện nhỏ đầu dòng, cắt theo vùng đã đặt ở hồ sơ thiết bị. */
+function CoverThumb({ cover }: { cover: { id: number; crop: string | null } }) {
+  const url = useImageUrl(cover.id);
+  return (
+    <span className="bg-muted size-7 shrink-0 overflow-hidden rounded">
+      {url ? <img src={url} alt="" loading="lazy" className="size-full" style={cropStyle(parseCrop(cover.crop))} /> : null}
+    </span>
+  );
 }
