@@ -148,14 +148,16 @@ export const InventorySessionList = () => {
       <ListViewHeader
         canCreate={false}
         actions={
-          <CreateButton>
-            <FilePlus2 />
-            Lập phiếu
-          </CreateButton>
+          <>
+            {/* Các đợt kiểm kê của cấp trên đang mở, bấm ra hộp danh sách. */}
+            <CampaignStrip />
+            <CreateButton>
+              <FilePlus2 />
+              Lập phiếu
+            </CreateButton>
+          </>
         }
       />
-      {/* Các đợt kiểm kê của cấp trên đang mở. */}
-      <CampaignStrip />
       <div ref={fillBox.ref} style={{ height: fillBox.height }} className="flex min-h-0 flex-col">
         <DataTable
           table={table as any}

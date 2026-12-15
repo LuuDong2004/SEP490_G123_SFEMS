@@ -1,6 +1,7 @@
 import { useCan, useList } from "@refinedev/core";
 import { useQueries } from "@tanstack/react-query";
 import { Megaphone } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { kyInstance } from "@/shared/api/data";
@@ -11,11 +12,13 @@ import { cn } from "@/shared/lib/utils";
 import { usePerspective } from "@/shared/hooks/use-perspective";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import type { CampaignProgress, InventoryCampaign } from "@/domains/inventory/types";
 import type { VoucherStatus } from "@/domains/voucher/types";
 
 /**
- * Các đợt kiểm kê của cấp trên đang mở, hiện trên danh sách phiếu kiểm kê của trường.
+ * Các đợt kiểm kê của cấp trên đang mở, là nút cạnh nút Lập phiếu, bấm ra hộp danh sách đợt.
+ * Trường còn đợt chưa lập phiếu thì hộp tự mở một lần mỗi phiên.
  * Tình trạng đọc từ `/inventory_campaigns/{id}/progress`, backend chỉ trả các trường người xem thấy:
  * tài khoản một trường nhận một dòng, tài khoản thấy nhiều trường nhận số tổng.
  */
@@ -49,12 +52,42 @@ export function CampaignStrip() {
     const own = perspective === "school" && rows?.length === 1 ? rows[0] : undefined;
     return own?.status === "COMPLETED" ? [] : [{ campaign, state }];
   });
+  const [show, setShow] = useState(false);
+  // Đợt trường chưa lập phiếu: tự mở hộp một lần mỗi phiên cho mỗi tập đợt như vậy.
+  const pending = perspective === "school"
+    ? visible.filter(({ state }) => {
+      const rows = state?.data?.schools;
+      return rows?.length === 1 && !rows[0].sessionId;
+    }).map(({ campaign }) => campaign.id).sort().join(",")
+    : "";
+  useEffect(() => {
+    if (!pending) return;
+    const key = `inventory.campaign-notice.${pending}`;
+    try {
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, "1");
+    } catch {
+      // bộ nhớ bị chặn: vẫn báo, chỉ không nhớ đã báo
+    }
+    setShow(true);
+  }, [pending]);
   if (visible.length === 0) return null;
 
   return (
-    <section aria-label="Đợt kiểm kê cấp trên đang mở" className="bg-card mb-3 rounded-lg border">
-      <h3 className="text-overline text-muted-foreground border-b px-4 py-2">Đợt kiểm kê cấp trên đang mở</h3>
-      <ul className="divide-y">
+    <>
+      {/* Nút "Đợt kiểm kê đang mở" */}
+      <Button type="button" variant="outline" onClick={() => setShow(true)}>
+        <Megaphone />
+        Đợt kiểm kê đang mở
+        <Badge variant={pending ? "warning" : "info"}>{visible.length}</Badge>
+      </Button>
+      <Dialog open={show} onOpenChange={setShow}>
+        <DialogContent size="picker" className="h-auto max-h-[92dvh]">
+          <DialogHeader>
+            <DialogTitle>Đợt kiểm kê cấp trên đang mở</DialogTitle>
+            <DialogDescription>Cơ quan quản lý yêu cầu kiểm kê. Trường lập phiếu cho từng đợt trước hạn kết thúc.</DialogDescription>
+          </DialogHeader>
+          <ul className="min-h-0 divide-y overflow-auto rounded-lg border">
         {visible.map(({ campaign: c, state }) => {
           const p = state?.data;
           const rows = p && "schools" in p ? p.schools : undefined;
@@ -116,6 +149,8 @@ export function CampaignStrip() {
           );
         })}
       </ul>
-    </section>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
