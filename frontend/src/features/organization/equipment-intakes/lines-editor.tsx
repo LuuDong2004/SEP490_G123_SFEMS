@@ -547,15 +547,15 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
     setValue(`${path}.unitRooms`, next, { shouldDirty: true });
   };
   // Cột của bảng từng cái. Tiêu đề và ô dùng chung một lưới.
-  // Khung hẹp thì mỗi thiết bị chiếm hai hàng thay vì cuộn ngang.
+  // Từ 54rem mỗi thiết bị một hàng, hẹp hơn thì hai hàng thay vì cuộn ngang.
   const cols = cn("gap-x-2", received >= 2
-    ? "grid-cols-[1.25rem_1.5rem_9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_1.5rem] @min-[66rem]:grid-cols-[1.25rem_1.5rem_10rem_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_6rem_minmax(8rem,1.4fr)_11rem_1.5rem]"
-    : "grid-cols-[1.5rem_9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_1.5rem] @min-[66rem]:grid-cols-[1.5rem_10rem_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_6rem_minmax(8rem,1.4fr)_11rem_1.5rem]");
+    ? "grid-cols-[1.25rem_1.5rem_9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_1.5rem] @min-[54rem]:grid-cols-[1.25rem_1.5rem_9.5rem_minmax(5rem,1fr)_minmax(5rem,1fr)_minmax(5rem,1fr)_4.5rem_minmax(5.5rem,1.4fr)_minmax(8.5rem,11rem)_1.5rem]"
+    : "grid-cols-[1.5rem_9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_1.5rem] @min-[54rem]:grid-cols-[1.5rem_9.5rem_minmax(5rem,1fr)_minmax(5rem,1fr)_minmax(5rem,1fr)_4.5rem_minmax(5.5rem,1.4fr)_minmax(8.5rem,11rem)_1.5rem]");
   // Vị trí các ô ở hàng hai của khung hẹp.
   const at = received >= 2
     ? { warranty: "col-start-3 row-start-2", other: "col-span-2 col-start-4 row-start-2", room: "col-start-6 row-start-2", copy: "col-start-7 row-start-1" }
     : { warranty: "col-start-2 row-start-2", other: "col-span-2 col-start-3 row-start-2", room: "col-start-5 row-start-2", copy: "col-start-6 row-start-1" };
-  const wide = "@min-[66rem]:col-auto @min-[66rem]:row-auto";
+  const wide = "@min-[54rem]:col-auto @min-[54rem]:row-auto";
   const units = (useWatch({ control, name: `${path}.units` }) ?? []) as UnitInfo[];
   const lineNow = { ...(useWatch({ control, name: path }) ?? {}), units };
   const valueAt = (i: number, key: (typeof UNIT_KEYS)[number]) => unitValue(lineNow, i, key);
@@ -763,7 +763,7 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
           ))}
           {/* Trang cuối ít hơn 10 cái thì thêm hàng trống để khung không co lại. */}
           {pages > 1 ? Array.from({ length: PAGE - shown.length }, (_, k) => (
-            <div key={`pad-${k}`} aria-hidden className={cn("grid items-center border-b px-4 py-0.5", cols)}><div className="h-16 @min-[66rem]:h-8" /></div>
+            <div key={`pad-${k}`} aria-hidden className={cn("grid items-center border-b px-4 py-0.5", cols)}><div className="h-16 @min-[54rem]:h-8" /></div>
           )) : null}
           {pages > 1 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2 text-sm">
