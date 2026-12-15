@@ -1,7 +1,7 @@
 import { useNotification } from "@refinedev/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, CalendarPlus, Check, CircleAlert, CircleCheck, FileCheck2, MapPinned } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { CalendarCheck, CalendarPlus, Check, CircleAlert, FileCheck2, MapPinned } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 
 import { kyInstance } from "@/shared/api/data";
@@ -16,7 +16,7 @@ import { PROFILE_STATUS_VARIANTS } from "@/shared/lib/status-variants";
 import { AlertDialog } from "@/shared/ui/alert-dialog";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { PROFILE_STATUS_LABELS, type CampusProfile, type ProfileTodo, type YearProfile } from "@/domains/school-year/types";
 
@@ -89,6 +89,8 @@ export function SchoolYearProfileBody() {
   const [todos, setTodos] = useState<CampusProfile | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [initOpen, setInitOpen] = useState(false);
+  // Năm học mới cần khai: báo bằng hộp thoại một lần mỗi phiên (thay dải thông báo đầu màn).
+  const [initNotice, setInitNotice] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const confirm = async () => {
@@ -106,45 +108,35 @@ export function SchoolYearProfileBody() {
     }
   };
 
+  const initId = p?.initYear?.id;
+  useEffect(() => {
+    if (initId == null) return;
+    const key = `school-year.init-notice.${initId}`;
+    try {
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, "1");
+    } catch {
+      // bộ nhớ bị chặn: vẫn báo, chỉ không nhớ đã báo
+    }
+    setInitNotice(true);
+  }, [initId]);
+
   if (isError && !p) return <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />;
   const confirmed = p?.status === "CONFIRMED";
   const ready = p?.campuses.filter((c) => c.todos.length === 0).length ?? 0;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {p ? <Badge variant={PROFILE_STATUS_VARIANTS[p.status]}>{PROFILE_STATUS_LABELS[p.status]}</Badge> : null}
-        <span className="flex-1" />
-        {p?.initYear ? (
+      {p?.initYear ? (
+        <div className="flex justify-end">
+          {/* Nút "Khai dữ liệu" */}
           <Button type="button" onClick={() => setInitOpen(true)}>
             <CalendarPlus />
             Khai dữ liệu {p.initYear.name.replace("Năm học ", "năm học ")}
           </Button>
-        ) : null}
-      </div>
-      {confirmed ? (
-        <div className="bg-success-subtle text-success-text flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-4 py-2 text-sm">
-          <CircleCheck className="size-4" />
-          <span>Đã xác nhận {p?.confirmedAt}{p?.confirmedBy ? ` · ${p.confirmedBy}` : ""}</span>
-          {p?.editedAt ? <span className="text-muted-foreground">· Sửa lần cuối {p.editedAt}</span> : null}
-          <span className="text-muted-foreground ms-auto text-xs">Vẫn sửa được khi có thay đổi trong năm</span>
-        </div>
-      ) : p?.initYear ? (
-        <div className="bg-info-subtle text-info-text flex items-start gap-2 rounded-lg px-4 py-2.5 text-sm">
-          <CalendarPlus className="mt-0.5 size-4 shrink-0" />
-          <span>
-            {p.initYear.name} đã là năm học hiện hành. Bấm <b>Khai dữ liệu</b> để lên lớp tự động và chép phân công giáo viên
-            {p.initYear.fromName ? ` từ ${p.initYear.fromName.toLowerCase()}` : ""}, rồi rà soát, sửa và xác nhận đã khai.
-          </span>
         </div>
       ) : null}
-      {/* Các bước cần làm, hiện khi chưa xác nhận. */}
-      {p && !confirmed ? (
-        <ol className="text-muted-foreground grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-          <li><span className="text-foreground font-medium">1. Khai đủ dữ liệu</span> từng điểm trường. Ô cam là còn thiếu.</li>
-          <li><span className="text-foreground font-medium">2. Hiệu trưởng xác nhận</span> khi đã đủ.</li>
-        </ol>
-      ) : null}
-      <div className="bg-card shadow-e1 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+      {/* Cao vừa nội dung (vài điểm trường), không kéo hết màn để lại khoảng trống dưới bảng. */}
+      <div className="bg-card shadow-e1 flex min-h-0 flex-col overflow-hidden rounded-lg border">
         <div className="min-h-0 flex-1 overflow-auto [&>[data-slot=table-container]]:overflow-visible">
           <Table>
             <TableHeader className="bg-surface-subtle sticky top-0 z-10">
@@ -195,8 +187,16 @@ export function SchoolYearProfileBody() {
             </TableBody>
           </Table>
         </div>
+        {p && confirmed ? (
+          <div className="text-muted-foreground flex flex-wrap items-center gap-3 border-t px-4 py-3 text-sm">
+            <Badge variant={PROFILE_STATUS_VARIANTS[p.status]}>{PROFILE_STATUS_LABELS[p.status]}</Badge>
+            <span>{p.confirmedAt}{p.confirmedBy ? ` · ${p.confirmedBy}` : ""}{p.editedAt ? ` · sửa lần cuối ${p.editedAt}` : ""}</span>
+            <span className="ms-auto text-xs">Vẫn sửa được khi có thay đổi trong năm</span>
+          </div>
+        ) : null}
         {p && !confirmed ? (
           <div className="flex flex-wrap items-center gap-3 border-t px-4 py-3 text-sm">
+            <Badge variant={PROFILE_STATUS_VARIANTS[p.status]}>{PROFILE_STATUS_LABELS[p.status]}</Badge>
             <span className="text-muted-foreground tabular-nums">Đủ dữ liệu {ready}/{p.campuses.length} điểm trường</span>
             <span className="flex-1" />
             {p.canConfirm ? (
@@ -245,6 +245,26 @@ export function SchoolYearProfileBody() {
             onConfirm={() => void confirm()} />
         ) : null}
       </AlertDialog>
+      <Dialog open={initNotice && !!p?.initYear} onOpenChange={setInitNotice}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>{p?.initYear?.name} đã là năm học hiện hành</DialogTitle>
+            <DialogDescription>
+              Bấm <b>Khai dữ liệu</b> để lên lớp tự động và chép phân công giáo viên
+              {p?.initYear?.fromName ? ` từ ${p.initYear.fromName.toLowerCase()}` : ""}, rồi rà soát, sửa và xác nhận đã khai.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            {/* Nút "Để sau" */}
+            <Button type="button" variant="outline" onClick={() => setInitNotice(false)}>Để sau</Button>
+            {/* Nút "Khai dữ liệu" (hộp báo năm học mới) */}
+            <Button type="button" onClick={() => { setInitNotice(false); setInitOpen(true); }}>
+              <CalendarPlus />
+              Khai dữ liệu
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {initOpen && p?.initYear ? (
         <InitYearDialog fromYear={p.initYear.fromName ?? undefined} target={p.initYear} onClose={() => setInitOpen(false)}
           onDone={(id) => { setInitOpen(false); setId(id); }} />
@@ -263,14 +283,13 @@ function PartCell({ todo, text, link }: { todo?: ProfileTodo; text: ReactNode; l
       </span>
     );
   }
+  // Còn thiếu: chỉ đổi dấu ✓ thành dấu cảnh báo, rê chuột thấy việc còn thiếu, bấm sang màn sửa. Danh sách việc đầy đủ
+  // ở "Còn N việc" — không nhắc lại dưới từng ô cho rối bảng.
   return (
-    <div className="grid gap-0.5 tabular-nums">
-      <span>{text}</span>
-      <span className="text-warning-text inline-flex flex-wrap items-center gap-x-1.5 text-xs">
-        <CircleAlert className="size-3.5 shrink-0" />
-        {todo.text}
-        <Link to={link.to} className="text-primary font-medium hover:underline">Sửa ở {link.label} →</Link>
-      </span>
-    </div>
+    <Link to={link.to} title={`${todo.text} — sửa ở ${link.label}`}
+      className="text-warning-text inline-flex items-center gap-1.5 tabular-nums hover:underline">
+      {text}
+      <CircleAlert className="size-4" />
+    </Link>
   );
 }
