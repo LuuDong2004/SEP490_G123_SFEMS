@@ -83,7 +83,7 @@ export const RoleShow = () => {
               <ReadField label="Dùng cho">{record?.roleType ? USER_TYPE_LABELS[record.roleType] : null}</ReadField>
               <ReadField label="Loại">
                 {record ? (
-                  record.systemRole ? <Badge variant="secondary">Hệ thống</Badge> : <Badge variant="outline">Tuỳ biến</Badge>
+                  record.systemRole ? <Badge variant="info">Hệ thống</Badge> : <Badge variant="outline">Tuỳ biến</Badge>
                 ) : null}
               </ReadField>
               <ReadField label="Mô tả" className="@md:col-span-2 @3xl:col-span-4">{record?.description || null}</ReadField>
@@ -97,7 +97,7 @@ export const RoleShow = () => {
         <TabsList>
           <TabsTrigger value="permissions">
             Quyền
-            <Badge variant="secondary" className="ml-2 tabular-nums">
+            <Badge variant="info" className="ml-2 tabular-nums">
               {record?.permissions?.length ?? 0}
             </Badge>
           </TabsTrigger>

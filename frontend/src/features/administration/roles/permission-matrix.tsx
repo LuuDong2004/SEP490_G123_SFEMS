@@ -6,6 +6,7 @@ import {
   MinusIcon,
   SearchIcon,
   TriangleAlertIcon,
+  XIcon,
 } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
@@ -397,7 +398,7 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
                           key={action}
                           className="text-muted-foreground/50 group-hover:bg-muted/40 border-b border-l px-3 py-2 text-center transition-colors"
                         >
-                          <span aria-label="Không áp dụng">&mdash;</span>
+                          <XIcon aria-label="Không áp dụng" className="mx-auto size-3.5" />
                         </td>
                       );
                     }
