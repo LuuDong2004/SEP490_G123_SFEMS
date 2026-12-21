@@ -226,10 +226,13 @@ function ViewFiles({ id }: { id: number }) {
   });
   const files = Array.isArray(data) ? data : [];
   const view = async (f: AttachmentInfo) => {
+    setPreview({ name: f.fileName, type: f.contentType, blob: null });
     try {
       const blob = await kyInstance.get(`attachments/${f.id}/content`).blob();
-      setPreview({ name: f.fileName, type: f.contentType, blob });
+      // Người dùng đã đóng hộp trong lúc tải thì không mở lại.
+      setPreview((cur) => (cur?.name === f.fileName && !cur.blob ? { ...cur, blob } : cur));
     } catch (error) {
+      setPreview(null);
       open?.({ type: "error", message: await errorMessage(error) });
     }
   };

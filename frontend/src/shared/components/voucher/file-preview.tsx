@@ -5,7 +5,8 @@ import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 
-export type PreviewSource = { name: string; type?: string | null; blob: Blob };
+/** `blob` trống nghĩa là tệp đang tải về: hộp mở ngay và hiện vòng chờ, để người dùng biết bấm đã có tác dụng. */
+export type PreviewSource = { name: string; type?: string | null; blob: Blob | null };
 
 type Kind = "image" | "pdf" | "text" | "docx" | "none";
 
@@ -238,12 +239,14 @@ export function FilePreviewDialog({ source, onClose }: { source: PreviewSource |
   const kind = source ? kindOf(source.name, source.type) : "none";
 
   useEffect(() => {
-    if (!source) return;
     setText(null);
-    const type = kind === "pdf" ? "application/pdf" : source.blob.type || source.type || "";
-    const u = URL.createObjectURL(type ? new Blob([source.blob], { type }) : source.blob);
+    setUrl(null);
+    if (!source?.blob) return;
+    const blob = source.blob;
+    const type = kind === "pdf" ? "application/pdf" : blob.type || source.type || "";
+    const u = URL.createObjectURL(type ? new Blob([blob], { type }) : blob);
     setUrl(u);
-    if (kind === "text") void source.blob.text().then((t) => setText(t.slice(0, 200_000)));
+    if (kind === "text") void blob.text().then((t) => setText(t.slice(0, 200_000)));
     return () => URL.revokeObjectURL(u);
   }, [source, kind]);
 
@@ -348,21 +351,26 @@ export function FilePreviewDialog({ source, onClose }: { source: PreviewSource |
               </Button>
             </div>
           ) : null}
-          <Button type="button" variant="outline" size="sm" onClick={download}>
+          <Button type="button" variant="outline" size="sm" disabled={!url} onClick={download}>
             <Download />
             Tải về
           </Button>
         </DialogHeader>
         {/* Nền xám để thấy rõ mép trang giấy trắng. */}
         <div ref={body} className="scrollbar-fade bg-foreground/15 min-h-0 flex-1 overflow-auto">
-          {!source || !url ? null : kind === "image" ? (
+          {source && !source.blob ? (
+            <p className="text-muted-foreground flex min-h-full items-center justify-center gap-2 p-6 text-sm">
+              <Loader2 className="size-4 animate-spin" />
+              Đang tải tệp…
+            </p>
+          ) : !source || !url ? null : kind === "image" ? (
             <div className="flex min-h-full items-center justify-center p-4">
               <img src={url} alt={source.name} className="max-h-full max-w-full rounded-md object-contain" />
             </div>
           ) : kind === "pdf" ? (
             <iframe src={url} title={source.name} className="size-full border-0" />
           ) : kind === "docx" ? (
-            <DocxBody blob={source.blob} onReady={onReady} />
+            <DocxBody blob={source.blob!} onReady={onReady} />
           ) : kind === "text" ? (
             // Văn bản thuần trình bày như một trang giấy.
             <div className="px-4 py-6 sm:px-8">

@@ -142,10 +142,13 @@ export function AttachmentsPanel({
 
   /** Xem trước ngay trong ứng dụng (ảnh, PDF, Word, văn bản). */
   async function view(file: AttachmentInfo) {
+    setPreview({ name: file.fileName, type: file.contentType, blob: null });
     try {
       const blob = await kyInstance.get(`attachments/${file.id}/content`).blob();
-      setPreview({ name: file.fileName, type: file.contentType, blob });
+      // Người dùng đã đóng hộp trong lúc tải thì không mở lại.
+      setPreview((cur) => (cur?.name === file.fileName && !cur.blob ? { ...cur, blob } : cur));
     } catch (error) {
+      setPreview(null);
       open?.({ type: "error", message: await errorMessage(error) });
     }
   }
