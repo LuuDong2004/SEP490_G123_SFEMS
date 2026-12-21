@@ -177,6 +177,17 @@ const DEV_CREDENTIALS = !DEMO_LOGIN
   ? { username: "", password: "" }
   : { username: "thcs.canbo", password: "Demo@123" };
 
+/**
+ * Tên đăng nhập gửi lên máy chủ. Đã chọn đơn vị thì luôn ghép tiền tố của đơn vị đó, kể cả khi người dùng gõ
+ * có dấu chấm, để không đăng nhập được tài khoản của trường khác. Gõ sẵn đủ `<tiền tố>.` thì không ghép lần nữa.
+ */
+function fullUsername(raw: string, school: SignInSchool | null): string {
+  const typed = raw.trim();
+  if (!school) return typed;
+  const prefix = `${school.prefix}.`;
+  return typed.toLowerCase().startsWith(prefix.toLowerCase()) ? typed : `${prefix}${typed}`;
+}
+
 /** Màn đăng nhập chung cho mọi loại tài khoản (Sở, trường, quản trị). Đăng nhập xong thì vào cổng của loại đó. */
 export const SignInForm = () => {
   const initial = DEV_CREDENTIALS;
@@ -209,14 +220,8 @@ export const SignInForm = () => {
     };
     setErrors(missing);
     if (missing.username || missing.password || missing.code) return;
-    // Đã chọn trường thì ghép tiền tố, trừ khi người dùng gõ đủ tên (có dấu chấm) hoặc email.
-    const typed = username.trim();
-    const full =
-      school && !typed.includes(".") && !typed.includes("@")
-        ? `${school.prefix}.${typed}`
-        : typed;
     login(
-      { username: full, password, code: needCode ? code : undefined },
+      { username: fullUsername(username, school), password, code: needCode ? code : undefined },
       {
         onSuccess: (data) => {
           if (!data.success && data.error?.name === "MfaRequired") {
@@ -230,14 +235,9 @@ export const SignInForm = () => {
 
   /** Gửi lại mã qua email: đăng nhập lại không kèm mã để backend gửi mã mới (cách nhau tối thiểu 60 giây). */
   const resendCode = () => {
-    const typed = username.trim();
-    const full =
-      school && !typed.includes(".") && !typed.includes("@")
-        ? `${school.prefix}.${typed}`
-        : typed;
     setCode("");
     login(
-      { username: full, password },
+      { username: fullUsername(username, school), password },
       {
         onSuccess: (data) => {
           if (!data.success && data.error?.name === "MfaRequired")
