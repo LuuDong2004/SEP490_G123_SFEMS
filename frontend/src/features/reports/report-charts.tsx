@@ -283,8 +283,8 @@ export function ReportVisual({ report, part, filter, onDrill }: {
             <StatTile flat icon={<Boxes />} label="Thiết bị trong hệ thống" value={count.format(sum(rows, "total"))} />
             <StatTile flat icon={<ShieldCheck />} tone="success" label="Đang dùng" value={count.format(sum(rows, "in_use"))} />
             <StatTile flat icon={<Package />} label="Trong kho" value={count.format(sum(rows, "in_stock"))} />
-            {/* Thiết bị mất đã ra khỏi sổ nên không tính vào tổng. */}
-            <StatTile flat icon={<TrendingDown />} tone="destructive" label="Mất (ra khỏi sổ)" value={count.format(sum(rows, "lost"))} />
+            {/* Thiết bị biên bản kiểm kê ghi không tìm thấy đã ra khỏi sổ nên không tính vào tổng. */}
+            <StatTile flat icon={<TrendingDown />} tone="destructive" label="Thiếu khi kiểm kê" value={count.format(sum(rows, "lost"))} />
           </Tiles>
         </>
       ) : (
@@ -324,7 +324,7 @@ export function ReportVisual({ report, part, filter, onDrill }: {
           <StatTile flat icon={<Boxes />} label="Thiết bị trong hệ thống" value={count.format(sum(rows, "total"))} />
           <StatTile flat icon={<ShieldCheck />} tone="success" label="Đang dùng" value={count.format(sum(rows, "in_use"))} />
           <StatTile flat icon={<Package />} label="Trong kho" value={count.format(sum(rows, "in_stock"))} />
-          <StatTile flat icon={<TrendingDown />} tone="destructive" label="Mất (ra khỏi sổ)" value={count.format(sum(rows, "lost"))} />
+          <StatTile flat icon={<TrendingDown />} tone="destructive" label="Thiếu khi kiểm kê" value={count.format(sum(rows, "lost"))} />
         </Tiles>
       ) : data.length ? (
         <Breakdown rows={data} labelKey="name" unit="thiết bị" donutTitle="Trạng thái sử dụng"

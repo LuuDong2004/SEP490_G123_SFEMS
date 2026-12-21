@@ -3,6 +3,7 @@ import { useOne, useShow } from "@refinedev/core";
 import {
   Ban,
   CheckCircle2,
+  CircleAlert,
   Clock,
   FilePen,
   History,
@@ -35,6 +36,7 @@ import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { DropdownMenuItem } from "@/shared/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { FUNDING_LABELS } from "@/domains/equipment/types";
 import { TRACKING_TYPE_LABELS } from "@/domains/equipment-catalog/types";
 import type { EquipmentIntake, IntakeLine } from "@/domains/equipment-intake/types";
@@ -174,12 +176,8 @@ function LineShowDialog({ line, head, config, issues, canWrite, assets, onClose 
             {[line.catalog?.code, line.trackingType ? TRACKING_TYPE_LABELS[line.trackingType] : null,
               `${line.receivedQuantity} ${unit}`.trim(), `nhận vào ${line.room?.name ?? "Kho"}`].filter(Boolean).join(" · ")}
           </DialogDescription>
+          <MissingBeforeSubmit items={issues} inDialog />
         </DialogHeader>
-        {issues.length ? (
-          <div className="bg-warning-subtle text-warning-text rounded-md px-3 py-2 text-sm">
-            <span className="font-medium">Còn thiếu trước khi trình:</span> {issues.join(" · ")}
-          </div>
-        ) : null}
         <section className="space-y-3">
           <h4 className="text-overline text-muted-foreground">Số lượng và giá</h4>
           <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -751,6 +749,34 @@ export const EquipmentIntakeShow = () => {
   );
 };
 
+/**
+ * Nút nhỏ "Còn thiếu N" mở danh sách việc còn thiếu trước khi trình, thay cho dải cảnh báo luôn hiện. Đủ thì ẩn.
+ * Nằm trong hộp thoại thì bấm trong hộp không đóng popup (`inDialog`).
+ */
+function MissingBeforeSubmit({ items, title = "Còn thiếu trước khi trình", inDialog }: { items: string[]; title?: string; inDialog?: boolean }) {
+  if (!items.length) return null;
+  const keepOpen = (e: Event) => {
+    if ((e.target as Element | null)?.closest?.("[role=dialog],[role=alertdialog]")) e.preventDefault();
+  };
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" className={cn("text-warning-text h-7 px-2", inDialog && "-ms-2 self-start")}>
+          <CircleAlert />
+          Còn thiếu {items.length}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align={inDialog ? "start" : "end"} className="w-auto max-w-sm p-3 text-sm"
+        {...(inDialog ? { onInteractOutside: keepOpen, onFocusOutside: keepOpen } : {})}>
+        <p className="mb-1.5 font-medium">{title}</p>
+        <ul className="text-muted-foreground list-disc space-y-1 ps-4 text-xs">
+          {items.map((i, n) => <li key={`${n}:${i}`}>{i}</li>)}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** Các ô của bên giao, bên nhận, vẽ trong khung riêng. */
 const HANDOVER_SIDES = {
   "Bên giao": [["deliveredBy", "Người giao"], ["delivererPhone", "Số điện thoại"]],
@@ -771,12 +797,10 @@ function HandoverCard({ config, details, draft }: { config: VoucherFormConfig | 
   const rest = detailFacts(config, details).filter((f) => !sideLabels.has(f.label));
   return (
     <Card className="gap-4 p-5">
-      <h3 className="text-sm font-semibold">Biên bản giao nhận</h3>
-      {draft && missing.length ? (
-        <p className="bg-warning-subtle text-warning-text rounded-md px-3 py-2 text-sm">
-          Còn thiếu {missing.length} trường bắt buộc trước khi trình: {missing.map((f) => f.label).join(", ")}.
-        </p>
-      ) : null}
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">Biên bản giao nhận</h3>
+        {draft ? <MissingBeforeSubmit items={missing.map((f) => f.label)} title="Trường bắt buộc còn thiếu trước khi trình" /> : null}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {Object.entries(HANDOVER_SIDES).map(([side, rows]) => (
           <section key={side} className="rounded-md border px-4 py-3">
