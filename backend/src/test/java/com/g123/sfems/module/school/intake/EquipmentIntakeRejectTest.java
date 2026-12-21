@@ -19,7 +19,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet rejectIntake — PN-03 4a Từ chối phiếu ghi tăng: {@link EquipmentIntakeService#reject}. */
+/** Từ chối phiếu ghi tăng, {@link EquipmentIntakeService#reject}. Số utcid theo sheet rejectIntake của bộ unit test. */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class EquipmentIntakeRejectTest {
 
@@ -37,7 +37,7 @@ class EquipmentIntakeRejectTest {
         f.stored(intake);
     }
 
-    /** Lỗi: không ghi nhật ký, không publish thông báo, không lưu. */
+    /** Bị chặn thì không ghi lịch sử, không gửi thông báo, không lưu. */
     private void assertRefused(ThrowingCallable call, String message) {
         assertThatThrownBy(call).isInstanceOf(FieldValidationException.class).hasMessage(message);
         verifyNoInteractions(f.events, f.publisher);

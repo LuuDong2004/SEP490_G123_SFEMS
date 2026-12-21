@@ -3,12 +3,16 @@ package com.g123.sfems.module.system.activity;
 import com.g123.sfems.shared.security.ActivityActor;
 import com.g123.sfems.shared.security.ActorNames;
 import com.g123.sfems.shared.security.CurrentUser;
+import com.g123.sfems.shared.web.portal.Portal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,23 +20,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
- * Ghi nhật ký hoạt động cho MỌI endpoint một lần, ở tầng web — thay vì nhớ gọi
- * ở từng service, và quên ở service thứ tám.
+ * Ghi nhật ký cho mọi API tại một chỗ: yêu cầu làm đổi dữ liệu và mọi lần xuất dữ liệu. Không ghi các lần chỉ xem.
  *
- * <p>Ghi gì: mọi request làm đổi dữ liệu ({@code POST}, {@code PUT},
- * {@code PATCH}, {@code DELETE}) và mọi lần xuất dữ liệu — HSMT 3.9.6 đòi riêng
- * thao tác xuất, vì nó mang dữ liệu RA khỏi hệ thống. Không ghi đọc thường: một
- * dòng cho mỗi lần mở danh sách là nhật ký không ai đọc nổi.
+ * <p>Coi là xuất khi đường dẫn có {@code /export} hoặc tải tệp {@code .xlsx}. Lần in PDF, xuất CSV chạy trên trình duyệt do
+ * giao diện báo lên qua {@link ExportLogController}, nơi đặt {@link ExportEvent} lên request.
  *
- * <p>Xuất là: đường dẫn có {@code /export}, hoặc {@code GET} một tệp {@code .xlsx} (bảng định mức, tổng hợp
- * đề xuất mua sắm...) — kèm định dạng (theo {@code Content-Type} của response) và chuỗi truy vấn làm phạm vi /
- * bộ lọc. In PDF và xuất CSV chạy trên trình duyệt nên màn hình báo lên qua {@link ExportLogController}: nó đặt
- * một {@link ExportEvent} lên request và dòng nhật ký của chính request đó mang nội dung lần xuất.
- *
- * <p>Chạy ở {@code afterCompletion}, tức là sau khi response đã xong, nên biết
- * mã trạng thái thật (thao tác bị từ chối cũng được ghi — đó thường là dòng
- * đáng đọc nhất). Lỗi khi ghi nhật ký chỉ được log, không bao giờ ném ra: nhật
- * ký hỏng không được làm hỏng thao tác của người dùng.
+ * <p>Chạy ở {@code afterCompletion} để có mã trạng thái thật, kể cả thao tác bị từ chối. Ghi lỗi thì chỉ log, không làm hỏng
+ * thao tác của người dùng.
  */
 @Component
 public class ActivityLogInterceptor implements HandlerInterceptor {
@@ -41,16 +35,17 @@ public class ActivityLogInterceptor implements HandlerInterceptor {
 
     private static final Set<String> WRITES = Set.of("POST", "PUT", "PATCH", "DELETE");
 
-    /** Làm mới phiên chạy mỗi 15 phút trên mọi tab: ồn, và không nói lên điều gì. */
+    /** Làm mới token chạy định kỳ trên mọi tab nên không ghi. */
     private static final Set<String> SKIPPED = Set.of("/api/auth/refresh");
 
-    /** Thuộc tính request mang lần xuất do màn hình báo lên ({@link ExportEvent}). */
+    /** {@code /api/} kèm đoạn cổng nếu có ({@code /api/school/equipment/12}), phần còn lại bắt đầu bằng tên resource. */
+    private static final Pattern PORTAL_PREFIX = Pattern.compile("^/api/(?:(?:"
+            + Arrays.stream(Portal.values()).map(Portal::prefix).collect(Collectors.joining("|")) + ")/)?");
+
+    /** Thuộc tính của request chứa lần xuất do giao diện báo lên ({@link ExportEvent}). */
     static final String EXPORT = "activity.export";
 
-    /**
-     * Một lần xuất trên trình duyệt: tài nguyên, định dạng, số dòng, phạm vi / bộ lọc, màn hình đã xuất. Người xuất
-     * KHÔNG nằm ở đây — lấy từ phiên của request như mọi dòng nhật ký khác.
-     */
+    /** Một lần xuất trên trình duyệt. Người xuất lấy từ phiên đăng nhập, không nhận từ giao diện. */
     record ExportEvent(String resource, String format, Integer rows, String detail, String path) {
     }
 
@@ -74,7 +69,7 @@ public class ActivityLogInterceptor implements HandlerInterceptor {
             return;
         }
         try {
-            String[] segments = path.replaceFirst("^/api/", "").split("/");
+            String[] segments = PORTAL_PREFIX.matcher(path).replaceFirst("").split("/");
             String resource = segments.length > 0 && !segments[0].isBlank() ? segments[0] : null;
             Long recordId = segments.length > 1 ? parseLong(segments[1]) : null;
             String action = action(method, segments, recordId, export);
@@ -93,7 +88,7 @@ public class ActivityLogInterceptor implements HandlerInterceptor {
                 format = formatOf(response.getContentType());
                 detail = request.getQueryString();
             }
-            // Đăng nhập / đăng xuất chưa có phiên: endpoint xác thực để lại người thao tác trên request.
+            // Đăng nhập, đăng xuất chưa có phiên nên API xác thực ghi người thao tác lên request.
             Long actorId = CurrentUser.id().orElse(request.getAttribute(ActivityActor.ID_ATTRIBUTE) instanceof Long id ? id : null);
             String actorName = actorId != null ? actors.of(actorId)
                     : request.getAttribute(ActivityActor.NAME_ATTRIBUTE) instanceof String name ? name : null;
@@ -109,7 +104,7 @@ public class ActivityLogInterceptor implements HandlerInterceptor {
         }
     }
 
-    /** Tên thao tác đọc được thành chữ: create, update, delete, hoặc tên hành động (approve, submit...). */
+    /** Tên thao tác: create, update, delete hoặc tên hành động trên đường dẫn (approve, submit…). */
     private static String action(String method, String[] segments, Long recordId, boolean export) {
         if (export) {
             return "export";
@@ -130,7 +125,7 @@ public class ActivityLogInterceptor implements HandlerInterceptor {
         };
     }
 
-    /** Định dạng tệp đã xuất, theo {@code Content-Type} của response. */
+    /** Định dạng tệp đã xuất, theo {@code Content-Type} của phản hồi. */
     private static String formatOf(String contentType) {
         if (contentType == null) {
             return null;
@@ -151,7 +146,7 @@ public class ActivityLogInterceptor implements HandlerInterceptor {
         return null;
     }
 
-    /** IP thật sau proxy (server.forward-headers-strategy) — không đọc X-Forwarded-For client tự khai. */
+    /** Không tự đọc X-Forwarded-For vì client khai được header này. */
     private static String clientIp(HttpServletRequest request) {
         return request.getRemoteAddr();
     }

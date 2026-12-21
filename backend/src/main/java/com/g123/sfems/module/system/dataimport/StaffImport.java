@@ -95,7 +95,7 @@ public class StaffImport implements ImportTarget<StaffRequest> {
         staff.createImported(request);
     }
 
-    /** Cùng luật với form nhập tay ({@link FieldRule}); trả giá trị đã chuẩn hoá (SĐT bỏ dấu ngăn cách). */
+    /** Kiểm theo cùng luật với form nhập tay ({@link FieldRule}), trả về giá trị đã chuẩn hoá. */
     private static String ruled(String value, String label, FieldRule rule, List<String> errors) {
         String problem = rule.violation(value, 0);
         if (problem != null) {

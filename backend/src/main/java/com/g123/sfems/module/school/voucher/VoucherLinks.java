@@ -16,26 +16,19 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 /**
- * Phiếu liên quan của một phiếu, hai chiều: phiếu GỐC đã sinh ra nó, và các phiếu đã sinh ra TỪ nó.
- *
- * <p>Chuỗi phiếu nối bằng sự kiện (kiểm kê thấy thừa → ghi tăng, đề xuất mua sắm → ghi tăng), và phiếu được sinh ghi
- * lại nguồn ở {@code source_resource / source_id / source_code}. Đây là chỗ DUY NHẤT đọc ngược các cột đó, nên màn hình
- * không phải hỏi từng loại phiếu.
- *
- * <p>Phiếu gốc phải đọc được (cùng luật quyền và phạm vi dòng với chính phiếu đó); phiếu con chỉ hiện khi người gọi có
- * quyền đọc loại phiếu đó và phiếu thuộc trường người gọi thấy.
+ * Phiếu liên quan của một phiếu: phiếu gốc đã sinh ra nó và các phiếu sinh ra từ nó, đọc theo {@code source_resource},
+ * {@code source_id}. Chỉ trả phiếu mà người gọi đọc được.
  */
 @Component
 public class VoucherLinks {
 
-    /** Một phiếu liên quan. {@code direction}: {@code source} = phiếu gốc, {@code child} = phiếu sinh ra từ phiếu này. */
+    /**
+     * Một phiếu liên quan. {@code direction}: {@code source} là phiếu gốc, {@code child} là phiếu sinh ra từ phiếu này.
+     */
     public record Link(String direction, String resource, Long id, String code, String status, String name) {
     }
 
-    /**
-     * Các bảng phiếu có cột nguồn — tên bảng trùng tên tài nguyên. Trong phạm vi đồ án chỉ phiếu ghi tăng được sinh
-     * từ phiếu khác (đề xuất mua sắm đã hoàn tất, NC-07; biên bản kiểm kê có tài sản thừa).
-     */
+    /** Các bảng phiếu có cột nguồn, tên bảng trùng tên resource. Hiện chỉ phiếu ghi tăng được sinh từ phiếu khác. */
     private static final List<String> SOURCED = List.of("equipment_intakes");
 
     private final JdbcTemplate jdbc;
@@ -72,11 +65,7 @@ public class VoucherLinks {
         return links;
     }
 
-    /**
-     * Phiếu con qua đúng phạm vi dòng của loại phiếu đó, không chỉ lọc theo trường: Sở không thấy phiếu chưa
-     * trình tới mình (nháp, đang chờ hiệu trưởng — {@code reachedStep}), nên cũng không được thấy số và trạng thái
-     * của nó ở đây.
-     */
+    /** Kiểm quyền đọc từng phiếu con, để người gọi không biết số của phiếu nháp mà mình chưa được xem. */
     private void addIfReadable(List<Link> links, String resource, Map<String, Object> r) {
         Long childId = ((Number) r.get("id")).longValue();
         try {

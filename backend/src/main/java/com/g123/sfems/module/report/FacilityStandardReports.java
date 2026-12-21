@@ -9,10 +9,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Báo cáo "Đánh giá mức độ chuẩn CSVC": mỗi trường trong phạm vi một dòng — số loại CSVC đạt / số loại có
- * quy tắc ở từng mức, và mức cao nhất trường đạt. Phần chấm ở {@link FacilityStandardService}; bấm một dòng mở bản
- * đánh giá chi tiết của trường đó (khoá ẩn {@code school_id}). Biểu đồ đọc thêm các khoá ẩn: số loại đạt của từng mức,
- * từng khối, và danh sách loại chưa đạt.
+ * Báo cáo đánh giá chuẩn CSVC, mỗi trường một dòng: số loại đạt ở từng mức và mức cao nhất trường đạt.
+ * Phần chấm ở {@link FacilityStandardService}. Các khoá ẩn ({@code school_id}, theo khối, loại chưa đạt) cho biểu đồ và
+ * bản chi tiết.
  */
 final class FacilityStandardReports {
 
@@ -63,7 +62,7 @@ final class FacilityStandardReports {
                 columns, rows);
     }
 
-    /** Từng khối: số loại đạt, chưa đạt mức tối thiểu. Khối không có loại nào đặt chuẩn thì bỏ. */
+    /** Số loại đạt và chưa đạt mức tối thiểu theo từng khối. Khối không có loại nào đặt chuẩn thì bỏ. */
     private static List<Map<String, Object>> groups(FacilityStandardService.Summary s) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (FacilityStandardService.Group g : s.groups()) {
@@ -80,7 +79,7 @@ final class FacilityStandardReports {
         return g.items().stream().filter(i -> status.equals(i.status().get(FacilityStandardRule.MIN))).count();
     }
 
-    /** Các loại chưa đạt ít nhất một mức: mức nào chưa đạt, đang có bao nhiêu, còn thiếu gì. */
+    /** Các loại chưa đạt ít nhất một mức, kèm số đang có và phần còn thiếu. */
     private static List<Map<String, Object>> failed(FacilityStandardService.Summary s) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (FacilityStandardService.Group g : s.groups()) {

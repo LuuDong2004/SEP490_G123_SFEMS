@@ -17,22 +17,15 @@ import {
 type Ref = { id: number; code?: string; name?: string };
 
 /**
- * Hợp danh sách tải về với những mục ĐANG được chọn trong form.
- *
- * <p>Cùng lý do với ô chọn cấp học: danh sách có thể chưa về, hoặc không bao
- * giờ về vì người sửa không có quyền đọc nó — lúc đó một giá trị đang được chọn
- * sẽ biến khỏi màn hình, và bấm Lưu là gửi đi một danh sách thiếu nó.
+ * Gộp danh sách tải về với các mục đang chọn. Danh sách có thể chưa về hoặc người dùng không có quyền đọc,
+ * thiếu bước này thì mục đang chọn biến mất và bị bỏ khi lưu.
  */
 export function union(fetched: Ref[], selected: Ref[]): Ref[] {
   const seen = new Set(fetched.map((r) => r.id));
   return [...fetched, ...selected.filter((r) => r?.id != null && !seen.has(r.id))];
 }
 
-/**
- * Chọn NHIỀU mục của một danh mục bằng danh sách ô tích — dùng cho quan hệ
- * nhiều-nhiều (môn học của tổ, loại thiết bị của bộ thông số...). Giá trị form
- * là mảng `{ id, ... }`.
- */
+/** Chọn nhiều mục của một danh mục bằng danh sách ô tích. Giá trị form là mảng `{ id, ... }`. */
 export function MultiRefPickerField({
   control,
   name,
@@ -47,19 +40,19 @@ export function MultiRefPickerField({
   name: string;
   resource: string;
   label: string;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích hiện ở dấu "?" cạnh nhãn. */
   hint?: string;
   /** Đơn vị đếm trong dòng "Đã chọn N …". */
   unitLabel: string;
-  /** Dòng gợi ý khi chưa chọn gì; mặc định chỉ đếm. */
+  /** Dòng gợi ý khi chưa chọn gì. */
   emptyHint?: string;
-  /** Lọc danh sách (mục ĐÃ chọn vẫn luôn hiện, xem `union`). */
+  /** Lọc danh sách. Mục đã chọn vẫn luôn hiện, xem `union`. */
   filters?: CrudFilter[];
 }) {
   const mayRead = useCan({ resource, action: "list" }).data?.can ?? false;
   const { result, query } = useList<Ref>({
     resource,
-    // Danh mục ngắn; lấy một trang lớn để ô chọn không lặng lẽ thiếu mục.
+    // Lấy một trang lớn để không thiếu mục.
     pagination: { pageSize: 200 },
     sorters: [{ field: "sortOrder", order: "asc" }],
     filters,

@@ -4,11 +4,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* --------------------------------------------------------------------------
-   Bridge the semantic CSS variables from styles/theme.css into Tailwind's
-   design system, so `bg-primary`, `text-success`, `rounded-lg`, `shadow-e3`…
-   all resolve to the tokens the theme controls.
-   -------------------------------------------------------------------------- */
+/* Đưa các biến màu trong styles/theme.css vào Tailwind để dùng được `bg-primary`, `text-success`,
+   `rounded-lg`, `shadow-e3`. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -18,8 +15,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
 
-  /* The step between the card and the page: table headers, toolbar strips,
-     inset panels. */
+  /* Nền giữa màu thẻ và màu trang: tiêu đề bảng, thanh công cụ, khung lồng bên trong. */
   --color-surface-subtle: var(--surface-subtle);
   --color-table-head: var(--table-head);
   --color-table-head-text: var(--table-head-text);
@@ -35,9 +31,8 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
 
-  /* Status. Each one is a fill, the text that sits on that fill, a wash, and
-     the label that sits on the wash — see the Status block in theme.css for
-     why one value per status is not enough. */
+  /* Màu trạng thái: nền đậm, chữ trên nền đậm, nền nhạt, chữ trên nền nhạt. Xem phần trạng thái trong
+     theme.css. */
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-subtle: var(--destructive-subtle);
@@ -67,7 +62,7 @@
   --color-neutral-subtle: var(--neutral-subtle);
   --color-neutral-text: var(--neutral-text);
 
-  /* The institutional accent — fixed across presets. */
+  /* Màu vàng cố định, không đổi theo bộ màu. */
   --color-gold-300: var(--gold-300);
   --color-gold-400: var(--gold-400);
   --color-gold-500: var(--gold-500);
@@ -94,9 +89,7 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Density. Tailwind builds every spacing utility as
-     `calc(var(--spacing) * n)`, so pointing its base unit at the density token
-     rescales the whole shell live when `data-density` changes. */
+  /* Tailwind tính mọi khoảng cách theo `--spacing`, nên đổi `data-density` là cả giao diện co giãn theo. */
   --spacing: var(--density-spacing);
 
   --radius-sm: max(0px, calc(var(--radius) - 4px));
@@ -115,9 +108,7 @@
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     Roboto, "Helvetica Neue", Arial, sans-serif;
-  /* MỘT phông cho cả ứng dụng: mã (số phiếu, mã tài sản, mã trường) cũng là Inter, chỉ khác ở chữ số
-     đều bề ngang (tabular-nums) để cột mã vẫn thẳng hàng. Phông đơn cách riêng cho mã làm bảng trông như
-     hai giao diện ghép lại. */
+  /* Mã và số phiếu dùng cùng phông Inter, chỉ khác chữ số đều bề ngang để cột mã thẳng hàng. */
   --font-mono: var(--font-sans);
 }
 
@@ -126,10 +117,7 @@
     @apply border-border outline-ring/70;
   }
 
-  /* Ô số KHÔNG có hai mũi tên tăng / giảm của trình duyệt. Chúng chiếm chỗ của chữ số trong ô hẹp, bấm
-     trúng là số lượng hay đơn giá nhảy đi một đơn vị mà không ai để ý, và không ai nhập "24 tháng" hay
-     "1.500.000 đ" bằng cách bấm mũi tên. Đặt ở đây cho MỌI ô `type="number"` — hơn hai chục màn có ô
-     số, sửa từng chỗ là sót. Gõ số, phím mũi tên lên / xuống vẫn dùng được như cũ. */
+  /* Ẩn hai mũi tên tăng giảm của ô số vì dễ bấm nhầm làm đổi số. Phím mũi tên lên, xuống vẫn dùng được. */
   input[type="number"] {
     -moz-appearance: textfield;
     appearance: textfield;
@@ -144,11 +132,8 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Giao diện co giãn theo bề ngang màn hình máy tính: màn 27" (≥ 1920px) giữ cỡ gốc 16px; laptop thu nhỏ CẢ giao
-     diện theo cùng tỉ lệ (1536px → ~14,8px, 1366px → ~14,3px, 1280px → 14px) thay vì giữ cỡ chữ, ô, khoảng cách
-     của màn lớn rồi bị dúm. Mọi kích thước Tailwind v4 tính bằng rem nên đi theo; breakpoint của media query thì
-     không (rem trong media query luôn là 16px), nên bố cục đổi cột đúng chỗ cũ. Dưới 1024px (máy tính bảng, điện
-     thoại) giữ 16px. */
+  /* Thu nhỏ cả giao diện theo bề ngang màn hình máy tính: từ 1920px giữ 16px, 1280px còn 14px.
+     Kích thước Tailwind tính bằng rem nên co theo, breakpoint của media query thì không. Dưới 1024px giữ 16px. */
   @media (min-width: 64rem) {
     html {
       font-size: clamp(14px, calc(10px + 0.3125vw), 16px);
@@ -159,19 +144,12 @@
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    /* A business screen takes 14px as its body size, not 16px. Everything in
-       the shell already declares `text-sm`, so this only catches the text
-       nobody sized — a paragraph in a description, a `<td>` written by hand —
-       and stops it from arriving one step larger than the table beside it.
-       `rem` is root-relative, so no spacing or type utility moves. */
+    /* Cỡ chữ mặc định 14px, cho những chỗ không khai `text-sm`. rem tính theo gốc nên khoảng cách không đổi. */
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
 
-  /* Tabular figures wherever numbers are meant to line up in a column. Set
-     here rather than per component because the places that need it — table
-     cells, pagination, counts, timestamps — are not a component, they are a
-     kind of content. */
+  /* Chữ số đều bề ngang để số trong cột thẳng hàng. */
   th,
   td,
   time,
@@ -179,7 +157,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Headings carry the tighter tracking the dashboard uses throughout. */
   h1,
   h2,
   h3,
@@ -187,7 +164,7 @@
     @apply tracking-tight;
   }
 
-  /* Keep the native form controls in step with the active mode. */
+  /* Ô nhập có sẵn của trình duyệt đi theo chế độ sáng, tối. */
   :root {
     color-scheme: light;
   }
@@ -195,9 +172,7 @@
     color-scheme: dark;
   }
 
-  /* One visible focus ring for the whole application, on the token that owns
-     it. Anything that draws its own focus treatment overrides this; anything
-     that forgot to still gets a ring rather than nothing. */
+  /* Viền focus chung, thành phần có viền focus riêng sẽ đè lên. */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
@@ -207,9 +182,8 @@
     background-color: color-mix(in oklab, var(--primary) 22%, transparent);
   }
 
-  /* Colour transition when the mode or preset flips. Suppressed while the
-     provider is mid-swap (see `.theme-transition-suppressed`) and for anyone
-     who asked for reduced motion. */
+  /* Chuyển màu mềm khi đổi chế độ hoặc bộ màu. Bị tắt lúc đang đổi (`.theme-transition-suppressed`) và khi
+     giảm chuyển động. */
   body,
   [data-slot="app-sidebar"],
   [data-slot="app-header"] {
@@ -224,10 +198,8 @@
     animation-duration: 0.01ms !important;
   }
 
-  /* Giảm chuyển động theo lựa chọn "Hiệu ứng chuyển động" (Tuỳ chỉnh): `data-reduce-motion` do theme.ts / index.html
-     đặt — "Theo máy" thì theo Windows, "Luôn bật" thì không bao giờ, "Tắt" thì luôn. KHÔNG đụng tới thứ báo trạng
-     thái (vòng quay, khung chờ, chữ "Đang tải…") — đứng im thì trông như treo máy — và lời chào (tự hiện mờ dần, xem
-     dưới). */
+  /* Giảm chuyển động theo lựa chọn trong Tuỳ chỉnh, cờ `data-reduce-motion` do theme.ts và index.html đặt.
+     Không áp cho vòng quay, khung chờ (đứng im sẽ trông như bị treo) và lời chào (có hiệu ứng riêng ở dưới). */
   :root[data-reduce-motion]
     *:not(.animate-spin, .animate-orbit, .animate-breathe, .animate-pulse, .animate-hello-in, .animate-hello-sub,
       .animate-hello-logo),
@@ -239,19 +211,13 @@
   }
 }
 
-/* `motion-reduce:` / `motion-safe:` của Tailwind đi theo cùng cờ, không hỏi thẳng hệ điều hành. */
+/* `motion-reduce:` và `motion-safe:` của Tailwind cũng theo cờ này. */
 @custom-variant motion-reduce (:root[data-reduce-motion] &);
 @custom-variant motion-safe (:root:not([data-reduce-motion]) &);
 
-/* --------------------------------------------------------------------------
-   Utilities
-   -------------------------------------------------------------------------- */
+/* Các utility dùng chung */
 
-/* The small-caps label: table headers, sidebar section headings, the caption
-   over a group of fields. It is one type style used in three places, so it is
-   a utility rather than three copies of the same four declarations — and when
-   it is a utility, a new screen that needs a group label gets the right one
-   by name instead of inventing an eleventh size. */
+/* Chữ nhãn nhỏ cho tiêu đề bảng, tên nhóm ở thanh bên và tên nhóm ô nhập. */
 @utility text-overline {
   font-size: 0.75rem;
   line-height: 1rem;
@@ -260,12 +226,9 @@
   letter-spacing: 0.05em;
 }
 
-/* Slim, self-effacing scrollbar for the sidebar and any inner scroll area.
-   Ẩn hẳn cho tới khi rê chuột vào vùng cuộn: một thanh cuộn luôn hiện cạnh
-   menu là một vệt dọc thừa, trong khi người ta chỉ cần nó lúc đang cuộn. */
+/* Thanh cuộn mảnh cho thanh bên và các vùng cuộn bên trong, chỉ hiện khi rê chuột vào. */
 @utility scrollbar-fade {
-  /* Firefox: chỉ có thuộc tính chuẩn. Chrome 121+ thấy hai thuộc tính này là bỏ
-     qua toàn bộ ::-webkit-scrollbar bên dưới, nên chỉ cho Firefox dùng. */
+  /* Chỉ áp cho Firefox, vì Chrome 121 trở lên gặp hai thuộc tính này sẽ bỏ qua ::-webkit-scrollbar bên dưới. */
   @supports not selector(::-webkit-scrollbar) {
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;
@@ -273,8 +236,8 @@
       scrollbar-color: color-mix(in oklab, currentColor 40%, transparent) transparent;
     }
   }
-  /* Chrome 121+: luật thanh cuộn chung (`* { scrollbar-width: thin }`) làm trình duyệt BỎ QUA ::-webkit-scrollbar
-     bên dưới — thanh cuộn thành dải ~11px chạy suốt bảng. Trả hai thuộc tính chuẩn về auto để vạch 4px, ngắn được dùng. */
+  /* Chrome 121 trở lên: trả hai thuộc tính chuẩn về auto, nếu không luật chung `* { scrollbar-width: thin }`
+     làm ::-webkit-scrollbar bị bỏ qua. */
   @supports selector(::-webkit-scrollbar) {
     scrollbar-width: auto;
     scrollbar-color: auto;
@@ -283,8 +246,7 @@
     width: 4px;
     height: 4px;
   }
-  /* Rãnh cuộn chừa khoảng trống hai đầu -> thanh trượt ngắn lại theo tỉ lệ, chỉ
-     còn là một vạch nhỏ báo "còn nội dung", không chạy dọc cả sidebar. */
+  /* Chừa hai đầu rãnh cuộn để thanh trượt ngắn lại. */
   &::-webkit-scrollbar-track {
     background: transparent;
     margin-block: 30%;
@@ -298,9 +260,8 @@
   }
 }
 
-/* Thanh cuộn TOÀN ỨNG DỤNG: mảnh và ẩn hẳn, chỉ hiện mờ khi rê chuột vào vùng cuộn được — trưởng
-   nhóm không muốn những vệt cuộn xám dọc hộp thoại, bảng, menu. Vẫn cuộn bằng chuột / chạm như thường.
-   Thuộc tính chuẩn (Chrome 121+, Edge, Firefox); trình duyệt chưa có thì dùng ::-webkit-scrollbar. */
+/* Thanh cuộn của toàn ứng dụng: mảnh, chỉ hiện khi rê chuột vào vùng cuộn. Trình duyệt cũ thì dùng
+   ::-webkit-scrollbar. */
 @layer base {
   @supports (scrollbar-color: auto) {
     * {
@@ -329,9 +290,8 @@
   }
 }
 
-/* Thanh cuộn của CẢ TRANG ẩn hẳn (theo trưởng nhóm): luật trên cho thanh cuộn hiện khi rê chuột vào vùng cuộn,
-   mà chuột lúc nào cũng nằm trên trang — thanh cuộn xám bên phải màn hình hiện mãi. Trang vẫn cuộn bằng chuột /
-   chạm / bàn phím như thường; khung cuộn bên trong (bảng, hộp thoại, menu) giữ luật trên. */
+/* Ẩn thanh cuộn của cả trang, vì chuột luôn nằm trên trang nên luật trên làm nó hiện mãi. Trang vẫn cuộn
+   bình thường. */
 @layer base {
   html {
     scrollbar-width: none;
@@ -348,19 +308,7 @@
   }
 }
 
-/* --------------------------------------------------------------------------
-   The institutional ground.
-
-   The one surface in the application that is not a token but a picture: a deep
-   brand field lit from the top by the gold accent, used behind the screens
-   that sit outside the shell — sign-in, and anything else somebody meets
-   before they have an account to theme.
-
-   Built out of the preset and the gold hue rather than fixed hex, so it
-   repaints with the brand like everything else, and it is dark in both modes
-   on purpose: an auth screen that flips with the OS theme is a login form that
-   looks like two different products.
-   -------------------------------------------------------------------------- */
+/* Nền đậm màu thương hiệu cho các màn ngoài khung ứng dụng như đăng nhập. Tối ở cả hai chế độ sáng và tối. */
 
 @utility gradient-hero {
   background-color: oklch(0.16 calc(var(--preset-sidebar-c) * 0.6) var(--preset-h));
@@ -392,9 +340,7 @@
     );
 }
 
-/* A surveyor's grid over the hero — the texture that stops a large flat field
-   from looking like an unpainted div. Both patterns are white at low alpha, so
-   they only read on a dark ground. */
+/* Lưới mờ phủ lên nền trên. Nét trắng trong suốt nên chỉ thấy trên nền tối. */
 @utility grid-pattern {
   background-image:
     linear-gradient(oklch(1 0 0 / 0.04) 1px, transparent 1px),
@@ -402,7 +348,7 @@
   background-size: 56px 56px;
 }
 
-/* Gold as a fill, for the one element on a screen that is the seal. */
+/* Nền màu vàng. */
 @utility gradient-gold {
   background-image: linear-gradient(
     135deg,
@@ -412,24 +358,15 @@
   );
 }
 
-/* The frosted bar the shell uses for its sticky header. */
+/* Nền mờ của thanh đầu trang khi cuộn. */
 @utility surface-blur {
   background-color: color-mix(in oklab, var(--card) 86%, transparent);
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
 }
 
-/* --------------------------------------------------------------------------
-   Screen entrance
-   --------------------------------------------------------------------------
-   Applied by the view wrappers in `components/refine-ui/views/*`, which mount
-   exactly when a screen opens — so this needs no route keys and never forces a
-   remount that would drop table filters or form state.
-
-   Tuned by the motion tokens in `styles/theme.css`. Both animations end on
-   `transform: none`, so nothing is left behind that could trap a `position:
-   fixed` descendant.
-   -------------------------------------------------------------------------- */
+/* Hiệu ứng khi mở màn. Keyframe kết thúc ở `transform: none` để không ảnh hưởng phần tử `position: fixed`
+   bên trong. */
 
 @keyframes screen-enter {
   from {
@@ -453,34 +390,18 @@
   }
 }
 
-/* The frame: a fade and a hair of scale, no travel. */
-/* TẮT (theo trưởng nhóm): mỗi lần chuyển tab / chuyển màn, cả màn mờ về 0 rồi hiện dần và từng khối
-   trễ nhau một nhịp — nhìn thành nhấp nháy, nhất là khi dữ liệu đã có sẵn trong bộ đệm. Màn hiện ra
-   ngay, không hiệu ứng. Hai keyframe giữ lại để bật lại thì chỉ sửa hai utility này. */
+/* Đang tắt vì màn bị nháy mỗi lần chuyển tab. Giữ hai keyframe, muốn bật lại thì sửa hai utility dưới đây. */
 @utility screen-enter {
   animation: none;
 }
 
-/* Its direct children lift into place one after another. Anything past the
-   third shares the third's delay — a long list should not take a second to
-   finish arriving. */
 @utility screen-enter-stagger {
   & > * {
     animation: none;
   }
 }
 
-/* --------------------------------------------------------------------------
-   Print
-   --------------------------------------------------------------------------
-   A business screen gets printed — a record handed to somebody who is not
-   going to open the application. The application frame is not part of that:
-   the rail, the sticky bar and every cluster of buttons carry
-   `data-print="hide"` and come off the page, leaving the record on white A4.
-
-   `box-shadow` goes too. A printer cannot reproduce one; it only muddies the
-   ground behind a card.
-   -------------------------------------------------------------------------- */
+/* Khi in: ẩn khung ứng dụng và các nút (`data-print="hide"`), bỏ bóng, chỉ còn nội dung trên nền trắng. */
 
 @media print {
   @page {
@@ -495,7 +416,11 @@
     font-size: 11pt;
   }
 
+  /* Ẩn cả `data-slot="sidebar"` vì khối giữ chỗ bên trong (`sidebar-gap`) vẫn chiếm chỗ và đẩy bản in sang
+     phải. */
   [data-print="hide"],
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
   [data-slot="app-sidebar"],
   [data-slot="app-header"],
   [data-sidebar="rail"] {
@@ -511,8 +436,7 @@
     box-shadow: none !important;
   }
 
-  /* Do not cut a block in half, and never leave a heading stranded at the
-     foot of a page. */
+  /* Không cắt đôi một khối, không để tiêu đề nằm lẻ ở cuối trang. */
   section,
   article,
   dl,
@@ -528,29 +452,40 @@
     break-after: avoid;
   }
 
-  /* A long table may span pages, but every page repeats its header row. */
+  /* Bảng dài qua nhiều trang thì lặp lại hàng tiêu đề. */
   thead {
     display: table-header-group;
   }
+
+  /* Văn bản in dài hơn một trang (`data-print-doc`) và các khối bao quanh phải được ngắt trang, nếu không
+     trang 1 sẽ trắng. */
+  [data-print-doc],
+  [data-print-doc] table,
+  :is(section, article, [data-slot="card"], div):has([data-print-doc]) {
+    break-inside: auto !important;
+  }
+
+  /* Văn bản đã có tên và số riêng nên không in tiêu đề của màn. */
+  body:has([data-print-doc]) [data-slot="show-header"] {
+    display: none !important;
+  }
 }
 
-/* --------------------------------------------------------------------------
-   Gradient — một chỗ áp cho cả hệ thống, component không tự tô.
-   -------------------------------------------------------------------------- */
+/* Các dải gradient dùng chung */
 
 @layer components {
-  /* Thanh menu: dải dọc từ màu thương hiệu sang sắc thứ hai. */
+  /* Thanh bên. */
   [data-slot="sidebar-inner"] {
     background-image: var(--gradient-sidebar);
   }
 
-  /* Vùng nội dung: lớp sáng mờ ở hai góc trên, nền vẫn là --background. */
+  /* Vùng nội dung: lớp sáng mờ ở hai góc trên. */
   [data-slot="sidebar-inset"] {
     background-image: var(--gradient-glow);
     background-repeat: no-repeat;
   }
 
-  /* Nút chính: gradient thay nền phẳng; di chuột thì sáng lên một chút. */
+  /* Nút chính. */
   [data-slot="button"].bg-primary {
     background-image: var(--gradient-brand);
     border-color: transparent;
@@ -559,7 +494,7 @@
     filter: brightness(1.07) saturate(1.05);
   }
 
-  /* Mục menu đang chọn: vệt sáng từ trái sang, trên nền mục. */
+  /* Mục menu đang chọn. */
   .nav-active {
     background-image: linear-gradient(
       90deg,
@@ -568,16 +503,15 @@
     );
   }
 
-  /* Chip / huy hiệu tô nền thương hiệu dùng cùng dải. */
+  /* Nhãn nền màu thương hiệu. */
   .bg-brand-gradient {
     background-image: var(--gradient-brand);
     color: var(--primary-foreground);
   }
 }
 
-/* Nền tối: nút chính và chip thương hiệu dùng nền trầm `--gradient-brand`, nên chữ theo `--brand-on`.
-   Để NGOÀI @layer: chữ của nút đến từ class tiện ích `text-primary-foreground` (lớp utilities), và một quy
-   tắc trong @layer components không bao giờ thắng được nó. */
+/* Nền tối: chữ của nút chính theo `--brand-on` vì nút dùng nền trầm hơn.
+   Đặt ngoài @layer để thắng class `text-primary-foreground` của Tailwind. */
 .dark [data-slot="button"].bg-primary,
 .dark .bg-brand-gradient {
   color: var(--brand-on);
@@ -589,7 +523,7 @@
   }
 }
 
-/* Đường nối của trang Quy trình: nét đứt chạy dọc đường theo hướng luồng. */
+/* Đường nối của trang Quy trình: nét đứt chạy theo hướng luồng. */
 @keyframes flow-dash {
   to {
     stroke-dashoffset: -32;
@@ -603,8 +537,8 @@
   }
 }
 
-/* Ô tìm của hộp xem trước tệp (`file-preview.tsx`): mọi chỗ khớp tô vàng, chỗ đang đứng tô cam đậm.
-   Màu cố định, không theo bộ màu: trang tài liệu luôn nền trắng chữ đen ở cả hai chế độ sáng / tối. */
+/* Ô tìm của hộp xem trước tệp (`file-preview.tsx`): chỗ khớp tô vàng, chỗ đang đứng tô cam.
+   Màu cố định vì trang tài liệu luôn nền trắng chữ đen. */
 ::highlight(preview-hit) {
   background-color: oklch(0.9 0.16 98);
   color: black;
@@ -614,12 +548,12 @@
   color: black;
 }
 
-/* Chữ số đều bề ngang cho mọi chỗ dùng `font-mono` (mã, số phiếu) — thay cho phông đơn cách. */
+/* Chữ số đều bề ngang cho mọi chỗ dùng `font-mono` (mã, số phiếu). */
 .font-mono {
   font-variant-numeric: tabular-nums;
 }
 
-/* Màn chào lúc vào app (`WelcomeSplash`): từng chữ "Xin chào" hiện từ mờ nhoè lên, tên người dùng trồi lên sau. */
+/* Màn chào lúc vào ứng dụng (`WelcomeSplash`). */
 @theme {
   --animate-hello-in: hello-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-hello-sub: hello-sub 0.8s 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -648,7 +582,7 @@
   }
 }
 
-/* Giảm chuyển động: lời chào vẫn có, nhưng chỉ hiện mờ dần — không nhoè, không bay, không phóng to. */
+/* Giảm chuyển động thì lời chào chỉ hiện mờ dần. */
 @keyframes hello-fade {
   from {
     opacity: 0;
@@ -662,7 +596,7 @@
   animation: hello-fade 0.6s 0.4s ease-out both;
 }
 
-/* Vệt sáng lướt qua khung chờ (`Skeleton`, bảng đang tải) và vòng xoay chuyển sắc (`Spinner`). */
+/* Vệt sáng của khung chờ (`Skeleton`) và vòng quay (`Spinner`). */
 @theme {
   --animate-shimmer: shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   --animate-skeleton-in: skeleton-in 0.5s ease-out both;
@@ -703,13 +637,13 @@
   }
 }
 
-/* Vệt sáng khung chờ, vòng thở của vòng quay vẫn chạy khi giảm chuyển động (báo đang tải); cột mọc thì thôi. */
+/* Giảm chuyển động thì cột biểu đồ không chạy hiệu ứng mọc lên. */
 :root[data-reduce-motion] .animate-bar-grow {
   animation: none;
 }
 
-/* Vòng tròn cơ cấu (`DonutBreakdown`) vẽ dần quanh tâm từ 12 giờ: mặt nạ hình nón mở từ 0° tới 360°. `@property` để
-   trình duyệt nội suy được góc (biến CSS thường không chạy hiệu ứng). */
+/* Biểu đồ tròn (`DonutBreakdown`) vẽ dần từ vị trí 12 giờ. Cần `@property` để trình duyệt chạy hiệu ứng được
+   trên góc. */
 @property --sweep {
   syntax: "<angle>";
   inherits: false;
@@ -732,9 +666,7 @@
   mask: none;
 }
 
-/* VIÊN ĐANG CHỌN của thanh tab phân hệ, nút chọn chế độ xem và dải tab (useLiquid) — MỘT chỗ quyết định màu.
-   Viên xanh màu chính (dải màu thương hiệu, lớp sáng chéo, bóng cùng màu), chữ và biểu tượng trắng. Thử màu khác:
-   docs/mockup/chon-mau-vien.html chép ra đoạn thay cho hai lớp dưới. */
+/* Nền của tab và nút đang chọn trên mọi thanh tab (`useLiquid`). Đổi màu thì sửa ở đây. */
 @utility pill-on {
   background-image:
     linear-gradient(120deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0.06) 45%, transparent 75%),
@@ -748,9 +680,8 @@
   font-weight: 600;
 }
 
-/* Ô TÌM KIẾM ở mọi nơi (chữ gợi ý bắt đầu bằng "Tìm") là dạng viên — cùng dáng với nút, thanh tab, nút chọn — và ô
-   chọn đứng cùng hàng với nó cũng tròn theo. Một luật chung thay cho sửa từng màn; ô nhập trong form giữ góc vừa.
-   Đặt ngoài @layer để thắng `rounded-md` của Input / SelectTrigger. */
+/* Ô tìm (chữ gợi ý bắt đầu bằng "Tìm") và ô chọn đứng cùng hàng được bo tròn hẳn, ô trong form thì không.
+   Đặt ngoài @layer để thắng `rounded-md` của Input và SelectTrigger. */
 [data-slot="input"][placeholder^="Tìm"] {
   border-radius: 9999px;
 }
@@ -759,7 +690,7 @@
   border-radius: 9999px;
 }
 
-/* Vật nổi nhẹ lên xuống (chữ số giữa của trang 404 / 403). */
+/* Lên xuống nhẹ, dùng cho trang 404 và 403. */
 @utility animate-float-soft {
   animation: float-soft 4s ease-in-out infinite;
 }
@@ -776,11 +707,8 @@
   animation: none;
 }
 
-/* --------------------------------------------------------------------------
-   Khu ô đầu phiếu ("Thông tin phiếu"): ô XẾP NỐI TIẾP, rộng theo loại ô — không phải lưới cột cố định, nơi một ô ngày
-   ngắn để lại cả khoảng trống bên cạnh. Ô thường 14rem (bốn ô một hàng), ô ngày 10rem, ô nhiều dòng (ghi chú, lý do) và ô đánh dấu
-   `col-span-2` rộng gấp đôi; dòng chữ giải thích chiếm trọn hàng. Màn hẹp: ô chiếm trọn hàng.
-   -------------------------------------------------------------------------- */
+/* Khu "Thông tin phiếu": các ô xếp nối tiếp, rộng theo loại ô. Ô thường 14rem, ô ngày 10rem,
+   ô nhiều dòng và ô `col-span-2` rộng gấp đôi, dòng giải thích chiếm trọn hàng. Màn hẹp thì mỗi ô một hàng. */
 .form-flow {
   display: flex;
   flex-wrap: wrap;
@@ -807,8 +735,7 @@
 .form-flow > .contents > *:has(textarea) {
   width: calc(28rem + var(--spacing) * 4);
 }
-/* Ô nhiều dòng (ghi chú, kết luận) lấp NỐT phần còn lại của hàng: rớt xuống một hàng riêng thì không để trống cả
-   khoảng bên phải (13/11/2026); hai ô cùng hàng thì chia đều. */
+/* Ô nhiều dòng lấp phần còn lại của hàng, hai ô cùng hàng thì chia đều. */
 .form-flow > *:has(textarea),
 .form-flow > .contents > *:has(textarea) {
   flex-grow: 1;
@@ -827,12 +754,8 @@
   }
 }
 
-/* --------------------------------------------------------------------------
-   Form thêm / sửa DANH MỤC DÙNG CHUNG (`CatalogFields`, lớp `catalog-form`): mọi danh mục cùng một lưới cột ĐỀU NHAU thay vì
-   ô xếp nối tiếp rộng theo loại (ô tên 28rem, ô bật/tắt lúc nửa lúc cả hàng — 20/11/2026). Trong hộp thoại: 2 cột, mỗi ô một
-   cột (mã | tên, ngày bắt đầu | ngày kết thúc, hai ô bật/tắt cạnh nhau). Ghi chú, khối danh sách (`col-span-*`) và dòng chữ
-   chiếm trọn hàng. Khung rộng (trang, ≥ 48rem): 4 cột. Màn hẹp: 1 cột.
-   -------------------------------------------------------------------------- */
+/* Form thêm, sửa danh mục dùng chung (`CatalogFields`): lưới cột đều nhau. Trong hộp thoại 2 cột, khung từ
+   48rem thì 4 cột, màn hẹp 1 cột. Ghi chú, khối danh sách (`col-span-*`) và dòng chữ chiếm trọn hàng. */
 .catalog-form .form-flow {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -873,11 +796,9 @@
   }
 }
 
-/* --------------------------------------------------------------------------
-   Hộp thoại cỡ cố định (`DialogContent size`). Không nằm trong @layer: phải thắng `grid` của chính hộp và của form bên trong.
-   Thân dài thì cuộn; hàng nút luôn ở đáy dù form ít ô. Khối có `flex-1` / `min-h-0` là phần thân tự cuộn, được phép co; còn lại
-   giữ nguyên cao để không bị ép bẹp (bảng trong hộp).
-   -------------------------------------------------------------------------- */
+/* Hộp thoại cỡ cố định (`DialogContent size`): thân cuộn, hàng nút luôn ở đáy. Khối có `flex-1` hoặc
+   `min-h-0` là phần tự cuộn, được phép co, các khối khác giữ nguyên chiều cao. Đặt ngoài @layer để thắng
+   `grid` của hộp và của form bên trong. */
 .dialog-fixed {
   display: flex;
   flex-direction: column;

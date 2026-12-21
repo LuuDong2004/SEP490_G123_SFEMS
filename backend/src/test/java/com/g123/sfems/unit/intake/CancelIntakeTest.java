@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet cancelIntake — EquipmentIntakeService.cancel(Long id, String reason). */
+/** Huỷ phiếu ghi tăng, {@code EquipmentIntakeService.cancel}. Số UTCID theo sheet cancelIntake của bộ unit test. */
 class CancelIntakeTest {
 
     IntakeActionFixture f;

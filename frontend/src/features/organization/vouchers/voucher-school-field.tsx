@@ -6,11 +6,7 @@ import { SchoolField } from "@/features/organization/resources/school-field";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/**
- * Ô trường của một phiếu. Tài khoản của trường chỉ đọc được đúng một trường, nên
- * ô được chọn sẵn — cán bộ thiết bị không phải chọn trường của chính mình mỗi lần
- * lập phiếu, và bộ chọn tài sản mở được ngay.
- */
+/** Ô Trường của một phiếu. Tài khoản của trường được chọn sẵn trường mình. */
 export function VoucherSchoolField({
   control,
   record,
@@ -32,12 +28,11 @@ export function VoucherSchoolField({
     if (!record && !current && only) setValue("school", { id: only.id });
   }, [record, current, only, setValue]);
 
-  // Phiếu lập ở trường nào thì thuộc trường đó: ô Trường chỉ hiện khi phải CHỌN (Sở, UBND, quản trị).
-  // Tài khoản của một trường và màn sửa thì trường đã cố định — ô khoá chỉ chiếm chỗ.
+  // Ô chỉ hiện khi phải chọn trường. Tài khoản của một trường và màn sửa thì trường đã cố định.
   return <SchoolField control={control} record={record} hideWhenLocked wide required />;
 }
 
-/** Id trường đang chọn trên form (hoặc của phiếu đang sửa). */
+/** Id trường đang chọn trên form, hoặc của phiếu đang sửa. */
 export function useVoucherSchoolId(control: Control<any>, record?: any): number | null {
   const picked = useWatch({ control, name: "school.id" });
   return record?.school?.id ?? picked ?? null;

@@ -11,7 +11,7 @@ import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { LoadingText } from "@/shared/components/spinner";
 
-/** Số phiên mỗi trang của khối "Phiên đăng nhập". */
+/** Số phiên mỗi trang. */
 const PAGE_SIZE = 5;
 
 /** Một phiên đang mở (`GET /auth/sessions`, `GET /users/{id}/sessions`). */
@@ -22,11 +22,11 @@ export type SessionRow = {
   expiresAt: string;
   ip: string | null;
   userAgent: string | null;
-  /** Chỉ có ở danh sách của chính mình: phiên của trình duyệt đang xem. */
+  /** Phiên của trình duyệt đang xem, chỉ có ở danh sách của chính mình. */
   current?: boolean;
 };
 
-/** Trình duyệt và hệ điều hành đọc từ User-Agent — đủ để người dùng nhận ra máy của mình. */
+/** Trình duyệt và hệ điều hành đọc từ User-Agent. */
 export function describeAgent(ua: string | null) {
   if (!ua) return { label: "Không rõ thiết bị", mobile: false };
   const browser = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome"
@@ -37,11 +37,9 @@ export function describeAgent(ua: string | null) {
 }
 
 /**
- * Các phiên đăng nhập đang mở của một tài khoản: thiết bị, IP, lúc mở, lần dùng gần nhất; mỗi phiên một
- * nút Đăng xuất. Đăng xuất là thu hồi refresh token của phiên — thiết bị kia mất phiên ở lần làm mới token kế tiếp
- * (tối đa 15 phút, thời hạn của access token).
- *
- * @param source  đường API đọc danh sách (`auth/sessions` của chính mình, `users/{id}/sessions` của người khác)
+ * Các phiên đăng nhập đang mở của một tài khoản. Đăng xuất một phiên là thu hồi refresh token của phiên đó,
+ * thiết bị kia mất phiên ở lần làm mới token kế tiếp (tối đa 15 phút, thời hạn của access token).
+ * @param source đường API đọc danh sách (`auth/sessions` của chính mình, `users/{id}/sessions` của người khác)
  * @param endPath đường API đăng xuất một phiên, nhận mã phiên
  * @param endOthers có thì hiện nút "Đăng xuất các thiết bị khác" (chỉ danh sách của chính mình)
  */
@@ -60,8 +58,8 @@ export function SessionsCard({ source, endPath, endOthers, canEnd = true, descri
     queryKey: ["sessions", source],
     queryFn: ({ signal }) => kyInstance.get(source, { signal }).json<SessionRow[]>(),
   });
-  // Phiên đang dùng luôn đứng đầu; còn lại theo lần dùng gần nhất (máy chủ đã xếp). Phân trang ở máy khách:
-  // danh sách đã về đủ, phiên cũ có thể dồn tới vài chục dòng.
+  // Phiên đang dùng đứng đầu, còn lại theo lần dùng gần nhất do backend xếp. API trả đủ danh sách nên phân trang ở
+  // đây.
   const rows = [...(data ?? [])].sort((a, b) => Number(!!b.current) - Number(!!a.current));
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pages - 1);
@@ -91,7 +89,6 @@ export function SessionsCard({ source, endPath, endOthers, canEnd = true, descri
           </CardDescription>
         </div>
         {endOthers && canEnd && others > 0 ? (
-          // Nút "Đăng xuất các thiết bị khác"
           <Button type="button" variant="outline" size="sm" disabled={busy != null}
             onClick={() => void run("others", () => kyInstance.post(endOthers).json(), `Đã đăng xuất ${others} thiết bị khác`)}>
             <LogOut />
@@ -122,7 +119,6 @@ export function SessionsCard({ source, endPath, endOthers, canEnd = true, descri
                     </div>
                   </div>
                   {canEnd && !r.current ? (
-                    // Nút "Đăng xuất"
                     <Button type="button" variant="ghost" size="sm" disabled={busy != null}
                       onClick={() => void run(r.sessionId, () => kyInstance.delete(endPath(r.sessionId)).json(), "Đã đăng xuất phiên")}>
                       <LogOut />
@@ -140,10 +136,8 @@ export function SessionsCard({ source, endPath, endOthers, canEnd = true, descri
               {current * PAGE_SIZE + 1}–{Math.min(rows.length, (current + 1) * PAGE_SIZE)} trên {rows.length} phiên
             </span>
             <div className="flex items-center gap-1">
-              {/* Nút "Trước" */}
               <Button type="button" variant="outline" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>Trước</Button>
               <span className="px-2 tabular-nums">Trang {current + 1}/{pages}</span>
-              {/* Nút "Sau" */}
               <Button type="button" variant="outline" size="sm" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Sau</Button>
             </div>
           </div>

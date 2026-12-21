@@ -38,23 +38,20 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Luồng đề xuất mua sắm THPT – Sở (BF-01, NC-02 – NC-07) với tài khoản thử thật: cán bộ thiết bị lập và trình, lãnh đạo
- * trường duyệt, lãnh đạo Sở duyệt, chuyên viên Sở đưa vào kế hoạch và trình, lãnh đạo Sở duyệt kế hoạch thì đề xuất hoàn
- * tất, trường lập phiếu ghi tăng khi hàng về. Chạy trong một giao dịch rồi rollback — không để lại phiếu.
+ * Luồng đề xuất mua sắm giữa trường và Sở: cán bộ thiết bị lập và trình, lãnh đạo trường duyệt, lãnh đạo Sở duyệt,
+ * chuyên viên Sở đưa vào kế hoạch, lãnh đạo Sở duyệt kế hoạch thì đề xuất hoàn tất, hàng về thì trường lập phiếu ghi
+ * tăng.
  */
 @SpringBootTest
 @Transactional
 class ProposalApprovalFlowTest {
 
-    /** Tài khoản thật chọn theo quyền và cấp (xem {@link #pick}) — tên in ra đầu mỗi lần chạy. */
+    /** Các tài khoản có sẵn trong CSDL, chọn theo quyền và cấp trong {@link #pick}. */
     String CANBO;
     String HIEUTRUONG;
     String SO_LANHDAO;
     String SO_CHUYENVIEN;
-    /**
-     * Năm ngân sách xa nhất đề xuất được phép (năm nay + 5, PurchaseProposalService.BUDGET_YEAR_AHEAD) — chưa có dữ
-     * liệu thật, để kế hoạch thử không đụng kế hoạch đang có.
-     */
+    /** Năm ngân sách xa nhất đề xuất được phép, để kế hoạch thử không đụng kế hoạch đang có. */
     private static final int YEAR = LocalDate.now().getYear() + 5;
 
     @Autowired
@@ -89,7 +86,7 @@ class ProposalApprovalFlowTest {
 
     @BeforeEach
     void pick() {
-        // Trường có Sở quản lý, có cán bộ lập đề xuất và lãnh đạo duyệt (cả trường, không riêng cơ sở). Ưu tiên THPT.
+        // Trường có Sở quản lý, có cán bộ lập đề xuất và lãnh đạo duyệt, đều quản lý cả trường. Ưu tiên trường THPT.
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT s.id AS school, s.department_of_education_id AS body,
                   (SELECT u.username FROM users u JOIN user_schools us ON us.id = u.id
@@ -114,7 +111,7 @@ class ProposalApprovalFlowTest {
         CANBO = (String) row.get("canbo");
         HIEUTRUONG = (String) row.get("hieutruong");
         SO_LANHDAO = soWith(body, "purchase_proposals:approve");
-        // Lãnh đạo Sở cũng lập được kế hoạch (303): chuyên viên là người lập kế hoạch mà KHÔNG duyệt đề xuất.
+        // Lãnh đạo Sở cũng lập được kế hoạch, nên chuyên viên là người lập kế hoạch mà không duyệt đề xuất.
         SO_CHUYENVIEN = soWith(body, "procurement_plans:write", "purchase_proposals:approve");
         Assumptions.assumeTrue(SO_LANHDAO != null && SO_CHUYENVIEN != null, "Thiếu tài khoản Sở");
         System.out.printf("[luong-de-xuat] truong=%d %s / %s, so=%s / %s%n", school, CANBO, HIEUTRUONG, SO_LANHDAO,
@@ -132,7 +129,6 @@ class ProposalApprovalFlowTest {
                 ORDER BY c.id LIMIT 1""", Long.class, school);
         Assumptions.assumeTrue(!catalogs.isEmpty(), "Thiếu thiết bị trong danh mục cấp THPT");
         catalog = catalogs.get(0);
-        // Đề xuất trình được cả khi năm học chưa chốt (MSG53); bỏ chặn khác (nếu có) không phải việc của test này.
     }
 
     @AfterEach
@@ -144,12 +140,12 @@ class ProposalApprovalFlowTest {
     void luongCoDinhTruongRoiSo() {
         assertThat(flows.stepsOf("purchase_proposals")).as("luồng đề xuất")
                 .contains(List.of(ApprovalStep.SCHOOL, ApprovalStep.MANAGING_BODY));
-        // Quản trị viên không đổi được luồng đề xuất, cũng không khôi phục về gì khác.
+        // Quản trị viên không đổi được luồng đề xuất và cũng không khôi phục được.
         assertThatThrownBy(() -> flows.save("purchase_proposals",
                 new ApprovalFlowService.FlowRequest(List.of(ApprovalStep.SCHOOL), null)))
                 .isInstanceOf(FieldValidationException.class);
         assertThatThrownBy(() -> flows.reset("purchase_proposals")).isInstanceOf(FieldValidationException.class);
-        // Dòng cấu hình cũ (nếu còn) không được làm đổi luồng.
+        // Dòng cấu hình còn sót trong CSDL không được làm đổi luồng.
         jdbc.update("INSERT INTO approval_flows (resource, steps, created_at) VALUES ('purchase_proposals', 'SCHOOL', now())"
                 + " ON CONFLICT (resource) DO UPDATE SET steps = 'SCHOOL'");
         assertThat(flows.stepsOf("purchase_proposals")).contains(List.of(ApprovalStep.SCHOOL, ApprovalStep.MANAGING_BODY));
@@ -166,7 +162,7 @@ class ProposalApprovalFlowTest {
         assertThat(has(SO_CHUYENVIEN, "procurement_plans:write")).as("chuyên viên lập kế hoạch").isTrue();
         assertThat(has(SO_CHUYENVIEN, "procurement_plans:approve")).as("chuyên viên không duyệt kế hoạch").isFalse();
         assertThat(has(SO_LANHDAO, "procurement_plans:approve")).as("lãnh đạo Sở duyệt kế hoạch").isTrue();
-        // Lãnh đạo Sở lập được kế hoạch và tự duyệt kế hoạch mình lập (303) — kế hoạch là việc nội bộ của Sở.
+        // Kế hoạch là việc nội bộ của Sở nên lãnh đạo Sở được lập và tự duyệt kế hoạch mình lập.
         assertThat(has(SO_LANHDAO, "procurement_plans:write")).as("lãnh đạo Sở lập kế hoạch").isTrue();
     }
 
@@ -181,7 +177,7 @@ class ProposalApprovalFlowTest {
         assertThat(waiting.pending()).isTrue();
         assertThat(waiting.people()).as("người duyệt lúc chờ trường").extracting(VoucherApprovers.Person::name).contains(nameOf(HIEUTRUONG));
 
-        // Sở chưa duyệt được khi phiếu còn ở bước trường — Sở chỉ thấy đề xuất đã trình tới mình, nên phiếu "không tìm thấy".
+        // Sở chỉ thấy đề xuất đã trình tới mình, nên lúc phiếu còn ở bước trường thì Sở nhận câu không tìm thấy.
         signIn(SO_LANHDAO);
         assertThatThrownBy(() -> proposals.approve(id, null)).isInstanceOf(ResourceNotFoundException.class);
 
@@ -205,13 +201,13 @@ class ProposalApprovalFlowTest {
         assertThat(decided.people()).as("đã duyệt bởi").extracting(VoucherApprovers.Person::name)
                 .containsExactly(nameOf(HIEUTRUONG), nameOf(SO_LANHDAO));
 
-        // Chuyên viên Sở gom vào kế hoạch, đặt giá, trình.
+        // Chuyên viên Sở gom vào kế hoạch, đặt giá rồi trình.
         signIn(SO_CHUYENVIEN);
         PurchaseProposalLine line = p.getLines().get(0);
         ProcurementPlan plan = plans.create(new ProcurementPlanService.Input(null, "Kế hoạch thử " + YEAR, YEAR, null,
                 LocalDate.now(), null, List.of(new ProcurementPlanService.LineQuantity(line.getId(), 2,
                         new BigDecimal("1500000"))), null));
-        // Lập và trình là hai request riêng khi chạy thật; ở đây cùng giao dịch nên đẩy xuống CSDL (trình kiểm giá bằng SQL).
+        // Bước trình kiểm giá bằng SQL. Ở đây lập và trình cùng một giao dịch nên phải đẩy xuống CSDL trước.
         em.flush();
         plans.submit(plan.getId());
         assertThat(plans.get(plan.getId()).getStatus()).isEqualTo(ProcurementPlan.Status.PENDING);
@@ -223,7 +219,7 @@ class ProposalApprovalFlowTest {
         assertThat(p.getStatus()).as("kế hoạch duyệt thì đề xuất hoàn tất").isEqualTo(VoucherStatus.COMPLETED);
         assertThat(p.getLines().get(0).effectiveQuantity()).isEqualTo(2);
 
-        // Hàng về: trường lập phiếu ghi tăng nháp từ đề xuất.
+        // Hàng về, trường lập phiếu ghi tăng nháp từ đề xuất.
         signIn(CANBO);
         EquipmentIntake intake = proposals.createIntake(id, null);
         assertThat(intake.getStatus()).isEqualTo(VoucherStatus.DRAFT);
@@ -234,7 +230,7 @@ class ProposalApprovalFlowTest {
     void traLaiThiVeNhapGiuSoVaDuyetLaiTuDau() {
         long id = submitted();
         String code = proposals.get(id).getCode();
-        // Đã trình: không thêm, không xoá được tệp đính kèm.
+        // Đã trình thì không thêm, không xoá được tệp đính kèm.
         assertThatThrownBy(() -> proposals.checkAttachmentsEditable(id)).isInstanceOf(FieldValidationException.class);
         signIn(HIEUTRUONG);
         proposals.approve(id, null);
@@ -246,7 +242,7 @@ class ProposalApprovalFlowTest {
         assertThat(p.getCode()).isEqualTo(code);
 
         signIn(CANBO);
-        // Bị trả về nháp: người lập thêm, xoá được tệp.
+        // Bị trả về nháp thì người lập thêm, xoá được tệp.
         proposals.checkAttachmentsEditable(id);
         proposals.submit(id);
         p = reload(id);
@@ -295,12 +291,11 @@ class ProposalApprovalFlowTest {
         return proposals.get(id);
     }
 
-    /** Tài khoản Sở của cơ quan {@code body} có mã quyền đó, ưu tiên tên so.*. */
     private String soWith(long body, String permission) {
         return soWith(body, permission, null);
     }
 
-    /** Như trên, và KHÔNG có mã quyền {@code without} (vd. chuyên viên: lập kế hoạch mà không duyệt đề xuất). */
+    /** Tài khoản Sở có quyền {@code permission} và không có quyền {@code without}, ưu tiên tên bắt đầu bằng so. */
     private String soWith(long body, String permission, String without) {
         List<String> names = jdbc.queryForList("""
                 SELECT u.username FROM users u JOIN user_sos x ON x.id = u.id

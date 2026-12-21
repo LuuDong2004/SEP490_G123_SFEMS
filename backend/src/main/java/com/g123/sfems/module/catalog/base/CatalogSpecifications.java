@@ -7,11 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 
-/**
- * Dịch query string thành {@link Specification} cho mọi danh mục cùng hình
- * dạng. Trường không nhận ra thì bỏ qua chứ không từ chối: một ô lọc mới ở
- * frontend thoái hoá thành "không thu hẹp" thay vì làm trắng bảng bằng lỗi 400.
- */
+/** Dịch query string thành {@link Specification} cho mọi danh mục. Trường không nhận ra thì bỏ qua, không báo lỗi. */
 public final class CatalogSpecifications {
 
     private CatalogSpecifications() {
@@ -21,7 +17,7 @@ public final class CatalogSpecifications {
         return from(params, List.of("code", "name"));
     }
 
-    /** Như {@link #from(ListParams)}, ô tìm kiếm dò trong {@code searchFields}. */
+    /** Như {@link #from(ListParams)} nhưng ô tìm kiếm dò trong {@code searchFields}. */
     public static <T extends CatalogEntity> Specification<T> from(ListParams params, List<String> searchFields) {
         List<Specification<T>> specs = new ArrayList<>();
 
@@ -29,7 +25,7 @@ public final class CatalogSpecifications {
             Specification<T> spec = switch (criterion.field()) {
                 case "id" -> idSpec(criterion);
                 case "code" -> textSpec("code", criterion);
-                // Khoá hệ thống (312) — chỉ danh mục SystemKeyed có cột này.
+                // Chỉ danh mục SystemKeyed mới có cột này.
                 case "systemKey" -> (root, query, cb) -> cb.equal(root.get("systemKey"), criterion.value());
                 case "name" -> textSpec("name", criterion);
                 case "note" -> textSpec("note", criterion);
@@ -80,7 +76,7 @@ public final class CatalogSpecifications {
         };
     }
 
-    /** Chuỗi không phải true/false là câu hỏi hợp lệ với câu trả lời rỗng. */
+    /** Giá trị khác true / false thì không khớp dòng nào. */
     private static <T> Specification<T> activeSpec(ListParams.Criterion criterion) {
         String value = criterion.value().trim();
         Boolean active;
@@ -97,11 +93,8 @@ public final class CatalogSpecifications {
     }
 
     /**
-     * {@code <tham chiếu>.id = n} (hoặc {@code _ne}) cho một tham chiếu to-one,
-     * dùng cho {@code extraFilters} của lớp con.
-     *
-     * <p>{@code LEFT} join tường minh: với tham chiếu cho phép rỗng, một
-     * {@code INNER} join sẽ lặng lẽ loại luôn những dòng chưa gán khỏi truy vấn.
+     * Bộ lọc {@code <tham chiếu>.id} cho một tham chiếu to-one, dùng trong {@code extraFilters} của lớp con.
+     * Phải dùng LEFT join, INNER join sẽ bỏ mất những dòng chưa gán tham chiếu.
      */
     public static <T> Specification<T> referenceFilter(
             ListParams params, String attribute) {
@@ -111,7 +104,7 @@ public final class CatalogSpecifications {
                     && !criterion.field().equals(attribute + "Id")) {
                 continue;
             }
-            // "none" = chưa gán (vd. tài sản chưa xếp phòng) — cùng quy ước với schoolBody, catalogType.
+            // "none" là dòng chưa gán, ví dụ thiết bị chưa xếp phòng.
             if ("none".equals(criterion.value() == null ? null : criterion.value().trim())) {
                 specs.add((root, query, cb) -> cb.isNull(root.get(attribute)));
                 continue;

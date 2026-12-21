@@ -1,19 +1,9 @@
 package com.g123.sfems.domain.catalog.enums;
 
 /**
- * Nguồn kinh phí — NĂM nguồn chuẩn do nghiệp vụ chốt (Ngân sách · Học phí · Nguồn thu sự nghiệp · Quỹ
- * phát triển sự nghiệp · Tài trợ), "Nguồn khác" cho khoản chi không thuộc năm nguồn đó (dữ liệu
- * các trường có ghi "Nguồn khác"), cộng "Chưa xác định nguồn" cho tài sản vào sổ mà không có khoản
- * chi nào đứng sau (kiểm kê thừa, tự làm không tốn vật tư).
- *
- * <p>"Chưa xác định nguồn" KHÔNG phải một lựa chọn trên màn hình ({@link #selectable()}): hệ thống tự
- * ghi khi nguồn kinh phí không bắt buộc mà người lập để trống, vì hồ sơ tài sản đòi phải có nguồn
- * kinh phí thì mới vào được phiếu sau này.
- *
- * <p>Nguồn nào chọn được cho một lần ghi tăng là do NGUỒN HÌNH THÀNH của phiếu quyết định — xem
- * {@link com.g123.sfems.domain.catalog.originsource.OriginRule}. Tên hằng là giá trị lưu trong
- * database: đổi tên phải kèm changelog đổi dữ liệu (lần gần nhất: {@code 109}). Mã ({@link #code()}) chỉ để hiển
- * ở danh mục — mã chuẩn NKP001… cùng kiểu mã của các danh mục dùng chung, không lưu ở đâu.
+ * Nguồn kinh phí: năm nguồn chuẩn, "Nguồn khác" và "Chưa xác định nguồn".
+ * Nguồn nào chọn được là do nguồn hình thành của phiếu, xem {@link com.g123.sfems.domain.catalog.originsource.OriginRule}.
+ * Database lưu tên hằng nên đổi tên phải kèm changelog đổi dữ liệu. Mã NKP001… chỉ để hiển thị.
  */
 public enum FundingSource implements LabeledEnum {
     STATE_BUDGET("NKP001", "Ngân sách"),
@@ -21,7 +11,7 @@ public enum FundingSource implements LabeledEnum {
     REVENUE("NKP003", "Nguồn thu sự nghiệp"),
     DEVELOPMENT_FUND("NKP004", "Quỹ phát triển sự nghiệp"),
     SPONSORSHIP("NKP005", "Tài trợ"),
-    /** Nguồn có thật nhưng ngoài năm nguồn trên. Khác "Chưa xác định": người khai biết là nguồn khác. */
+    /** Nguồn có thật nhưng ngoài năm nguồn chuẩn, khác với "Chưa xác định nguồn". */
     OTHER("NKP006", "Nguồn khác"),
     UNDETERMINED("NKP007", "Chưa xác định nguồn");
 
@@ -43,15 +33,12 @@ public enum FundingSource implements LabeledEnum {
         return label;
     }
 
-    /** Người dùng chọn được nguồn này không — "Chưa xác định nguồn" chỉ do hệ thống ghi. */
+    /** Người dùng chọn được nguồn này không. "Chưa xác định nguồn" chỉ do hệ thống ghi khi để trống. */
     public boolean selectable() {
         return this != UNDETERMINED;
     }
 
-    /**
-     * Nguồn phải GHI RÕ là nguồn nào thì mới có nghĩa trên báo cáo: chỉ "Nguồn khác" (form ghi tăng chốt
-     * 13/11/2026 — ghi rõ 5–200 ký tự). Năm nguồn chuẩn tự nói đủ.
-     */
+    /** Phải ghi rõ là nguồn nào thì báo cáo mới đọc được, chỉ áp dụng cho "Nguồn khác". */
     public boolean requiresNote() {
         return this == OTHER;
     }

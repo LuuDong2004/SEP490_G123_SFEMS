@@ -28,7 +28,7 @@ import { NORM_BASIS_LABELS, quantityLabel } from "@/domains/equipment-standard/t
 
 const NONE = "__none__";
 
-/** Văn bản nguồn: chỉ các văn bản CỦA bộ tiêu chuẩn đang chọn. */
+/** Văn bản nguồn: chỉ các văn bản của bộ tiêu chuẩn đang chọn. */
 function SourceDocumentField({ control, record }: { control: Control<any>; record?: any }) {
   const standardId = useWatch({ control, name: "standard.id" });
   const { result } = useOne<any>({
@@ -81,7 +81,7 @@ function SourceDocumentField({ control, record }: { control: Control<any>; recor
 
 function NormFields({ control, record }: { control: Control<any>; record?: any }) {
   const { setValue } = useFormContext();
-  // Cấp học của bộ tiêu chuẩn đang chọn — khối lớp và môn học lọc theo nó.
+  // Cấp học của bộ tiêu chuẩn đang chọn, dùng để lọc khối lớp và môn học.
   const standardId = useWatch({ control, name: "standard.id" });
   const { result: standard } = useOne<any>({
     resource: "equipment_standards",
@@ -101,7 +101,7 @@ function NormFields({ control, record }: { control: Control<any>; record?: any }
           current={record?.standard}
           required
           onPicked={() => {
-            // Đổi bộ: văn bản và khối lớp của bộ cũ không còn hợp lệ.
+            // Đổi bộ thì xoá văn bản và khối lớp của bộ cũ.
             setValue("sourceDocument.id", null, { shouldDirty: true });
             setValue("grade.id", null, { shouldDirty: true });
           }}
@@ -137,7 +137,7 @@ function NormFields({ control, record }: { control: Control<any>; record?: any }
         <FormField
           control={control}
           name="minQuantity"
-          // `EquipmentNormRequest.minQuantity`: DECIMAL_QUANTITY.
+          // Khớp `EquipmentNormRequest.minQuantity`: DECIMAL_QUANTITY.
           rules={numberRules("DECIMAL_QUANTITY", "Số lượng tối thiểu")}
           render={({ field }) => (
             <FormItem>
@@ -201,6 +201,8 @@ const refColumn = (key: string, header: string, empty: string): ColumnDef<any, a
   id: key,
   header,
   enableSorting: false,
+  // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
+  meta: { exportValue: (r: any) => r[key]?.name ?? empty },
   cell: ({ row }) => row.original[key]?.name ?? <span className="text-muted-foreground">{empty}</span>,
 });
 
@@ -225,6 +227,7 @@ export const NORM_EXTRA = {
       id: "minQuantity",
       header: "Số lượng",
       enableSorting: false,
+      meta: { exportValue: (r: any) => quantityLabel(r) === "—" ? "Không ghi số" : `${quantityLabel(r)} ${r.unit?.name ?? ""}`.trim() },
       cell: ({ row }) => quantityLabel(row.original) === "—" ? (
         <span className="text-muted-foreground">Không ghi số</span>
       ) : (

@@ -1,6 +1,6 @@
-// Sinh / kiểm `src/domains/portal/types.ts` từ bảng phân cổng của máy chủ (PortalRoutes.java) — docs/kien-truc/11.
-//   node scripts/portal-routes.mjs        → ghi lại bảng
-//   node scripts/portal-routes.mjs --check → báo lệch (exit 1), không ghi
+// Sinh hoặc kiểm bảng `src/domains/portal/types.ts` theo PortalRoutes.java của backend.
+//   node scripts/portal-routes.mjs          ghi lại bảng
+//   node scripts/portal-routes.mjs --check  chỉ báo lệch (exit 1), không ghi
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -20,13 +20,13 @@ const parse = (expr) => {
 };
 const SET = String.raw`(ADMIN_ONLY|ALL|BUSINESS|NONE|EnumSet\.of\([^)]*\))`;
 const re = new RegExp(String.raw`(put|own)\(${SET},\s*${SET},\s*((?:"[^"]+"\s*,?\s*)+)\)`, "gs");
-// Dữ liệu nghiệp vụ (PortalRoutes.BUSINESS_DATA): cổng Admin chỉ đọc, không được thêm vào cổng ghi.
+// Dữ liệu nghiệp vụ (PortalRoutes.BUSINESS_DATA): cổng Admin chỉ đọc.
 const businessDecl = /BUSINESS_DATA\s*=\s*Set\.of\(([^;]*)\);/s.exec(java);
 const BUSINESS_DATA = new Set(businessDecl ? [...businessDecl[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : []);
 const rows = [];
 for (const m of body.matchAll(re)) {
-  // Như PortalRoutes.put: cổng Admin luôn đọc được, và ghi được mọi thứ có cổng ghi TRỪ dữ liệu nghiệp vụ.
-  // `own(...)` thì không thêm Admin (tài nguyên gắn với đơn vị của người gọi).
+  // Giống PortalRoutes.put: cổng Admin đọc được mọi tài nguyên và ghi được, trừ dữ liệu nghiệp vụ.
+  // `own(...)` thì không tự thêm Admin vì tài nguyên gắn với đơn vị của người gọi.
   const own = m[1] === "own";
   const withAdmin = (xs) => (own || xs.includes("admin") ? xs : ["admin", ...xs]);
   const read = withAdmin(parse(m[2]));
@@ -39,7 +39,7 @@ for (const m of body.matchAll(re)) {
 const list = (xs) => xs.map((x) => `"${x}"`).join(", ");
 const table = rows.map(([seg, r, w]) => `  "${seg}": { read: [${list(r)}], write: [${list(w)}] },`).join("\n");
 
-// Bản checkout trên Windows (core.autocrlf) có CRLF: chuẩn về LF trước khi tìm "{\n" và so khớp.
+// File checkout trên Windows có CRLF, đổi về LF trước khi tìm "{\n" và so khớp.
 const current = readFileSync(tsFile, "utf8").replace(/\r\n/g, "\n");
 const start = current.indexOf("export const PORTAL_ROUTES");
 const open = current.indexOf("{\n", start) + 2;

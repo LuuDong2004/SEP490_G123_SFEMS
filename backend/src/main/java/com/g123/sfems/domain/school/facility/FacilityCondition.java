@@ -1,6 +1,6 @@
 package com.g123.sfems.domain.school.facility;
 
-/** Hiện trạng (chất lượng) công trình — HSMT mục 3.2.2. */
+/** Hiện trạng (chất lượng) công trình. */
 public enum FacilityCondition {
     TOT,
     BINH_THUONG,

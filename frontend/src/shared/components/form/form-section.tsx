@@ -2,10 +2,7 @@ import type { PropsWithChildren } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-/**
- * Một nhóm ô nhập có tiêu đề. Trên màn rộng tiêu đề nằm cột trái, ô nhập cột
- * phải — mắt quét dọc theo tiêu đề để tìm nhóm, không phải đọc từng nhãn.
- */
+/** Một nhóm ô nhập có tiêu đề. Màn rộng thì tiêu đề ở cột trái, ô nhập ở cột phải. */
 export function FormSection({
   title,
   children,
@@ -14,7 +11,7 @@ export function FormSection({
 }: PropsWithChildren<{
   title: string;
   className?: string;
-  /** Kiểu gọn cho hộp thoại: tiêu đề nằm TRÊN ô nhập, không chiếm một cột bên trái. */
+  /** Kiểu gọn cho hộp thoại: tiêu đề nằm trên các ô nhập. */
   compact?: boolean;
 }>) {
   if (compact) {
@@ -36,8 +33,7 @@ export function FormSection({
       <header className="space-y-1">
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       </header>
-      {/* Card trải full màn, nhưng ô nhập thì không: một ô Tên dài 1.300px khó
-          đọc và trông trống. Giới hạn cột ô nhập ở ~960px. */}
+      {/* Giới hạn bề rộng cột ô nhập, vì thẻ trải hết màn mà ô quá dài thì khó đọc. */}
       <div className="max-w-5xl space-y-5">{children}</div>
     </section>
   );

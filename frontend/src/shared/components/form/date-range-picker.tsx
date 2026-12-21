@@ -11,7 +11,7 @@ import { Calendar } from "@/shared/ui/calendar";
 import { Input } from "@/shared/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 
-/** Khoảng ngày lịch thuần "yyyy-MM-dd" — gửi API nguyên chuỗi, không qua `Date`, nên không lệch múi giờ. */
+/** Khoảng ngày dạng chuỗi "yyyy-MM-dd", gửi thẳng lên API nên không lệch múi giờ. */
 export type IsoRange = { from: string; to: string };
 
 const ISO = "yyyy-MM-dd";
@@ -22,7 +22,7 @@ const toDate = (iso: string) => {
   return isValid(d) ? d : undefined;
 };
 const toIso = (d: Date) => format(d, ISO);
-/** Đọc ngày gõ tay "dd/mm/yyyy" (chấp nhận "1/7/2026", "01-07-2026"); sai thì `undefined`. */
+/** Đọc ngày gõ tay "dd/mm/yyyy" (nhận cả "1/7/2026", "01-07-2026"). Sai thì trả `undefined`. */
 const parseDmy = (text: string) => {
   const t = text.trim().replace(/[-.]/g, "/");
   const d = parse(t, "d/M/yyyy", new Date());
@@ -35,15 +35,12 @@ const show = (iso: string) => {
 
 type Period = { label: string; short: string; from: string; to: string };
 
-/**
- * Tạo một kỳ. Kỳ ĐANG chạy kết thúc ở hôm nay chứ không ở cuối kỳ: báo cáo "năm nay" mà tính tới 31/12 thì một nửa
- * trục là tương lai trống.
- */
+/** Tạo một kỳ. Kỳ đang chạy kết thúc ở hôm nay để báo cáo không có phần tương lai trống. */
 const period = (label: string, short: string, from: string, end: string, today: string): Period => ({
   label, short, from, to: end > today ? today : end,
 });
 
-/** Mọi kỳ của một năm dương lịch — năm học ghi riêng vì nó vắt qua hai năm. */
+/** Mọi kỳ của một năm dương lịch. Năm học tách riêng vì kéo dài qua hai năm. */
 function yearPeriods(year: number, today: string) {
   const months = Array.from({ length: 12 }, (_, i) => {
     const first = new Date(year, i, 1);
@@ -54,16 +51,16 @@ function yearPeriods(year: number, today: string) {
     return period(`Quý ${i + 1}/${year}`, `Quý ${i + 1}`, toIso(startOfQuarter(first)), toIso(endOfQuarter(first)), today);
   });
   const whole = period(`Năm ${year}`, "Cả năm", `${year}-01-01`, `${year}-12-31`, today);
-  // Năm học bắt đầu 01/09: một năm dương lịch chạm hai năm học.
+  // Năm học bắt đầu ngày 01/09, nên một năm dương lịch chạm hai năm học.
   const school = [year - 1, year].map((y) =>
     period(`Năm học ${y}–${y + 1}`, `${y}–${y + 1}`, `${y}-09-01`, `${y + 1}-08-31`, today));
   return { months, quarters, whole, school };
 }
 
-/** Năm học đang làm việc (header): kỳ báo cáo là các khoảng BÊN TRONG năm đó. */
+/** Năm học đang chọn ở đầu trang. Kỳ báo cáo phải nằm trong năm này. */
 export type YearBounds = { from: string; to: string; label: string };
 
-/** Các kỳ của một năm học: cả năm học và từng tháng (T9 → T8). */
+/** Các kỳ của một năm học: cả năm học và từng tháng. */
 function schoolYearPeriods(b: YearBounds, today: string) {
   const whole = period(b.label, "Cả năm học", b.from, b.to, today);
   const months: Period[] = [];
@@ -77,7 +74,7 @@ function schoolYearPeriods(b: YearBounds, today: string) {
   return { whole, months };
 }
 
-/** Tên kỳ nếu khoảng đang chọn đúng là một kỳ — để nút ghi "Quý 3/2026" thay vì chỉ có hai ngày. */
+/** Tên kỳ nếu khoảng đang chọn đúng bằng một kỳ, ví dụ "Quý 3/2026". */
 function nameOf(value: IsoRange, today: string, bounds?: YearBounds) {
   if (bounds) {
     const { whole, months } = schoolYearPeriods(bounds, today);
@@ -90,10 +87,9 @@ function nameOf(value: IsoRange, today: string, bounds?: YearBounds) {
 }
 
 /**
- * Ô chọn kỳ của báo cáo: nút ghi tên kỳ (không phải kỳ thì hai ngày); bấm mở hộp nhỏ có hai cách chọn.
- * - "Theo kỳ" (cách hay dùng): chọn năm, rồi bấm Cả năm / Năm học / Quý / Tháng là xong và đóng. Kỳ chưa tới thì mờ.
- * - "Tự chọn ngày": lịch một tháng hoặc gõ hai ngày, rồi "Áp dụng" — chọn ngày đầu xong chưa phải là một khoảng, gửi đi
- *   khoảng nửa vời là bắt máy chủ tính một báo cáo không ai muốn. Bấm ngày đầu rồi ngày cuối; bấm tiếp là chọn lại từ đầu.
+ * Ô chọn kỳ của báo cáo, có hai cách chọn:
+ * - "Theo kỳ": chọn năm rồi bấm cả năm, năm học, quý hoặc tháng là áp dụng ngay.
+ * - "Tự chọn ngày": bấm ngày đầu, ngày cuối trên lịch hoặc gõ tay, rồi bấm "Áp dụng".
  */
 export function DateRangePicker({
   value,
@@ -104,7 +100,7 @@ export function DateRangePicker({
   value: IsoRange;
   onChange: (range: IsoRange) => void;
   className?: string;
-  /** Có thì chỉ chọn được trong năm học này (năm chọn trên header): kỳ là cả năm học / từng tháng, lịch khoá ngoài năm. */
+  /** Chỉ chọn được trong năm học này: kỳ là cả năm học hoặc từng tháng, lịch khoá các ngày ngoài năm. */
   bounds?: YearBounds;
 }) {
   const now = new Date();
@@ -127,7 +123,7 @@ export function DateRangePicker({
     setTab(name ? "period" : "custom");
     setYear(from?.getFullYear() ?? thisYear);
     setDraft({ from, to });
-    // Mở ở tháng của NGÀY CUỐI: thường là tháng người ta đang quan tâm (ngày đầu của "năm nay" là tận tháng 1).
+    // Mở lịch ở tháng của ngày cuối.
     setMonth(to ?? now);
     setFromText(from ? format(from, DMY) : "");
     setToText(to ? format(to, DMY) : "");
@@ -141,12 +137,12 @@ export function DateRangePicker({
     setFromText(range?.from ? format(range.from, DMY) : "");
     setToText(range?.to ? format(range.to, DMY) : "");
   };
-  // Lần bấm thứ nhất là ngày đầu, thứ hai là ngày cuối (bấm ngược thì đổi chỗ); đã đủ hai ngày thì bấm là chọn lại.
+  // Bấm lần một là ngày đầu, lần hai là ngày cuối, bấm ngược thì đổi chỗ. Đã đủ hai ngày thì bấm là chọn lại.
   const clickDay = (day: Date) => {
     if (!draft?.from || draft.to) return pick({ from: day, to: undefined });
     pick(day < draft.from ? { from: day, to: draft.from } : { from: draft.from, to: day });
   };
-  // Gõ tay: hợp lệ thì cập nhật khoảng và nhảy lịch tới tháng đó; ngày đầu sau ngày cuối thì đổi chỗ.
+  // Gõ tay hợp lệ thì cập nhật khoảng và chuyển lịch tới tháng đó. Ngày đầu sau ngày cuối thì đổi chỗ.
   const typed = (which: "from" | "to", text: string) => {
     const d = parseDmy(text);
     if (!d) return;
@@ -157,7 +153,7 @@ export function DateRangePicker({
     pick({ from, to });
     setMonth(d);
   };
-  // Mũi tên năm dùng chung cho hai tab: ở tab lịch thì lịch nhảy theo cả năm, khỏi bấm lùi từng tháng.
+  // Mũi tên năm dùng chung cho hai tab, ở tab lịch thì lịch cũng chuyển theo năm.
   const stepYear = (delta: number) => {
     const y = Math.min(thisYear, Math.max(MIN_YEAR, year + delta));
     setYear(y);
@@ -192,7 +188,7 @@ export function DateRangePicker({
   return (
     <Popover open={open} onOpenChange={openChange}>
       <PopoverTrigger asChild>
-        {/* Trùng một kỳ thì chỉ ghi tên kỳ cho gọn hàng công cụ (hai ngày hiện khi rê chuột); khoảng lẻ thì ghi hai ngày. */}
+        {/* Trùng một kỳ thì chỉ ghi tên kỳ, hai ngày hiện khi rê chuột. */}
         <Button type="button" variant="outline" title={`${show(value.from)} – ${show(value.to)}`}
           className={cn("justify-between gap-2 font-normal", className)}>
           <span className="flex items-center gap-2">
@@ -208,12 +204,10 @@ export function DateRangePicker({
             options={[{ value: "period", label: "Theo kỳ" }, { value: "custom", label: "Tự chọn ngày" }]} />
           {bounds ? <span className="text-muted-foreground truncate text-xs font-medium">{bounds.label}</span> : (
           <div className="flex items-center gap-0.5" role="group" aria-label="Năm">
-            {/* Nút "Năm trước" */}
             <Button type="button" variant="ghost" size="icon-sm" aria-label="Năm trước" disabled={calendarYear <= MIN_YEAR} onClick={() => stepYear(-1)}>
               <ChevronLeft />
             </Button>
             <span className="w-11 text-center text-sm font-semibold tabular-nums">{calendarYear}</span>
-            {/* Nút "Năm sau" */}
             <Button type="button" variant="ghost" size="icon-sm" aria-label="Năm sau" disabled={calendarYear >= thisYear} onClick={() => stepYear(1)}>
               <ChevronRight />
             </Button>
@@ -234,7 +228,6 @@ export function DateRangePicker({
           </div>
         ) : tab === "period" ? (
           <div className="grid gap-3 p-3">
-            {/* Năm và năm học chung một hàng, ba nút bằng nhau — nút "Cả năm" kéo hết bề ngang thì quá to. */}
             <div className="grid grid-cols-3 gap-x-1.5 gap-y-1.5">
               <span className={rowLabel}>Năm</span>
               <span className={cn(rowLabel, "col-span-2")}>Năm học</span>
@@ -253,7 +246,6 @@ export function DateRangePicker({
         ) : (
           <div>
             <div className="flex items-center gap-1.5 px-3 pt-3 text-sm">
-              {/* Gõ ngày tay — nhanh hơn bấm lịch khi đã biết ngày. */}
               <Input aria-label="Từ ngày" placeholder="Từ ngày" className="h-8 min-w-0 flex-1 text-center tabular-nums"
                 value={fromText} onChange={(e) => setFromText(e.target.value)}
                 onBlur={(e) => typed("from", e.target.value)}
@@ -264,7 +256,7 @@ export function DateRangePicker({
                 onBlur={(e) => typed("to", e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") typed("to", e.currentTarget.value); }} />
             </div>
-            {/* `onSelect` để trống: cách chọn của thư viện nới khoảng đang có khi bấm thêm — tự xử ở `clickDay`. */}
+            {/* Để trống `onSelect` vì cách chọn của thư viện là nới khoảng đang có, ở đây dùng `clickDay`. */}
             <Calendar
               mode="range"
               locale={vi}
@@ -300,9 +292,7 @@ export function DateRangePicker({
                 {!draft?.from ? "Chọn ngày đầu" : !draft.to ? "Chọn ngày cuối" : " "}
               </span>
               <div className="flex gap-2">
-                {/* Nút "Huỷ" */}
                 <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Huỷ</Button>
-                {/* Nút "Áp dụng" */}
                 <Button type="button" size="sm" disabled={!draft?.from || !draft?.to}
                   onClick={() => draft?.from && draft.to && apply({ from: toIso(draft.from), to: toIso(draft.to) })}>
                   Áp dụng

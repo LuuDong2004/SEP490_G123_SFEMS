@@ -103,7 +103,7 @@ function EnumSelect({
           {hint ? <FormHint>{hint}</FormHint> : null}
           <Select
             onValueChange={(v) => {
-              // Radix bắn `""` lúc màn sửa nạp bản ghi — bỏ qua, nếu không giá trị bị xoá và lưu ra 400.
+              // Radix gửi `""` lúc màn sửa nạp bản ghi. Phải bỏ qua, nếu không giá trị bị xoá và lưu báo lỗi 400.
               if (v === "") return;
               field.onChange(v === NONE ? null : v);
             }}
@@ -150,15 +150,15 @@ function Field({
   placeholder?: string;
   rules?: any;
   hint?: string;
-  /** Kiểu chuẩn (`shared/lib/field-rules`) — cùng trần, cùng câu báo lỗi với máy chủ. */
+  /** Kiểu chữ chuẩn (`shared/lib/field-rules`), cùng giới hạn và câu báo lỗi với backend. */
   rule?: TextRule;
   max?: number;
-  /** Độ dài tối thiểu khi có khai (cùng `min` của `@Text` ở máy chủ). */
+  /** Độ dài tối thiểu, cùng `min` của `@Text` ở backend. */
   min?: number;
-  /** Số serial: bỏ khoảng trắng, viết HOA ngay khi gõ — như máy chủ lưu. */
+  /** Số serial: bỏ khoảng trắng, viết hoa ngay khi gõ, giống cách backend lưu. */
   upper?: boolean;
   numberRule?: NumberRule;
-  /** Ô ngày: `PAST_OR_TODAY` cho việc đã xảy ra. */
+  /** `PAST_OR_TODAY` cho việc đã xảy ra. */
   dateRule?: DateRule;
 }) {
   const base = type === "date" ? dateRules(dateRule, label)
@@ -205,11 +205,7 @@ function SubHeading({ children }: { children: React.ReactNode }) {
   return <h4 className="text-muted-foreground pt-2 text-xs font-semibold tracking-wide uppercase">{children}</h4>;
 }
 
-/**
- * Mã gợi ý theo chuẩn TT.TR.MH.LT.ST.NC — gọi lại mỗi khi mặt hàng, loại,
- * trường hay ngày tiếp nhận/mua đổi. Chỉ ghi đè ô Mã khi ô đang trống hoặc vẫn
- * là gợi ý CŨ: người dùng đã tự gõ thì để nguyên.
- */
+/** Mã gợi ý, gọi lại mỗi khi thiết bị, loại, trường, ngày tiếp nhận hoặc ngày mua đổi. */
 function CodeSuggestion({ control }: { control: Control<any> }) {
   const { setValue, getValues } = useFormContext();
   const [catalogId, schoolId, type, received, purchased] = useWatch({
@@ -234,8 +230,7 @@ function CodeSuggestion({ control }: { control: Control<any> }) {
   const last = useRef<string | null>(null);
 
   useEffect(() => {
-    // Ô mã chỉ đọc: luôn là mã hệ thống sẽ cấp. Máy chủ chốt số lúc lưu (có thể ra số
-    // kế tiếp nếu vừa có người lưu trước).
+    // Ô mã chỉ đọc, là mã hệ thống sẽ cấp. Backend chốt số lúc lưu, có thể là số kế tiếp nếu có người lưu trước.
     if (suggested && suggested !== last.current) {
       setValue("code", suggested, { shouldDirty: true });
     } else if (!suggested && getValues("code") === last.current) {
@@ -294,19 +289,18 @@ function SameSchoolRef({
   );
 }
 
-/** Ô chọn phòng ở trang thêm mới: trường là trường đang chọn trên form. */
+/** Ô chọn phòng ở trang thêm mới, theo trường đang chọn trên form. */
 function CreateRoomPicker({ control }: { control: Control<any> }) {
   const schoolId = useWatch({ control, name: "school.id" });
   return <RoomPickerField control={control} name="room" label="Vị trí hiện tại" schoolId={schoolId} />;
 }
 
-/** Cấp mã chuẩn thay mã cũ; mã cũ giữ lại để tra tem cũ. */
+/** Nút cấp mã chuẩn thay mã cũ. Mã cũ giữ lại để tra tem cũ. */
 function StandardCodeButton({ id }: { id: number }) {
   const invalidate = useInvalidate();
   const { open: notify } = useNotification();
   const [busy, setBusy] = useState(false);
   return (
-    // Nút "Cấp mã chuẩn"
     <Button type="button" size="sm" variant="outline" disabled={busy}
       onClick={async () => {
         setBusy(true);
@@ -329,9 +323,9 @@ function StandardCodeButton({ id }: { id: number }) {
 type FieldPart = "all" | "classify" | "origin" | "tech" | "usage";
 
 /**
- * Ba ô NGUỒN của hồ sơ, đi với nhau theo đúng luật của phiếu ghi tăng (`useOriginRules`): nguồn hình
- * thành quyết định nguồn kinh phí nào chọn được, và chỉ hàng mua mới có hình thức mua sắm. Đổi nguồn
- * hình thành thì nguồn kinh phí không còn hợp lệ được gỡ ngay — máy chủ cũng từ chối cặp đó.
+ * Ba ô nguồn của hồ sơ, cùng luật với phiếu ghi tăng (`useOriginRules`): nguồn hình thành quyết định nguồn kinh phí
+ * nào chọn được, chỉ hàng mua mới có hình thức mua sắm.
+ * Đổi nguồn hình thành thì gỡ nguồn kinh phí không còn hợp lệ, backend cũng từ chối.
  */
 function SourceFields({ control, record }: { control: Control<any>; record?: any }) {
   const { setValue, getValues } = useFormContext();
@@ -377,8 +371,8 @@ function SourceFields({ control, record }: { control: Control<any>; record?: any
 }
 
 /**
- * Ô đã khoá trên form sửa: cùng hình ô Mã thiết bị (nền xám, ổ khoá); vì sao khoá hiện khi rê chuột. Dùng cho thông tin sổ
- * sách đã khai / theo phiếu — máy chủ cũng chặn (`EquipmentService.requireRecordFieldsKept`).
+ * Ô đã khoá trên form sửa, rê chuột thấy lý do. Dùng cho thông tin sổ sách đã khai hoặc theo phiếu, backend cũng
+ * chặn (`EquipmentService.requireRecordFieldsKept`).
  */
 function LockedValue({ label, value, why, note }: { label: string; value: React.ReactNode; why: string; note?: string }) {
   return (
@@ -393,13 +387,13 @@ function LockedValue({ label, value, why, note }: { label: string; value: React.
   );
 }
 
-/** Lý do khoá thông tin sổ sách của một hồ sơ: theo phiếu ghi tăng nào, hay đã khai từ trước. */
+/** Lý do khoá thông tin sổ sách của một hồ sơ. */
 const keptWhy = (record: any) => (record?.intake?.code ? `Theo phiếu ${record.intake.code}.` : "Đã khai, không sửa.");
 
-/** Ô xếp một cột trong ba cột của form — cùng ba cột "Phân loại / Nguồn gốc và giá trị / Kỹ thuật, bảo hành" của hồ sơ. */
+/** Các ô xếp một cột trong ba cột của form. */
 const STACK = "grid grid-cols-1 items-start gap-y-5 sm:grid-cols-2 sm:gap-x-4 xl:grid-cols-1";
 
-/** Số serial, model, hãng — nhóm "Kỹ thuật, bảo hành". */
+/** Số serial, model, hãng. */
 function TechIdentity({ control }: { control: Control<any> }) {
   return (
     <>
@@ -411,9 +405,9 @@ function TechIdentity({ control }: { control: Control<any> }) {
   );
 }
 
-/** Năm sản xuất, hết hạn bảo hành — nhóm "Kỹ thuật, bảo hành". */
+/** Năm sản xuất, hết hạn bảo hành. */
 function TechDates({ control }: { control: Control<any> }) {
-  // Cùng luật với máy chủ (`EquipmentService.requireDatesConsistent`). Ngày là chuỗi yyyy-MM-dd nên so chuỗi được.
+  // Cùng luật `EquipmentService.requireDatesConsistent` ở backend. Ngày là chuỗi yyyy-MM-dd nên so chuỗi được.
   const { getValues } = useFormContext();
   const vn = (d: string) => d.split("-").reverse().join("/");
   return (
@@ -443,22 +437,13 @@ function TechDates({ control }: { control: Control<any> }) {
 function EquipmentFields({ control, record, part = "all" }: { control: Control<any>; record?: any; part?: FieldPart }) {
   const show = (p: FieldPart) => part === "all" || part === p;
   const heading = (t: string) => (part === "all" ? <SubHeading>{t}</SubHeading> : null);
-  // Trong ba cột của form (cùng ba cột của hồ sơ): ô xếp một cột, rộng bằng cột. Form gộp ("all"): ô nối tiếp.
   const flow = part === "all" ? "form-flow" : STACK;
   const { setValue, getValues } = useFormContext();
 
   /**
-   * Chọn mặt hàng thì điền sẵn những gì danh mục đã biết.
-   *
-   * <p>Hai mức, và sự khác nhau là cố ý. Tên và đơn vị tính chỉ
-   * điền vào ô CÒN TRỐNG — chúng là thứ người nhập có lý do chính đáng để sửa
-   * cho riêng cái tài sản này ("Máy chiếu Epson EB-X51" thay cho "Máy chiếu đa
-   * năng"), nên đè lên là xoá công người ta vừa gõ.
-   *
-   * <p>Loại tài sản và vật lý/số thì ĐÈ, vì chúng không phải tính chất của
-   * từng cái mà của mặt hàng: đổi nhóm nghĩa là đổi hẳn thứ đang khai, và giữ
-   * lại "TSCĐ" của nhóm trước là cách hồ sơ ghi sai một cách im lặng. Nhóm nào
-   * chưa khai (giá trị rỗng) thì không đụng tới, để người nhập tự chọn như cũ.
+   * Chọn mặt hàng thì điền sẵn theo danh mục. Tên và đơn vị tính chỉ điền vào ô còn trống để không đè phần người
+   * dùng đã gõ.
+   * Loại thiết bị và dạng vật lý, số thì ghi đè vì là tính chất của mặt hàng. Danh mục chưa khai thì giữ nguyên.
    */
   const onCatalogPicked = (cat: any) => {
     if (!getValues("name") && cat?.name) setValue("name", cat.name, { shouldDirty: true });
@@ -502,19 +487,18 @@ function EquipmentFields({ control, record, part = "all" }: { control: Control<a
             hint="Thiếu thì thiết bị không đưa vào phiếu được." />
         )}
         {record ? (
-          // Số lượng do phiếu quản (nhập, xuất kho, ghi tiêu hao) — chỉ xem trên hồ sơ.
+          // Số lượng chỉ đổi qua phiếu nên trên hồ sơ chỉ xem.
           <LockedValue label="Số lượng" value={`${record.quantity ?? 1}${record.unit?.name ? ` ${record.unit.name}` : ""}`}
             why="Chỉ đổi qua phiếu ghi tăng, xuất kho, ghi tiêu hao." />
         ) : (
           <Field control={control} name="quantity" label="Số lượng" type="number"
             hint="Thiết bị quản lý từng cái thì để 1. Vật tư tiêu hao thì ghi số lượng của cả lô." numberRule="DECIMAL_QUANTITY"
-            // Lô vật tư, hoá chất được số lẻ (0,5 kg) — như máy chủ: lớn hơn 0, tối đa 3 số lẻ (DECIMAL_QUANTITY).
+            // Lô vật tư, hoá chất nhập được số lẻ (0,5 kg). Cùng luật DECIMAL_QUANTITY ở backend: lớn hơn 0, tối đa 3
+            // số lẻ.
             rules={{ validate: { positive: (v: unknown) => v == null || v === "" || Number(v) > 0 || "Số lượng phải lớn hơn 0" } }} />
         )}
       </div>
-      {/* Câu này nói về ô Thiết bị ngay trên nó, nên nó phải đứng ở đây.
-          Đặt dưới ô Trường thì đọc thành mô tả của ô Trường — và người dùng đi
-          tìm "thiết bị" trong danh sách trường. */}
+      {/* Câu gợi ý nói về ô Thiết bị ngay phía trên nên phải đặt ở đây. */}
       {record ? null : <CodeSuggestion control={control} />}
       </>) : null}
 
@@ -575,19 +559,19 @@ function EquipmentFields({ control, record, part = "all" }: { control: Control<a
   );
 }
 
-/** Trần tên thiết bị — cùng `EquipmentRequest` (200: tên dài nhất của danh mục thông tư là 176). */
+/** Độ dài tối đa của tên thiết bị, cùng `EquipmentRequest`. */
 const NAME_MAX = 200;
 
 /**
- * Ba cột thông tin dạng "Nhãn: giá trị" như tab Tổng quan của hồ sơ: nhãn bên trái (chữ nhạt, có dấu hai chấm), ô nhập
- * bên phải; ô không sửa được (`LockedValue`) là chữ thường kèm ổ khoá, không có khung — đọc như màn xem. Câu báo lỗi,
- * dòng giải thích đứng dưới ô, ở cột giá trị.
+ * Các ô dạng "Nhãn: giá trị" như tab Tổng quan của hồ sơ. Ô không sửa được (`LockedValue`) là chữ thường kèm ổ
+ * khoá.
  */
 const INLINE = cn(
   "[&_[data-slot=form-item]]:grid-cols-[minmax(7rem,9.5rem)_minmax(0,1fr)] [&_[data-slot=form-item]]:items-center",
   "[&_[data-slot=form-item]]:gap-x-3 [&_[data-slot=form-item]]:gap-y-1",
   "[&_[data-slot=form-label]]:text-muted-foreground [&_[data-slot=form-label]]:font-normal",
-  // Dấu hai chấm ngay sau chữ, TRƯỚC biểu tượng ⓘ / dấu *: nhãn là flex, nên đẩy các phần tử con ra sau dấu và bù khoảng gap.
+  // Dấu hai chấm phải đứng ngay sau chữ, trước biểu tượng và dấu *. Nhãn là flex nên dùng order để đẩy các phần tử con
+  // ra sau.
   "[&_[data-slot=form-label]]:after:order-1 [&_[data-slot=form-label]]:after:-ms-2 [&_[data-slot=form-label]]:after:content-[':'] [&_[data-slot=form-label]>*]:order-2",
   "[&_[data-slot=form-message]]:col-start-2 [&_[data-slot=form-description]]:col-start-2 [&_[data-slot=form-counter]]:col-start-2",
   "[&_[data-locked]]:h-auto [&_[data-locked]]:min-h-9 [&_[data-locked]]:justify-start [&_[data-locked]]:border-transparent",
@@ -595,15 +579,10 @@ const INLINE = cn(
 );
 
 /**
- * Form Thêm / Sửa thiết bị.
- *
- * <p>Sửa: CHÍNH màn hồ sơ (`EquipmentDetail`, phương án AB-1) chuyển sang ô nhập — thẻ trái (ảnh, tên, mã, chip, ghi
- * chú), dải năm ô, rồi ba cột Phân loại / Nguồn gốc và giá trị / Kỹ thuật, bảo hành. Ô nào không sửa được (theo phiếu,
- * đã khai) vẫn là chữ kèm ổ khoá; ô sổ sách còn trống thì khai bổ sung được, lưu rồi thì khoá (máy chủ chặn ở
- * `EquipmentService.requireRecordFieldsKept`).
- *
- * <p>Thêm: cùng khung, chưa có dải năm ô (chưa có gì để xem), thẻ "Sử dụng" để xếp chỗ, giao người, tình trạng.
- * Không có khối "Hiển thị" (thứ tự, bật/tắt) của danh mục chung.
+ * Form thêm, sửa thiết bị.
+ * Sửa: cùng bố cục với màn hồ sơ (`EquipmentDetail`). Ô không sửa được là chữ kèm ổ khoá, ô sổ sách còn trống thì
+ * khai bổ sung được, lưu rồi thì khoá.
+ * Thêm: chưa có dải ô đầu hồ sơ, có thẻ "Sử dụng" để xếp chỗ, giao người, tình trạng.
  */
 function EquipmentFormBody({ control, record, config }: { control: Control<any>; record?: any; config: any }) {
   const section = (title: string, children: React.ReactNode) => (
@@ -612,14 +591,15 @@ function EquipmentFormBody({ control, record, config }: { control: Control<any>;
       {children}
     </section>
   );
-  // Thiết bị trong danh mục của Sở: tên theo danh mục, không sửa (trưởng nhóm 15/11/2026) — máy chủ cũng chặn
-  // (`EquipmentService.requireRecordFieldsKept`). Thiết bị ngoài danh mục của trường thì vẫn đặt tên được.
+  // Thiết bị trong danh mục của Sở thì tên theo danh mục, không sửa, backend cũng chặn
+  // (`EquipmentService.requireRecordFieldsKept`).
+  // Thiết bị ngoài danh mục của trường thì đặt tên được.
   const nameLocked = !!record?.catalog?.id && record?.outOfCatalog === false;
   const name = nameLocked ? (
     <LockedValue label="Tên thiết bị" value={record.name} why="Theo danh mục thiết bị, không sửa tên." />
   ) : (
     <FormField control={control} name="name"
-      rules={mergeRules(textRules("NAME", "Tên thiết bị", { max: NAME_MAX, min: 2 }), { required: "Nhập tên thiết bị" })}
+      rules={mergeRules(textRules("NAME", "Tên thiết bị", { max: NAME_MAX, min: 2 }), { required: "Vui lòng nhập tên thiết bị" })}
       render={({ field }) => (
         <FormItem>
           <FormLabel>Tên thiết bị</FormLabel>
@@ -679,12 +659,11 @@ function EquipmentFormBody({ control, record, config }: { control: Control<any>;
         </Card>
 
         <div className="flex min-w-0 flex-col gap-3">
-          {/* Vị trí, người quản lý đổi qua phiếu; chỉ hồ sơ chưa xếp chỗ / chưa giao mới chọn được ở đây (lần đầu). */}
+          {/* Vị trí, người quản lý đổi qua phiếu. Chỉ chọn được ở đây khi hồ sơ chưa xếp chỗ, chưa giao. */}
           <EquipmentStats r={record}
             roomSlot={<RoomPickerField control={control} name="room" label="Vị trí" schoolId={record.school?.id} hideLabel />}
             managerSlot={<SameSchoolRef control={control} record={record} name="manager" resource="staff" label="Người quản lý" current={record.manager} hideLabel />} />
           {columns}
-          {/* Tệp đính kèm ở TRONG form, trước thanh Lưu / Huỷ (nút của nó là type="button"). */}
           <EquipmentEditBelow record={record} />
         </div>
       </div>
@@ -700,7 +679,7 @@ function EquipmentFormBody({ control, record, config }: { control: Control<any>;
           <FormField control={control} name="code" render={({ field }) => (
             <FormItem>
               <FormLabel>Mã thiết bị</FormLabel>
-              {/* Chỉ xem, cùng hình với ô Trường bị khoá: mã do hệ thống cấp theo chuẩn, không sửa tay. */}
+              {/* Chỉ xem, mã do hệ thống cấp. */}
               <div className="bg-muted/60 text-muted-foreground flex h-9 items-center justify-between gap-2 rounded-md border px-3"
                 title="Mã được cấp tự động, không sửa tay">
                 <span className="text-foreground truncate font-mono text-sm">{field.value || config.codeExample}</span>
@@ -724,16 +703,15 @@ function EquipmentFormBody({ control, record, config }: { control: Control<any>;
   );
 }
 
-/** Nút chính của màn Thiết bị. Tra cứu theo mã nằm ở ô tìm của dạng Từng thiết bị (gõ đúng mã rồi Enter). */
+/** Nút chính của màn Thiết bị. */
 function EquipmentListActions() {
   const canIntake = useCan({ resource: "equipment_intakes", action: "create" }).data?.can ?? false;
-  // Thiết bị MỚI vào sổ bằng phiếu nhập (lập → duyệt → sinh tài sản), không tạo thẳng. Cạnh đó là việc chốt số dư
-  // đầu kỳ của lãnh đạo trường — chốt xong thì phiếu ghi tăng là lối DUY NHẤT.
+  // Thiết bị mới vào sổ bằng phiếu ghi tăng, không tạo thẳng.
+  // Cạnh đó là nút chốt số dư đầu kỳ của lãnh đạo trường, chốt xong thì chỉ còn cách lập phiếu ghi tăng.
   return (
     <>
       <OpeningBalanceButton />
       {canIntake ? (
-        // Nút "Ghi tăng"
         <Button asChild>
           <Link to="/equipment-intakes/create"><PackagePlus />Ghi tăng</Link>
         </Button>
@@ -742,20 +720,18 @@ function EquipmentListActions() {
   );
 }
 
-/** Lối phụ của màn Thiết bị — trong menu bánh răng của bảng, không thành một dãy nút biểu tượng. */
+/** Các mục phụ của màn Thiết bị, nằm trong menu của bảng. */
 function EquipmentListMenu() {
   const canOpening = useCan({ resource: "data_imports", action: "create" }).data?.can ?? false;
-  // Khai số dư đầu kỳ là việc làm MỘT LẦN lúc đưa hệ thống vào chạy — không phải cách thiết bị
-  // mới vào sổ, nên giao cho lãnh đạo trường (đầu mối của trường) và quản trị, không để cạnh
-  // nút chính cho cán bộ dùng nhầm thay phiếu nhập.
+  // Khai số dư đầu kỳ chỉ làm một lần khi bắt đầu dùng hệ thống nên chỉ lãnh đạo trường và quản trị viên thấy.
   const roles = getAuthorities()?.roles ?? [];
-  // Đã chốt số dư đầu kỳ thì không còn lối nhập thiết bị đang có — máy chủ cũng từ chối.
+  // Đã chốt số dư đầu kỳ thì không nhập thiết bị đang có nữa, backend cũng từ chối.
   const closed = !!useOpeningBalance().data?.closedAt;
   const mayOpening = canOpening && !closed && (roles.includes("SCHOOL_LEADER") || roles.includes("ADMIN"));
   return (
     <>
       {mayOpening ? (
-        // Số dư đầu kỳ là NHẬP DỮ LIỆU ĐẦU VÀO từ tệp Excel (tải mẫu, sửa trên lưới, cập nhật) — không gõ từng cái.
+        // Nhập số dư đầu kỳ bằng tệp Excel.
         <DropdownMenuItem asChild title="Nhập thiết bị trường đã có từ trước, từ tệp Excel">
           <Link to="/data-imports"><ArchiveRestore />Nhập thiết bị đang có từ tệp</Link>
         </DropdownMenuItem>
@@ -765,27 +741,23 @@ function EquipmentListMenu() {
 }
 
 export const EQUIPMENT_EXTRA = {
-  // Hồ sơ thiết bị có bố cục riêng (ảnh, nhóm trường, lịch sử trong hộp thoại); tệp đính kèm
-  // chỉ thêm / xoá ở trang Sửa.
   Detail: ({ record }: { record: any }) => <EquipmentDetail record={record} fields={EQUIPMENT_EXTRA.show(record)} />,
   FormBody: EquipmentFormBody,
   ShowMore: EquipmentMoreMenu,
   ListActions: EquipmentListActions,
   ListMenu: EquipmentListMenu,
   hideCreate: true,
-  // Không xoá thẳng thiết bị đang trên sổ: chỉ hồ sơ đã ra khỏi sổ (kiểm kê xác nhận Mất…) mới xoá được.
+  // Chỉ hồ sơ đã ra khỏi sổ mới xoá được.
   canDelete: (r: any) => OFF_BOOK_STATUSES.includes(r?.status),
-  // Đã ra khỏi sổ (mất) thì hồ sơ chỉ còn để tra — không sửa.
+  // Đã ra khỏi sổ thì hồ sơ chỉ để tra, không sửa.
   canEdit: (r: any) => !OFF_BOOK_STATUSES.includes(r?.status),
   ListAside: EquipmentAside,
-  // Màn Thiết bị mở ở dạng TỔNG HỢP SỐ LƯỢNG (như "Tổng đầu thiết bị" của MISA); bảng từng
-  // tài sản là chế độ thứ ba, và là nơi một dòng tổng hợp mở ra khi bấm vào.
+  // Mặc định mở dạng tổng hợp số lượng. Bảng từng thiết bị là cách xem thứ ba, mở ra khi bấm một dòng tổng hợp.
   ListViews: [
     { key: "catalog", label: "Tổng hợp", hint: "Số lượng theo từng thiết bị: tổng, đang dùng, trong kho", render: (ctx: ListViewCtx) => <EquipmentSummary by="catalog" {...ctx} /> },
     { key: "room", label: "Theo kho/phòng", hint: "Thiết bị đang để ở từng kho, từng phòng", render: (ctx: ListViewCtx) => <EquipmentSummary by="room" {...ctx} /> },
   ],
-  // Chế độ thứ ba là bảng CHI TIẾT: tài sản từng cái và lô hàng trong một bảng — thay cho
-  // bảng từng tài sản cộng tab "Vật tư, hàng theo lô" riêng.
+  // Cách xem thứ ba: thiết bị từng cái và lô vật tư trong một bảng.
   itemsLabel: "Từng thiết bị",
   itemsHint: "Từng thiết bị có mã riêng và từng lô vật tư",
   ItemsView: EquipmentItems,
@@ -814,10 +786,7 @@ export const EQUIPMENT_EXTRA = {
     condition: "TOT",
   },
   Fields: EquipmentFields,
-  // Một cột "Thiết bị": tên trên hồ sơ, dòng phụ là mặt hàng (khi khác tên) và ghi chú —
-  // thay cho hai cột Tên / Thiết bị cạnh nhau nói gần cùng một điều.
-  // Một cột "Thiết bị", một dòng: tên trên hồ sơ. Không dòng phụ — mặt hàng xem ở chế độ
-  // Tổng hợp (hoặc lọc theo mặt hàng), ghi chú ở hồ sơ.
+  // Chỉ hiện tên trên hồ sơ, không có dòng phụ.
   nameColumn: { header: "Thiết bị", subline: () => null },
   hideActiveColumn: true,
   codeSize: 200,
@@ -838,9 +807,7 @@ export const EQUIPMENT_EXTRA = {
         return <Badge variant={ASSET_STATUS_VARIANTS[v] ?? "neutral"}>{ASSET_STATUS_LABELS[v] ?? v}</Badge>;
       },
     },
-    // Hồ sơ đủ hay chưa. Đi kèm ô lọc bên dưới, và hai thứ đó cộng lại chính
-    // là màn "Tài sản chưa hoàn thiện hồ sơ" của tài liệu nghiệp vụ — không
-    // cần một màn riêng, chỉ cần lọc được.
+    // Hồ sơ đủ hay chưa. Kèm ô lọc bên dưới để tìm thiết bị chưa hoàn thiện hồ sơ.
     {
       id: "profileComplete",
       header: "Hồ sơ",
@@ -860,7 +827,7 @@ export const EQUIPMENT_EXTRA = {
       enableSorting: false,
       cell: ({ row }) =>
         row.original.intake ? (
-          <Link to={`/equipment-intakes/show/${row.original.intake.id}`} title="Mở phiếu nhập" onClick={(e) => e.stopPropagation()}
+          <Link to={`/equipment-intakes/show/${row.original.intake.id}`} title="Mở phiếu ghi tăng" onClick={(e) => e.stopPropagation()}
             className="text-primary text-xs tabular-nums underline-offset-2 hover:underline">
             {row.original.intake.code ?? "Phiếu nháp"}
           </Link>
@@ -908,7 +875,7 @@ export const EQUIPMENT_EXTRA = {
         }]
       : []),
     { label: "Thiết bị", value: r?.catalog?.name ?? "—" },
-    // Môn của thiết bị trong danh mục: môn chính trước, rồi các môn thêm. Không gắn môn = dùng chung.
+    // Môn chính trước rồi các môn thêm. Không gắn môn là dùng chung.
     { label: "Môn học", value: r?.subjects?.length ? r.subjects.map((s: { name: string }) => s.name).join(", ") : "Dùng chung" },
     { label: "Dạng thiết bị", value: PHYSICAL_TYPE_LABELS[r?.physicalOrDigital] ?? "—" },
     { label: "Phân loại kế toán", value: ASSET_CATEGORY_LABELS[r?.assetCategory] ?? "—" },
@@ -917,10 +884,10 @@ export const EQUIPMENT_EXTRA = {
     { label: "Hãng sản xuất", value: r?.manufacturer ?? "—" },
     { label: "Số lượng", value: `${r?.quantity ?? "—"} ${r?.unit?.name ?? ""}` },
     { label: "Nguồn hình thành", value: r?.originSource ? `${r.originSource.name}${r.originNote ? `: ${r.originNote}` : ""}` : "—" },
-    // Chỉ hàng mua mới có hình thức mua sắm — nguồn khác thì không có dòng này, thay vì một dấu "—" trông như thiếu.
+    // Chỉ hàng mua mới có hình thức mua sắm.
     ...(r?.acquisitionMethod ? [{ label: "Hình thức mua sắm", value: `${r.acquisitionMethod.name}${r.acquisitionNote ? `: ${r.acquisitionNote}` : ""}` }] : []),
     { label: "Nguồn kinh phí", value: r?.fundingSource ? `${FUNDING_LABELS[r.fundingSource] ?? r.fundingSource}${r.fundingNote ? `: ${r.fundingNote}` : ""}` : "—" },
-    // Chứng từ của dòng phiếu nhập đã sinh ra tài sản — tài sản khai đầu kỳ thì không có.
+    // Chứng từ của dòng phiếu ghi tăng. Thiết bị khai đầu kỳ thì không có.
     ...(r?.intakeDocument
       ? [
           { label: "Nhà cung cấp", value: r.intakeDocument.supplier ?? "—" },
@@ -929,12 +896,12 @@ export const EQUIPMENT_EXTRA = {
         ]
       : []),
     { label: "Ngày tiếp nhận", value: formatPlainDate(r?.receivedDate) },
-    // Ngày mua trùng ngày hoá đơn (thiết bị qua phiếu ghi tăng) hoặc ngày tiếp nhận thì không lặp lại.
+    // Ngày mua trùng ngày hoá đơn hoặc ngày tiếp nhận thì không lặp lại.
     ...(r?.purchaseDate && [r?.intakeDocument?.documentDate, r?.receivedDate].includes(r.purchaseDate)
       ? [] : [{ label: "Ngày mua", value: formatPlainDate(r?.purchaseDate) }]),
     { label: "Hết hạn bảo hành", value: formatPlainDate(r?.warrantyExpiry) },
     { label: "Năm sản xuất", value: r?.productionYear ?? "—" },
-    // Năm đưa vào sử dụng mặc định là năm tiếp nhận: chỉ hiện khi khác năm đó.
+    // Năm đưa vào sử dụng chỉ hiện khi khác năm tiếp nhận.
     ...(r?.usageStartYear != null && String(r.usageStartYear) !== String(r?.receivedDate ?? "").slice(0, 4)
       ? [{ label: "Năm đưa vào sử dụng", value: r.usageStartYear }] : []),
     { label: "Nguyên giá", value: r?.originalValue != null ? `${money.format(r.originalValue)} đ` : "—" },

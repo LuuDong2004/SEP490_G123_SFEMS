@@ -8,12 +8,12 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
-/** Payload sửa khối CSVC: {@code null} là để nguyên; {@code levels} rỗng là mọi cấp. */
+/** Payload sửa khối CSVC. {@code null} là để nguyên, {@code levels} rỗng là mọi cấp. */
 public record FacilityGroupPatchRequest(
-        @Size(min = 1, message = "Mã không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @Size(min = 1, message = "Tên không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

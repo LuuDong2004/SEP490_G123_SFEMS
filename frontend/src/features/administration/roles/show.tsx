@@ -33,13 +33,12 @@ import {
 } from "@/domains/role/types";
 import { USER_TYPE_LABELS } from "@/domains/user/types";
 
-/** Màn xem chi tiết vai trò và quyền của vai trò. */
+/** Màn xem chi tiết vai trò (`/roles/show/:id`). */
 export const RoleShow = () => {
   const { result: record, query } = useShow<Role>({});
   const { isLoading } = query;
 
-  // Grouped the same way the picker groups them, so what you read here and what
-  // you edit there line up.
+  // Nhóm giống bảng quyền ở màn sửa.
   const groups = useMemo(() => {
     const byResource = new Map<string, PermissionSummary[]>();
     for (const permission of record?.permissions ?? []) {
@@ -51,9 +50,7 @@ export const RoleShow = () => {
     return [...byResource.entries()];
   }, [record?.permissions]);
 
-  // `row_level_policies:*` is seeded to ADMIN alone. Somebody who may read a
-  // role is not necessarily somebody who may read its data scopes, so the tab
-  // is not offered rather than offered and then refused.
+  // Mặc định chỉ ADMIN có `row_level_policies:*`, không có quyền đọc thì ẩn tab Phạm vi dữ liệu.
   const { data: canReadScopes } = useCan({
     resource: "row_level_policies",
     action: "list",
@@ -62,7 +59,7 @@ export const RoleShow = () => {
 
   const [tab, setTab] = useState("permissions");
 
-  // Mở thẳng một id không có (gõ tay, liên kết cũ, ngoài phạm vi): báo "Không tìm thấy", không vẽ trang trống.
+  // Id không có hoặc ngoài phạm vi thì báo "Không tìm thấy".
   if (isRecordMissing(query)) {
     return (
       <ShowView>
@@ -95,11 +92,7 @@ export const RoleShow = () => {
         </FormPanel>
       </LoadingOverlay>
 
-      {/*
-        The same two tabs as the edit screen, in the same order, so that reading
-        a role and changing one are the same shape. Both halves of what a role
-        grants are here: what it may do, and which rows it may do it to.
-      */}
+      {/* Hai tab giống màn sửa. */}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="permissions">

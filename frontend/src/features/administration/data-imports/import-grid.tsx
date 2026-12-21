@@ -49,40 +49,39 @@ import { choiceEditor } from "./choice-editor";
 import { EDIT_SOURCE } from "./edit-history";
 import type { SortState } from "./view";
 
-/** Một lần sửa gửi lên máy chủ: các ô đổi của một dòng, hoặc bỏ / dùng lại dòng. */
+/** Một lần sửa gửi lên backend: các ô đổi của một dòng, hoặc bỏ, dùng lại dòng. */
 export type RowEdit = { rowId: number; data?: Record<string, string>; skipped?: boolean; source?: "rule" };
 
 /**
- * Lưới kiểu Excel của vùng chờ (Glide Data Grid, vẽ bằng canvas): gõ thẳng vào ô, dán cả khối từ Excel,
- * kéo góc ô để điền xuống, Delete xoá ô; chuột phải để thêm / xoá / bỏ dòng. Ô lỗi tô đỏ, ô có lưu ý tô vàng; rê chuột vào ô là
- * hiện lời nhắn. Mọi lần sửa (một ô hay cả khối dán) đi lên máy chủ thành MỘT lần gọi — máy chủ kiểm lại cả lô
- * một lần.
+ * Lưới kiểu Excel của vùng chờ (Glide Data Grid, vẽ bằng canvas): gõ vào ô, dán khối từ Excel, kéo góc ô để điền
+ * xuống, chuột phải để thêm, xoá, bỏ dòng.
+ * Ô lỗi tô đỏ, ô có lưu ý tô vàng, rê chuột xem lời nhắn. Mỗi lần sửa (một ô hay cả khối dán) là một lần gọi API.
  */
 export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filters, onEdit, onAddRow, onDeleteRows, viewKey, sort, onSort, search, onSearch, onVisibleChange, choices, focus }: {
   sheet: ImportSheetInfo;
-  /** Đến một dòng (theo số dòng trên tệp) — bấm toast lỗi: cuộn tới và chọn ô lỗi đầu tiên của dòng. `n` đổi mỗi lần bấm. */
+  /** Đến một dòng theo số dòng trên tệp và chọn ô lỗi đầu tiên. `n` đổi mỗi lần bấm. */
   focus?: { rowNo: number; n: number } | null;
   rows: ImportRow[];
   editable: boolean;
   isEquipment: boolean;
   toolbar?: ReactNode;
-  /** Bộ lọc trạng thái — đứng ngay sau ô tìm, tách khỏi các nút việc làm bên phải. */
+  /** Bộ lọc trạng thái, đứng sau ô tìm. */
   filters?: ReactNode;
-  /** Báo vùng dòng đang hiện (dòng đầu, số dòng) — màn ngoài vẽ "1–21 / 171 dòng" ở chân trang. */
+  /** Báo vùng dòng đang hiện (dòng đầu, số dòng). */
   onVisibleChange?: (first: number, count: number) => void;
   onEdit: (edits: RowEdit[]) => void;
-  /** Thêm một dòng trống ở cuối (nút Thêm dòng, menu chuột phải). */
+  /** Thêm một dòng trống ở cuối. */
   onAddRow: () => Promise<void>;
   /** Xoá hẳn các dòng khỏi lô. */
   onDeleteRows: (rowIds: number[]) => void;
-  /** Đổi khi lọc / tìm / sắp xếp lại — chọn dòng cũ không còn đúng chỗ. */
+  /** Đổi khi lọc, tìm, sắp xếp lại để bỏ các dòng đang chọn. */
   viewKey: string;
   sort: SortState;
   /** Bấm tiêu đề cột: A→Z, Z→A, bỏ xếp. */
   onSort: (key: string) => void;
   search: string;
   onSearch: (value: string) => void;
-  /** Giá trị chọn được theo cột của trang: cột có ở đây mở danh sách chọn thay cho gõ tay. */
+  /** Giá trị chọn được theo cột. Cột có ở đây mở danh sách chọn thay cho gõ tay. */
   choices?: Record<string, string[]>;
 }) {
   const theme = useGridTheme();
@@ -92,24 +91,22 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
   const gridRef = useRef<DataEditorRef>(null);
-  /** Các dòng menu chuột phải sẽ tác động: dòng vừa bấm, hoặc cả các dòng đang chọn nếu bấm vào một trong số đó. */
+  /** Các dòng menu chuột phải tác động: dòng vừa bấm, hoặc cả các dòng đang chọn nếu bấm vào một trong số đó. */
   const [menuRows, setMenuRows] = useState<number[]>([]);
-  /** Vừa thêm dòng trống: dòng mới hiện ở cuối thì cuộn tới và chọn ô đầu để gõ luôn. */
+  /** Vừa thêm dòng trống: cuộn tới cuối và chọn ô đầu để gõ luôn. */
   const jumpToEnd = useRef(false);
   const [tip, setTip] = useState<Tip | null>(null);
-  // Lưới cao vừa phần còn lại của cửa sổ: thanh trượt ngang ở đáy lưới luôn trong tầm mắt, trang không phải cuộn
-  // thêm một lớp. Chừa chỗ cho dòng chân "Đang xem …" và lề dưới của thẻ.
-  // Chừa chỗ cho hàng tab trang tính dưới chân bảng (batch.tsx) và lề dưới.
+  // Lưới cao vừa phần còn lại của cửa sổ, chừa chỗ cho hàng tab trang tính dưới bảng (batch.tsx) và lề dưới.
   const fill = useFillHeight(56, 1024, 360);
-  /** Dòng đang thấy trên màn hình — thay cho phân trang: lưới chỉ vẽ phần đang thấy, nghìn dòng vẫn nhẹ. */
+  /** Vùng dòng đang thấy. Lưới chỉ vẽ phần này nên không cần phân trang. */
   const [visible, setVisible] = useState({ first: 0, count: 0 });
   useEffect(() => { onVisibleChange?.(visible.first, visible.count); }, [visible, onVisibleChange]);
-  /** Giá trị vừa gõ, hiện ngay trong lúc chờ máy chủ kiểm lại — tránh ô nháy về giá trị cũ. */
+  /** Giá trị vừa gõ, hiện trong lúc chờ backend để ô không nháy về giá trị cũ. */
   const [pending, setPending] = useState<Record<number, Record<string, string>>>({});
 
   useEffect(() => setSelection(EMPTY_SELECTION), [viewKey]);
 
-  // Dữ liệu mới từ máy chủ: bỏ những giá trị chờ đã khớp; dòng đã đổi chỗ nên khung lời nhắn cũ không còn đúng.
+  // Có dữ liệu mới: bỏ các giá trị chờ đã khớp và đóng khung lời nhắn vì dòng có thể đã đổi chỗ.
   useEffect(() => {
     setTip(null);
     setPending((p) => {
@@ -132,19 +129,19 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
       hint: c.hint,
       width: fitWidth(c.label, sample.map((r) => r.data[c.key] ?? ""), 440),
     })),
-    // Phần hệ thống hiểu được nằm SAU dữ liệu của trường, như cột ghi chú cuối bảng Excel: các cột đầu đúng thứ tự tệp mẫu.
+    // Cột do hệ thống thêm nằm sau dữ liệu của trường, các cột đầu theo đúng thứ tự tệp mẫu.
     ...(isEquipment ? [{ id: "_catalog", title: "Thiết bị trong danh mục", width: 280 }] : []),
-    // Lô danh mục: so dòng với dữ liệu đang có — thêm mới, cập nhật những gì, không đổi.
+    // Lô danh mục: so dòng với dữ liệu đang có (thêm mới, cập nhật gì, không đổi).
     ...(sheet.key === "schools" || sheet.key === "wards"
       ? [{ id: "_change", title: "So với hệ thống", width: fitWidth("So với hệ thống", sample.map((r) => String(r.resolved.change ?? "")), 360),
         hint: "Dòng này khác gì dữ liệu đang có trên hệ thống: Thêm mới (chưa có), Cập nhật + các trường đổi, Không đổi (giống hệt)." }] : []),
-    // Kết quả: đủ rộng cho nhãn dài nhất có thể hiện, không chỉ nhãn đang có trên trang.
+    // Cột Kết quả đủ rộng cho nhãn dài nhất có thể có.
     { id: "_status", title: "Kết quả", width: fitWidth("Kết quả", Object.values(IMPORT_ROW_STATUS), 240, 1) },
     { id: "_messages", title: "Lỗi / lưu ý", width: fitWidth("Lỗi / lưu ý", sample.map(messageText), 560, 0.9, 240) },
-    // Độ rộng chỉ tính lúc đổi trang / bộ lọc, không theo từng lần sửa.
+    // Độ rộng chỉ tính lúc đổi trang hoặc bộ lọc, không theo từng lần sửa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ]; }, [sheet, isEquipment, rows.length > 0]);
-  // Ẩn / hiện cột, nhớ theo từng trang của tệp (chỉ là tiện cho người xem — đọc / ghi hỏng thì hiện đủ cột).
+  // Cột đang ẩn, nhớ theo từng trang của tệp. Đọc, ghi hỏng thì hiện đủ cột.
   const [hidden, setHidden] = useState<string[]>(() => readHidden(sheet.key));
   const toggleColumn = (id: string, show: boolean) => {
     const next = show ? hidden.filter((h) => h !== id) : [...hidden, id];
@@ -163,7 +160,7 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
     [columns, widths, sort],
   );
 
-  // Mỗi cột một editor, giữ nguyên giữa các lần vẽ (tạo lại là hộp chọn mất trạng thái đang tìm).
+  // Mỗi cột một editor, giữ nguyên giữa các lần vẽ để hộp chọn không mất trạng thái đang tìm.
   const editors = useRef(new Map<string, ProvideEditorComponent<TextCell>>());
   useEffect(() => { editors.current.clear(); }, [choices]);
   const provideEditor = useCallback<ProvideEditorCallback<GridCell>>((cell) => {
@@ -184,23 +181,22 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
   const getCellContent = useCallback(([col, row]: Item): GridCell => {
     const r = rows[row];
     const c = columns[col];
-    // Cột chỉ xem nền xám nhẹ như ô bị khoá của Excel — tô theo ô, không theo cột: theme của cột làm Glide
-    // vẽ tiêu đề cột đó theo kiểu mặc định, lệch với các cột khác.
+    // Cột chỉ xem nền xám nhẹ. Tô theo ô vì theme của cột làm Glide vẽ tiêu đề cột đó khác các cột khác.
     const readonlyText = (text: string, o?: Partial<Theme>) => plainText(text, { bgCell: theme.bgCellMedium, ...o });
     if (!r || !c) return readonlyText("");
     switch (c.id) {
       case "_row":
-        // Dòng đã được sửa (tay hay sửa nhanh): ô số dòng tô xanh chủ đạo để nhận ra ngay.
+        // Dòng đã sửa thì ô số dòng tô màu chủ đạo.
         return readonlyText(String(r.rowNo), r.editSource ? theme.edited : undefined);
       case "_status":
         return readonlyText(IMPORT_ROW_STATUS[r.status], theme.statusCell[r.status]);
       case "_messages":
-        // Lỗi trước lưu ý, mỗi câu ghi rõ là Lỗi hay Lưu ý: dòng vừa có lưu ý vừa có lỗi không còn nhìn như chỉ có lưu ý.
+        // Lỗi đứng trước lưu ý.
         return readonlyText(messageText(r), r.messages.length ? theme.statusCell[r.status] : undefined);
       case "_change":
         return readonlyText(String(r.resolved.change ?? ""));
       case "_catalog":
-        // Thiết bị đã ghép được với danh mục: chữ xanh gạch chân, bấm mở hồ sơ thiết bị (`drawCell`, `onCellClicked`).
+        // Thiết bị đã ghép với danh mục: bấm mở hồ sơ thiết bị (`drawCell`, `onCellClicked`).
         return r.resolved.catalogId
           ? { ...readonlyText(catalogText(r), { textDark: theme.link }), cursor: "pointer" }
           : readonlyText(catalogText(r), r.resolved.match === "new" ? { textDark: theme.warningText } : undefined);
@@ -208,8 +204,7 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
     const key = c.key!;
     const value = valueOf(r, key);
     const level = levelOf(r.messages, key);
-    // Ô đã sửa: nền xanh nhạt + nhãn nói sửa tay hay sửa nhanh ở góc (`drawCell`);
-    // lỗi vẫn ưu tiên đỏ. Chi tiết từng lần sửa xem ở tab Lịch sử.
+    // Ô đã sửa có nền nhạt và nhãn cách sửa ở góc (`drawCell`). Ô lỗi vẫn ưu tiên màu đỏ.
     const edited = r.editedCells?.[key];
     return {
       kind: GridCellKind.Text,
@@ -223,12 +218,12 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
     };
   }, [rows, columns, editable, theme, valueOf]);
 
-  /** Ô "Thiết bị trong danh mục" có liên kết: vẽ như thường rồi kẻ gạch chân dưới chữ. */
+  /** Vẽ gạch chân cho ô "Thiết bị trong danh mục" có liên kết và nhãn cho ô đã sửa. */
   const drawCell = useCallback<DrawCellCallback>((args, drawContent) => {
     drawContent();
     const c = columns[args.col];
     const r = rows[args.row];
-    // Ô đã sửa: nhãn nhỏ ở góc trên phải nói sửa tay hay sửa nhanh.
+    // Ô đã sửa: nhãn "sửa tay" hay "sửa nhanh" ở góc trên phải.
     const editedBy = c?.key ? r?.editedCells?.[c.key] : undefined;
     if (editedBy) {
       const { ctx, rect } = args;
@@ -263,7 +258,7 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
     ctx.restore();
   }, [columns, rows, theme.link, theme.edited, theme.textLight]);
 
-  /** Tiêu đề cột bắt buộc: dấu * màu đỏ ngay sau tên cột. */
+  /** Cột bắt buộc: vẽ dấu * đỏ sau tên cột. */
   const drawHeader = useCallback<DrawHeaderCallback>((args, drawContent) => {
     drawContent();
     const c = columns[args.columnIndex];
@@ -327,7 +322,7 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
     setSelection({ ...EMPTY_SELECTION, current: { cell: [1, last], range: { x: 1, y: last, width: 1, height: 1 }, rangeStack: [] } });
   }, [rows.length]);
 
-  // Bấm toast lỗi ("Trang Thiết bị, dòng 8: …"): chờ dòng về, cuộn tới, chọn ô của lỗi đầu tiên (không có thì ô đầu).
+  // Bấm toast lỗi: chờ dòng về, cuộn tới, chọn ô lỗi đầu tiên (không có thì ô đầu).
   const focused = useRef(0);
   useEffect(() => {
     if (!focus || focused.current === focus.n) return;
@@ -363,13 +358,11 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
   return (
     <div className="grid gap-0">
       <div className="flex flex-wrap items-center gap-2 border-b p-3">
-        {/* Ô tìm bên trái; bộ lọc; bên phải: Thêm dòng, Sửa nhanh, Lịch sử, Cột. */}
         <div className="relative w-full sm:w-84">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
           <Input value={search} onChange={(e) => onSearch(e.target.value)} placeholder="Tìm trong trang này"
             className="h-8 ps-8 pe-8" aria-label="Tìm trong trang này" />
           {search ? (
-            // Nút "Xoá tìm kiếm"
             <button type="button" aria-label="Xoá tìm kiếm" onClick={() => onSearch("")}
               className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2">
               <X className="size-4" />
@@ -379,7 +372,6 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
         {filters}
         <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
           {editable ? (
-            // Nút "Thêm dòng"
             <Button type="button" size="sm" variant="outline" onClick={addRow}>
               <Plus />
               Thêm dòng
@@ -389,15 +381,12 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
           {editable && selectedRows.length ? (
             <>
               <span className="text-muted-foreground text-xs tabular-nums">Đã chọn {selectedRows.length} dòng</span>
-              {/* Nút "Bỏ các dòng này" */}
               <Button type="button" size="sm" variant="outline" onClick={() => skip(true)}>Bỏ các dòng này</Button>
-              {/* Nút "Dùng lại" */}
               <Button type="button" size="sm" variant="outline" onClick={() => skip(false)}>Dùng lại</Button>
             </>
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              {/* Nút "Ẩn / hiện cột" */}
               <Button type="button" size="sm" variant="outline" className="relative px-2"
                 title={hidden.length ? `Ẩn / hiện cột · đang ẩn ${hidden.length}` : "Ẩn / hiện cột"} aria-label="Ẩn / hiện cột">
                 <Columns3 />
@@ -433,8 +422,8 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
         </div>
       </div>
       {rows.length === 0 && search ? (
-        // Giữ đúng chiều cao của vùng bảng: khung không co lại khi tìm không ra, các tab trang tính đứng yên chỗ cũ.
-        // Trang chưa có dòng nào (tệp mẫu trống) thì vẫn vẽ lưới trắng đủ cột; thêm dòng bằng chuột phải hoặc nút Thêm dòng.
+        // Giữ chiều cao vùng bảng để các tab trang tính không nhảy chỗ khi tìm không ra.
+        // Trang chưa có dòng nào thì vẫn vẽ lưới trống đủ cột.
         <div ref={fill.ref} style={{ height: fill.height ?? "70vh" }}
           className="text-muted-foreground flex items-center justify-center text-sm">
           Không có dòng nào khớp.
@@ -443,7 +432,7 @@ export function ImportGrid({ sheet, rows, editable, isEquipment, toolbar, filter
         <ContextMenu modal={false} onOpenChange={(open) => { if (open) setTip(null); }}>
         <ContextMenuTrigger asChild disabled={!editable}>
         <div ref={fill.ref} className="import-grid relative" onMouseLeave={() => setTip(null)}
-          // Bấm chuột phải ngoài ô (tiêu đề, vùng trống) thì menu chỉ còn "Thêm dòng".
+          // Bấm chuột phải ngoài ô thì menu chỉ còn "Thêm dòng".
           onContextMenuCapture={() => setMenuRows([])}>
           <DataEditor
             ref={gridRef}
@@ -538,7 +527,7 @@ function plainText(text: string, themeOverride?: Partial<Theme>): GridCell {
   return { kind: GridCellKind.Text, data: text, displayData: text, allowOverlay: true, readonly: true, themeOverride };
 }
 
-/** Rộng vừa tiêu đề và chữ dài nhất (lấy 90% dòng — vài ô dài bất thường không kéo cả cột ra). */
+/** Lời nhắn của dòng, lỗi đứng trước lưu ý. */
 function messageText(r: ImportRow) {
   return [...r.messages].sort((a, b) => Number(b.level === "error") - Number(a.level === "error"))
     .map((m) => `${m.level === "error" ? "Lỗi" : "Lưu ý"}: ${m.text}`).join(" · ");
@@ -546,7 +535,7 @@ function messageText(r: ImportRow) {
 
 let measureCtx: CanvasRenderingContext2D | null | undefined;
 
-/** Bề rộng chữ thật theo phông của lưới (13px thân, 700 12px tiêu đề); không đo được thì ước theo số ký tự. */
+/** Bề rộng chữ theo phông của lưới (thân 13px, tiêu đề 700 12px). Không đo được thì ước theo số ký tự. */
 function textWidth(text: string, header = false) {
   if (measureCtx === undefined) measureCtx = document.createElement("canvas").getContext("2d");
   if (!measureCtx) return text.length * (header ? 8 : 7.2);
@@ -555,8 +544,9 @@ function textWidth(text: string, header = false) {
 }
 
 /**
- * Cột vừa chữ: đủ cho tiêu đề (chừa dấu * và mũi tên sắp) và cho phần lớn giá trị (`share` — mặc định 90%: vài ô
- * dài bất thường không kéo cả cột ra), kẹp trong [min, max]. Ô dài hơn vẫn cắt "…", kéo mép cột để xem hết.
+ * Độ rộng cột vừa tiêu đề (chừa dấu * và mũi tên sắp xếp) và `share` phần giá trị, mặc định 90% để vài ô dài không
+ * kéo cả cột ra.
+ * Giới hạn trong [min, max].
  */
 function fitWidth(label: string, values: string[], max: number, share = 0.9, min = 72) {
   const ws = values.filter(Boolean).map((v) => textWidth(v)).sort((a, b) => a - b);
@@ -579,7 +569,7 @@ function writeHidden(sheet: string, ids: string[]) {
   try {
     localStorage.setItem(HIDDEN_KEY(sheet), JSON.stringify(ids));
   } catch {
-    // Không lưu được (trình duyệt chặn) thì chỉ mất phần nhớ — cột vẫn ẩn / hiện trong phiên này.
+    // Trình duyệt chặn lưu thì chỉ mất phần nhớ, cột vẫn ẩn hiện trong phiên này.
   }
 }
 
@@ -589,13 +579,13 @@ function levelOf(messages: ImportMessage[], key: string) {
   return undefined;
 }
 
-/** Mã · tên thiết bị đã ghép; chưa ghép được thì nói cách hệ thống xử lý (vd. thiết bị ngoài danh mục). */
+/** Mã và tên thiết bị đã ghép. Chưa ghép được thì nói cách hệ thống xử lý. */
 function catalogText(r: ImportRow) {
   if (r.resolved.catalogCode) return `${r.resolved.catalogCode} · ${r.resolved.catalogName ?? ""}`;
   return r.resolved.match ? CATALOG_MATCH[String(r.resolved.match)] ?? String(r.resolved.match) : "";
 }
 
-// Ô sửa của Glide mở trong `#portal` — phải có, và nằm trên mọi thứ.
+// Glide mở ô sửa trong `#portal`, phải có sẵn và nằm trên mọi thứ.
 if (typeof document !== "undefined" && !document.getElementById("portal")) {
   const portal = document.createElement("div");
   portal.id = "portal";
@@ -603,14 +593,11 @@ if (typeof document !== "undefined" && !document.getElementById("portal")) {
   document.body.appendChild(portal);
 }
 
-/**
- * Lưới vẽ bằng canvas nên không đọc được biến CSS: đổi các token của theme (oklch) ra mã màu hex một lần
- * mỗi khi đổi sáng / tối hay bộ màu.
- */
+/** Canvas không đọc được biến CSS nên đổi token của theme (oklch) ra mã hex mỗi khi đổi sáng, tối hay bộ màu. */
 function useGridTheme() {
   const { resolvedMode, colorPreset } = useTheme();
   const [version, setVersion] = useState(0);
-  // Thuộc tính của <html> đổi trong effect của ThemeProvider — đọc lại ở khung hình sau.
+  // Thuộc tính của <html> đổi trong effect của ThemeProvider nên đọc lại ở khung hình sau.
   useEffect(() => {
     const id = requestAnimationFrame(() => setVersion((v) => v + 1));
     return () => cancelAnimationFrame(id);
@@ -623,7 +610,7 @@ function useGridTheme() {
     const css = getComputedStyle(document.documentElement);
     const bg = toHex(ctx.current, css.getPropertyValue("--card").trim(), "#ffffff",
       resolvedMode === "dark" ? "#000000" : "#ffffff");
-    // Token có độ trong suốt (đường kẻ ở nền tối) được trộn lên nền thẻ — đúng màu mắt thấy.
+    // Token trong suốt được trộn với nền thẻ.
     const token = (name: string, fallback: string) => toHex(ctx.current, css.getPropertyValue(name).trim(), fallback, bg);
     const t = {
       bg,
@@ -643,7 +630,6 @@ function useGridTheme() {
       textDark: t.text,
       textMedium: t.muted,
       textLight: t.muted,
-      // Tiêu đề cột nổi như đầu bảng của app: nền xanh nhạt, chữ xanh đậm.
       textHeader: token("--table-head-text", "#1d4ed8"),
       textHeaderSelected: t.primaryFg,
       bgCell: t.bg,
@@ -662,7 +648,7 @@ function useGridTheme() {
       headerFontStyle: "700 12px",
       editorFontSize: "13px",
     };
-    // Ô "Kết quả" và "Lỗi / lưu ý" tô nền theo trạng thái, như tô màu ô trong Excel.
+    // Ô "Kết quả" và "Lỗi / lưu ý" tô nền theo trạng thái.
     const cell = (bg: string, text: string): Partial<Theme> => ({ bgCell: bg, textDark: text });
     const statusCell: Record<ImportRowStatus, Partial<Theme>> = {
       OK: cell(token("--success-subtle", "#ecfdf5"), token("--success-text", "#047857")),
@@ -674,7 +660,7 @@ function useGridTheme() {
     return {
       grid,
       statusCell,
-      // Ô đã sửa = xanh chủ đạo của hệ thống (nền pha nhạt từ --primary).
+      // Ô đã sửa: nền pha nhạt từ --primary.
       edited: { bgCell: mixHex(t.primary, bg, 0.14), textDark: t.primary, baseFontStyle: "700 13px" },
       errorText,
       warningText,
@@ -687,7 +673,7 @@ function useGridTheme() {
   }, [version, resolvedMode]);
 }
 
-/** Pha màu `a` lên nền `b` với tỉ lệ `t` (0–1) — nền nhạt cho ô từ màu chủ đạo, vẽ được trên canvas. */
+/** Pha màu `a` lên nền `b` theo tỉ lệ `t` (0–1). */
 function mixHex(a: string, b: string, t: number) {
   const p = (h: string) => [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
   const [x, y] = [p(a), p(b)];
@@ -705,7 +691,7 @@ function toHex(ctx: CanvasRenderingContext2D | null, value: string, fallback: st
   return "#" + [r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("");
 }
 
-/** Độ rộng cột người dùng kéo — nhớ theo từng trang tính, F5 vẫn giữ. */
+/** Độ rộng cột người dùng kéo, nhớ theo từng trang tính. */
 const WIDTHS_KEY = (sheet: string) => `data-imports.column-widths.${sheet}`;
 
 function readWidths(sheet: string): Record<string, number> {

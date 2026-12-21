@@ -14,7 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet returnIntake — EquipmentIntakeService.returnToDraft(Long id, String note). */
+/** Trả lại phiếu ghi tăng, {@code EquipmentIntakeService.returnToDraft}. Số UTCID theo sheet returnIntake. */
 class ReturnIntakeTest {
 
     IntakeActionFixture f;

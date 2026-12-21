@@ -1,14 +1,8 @@
 import { NULLARY_OPERATORS, operatorLabel, type ScopeNode } from "@/domains/row-level-policy/types";
 
 /**
- * A condition tree as a sentence.
- *
- * The JSON below it on the show page is the authoritative version; this is for
- * the person who wants to know what a rule does without reading a tree. It
- * renders the tree **as authored**, including the `not` — unlike `/explain`,
- * which reports the compiled form after the server has pushed negations down
- * into the leaves. Both are worth having, and conflating them would hide the
- * one transformation most likely to surprise whoever wrote the rule.
+ * Viết cây điều kiện thành một câu tiếng Việt, đúng như người dùng đã soạn, kể cả `not`.
+ * Khác với `/explain`, nơi backend trả về dạng đã đẩy phủ định xuống từng điều kiện con.
  */
 export function readCondition(node: ScopeNode | undefined): string {
   if (!node) return "—";

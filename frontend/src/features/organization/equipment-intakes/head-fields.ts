@@ -9,9 +9,9 @@ export type HeadFields = {
 };
 
 /**
- * Ô chứng từ ở đầu phiếu theo NGUỒN HÌNH THÀNH — chọn nguồn xong chỉ hiện ô của nguồn đó: mua sắm có nhà cung cấp và
- * hoá đơn (bắt buộc khi trình); được cấp phát, bàn giao có quyết định giao; tặng, tài trợ có đơn vị tặng; khác có đơn vị giao và số
- * chứng từ; kiểm kê thừa, tự làm không có chứng từ mua bán.
+ * Các ô chứng từ theo nguồn hình thành. Mua sắm có nhà cung cấp và hoá đơn (bắt buộc khi trình), cấp phát có quyết
+ * định giao,
+ * tặng có đơn vị tặng. Kiểm kê thừa, tự làm không có chứng từ.
  */
 export function headFieldsOf(code: string | undefined): HeadFields {
   switch (code) {
@@ -30,29 +30,25 @@ export function headFieldsOf(code: string | undefined): HeadFields {
 }
 
 /**
- * Cấp trên (Sở / UBND) mua tập trung rồi giao về — `details.centralized` của phiếu nguồn "Kế hoạch mua sắm" (trưởng nhóm
- * 17/11/2026). Hoá đơn vẫn theo từng lô của nhà thầu nhưng số / ngày / tệp không bắt buộc; hình thức là "Mua sắm tập
- * trung"; căn cứ là quyết định giao tài sản + biên bản bàn giao của cả phiếu (khối giao nhận). Cùng `isCentralized` máy chủ.
+ * Cấp trên mua tập trung rồi giao về (`details.centralized`, chỉ với nguồn "Kế hoạch mua sắm"), cùng
+ * `isCentralized` ở backend.
+ * Khi đó số, ngày, tệp hoá đơn không bắt buộc, căn cứ là quyết định giao và biên bản bàn giao của cả phiếu.
  */
 export const isCentralized = (code: string | undefined, centralized: unknown) => code === PURCHASE_CODE && centralized === true;
 
-/** Mã hình thức "Mua sắm tập trung" (danh mục Hình thức mua sắm). */
-/** Khoá hệ thống (312) của "Mua sắm tập trung". */
+/** `systemKey` của hình thức "Mua sắm tập trung". */
 export const CENTRALIZED_METHOD_KEY = "TAP_TRUNG";
 
-/** Luật của ô "Số hoá đơn" / số chứng từ — cùng `checkDocuments` ở máy chủ. */
+/** Luật của ô số hoá đơn, số chứng từ, cùng `checkDocuments` ở backend. */
 export const documentNoRules = (head: HeadFields) =>
   head.documentNo?.invoice ? textRules("INVOICE_NO", "Số hoá đơn") : textRules("SHORT_TEXT", head.documentNo?.label ?? "Số chứng từ", { max: 100 });
 
-/** Ngày chứng từ không sau hôm nay (ngày ghi tăng là ngày duyệt — luôn sau đó). */
+/** Ngày chứng từ không sau hôm nay. */
 export const documentDateRules = (label: string) => dateRules("PAST_OR_TODAY", label);
 
 export type DocMeta = { title: string; files: string };
 
-/**
- * Tên khối chứng từ và tên ô tệp theo NGUỒN HÌNH THÀNH — khối "Thông tin phiếu" đổi tên theo nguồn đã chọn, để
- * người lập thấy ngay phiếu này cần giấy tờ gì.
- */
+/** Tên khối chứng từ và tên ô tệp theo nguồn hình thành. */
 export function docMetaOf(code: string | undefined): DocMeta {
   switch (code) {
     case PURCHASE_CODE:

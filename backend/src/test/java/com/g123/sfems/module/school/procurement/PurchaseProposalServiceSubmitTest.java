@@ -28,8 +28,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sheet "submitProposal" — PurchaseProposalService.submit(Long id) (NC-02: trình đề xuất). Đề xuất MS-2027-001 của
- * THPT Nguyễn Thị Minh Khai, ngày đề xuất 23/11/2026.
+ * Trình đề xuất mua sắm, {@code PurchaseProposalService.submit}. Số utcid theo sheet submitProposal của bộ unit test.
  */
 class PurchaseProposalServiceSubmitTest extends PurchaseProposalServiceTestBase {
 
@@ -74,7 +73,7 @@ class PurchaseProposalServiceSubmitTest extends PurchaseProposalServiceTestBase 
     @DisplayName("UTCID03 - A: chưa nhập lý do đề xuất (MSG21)")
     void utcid03() {
         draft.setReason(null);
-        expectError("Nhập lý do đề xuất trước khi trình");
+        expectError("Vui lòng nhập lý do đề xuất trước khi trình");
     }
 
     @Test
@@ -89,7 +88,7 @@ class PurchaseProposalServiceSubmitTest extends PurchaseProposalServiceTestBase 
     @DisplayName("UTCID05 - A: hai dòng cùng thiết bị (MSG18)")
     void utcid05() {
         draft.replaceLines(List.of(line(11L, projector, 5, null), line(12L, projector, 1, null)));
-        expectError("Nhóm thiết bị Máy chiếu đa năng xuất hiện hai lần");
+        expectError("Thiết bị Máy chiếu đa năng xuất hiện hai lần");
     }
 
     @Test
@@ -140,7 +139,7 @@ class PurchaseProposalServiceSubmitTest extends PurchaseProposalServiceTestBase 
     @DisplayName("UTCID11 - A: chưa nhập năm ngân sách")
     void utcid11() {
         draft.setBudgetYear(null);
-        expectError("Nhập năm ngân sách trước khi trình");
+        expectError("Vui lòng nhập năm ngân sách trước khi trình");
     }
 
     @Test

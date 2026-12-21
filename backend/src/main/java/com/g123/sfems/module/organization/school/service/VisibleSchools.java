@@ -7,14 +7,10 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * Các trường người đang đăng nhập được nhìn thấy trong một bảng TỔNG HỢP:
- * quản trị viên và Sở thấy mọi trường, UBND thấy các trường mình quản lý, tài
- * khoản trường thấy đúng trường của mình.
- *
- * <p>Báo cáo và bảng điều khiển là các truy vấn gộp (SQL thuần) chứ không đi qua
- * một repository có phạm vi dòng, nên cần một câu trả lời tường minh cho "gộp
- * trên những trường nào". Cùng quy tắc với phạm vi dòng seed sẵn cho các vai
- * trò — đổi một bên mà quên bên kia thì báo cáo nói khác màn danh sách.
+ * Các trường người đang đăng nhập được thấy: quản trị viên và Sở thấy mọi trường, UBND thấy trường mình quản lý,
+ * tài khoản trường thấy đúng trường mình.
+ * Dùng cho báo cáo và truy vấn SQL thuần không qua phạm vi dòng. Quy tắc phải khớp với chính sách phân quyền dòng của
+ * các vai trò, nếu không báo cáo sẽ lệch với màn danh sách.
  */
 @Component
 public class VisibleSchools {
@@ -27,7 +23,7 @@ public class VisibleSchools {
         this.managedSchools = managedSchools;
     }
 
-    /** Tập id trường; {@code null} nghĩa là mọi trường. */
+    /** Tập id trường, {@code null} là mọi trường. */
     public Set<Long> current() {
         RowLevelPrincipal principal = principals.current().orElse(null);
         if (principal == null) {
@@ -58,10 +54,8 @@ public class VisibleSchools {
     }
 
     /**
-     * Mệnh đề SQL lọc theo tập trường, trên cột cho trước — rỗng khi thấy mọi
-     * trường, {@code FALSE} khi không thấy trường nào. Chỉ ghép id số, không
-     * ghép chuỗi người dùng gõ. Luôn có khoảng trắng hai đầu: nối với một text
-     * block đã bị cắt thụt lề thì "TRUE" và "GROUP BY" không dính vào nhau.
+     * Mệnh đề SQL lọc theo tập trường trên cột {@code column}, {@code FALSE} khi không thấy trường nào. Chỉ ghép id số.
+     * Luôn có khoảng trắng hai đầu để không dính vào phần SQL trước và sau.
      */
     public String sqlFilter(String column) {
         Set<Long> ids = current();
@@ -75,7 +69,7 @@ public class VisibleSchools {
                 + ") ";
     }
 
-    /** Sở (cấp thành phố) hay không — đọc từ bộ nhớ đệm, không chạm CSDL (gọi ở mỗi {@link #sqlFilter}). */
+    /** Cơ quan này có phải Sở không, đọc từ cache. */
     public boolean isCityBody(Long bodyId) {
         return managedSchools.isCityBody(bodyId);
     }

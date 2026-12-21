@@ -4,9 +4,8 @@ import { useMemo } from "react";
 export type EducationLevelOption = { id: number; code: string; name: string };
 
 /**
- * Cấp học đang dùng của hệ thống (danh mục Cấp học, đang hoạt động). Hệ thống hiện chỉ có MỘT cấp (Sở quản lý các trường
- * THPT): `single` là cấp đó — ô chọn cấp học trên form tự điền và ẩn đi, vì một lựa chọn duy nhất không phải là câu hỏi.
- * Có thêm cấp vào danh mục thì các ô đó tự hiện lại.
+ * Các cấp học đang hoạt động trong danh mục. Chỉ có một cấp thì `single` là cấp đó,
+ * ô chọn cấp học trên form tự điền và ẩn đi.
  */
 export function useEducationLevels() {
   const mayRead = useCan({ resource: "education_levels", action: "list" }).data?.can ?? false;

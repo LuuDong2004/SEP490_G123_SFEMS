@@ -9,12 +9,12 @@ import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import type { AttachmentInfo } from "@/domains/voucher/types";
 
-/** Một tệp xem được trong ngăn: tệp đã lưu (tải theo id) hoặc tệp vừa chọn trên form lập phiếu (chưa tải lên). */
+/** Một tệp xem được trong ngăn: tệp đã lưu (tải theo id) hoặc tệp vừa chọn chưa tải lên. */
 export type IntakeFile = { key: string; name: string; type?: string | null; load: () => Promise<Blob> };
 
 /**
- * Tệp của phiếu ghi tăng: tệp của phiếu và tệp hoá đơn riêng của từng dòng (đã lưu), cộng tệp đang chờ tải lên
- * của form lập. Cùng khoá truy vấn với `AttachmentsPanel`, nên thêm / xoá tệp ở đó là danh sách này đổi theo.
+ * Tệp của phiếu ghi tăng: tệp của phiếu, tệp hoá đơn và tệp đang chờ tải lên.
+ * Cùng khoá truy vấn với `AttachmentsPanel` nên thêm, xoá tệp ở đó thì danh sách này đổi theo.
  */
 export function useIntakeFiles(recordId: number | undefined, documentIds: number[], pending: File[]): IntakeFile[] {
   const sources = [
@@ -42,7 +42,7 @@ export function useIntakeFiles(recordId: number | undefined, documentIds: number
   ], [savedKey, pendingKey]);
 }
 
-/** Số tệp đã lưu của từng hoá đơn (254) — cùng khoá truy vấn với `AttachmentsPanel`, thêm / xoá tệp là số đổi theo. */
+/** Số tệp đã lưu của từng hoá đơn, cùng khoá truy vấn với `AttachmentsPanel`. */
 export function useDocumentFileCounts(documentIds: number[]): Map<number, number> {
   const results = useQueries({
     queries: documentIds.map((id) => ({
@@ -57,8 +57,8 @@ const kindOf = (name: string, type?: string | null) =>
   (type ?? "").startsWith("image/") ? "image" : type === "application/pdf" || /\.pdf$/i.test(name) ? "pdf" : "other";
 
 /**
- * "Xem hoá đơn": ngăn bên PHẢI màn hình, KHÔNG phủ form — vừa nhìn hoá đơn vừa gõ số lượng, đơn giá bên trái. Ảnh và
- * PDF xem ngay; loại khác thì tải về.
+ * Ngăn "Xem hoá đơn" bên phải màn hình, không phủ form để vừa xem vừa gõ. Ảnh và PDF xem ngay, loại khác thì tải
+ * về.
  */
 export function InvoiceDrawer({ open, onClose, files }: { open: boolean; onClose: () => void; files: IntakeFile[] }) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -99,13 +99,11 @@ export function InvoiceDrawer({ open, onClose, files }: { open: boolean; onClose
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <h2 className="min-w-0 flex-1 truncate font-semibold" title={current?.name}>{current?.name ?? "Tệp đính kèm"}</h2>
         {url && current ? (
-          // Nút "Tải về"
           <Button type="button" variant="outline" size="sm" onClick={() => Object.assign(document.createElement("a"), { href: url, download: current.name }).click()}>
             <Download />
             Tải về
           </Button>
         ) : null}
-        {/* Nút "Đóng" */}
         <Button type="button" variant="ghost" size="icon" className="size-8" onClick={onClose} aria-label="Đóng">
           <X />
         </Button>

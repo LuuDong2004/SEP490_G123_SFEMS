@@ -18,7 +18,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Văn bản quy định: ngày ban hành / hiệu lực, thay thế không vòng, không xoá văn bản đang bị thay thế. */
+/** Văn bản quy định: ngày ban hành và hiệu lực, không thay thế vòng tròn, không xoá văn bản đang bị thay thế. */
 @SpringBootTest
 @Transactional
 class LegalDocumentRulesTest {

@@ -21,7 +21,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet countSession — KK-04 Ghi kết quả kiểm đếm: {@link InventorySessionService#count}. */
+/** Ghi kết quả kiểm đếm, {@link InventorySessionService#count}. Số utcid theo sheet countSession của bộ unit test. */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventorySessionCountTest {
 

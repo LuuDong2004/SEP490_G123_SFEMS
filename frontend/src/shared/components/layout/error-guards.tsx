@@ -7,8 +7,8 @@ import { StatusScreen } from "@/shared/components/layout/status-screen";
 type Down = false | "offline" | "server";
 
 /**
- * Lỗi do không gọi được máy chủ. "offline": trình duyệt không gửi được yêu cầu (mất mạng) — báo MSG04.
- * "server": máy chủ trả 502 / 503 / 504 (đang khởi động lại, quá tải).
+ * Lỗi do không gọi được backend. "offline": trình duyệt không gửi được yêu cầu (mất mạng), báo MSG04.
+ * "server": trả 502, 503, 504 (đang khởi động lại hoặc quá tải).
  */
 function serverDown(error: unknown): Down {
   const e = error as { statusCode?: number; status?: number; response?: { status?: number }; name?: string; message?: string } | null;
@@ -18,9 +18,8 @@ function serverDown(error: unknown): Down {
 }
 
 /**
- * Màn 503 thay cho vùng nội dung khi máy chủ không phản hồi — thay vì các ô "Đang tải…" đứng mãi hay bảng trống không lời
- * giải thích. Theo dõi mọi truy vấn: một lượt hỏng vì máy chủ thì bật, một lượt thành công thì tự tắt. "Thử lại" gọi lại mọi
- * truy vấn đang mở.
+ * Màn 503 thay cho vùng nội dung khi backend không phản hồi. Theo dõi mọi truy vấn: một truy vấn hỏng vì
+ * backend thì bật, một truy vấn thành công thì tắt. "Thử lại" gọi lại mọi truy vấn đang mở.
  */
 export function ServerDownGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -50,10 +49,7 @@ export function ServerDownGate({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * Màn 500 khi một màn bị lỗi lúc hiển thị — thay cho trang trắng. Chỉ bọc vùng nội dung: menu, đầu trang vẫn dùng được.
- * Đổi màn (đường dẫn khác) là tự xoá lỗi.
- */
+/** Màn 500 khi một màn lỗi lúc vẽ. Chỉ bọc vùng nội dung nên menu vẫn dùng được, chuyển màn là xoá lỗi. */
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
@@ -62,7 +58,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 
   componentDidCatch(error: unknown) {
-    console.error("[QLTB] Màn hình gặp lỗi khi hiển thị:", error);
+    console.error("[SFEMS] Màn hình gặp lỗi khi hiển thị:", error);
   }
 
   render() {
@@ -80,18 +76,13 @@ export function ScreenErrorBoundary({ children }: { children: ReactNode }) {
   return <Boundary key={pathname}>{children}</Boundary>;
 }
 
-/** `/…/show/12`, `/…/edit/abc` → "12", "abc": id bản ghi trên đường dẫn. */
+/** Id bản ghi trên đường dẫn `/…/show/12` hoặc `/…/edit/abc`. */
 function routeRecordId(pathname: string): string | null {
   const m = /\/(?:show|edit)\/([^/]+)\/?$/.exec(pathname);
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-/**
- * Màn 404 "Không tìm thấy bản ghi" thay cho vùng nội dung khi bản ghi trên đường dẫn không có (BL-10): `/show/999999`
- * hay `/edit/abc` trước đây hiện khung trống, form trống như phiếu mới. Chỉ bật khi truy vấn ĐỌC MỘT bản ghi của
- * Refine (khoá `["data", …, "one", id, …]`) đúng id trên đường dẫn hỏng 404 / 400 — bản ghi phụ trên màn hỏng thì không
- * che cả màn. Đổi đường dẫn là tự tắt.
- */
+/** Màn 404 khi bản ghi chính trên đường dẫn không có, chỉ bật khi truy vấn đọc một bản ghi đúng id đó lỗi 404 / 400. */
 export function RecordNotFoundGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { pathname } = useLocation();

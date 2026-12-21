@@ -40,14 +40,8 @@ type Identity = {
 };
 
 /**
- * Sticky application bar.
- *
- * Frosted rather than opaque, so content scrolling underneath stays faintly
- * visible — the detail that gives the Apex shell its depth.
- *
- * Ba vùng: trái là BREADCRUMB ("đang ở đâu" — trước đây chiếm riêng một hàng trong trang, còn thanh
- * này gần như trống), phải là ô tìm nhanh, các nút tiện ích, một vạch ngăn, rồi tài khoản (ảnh + tên —
- * có tên thì mới nhận ra đó là một menu). Dưới `lg` thanh bên ăn gần hết chỗ: breadcrumb về lại đầu trang (`Layout`).
+ * Thanh đầu trang: bên trái là đường dẫn, bên phải là ô tìm nhanh, các nút tiện ích và menu tài khoản.
+ * Dưới `lg` không đủ chỗ nên đường dẫn chuyển xuống đầu trang (`Layout`).
  */
 export function Header() {
   const { isMobile } = useSidebar();
@@ -62,11 +56,7 @@ export function Header() {
         "border-b border-border bg-card"
       )}
     >
-      {/*
-        The bar itself is full-bleed so its bottom border runs the width of the
-        viewport; its contents ride the same column as the page below, which is
-        what keeps the search field lined up with the breadcrumb and the table.
-      */}
+      {/* Thanh trải hết bề ngang, nội dung bên trong cùng bề rộng và lề với trang bên dưới. */}
       <div
         className={cn(
           "mx-auto flex w-full max-w-(--shell-max-w) items-center",
@@ -79,13 +69,13 @@ export function Header() {
             className="size-9 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
           />
 
-          {/* On mobile the sidebar brand is off-canvas, so restate it here. */}
+          {/* Trên điện thoại thanh bên bị ẩn nên hiện lại biểu tượng hệ thống ở đây. */}
           {isMobile && (
             <div className="flex min-w-0 items-center gap-2">
               <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground [&_svg]:size-4">
                 {title.icon}
               </div>
-              {/* Điện thoại: chỉ biểu tượng — chữ tên hệ thống chen vào ô năm học. */}
+              {/* Điện thoại chỉ hiện biểu tượng, không đủ chỗ cho tên. */}
               <span className="hidden truncate text-sm font-bold tracking-tight sm:inline">
                 {title.text}
               </span>
@@ -98,12 +88,11 @@ export function Header() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {/* Năm học đang làm việc của cả hệ thống — mọi màn theo năm và kỳ báo cáo đọc từ đây. */}
+          {/* Năm học đang chọn, dùng cho mọi màn theo năm và kỳ báo cáo. */}
           <HeaderSchoolYear />
           <HeaderSearch />
-          {/* Các nút biểu tượng gom vào một khung bo tròn — một cụm gọn thay vì năm nút rời rạc. */}
           <div className="bg-muted/50 flex h-9 items-center gap-0.5 rounded-full border px-0.5 [&_button]:size-8 [&_button]:rounded-full [&_button]:transition-[background-color,scale] [&_button]:active:scale-95 [&_button:hover]:bg-card [&_button:hover]:shadow-e1">
-            {/* Điện thoại: chỉ giữ chuông — trợ giúp, sáng / tối, đổi giao diện dùng trên máy tính. */}
+            {/* Điện thoại chỉ giữ chuông. */}
             <span className="contents max-md:hidden"><HelpButton /></span>
             <NotificationBell />
             <span className="contents max-md:hidden"><ThemeToggle /></span>
@@ -127,7 +116,7 @@ function UserMenu() {
   const name =
     user?.fullName ??
     [user?.firstName, user?.lastName].filter(Boolean).join(" ");
-  // Vai của tài khoản, tên ngắn ("Lãnh đạo Sở"); vai do quản trị viên tự tạo thì hiện bằng mã.
+  // Vai trò của tài khoản. Vai do quản trị viên tự tạo thì hiện bằng mã.
   const roles = (getAuthorities()?.roles ?? []).map((r) => SYSTEM_ROLE_LABELS[r] ?? r).join(", ");
 
   const avatar = (size: string, text: string) => (
@@ -139,7 +128,6 @@ function UserMenu() {
 
   return (
     <DropdownMenu>
-      {/* Nút gọn: chỉ ảnh — tên, thư và vai nằm ở đầu thẻ xổ xuống. */}
       <DropdownMenuTrigger
         aria-label={t("layout.userMenu", "User menu")}
         title={name}
@@ -152,7 +140,7 @@ function UserMenu() {
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" sideOffset={8} className="w-72 p-0">
-        {/* Đầu thẻ: ai đang đăng nhập — ảnh, tên đủ (xuống dòng, không cắt) và vai ngay dưới tên. Thư xem ở màn Tài khoản. */}
+        {/* Đầu menu: ảnh, tên đầy đủ và vai trò. */}
         <div className="bg-surface-subtle flex items-center gap-3 border-b p-4">
           {avatar("size-10", "text-sm")}
           <div className="min-w-0 flex-1">

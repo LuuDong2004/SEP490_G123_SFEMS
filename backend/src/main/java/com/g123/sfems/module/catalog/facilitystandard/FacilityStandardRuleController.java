@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/facility_standard_rules} — mã quyền {@code facility_standard_rules:*} suy ra từ {@link #resource()}. */
+/** API chuẩn CSVC {@code /api/facility_standard_rules}. */
 @RestController
 @RequestMapping("/api/facility_standard_rules")
 public class FacilityStandardRuleController extends CatalogController<
@@ -27,7 +27,7 @@ public class FacilityStandardRuleController extends CatalogController<
         this.security = rowLevel;
     }
 
-    /** Lưu chuẩn của một loại CSVC, đủ ba mức một lần (291). */
+    /** Lưu chuẩn của một loại CSVC, đủ ba mức một lần. */
     @PutMapping("/types/{roomTypeId}")
     @PreAuthorize("hasAuthority('facility_standard_rules:write')")
     public List<Object> saveType(@PathVariable Long roomTypeId, @Valid @RequestBody FacilityStandardTypeRequest request) {

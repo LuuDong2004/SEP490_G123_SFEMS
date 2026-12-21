@@ -1,9 +1,9 @@
 import { kyInstance, DOWNLOAD_TIMEOUT } from "@/shared/api/data";
 
-/** Khoá react-query của danh sách lô — màn lô làm mới nó sau mỗi lần ghi, hoàn tác, xoá. */
+/** Khoá react-query của danh sách lô, màn lô làm mới nó sau khi ghi, hoàn tác, xoá. */
 export const BATCHES_KEY = ["data_imports", "list"];
 
-/** Tải một tệp từ API (kèm token) và lưu theo tên máy chủ đặt trong Content-Disposition. */
+/** Tải một tệp từ API (kèm token), lưu theo tên trong Content-Disposition. */
 export async function download(path: string, fallbackName: string) {
   const response = await kyInstance.get(path, { timeout: DOWNLOAD_TIMEOUT });
   const disposition = response.headers.get("Content-Disposition") ?? "";

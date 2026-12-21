@@ -1,6 +1,8 @@
 package com.g123.sfems.module.school.voucher;
 
+import com.g123.sfems.domain.school.facility.Room;
 import com.g123.sfems.module.school.facility.FacilityCounting;
+import com.g123.sfems.module.school.facility.RoomService;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import java.util.Collections;
 import java.util.List;
@@ -9,36 +11,39 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Khoá số liệu khi kiểm kê.
- *
- * <p>Phiếu kiểm kê chụp sổ lúc lập; từ đó tới lúc biên bản được duyệt (nháp — kể cả bị trả về — và chờ duyệt), mọi
- * phiếu làm đổi tài sản trong phạm vi của nó bị từ chối ở bước trình và bước duyệt. Không khoá thì tổ kiểm kê đếm
- * theo một bản sổ đã cũ: thiết bị vừa ghi tăng vào phòng đang kiểm không có trong danh sách đã chụp.
- *
- * <p>Phạm vi: phiếu kiểm kê cả trường khoá mọi tài sản của trường; phiếu một phòng khoá tài sản đang ở phòng đó và mọi
- * phiếu đưa tài sản VÀO phòng đó (phiếu ghi tăng). Kiểm tra gọi từ {@link VoucherWorkflow}, nên mọi loại phiếu đi qua
- * vòng duyệt chung dùng cùng một luật. Phiếu kiểm kê, đề xuất mua sắm không nằm trong danh sách: chúng không làm đổi
- * tài sản.
+ * Khoá số liệu khi đang kiểm kê. Từ lúc lập phiếu kiểm kê tới lúc duyệt, phiếu đưa thiết bị vào phạm vi đang kiểm
+ * bị từ chối khi trình và khi duyệt, vì thiết bị mới không có trong danh sách đã chụp.
+ * {@link VoucherWorkflow} gọi kiểm tra này cho mọi loại phiếu khai trong {@link #TOUCHES}.
  */
 @Component
 public class InventoryFreeze {
 
-    /** Trạng thái của phiếu kiểm kê đang kiểm: đã lập, chưa duyệt xong. */
+    /** Trạng thái của phiếu kiểm kê chưa duyệt xong. */
     public static final List<String> COUNTING = List.of("DRAFT", "PENDING");
 
-    /**
-     * Loại phiếu → các câu SQL trả về (trường, phòng) mà phiếu {@code id} động tới. Mỗi câu nhận đúng một tham số là id
-     * phiếu. Phòng trống chỉ khớp phiếu kiểm kê cả trường.
-     */
+    /** Chỗ đặt id kho của trường trong các câu của {@link #TOUCHES}. */
+    private static final String STOREROOM = ":storeroom";
+
+    /** Với mỗi loại phiếu, các câu SQL trả về (trường, phòng) mà phiếu động tới. Tham số duy nhất là id phiếu. */
     private static final Map<String, List<String>> TOUCHES = Map.of(
             "equipment_intakes", List.of(
-                    "SELECT v.school_id, l.room_id FROM equipment_intake_lines l"
-                            + " JOIN equipment_intakes v ON v.id = l.intake_id WHERE v.id = ?"));
+                    // Phòng nhận giống lúc duyệt: phòng riêng của từng cái, rồi phòng của dòng, rồi kho của trường.
+                    // Vật tư theo số lượng là một hồ sơ nên không có phòng riêng.
+                    "SELECT v.school_id, COALESCE(CASE WHEN c.tracking_type = 'SERIAL' THEN CAST(NULLIF(btrim("
+                            + "split_part(l.unit_room_ids, chr(10), u.i)), '') AS BIGINT) END, l.room_id,"
+                            + " CAST(" + STOREROOM + " AS BIGINT)) FROM equipment_intake_lines l"
+                            + " JOIN equipment_intakes v ON v.id = l.intake_id"
+                            + " JOIN equipment_catalogs c ON c.id = l.catalog_id"
+                            + " CROSS JOIN LATERAL generate_series(1, CASE WHEN c.tracking_type = 'SERIAL'"
+                            + " THEN l.received_quantity ELSE LEAST(l.received_quantity, 1) END) u(i)"
+                            + " WHERE v.id = ?"));
 
     private final JdbcTemplate jdbc;
+    private final RoomService rooms;
 
-    public InventoryFreeze(JdbcTemplate jdbc) {
+    public InventoryFreeze(JdbcTemplate jdbc, RoomService rooms) {
         this.jdbc = jdbc;
+        this.rooms = rooms;
     }
 
     /** Loại phiếu này có bị khoá khi kiểm kê không. */
@@ -46,26 +51,23 @@ public class InventoryFreeze {
         return TOUCHES.containsKey(resource);
     }
 
-    /**
-     * Từ chối (422) nếu phiếu {@code (resource, id)} động tới tài sản / phòng đang nằm trong một phiếu kiểm kê đang
-     * kiểm. Câu từ chối nêu số phiếu kiểm kê (phiếu nháp chưa có số thì nêu tên).
-     */
-    public void requireNotFrozen(String resource, Long id) {
+    /** Báo lỗi nếu phiếu động tới phòng đang có phiếu kiểm kê chưa duyệt xong. */
+    public void requireNotFrozen(String resource, Long id, Long schoolId) {
         List<String> touches = TOUCHES.get(resource);
         if (touches == null || id == null) {
             return;
         }
         Object[] ids = Collections.nCopies(touches.size(), (Object) id).toArray();
-        Map<String, Object> session = countingSession(String.join(" UNION ", touches), ids);
+        Room storeroom = schoolId == null ? null : rooms.storeroomOf(schoolId);
+        String touched = String.join(" UNION ", touches)
+                .replace(STOREROOM, storeroom == null ? "NULL" : String.valueOf(storeroom.getId()));
+        Map<String, Object> session = countingSession(touched, ids);
         if (session != null) {
             throw new FieldValidationException("lines", message(session));
         }
     }
 
-    /**
-     * Từ chối (422) nếu đưa một tài sản MỚI vào {@code (trường, phòng)} đang kiểm kê — khai tay, nhập từ tệp. Tài sản
-     * thêm giữa chừng không có trong danh sách đã chụp của phiếu kiểm kê, nên biên bản sẽ lệch với sổ.
-     */
+    /** Báo lỗi nếu thêm thiết bị mới vào nơi đang kiểm kê, dùng khi khai tay và nhập từ tệp. */
     public void requirePlaceNotFrozen(Long schoolId, Long roomId, String field) {
         if (schoolId == null) {
             return;
@@ -77,10 +79,7 @@ public class InventoryFreeze {
         }
     }
 
-    /**
-     * Từ chối (422) nếu SỬA hồ sơ một tài sản đang nằm trong {@code (trường, phòng)} đang kiểm kê (KK-T08, TS-T14): hồ sơ
-     * sửa giữa chừng làm biên bản lệch với bản sổ tổ kiểm kê đã chụp. Đổi tài sản qua kiểm kê thì chờ phiếu hoàn tất.
-     */
+    /** Báo lỗi nếu sửa hồ sơ thiết bị đang nằm trong phòng có phiếu kiểm kê chưa duyệt xong. */
     public void requireItemNotFrozen(Long schoolId, Long roomId, String field) {
         if (schoolId == null) {
             return;
@@ -97,9 +96,9 @@ public class InventoryFreeze {
                 .formatted(scope(session), which(session));
     }
 
-    /** Phiếu kiểm kê đang kiểm động tới một trong các cặp (trường, phòng) mà câu {@code touched} trả về. */
+    /** Phiếu kiểm kê chưa duyệt xong có phạm vi chứa một trong các cặp (trường, phòng) của câu {@code touched}. */
     private Map<String, Object> countingSession(String touched, Object[] touchedArgs) {
-        // Kiểm kê toàn cơ sở (271) chỉ khoá phòng / tài sản của cơ sở đó (tài sản chưa có phòng → cơ sở chính).
+        // Kiểm kê toàn cơ sở chỉ khoá phòng của cơ sở đó, chưa có phòng thì tính vào cơ sở chính.
         String sql = "SELECT s.code, s.title, r.name AS room, c.name AS campus FROM inventory_sessions s"
                 + " LEFT JOIN rooms r ON r.id = s.room_id LEFT JOIN campuses c ON c.id = s.campus_id"
                 + " WHERE s.status IN (" + String.join(",", Collections.nCopies(COUNTING.size(), "?")) + ")"
@@ -134,7 +133,6 @@ public class InventoryFreeze {
     }
 
     static String message(Map<String, Object> session) {
-        return "Đang kiểm kê %s theo %s — số liệu đang khoá. Hãy hoàn tất hoặc hủy phiếu kiểm kê trước khi trình hay duyệt phiếu này; nếu không mở được phiếu nháp, liên hệ cán bộ thiết bị đang lập phiếu"
-                .formatted(scope(session), which(session));
+        return "Đang kiểm kê %s theo %s — số liệu đang khoá.".formatted(scope(session), which(session));
     }
 }

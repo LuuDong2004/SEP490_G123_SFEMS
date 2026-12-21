@@ -11,11 +11,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Một bước trong vòng đời của một phiếu: ai, lúc nào, từ trạng thái nào sang
- * trạng thái nào, nói gì.
- *
- * <p>Chỉ thêm, không bao giờ sửa hay xoá — đây là vết, và một vết sửa được thì
- * không còn là vết.
+ * Một bước trong vòng đời của phiếu: ai làm, lúc nào, đổi trạng thái ra sao, ghi chú gì. Chỉ thêm, không sửa hay xoá.
  */
 @Entity
 @Table(name = "voucher_events")

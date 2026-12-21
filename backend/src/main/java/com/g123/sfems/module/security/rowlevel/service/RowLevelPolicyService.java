@@ -33,24 +33,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Writing policies down: the ordinary CRUD half of the feature, plus the two
- * things that make it safe to expose to a person.
- *
- * <p><b>Every write is compiled before it is stored.</b> A tree that will not
- * compile is refused with a {@code 422} naming the node at fault, and that
- * refusal is what keeps the quarantine path at startup a rarity rather than a
- * routine occurrence: policies only break later because the <em>schema</em>
- * moved, never because somebody typed something impossible.
- *
- * <p><b>Every write is recorded.</b> The audit table has no foreign key to the
- * policy table, so the trail of a deleted policy survives it — which is the
- * trail most worth having.
+ * Thêm, sửa, xoá chính sách phạm vi dòng. Điều kiện luôn được biên dịch thử trước khi lưu, sai thì trả 422 chỉ đúng nút sai.
+ * Mọi thay đổi đều ghi nhật ký. Bảng nhật ký không có khoá ngoại tới chính sách nên còn lại sau khi chính sách bị xoá.
  */
 @Service
 @Transactional(readOnly = true)
 public class RowLevelPolicyService {
 
-    /** Sort properties the list endpoint accepts; anything else is ignored. */
+    /** Cột được sắp xếp ở danh sách. Cột khác bị bỏ qua. */
     private static final Set<String> SORTABLE =
             Set.of("id", "kind", "resource", "action", "name", "policyGroup", "enabled", "createdAt", "updatedAt");
 
@@ -64,15 +54,11 @@ public class RowLevelPolicyService {
     private final ScopeTreeCodec codec;
     private final ObjectMapper mapper;
 
-    // Both reached through their own feature's service rather than its
-    // repository, which also means an unknown id produces the same 404 that
-    // resource's own endpoints would.
+    // Đọc qua service của phân hệ đó để id không tồn tại trả 404 giống API của phân hệ.
     private final RoleService roleService;
     private final UserService userService;
 
-    // Announces that the policy set moved. An event rather than a call into the
-    // cache, for the same reason AuthoritiesChanged is one: the cache is the
-    // thing that has to react, and a direct dependency each way is a cycle.
+    // Báo bộ chính sách đã đổi. Dùng sự kiện để không phụ thuộc vòng với bộ nhớ đệm.
     private final ApplicationEventPublisher events;
 
     public RowLevelPolicyService(RowLevelPolicyRepository repository,
@@ -117,15 +103,11 @@ public class RowLevelPolicyService {
         RowLevelRegistry.Managed resource = resource(request.resource());
         Role role = role(kind, request.role());
 
-        // Compiled before it is stored. Refusing here is the whole difference
-        // between "policies are data an administrator edits" and "policies are
-        // data an administrator can break the application with".
         ScopeTree tree = codec.parse(request.scope());
         compiler.compile(resource, action, tree);
 
-        // The check clause, or the using clause standing in for it. Compiled
-        // either way, so a field that only exists after the flush is caught
-        // whichever tree ends up governing the saved state.
+        // Không khai điều kiện sau khi ghi thì dùng lại điều kiện đọc, nhưng vẫn phải qua compileCheck để bắt cột chỉ có
+        // giá trị sau khi lưu.
         ScopeTree checkTree = request.checkScope() == null ? null : codec.parse(request.checkScope());
         compiler.compileCheck(resource, action, checkTree == null ? tree : checkTree);
 
@@ -173,38 +155,31 @@ public class RowLevelPolicyService {
             compiler.compile(resource, action, tree);
             policy.setScope(codec.write(tree));
         }
-        if (request.checkScope() != null) {
-            // An empty tree clears the override and goes back to "same as
-            // USING"; anything else becomes the check clause in its own right.
+        if (request.checkScope() != null && request.checkScope().isNull()) {
+            policy.setCheckScope(null);
+        } else if (request.checkScope() != null) {
             ScopeTree checkTree = codec.parse(request.checkScope());
             compiler.compileCheck(resource, action, checkTree);
             policy.setCheckScope(codec.write(checkTree));
         }
         if (request.scope() != null || request.checkScope() != null) {
-            // Whichever half moved, the effective check has to still compile:
-            // a new using clause becomes the check clause when there is no
-            // override, and a cleared override falls back to it.
+            // Đổi nửa nào thì điều kiện sau khi ghi đang có hiệu lực cũng phải biên dịch lại được.
             compiler.compileCheck(resource, action, codec.parse(policy.effectiveCheckScope()));
         }
         if (request.scope() == null && request.checkScope() == null && request.action() != null) {
-            // Neither tree changed but the action did, and notCheckSafe only
-            // applies to a write policy's check clause. Re-compiling is what
-            // stops a read policy on `createdAt` being turned into a write
-            // policy that refuses every create.
+            // Chỉ đổi thao tác cũng phải biên dịch lại, vì cột như `createdAt` dùng được cho đọc nhưng không dùng được cho ghi.
             compiler.compileCheck(resource, action, codec.parse(policy.effectiveCheckScope()));
         }
         if (request.enabled() != null) {
             if (request.enabled() && request.scope() == null) {
-                // Switching a quarantined policy back on without touching its
-                // condition. Compiled here so the answer is a 422 naming the
-                // node, rather than an apparent success followed by the loader
-                // quietly disabling it again a moment later.
+                // Bật lại chính sách đã bị tự tắt mà không sửa điều kiện: biên dịch thử để trả 422, nếu không thì lưu được
+                // nhưng lần nạp sau lại bị tắt.
                 compiler.compile(resource, action, codec.parse(policy.getScope()));
                 compiler.compileCheck(resource, action, codec.parse(policy.effectiveCheckScope()));
             }
             policy.setEnabled(request.enabled());
             if (request.enabled()) {
-                // It compiled, so whatever the loader objected to is gone.
+                // Biên dịch được rồi nên xoá lý do bị tắt.
                 policy.setInvalidReason(null);
             }
         }
@@ -221,14 +196,12 @@ public class RowLevelPolicyService {
         RowLevelPolicy policy = get(id);
         String before = snapshot(policy);
 
-        // Recorded before the row goes, and the audit table has no foreign key
-        // back to it, so the entry outlives the policy.
+        // Ghi nhật ký trước khi xoá.
         record(policy, RowLevelPolicyAudit.Operation.DELETE, before, null);
         repository.delete(policy);
         announce();
 
-        // Returned so the controller can echo the deleted row: the data
-        // provider parses the DELETE response body.
+        // Trả lại dòng vừa xoá vì giao diện đọc nội dung phản hồi của lệnh DELETE.
         return policy;
     }
 
@@ -236,8 +209,7 @@ public class RowLevelPolicyService {
         return RowLevelPolicyResponse.from(
                 policy,
                 codec.read(policy.getScope()),
-                // Null stays null: the screen has to be able to tell "no
-                // separate check" from "a check that happens to match".
+                // Giữ null để giao diện phân biệt "không khai riêng" với "khai riêng mà giống nhau".
                 policy.getCheckScope() == null ? null : codec.read(policy.getCheckScope()));
     }
 
@@ -269,13 +241,8 @@ public class RowLevelPolicyService {
     }
 
     /**
-     * The role a policy belongs to, and the check that the two kinds do not blur.
-     *
-     * <p>A {@code FILTER} with a role would be escapable by not holding that
-     * role, which is the one thing a prohibition must not be. A {@code SCOPE}
-     * without one would widen nobody. The database says the same thing in
-     * {@code ck_rlp_kind}; saying it here only buys a message instead of a
-     * constraint name.
+     * Vai của chính sách. {@code FILTER} không được gắn vai, vì nếu gắn thì ai không giữ vai đó sẽ thoát lệnh cấm.
+     * {@code SCOPE} bắt buộc có vai. CSDL cũng chặn bằng {@code ck_rlp_kind}.
      */
     private Role role(PolicyKind kind, RoleRef ref) {
         Long id = ref == null ? null : ref.id();
@@ -296,11 +263,10 @@ public class RowLevelPolicyService {
     private static RowLevelPolicyAudit.Operation operationFor(
             RowLevelPolicyPatchRequest request, boolean wasEnabled) {
 
-        // A change that only flips the switch is recorded as what it is, so that
-        // reading the trail does not mean diffing two JSON blobs to find out
-        // that somebody turned a rule off.
+        // Chỉ bật hoặc tắt thì ghi đúng là bật, tắt, không ghi chung là sửa.
         if (request.enabled() != null && request.enabled() != wasEnabled
-                && request.scope() == null && request.role() == null && request.action() == null
+                && request.scope() == null && request.checkScope() == null
+                && request.role() == null && request.action() == null
                 && request.name() == null && request.policyGroup() == null && request.description() == null) {
             return request.enabled()
                     ? RowLevelPolicyAudit.Operation.ENABLE
@@ -321,18 +287,17 @@ public class RowLevelPolicyService {
                 before,
                 after,
                 currentUser(),
-                // Captured rather than joined, so the entry stays readable once
-                // the account is gone.
+                // Lưu cả tên đăng nhập để dòng nhật ký còn đọc được khi tài khoản đã bị xoá.
                 CurrentUser.username().orElse("system")));
     }
 
-    /** The policy as JSON, for the audit trail. */
+    /** Chính sách dạng JSON để ghi nhật ký. */
     private String snapshot(RowLevelPolicy policy) {
         JsonNode node = mapper.valueToTree(toResponse(policy));
         return mapper.writeValueAsString(node);
     }
 
-    /** Who is making the change, off the access token. Null on an unauthenticated call. */
+    /** Người đang thao tác, null khi không có ai đăng nhập. */
     private User currentUser() {
         return CurrentUser.id().map(userService::get).orElse(null);
     }

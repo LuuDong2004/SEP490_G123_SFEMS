@@ -16,18 +16,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Đợt kiểm kê do cơ quan quản lý phát động: Sở cho toàn thành phố, UBND cho các
- * trường trên địa bàn.
- *
- * <p>Đợt không chứa kết quả kiểm kê nào — mỗi trường lập phiếu kiểm kê của mình,
- * gắn vào đợt, và cơ quan phát động xem tiến độ: trường nào đã xong, trường nào
- * chưa. Kiểm kê là việc của trường; cấp trên không ghi kết quả thay trường.
+ * Đợt kiểm kê do cơ quan quản lý phát động. Đợt không chứa kết quả, mỗi trường lập phiếu kiểm kê của mình
+ * gắn vào đợt và cơ quan phát động theo dõi tiến độ.
  */
 @Entity
 @Table(name = "inventory_campaigns")
 public class InventoryCampaign extends BaseEntity {
 
-    /** Duyệt đợt (308): chuyên viên lập nháp rồi trình, Lãnh đạo Sở duyệt thì đợt mới tới các trường. */
+    /** Chuyên viên lập nháp rồi trình, Lãnh đạo Sở duyệt thì đợt mới tới các trường. */
     public enum Status { DRAFT, PENDING, APPROVED }
 
     @Enumerated(EnumType.STRING)
@@ -94,7 +90,7 @@ public class InventoryCampaign extends BaseEntity {
     @Column(nullable = false, length = 255)
     private String title;
 
-    /** Thời điểm chốt số liệu — sổ được đối chiếu tính tới ngày này. */
+    /** Ngày chốt số liệu, sổ được đối chiếu tính tới ngày này. */
     @Column(name = "cutoff_date", nullable = false)
     private LocalDate cutoffDate;
 
@@ -105,14 +101,11 @@ public class InventoryCampaign extends BaseEntity {
     @Column(length = 1000)
     private String note;
 
-    /** Số công văn phát động (vd. 1234/SGDĐT-KHTC) — không bắt buộc. */
+    /** Số công văn phát động, ví dụ 1234/SGDĐT-KHTC. Không bắt buộc. */
     @Column(name = "document_no", length = 100)
     private String documentNo;
 
-    @Column(nullable = false)
-    private boolean closed;
-
-    /** Năm học của đợt (306) — đợt cũ chưa gán thì trống. */
+    /** Năm học của đợt, trống với đợt cũ chưa gán. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "school_year_id")
     private SchoolYear schoolYear;
@@ -171,13 +164,5 @@ public class InventoryCampaign extends BaseEntity {
 
     public void setNote(String note) {
         this.note = note;
-    }
-
-    public boolean isClosed() {
-        return closed;
-    }
-
-    public void setClosed(boolean closed) {
-        this.closed = closed;
     }
 }

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
-/** Translates the parsed query string into a JPA {@link Specification}. */
+/** Dựng điều kiện lọc vai trò từ tham số truy vấn. Cột lọc không biết thì bỏ qua, không báo lỗi. */
 public final class RoleSpecifications {
 
     private RoleSpecifications() {
@@ -34,7 +34,7 @@ public final class RoleSpecifications {
         params.search().ifPresent(term -> specs.add((root, query, cb) -> cb.or(
                 ListParams.foldedLike(cb, root.get("code"), term),
                 ListParams.foldedLike(cb, root.get("name"), term),
-                cb.like(cb.lower(cb.coalesce(root.get("description"), "")), ListParams.likePattern(term), ListParams.LIKE_ESCAPE))));
+                ListParams.foldedLike(cb, root.get("description"), term))));
 
         List<Long> ids = params.ids();
         if (!ids.isEmpty()) {
@@ -75,7 +75,7 @@ public final class RoleSpecifications {
         };
     }
 
-    /** Lọc theo loại tài khoản dùng vai; giá trị lạ → không khớp gì. */
+    /** Lọc theo loại tài khoản dùng vai. Giá trị lạ thì không khớp dòng nào. */
     private static Specification<Role> roleTypeSpec(String value) {
         UserType type = parseType(value);
         return type == null

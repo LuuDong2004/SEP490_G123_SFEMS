@@ -1,21 +1,6 @@
 import { cn } from "@/shared/lib/utils";
 
-/**
- * Vòng xoay chờ dùng chung cho toàn hệ thống.
- *
- * <p>Một vòng tròn nền mờ cộng một cung màu thương hiệu quay tròn. Vẽ bằng SVG
- * chứ không bằng viền CSS: `border-top-color` chỉ tô được trọn một phần tư
- * viền nên cung luôn dài đúng 90°, còn `stroke-dasharray` cho phép chọn độ dài
- * cung — và một cung ngắn đọc ra là "đang chạy" rõ hơn một phần tư vòng.
- *
- * <p><b>Màu lấy từ token, không viết cứng.</b> Cung dùng `--primary` nên nó
- * đổi theo mười bộ màu thương hiệu mà người dùng chọn được; nền vòng dùng
- * `--muted` nên nó đúng ở cả chế độ sáng và tối. Viết cứng một mã màu xanh ở
- * đây là tạo ra đúng một chỗ trong hệ thống không nghe theo bộ token.
- *
- * <p>`aria-label` và `role="status"` để trình đọc màn hình nói được là đang
- * chờ; một vòng xoay không có nhãn với người khiếm thị là một trang im lặng.
- */
+/** Đường kính vòng xoay (px). Màu lấy từ token nên đổi theo bộ màu và chế độ sáng, tối. */
 
 const SIZES = {
   sm: 16,
@@ -35,15 +20,13 @@ export function Spinner({
 }: {
   size?: SpinnerSize;
   className?: string;
-  /** Nhãn cho trình đọc màn hình. Không hiển thị. */
+  /** Nhãn cho trình đọc màn hình, không hiển thị. */
   label?: string;
 }) {
   const px = SIZES[size];
-  // Nét dày theo đường kính (~1/16, làm tròn nửa pixel): 16–24px → 1,5px, 40px → 2,5px, 56px → 3,5px, vòng màn chờ
-  // 112px → 7px. Dày hơn (1/9 trước đây) trông nặng như cục mực; mảnh hơn 1,5px thì vòng nhỏ không thấy.
+  // Độ dày nét khoảng 1/16 đường kính, tối thiểu 1.5px.
   const stroke = Math.max(1.5, Math.round((px / 16) * 2) / 2);
-  // Vòng chuyển sắc kiểu iOS: một dải màu chính đậm dần về đầu cung, phần đuôi tan vào nền — quay với nhịp
-  // nhanh-chậm (không đều) nên trông "sống" hơn vòng quay đều. Mặt nạ tròn khoét giữa thành vòng.
+  // Mặt nạ khoét giữa hình tròn để thành vòng.
   const ring = `radial-gradient(farthest-side, transparent calc(100% - ${stroke}px), #000 calc(100% - ${stroke - 0.5}px))`;
   return (
     <span role="status" aria-label={label} className={cn("relative inline-flex shrink-0", className)} style={{ width: px, height: px }}>
@@ -59,17 +42,10 @@ export function Spinner({
   );
 }
 
-/**
- * Vòng xoay giữa màn hình, chiếm toàn bộ chiều cao khung nhìn.
- *
- * <p>Dành cho lúc vỏ ứng dụng còn chưa dựng — phiên đang được kiểm tra, quyền
- * đang được đọc. Nền lấy từ `--background` nên nó không nháy trắng khi người
- * dùng đang ở chế độ tối.
- */
+/** Vòng xoay giữa màn hình, dùng khi khung ứng dụng chưa dựng xong (đang kiểm tra phiên, đọc quyền). */
 export function FullPageSpinner({ label = "Đang tải" }: { label?: string }) {
-  // Logo Sở giữa một vòng chuyển sắc đang quay — màn chờ lúc vỏ ứng dụng chưa dựng không còn là một vòng xoay trơn.
   return (
-    // Logo + vòng quay chỉ hiện khi chờ quá 0,4 giây (mờ dần vào): chờ ngắn thì chỉ là nền, không chớp một màn logo.
+    // Chờ quá 0.4 giây mới hiện logo và vòng quay, để lần chờ ngắn không bị nháy.
     <div className="bg-background flex h-screen w-full flex-col items-center justify-center gap-5 [&>*]:[animation:hello-fade_.3s_ease-out_.4s_both]">
       <div className="relative flex size-28 items-center justify-center">
         <Spinner size="2xl" label={label} className="absolute inset-0" />
@@ -80,10 +56,7 @@ export function FullPageSpinner({ label = "Đang tải" }: { label?: string }) {
   );
 }
 
-/**
- * Chữ "Đang tải…" kèm vòng quay nhỏ — mọi chỗ báo đang tải trong màn (đầu trang lúc khung xám, ô bảng, khối đang chờ).
- * Không viết chữ "Đang tải…" trơn: không có gì chuyển động thì trông như màn đứng.
- */
+/** Chữ "Đang tải…" kèm vòng quay nhỏ, dùng cho mọi chỗ báo đang tải trong màn. */
 export function LoadingText({ className, label = "Đang tải…" }: { className?: string; label?: string }) {
   return (
     <span className={cn("text-muted-foreground inline-flex items-center gap-2 text-sm", className)}>

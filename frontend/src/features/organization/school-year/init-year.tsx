@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 
 import { kyInstance } from "@/shared/api/data";
 import { errorMessage } from "@/shared/lib/api-error";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Badge } from "@/shared/ui/badge";
@@ -27,7 +28,7 @@ const CLASS_OPTIONS: { value: InitClasses; label: string; hint: string }[] = [
   { value: "EMPTY", label: "Để trống", hint: "Trường tự khai lớp" },
 ];
 
-/** Lớp mới theo kết quả — cùng quy tắc với máy chủ: lên lớp "10A1" → "11A1", lưu ban giữ lớp cũ. */
+/** Lớp mới theo kết quả, cùng quy tắc với backend: lên lớp thì "10A1" thành "11A1", lưu ban thì giữ lớp cũ. */
 function targetClass(p: StudentPlan, o: StudentOutcome): string | null {
   if (o === "REPEAT") return p.fromClass;
   if (o !== "PROMOTE") return null;
@@ -35,10 +36,10 @@ function targetClass(p: StudentPlan, o: StudentOutcome): string | null {
   return m ? `${Number(m[1]) + 1}${m[2]}` : p.fromClass;
 }
 
-/** Kết quả mặc định: đã nghỉ không chuyển, lớp cuối cấp ra trường, còn lại lên lớp. */
+/** Kết quả mặc định: đã nghỉ thì không chuyển, lớp cuối cấp thì ra trường, còn lại lên lớp. */
 const defaultOutcome = (p: StudentPlan): StudentOutcome => (!p.active ? "LEAVE" : p.lastGrade ? "GRADUATE" : "PROMOTE");
 
-/** Kết quả chọn được cho một em: lớp cuối cấp thì ra trường thay cho lên lớp. */
+/** Các kết quả chọn được cho một học sinh. */
 const outcomesOf = (p: StudentPlan): StudentOutcome[] => [p.lastGrade ? "GRADUATE" : "PROMOTE", "REPEAT", "LEAVE"];
 
 const OUTCOME_VARIANT: Record<StudentOutcome, "success" | "warning" | "info" | "neutral"> = {
@@ -49,12 +50,10 @@ const OUTCOME_VARIANT: Record<StudentOutcome, "success" | "warning" | "info" | "
 };
 
 /**
- * Khai dữ liệu năm học mới (năm vừa thành hiện hành) cho trường của người dùng: lớp, học sinh (khi lên lớp tự động), phân công giáo viên,
- * điều chỉnh chuẩn chép từ năm liền trước.
- * Việc của từng trường — Sở không khởi tạo thay.
- *
- * <p>Lên lớp có chuyển học sinh thì qua bước <b>rà soát</b> trước: bảng mọi học sinh năm trước với kết quả mặc định, trường
- * sửa từng em (lưu ban, nghỉ học, chuyển trường) hoặc nhiều em một lúc, rồi mới bấm Nâng lớp. Chưa bấm thì chưa ghi gì.
+ * Hộp khai dữ liệu năm học mới của trường: lớp, học sinh, phân công giáo viên, điều chỉnh chuẩn chép từ năm liền
+ * trước.
+ * Có chuyển học sinh thì qua bước rà soát trước: trường sửa kết quả từng em rồi mới nâng lớp. Chưa bấm thì chưa ghi
+ * gì.
  */
 export function InitYearDialog({ fromYear, target, onClose, onDone }: {
   fromYear?: string;
@@ -70,14 +69,14 @@ export function InitYearDialog({ fromYear, target, onClose, onDone }: {
   const [adjustments, setAdjustments] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Bước rà soát học sinh: danh sách năm trước và kết quả trường đã chọn cho từng em.
+  // Bước rà soát: danh sách học sinh năm trước và kết quả đã chọn cho từng em.
   const [plan, setPlan] = useState<StudentPlan[] | null>(null);
   const [outcomes, setOutcomes] = useState<Record<number, StudentOutcome>>({});
-  // Lớp mới trường chọn khác lớp mặc định (VD 10A1 lên 11A2). Không có = lớp theo kết quả.
+  // Lớp mới trường chọn khác lớp mặc định, ví dụ 10A1 lên 11A2.
   const [moves, setMoves] = useState<Record<number, string>>({});
   const review = classes === "PROMOTE" && students;
 
-  /** Mở bước rà soát: đọc danh sách học sinh năm trước (chưa ghi gì). */
+  /** Mở bước rà soát, chỉ đọc danh sách học sinh năm trước. */
   const openReview = async () => {
     setBusy(true);
     setError(null);
@@ -125,7 +124,7 @@ export function InitYearDialog({ fromYear, target, onClose, onDone }: {
           + (r.left > 0 ? ` · ${r.left} không chuyển` : "")
           + ` · ${r.assignments} phân công · ${r.adjustments} điều chỉnh`,
       });
-      // Em chưa chuyển được (lớp mới đã có học sinh từ trước): báo riêng để trường không tưởng đã đủ.
+      // Học sinh chưa chuyển được vì lớp mới đã có học sinh từ trước, phải báo riêng.
       if (r.unplaced > 0) {
         notify?.({
           type: "error",
@@ -194,17 +193,14 @@ export function InitYearDialog({ fromYear, target, onClose, onDone }: {
           {error ? <p className="text-destructive-text">{error}</p> : null}
         </div>
         <DialogFooter>
-          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
           {review ? (
-            // Nút "Tiếp: rà soát học sinh"
             <Button type="button" disabled={busy} onClick={() => void openReview()}>
               {busy ? <Loader2 className="animate-spin" /> : null}
               Tiếp: rà soát học sinh
               <ArrowRight />
             </Button>
           ) : (
-            // Nút "Khai dữ liệu"
             <Button type="button" disabled={busy} onClick={() => void run()}>
               {busy ? <Loader2 className="animate-spin" /> : null}
               Khai dữ liệu
@@ -217,8 +213,8 @@ export function InitYearDialog({ fromYear, target, onClose, onDone }: {
 }
 
 /**
- * Bước rà soát học sinh trước khi nâng lớp: mỗi dòng một em năm trước — lớp cũ, kết quả, lớp mới. Lọc theo lớp, tìm theo mã
- * hoặc tên; chọn nhiều dòng để đổi kết quả một lúc. Dòng trường đã đổi khác mặc định được tô nền.
+ * Bước rà soát học sinh trước khi nâng lớp: mỗi dòng một em với lớp cũ, kết quả, lớp mới.
+ * Chọn nhiều dòng để đổi kết quả một lúc. Dòng đã đổi khác mặc định được tô nền.
  */
 function StudentReview({ target, fromYear, plan, outcomes, setOutcomes, moves, setMoves, busy, error, onBack, onClose, onRun }: {
   target: { id: number; name: string };
@@ -238,7 +234,7 @@ function StudentReview({ target, fromYear, plan, outcomes, setOutcomes, moves, s
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const classes = useMemo(() => [...new Set(plan.map((p) => p.fromClass))], [plan]);
-  // Lớp năm trước theo khối — lớp mới chọn được: lên lớp = lớp lên khối của các lớp cùng khối, lưu ban = các lớp cùng khối.
+  // Các lớp năm trước theo khối, dùng để tính các lớp mới chọn được.
   const byGrade = useMemo(() => {
     const map = new Map<string, StudentPlan[]>();
     for (const p of plan) if (!map.has(p.grade) || !map.get(p.grade)!.some((x) => x.fromClass === p.fromClass)) {
@@ -256,9 +252,9 @@ function StudentReview({ target, fromYear, plan, outcomes, setOutcomes, moves, s
     return o === "PROMOTE" || o === "REPEAT" ? (moves[p.studentId] ?? targetClass(p, o)) : null;
   };
   const outcomeOf = (p: StudentPlan) => outcomes[p.studentId] ?? p.outcome;
-  const q = query.trim().toLowerCase();
+  const q = fold(query.trim());
   const rows = plan.filter((p) => (klass === "all" || p.fromClass === klass)
-    && (!q || p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)));
+    && (!q || fold(p.code).includes(q) || fold(p.name).includes(q)));
   const counts = plan.reduce<Record<StudentOutcome, number>>((acc, p) => {
     acc[outcomeOf(p)] += 1;
     return acc;
@@ -267,7 +263,7 @@ function StudentReview({ target, fromYear, plan, outcomes, setOutcomes, moves, s
   const changed = plan.filter(isChanged).length;
   const allPicked = rows.length > 0 && rows.every((p) => picked.has(p.studentId));
 
-  // Đổi kết quả thì lớp mới về lớp theo kết quả mới.
+  // Đổi kết quả thì lớp mới tính lại theo kết quả đó.
   const clearMoves = (ids: number[]) => setMoves((cur) => {
     const next = { ...cur };
     for (const id of ids) delete next[id];
@@ -283,7 +279,7 @@ function StudentReview({ target, fromYear, plan, outcomes, setOutcomes, moves, s
     else next[p.studentId] = c;
     return next;
   });
-  /** Xếp các dòng đang chọn vào một lớp mới — chỉ dòng có lớp đó trong lựa chọn của mình (đúng khối). */
+  /** Xếp các dòng đang chọn vào một lớp mới, chỉ áp cho dòng được chọn lớp đó (đúng khối). */
   const movePicked = (c: string) => {
     for (const p of plan) {
       if (picked.has(p.studentId) && choicesOf(p, outcomeOf(p)).includes(c)) setMove(p, c);
@@ -292,7 +288,7 @@ function StudentReview({ target, fromYear, plan, outcomes, setOutcomes, moves, s
   };
   const pickedChoices = [...new Set(plan.filter((p) => picked.has(p.studentId)).flatMap((p) => choicesOf(p, outcomeOf(p))))]
     .sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
-  /** Đổi kết quả các dòng đang chọn. "ADVANCE" = lên lớp, lớp cuối cấp thì ra trường. */
+  /** Đổi kết quả các dòng đang chọn. "ADVANCE" là lên lớp, lớp cuối cấp thì ra trường. */
   const setPicked_ = (o: StudentOutcome | "ADVANCE") => {
     setOutcomes((cur) => {
       const next = { ...cur };
@@ -347,11 +343,8 @@ function StudentReview({ target, fromYear, plan, outcomes, setOutcomes, moves, s
         {picked.size > 0 ? (
           <div className="bg-primary/[0.06] flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-sm">
             <span className="font-medium">Đã chọn {picked.size} học sinh:</span>
-            {/* Nút "Lên lớp / ra trường" (các dòng đã chọn) */}
             <Button type="button" size="sm" variant="outline" onClick={() => setPicked_("ADVANCE")}>Lên lớp / ra trường</Button>
-            {/* Nút "Lưu ban" (các dòng đã chọn) */}
             <Button type="button" size="sm" variant="outline" onClick={() => setPicked_("REPEAT")}>Lưu ban</Button>
-            {/* Nút "Không chuyển" (các dòng đã chọn) */}
             <Button type="button" size="sm" variant="outline" onClick={() => setPicked_("LEAVE")}>Không chuyển</Button>
             {pickedChoices.length > 0 ? (
               <Select value="" onValueChange={movePicked}>
@@ -361,7 +354,6 @@ function StudentReview({ target, fromYear, plan, outcomes, setOutcomes, moves, s
                 </SelectContent>
               </Select>
             ) : null}
-            {/* Nút "Bỏ chọn" */}
             <Button type="button" size="sm" variant="ghost" onClick={() => setPicked(new Set())}>Bỏ chọn</Button>
           </div>
         ) : null}
@@ -439,9 +431,7 @@ function StudentReview({ target, fromYear, plan, outcomes, setOutcomes, moves, s
             {plan.length} học sinh{changed > 0 ? ` · đã đổi ${changed} em khác mặc định` : ""}
           </span>
           <div className="flex gap-2">
-            {/* Nút "Quay lại" */}
             <Button type="button" variant="outline" disabled={busy} onClick={onBack}><ArrowLeft />Quay lại</Button>
-            {/* Nút "Nâng lớp" */}
             <Button type="button" disabled={busy} onClick={onRun}>
               {busy ? <Loader2 className="animate-spin" /> : null}
               Nâng lớp

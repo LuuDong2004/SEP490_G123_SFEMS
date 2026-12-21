@@ -7,20 +7,14 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Chính sách mật khẩu (HSMT 3.6; HSDT TL4.1.11 — chính sách mật khẩu).
- *
- * <p>Ít nhất 8 ký tự (12 với tài khoản quyền cao — {@link #PRIVILEGED_ROLES}), có chữ hoa, chữ thường, chữ số và
- * một ký tự đặc biệt; không chứa tên đăng nhập, không chứa dãy liên tiếp ("1234", "abcd", "aaaa") và phần chữ
- * không phải một mật khẩu phổ biến ("Password@1", "Admin@123"). Kiểm ở server cho MỌI đường đặt mật khẩu — tạo
- * tài khoản, quản trị đặt lại, tự đổi, quên mật khẩu — vì một form quên kiểm là một lối vòng. Đăng nhập KHÔNG
- * kiểm: luật mới không khoá ai ở ngoài, chỉ áp từ lần đặt kế tiếp.
- *
- * <p>Câu từ chối nói đúng điều còn thiếu, không phải "mật khẩu không hợp lệ": người đặt mật khẩu cần biết phải
- * thêm gì. Frontend có bản sao các luật ở {@code shared/lib/password-policy.ts} — đổi một bên phải đổi bên kia.
+ * Chính sách mật khẩu: ít nhất 8 ký tự (12 với {@link #PRIVILEGED_ROLES}), đủ chữ hoa, chữ thường, chữ số, ký tự đặc
+ * biệt, không chứa tên đăng nhập, dãy liên tiếp ("1234", "aaaa") hay mật khẩu phổ biến.
+ * Kiểm ở mọi nơi đặt mật khẩu, không kiểm khi đăng nhập để mật khẩu cũ vẫn dùng được.
+ * Frontend có bản sao ở {@code shared/lib/password-policy.ts}, sửa một bên phải sửa bên kia.
  */
 public final class PasswordPolicy {
 
-    /** Vai đọc / ghi dữ liệu toàn ngành hoặc quản trị hệ thống. */
+    /** Vai trò được đọc / ghi dữ liệu toàn ngành hoặc quản trị hệ thống. */
     public static final Set<String> PRIVILEGED_ROLES = Set.of("ADMIN", "SO_SPECIALIST", "SO_LEADER");
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -29,7 +23,7 @@ public final class PasswordPolicy {
     public static final int PRIVILEGED_MIN_LENGTH = 12;
     public static final int MAX_LENGTH = 128;
 
-    /** Phần chữ (bỏ số, ký tự đặc biệt) của mật khẩu hay bị đoán nhất. */
+    /** Phần chữ của các mật khẩu phổ biến (đã bỏ số và ký tự đặc biệt). */
     private static final Set<String> COMMON = Set.of(
             "password", "passw", "pass", "matkhau", "admin", "administrator", "qwerty", "qwertyuiop", "asdfgh",
             "abc", "abcabc", "iloveyou", "welcome", "letmein", "login", "user", "test", "demo", "root", "master",
@@ -39,11 +33,7 @@ public final class PasswordPolicy {
     private PasswordPolicy() {
     }
 
-    /**
-     * Mật khẩu bỏ mọi khoảng trắng ("hệ thống tự xoá khoảng trắng"): dấu cách gõ nhầm đầu / cuối, hay
-     * dán kèm xuống dòng, không thành một mật khẩu khác với cái người dùng nghĩ mình đặt. Áp ở MỌI chỗ nhận mật
-     * khẩu — đặt, đổi, đăng nhập — để hai phía luôn so cùng một chuỗi.
-     */
+    /** Bỏ mọi khoảng trắng trong mật khẩu. Phải gọi ở cả nơi đặt, đổi và đăng nhập để hai bên so cùng một chuỗi. */
     public static String strip(String password) {
         return password == null ? null : password.replaceAll("\\s+", "");
     }
@@ -93,8 +83,7 @@ public final class PasswordPolicy {
     }
 
     /**
-     * Mật khẩu tạm máy sinh cho tài khoản phía trường: 10 ký tự đủ bốn loại, bỏ ký tự dễ nhầm (I, l, O, 0, 1), và
-     * sinh lại tới khi qua đúng luật ở trên — một dãy ngẫu nhiên vẫn có thể ra "2345".
+     * Mật khẩu tạm 10 ký tự cho tài khoản phía trường, bỏ ký tự dễ nhầm (I, l, O, 0, 1). Sinh lại tới khi đạt chính sách.
      */
     public static String temporary() {
         String upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -116,12 +105,12 @@ public final class PasswordPolicy {
                 check("password", candidate, null);
                 return candidate;
             } catch (FieldValidationException retry) {
-                // dãy liên tiếp hoặc lặp — sinh lại
+                // Trúng dãy liên tiếp hoặc lặp thì sinh lại.
             }
         }
     }
 
-    /** Bốn ký tự liền nhau tăng dần, giảm dần hoặc giống nhau (không phân biệt hoa thường). */
+    /** Có bốn ký tự liền nhau tăng dần, giảm dần hoặc giống nhau không, không phân biệt hoa thường. */
     static boolean hasRun(String password) {
         String s = password.toLowerCase(Locale.ROOT);
         int up = 1;

@@ -9,13 +9,13 @@ export const DOCUMENT_ROLE_LABELS: Record<string, string> = {
   reference: "Văn bản hợp nhất / tham khảo",
 };
 
-/** Loại một lần sửa danh mục (bộ lập bằng "Lập bộ mới"). */
+/** Loại của một lần sửa danh mục. */
 export const REVISION_KIND_LABELS: Record<string, string> = {
   AMENDMENT: "Sửa đổi, bổ sung",
   CORRECTION: "Đính chính",
 };
 
-/** Căn cứ tính số lượng — cách phụ lục thông tư ghi cột "Số lượng". */
+/** Căn cứ tính số lượng, theo cột "Số lượng" của phụ lục thông tư. */
 export const NORM_BASIS_LABELS: Record<string, string> = {
   per_class: "Theo lớp",
   per_student: "Theo nhóm học sinh",
@@ -27,7 +27,7 @@ export const NORM_BASIS_LABELS: Record<string, string> = {
 
 type Ref = { id: number; code: string; name: string } | null;
 
-/** Một dòng của Danh mục thiết bị dạy học tối thiểu — một dòng phụ lục thông tư. */
+/** Một dòng của Danh mục thiết bị dạy học tối thiểu, ứng với một dòng phụ lục thông tư. */
 export type EquipmentNorm = {
   id: number;
   code: string;
@@ -54,26 +54,25 @@ export type EquipmentNorm = {
   description: string | null;
   forTeacher: boolean;
   forStudent: boolean;
-  /** Nhóm tự chọn (phương án thay thế, môn thể thao tự chọn) — không vào đủ / thiếu. */
+  /** Nhóm tự chọn (phương án thay thế, môn thể thao tự chọn), không tính đủ hay thiếu. */
   optional: boolean;
   sourceDocument: { id: number; documentNo: string; documentName: string | null } | null;
-  /** Áp dụng từ ngày (changelog 267). */
+  /** Áp dụng từ ngày. */
   effectiveFrom: string;
-  /** Thôi áp dụng từ ngày (không tính ngày này); null = còn áp dụng. */
+  /** Thôi áp dụng từ ngày này. Null là còn áp dụng. */
   effectiveTo: string | null;
-  /** Dòng mà dòng này thay. */
+  /** Dòng bị dòng này thay thế. */
   replacesId: number | null;
-  /** Dòng thay dòng này (có thì "Đổi từ …", không thì "Bỏ từ …"). */
+  /** Dòng thay thế dòng này. Không có nghĩa là dòng bị bỏ hẳn. */
   replacedById: number | null;
-  /** Văn bản căn cứ của lần bỏ / thay. */
+  /** Văn bản căn cứ khi bỏ hoặc thay dòng. */
   endDocument: { id: number; documentNo: string; documentName: string | null } | null;
-  /** Điều chỉnh của dòng (changelog 276). */
   adjustment: NormAdjustment;
   createdAt: string;
   updatedAt: string | null;
 };
 
-/** Kiểu điều chỉnh của một dòng danh mục tối thiểu (changelog 276) — Sở khai tay. */
+/** Kiểu điều chỉnh của một dòng danh mục tối thiểu, do Sở khai. */
 export type AdjustKind = "NONE" | "REDUCE" | "SUBSTITUTE" | "SHARED" | "CHOOSE_IN_GROUP";
 
 export const ADJUST_KIND_LABELS: Record<AdjustKind, string> = {
@@ -84,7 +83,7 @@ export const ADJUST_KIND_LABELS: Record<AdjustKind, string> = {
   CHOOSE_IN_GROUP: "Chọn trong nhóm",
 };
 
-/** Đối tượng tính của mức sau giảm — cùng bộ với `normBasis`, gọi theo danh từ ("Học sinh"). */
+/** Đối tượng tính của mức sau khi giảm, cùng bộ giá trị với `normBasis`. */
 export const ADJUST_BASIS_LABELS: Record<string, string> = {
   per_student: "Học sinh",
   per_class: "Lớp",
@@ -98,29 +97,32 @@ type CatalogRef = { id: number; code: string | null; name: string };
 
 export type NormAdjustment = {
   kind: AdjustKind;
-  /** Giảm: còn bao nhiêu, theo đối tượng nào, mỗi bao nhiêu đối tượng, khi nào. */
+  /** Kiểu Giảm: còn bao nhiêu, theo đối tượng nào, mỗi bao nhiêu đối tượng, với điều kiện gì. */
   quantity: number | null;
   basis: string | null;
   basisSize: number | null;
   condition: string | null;
-  /** Thay thế: thiết bị của danh mục, hoặc hình thức khác. */
+  /** Kiểu Thay thế: thay bằng thiết bị trong danh mục hoặc hình thức khác. */
   substituteCatalog: CatalogRef | null;
   substituteText: string | null;
-  /** Trường đã có thứ thay thế thì không tính thiết bị này. */
+  /** Trường đã có thứ thay thế thì không tính thiết bị này nữa. */
   substituteRequired: boolean;
-  /** Chọn trong nhóm. */
+  /** Kiểu Chọn trong nhóm. */
   group: string | null;
   groupPick: number | null;
   /** Câu căn cứ trong thông tư. */
   basisText: string | null;
-  /** Dùng chung với. */
+  /** Kiểu Dùng chung: dùng chung với các thiết bị nào. */
   shared: CatalogRef[];
 };
 
-/** Gợi ý điều chỉnh đọc từ ghi chú — `GET /equipment_norms/adjustment-suggestion`; `kind` trống là không có. */
+/**
+ * Gợi ý điều chỉnh đọc từ ghi chú (`GET /equipment_norms/adjustment-suggestion`). `kind` trống là không có
+ * gợi ý.
+ */
 export type AdjustmentSuggestion = Partial<Omit<NormAdjustment, "kind" | "substituteCatalog" | "shared">> & { kind: AdjustKind | null };
 
-/** Một nhóm "chọn trong nhóm" — `GET /equipment_norms/adjust-groups`. */
+/** Một nhóm của kiểu Chọn trong nhóm (`GET /equipment_norms/adjust-groups`). */
 export type AdjustGroup = { name: string; pick: number | null; items: { id: number; name: string }[] };
 
 /** Lọc hiệu lực của màn danh mục tối thiểu. */
@@ -133,7 +135,7 @@ export const NORM_VALIDITY_LABELS: Record<NormValidity, string> = {
   all: "Tất cả",
 };
 
-/** "1 Bộ / 2 học sinh" — một mức định mức đọc được. */
+/** Viết một mức định mức, ví dụ "1 Bộ / 2 học sinh". */
 export function ratioLabel(quantity: number | null | undefined, unit: string | null | undefined, size: number | null | undefined,
   basis: string | null | undefined): string {
   if (quantity == null) return "—";
@@ -141,28 +143,28 @@ export function ratioLabel(quantity: number | null | undefined, unit: string | n
   return `${quantity}${unit ? ` ${unit}` : ""} / ${size && size > 1 ? size : 1}${per ? ` ${per}` : ""}`;
 }
 
-/** Số dòng của một môn — `GET /equipment_norms/groups`. */
+/** Số dòng của một môn (`GET /equipment_norms/groups`). */
 export type NormSubjectGroup = {
   subjectId: number | null;
   subjectCode: string | null;
   subjectName: string | null;
-  /** Số DÒNG phụ lục. */
+  /** Số dòng phụ lục. */
   count: number;
-  /** Số THIẾT BỊ khác nhau — một thiết bị có thể ghi ở nhiều chủ đề / lớp. */
+  /** Số thiết bị khác nhau. Một thiết bị có thể ghi ở nhiều chủ đề, nhiều lớp. */
   catalogs: number;
 };
 
-/** Một lựa chọn của ô lọc Chủ đề — `GET /equipment_norms/topics`. */
+/** Một lựa chọn của ô lọc Chủ đề (`GET /equipment_norms/topics`). */
 export type TopicOption = { subjectId: number | null; subjectName: string | null; kind: "topic" | "section"; value: string; count: number };
 
-/** Các lớp của từng cấp học — lọc "Lớp" trên màn danh mục tối thiểu. */
+/** Các lớp của từng cấp học. */
 export const LEVEL_GRADES: Record<string, number[]> = {
   TH: [1, 2, 3, 4, 5],
   THCS: [6, 7, 8, 9],
   THPT: [10, 11, 12],
 };
 
-/** "6,7,8,9" → "Lớp 6–9"; "6,8" → "Lớp 6, 8"; trống → "Mọi lớp". */
+/** "6,7,8,9" thành "Lớp 6–9", "6,8" thành "Lớp 6, 8", trống hoặc đủ cả cấp thành "Mọi lớp". */
 export function gradesLabel(gradeLevels: string | null | undefined, level?: string | null): string {
   if (!gradeLevels) return "Mọi lớp";
   const grades = gradeLevels.split(",").map(Number).sort((a, b) => a - b);
@@ -172,10 +174,7 @@ export function gradesLabel(gradeLevels: string | null | undefined, level?: stri
   return contiguous ? `Lớp ${grades[0]}–${grades[grades.length - 1]}` : `Lớp ${grades.join(", ")}`;
 }
 
-/**
- * Số lượng đọc được: nguyên văn của phụ lục ("01/4 đến 6HS") nếu có, không thì dựng từ phần đã
- * hiểu ("2 / lớp").
- */
+/** Số lượng để hiển thị: lấy nguyên văn của phụ lục, không có thì ghép từ số lượng và căn cứ tính. */
 export function quantityLabel(n: Pick<EquipmentNorm, "quantityText" | "minQuantity" | "normBasis" | "basisSize">): string {
   if (n.quantityText) return n.quantityText;
   if (n.minQuantity == null) return "—";

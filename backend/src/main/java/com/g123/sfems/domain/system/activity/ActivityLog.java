@@ -7,11 +7,8 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Một thao tác làm thay đổi dữ liệu, hoặc một lần xuất dữ liệu (HSMT 3.9.6).
- *
- * <p>Chỉ đọc qua JPA: dòng được GHI bằng một lệnh {@code INSERT} trần ở tầng web
- * ({@code ActivityLogInterceptor}), sau khi response đã xong, để việc ghi nhật ký
- * không bao giờ làm hỏng hay chậm chính thao tác được ghi.
+ * Nhật ký một thao tác làm thay đổi dữ liệu hoặc một lần xuất dữ liệu. Chỉ đọc qua JPA.
+ * {@code ActivityLogInterceptor} ghi bằng INSERT sau khi response xong, để lỗi ghi nhật ký không làm hỏng thao tác.
  */
 @Entity
 @Table(name = "activity_logs")
@@ -50,14 +47,14 @@ public class ActivityLog {
     @Column(length = 64)
     private String ip;
 
-    /** Lần xuất: XLSX (máy chủ), PDF hoặc CSV (trình duyệt báo lên). Thao tác khác: trống. */
+    /** Định dạng của lần xuất: XLSX, PDF hoặc CSV. Trống với thao tác khác. */
     @Column(name = "export_format", length = 10)
     private String exportFormat;
 
     @Column(name = "row_count")
     private Integer rowCount;
 
-    /** Lần xuất: phạm vi / bộ lọc của dữ liệu đã xuất. */
+    /** Phạm vi, bộ lọc của lần xuất. */
     @Column(length = 1000)
     private String detail;
 

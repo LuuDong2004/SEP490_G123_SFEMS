@@ -15,12 +15,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Ai duyệt được bước đang chờ của một phiếu — MỘT luật cho cả thông báo "phiếu chờ duyệt" ({@link VoucherProgressNotifier})
- * lẫn dòng "Người duyệt" trên màn chi tiết phiếu.
- *
- * <p>Cùng luật với {@link VoucherWorkflow#inTier} cộng mã quyền {@code <loại phiếu>:approve}: bước TRƯỜNG — tài khoản của
- * trường đó (lãnh đạo một cơ sở chỉ khi phiếu chỉ chạm cơ sở của mình); bước SỞ — tài khoản của Sở quản lý trường. Chỉ
- * tài khoản đang hoạt động.
+ * Tìm người duyệt được bước đang chờ của một phiếu, dùng cho thông báo và dòng "Người duyệt" trên màn chi tiết.
+ * Phải cùng luật với {@link VoucherWorkflow#inTier} và mã quyền {@code <loại phiếu>:approve}.
  */
 @Component
 public class VoucherApprovers {
@@ -49,7 +45,7 @@ public class VoucherApprovers {
         this.flows = flows;
     }
 
-    /** Id tài khoản duyệt được bước {@code step} của phiếu loại {@code resource} thuộc trường {@code schoolId}. */
+    /** Id các tài khoản duyệt được bước {@code step} của phiếu thuộc trường {@code schoolId}. */
     public List<Long> of(String resource, ApprovalStep step, Long schoolId, Set<Long> campuses) {
         if (step == null || schoolId == null) {
             return List.of();
@@ -68,9 +64,8 @@ public class VoucherApprovers {
     }
 
     /**
-     * Người duyệt của phiếu lúc này. Đang chờ duyệt: những người duyệt được bước đang chờ ({@code pending = true}).
-     * Phiếu nháp: những người sẽ duyệt bước đầu khi trình ({@code upcoming = true}). Đã qua duyệt (đã duyệt, hoàn tất,
-     * bị từ chối): những người đã quyết ở lần trình gần nhất, theo thứ tự bước. Đã huỷ: rỗng.
+     * Người duyệt của phiếu lúc này: phiếu chờ duyệt thì người duyệt được bước đang chờ, phiếu nháp thì người sẽ duyệt
+     * bước đầu, phiếu đã duyệt hoặc bị từ chối thì người đã quyết ở lần trình gần nhất, phiếu đã huỷ thì rỗng.
      */
     @Transactional(readOnly = true)
     public Current current(String resource, Long voucherId) {
@@ -88,7 +83,7 @@ public class VoucherApprovers {
             return first == null ? new Current(null, false, false, List.of())
                     : new Current(first, false, true, waiting(resource, voucher, first));
         }
-        // Lần trình gần nhất: các quyết định (duyệt, từ chối) sau lần SUBMIT cuối cùng.
+        // Chỉ lấy các quyết định sau lần trình cuối cùng.
         List<VoucherEvent> history = events.findByResourceAndVoucherIdOrderByCreatedAtAscIdAsc(resource, voucherId);
         List<Person> decided = new ArrayList<>();
         for (VoucherEvent e : history) {
@@ -120,7 +115,9 @@ public class VoucherApprovers {
     public record Person(ApprovalStep step, String name) {
     }
 
-    /** {@code step}: bước đang chờ ({@code pending}) hoặc bước đầu khi trình ({@code upcoming}, phiếu nháp). */
+    /**
+     * {@code pending}: {@code step} là bước đang chờ. {@code upcoming}: {@code step} là bước đầu khi trình phiếu nháp.
+     */
     public record Current(ApprovalStep step, boolean pending, boolean upcoming, List<Person> people) {
     }
 }

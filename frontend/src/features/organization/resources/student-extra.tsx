@@ -27,14 +27,15 @@ import { SchoolField } from "@/features/organization/resources/school-field";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Ô lọc theo lớp gửi lên máy chủ (`StudentService.ownedFilters`). */
+/** Trường lọc theo lớp gửi lên backend (`StudentService.ownedFilters`). */
 const CLASS_FILTER_FIELD = "class.id";
 
 const genderText = (g: string | null | undefined) => (g ? GENDER_LABELS[g as keyof typeof GENDER_LABELS] ?? g : "—");
 
 /**
- * Ô của form học sinh: trường (chỉ hiện khi phải chọn), lớp — lớp của năm học đang làm việc (bản ghi đang sửa: năm
- * của lớp hiện tại), ngày sinh, giới tính. Năm học không có ô riêng: suy ra từ lớp.
+ * Các ô của form học sinh: trường (chỉ hiện khi phải chọn), lớp, ngày sinh, giới tính.
+ * Chọn được lớp của năm học đang làm việc, khi sửa thì theo năm của lớp hiện tại. Năm học suy ra từ lớp nên không
+ * có ô riêng.
  */
 function StudentFields({ control, record }: { control: Control<any>; record?: any }) {
   const { id: workingYear } = useSchoolYear();
@@ -58,7 +59,7 @@ function StudentFields({ control, record }: { control: Control<any>; record?: an
   );
 }
 
-/** Nút lọc theo lớp trên bảng học sinh — các lớp của năm học đang làm việc. */
+/** Nút lọc theo lớp trên bảng học sinh, gồm các lớp của năm học đang làm việc. */
 function ClassTableFilter<T extends BaseRecord>({ table }: { table: UseTableReturnType<T, HttpError> }) {
   const { id: workingYear } = useSchoolYear();
   const { result } = useList<any>({
@@ -87,7 +88,7 @@ function ClassTableFilter<T extends BaseRecord>({ table }: { table: UseTableRetu
   );
 }
 
-/** Ô bắt buộc còn trống của form học sinh — theo phần, cho cột mục và chân hộp. */
+/** Các ô bắt buộc còn trống của form học sinh, theo từng phần. */
 function useStudentMissing(control: Control<any>) {
   const [code, name, schoolClass] = useWatch({ control, name: ["code", "name", "class"] });
   const blank = (v: unknown) => v == null || (typeof v === "object" ? (v as { id?: unknown }).id == null : String(v).trim() === "");
@@ -104,10 +105,7 @@ const STUDENT_SECTIONS = [
   { key: "other", title: "Ghi chú", icon: NotebookPen },
 ] as const;
 
-/**
- * Hộp Thêm / Sửa học sinh — cùng khuôn hộp cán bộ (D1): đầu hộp chữ viết tắt tên, cột mục bên trái Thông tin chung ·
- * Học tập · Ghi chú. Ngoài hộp thoại các phần xếp dọc. Không có ảnh: ảnh của trẻ vị thành niên không lưu trên hệ thống.
- */
+/** Thân form học sinh: Thông tin chung, Học tập, Ghi chú. Không lưu ảnh học sinh vì là trẻ vị thành niên. */
 function StudentFormBody({ control, record, config, inDialog }: { control: any; record?: any; config: CatalogConfig; inDialog?: boolean }) {
   const { id: workingYear } = useSchoolYear();
   const chosenSchool = useWatch({ control, name: "school.id" });
@@ -135,7 +133,7 @@ function StudentFormBody({ control, record, config, inDialog }: { control: any; 
               ...(yearId ? [{ field: "schoolYear.id", operator: "eq" as const, value: yearId }] : []),
             ]} />
         </NeedBox>
-        {/* Cột `active` của học sinh: tắt = nghỉ học / chuyển trường — giữ hồ sơ, không tính vào sĩ số lớp. */}
+        {/* Tắt `active` là học sinh nghỉ học, chuyển trường: giữ hồ sơ nhưng không tính vào sĩ số. */}
         {record?.id ? (
           <FormField control={control} name="active" render={({ field }) => (
             <FormItem>
@@ -154,7 +152,7 @@ function StudentFormBody({ control, record, config, inDialog }: { control: any; 
   return inDialog ? <SectionFormNav control={control} sections={sections}>{body}</SectionFormNav> : <div className="space-y-3">{body}</div>;
 }
 
-/** Đầu hộp học sinh: chữ viết tắt tên trong vòng tròn + họ tên + giới tính + mã · lớp · ngày sinh. */
+/** Đầu hộp học sinh: chữ viết tắt tên, họ tên, giới tính, mã, lớp, ngày sinh. */
 function StudentFormHeading({ record, creating, viewing }: { record?: any; creating: boolean; viewing?: boolean }) {
   const initials = creating ? "" : initialsOf(record?.name);
   const facts = creating || !record ? [] : [
@@ -193,7 +191,7 @@ function StudentFormHeading({ record, creating, viewing }: { record?: any; creat
   );
 }
 
-/** Một ô chỉ đọc: nhãn + giá trị; trống thì chữ mờ nghiêng (ô bắt buộc trống: "Chưa khai" màu cam). */
+/** Một ô chỉ đọc. Trống thì ô bắt buộc ghi "Chưa khai", ô khác ghi `blank`. */
 function ViewCell({ label, value, required, blank = "Chưa có", wide }: {
   label: string; value?: ReactNode; required?: boolean; blank?: string; wide?: boolean;
 }) {
@@ -208,7 +206,7 @@ function ViewCell({ label, value, required, blank = "Chưa có", wide }: {
   );
 }
 
-/** Hộp XEM học sinh — cùng bố cục hộp Sửa: bấm Sửa thì hộp không đổi cỡ, không đổi bố cục. */
+/** Hộp xem học sinh, cùng bố cục với hộp sửa. */
 function StudentView({ record }: { record: any }) {
   return (
     <SectionFormNav sections={[...STUDENT_SECTIONS]}>
@@ -235,14 +233,14 @@ function StudentShowHeading({ record }: { record?: any }) {
   return <StudentFormHeading record={record} creating={false} viewing />;
 }
 
-/** Chân hộp: còn bao nhiêu ô bắt buộc chưa điền (cùng đếm với cột mục). */
+/** Chân hộp: số ô bắt buộc chưa điền. */
 function StudentFormFooterNote({ control }: { control: any }) {
   const m = useStudentMissing(control);
   const n = m.info.length + m.study.length;
   return n ? <span className="text-warning-text text-sm">Còn {n} ô bắt buộc chưa điền</span> : null;
 }
 
-/** Cùng luật máy chủ (`StudentService.birthDateViolation`): học sinh từ 3 đến 25 tuổi tính tới hôm nay. */
+/** Cùng luật `StudentService.birthDateViolation` ở backend: học sinh từ 3 đến 25 tuổi. */
 const BIRTH_DATE_RULES = { validate: { plausibleAge: (v: unknown) => {
   if (!v) return true;
   const [y, m, d] = String(v).slice(0, 10).split("-").map(Number);
@@ -268,7 +266,7 @@ export const STUDENT_EXTRA = {
   },
   Fields: StudentFields,
   ListFilters: ClassTableFilter,
-  // Danh sách là học sinh của năm học đang làm việc (header) — lọc theo năm học của lớp.
+  // Chỉ hiện học sinh của năm học đang làm việc, lọc theo năm học của lớp.
   yearField: "schoolYear.id",
   columns: [
     {
@@ -300,7 +298,7 @@ const CLASS_STUDENT_COLUMNS: DetailColumn[] = [
   { key: "gender", label: "Giới tính" },
 ];
 
-/** Số học sinh trong danh sách của lớp (kể cả học sinh ngừng); `null` khi chưa biết hoặc người xem không có quyền. */
+/** Số học sinh trong danh sách của lớp, kể cả học sinh đã ngừng. `null` khi chưa biết hoặc không có quyền xem. */
 export function useClassStudentTotal(classId: number | null | undefined): number | null {
   const mayRead = useCan({ resource: "students", action: "list" }).data?.can ?? false;
   const { result } = useList<any>({
@@ -312,10 +310,7 @@ export function useClassStudentTotal(classId: number | null | undefined): number
   return mayRead && classId != null && result?.total != null ? result.total : null;
 }
 
-/**
- * Danh sách học sinh của một lớp, dưới phần chi tiết của hộp xem lớp. Chỉ người có quyền xem học sinh (tài khoản của
- * trường) mới thấy — Sở, quản trị viên xem lớp chỉ thấy sĩ số.
- */
+/** Danh sách học sinh trong hộp xem lớp. Chỉ tài khoản của trường thấy, Sở và quản trị viên chỉ thấy sĩ số. */
 export function ClassStudents({ record }: { record: any }) {
   const mayRead = useCan({ resource: "students", action: "list" }).data?.can ?? false;
   const { result, query } = useList<Student>({

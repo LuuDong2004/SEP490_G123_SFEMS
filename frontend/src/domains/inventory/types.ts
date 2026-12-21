@@ -3,28 +3,27 @@ import type { EquipmentRef, VoucherBase } from "@/domains/voucher/types";
 
 type Ref = { id: number; code: string | null; name: string };
 
-/** Đợt kiểm kê do Sở / UBND phát động. */
+/** Đợt kiểm kê do Sở phát động. */
 export type InventoryCampaign = {
   id: number;
   managingBody: Ref;
-  /** Năm học của đợt (306); đợt cũ chưa gán thì trống. */
+  /** Năm học của đợt. Đợt cũ có thể trống. */
   schoolYear: Ref | null;
   title: string;
-  /** Số công văn phát động (307), không bắt buộc. */
+  /** Số công văn phát động, không bắt buộc. */
   documentNo: string | null;
   cutoffDate: string;
   deadline: string;
   note: string | null;
-  closed: boolean;
   overdue: boolean;
   createdAt: string;
-  /** Duyệt đợt (308): nháp → chờ Lãnh đạo Sở duyệt → đã duyệt (phát động tới trường). */
+  /** Trạng thái duyệt đợt: nháp, chờ lãnh đạo Sở duyệt, đã duyệt (phát động tới trường). */
   status: CampaignApproval;
-  /** Lý do trả lại (đợt về nháp) hoặc ý kiến khi duyệt. */
+  /** Lý do trả lại hoặc ý kiến khi duyệt. */
   approvalNote: string | null;
   submittedAt: string | null;
   approvedAt: string | null;
-  _can?: { write?: boolean; delete?: boolean; submit?: boolean; approve?: boolean; close?: boolean; reopen?: boolean };
+  _can?: { write?: boolean; delete?: boolean; submit?: boolean; approve?: boolean };
 };
 
 export type CampaignApproval = "DRAFT" | "PENDING" | "APPROVED";
@@ -42,9 +41,9 @@ export type CampaignProgressRow = {
   sessionId: number | null;
   sessionCode: string | null;
   status: string | null;
-  /** Người xem mở được biên bản — Sở / UBND không đọc biên bản còn ở bàn hiệu trưởng. */
+  /** Người xem có mở được biên bản không. Sở không đọc được biên bản trường chưa duyệt. */
   canOpen: boolean;
-  /** Hạng mục CSVC đã kiểm / tổng của biên bản. */
+  /** Số hạng mục cơ sở vật chất đã kiểm và tổng số của biên bản. */
   facilityChecked?: number;
   facilityTotal?: number;
 };
@@ -55,12 +54,12 @@ export type CampaignProgress = {
   drafting: number;
   pending: number;
   completed: number;
-  /** Phiếu bị từ chối mà trường chưa lập phiếu khác. */
+  /** Trường có phiếu bị từ chối và chưa lập phiếu khác. */
   rejected: number;
   schools: CampaignProgressRow[];
 };
 
-/** Tình trạng của đợt, tính theo ngày: đợt đã phát động không đóng tay, hết ngày kết thúc là kết thúc. */
+/** Tình trạng của đợt, tính theo ngày. Hết ngày kết thúc thì đợt tự kết thúc. */
 export type CampaignState = "upcoming" | "active" | "ended";
 
 export const CAMPAIGN_STATE_LABELS: Record<CampaignState, string> = {
@@ -69,14 +68,14 @@ export const CAMPAIGN_STATE_LABELS: Record<CampaignState, string> = {
   ended: "Đã kết thúc",
 };
 
-/** `today` dạng "yyyy-MM-dd" (ngày lịch, so sánh chuỗi được). */
+/** `today` dạng "yyyy-MM-dd" nên so sánh chuỗi được. */
 export function campaignStateOf(c: { cutoffDate: string; deadline: string }, today: string): CampaignState {
   return today < c.cutoffDate ? "upcoming" : today > c.deadline ? "ended" : "active";
 }
 
 /**
- * Trường đang ở đâu trong đợt, suy từ phiếu kiểm kê của nó — cùng cách chia với máy chủ
- * (`InventoryCampaignService.progress`): nháp là đang kiểm, chờ duyệt, đã duyệt (duyệt xong), bị từ chối.
+ * Tiến độ của một trường trong đợt, suy từ phiếu kiểm kê của trường.
+ * Cùng cách chia với `InventoryCampaignService.progress` ở backend.
  */
 export type CampaignStage = "done" | "pending" | "drafting" | "rejected" | "none";
 
@@ -95,7 +94,7 @@ export const campaignStageOf = (status?: string | null): CampaignStage =>
         : status === "REJECTED" ? "rejected"
           : "drafting";
 
-/** `InventoryLine.Discrepancy` ở máy chủ. CONDITION: thấy nhưng tình trạng khác hệ thống. */
+/** Loại chênh lệch, khớp với `InventoryLine.Discrepancy` ở backend. */
 export type Discrepancy = "MISSING" | "WRONG_ROOM" | "CONDITION" | "SHORTAGE";
 
 export const DISCREPANCY_LABELS: Record<Discrepancy, string> = {
@@ -105,14 +104,12 @@ export const DISCREPANCY_LABELS: Record<Discrepancy, string> = {
   SHORTAGE: "Thiếu số lượng",
 };
 
-/**
- * Duyệt biên bản làm gì với từng loại chênh lệch (KK-06): ghi thẳng vào hồ sơ thiết bị, chỉ thừa mới lập phiếu ghi tăng
- * nháp. Thiếu số lượng (hoá chất, vật tư theo lô) chỉ ghi trong biên bản.
- */
-export const DISCREPANCY_OUTCOMES: Record<Exclude<Discrepancy, "SHORTAGE"> | "SURPLUS", string> = {
+/** Duyệt biên bản thì làm gì với từng loại chênh lệch. */
+export const DISCREPANCY_OUTCOMES: Record<Discrepancy | "SURPLUS", string> = {
   MISSING: "ghi trạng thái Mất vào hồ sơ thiết bị",
   WRONG_ROOM: "chuyển thiết bị về phòng thực tế thấy (về kho thì Trong kho, về phòng khác thì Đang sử dụng)",
   CONDITION: "ghi tình trạng thực tế vào hồ sơ thiết bị",
+  SHORTAGE: "ghi số lượng đếm được vào hồ sơ thiết bị",
   SURPLUS: "lập phiếu ghi tăng nháp (nguồn Kiểm kê thừa)",
 };
 
@@ -120,9 +117,9 @@ export type InventoryLine = {
   details?: Details;
   id: number;
   lineNo: number;
-  /** Trống khi hồ sơ thiết bị (đã Mất) bị xoá sau khi biên bản duyệt xong — mã, tên đọc từ `equipmentCode` / `equipmentName`. */
+  /** Trống khi hồ sơ thiết bị đã bị xoá sau khi duyệt, khi đó đọc `equipmentCode` và `equipmentName`. */
   equipment: EquipmentRef | null;
-  /** Mã, tên thiết bị: của hồ sơ khi còn, không thì bản chụp lúc lập phiếu. Luôn có. */
+  /** Mã và tên thiết bị, lấy từ hồ sơ hoặc từ bản chụp lúc lập phiếu. Luôn có. */
   equipmentCode: string;
   equipmentName: string;
   expectedRoom: Ref | null;
@@ -170,11 +167,11 @@ export type InventorySession = VoucherBase & {
   lineCount: number;
 };
 
-/** Số chênh lệch của một nhóm (phòng, môn học hoặc trường) — `InventoryDiscrepancies.Row` ở máy chủ. */
+/** Số chênh lệch của một nhóm (phòng, môn học hoặc trường), khớp với `InventoryDiscrepancies.Row` ở backend. */
 export type DiscrepancyCounts = {
   id: number | null;
   name: string | null;
-  /** Nhóm theo phòng: phòng loại kho, hoặc tài sản chưa xếp phòng. */
+  /** Phòng loại kho, hoặc thiết bị chưa xếp phòng. Chỉ dùng khi nhóm theo phòng. */
   storeroom: boolean;
   total: number;
   checked: number;
@@ -187,7 +184,7 @@ export type DiscrepancyCounts = {
 /** `GET /inventory_sessions/{id}/breakdown`. */
 export type SessionBreakdown = { rooms: DiscrepancyCounts[]; subjects: DiscrepancyCounts[] };
 
-/** `GET /inventory_campaigns/{id}/discrepancies` — `counts` trống khi người xem chưa mở được biên bản. */
+/** `GET /inventory_campaigns/{id}/discrepancies`. Phần số trống khi người xem chưa mở được biên bản. */
 export type CampaignDiscrepancyRow = {
   schoolId: number;
   schoolCode: string;
@@ -216,7 +213,7 @@ export function sumCounts(rows: DiscrepancyCounts[]): DiscrepancyCounts {
   return total;
 }
 
-/** Hạng mục CSVC của biên bản kiểm kê: khối nhà hoặc phòng / hạng mục, kết cấu và hiện trạng sổ → thực tế. */
+/** Khối nhà hoặc phòng trong biên bản kiểm kê, kết cấu và hiện trạng trên sổ so với thực tế. */
 export type InventoryFacilityLine = {
   id: number;
   roomId: number | null;
@@ -235,7 +232,10 @@ export type InventoryFacilityLine = {
   appliedAt: string | null;
 };
 
-/** `GET /inventory_sessions/{id}/facility-lines`. `editable` — phiếu còn nháp; `applicable` — đã duyệt, còn dòng khác sổ chưa áp. */
+/**
+ * `GET /inventory_sessions/{id}/facility-lines`. `editable`: phiếu còn nháp.
+ * `applicable`: phiếu đã duyệt và còn dòng khác sổ chưa áp dụng.
+ */
 export type InventoryFacilityLines = {
   lines: InventoryFacilityLine[];
   total: number;

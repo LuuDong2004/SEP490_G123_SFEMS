@@ -1,27 +1,16 @@
 /**
- * Dependency rules between the four layers of `src/`.
- *
- *   npm run verify:arch
- *
- *   app/        may import features/, shared/, domains/
- *   features/X  may import shared/, domains/, and itself — never features/Y, never app/
- *   shared/     may import shared/, domains/ — never features/, never app/
- *   domains/    may import domains/ only — no React, no Refine, no UI of any kind
- *
- * The rules are what make the layout mean something. A feature that reaches into
- * another feature, or a shared component that reaches up into `app/`, still
- * compiles and still runs — the only symptom is that the folder names stop
- * describing the code, and nothing else would ever say so.
+ * Kiểm quy tắc import giữa bốn lớp của `src/`. Chạy: npm run verify:arch
+ *   app/        được import features/, shared/, domains/
+ *   features/X  được import shared/, domains/ và chính nó, không import feature khác hay app/
+ *   shared/     được import shared/, domains/
+ *   domains/    chỉ được import domains/, không dùng React, Refine hay thư viện giao diện
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
 const SRC = resolve(process.cwd(), "src");
 
-/**
- * Packages that put a file in the UI. A domain importing any of these has stopped
- * being a description of the data and become a piece of the screen.
- */
+/** Các gói giao diện mà `domains/` không được import. */
 const UI_PACKAGES = [
   /^react($|-dom|-router|-hook-form)/,
   /^@refinedev\//,
@@ -45,7 +34,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-/** Every import / export-from / dynamic import specifier in a file. */
+/** Mọi đường dẫn import, export-from và import động trong một file. */
 function importsOf(source) {
   const out = [];
   const pattern = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"'\n]+)["']/g;
@@ -54,7 +43,7 @@ function importsOf(source) {
   return out;
 }
 
-/** The specifier as a path relative to `src/`, or null for a package. */
+/** Đổi đường dẫn import thành đường dẫn tính từ `src/`. Trả null nếu là gói npm. */
 function resolveImport(fromFile, specifier) {
   if (specifier.startsWith("@/")) return specifier.slice(2);
   if (specifier.startsWith(".")) {

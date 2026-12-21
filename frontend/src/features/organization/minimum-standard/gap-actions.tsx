@@ -19,7 +19,7 @@ import {
 
 import { RoomPickerField } from "../resources/room-picker";
 
-/** Nhãn "Hành động →" trong hàng cảnh báo — bấm mở hộp thoại khai nhanh thay vì nhảy sang màn khác. */
+/** Nhãn hành động trong hàng cảnh báo, bấm thì mở hộp thoại khai nhanh. */
 function GapAction({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="text-primary text-xs font-medium hover:underline">
@@ -30,17 +30,16 @@ function GapAction({ label, onClick }: { label: string; onClick: () => void }) {
 
 type SubjectGap = { subjectId: number; subjectName: string };
 
-/** Bản ghi cán bộ tối thiểu để tính patch gán môn — `subjects` là danh sách ĐẦY ĐỦ (PATCH thay thế). */
+/** Các trường của cán bộ cần để gán môn. `subjects` phải là danh sách đầy đủ vì PATCH thay thế cả danh sách. */
 type StaffRecord = Omit<StaffRow, "mainSubject"> & {
   mainSubject?: { id: number; name: string } | null;
   subjects?: { id: number }[] | null;
 };
 
 /**
- * Quyết định patch gán một môn cho một giáo viên:
- * - chưa có môn chính → đặt làm `mainSubject`;
- * - đã có môn chính → ghi thêm vào `subjects` (môn cũng dạy), phải gửi lại toàn bộ vì PATCH thay thế;
- * - đã mang môn này rồi → không gửi gì.
+ * Dữ liệu gửi khi gán một môn cho giáo viên: chưa có môn chính thì đặt `mainSubject`, có rồi thì thêm vào
+ * `subjects`.
+ * Đã có môn này thì không gửi gì.
  */
 function subjectPatch(staff: StaffRecord | undefined, subjectId: number) {
   if (staff?.mainSubject?.id === subjectId) return null;
@@ -51,8 +50,8 @@ function subjectPatch(staff: StaffRecord | undefined, subjectId: number) {
 }
 
 /**
- * "Khai môn dạy →": mỗi môn đang thiếu giáo viên một ô chọn người, lưu một lần cho tất cả.
- * Người chọn phải là giáo viên của trường đang xem — máy chủ cũng chặn nếu sai phạm vi.
+ * "Khai môn dạy": mỗi môn thiếu giáo viên có một ô chọn người, lưu một lần. Người chọn phải là giáo viên của
+ * trường, backend cũng chặn.
  */
 export function QuickAssignTeachers({ schoolId, missing }: { schoolId: number; missing: SubjectGap[] }) {
   const [open, setOpen] = useState(false);
@@ -90,7 +89,7 @@ export function QuickAssignTeachers({ schoolId, missing }: { schoolId: number; m
         assigned++;
       }
       notify?.({ type: "success", message: `Đã khai giáo viên cho ${assigned} môn` });
-      // Số liệu chuẩn tính lại — bảng cán bộ và danh sách môn của người đó cũng đổi.
+      // Chuẩn tính lại, danh sách cán bộ cũng đổi.
       void invalidate({ resource: "purchase_proposals", invalidates: ["list", "detail"] });
       void invalidate({ resource: "staff", invalidates: ["list"] });
       setOpen(false);
@@ -139,11 +138,9 @@ export function QuickAssignTeachers({ schoolId, missing }: { schoolId: number; m
 
           {error ? <p className="text-destructive-text text-sm">{error}</p> : null}
           <DialogFooter>
-            {/* Nút "Để sau" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={busy}>
               Để sau
             </Button>
-            {/* Nút "Lưu / (… môn)" */}
             <Button type="button" onClick={() => void save()} disabled={busy || filled.length === 0}>
               {busy ? <Loader2 className="animate-spin" /> : null}
               Lưu{filled.length ? ` (${filled.length} môn)` : ""}
@@ -155,7 +152,7 @@ export function QuickAssignTeachers({ schoolId, missing }: { schoolId: number; m
   );
 }
 
-/** Ô chọn phòng không form — RoomPickerField cần react-hook-form nên bọc một form rỗng. */
+/** Ô chọn phòng dùng ngoài form. RoomPickerField cần react-hook-form nên bọc một form rỗng. */
 function RoomPick({ schoolId, value, onChange }: {
   schoolId: number;
   value: { id: number; name?: string } | null;
@@ -179,8 +176,8 @@ function RoomPick({ schoolId, value, onChange }: {
 }
 
 /**
- * "Gắn môn cho phòng →": mỗi môn cần phòng bộ môn một ô chọn phòng của trường, lưu một lần.
- * Một phòng chỉ phục vụ một môn (rooms.subject), nên mỗi môn chọn một phòng khác nhau.
+ * "Gắn môn cho phòng": mỗi môn cần phòng bộ môn có một ô chọn phòng, lưu một lần. Một phòng chỉ thuộc một môn
+ * (rooms.subject).
  */
 export function QuickAssignRooms({ schoolId, missing }: { schoolId: number; missing: SubjectGap[] }) {
   const [open, setOpen] = useState(false);
@@ -191,7 +188,7 @@ export function QuickAssignRooms({ schoolId, missing }: { schoolId: number; miss
   const invalidate = useInvalidate();
 
   const filled = missing.filter((s) => picks[s.subjectId]?.id);
-  // Hai môn không được trỏ vào cùng một phòng — định mức đếm số phòng CỦA TỪNG môn.
+  // Hai môn không được chọn cùng một phòng vì định mức đếm số phòng của từng môn.
   const roomIds = filled.map((s) => picks[s.subjectId]!.id);
   const duplicated = new Set(roomIds).size !== roomIds.length;
 
@@ -249,11 +246,9 @@ export function QuickAssignRooms({ schoolId, missing }: { schoolId: number; miss
 
           {error ? <p className="text-destructive-text text-sm">{error}</p> : null}
           <DialogFooter>
-            {/* Nút "Để sau" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={busy}>
               Để sau
             </Button>
-            {/* Nút "Lưu / (… môn)" */}
             <Button type="button" onClick={() => void save()} disabled={busy || filled.length === 0 || duplicated}>
               {busy ? <Loader2 className="animate-spin" /> : null}
               Lưu{filled.length ? ` (${filled.length} môn)` : ""}
@@ -265,7 +260,7 @@ export function QuickAssignRooms({ schoolId, missing }: { schoolId: number; miss
   );
 }
 
-/** Cột hành động của một nhóm cảnh báo — gom dialog + nhãn cho gọn {@link SourceGaps}. */
+/** Bọc các nút hành động của một nhóm cảnh báo trong {@link SourceGaps}. */
 export function GapActions({ children }: { children: ReactNode }) {
   return <span className="inline-flex items-center gap-3">{children}</span>;
 }

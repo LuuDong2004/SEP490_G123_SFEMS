@@ -62,27 +62,9 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * Dựng {@link InventoryCampaignService} và {@link InventorySessionService} với phụ thuộc là mock — riêng
- * {@link VoucherWorkflow} chạy thật (trên mock) để câu báo lỗi và nhật ký duyệt là của code thật.
- *
- * <p>Dữ liệu lấy từ CSDL đang chạy của dự án (bản sao lưu sfems_20261127-1350), dùng chung cho unit_test_v5.xlsx:
- * <ul>
- *   <li>Sở Giáo dục và Đào tạo Thành phố Hồ Chí Minh (id 1, SGD-HCM); THPT An Nghĩa (id 1503, mã 79000786) và THPT
- *   An Lạc (id 1527, mã 79000805) thuộc Sở;</li>
- *   <li>phòng 1087 Phòng Tin học 1 (C.101), 1088 Phòng Tin học 2 (C.102), 1092 Phòng bộ môn Hóa học (C.202) của An
- *   Nghĩa; phòng 1019 Phòng bộ môn Vật lý (C.201) của An Lạc;</li>
- *   <li>thiết bị 79.D2.14.TB.0001.19 … 79.D2.14.TB.0005.19 (id 24776 … 24780, nhóm 1670 Máy tính để bàn hoặc máy
- *   tính xách tay, theo từng cái, ở Phòng Tin học 1) và lô 79.D2.12.TB.0067.23 Sodium chloride (NaCl) 99 g (id 23792,
- *   nhóm 1364, ở Phòng bộ môn Hóa học);</li>
- *   <li>năm học 2026-2027 (id 4, NH006, từ 05/09/2026, năm sau từ 05/09/2027);</li>
- *   <li>đợt kiểm kê id 20 "Kiểm kê toàn địa bàn năm học 2026-2027" của Sở (hiệu lực 26/11/2026, kết thúc
- *   31/12/2026); biên bản id 84 của THPT An Nghĩa trong đợt đó;</li>
- *   <li>tài khoản: {@link #OFFICER} (79000786.nghiavn, id 289) cán bộ thiết bị, {@link #PRINCIPAL} (79000786.tunt01,
- *   id 288) hiệu trưởng THPT An Nghĩa, {@link #OTHER_PRINCIPAL} (79000805.hieutruong, id 277) hiệu trưởng THPT An Lạc,
- *   {@link #OTHER_OFFICER} (79000805.cbtb, id 278) cán bộ thiết bị THPT An Lạc, {@link #SO_SPECIALIST} (donglv2,
- *   id 130) chuyên viên Sở, {@link #SO_LEADER} (donglv, id 129) lãnh đạo Sở, {@link #ADMIN} (admin, id 1) quản trị
- *   viên; tổ kiểm kê {@link #COUNCIL} (tổ kiểm kê của biên bản 84).</li>
- * </ul>
+ * Dựng {@link InventoryCampaignService} và {@link InventorySessionService} với các phụ thuộc là mock, riêng
+ * {@link VoucherWorkflow} chạy thật để kiểm đúng câu báo lỗi và lịch sử duyệt.
+ * Id, mã, tên của trường, phòng, thiết bị, tài khoản lấy theo dữ liệu mẫu của dự án.
  */
 class InventoryFixture {
 
@@ -106,12 +88,11 @@ class InventoryFixture {
     static final long SO_SPECIALIST_ID = 130L;
     static final long SO_LEADER_ID = 129L;
     static final long ADMIN_ID = 1L;
-    /** Kết luận của tổ kiểm kê (bắt buộc trước khi trình biên bản). */
+    /** Kết luận của tổ kiểm kê, bắt buộc có trước khi trình biên bản. */
     static final String CONCLUSION = "Đã kiểm đủ thiết bị theo sổ. Thiết bị khớp hệ thống, chênh lệch ghi trong bảng kết quả.";
     static final String CONCLUDED_BY = "Hoàng Tuấn Hiếu";
     static final String CAMPAIGN_TITLE = "Kiểm kê toàn địa bàn năm học 2026-2027";
 
-    // ----------------------------------------------------------------- phụ thuộc
     final InventorySessionRepository sessions = mock(InventorySessionRepository.class);
     final InventoryCampaignRepository campaignRepository = mock(InventoryCampaignRepository.class);
     final RowLevelSecurity rowLevel = mock(RowLevelSecurity.class, RETURNS_MOCKS);
@@ -137,7 +118,7 @@ class InventoryFixture {
     final JdbcTemplate freezeJdbc = mock(JdbcTemplate.class);
 
     final VoucherWorkflow workflow = new VoucherWorkflow(events, numbers, principals, managedSchools,
-            mock(JdbcTemplate.class), approvalFlows, publisher, new InventoryFreeze(freezeJdbc), campus);
+            mock(JdbcTemplate.class), approvalFlows, publisher, new InventoryFreeze(freezeJdbc, rooms), campus);
 
     final InventorySessionService sessionService = new InventorySessionService(
             new VoucherServiceDeps(rowLevel, workflow, schools, principals, entityManager, forms, campus), sessions,
@@ -149,7 +130,6 @@ class InventoryFixture {
     final InventoryCampaignService campaignService = new InventoryCampaignService(campaignRepository, sessions,
             principals, bodies, managedSchools, rowLevel, jdbc, publisher, campus, schoolYears, notifications);
 
-    // ----------------------------------------------------------------- dữ liệu
     final DepartmentOfEducation so10 = body(SO, "Sở Giáo dục và Đào tạo Thành phố Hồ Chí Minh", ManagingBodyType.SO);
     final School school1 = school(SCHOOL, "79000786", "THPT An Nghĩa", so10);
     final School school2 = school(OTHER_SCHOOL, "79000805", "THPT An Lạc", so10);
@@ -179,48 +159,42 @@ class InventoryFixture {
                 .thenAnswer(inv -> ((Supplier<?>) inv.getArgument(1)).get());
     }
 
-    // ----------------------------------------------------------------- tài khoản
-    /** Tài khoản đăng nhập (vai trò thật: bảng roles — SCHOOL_STAFF, SCHOOL_LEADER, SO_SPECIALIST, SO_LEADER, ADMIN). */
     void signedInAs(long userId, Long schoolId, Long managingBodyId, String role) {
         when(principals.current()).thenReturn(Optional.of(
                 new RowLevelPrincipal(userId, schoolId, managingBodyId, null, Set.of(role), Set.of())));
     }
 
-    /** 79000786.nghiavn — Nguyễn Vũ Nghĩa, cán bộ thiết bị THPT An Nghĩa. */
+    /** Đăng nhập bằng cán bộ thiết bị của THPT An Nghĩa. */
     void officerOfSchool1() {
         signedInAs(OFFICER_ID, SCHOOL, null, "SCHOOL_STAFF");
     }
 
-    /** 79000805.cbtb — Phan Tuấn Đăng, cán bộ thiết bị THPT An Lạc (tài khoản trường, không thuộc Sở). */
+    /** Đăng nhập bằng cán bộ thiết bị của THPT An Lạc. */
     void officerOfSchool2() {
         signedInAs(OTHER_OFFICER_ID, OTHER_SCHOOL, null, "SCHOOL_STAFF");
     }
 
-    /** 79000786.tunt01 — Trần Ngọc Tú (THPT An Nghĩa) hoặc 79000805.hieutruong — Lê Bảo Nam (THPT An Lạc). */
+    /** Đăng nhập bằng hiệu trưởng của THPT An Nghĩa hoặc THPT An Lạc. */
     void leaderOfSchool(long schoolId) {
         signedInAs(schoolId == SCHOOL ? PRINCIPAL_ID : OTHER_PRINCIPAL_ID, schoolId, null, "SCHOOL_LEADER");
     }
 
-    /** donglv2 — Lưu Văn Đông 2, chuyên viên Sở GD&amp;ĐT TP.HCM. */
     void soSpecialist() {
         signedInAs(SO_SPECIALIST_ID, null, SO, "SO_SPECIALIST");
     }
 
-    /** donglv — Lưu Văn Đông, lãnh đạo Sở GD&amp;ĐT TP.HCM. */
     void soLeader() {
         signedInAs(SO_LEADER_ID, null, SO, "SO_LEADER");
     }
 
-    // ----------------------------------------------------------------- đợt kiểm kê: câu SQL của service
-    /** Đã có {@code count} đợt ĐANG MỞ khác của cùng cơ quan, cùng ngày hiệu lực (câu đếm của requireNoOpenTwin). */
+    /** Giả lập đã có {@code count} đợt khác của cùng cơ quan, cùng ngày hiệu lực. */
     void openTwins(int count) {
         when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(count);
     }
 
     /**
-     * Năm học trong CSDL: năm học {@link #schoolYear} (Năm học 2026-2027, id 4, từ 05/09/2026), năm sau bắt đầu
-     * 05/09/2027.
-     * {@code yearBeforeCutoff}: id năm học bắt đầu gần nhất trước ngày hiệu lực, {@code null} là chưa khai năm nào.
+     * Giả lập danh mục năm học, năm sau {@link #schoolYear} bắt đầu từ 05/09/2027.
+     * {@code yearBeforeCutoff} là năm học bắt đầu gần nhất trước ngày hiệu lực, null là chưa khai năm nào.
      */
     void schoolYears(Long yearBeforeCutoff) {
         when(schoolYears.get(4L)).thenReturn(schoolYear);
@@ -233,13 +207,11 @@ class InventoryFixture {
         });
     }
 
-    /** admin — Quản trị viên hệ thống. */
     void admin() {
         signedInAs(ADMIN_ID, null, null, "ADMIN");
     }
 
-    // ----------------------------------------------------------------- biên bản dựng sẵn
-    /** Biên bản id 84 của THPT An Nghĩa, đợt "Kiểm kê toàn địa bàn năm học 2026-2027", kiểm cả trường, có tổ kiểm kê. */
+    /** Biên bản 84 của THPT An Nghĩa, kiểm cả trường, đã có tổ kiểm kê và kết luận. */
     InventorySession session(VoucherStatus status, InventoryLine... lines) {
         InventorySession session = new InventorySession();
         ReflectionTestUtils.setField(session, "id", 84L);
@@ -271,12 +243,12 @@ class InventoryFixture {
         return item;
     }
 
-    /** Thiết bị theo sổ: Máy tính để bàn hoặc máy tính xách tay ở Phòng Tin học 1, Tốt, Đang sử dụng. */
+    /** Một máy tính theo sổ: ở Phòng Tin học 1, tình trạng Tốt, Đang sử dụng. */
     Equipment projectorItem(long id, String code) {
         return item(id, code, projector, room101, EquipmentCondition.TOT, AssetStatus.IN_USE);
     }
 
-    /** Lô 79.D2.12.TB.0067.23 Sodium chloride (NaCl) 99 g ở Phòng bộ môn Hóa học, Tốt, Đang sử dụng. */
+    /** Một lô hoá chất 99 g theo sổ: ở Phòng bộ môn Hóa học, tình trạng Tốt, Đang sử dụng. */
     Equipment naclLot() {
         Equipment lot = item(23792L, "79.D2.12.TB.0067.23", nacl, roomChemistry, EquipmentCondition.TOT,
                 AssetStatus.IN_USE);
@@ -285,14 +257,13 @@ class InventoryFixture {
     }
 
     /**
-     * Đợt kiểm kê "Kiểm kê toàn địa bàn năm học 2026-2027" của Sở GD&amp;ĐT TP.HCM, Năm học 2026-2027, công văn
-     * 4125/SGDĐT-KHTC, hiệu lực 26/11/2026, kết thúc 31/12/2026. Repository trả về đợt này khi service đọc theo id.
+     * Đợt kiểm kê của Sở, hiệu lực 26/11/2026, hạn nộp 31/12/2026. Repository trả về đợt này khi service đọc theo id.
      */
-    InventoryCampaign campaign(long id, boolean closed) {
-        return campaign(id, InventoryCampaign.Status.APPROVED, closed);
+    InventoryCampaign campaign(long id) {
+        return campaign(id, InventoryCampaign.Status.APPROVED);
     }
 
-    InventoryCampaign campaign(long id, InventoryCampaign.Status status, boolean closed) {
+    InventoryCampaign campaign(long id, InventoryCampaign.Status status) {
         InventoryCampaign campaign = new InventoryCampaign();
         ReflectionTestUtils.setField(campaign, "id", id);
         campaign.setManagingBody(so10);
@@ -302,13 +273,12 @@ class InventoryFixture {
         campaign.setCutoffDate(LocalDate.of(2026, 11, 26));
         campaign.setDeadline(LocalDate.of(2026, 12, 31));
         campaign.setStatus(status);
-        campaign.setClosed(closed);
         when(campaignRepository.findOne(Mockito.<Specification<InventoryCampaign>>any()))
                 .thenReturn(Optional.of(campaign));
         return campaign;
     }
 
-    /** Một dòng kiểm đếm, phòng / tình trạng theo sổ lấy từ thiết bị. */
+    /** Một dòng kiểm đếm, phòng và tình trạng theo sổ lấy từ thiết bị. */
     static InventoryLine line(long id, int lineNo, Equipment item) {
         InventoryLine line = new InventoryLine();
         ReflectionTestUtils.setField(line, "id", id);
@@ -322,7 +292,7 @@ class InventoryFixture {
         return line;
     }
 
-    /** Dòng đã kiểm: thấy hay không, ở đâu, tình trạng gì. */
+    /** Điền kết quả kiểm: có thấy không, ở phòng nào, tình trạng gì. */
     static InventoryLine counted(InventoryLine line, Boolean found, Room foundRoom, EquipmentCondition condition) {
         line.setFound(found);
         line.setFoundRoom(foundRoom);
@@ -342,7 +312,6 @@ class InventoryFixture {
         return captor.getAllValues();
     }
 
-    // ----------------------------------------------------------------- dựng entity
     static DepartmentOfEducation body(Long id, String name, ManagingBodyType type) {
         DepartmentOfEducation body = new DepartmentOfEducation("SGD-HCM", name, type);
         ReflectionTestUtils.setField(body, "id", id);

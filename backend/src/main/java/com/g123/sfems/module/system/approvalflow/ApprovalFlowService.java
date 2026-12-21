@@ -3,15 +3,18 @@ package com.g123.sfems.module.system.approvalflow;
 import com.g123.sfems.domain.school.voucher.ApprovalFlowType;
 import com.g123.sfems.domain.school.voucher.ApprovalStep;
 import com.g123.sfems.domain.school.voucher.SchoolVoucher;
+import com.g123.sfems.domain.security.user.UserType;
 import com.g123.sfems.domain.system.approvalflow.ApprovalFlow;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.validation.Text;
+import com.g123.sfems.shared.web.portal.PortalRoutes;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -23,22 +26,11 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Luồng phê duyệt của từng loại phiếu: mặc định trong code ({@link ApprovalFlowType}), Sở cấu hình đè lên
- * qua bảng {@code approval_flows}.
+ * Luồng phê duyệt của từng loại phiếu. Mặc định khai ở {@link ApprovalFlowType}, quản trị viên cấu hình đè lên qua bảng
+ * {@code approval_flows}. Loại có luồng cố định (đề xuất mua sắm) thì luôn dùng mặc định.
  *
- * <p>{@link #chainOf} là câu hỏi DUY NHẤT về "phiếu này phải qua những cấp nào", và {@code VoucherWorkflow}
- * hỏi nó ở mỗi lần trình / duyệt. Thứ tự quyết định:
- *
- * <ol>
- *   <li>loại phiếu có luồng cố định (đề xuất mua sắm: lãnh đạo trường rồi lãnh đạo Sở) → luồng mặc định, bỏ qua mọi
- *       cấu hình;</li>
- *   <li>quản trị viên đã cấu hình loại phiếu này → các bước đã cấu hình;</li>
- *   <li>chưa cấu hình → luồng mặc định.</li>
- * </ol>
- *
- * <p>Bảng chỉ vài chục dòng và được đọc ở mỗi lần dựng danh sách phiếu (nút nào hiện phụ thuộc bước kế
- * tiếp), nên giữ trong bộ nhớ: nạp cả bảng, đổi thì nạp lại sau khi commit, và tự nạp lại sau 60 giây —
- * đó là đường để một node khác thấy thay đổi, chậm nhất một phút.
+ * <p>{@link #chainOf} được {@code VoucherWorkflow} hỏi ở mỗi lần trình, duyệt và khi dựng danh sách phiếu, nên cả bảng được giữ
+ * trong bộ nhớ. Nạp lại khi cấu hình đổi và sau mỗi 60 giây, để node khác cũng thấy thay đổi.
  */
 @Service
 @Transactional(readOnly = true)
@@ -57,17 +49,15 @@ public class ApprovalFlowService {
         this.jdbc = jdbc;
     }
 
-    /** Một loại phiếu trên màn cấu hình: luồng mặc định, luồng đang áp dụng, và những gì đặt được. */
+    /** Một loại phiếu trên màn cấu hình: luồng mặc định và luồng đang áp dụng. */
     public record FlowView(
             String resource,
             String label,
             String module,
             List<ApprovalStep> defaultSteps,
             List<ApprovalStep> steps,
-            /** {@code false}: luồng cố định theo nghiệp vụ, màn cấu hình chỉ hiện để xem. */
+            /** {@code false} là luồng cố định theo nghiệp vụ, màn cấu hình chỉ cho xem. */
             boolean configurable,
-            /** Các cấp đặt được vào luồng (biên bản kiểm kê chỉ cấp trường — KK-T21). */
-            List<ApprovalStep> allowedSteps,
             boolean customized,
             String note,
             Instant updatedAt,
@@ -78,32 +68,28 @@ public class ApprovalFlowService {
             @Text(value = FieldRule.NOTE, label = "Ghi chú") String note) {
     }
 
-    // ------------------------------------------------------------------ dùng bởi vòng duyệt
 
-    /** Các cấp phiếu này phải qua, theo thứ tự — xem javadoc của lớp. */
+    /** Các cấp mà phiếu này phải qua, theo thứ tự. */
     public List<ApprovalStep> chainOf(SchoolVoucher voucher) {
         ApprovalFlowType type = ApprovalFlowType.of(voucher).orElse(null);
         if (type == null) {
             return voucher.approvalChain();
         }
         ApprovalFlow flow = type.configurable() ? current().get(type.resource()) : null;
-        return flow == null ? type.defaultSteps() : effective(type, flow);
+        return flow == null ? type.defaultSteps() : parse(flow.getSteps());
     }
 
     /**
-     * Các cấp đang áp dụng cho MỘT LOẠI phiếu, chưa xét nội dung của phiếu nào (luật miễn duyệt, ngưỡng
-     * tiền). Form lập phiếu dùng nó để biết nút thứ hai là "Trình" hay "Duyệt" khi phiếu chưa tồn tại —
-     * trống nghĩa là loại phiếu này bấm là xong. Rỗng {@code Optional} khi loại phiếu không có luồng
-     * cấu hình được.
+     * Các cấp đang áp dụng cho một loại phiếu. Form lập phiếu dùng để biết nút thứ hai là "Trình" hay "Duyệt" khi phiếu chưa có.
+     * Danh sách trống là phiếu xong ngay, {@code Optional} rỗng là loại phiếu không có luồng duyệt.
      */
     public Optional<List<ApprovalStep>> stepsOf(String resource) {
         return ApprovalFlowType.of(resource).map(type -> {
             ApprovalFlow flow = type.configurable() ? current().get(type.resource()) : null;
-            return flow == null ? type.defaultSteps() : effective(type, flow);
+            return flow == null ? type.defaultSteps() : parse(flow.getSteps());
         });
     }
 
-    // ------------------------------------------------------------------ màn cấu hình
 
     public List<FlowView> list() {
         Map<String, ApprovalFlow> byResource = flows.findAll().stream()
@@ -116,11 +102,7 @@ public class ApprovalFlowService {
     public FlowView save(String resource, FlowRequest request) {
         ApprovalFlowType type = configurableType(resource);
         List<ApprovalStep> steps = normalize(request.steps());
-        List<ApprovalStep> refused = steps.stream().filter(st -> !type.allowedSteps().contains(st)).toList();
-        if (!refused.isEmpty()) {
-            throw new FieldValidationException("steps", "%s chỉ có cấp duyệt của trường — cổng Sở không duyệt loại phiếu này"
-                    .formatted(type.label()));
-        }
+        requireApprovers(type, steps);
         ApprovalFlow flow = flows.findByResource(type.resource()).orElseGet(() -> {
             ApprovalFlow created = new ApprovalFlow();
             created.setResource(type.resource());
@@ -133,7 +115,7 @@ public class ApprovalFlowService {
         return view(type, saved);
     }
 
-    /** Bỏ cấu hình — loại phiếu về luồng mặc định. */
+    /** Bỏ cấu hình, loại phiếu về luồng mặc định. */
     @Transactional
     public FlowView reset(String resource) {
         ApprovalFlowType type = configurableType(resource);
@@ -142,26 +124,16 @@ public class ApprovalFlowService {
         return view(type, null);
     }
 
-    // ------------------------------------------------------------------ nội bộ
 
     private FlowView view(ApprovalFlowType type, ApprovalFlow flow) {
         return new FlowView(
                 type.resource(), type.label(), type.module(), type.defaultSteps(),
-                flow == null ? type.defaultSteps() : effective(type, flow),
+                flow == null ? type.defaultSteps() : parse(flow.getSteps()),
                 type.configurable(),
-                type.allowedSteps(),
                 flow != null,
                 flow == null ? null : flow.getNote(),
                 flow == null ? null : (flow.getUpdatedAt() != null ? flow.getUpdatedAt() : flow.getCreatedAt()),
                 flow == null ? null : actorName(flow.getUpdatedById() != null ? flow.getUpdatedById() : flow.getCreatedById()));
-    }
-
-    /**
-     * Luồng đang lưu, bỏ cấp loại phiếu không nhận (cấu hình cũ lưu trước khi có luật — KK-T21): phiếu mới không bị đưa
-     * tới một cấp không ai duyệt được.
-     */
-    private static List<ApprovalStep> effective(ApprovalFlowType type, ApprovalFlow flow) {
-        return parse(flow.getSteps()).stream().filter(type.allowedSteps()::contains).toList();
     }
 
     private static ApprovalFlowType typeOf(String resource) {
@@ -179,9 +151,36 @@ public class ApprovalFlowService {
     }
 
     /**
-     * Bỏ trùng và xếp theo thứ tự CẤP (trường → Sở): một phiếu không thể lên Sở
-     * trước khi trường duyệt.
+     * Mỗi bước phải có ít nhất một vai cùng cấp mang quyền duyệt loại phiếu này, không thì phiếu trình lên sẽ kẹt ở bước đó.
+     * Cấp trường là vai loại SCHOOL, cấp Sở là vai loại SO, giống luật chọn người duyệt của VoucherApprovers.
      */
+    private void requireApprovers(ApprovalFlowType type, List<ApprovalStep> steps) {
+        String permission = type.resource() + ":approve";
+        String voucher = type.label().toLowerCase(Locale.ROOT);
+        for (ApprovalStep step : steps) {
+            UserType tier = step == ApprovalStep.SCHOOL ? UserType.SCHOOL : UserType.SO;
+            String level = tier == UserType.SCHOOL ? "trường" : "Sở";
+            // Cổng của cấp đó không cho ghi loại phiếu này thì không vai nào của cấp đó mang được quyền duyệt.
+            PortalRoutes.Rule rule = PortalRoutes.rule(type.resource());
+            if (rule != null && rule.write().stream().noneMatch(p -> p.userType() == tier)) {
+                throw new FieldValidationException("steps",
+                        "%s không duyệt được %s — bỏ bước %s duyệt khỏi luồng".formatted(
+                                tier == UserType.SCHOOL ? "Trường" : "Sở", voucher, level));
+            }
+            Boolean any = jdbc.queryForObject("""
+                    SELECT EXISTS (SELECT 1 FROM roles r
+                                   JOIN role_permissions rp ON rp.role_id = r.id
+                                   JOIN permissions p ON p.id = rp.permission_id
+                                   WHERE r.role_type = ? AND p.code = ?)""", Boolean.class, tier.name(), permission);
+            if (!Boolean.TRUE.equals(any)) {
+                throw new FieldValidationException("steps",
+                        "Chưa có vai nào của %s có quyền duyệt %s — cấp quyền duyệt cho một vai của %s ở màn Vai trò rồi mới thêm bước %s duyệt"
+                                .formatted(level, voucher, level, level));
+            }
+        }
+    }
+
+    /** Bỏ trùng và xếp theo cấp (trường rồi Sở), vì phiếu không thể lên Sở trước khi trường duyệt. */
     private static List<ApprovalStep> normalize(List<ApprovalStep> steps) {
         return steps == null ? List.of()
                 : steps.stream().distinct().sorted(Comparator.comparingInt(Enum::ordinal)).toList();
@@ -191,7 +190,7 @@ public class ApprovalFlowService {
         return steps.stream().map(Enum::name).collect(Collectors.joining(","));
     }
 
-    /** Mã lạ (bản cũ, sửa tay) bị bỏ qua thay vì làm hỏng cả vòng duyệt. */
+    /** Mã bước không còn dùng thì bỏ qua, không làm hỏng việc duyệt. */
     private static List<ApprovalStep> parse(String steps) {
         if (steps == null || steps.isBlank()) {
             return List.of();
@@ -220,7 +219,7 @@ public class ApprovalFlowService {
         return map;
     }
 
-    /** Nạp lại SAU commit: nạp trước thì một yêu cầu khác có thể kịp đọc lại đúng bản sắp bị thay. */
+    /** Nạp lại sau commit. Nạp trước thì yêu cầu khác có thể đọc lại bản cũ. */
     private void reloadAfterCommit() {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             snapshot = null;

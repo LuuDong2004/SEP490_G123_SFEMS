@@ -2,6 +2,7 @@ import { BookOpen, ChevronRight, CircleAlert, CircleCheck, CircleHelp, CircleSla
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { CrossLink } from "@/shared/components/cross-link";
 import { HelpHint } from "@/shared/components/form/help-hint";
@@ -22,7 +23,7 @@ import { LoadingText } from "@/shared/components/spinner";
 
 type State = "short" | "met" | "surplus" | "unknown" | "optional" | "none";
 
-/** Một dòng đối chiếu thuộc trạng thái nào — quyết định nhãn ở cột cuối và ô lọc nhanh. */
+/** Trạng thái của một dòng đối chiếu, quyết định nhãn ở cột cuối và nhóm lọc. */
 function stateOf(r: NormRow): State {
   if (r.optional) return "optional";
   if (r.minQuantity == null) return "none";
@@ -32,10 +33,8 @@ function stateOf(r: NormRow): State {
 }
 
 /**
- * Các ô lọc đếm ĐÚNG phép của dải chỉ số trên đầu màn (`AdequacyService`): "Đã đủ" gồm cả thiết bị
- * thừa (thừa là đủ rồi còn dư), nên Còn thiếu + Đã đủ + Chưa tính được = số thiết bị tối thiểu được
- * tính. Dòng tự chọn / phụ lục không ghi số nằm ngoài phép đếm đó — có ô riêng, để "Tất cả" trừ đi
- * nó ra đúng mẫu số trên dải chỉ số.
+ * Các mục lọc, đếm giống dải chỉ số (`AdequacyService`): "Đã đủ" gồm cả thiết bị thừa.
+ * Dòng tự chọn hoặc không ghi số nằm ngoài phép đếm nên có mục riêng.
  */
 const FILTERS = [
   { value: "all", label: "Tất cả" },
@@ -47,7 +46,7 @@ const FILTERS = [
 ] as const;
 type Filter = (typeof FILTERS)[number]["value"];
 
-/** Biểu tượng mỗi tình trạng ở cột lọc trái, cùng màu với ô số tương ứng ở đầu màn. */
+/** Biểu tượng mỗi tình trạng ở cột lọc trái. */
 const FILTER_ICONS: Record<Exclude<Filter, "all">, ReactNode> = {
   short: <CircleAlert className="text-destructive" />,
   met: <CircleCheck className="text-success" />,
@@ -63,30 +62,27 @@ function matches(filter: Filter, st: State) {
   return st === filter;
 }
 
-/** Các tình trạng lọc được (bỏ "Tất cả"), đúng thứ tự và nhãn của cột lọc trái. */
+/** Các tình trạng lọc được, bỏ "Tất cả". */
 export const STATUS_FILTERS = FILTERS.filter((f) => f.value !== "all") as readonly { value: Exclude<Filter, "all">; label: string }[];
 export type StatusFilter = Filter;
 
-/** Các tình trạng một dòng khớp — dòng thừa khớp cả "Đã đủ" lẫn "Thừa", như phép đếm của cột lọc trái. */
+/** Các tình trạng một dòng khớp. Dòng thừa khớp cả "Đã đủ" và "Thừa". */
 export const statusesOf = (r: NormRow): string[] =>
   STATUS_FILTERS.filter((f) => matches(f.value, stateOf(r))).map((f) => f.value);
 
-/** Bỏ dấu, chữ thường. Hạ chữ TRƯỚC khi đổi "đ": làm ngược lại thì "Đ" hoa sót dấu ("Đồng hồ" không khớp "dong ho"). */
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/đ/g, "d");
-/** Chỉ còn chữ và số — để "09001" khớp mã "THCS-09-001". */
+/** Chỉ giữ chữ và số, để "09001" khớp mã "THCS-09-001". */
 const compact = (s: string) => s.replace(/[^a-z0-9]/g, "");
 
 const haystack = (r: NormRow) => fold(`${r.normName} ${r.catalogCode ?? ""} ${r.subjectName ?? ""} ${r.typeName ?? ""}`);
-/** Cụm có nằm liền trong chữ không; mã so cả khi bỏ dấu gạch / khoảng trắng ("09001" khớp "THCS-09-001"). */
+/** Chữ có chứa cả cụm không, mã so cả khi bỏ dấu gạch và khoảng trắng. */
 const hasPhrase = (hay: string, q: string) => hay.includes(q) || (compact(q) !== "" && compact(hay).includes(compact(q)));
-/** Chữ có đứng ĐẦU một từ không — "chieu" khớp "máy chiếu", không khớp giữa một từ khác. */
+/** Có từ nào bắt đầu bằng chữ này không: "chieu" khớp "máy chiếu". */
 const startsWord = (hay: string, w: string) => hay.split(/[^a-z0-9]+/).some((t) => t.startsWith(w));
 
 /**
- * Lọc theo từ khoá, tìm trong tên, mã, môn và loại thiết bị, gõ có dấu hay không đều như nhau. Ưu tiên khớp
- * NGUYÊN CỤM ("dong ho" → các thiết bị "Đồng hồ…"); không thiết bị nào khớp cụm thì mới tách từng chữ, mỗi
- * chữ phải đứng đầu một từ, không cần đúng thứ tự hay liền nhau ("tranh truyen" → "Bộ tranh minh họa … truyện").
- * Tách từng chữ ngay từ đầu thì chữ ngắn như "ho" khớp cả "hoạt", "học", "họa" — gõ "Đồng hồ" ra 57 dòng.
+ * Tìm trong tên, mã, môn và loại thiết bị, không phân biệt dấu. Ưu tiên khớp nguyên cụm.
+ * Không dòng nào khớp cụm thì tách từng chữ, mỗi chữ phải đứng đầu một từ. Không tách ngay từ đầu vì chữ ngắn như
+ * "ho" khớp quá nhiều.
  */
 function searchRows(rows: NormRow[], term: string): Set<number> | null {
   const q = fold(term).trim().replace(/\s+/g, " ");
@@ -98,10 +94,10 @@ function searchRows(rows: NormRow[], term: string): Set<number> | null {
   return new Set(hays.filter(([, h]) => words.every((w) => startsWord(h, w) || hasPhrase(h, w))).map(([id]) => id));
 }
 
-/** Nhãn cột cuối: Thiếu N / Đủ / Thừa N / Chưa tính được (rê chuột: vì sao) / Tự chọn / Không ghi số. */
+/** Nhãn cột cuối: Thiếu N, Đủ, Thừa N, Chưa tính được, Tự chọn, Không ghi số. */
 function StatusCell({ r }: { r: NormRow }) {
   const st = stateOf(r);
-  // Thiếu nhưng đề xuất chưa nhập về đã phủ hết phần thiếu: không còn là việc phải xin nữa.
+  // Thiếu nhưng các đề xuất chưa nhập về đã đủ bù phần thiếu.
   if (st === "short" && r.proposed > 0 && r.proposed >= (r.shortage ?? 0)) {
     return (
       <Tooltip>
@@ -141,27 +137,17 @@ function StatusCell({ r }: { r: NormRow }) {
   );
 }
 
-/**
- * Bảng đối chiếu danh mục thiết bị tối thiểu của MỘT trường — cùng khuôn với màn Danh mục tối
- * thiểu: nhóm theo môn (bấm để mở), mỗi dòng một thiết bị, cột cuối là nhãn trạng thái. Lý do
- * "chưa tính được" không lặp lại trên từng dòng mà gom thành một dòng nhắc trên đầu (rê chuột vào
- * nhãn vẫn thấy lý do của dòng đó). Mặc định lọc "Còn thiếu" và mở sẵn các môn.
- *
- * @param select có thì mỗi dòng (có thiết bị trong danh mục) có ô tích — hộp chọn thiết bị của đề xuất mua sắm
- * @param collapsed các môn ĐÓNG sẵn (chỉ mở khi đang tìm) — cho màn chuẩn của trường, nơi một trường
- *     mới nhập liệu có vài trăm thiết bị thiếu: mở hết là một trang dài ba chục màn hình
- */
-/** Các dòng đang hiện (sau lọc và tìm) cùng tên bộ lọc — để màn chứa bảng in đúng thứ người dùng đang xem. */
+/** Các dòng đang hiện sau lọc và tìm, kèm tên bộ lọc, để component cha in đúng phần đang xem. */
 export type AdequacyView = {
   rows: NormRow[];
   filterLabel: string;
-  /** Tình trạng đang lọc, môn đang chọn (tên), từ khoá đang tìm — để hộp "Xem báo cáo" mở ra đúng như thế. */
+  /** Tình trạng, môn, từ khoá đang chọn, để hộp "Xem báo cáo" mở ra đúng như thế. */
   status: StatusFilter;
   subject?: string;
   term?: string;
 };
 
-/** Ô "Phải có": số theo chuẩn Bộ gạch ngang khi điều chỉnh đã duyệt đổi nó. */
+/** Ô "Phải có". Có điều chỉnh đã duyệt thì hiện thêm số theo chuẩn gạch ngang. */
 function RequiredCell({ r }: { r: NormRow }) {
   if (r.required == null || r.optional) return <span className="text-muted-foreground font-normal">{r.optional ? "Tự chọn" : "Không ghi số"}</span>;
   if (r.adjustment && r.baseRequired != null && r.baseRequired !== r.required) {
@@ -175,7 +161,7 @@ function RequiredCell({ r }: { r: NormRow }) {
   return <>{r.required}</>;
 }
 
-/** Ô "Đang có": thiết bị thay thế đã quy đổi thì nói rõ có bao nhiêu là quy đổi. */
+/** Ô "Đang có". Có thiết bị thay thế đã quy đổi thì ghi rõ bao nhiêu. */
 function CurrentCell({ r }: { r: NormRow }) {
   const extra = r.current - (r.baseCurrent ?? r.current);
   if (!r.adjustment || extra <= 0) return <>{r.current}</>;
@@ -189,34 +175,31 @@ function CurrentCell({ r }: { r: NormRow }) {
 
 export function AdequacyTable({ data, select, collapsed, actions, onView, adjust, initialFilter, aside }: {
   data: SchoolAdequacy | undefined;
-  /** Chọn nhiều thiết bị (theo `catalogId`). `disabled` trả lý do không chọn được, vd. đã có trên phiếu. */
+  /** Chọn nhiều thiết bị (theo `catalogId`). `disabled` trả lý do không chọn được, ví dụ đã có trên phiếu. */
   select?: {
     selected: ReadonlySet<number>;
     onToggle: (row: NormRow) => void;
     disabled?: (row: NormRow) => string | null;
   };
   collapsed?: boolean;
-  /** Nút của cả bảng (vd. Xuất Excel), sát mép phải hàng công cụ. */
+  /** Nút của cả bảng, nằm bên phải hàng công cụ. */
   actions?: ReactNode;
-  /** Báo các dòng đang hiện mỗi khi lọc / tìm đổi (để in danh sách thiếu, thừa). */
+  /** Báo các dòng đang hiện mỗi khi lọc, tìm đổi. */
   onView?: (view: AdequacyView) => void;
-  /** Cột "Điều chỉnh" cuối bảng (màn chuẩn của trường): nhãn đã duyệt / nháp và nút Điều chỉnh. */
+  /** Cột "Điều chỉnh" cuối bảng ở màn chuẩn của trường. */
   adjust?: (row: NormRow) => ReactNode;
-  /** Bộ lọc lúc mở — mặc định "Còn thiếu"; màn cấu hình điều chỉnh mở "Tất cả". */
+  /** Bộ lọc lúc mở, mặc định "Còn thiếu". */
   initialFilter?: Filter;
-  /**
-   * Màn chuẩn của trường: cột lọc TRÁI (Tất cả · Tình trạng · Môn học, kèm số) và bảng PHẲNG bên phải, cùng khuôn
-   * màn Thiết bị — thay cho ô chọn tình trạng và các nhóm môn thu gọn. Tự vẽ thẻ của mình; đặt thẳng trên trang.
-   */
+  /** Bố cục có cột lọc bên trái (tình trạng, môn học) và bảng phẳng bên phải, dùng ở màn chuẩn của trường. */
   aside?: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>(initialFilter ?? "short");
   const [term, setTerm] = useState("");
   const [toggled, setToggled] = useState<Set<string>>(new Set());
   const [subject, setSubject] = useState("all");
-  // Phân trang chỉ ở bố cục cột lọc trái (bảng phẳng); bố cục nhóm theo môn đã tự thu gọn.
+  // Chỉ phân trang ở bố cục có cột lọc trái.
   const [page, setPage] = useState(1);
-  // Nhớ số dòng mỗi trang qua F5, như các danh sách khác.
+  // Nhớ số dòng mỗi trang theo máy.
   const [pageSize, setPageSize] = usePersistentState<number>("adequacy.pageSize", 20, "local");
   useEffect(() => setPage(1), [filter, subject, term, pageSize]);
 
@@ -234,7 +217,7 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
     return c;
   }, [data]);
 
-  // Lý do "chưa tính được", gom lại: mỗi lý do một dòng nhắc, kèm số thiết bị dính.
+  // Gom các lý do "chưa tính được", mỗi lý do một dòng nhắc kèm số thiết bị.
   const reasons = useMemo(() => {
     const m = new Map<string, number>();
     for (const r of data?.rows ?? []) {
@@ -244,7 +227,7 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
   }, [data]);
 
   const groups = useMemo(() => {
-    // Tìm trong các dòng của bộ lọc đang chọn: khớp cụm ở dòng đã bị lọc ra không được chặn việc tách chữ.
+    // Tìm trong các dòng của bộ lọc đang chọn, để cụm khớp ở dòng đã bị lọc không ảnh hưởng.
     const found = searchRows((data?.rows ?? []).filter((r) => matches(filter, stateOf(r))), term);
     const map = new Map<string, { key: string; name: string; rows: NormRow[]; short: number; met: number; surplus: number; unknown: number }>();
     for (const r of data?.rows ?? []) {
@@ -266,7 +249,7 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
     return [...map.values()];
   }, [data, filter, term]);
 
-  // Cột lọc trái: các môn có dòng trong tình trạng đang chọn (không theo ô tìm — danh sách môn đứng yên khi gõ).
+  // Các môn có dòng trong tình trạng đang chọn, không phụ thuộc ô tìm.
   const subjects = useMemo(() => {
     const map = new Map<string, { key: string; name: string; n: number }>();
     for (const r of data?.rows ?? []) {
@@ -294,7 +277,7 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
     return <p className="text-muted-foreground text-sm">Chưa có danh mục thiết bị tối thiểu cho cấp học của trường này.</p>;
   }
 
-  // Đang lọc hay đang tìm thì mở sẵn mọi môn (bấm vẫn thu gọn được); "Tất cả" thì đóng sẵn.
+  // Đang lọc hoặc đang tìm thì mở sẵn mọi môn, "Tất cả" thì đóng sẵn.
   const openByDefault = term.trim() !== "" || (!collapsed && filter !== "all");
   const isOpen = (key: string) => (toggled.has(key) ? !openByDefault : openByDefault);
   const toggle = (key: string) =>
@@ -304,13 +287,13 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
       else next.add(key);
       return next;
     });
-  // Ô tích đứng ĐÚNG chỗ cột STT (chọn thì không cần số thứ tự) — thêm một cột nữa thì cột Thiết bị bị bóp mất.
+  // Có ô tích thì ô tích thay cho cột STT.
   const cols = 9 + (adjust ? 1 : 0);
 
-  /** Một dòng thiết bị — dùng chung cho bảng nhóm theo môn và bảng phẳng của cột lọc trái. */
+  /** Một dòng thiết bị, dùng cho cả bảng nhóm theo môn và bảng phẳng. */
   const row = (r: NormRow, i: number) => (
     <TableRow key={r.normId}
-      // Hộp chọn: bấm cả dòng là tích / bỏ tích, như hộp chọn thiết bị của phiếu ghi tăng.
+      // Trong hộp chọn thì bấm cả dòng để tích, bỏ tích.
       className={cn("group/row", LIFT_ROW, select && r.catalogId && !select.disabled?.(r) ? "cursor-pointer" : undefined)}
       onClick={select && r.catalogId && !select.disabled?.(r) ? () => select.onToggle(r) : undefined}>
       {select ? (
@@ -333,7 +316,7 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
       )}
       <TableCell className="text-muted-foreground truncate py-2 font-mono text-xs">{r.catalogCode ?? <span className="font-sans">Chưa gắn mã</span>}</TableCell>
       <TableCell className="truncate py-2" title={`${r.normName}${r.typeName ? ` · ${r.typeName}` : ""}`}>
-        {/* Trong hộp chọn thì tên là chữ thường: bấm vào là tích dòng, không rời form đang lập. */}
+        {/* Trong hộp chọn thì tên không phải liên kết, để không rời form đang lập. */}
         {r.catalogId && !select ? (
           <Link to={`/equipment-catalogs/show/${r.catalogId}`} className="font-medium hover:underline">
             {r.normName}
@@ -368,7 +351,7 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
               {/giáo viên/i.test(reason) ? (
                 <>
                   .{" "}
-                  {/* Có `select` là bảng đang nằm trong hộp chọn của đề xuất mua sắm: mở tab mới, không rời form. */}
+                  {/* Trong hộp chọn thì mở tab mới để không rời form đang lập. */}
                   <CrossLink to="/staff" resource="staff" newTab={!!select} className="font-medium underline">Khai môn dạy cho giáo viên</CrossLink>
                 </>
               ) : "."}
@@ -398,7 +381,6 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
         <col className="w-24" />
         <col className="w-18" />
         <col className="w-18" />
-        {/* Đề xuất: tiêu đề ngắn ("Đề xuất" + ⓘ), số nhỏ — cùng cỡ cột số bên cạnh; phần dư cho cột Thiết bị. */}
         <col className="w-20" />
         <col className="w-28" />
         {adjust ? <col className="w-52" /> : null}
@@ -421,7 +403,7 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
   );
 
   if (aside) {
-    // STT đếm trong từng môn như bảng nhóm; trang hiện tại cắt từ danh sách phẳng rồi gom lại theo môn để vẽ dòng tên môn.
+    // STT đếm trong từng môn. Trang hiện tại cắt từ danh sách phẳng rồi gom lại theo môn để vẽ dòng tên môn.
     const indexIn = new Map<number, number>();
     const totalOf = new Map<string, number>();
     for (const g of groups) {
@@ -437,11 +419,8 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
       else chunks.push({ key, name: r.subjectName ?? "Chưa gắn môn", rows: [r] });
     }
     return (
-      // Không khoá chiều cao theo cửa sổ (trước: cột lọc và bảng cuộn BÊN TRONG, thêm thanh cuộn ngang): cột lọc hiện
-      // đủ, bảng cao theo số dòng một trang, cả trang cuộn như mọi màn (trưởng nhóm 27/11/2026).
       <div className="grid items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-        {/* MỘT cột lọc, cùng khuôn cột trái màn Thiết bị: "Tất cả thiết bị", rồi Tình trạng, rồi Môn học — số cạnh môn
-            tính trong tình trạng đang chọn. Bấm lại mục đang chọn là bỏ lọc mục đó. */}
+        {/* Cột lọc trái. Số cạnh môn tính trong tình trạng đang chọn. Bấm lại mục đang chọn thì bỏ lọc. */}
         <Card className="flex flex-col gap-0 overflow-hidden py-0">
           <div className="shrink-0 border-b p-2">
             <AsideRow root selected={filter === "all" && !subjectOn} onClick={() => { setFilter("all"); setSubject("all"); }}
@@ -476,13 +455,12 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
           {chunks.length === 0 ? emptyNote : (
             <div className="flex flex-col overflow-hidden rounded-lg border">
               <div className="[&>[data-slot=table-container]]:overflow-visible [&_tbody_tr:last-child]:border-b">
-              {/* Cột cố định hẹp (~39rem) để bảng vừa khung không cuộn ngang; cột Thiết bị nhận phần còn lại. */}
               <Table className={cn("table-fixed", adjust && "min-w-[73.75rem]")}>
                 {tableHead}
                 <TableBody>
                   {chunks.map((g) => (
                     <Fragment key={g.key}>
-                      {/* Đang xem mọi môn: một dòng tên môn ngăn các nhóm — không thu gọn, chỉ để biết đang ở môn nào. */}
+                      {/* Đang xem mọi môn thì có dòng tên môn ngăn các nhóm. */}
                       {subjectOn ? null : (
                         <TableRow className="bg-muted/50 hover:bg-muted/50">
                           <TableCell colSpan={cols} className="px-3 py-1.5">
@@ -515,8 +493,6 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
           <Input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Tìm thiết bị, mã DM thiết bị…" className="ps-8" />
         </div>
-        {/* Ô chọn thay cho dải sáu nút: sáu nhãn kèm số chiếm gần hết hàng công cụ và xuống dòng ở màn
-            hẹp. Số đếm đi cùng nhãn trong từng lựa chọn, ghi chú (nếu có) là dòng nhỏ bên dưới. */}
         <Select value={filter} onValueChange={(v) => setFilter(v as Filter)}>
           <SelectTrigger className="w-full sm:w-60" aria-label="Lọc theo đáp ứng">
             <SelectValue />
@@ -537,11 +513,8 @@ export function AdequacyTable({ data, select, collapsed, actions, onView, adjust
 
       {groups.length === 0 ? emptyNote : (
         <div className={cn("rounded-lg border", adjust || select ? "overflow-x-auto" : "overflow-hidden")}>
-          {/* Mỗi thiết bị MỘT dòng, mỗi thứ một cột: mã và lớp áp dụng có cột riêng thay vì nằm thành dòng
-              chữ nhỏ dưới tên / dưới định mức — dòng thấp đi một nửa, và mắt lướt dọc từng cột được.
-              `table-fixed`: cột Thiết bị lấy phần còn lại và cắt ba chấm (rê chuột thấy đủ tên, loại). Các cột kia
-              cộng lại ~54rem, nên khi chọn trong hộp thoại bảng giữ tối thiểu 72rem (cột Thiết bị còn ~17rem) và
-              cuộn ngang nếu hộp hẹp hơn — không thì cột Thiết bị bị ép về 0, tiêu đề Lớp đè lên Thiết bị. */}
+          {/* `table-fixed`: cột Thiết bị lấy phần còn lại. Trong hộp chọn bảng giữ tối thiểu 72rem và cuộn ngang,
+              nếu không cột Thiết bị co về 0. */}
           <Table className={cn("table-fixed", adjust && "min-w-[73.75rem]", select && !adjust && "min-w-[72rem]")}>
             {tableHead}
             <TableBody>

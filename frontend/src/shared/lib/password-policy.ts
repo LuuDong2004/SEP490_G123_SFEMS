@@ -1,18 +1,17 @@
 import { PASSWORD_LIMITS } from "@/shared/lib/field-rules";
 
 /**
- * Chính sách mật khẩu (HSDT TL4.1.11) — cùng luật với `PasswordPolicy` ở máy chủ, tính sẵn ở trình
- * duyệt để người đặt mật khẩu thấy còn thiếu gì TRƯỚC khi bấm lưu. Máy chủ vẫn là nơi quyết. Độ dài lấy từ
- * `field-rules.json` (sinh từ backend); tài khoản quyền cao (Quản trị, Sở) cần dài hơn.
+ * Chính sách mật khẩu, cùng luật với `PasswordPolicy` ở backend, dùng để báo còn thiếu gì trước khi lưu.
+ * Độ dài lấy từ `field-rules.json`, tài khoản quyền cao (Quản trị, Sở) cần dài hơn.
  */
 const COMMON = new Set([
   "password", "passw", "pass", "matkhau", "admin", "administrator", "qwerty", "qwertyuiop", "asdfgh",
   "abc", "abcabc", "iloveyou", "welcome", "letmein", "login", "user", "test", "demo", "root", "master",
   "secret", "changeme", "default", "hello", "monkey", "dragon", "football", "sunshine", "princess",
-  "qltb", "giaoduc", "truonghoc", "vietnam", "hcm", "saigon",
+  "qltb", "sfems", "giaoduc", "truonghoc", "vietnam", "hcm", "saigon",
 ]);
 
-/** Bốn ký tự liền nhau tăng dần, giảm dần hoặc giống nhau — cùng cách đếm với máy chủ. */
+/** Bốn ký tự liền nhau tăng dần, giảm dần hoặc giống nhau, cùng cách đếm với backend. */
 const hasRun = (pw: string) => {
   const s = pw.toLowerCase();
   const alnum = (c: string) => /[\p{L}\p{N}]/u.test(c);
@@ -33,7 +32,7 @@ const hasRun = (pw: string) => {
 export const isPrivileged = (roles: readonly string[] | undefined) =>
   !!roles?.some((r) => PASSWORD_LIMITS.privilegedRoles.includes(r));
 
-/** `short`: chữ trên viên nhắc dưới ô mật khẩu; `label`: câu đầy đủ (hiện khi rê chuột). */
+/** `short` là chữ ngắn dưới ô mật khẩu, `label` là câu đầy đủ khi rê chuột. */
 export function passwordRules(privileged = false): { key: string; label: string; short: string; ok: (pw: string) => boolean }[] {
   const min = privileged ? PASSWORD_LIMITS.privilegedMin : PASSWORD_LIMITS.min;
   return [
@@ -52,5 +51,5 @@ export function passwordRules(privileged = false): { key: string; label: string;
   ];
 }
 
-/** Mật khẩu đủ mọi luật chưa. */
+/** Mật khẩu đã đạt mọi luật chưa. */
 export const passwordOk = (pw: string, privileged = false) => passwordRules(privileged).every((r) => r.ok(pw));

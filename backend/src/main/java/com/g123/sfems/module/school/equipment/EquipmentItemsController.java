@@ -15,13 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.Set;
 
-/**
- * {@code /api/equipment_items} — bảng CHI TIẾT của màn Thiết bị: tài sản từng cái và lô hàng
- * trong một danh sách, theo đúng dialect của data provider (mảng trần + {@code X-Total-Count}).
- * Chỉ đọc; sửa / xoá tài sản vẫn đi qua {@code /api/equipment/{id}}, lô thì không sửa tay được
- * (con số là hệ quả của phiếu). Cùng quyền {@code equipment:read} với danh sách thiết bị, cùng
- * phạm vi trường với màn tổng hợp ({@link EquipmentSummaryService}).
- */
+/** API danh sách từng thiết bị {@code /api/equipment_items}, chỉ đọc. Sửa, xoá đi qua {@code /api/equipment/{id}}. */
 @RestController
 @RequestMapping("/api/equipment_items")
 public class EquipmentItemsController {
@@ -35,7 +29,7 @@ public class EquipmentItemsController {
         this.summary = summary;
     }
 
-    /** {@code schools=1,2,3}: xuất Excel "chọn trường" của màn Thiết bị. Trống = không lọc thêm. */
+    /** Đọc tham số {@code schools=1,2,3}. Trống thì không lọc thêm. */
     private static List<Long> schoolList(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -95,7 +89,7 @@ public class EquipmentItemsController {
                         intOrNull(raw.getFirst("inUseYear") != null ? raw.getFirst("inUseYear") : raw.getFirst("inUseYear_like")));
     }
 
-    /** Cột xuất được của bảng Từng thiết bị: id cột trên màn → tiêu đề, kiểu, cách lấy giá trị từ một dòng. */
+    /** Một cột xuất Excel: tiêu đề, kiểu và cách lấy giá trị từ một dòng. */
     private record Col(String label, String type, java.util.function.Function<Map<String, Object>, Object> value) {
     }
 
@@ -103,7 +97,7 @@ public class EquipmentItemsController {
         return o instanceof Map<?, ?> m ? m.get("name") : null;
     }
 
-    // Đủ mọi trạng thái (BC-X01): thiếu "LOST" thì tệp xuất ghi mã thô thay cho "Mất".
+    // Đủ mọi trạng thái để tệp xuất không ghi mã thô.
     private static final Map<String, String> STATUS = Map.of("IN_STOCK", "Trong kho", "IN_USE", "Đang dùng", "LOST", "Mất");
 
     /** Chữ của cột Trạng thái trong tệp xuất; mã lạ thì để nguyên. */
@@ -133,10 +127,8 @@ public class EquipmentItemsController {
     }
 
     /**
-     * Tệp Excel của bảng Từng thiết bị — GHI DẠNG LUỒNG: đọc từng khúc {@value #CHUNK} dòng và ghi thẳng ra phản hồi, bộ
-     * nhớ không phình theo số dòng (toàn ngành hàng trăm nghìn hồ sơ). Cùng bộ lọc với danh sách; {@code cols} là các
-     * cột đang hiện trên màn (theo thứ tự), {@code schools} là các trường đã chọn. Xếp theo trường để các dòng của một
-     * trường đứng liền nhau.
+     * Xuất Excel danh sách từng thiết bị. Đọc từng khúc {@value #CHUNK} dòng và ghi thẳng ra phản hồi để không tốn bộ
+     * nhớ. {@code cols} là các cột đang hiện trên màn, {@code schools} là các trường đã chọn.
      */
     @GetMapping("/export.xlsx")
     @PreAuthorize("hasAuthority('equipment:read')")

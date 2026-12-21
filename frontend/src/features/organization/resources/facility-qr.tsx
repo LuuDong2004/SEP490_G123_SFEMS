@@ -14,23 +14,19 @@ import { CONDITION_LABELS, STRUCTURE_LABELS, USAGE_STATUS_LABELS } from "@/domai
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Đường dẫn tem QR của một phòng / hạng mục CSVC — mở màn tra cứu theo mã. */
+/** Đường dẫn trong mã QR của một phòng, mở màn tra cứu theo mã. */
 export function facilityLookupUrl(code: string) {
   return `${window.location.origin}/facility-lookup?code=${encodeURIComponent(code)}`;
 }
 
-/**
- * Mã QR của phòng / hạng mục CSVC trên màn xem: cùng cơ chế với mã QR của thiết bị — QR mang đường dẫn tra cứu
- * theo mã. In tem QR nằm ngoài phạm vi (AGENTS.md mục 0), nên ở đây chỉ hiện mã.
- */
+/** Mã QR của phòng, hạng mục CSVC trên màn xem. Chỉ hiện mã, hệ thống không có chức năng in tem. */
 export function FacilityQr({ record, stacked }: {
   record: any;
-  /** Cột hẹp (dải đầu hộp xem phòng): chỉ mã QR nhỏ. */
+  /** Dạng thu gọn cho đầu hộp phòng: chỉ có mã QR nhỏ. */
   stacked?: boolean;
 }) {
   if (!record?.code) return null;
   if (stacked) {
-    // Gọn trong dải đầu hộp phòng: chỉ mã QR nhỏ — không khung, không tiêu đề (mã phòng đã ở cạnh tên).
     return (
       <div className="rounded-md border bg-white p-1" title={`Mã QR của ${record.code}`}>
         <QRCodeSVG value={facilityLookupUrl(record.code)} size={72} />
@@ -59,10 +55,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-/**
- * Tra cứu phòng / hạng mục CSVC theo mã — nơi tem QR trỏ về. Hiện ngay hiện trạng (loại, vị trí, kết cấu,
- * tình trạng, xác nhận), "Mở hồ sơ" để xem đủ.
- */
+/** Màn tra cứu phòng, hạng mục CSVC theo mã (`/facility-lookup`), mở khi quét mã QR. */
 export const FacilityLookup = () => {
   const [params, setParams] = useSearchParams();
   const code = (params.get("code") ?? "").trim();
@@ -76,7 +69,7 @@ export const FacilityLookup = () => {
     queryOptions: { enabled: code.length > 0 },
   });
   const rows = code ? (result?.data ?? []) : [];
-  // Mã khớp đúng đứng đầu, rồi tới các phòng có tên / mã chứa chữ đã gõ.
+  // Mã khớp đúng đứng đầu, sau đó là các phòng có tên hoặc mã chứa chữ đã gõ.
   const sorted = [...rows].sort((a, b) => Number((b.code ?? "").toLowerCase() === code.toLowerCase()) - Number((a.code ?? "").toLowerCase() === code.toLowerCase()));
 
   return (
@@ -94,7 +87,6 @@ export const FacilityLookup = () => {
             <ScanLine className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input ref={input} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Quét hoặc gõ mã phòng, hạng mục" className="pl-9" />
           </div>
-          {/* Nút "Tra cứu" */}
           <Button type="submit"><Search />Tra cứu</Button>
         </form>
         {query.isLoading && code ? <p className="text-muted-foreground text-sm">Đang tìm…</p> : null}
@@ -123,7 +115,6 @@ export const FacilityLookup = () => {
               <Fact label="Phụ trách">{r.managingStaff?.name ?? r.managingUnit ?? <span className="text-muted-foreground font-normal">Chưa phân công</span>}</Fact>
             </div>
             <div>
-              {/* Nút "Mở hồ sơ" */}
               <Button asChild variant="outline" size="sm">
                 <Link to={`/rooms/show/${r.id}`}>Mở hồ sơ <ArrowRight /></Link>
               </Button>

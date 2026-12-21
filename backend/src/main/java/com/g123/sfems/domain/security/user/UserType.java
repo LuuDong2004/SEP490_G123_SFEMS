@@ -4,13 +4,11 @@ import com.g123.sfems.domain.organization.DepartmentOfEducation;
 import com.g123.sfems.domain.organization.School;
 
 /**
- * Loại tài khoản — ba khung làm việc của hệ thống: Quản trị · Sở · Trường (đồ án không có cấp UBND). Cũng là loại của vai ({@code roles.role_type}):
- * tài khoản chỉ mang vai cùng loại. Cố định từ lúc tạo: đổi loại là tạo tài khoản
- * mới. Lưu ở {@code users.user_type}, là cột phân loại của kế thừa {@link User}; ràng buộc CHECK ở CSDL bảo đảm
- * {@code SCHOOL} có trường, {@code SO} có cơ quan quản lý, {@code SYSTEM} không gắn đơn vị nào.
+ * Loại tài khoản: Quản trị, Sở, Trường. Cũng là loại của vai, tài khoản chỉ mang vai cùng loại.
+ * Cố định từ lúc tạo. Lưu ở {@code users.user_type}, là cột phân loại của kế thừa {@link User}.
  */
 public enum UserType {
-    /** Quản trị hệ thống — không gắn đơn vị, không thấy dữ liệu nghiệp vụ. */
+    /** Quản trị hệ thống, không gắn đơn vị. */
     SYSTEM("Quản trị hệ thống"),
     /** Lãnh đạo, chuyên viên Sở GD&ĐT. */
     SO("Sở GD&ĐT"),
@@ -27,7 +25,7 @@ public enum UserType {
         return label;
     }
 
-    /** Loại suy từ đơn vị công tác: có trường → SCHOOL; có cơ quan quản lý (Sở) → SO; không gì → SYSTEM. */
+    /** Loại suy từ đơn vị công tác: có trường là SCHOOL, có cơ quan quản lý là SO, không có gì là SYSTEM. */
     public static UserType of(School school, DepartmentOfEducation managingBody) {
         if (school != null) {
             return SCHOOL;

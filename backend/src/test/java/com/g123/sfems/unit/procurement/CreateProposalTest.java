@@ -20,7 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** createProposal — PurchaseProposalService.create(request, school). */
+/** Lập đề xuất mua sắm, {@code PurchaseProposalService.create}. Số UTCID theo bộ unit test. */
 class CreateProposalTest extends ProposalUnitFixtures {
 
     private static final IdRef SCHOOL_REF = new IdRef(SCHOOL_ID);
@@ -65,7 +65,7 @@ class CreateProposalTest extends ProposalUnitFixtures {
     void utcid02() {
         assertThatThrownBy(() -> service.create(oneLine(null, null, 5), SCHOOL_REF))
                 .isInstanceOf(FieldValidationException.class)
-                .hasMessageContaining("Dòng 1: chưa chọn nhóm thiết bị");
+                .hasMessageContaining("Dòng 1: chưa chọn thiết bị");
         verify(repository, never()).persist(any());
     }
 
@@ -112,7 +112,6 @@ class CreateProposalTest extends ProposalUnitFixtures {
         PurchaseProposalApi.Request req = request(null, REASON,
                 List.of(lineInput(11L, 5, null), lineInput(11L, 2, null)));
 
-        // MSG18: Máy chiếu đa năng chọn hai lần
         assertThatThrownBy(() -> service.create(req, SCHOOL_REF))
                 .isInstanceOf(FieldValidationException.class)
                 .hasMessageContaining("Máy chiếu đa năng")
@@ -165,7 +164,7 @@ class CreateProposalTest extends ProposalUnitFixtures {
 
         assertThatThrownBy(() -> service.create(req, null))
                 .isInstanceOf(FieldValidationException.class)
-                .hasMessageContaining("Chọn trường");
+                .hasMessageContaining("Vui lòng chọn trường");
         verify(repository, never()).persist(any());
     }
 

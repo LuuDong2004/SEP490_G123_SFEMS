@@ -20,9 +20,9 @@ import { SectionHead } from "./section-head";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * "Cách mua" của hàng theo kế hoạch (trưởng nhóm 17/11/2026): cấp trên (Sở / UBND) mua tập trung rồi giao về — căn cứ là
- * quyết định giao tài sản + biên bản bàn giao của CẢ phiếu, khai ở "Thông tin giao nhận"; hay trường tự mua bằng kinh phí
- * được giao — hoá đơn như thường. Lưu ở `details.centralized`.
+ * "Cách mua" của hàng theo kế hoạch, lưu ở `details.centralized`.
+ * Cấp trên mua tập trung thì căn cứ là quyết định giao và biên bản bàn giao của cả phiếu. Trường tự mua thì dùng
+ * hoá đơn.
  */
 function PurchaseWayField({ control }: { control: Control<any> }) {
   return (
@@ -45,38 +45,36 @@ function PurchaseWayField({ control }: { control: Control<any> }) {
 }
 
 /**
- * Thẻ "Thông tin phiếu" — những gì CHUNG cho cả đợt nhận (254, trưởng nhóm 14/11/2026): nguồn hình thành (kèm kế hoạch
- * mua sắm), ngày lập phiếu (tự động), năm học (theo ngày ghi tăng). Nhà cung cấp, hoá đơn, nguồn kinh phí, hình thức mua sắm và tệp
- * đi theo TỪNG hoá đơn ở khối "Hoá đơn và thiết bị".
+ * Khối "Thông tin phiếu": nguồn hình thành (kèm kế hoạch mua sắm), ngày lập phiếu, năm học.
+ * Nhà cung cấp, nguồn kinh phí, hình thức mua sắm và tệp đi theo từng hoá đơn.
  */
 export function IntakeSourceCard({ control, record, chooseSchool, open, onToggle, summary }: {
   control: Control<any>;
   record?: any;
-  /** Tài khoản phải chọn trường (Sở, UBND, quản trị) khi lập phiếu. */
+  /** Tài khoản phải chọn trường khi lập phiếu. */
   chooseSchool: boolean;
-  /** Khối đang mở; thu gọn thì chỉ còn tên khối và `summary` (các ô vẫn giữ trên form, chỉ ẩn đi). */
+  /** Khối đang mở. Thu gọn thì chỉ hiện tên khối và `summary`, các ô chỉ bị ẩn. */
   open: boolean;
   onToggle: () => void;
   summary: ReactNode;
 }) {
-  // Cùng truy vấn với `useDefaultSchoolYear` của form (cùng khoá) — không gọi thêm lần nào.
+  // Cùng khoá truy vấn với `useDefaultSchoolYear` của form nên không gọi thêm.
   const schoolYearId = useWatch({ control, name: "schoolYear.id" });
   const { result: yearList } = useList<any>({ resource: "school_years", pagination: { pageSize: 50 } });
   const schoolYearName: string | undefined = yearList?.data?.find((y: any) => String(y.id) === String(schoolYearId ?? ""))?.name
     ?? record?.schoolYear?.name;
-  // Nguồn không có chứng từ (đơn vị tự làm, kiểm kê thừa…): nguồn kinh phí là ô duy nhất của "chứng từ" — đứng ngay hàng này.
+  // Nguồn hình thành không có chứng từ thì ô nguồn kinh phí đứng ở hàng này.
   const originId = useWatch({ control, name: "originSource.id" });
   const { origins } = useOriginRules();
   const originCode = origins.find((o) => String(o.id) === String(originId ?? ""))?.systemKey;
   const fundingHere = !!originCode && !hasDocumentHead(originCode);
 
   return (
-    // Cột có TRẦN theo nội dung (tên nguồn dài nhất, ô ngày, "Năm học 2026-2027"): màn rộng thì phần thừa để trống bên
-    // phải, ô không kéo dài ngoằng.
+    // Cột có độ rộng tối đa để ô không quá dài trên màn rộng.
     <div style={{ "--head-cols": `minmax(0,17rem) 10rem minmax(0,13rem)${fundingHere ? " minmax(0,15rem)" : ""}${originCode === PURCHASE_CODE ? " auto" : ""}` } as CSSProperties}>
       <div className={cn("px-5", open ? "space-y-4 pt-4 pb-6" : "py-4")}>
         <SectionHead title="Thông tin phiếu" open={open} onToggle={onToggle} summary={summary} />
-        {/* Thu gọn chỉ ẨN các ô — gỡ ra thì luật kiểm của ô mất theo và phiếu lưu được khi đang sai. */}
+        {/* Thu gọn chỉ ẩn các ô. Gỡ ra thì mất luật kiểm và phiếu lưu được khi đang sai. */}
         <div className={cn("grid items-start gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-(--head-cols)", !open && "hidden")}>
           {chooseSchool ? (
             <div className="empty:hidden sm:col-span-2 lg:col-span-3 lg:max-w-[calc(50%-0.5rem)]" data-field="school">
@@ -86,8 +84,7 @@ export function IntakeSourceCard({ control, record, chooseSchool, open, onToggle
           <div className="min-w-0" id="intake-origin" data-field="originSource.id">
             <IntakeOriginFields control={control} record={record} />
           </div>
-          {/* Ngày lập phiếu: hệ thống tự lấy lúc tạo phiếu và GIỮ NGUYÊN — lưu nháp, mấy hôm sau mở lại vẫn là ngày đó
-              (trưởng nhóm 14/11/2026). Ngày ghi tăng là ngày DUYỆT; ngày nhận hàng của thiết bị là ngày hoá đơn. */}
+          {/* Ngày lập phiếu do hệ thống đặt lúc tạo và giữ nguyên. Ngày ghi tăng là ngày duyệt. */}
           <div className="grid gap-2" data-field="createdAt">
             <Label>Ngày lập phiếu</Label>
             <div className="relative">
@@ -96,7 +93,7 @@ export function IntakeSourceCard({ control, record, chooseSchool, open, onToggle
               <Lock className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-3.5 -translate-y-1/2" />
             </div>
           </div>
-          {/* Năm học KHÔNG chọn được: năm học của ngày ghi tăng (máy chủ đặt lại lúc duyệt). */}
+          {/* Năm học chỉ hiện, backend đặt lại lúc duyệt theo ngày ghi tăng. */}
           <div className="grid gap-2" data-field="schoolYear">
             <Label>Năm học</Label>
             <div className="relative">

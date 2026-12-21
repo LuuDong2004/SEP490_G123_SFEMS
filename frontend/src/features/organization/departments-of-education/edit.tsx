@@ -11,10 +11,10 @@ import {
   type DepartmentOfEducationFormValues,
 } from "@/features/organization/departments-of-education/fields";
 
-/** Nút Lưu nằm ngoài thẻ `form`, nối lại bằng thuộc tính `form` của HTML. */
+/** Nút Lưu ở ngoài thẻ `form`, nối vào form bằng thuộc tính `form`. */
 const FORM_ID = "department-of-education-edit";
 
-/** Sửa cơ quan quản lý — hộp thoại trên danh sách, cùng khuôn với màn thêm. */
+/** Hộp thoại sửa cơ quan quản lý, mở trên màn danh sách. */
 export const DepartmentOfEducationEdit = () => {
   const {
     refineCore: { onFinish, query },
@@ -24,9 +24,7 @@ export const DepartmentOfEducationEdit = () => {
     defaultValues: DEFAULT_VALUES,
   });
 
-  // `reset` chỉ chạy được từ một effect, tức là luôn SAU một lần vẽ, nên form
-  // mount trước khi có bản ghi sẽ mang giá trị mặc định. Nạp lại bằng `reset`
-  // để ô nào mount muộn cũng nhận đúng giá trị của bản ghi.
+  // Nạp lại form bằng `reset` khi bản ghi về, vì ô nào gắn sớm hơn sẽ mang giá trị mặc định.
   const record = query?.data?.data;
   const { reset } = form;
   useEffect(() => {

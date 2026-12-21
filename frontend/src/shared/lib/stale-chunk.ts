@@ -1,20 +1,19 @@
 /**
- * Tab mở từ trước một lần triển khai vẫn giữ index.html cũ, nên khi mở một màn chưa tải nó xin tệp JS
- * mang tên băm cũ — tệp ấy không còn trên máy chủ, `import()` lỗi và cả trang trắng. Tải lại trang là
- * lấy được bản mới; nhớ lần tải lại trong `sessionStorage` để một chunk hỏng thật không thành vòng
- * tải lại vô tận (trong 30 giây chỉ tải lại một lần, lần sau để lỗi đi tiếp).
+ * Tab mở từ trước một lần triển khai sẽ xin tệp JS cũ không còn trên server nên `import()` lỗi, phải tải lại
+ * trang để lấy bản mới. Lần tải lại được ghi vào `sessionStorage`, trong 30 giây chỉ tải lại một lần để
+ * không lặp vô tận.
  */
 const KEY = "dth-stale-chunk-reload";
 const WINDOW_MS = 30_000;
 
-/** Tải lại trang nếu chưa vừa tải lại vì cùng lý do; trả `true` khi đã cho tải lại. */
+/** Tải lại trang nếu chưa vừa tải lại vì cùng lý do, trả `true` khi đang tải lại. */
 export function reloadForStaleChunk(): boolean {
   try {
     const last = Number(sessionStorage.getItem(KEY) ?? 0);
     if (Date.now() - last < WINDOW_MS) return false;
     sessionStorage.setItem(KEY, String(Date.now()));
   } catch {
-    // sessionStorage bị chặn: vẫn tải lại một lần, trình duyệt không cho thì thôi.
+    // sessionStorage bị chặn thì vẫn tải lại.
   }
   window.location.reload();
   return true;

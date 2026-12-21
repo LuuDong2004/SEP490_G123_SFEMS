@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một học sinh. Kèm khối, năm học của lớp — năm học suy ra từ lớp. */
+/** Học sinh trả về giao diện, kèm khối và năm học của lớp. */
 public record StudentResponse(
         Long id,
         String code,

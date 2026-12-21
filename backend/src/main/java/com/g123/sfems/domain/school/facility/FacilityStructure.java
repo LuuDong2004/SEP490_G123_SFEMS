@@ -1,8 +1,7 @@
 package com.g123.sfems.domain.school.facility;
 
 /**
- * Kết cấu công trình theo mẫu CSDL HCM ("Hiện trạng" trong file mẫu của Sở). Khác {@link FacilityCondition} (chất
- * lượng): phòng kiên cố vẫn có thể xuống cấp. Biểu số liệu CSVC chia số lượng và diện tích theo bốn cột này.
+ * Kết cấu công trình theo mẫu của Sở. Khác {@link FacilityCondition} là chất lượng: phòng kiên cố vẫn có thể xuống cấp.
  */
 public enum FacilityStructure {
     KIEN_CO("Kiên cố"),

@@ -6,7 +6,7 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/buildings} — khối nhà; mã quyền {@code buildings:*}, phạm vi dòng theo trường. */
+/** API khối nhà {@code /api/buildings}. */
 @RestController
 @RequestMapping("/api/buildings")
 public class BuildingController extends CatalogController<Building, BuildingRequest, BuildingPatchRequest> {

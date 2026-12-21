@@ -24,10 +24,10 @@ type ActionText = {
   description: ReactNode;
   confirm: string;
   done: string;
-  /** Lời nhắn: không hỏi, hỏi nhưng không bắt buộc, hay bắt buộc. */
+  /** Ô lời nhắn: không khai là không hỏi, "optional" là không bắt buộc, "required" là bắt buộc. */
   note?: "optional" | "required";
   noteLabel?: string;
-  /** Có = chưa làm được việc này: nút mờ, lý do ghi ngay dưới nút (vd. "Còn 3191 thiết bị chưa kiểm"). */
+  /** Lý do chưa làm được việc này. Có thì nút mờ và lý do hiện dưới nút. */
   blocked?: string | null;
 };
 
@@ -87,8 +87,8 @@ const DEFAULT_TEXT: Record<WorkflowAction, ActionText> = {
 };
 
 /**
- * Chữ của nút "trình" khi phiếu KHÔNG qua cấp duyệt nào (`submit_direct`): không ai chờ duyệt, bấm là hệ
- * thống ghi nhận và khoá phiếu — gọi là "Duyệt", cùng chữ với nút trên form lập phiếu.
+ * Chữ của nút trình khi phiếu không qua cấp duyệt nào (`submit_direct`): bấm là hệ thống ghi nhận và khoá
+ * phiếu ngay.
  */
 const DIRECT_SUBMIT_TEXT: ActionText = {
   label: "Duyệt",
@@ -107,27 +107,18 @@ const ICONS: Record<WorkflowAction, ReactNode> = {
   complete: <PackageCheck />,
 };
 
-/** Việc của phiếu mà màn có menu ⚙ đưa vào menu thay vì để thành nút. */
+/** Các thao tác được đưa vào menu bánh răng thay vì thành nút. */
 export type TuckedAction = "cancel" | "delete" | "reject";
 
 /**
- * Cụm nút của vòng duyệt, dùng chung cho mọi loại phiếu.
- *
- * <p>Nút nào hiện là do SERVER nói ({@code _actions}), không phải màn hình tự
- * suy ra từ trạng thái: chỉ server biết người đang xem có đúng là người thuộc cấp
- * đang chờ duyệt không. Tự suy ra ở đây thì một lãnh đạo trường khác sẽ thấy nút
- * "Duyệt" và bấm vào một lỗi 422.
- *
- * @param text      thay câu chữ cho loại phiếu cụ thể — vd. "Duyệt và ghi tăng"
- * @param invalidates tài nguyên khác cần làm mới sau khi phiếu đổi trạng thái
- *                  (thiết bị, tồn kho...)
- * @param layout    "side": cụm nút nằm trong thẻ tóm tắt bên phải (mục riêng có viền trên) — việc chính (Trình /
- *                  Duyệt / Hoàn tất, cộng `extra`) là nút đậm đủ bề rộng, việc phụ (Sửa, Trả lại, Huỷ phiếu) xếp hàng
- *                  hai bên dưới. Không có nút nào thì không vẽ mục. Mặc định "bar": hàng nút ở đầu trang.
- * @param extra     nút riêng của loại phiếu, đứng cùng nhóm việc chính (vd. "Hàng về, lập phiếu ghi tăng").
- * @param tucked    màn có menu ⚙ thì đưa hai việc ÍT DÙNG và nguy hiểm — Huỷ phiếu, Xoá — vào menu đó:
- *                  ở đây không vẽ nút của chúng, menu báo việc được chọn qua `request` và cụm này mở đúng
- *                  hộp hỏi lại như khi bấm nút. Hàng nút chỉ còn việc chính (Sửa, Trình / Duyệt…).
+ * Cụm nút duyệt dùng chung cho mọi loại phiếu. Nút nào hiện là theo `_actions` của backend, không suy ra từ trạng
+ * thái, vì chỉ backend biết người đang xem có thuộc cấp đang chờ duyệt không.
+ * @param text thay câu chữ cho loại phiếu cụ thể, ví dụ "Duyệt và ghi tăng"
+ * @param invalidates các resource khác cần tải lại sau khi phiếu đổi trạng thái
+ * @param layout "side" là cụm nút trong thẻ tóm tắt bên phải, mặc định "bar" là hàng nút ở đầu trang
+ * @param extra nút riêng của loại phiếu, đứng cùng nhóm việc chính
+ * @param tucked đưa Huỷ phiếu và Xoá vào menu bánh răng. Menu báo việc được chọn qua `request`, cụm này mở hộp xác
+ * nhận
  */
 
 export function VoucherActions({
@@ -165,7 +156,7 @@ export function VoucherActions({
       setNote("");
       setPending(request);
     } else {
-      // Nút Xoá vẫn là `DeleteButton` (quyền, hộp hỏi lại, điều hướng sau khi xoá đều của nó) — chỉ ẩn đi.
+      // Bấm `DeleteButton` đang ẩn để dùng lại quyền, hộp xác nhận và điều hướng của nó.
       deleteButton.current?.click();
     }
     clearRequest?.();
@@ -187,8 +178,8 @@ export function VoucherActions({
       open?.({ type: "error", message: `Hãy ghi ${t.noteLabel?.toLowerCase() ?? "lời nhắn"}` });
       return;
     }
-    // `VoucherController.NoteRequest`: NOTE, tối đa 500. Lý do bắt buộc (trả lại, từ chối…) thêm luật REASON của
-    // `VoucherWorkflow.requireNote`: có chữ, tối thiểu 5 ký tự.
+    // Cùng luật với `VoucherController.NoteRequest` (tối đa 500 ký tự) và `VoucherWorkflow.requireNote` (lý do tối
+    // thiểu 5 ký tự).
     const noteProblem = t.note === "required"
       ? textError("REASON", t.noteLabel ?? "Lý do", note, 500, 5)
       : textError("NOTE", t.noteLabel ?? "Ghi chú", note);
@@ -242,13 +233,11 @@ export function VoucherActions({
     ) : el;
   };
 
-  // Huỷ phiếu thường nằm trong menu ⚙. Phiếu bị trả về thì đưa ra ngoài: lúc đó người lập chỉ còn hai lựa chọn — sửa
-  // rồi trình lại, hoặc huỷ hẳn.
+  // Huỷ phiếu thường nằm trong menu bánh răng. Phiếu bị trả về thì đưa ra ngoài cạnh nút Sửa.
   const cancelOut = !tucked || !!record.returnNote;
   const cancelTone = "text-destructive hover:bg-destructive/10 hover:text-destructive";
-  // Nút Xoá vẫn là `DeleteButton` (quyền, hộp hỏi lại, điều hướng sau khi xoá đều của nó) — có menu ⚙ thì chỉ ẩn đi.
+  // Có menu bánh răng thì nút Xoá chỉ ẩn đi, vẫn giữ để menu gọi tới.
   const deleteEl = allowed.has("delete") ? (
-    // Nút "Xoá"
     <DeleteButton
       ref={deleteButton}
       variant="outline"
@@ -256,7 +245,7 @@ export function VoucherActions({
       recordItemId={record.id}
       record={record}
       noun="phiếu"
-      // Màn này nói về đúng phiếu vừa xoá: ở lại là đứng trên một bản ghi không còn.
+      // Xoá xong thì về danh sách vì phiếu đang xem không còn.
       onSuccess={() => list(resource, "replace")}
     />
   ) : null;
@@ -297,7 +286,6 @@ export function VoucherActions({
     const secondary = [
       allowed.has("edit") ? <EditButton key="edit" variant="outline" className="w-full" recordItemId={record.id} /> : null,
       button("return"),
-      // Từ chối luôn ở hàng nút (cạnh Trả lại), không giấu trong menu ⚙ — người duyệt thấy đủ ba lựa chọn.
       button("reject", "outline", cancelTone),
       cancelOut ? button("cancel", "outline", cancelTone) : null,
       tucked ? null : deleteEl,
@@ -310,7 +298,7 @@ export function VoucherActions({
             {primary}
             {extra}
             {secondary.length ? (
-              // Một nút phụ thì đủ bề rộng; từ hai nút thì hàng hai, nút lẻ cuối kéo hết hàng.
+              // Một nút phụ thì đủ bề rộng, từ hai nút thì mỗi hàng hai, nút lẻ cuối chiếm cả hàng.
               <div className={cn("grid gap-2", secondary.length > 1 && "grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2")}>
                 {secondary}
               </div>
@@ -326,11 +314,9 @@ export function VoucherActions({
   return (
     <>
       {cancelOut ? button("cancel") : null}
-      {/* Nút "Sửa" */}
       {allowed.has("edit") ? <EditButton variant="outline" recordItemId={record.id} /> : null}
       {deleteEl}
       {button("submit", "default")}
-      {/* Lúc chờ duyệt hàng nút có đủ Từ chối · Trả lại · Duyệt (Từ chối không còn giấu trong menu ⚙). */}
       {button("reject", "outline", cancelTone)}
       {button("return")}
       {button("approve", "default")}

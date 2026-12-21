@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một lớp học. */
+/** Lớp học trả về giao diện. */
 public record SchoolClassResponse(
         Long id,
         String code,

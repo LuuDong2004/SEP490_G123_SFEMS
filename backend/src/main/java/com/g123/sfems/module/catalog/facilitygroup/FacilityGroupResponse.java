@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một khối CSVC. */
+/** Phản hồi của một khối CSVC. */
 public record FacilityGroupResponse(
         Long id,
         String code,

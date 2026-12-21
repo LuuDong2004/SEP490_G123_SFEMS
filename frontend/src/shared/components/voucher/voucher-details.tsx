@@ -26,15 +26,12 @@ import type { DetailField, DetailSection, Details, DetailValue, VoucherFormConfi
 
 const money = new Intl.NumberFormat("vi-VN");
 const NONE = "__none__";
-/** Phiếu có tới ngần này ô chứng từ thì bày chung MỘT lưới; nhiều hơn thì chia theo mục, có tên mục. */
+/** Phiếu có tới số ô này thì xếp chung một lưới, nhiều hơn thì chia theo mục. */
 const FLAT_LIMIT = 14;
 
 type Option = { id: number; name: string };
 
-/**
- * Ô cán bộ của phần chứng từ: ai hay được chọn nhất thì lên đầu hộp chọn. Theo KHOÁ của trường trong
- * cấu hình phiếu — thủ kho là thủ kho / cán bộ thiết bị, chủ tịch hội đồng là lãnh đạo, người dùng là giáo viên.
- */
+/** Nhóm cán bộ đưa lên đầu hộp chọn, theo khoá của trường trong cấu hình phiếu. */
 const STAFF_PREFER: Record<string, StaffPrefer> = {
   warehouseKeeper: "keeper",
   receivedBy: "keeper",
@@ -45,7 +42,7 @@ const STAFF_PREFER: Record<string, StaffPrefer> = {
 };
 type Lookups = { staff: StaffRow[]; rooms: Option[]; schools: Option[] };
 
-/** Danh sách cho ô chọn cán bộ / phòng / trường — theo trường của phiếu. */
+/** Danh sách cán bộ, phòng, trường cho các ô chọn, theo trường của phiếu. */
 function useLookups(schoolId: number | null | undefined, needsSchools: boolean): Lookups {
   const filters = schoolId ? [{ field: "school.id", operator: "eq" as const, value: schoolId }, { field: "active", operator: "eq" as const, value: true }] : [];
   const staff = useList<any>({ resource: "staff", filters, pagination: { pageSize: 500 }, queryOptions: { enabled: !!schoolId } });
@@ -56,9 +53,8 @@ function useLookups(schoolId: number | null | undefined, needsSchools: boolean):
 }
 
 /**
- * Ô cán bộ có lối "Người khác" (`other`): mặc định chọn trong nhân sự của trường; bấm "Người khác" thì gõ họ tên người
- * ngoài danh sách (thành viên mời, người của Sở…) — nút này ở trong hộp chọn. Giá trị: {id, name} khi chọn, {name, other} khi gõ — chuỗi cũ của ô
- * chữ cũng hiện như gõ tay. Lỗi họ tên do form báo dưới ô (detailError — cùng luật máy chủ); ô chỉ tô viền đỏ.
+ * Ô cán bộ có lựa chọn "Người khác" (`other`) để gõ họ tên người ngoài danh sách của trường.
+ * Giá trị là {id, name} khi chọn, {name, other} khi gõ. Chuỗi cũ cũng hiện như gõ tay.
  */
 function StaffOrOther({ field, value, onChange, rows }: {
   field: DetailField;
@@ -74,7 +70,7 @@ function StaffOrOther({ field, value, onChange, rows }: {
   return (
     <div className="space-y-1">
       {typing ? (
-        // Không có nút quay lại: xoá hết chữ (hoặc rời ô khi còn trống) là ô về hộp chọn cán bộ.
+        // Xoá hết chữ hoặc rời ô khi còn trống thì quay về hộp chọn cán bộ.
         <Input autoFocus value={typedNow ?? ""} placeholder="Họ và tên người khác" maxLength={100} aria-invalid={!!error || undefined}
           onBlur={(e) => { if (!e.target.value.trim()) { setTyping(false); onChange(null); } }}
           onChange={(e) => {
@@ -82,7 +78,7 @@ function StaffOrOther({ field, value, onChange, rows }: {
             onChange({ name: e.target.value, other: true as const });
           }} />
       ) : (
-        // Nút "Người khác" nằm TRONG hộp chọn (góc phải hàng lọc): bấm thì hộp đóng, ô chuyển sang gõ họ tên.
+        // Nút "Người khác" nằm trong hộp chọn, bấm thì chuyển sang gõ họ tên.
         <StaffPicker rows={rows} prefer={STAFF_PREFER[field.key]} label={label}
           value={obj && obj.id != null ? { id: obj.id, name: obj.name } : null}
           onChange={(row) => onChange(row ? { id: row.id, name: row.name } : null)}
@@ -118,16 +114,15 @@ function RefSelect({ value, onChange, options, placeholder }: {
 }
 
 /**
- * Luật kiểm của một trường chứng từ — CÙNG luật `VoucherForms.coerce` ở máy chủ: `rule` của cấu hình (mặc định ô
- * một dòng SHORT_TEXT, ô nhiều dòng LONG_TEXT), trần = `max` hoặc 4000; số nguyên COUNT, tiền MONEY, phần trăm
- * PERCENT; ngày `date: "past"` là không sau hôm nay.
+ * Luật kiểm của một trường chứng từ, cùng luật với `VoucherForms.coerce` ở backend. Ô một dòng mặc định SHORT_TEXT,
+ * ô nhiều dòng LONG_TEXT, độ dài tối đa là `max` hoặc 4000.
  */
 type RuledField = DetailField;
 
 const textRuleOf = (f: RuledField): TextRule => (f.rule as TextRule | undefined) ?? (f.kind === "textarea" ? "LONG_TEXT" : "SHORT_TEXT");
 const textMaxOf = (f: RuledField) => f.max ?? 4000;
 
-/** Lỗi của một giá trị chứng từ, đã gắn nhãn — `undefined` khi hợp lệ hoặc còn trống. */
+/** Lỗi của một giá trị chứng từ, `undefined` khi hợp lệ hoặc còn trống. */
 export function detailError(field: DetailField, value: DetailValue | undefined): string | undefined {
   const f = field as RuledField;
   if (value == null || value === "") return undefined;
@@ -138,7 +133,7 @@ export function detailError(field: DetailField, value: DetailValue | undefined):
     case "date":
       return dateError(f.date === "past" ? "PAST_OR_TODAY" : "ANY", f.label, value);
     case "staff": {
-      // "Người khác": họ tên gõ tay — cùng luật VoucherForms.reference (PERSON_NAME 2–100).
+      // Họ tên gõ tay kiểm theo PERSON_NAME, 2 đến 100 ký tự, giống backend.
       const typed = typeof value === "string" ? value : !Array.isArray(value) && typeof value === "object" && (value as any).id == null ? (value as any).name : null;
       return f.other && typed ? textError("PERSON_NAME", f.label, typed, 100, 2) : undefined;
     }
@@ -153,7 +148,7 @@ export function detailError(field: DetailField, value: DetailValue | undefined):
   }
 }
 
-/** Lỗi đầu tiên trong phần chứng từ của phiếu (đầu phiếu và mọi giai đoạn) — để form chặn lưu như máy chủ chặn. */
+/** Lỗi đầu tiên trong phần chứng từ của phiếu, dùng để chặn lưu. */
 export function detailsError(config: VoucherFormConfig | undefined, details: Details | undefined): string | undefined {
   if (!config || !details) return undefined;
   for (const f of (config.sections ?? []).flatMap((s) => s.fields)) {
@@ -163,7 +158,7 @@ export function detailsError(config: VoucherFormConfig | undefined, details: Det
   return undefined;
 }
 
-/** Lỗi đầu tiên trong trường chứng từ của MỘT dòng (kể cả bảng con). */
+/** Lỗi đầu tiên trong các trường chứng từ của một dòng, kể cả bảng con. */
 export function lineDetailsError(config: VoucherFormConfig | undefined, details: Details | undefined): string | undefined {
   if (!config || !details) return undefined;
   for (const f of config.line ?? []) {
@@ -229,7 +224,7 @@ function FieldControl({ field, value, onChange, config, lookups }: {
         </div>
       );
     case "enum":
-      // Ô chọn có mục "Khác" gõ tay (máy chủ gắn `other`); ô tình trạng tài sản thì chỉ chọn trong danh sách.
+      // Ô có `other` thì cho gõ mục "Khác", không có thì chỉ chọn trong danh sách.
       if (field.other) {
         return (
           <SelectOrText value={str || null} options={config.enums[field.enum ?? ""] ?? []} clearable
@@ -262,8 +257,7 @@ function FieldControl({ field, value, onChange, config, lookups }: {
     case "school":
       return <RefSelect value={value} onChange={onChange} options={lookups.schools} placeholder="Vui lòng chọn trường" />;
     default:
-      // Ô chữ là ô chữ: không gợi ý tên cán bộ / phòng của trường — người ký, người nhận thường là người
-      // ngoài trường, và danh sách xổ ra làm ô trông như ô chọn. Cần chọn thì khai kind staff / room.
+      // Ô chữ không gợi ý tên cán bộ, phòng. Cần chọn thì khai kind staff hoặc room.
       return <Input value={str} placeholder={field.placeholder ?? "Nhập"} maxLength={maxLengthOf(textRuleOf(field), textMaxOf(field))} inputMode={inputModeOf(textRuleOf(field))} onChange={(e) => onChange(e.target.value)} />;
   }
 }
@@ -277,7 +271,7 @@ function visibleSections(config: VoucherFormConfig | undefined, variant?: string
 const filled = (v: DetailValue | undefined) =>
   v != null && v !== "" && !(Array.isArray(v) && v.length === 0);
 
-/** Ô nào rộng bao nhiêu trên lưới 4 cột: đoạn văn nửa hàng, chữ dài nửa hàng, còn lại một ô. */
+/** Bề rộng của ô trên lưới 4 cột: đoạn văn và ô `wide` chiếm hai cột, còn lại một cột. */
 function fieldSpan(f: DetailField, compact?: boolean) {
   if (compact) return f.wide || f.kind === "textarea" ? "sm:col-span-2" : "";
   if (f.kind === "textarea") return "@md:col-span-2";
@@ -285,20 +279,18 @@ function fieldSpan(f: DetailField, compact?: boolean) {
 }
 
 /**
- * Các mục trường chứng từ của một phiếu, để nhập.
- *
- * <p>Vẽ thẳng trên form, không sau nút và không gập: một lưới phẳng, ô bắt buộc trước, đoạn văn dài
- * xuống cuối. Dấu * là trường phải có trước khi TRÌNH phiếu — lưu nháp thì chưa bắt buộc.
+ * Các trường chứng từ của một phiếu, để nhập. Vẽ thẳng trên form theo một lưới, ô đoạn văn xếp sau cùng.
+ * Dấu * là trường phải có khi trình phiếu, lưu nháp thì chưa bắt buộc.
  */
 export function VoucherDetailsFields({ config, value, onChange, schoolId, variant, compact, maxColumns = 4, title = "Thông tin bổ sung", hint = "Không bắt buộc" }: {
-  /** Tối đa bao nhiêu cột khi khung rộng — 3 cho khối có sáu ô (biên bản phiếu ghi tăng): đủ 2 hàng, không chừa ô trống. */
+  /** Số cột tối đa khi khung rộng. */
   maxColumns?: 3 | 4;
   config: VoucherFormConfig | undefined;
   value: Details | undefined;
   onChange: (next: Details) => void;
   schoolId: number | null | undefined;
   variant?: string | null;
-  /** Trong hộp thoại: không tiêu đề, lưới hai cột, mục nào cũng mở. */
+  /** Dùng trong hộp thoại: không tiêu đề, lưới hai cột. */
   compact?: boolean;
   title?: string;
   hint?: ReactNode;
@@ -314,8 +306,7 @@ export function VoucherDetailsFields({ config, value, onChange, schoolId, varian
     else next[key] = v;
     onChange(next);
   };
-  // Số cột theo số ô của khối (ô đoạn văn tính hai cột), tối đa `maxColumns`: khối ba ô chia ba cột — chia bốn thì
-  // chừa một cột trống bên phải. Ô ngày giãn theo cột (bỏ trần max-w-40 của DateInput) cho thẳng mép với các ô khác.
+  // Số cột theo số ô của khối (ô đoạn văn tính hai), tối đa `maxColumns`, để không chừa cột trống.
   const all = sections.flatMap((s) => s.fields);
   const units = all.reduce((n, f) => n + (f.kind === "textarea" ? 2 : 1), 0);
   const cols = all.length <= FLAT_LIMIT ? Math.min(maxColumns, Math.max(1, units)) : maxColumns;
@@ -349,14 +340,8 @@ export function VoucherDetailsFields({ config, value, onChange, schoolId, varian
     );
   }
 
-  // Mọi ô hiện THẲNG trên form: không hộp gập, không tiêu đề mục cho từng nhóm một hai ô, không số đếm
-  // "0/3". MỘT lưới, một nhịp cột:
-  //   - ô NGẮN (chữ, số, ngày, ô chọn): mỗi ô đúng MỘT cột, theo thứ tự của cấu hình (ô bắt buộc lên
-  //     đầu). Không ô ngắn nào dài hai cột — ô dài chen giữa đẩy ô kế nó xuống hàng và tách đôi những
-  //     cặp đi liền nhau ("Từ tiết" cuối hàng trên, "Đến tiết" đầu hàng dưới);
-  //   - ô ĐOẠN VĂN: hai cột, xếp SAU các ô ngắn và lấp luôn chỗ còn trống của hàng cuối — không xuống
-  //     hàng riêng để lại nửa hàng trắng phía trên. Nó cao bằng một ô (tự giãn khi gõ) nên không lệch.
-  // Nhãn luôn một dòng (cắt ba chấm, rê chuột thấy đủ): nhãn hai dòng đẩy ô của nó lệch khỏi hàng.
+  // Ô ngắn chiếm một cột theo thứ tự cấu hình, ô đoạn văn chiếm hai cột và xếp sau. Nhãn luôn một dòng để các ô
+  // thẳng hàng.
   const field = (f: DetailField) => (
     <div key={f.key} className={cn("min-w-0 space-y-1.5", f.kind === "textarea" && "@md:col-span-2")}>
       <Label className="min-w-0 gap-1.5" title={f.label}>
@@ -390,9 +375,7 @@ export function VoucherDetailsFields({ config, value, onChange, schoolId, varian
     );
   }
 
-  // Phiếu rất nhiều ô: giữ tên mục làm mốc cho mắt, nhưng vẫn là lưới phẳng — không khung, không gập.
-  // Mục chỉ có một hai ô không đứng riêng: nó nhập vào mục đứng trước (hoặc mục kế sau, nếu nó đứng đầu) —
-  // một tiêu đề cho một ô lẻ là một hàng gần như trống.
+  // Phiếu nhiều ô thì chia theo mục có tên. Mục chỉ có một hai ô thì gộp vào mục bên cạnh.
   const groups: DetailSection[] = [];
   for (const section of sections) {
     const previous = groups[groups.length - 1];
@@ -419,7 +402,7 @@ export function VoucherDetailsFields({ config, value, onChange, schoolId, varian
   );
 }
 
-/** Một giá trị chứng từ thành chữ để đọc hoặc in. */
+/** Giá trị chứng từ thành chữ để đọc hoặc in. */
 export function formatDetail(field: DetailField, value: DetailValue, config: VoucherFormConfig): string {
   if (value == null || value === "") return "";
   switch (field.kind) {
@@ -443,12 +426,11 @@ export function formatDetail(field: DetailField, value: DetailValue, config: Vou
 }
 
 /**
- * Các trường chứng từ ĐÃ ĐIỀN, để xem — một khung, mỗi mục một nhóm nhỏ. Trường trống
- * không hiện: năm khung đầy dấu "—" che mất năm dòng có nghĩa. Phiếu nháp còn thiếu
- * trường bắt buộc thì nói ra ở đây, trước khi người lập bấm trình rồi bị từ chối.
+ * Các trường chứng từ đã điền, để xem. Trường trống không hiện. Phiếu nháp thì nhắc các trường bắt buộc còn
+ * thiếu.
  */
 export function VoucherDetailsView({ config, details, variant, draft, title = "Thông tin bổ sung", foldable }: {
-  /** Thu gọn được (mặc định đóng), mũi tên ở tiêu đề — màn kiểm đếm dài, các khối phụ đóng sẵn. */
+  /** Thu gọn được, mặc định đóng. */
   foldable?: boolean;
   config: VoucherFormConfig | undefined;
   details: Details | undefined;
@@ -498,7 +480,7 @@ export function VoucherDetailsView({ config, details, variant, draft, title = "T
   );
 }
 
-/** Các trường chứng từ đã điền, phẳng — cho bản in. */
+/** Các trường chứng từ đã điền, dùng cho bản in. */
 export function detailFacts(config: VoucherFormConfig | undefined, details: Details | undefined, variant?: string | null) {
   if (!config || !details) return [];
   return visibleSections(config, variant)
@@ -526,13 +508,11 @@ function SubTable({ columns, rows, onChange, config, lookups }: {
                 onChange={(v) => onChange(rows.map((r, j) => (j === i ? { ...r, [c.key]: v } : r)))} />
             </div>
           ))}
-          {/* Nút "Bỏ dòng" */}
           <Button type="button" variant="ghost" size="icon" aria-label="Bỏ dòng" title="Bỏ dòng" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
             <Trash2 className="text-destructive" />
           </Button>
         </div>
       ))}
-      {/* Nút "Thêm dòng" */}
       <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rows, {}])}>
         <ListPlus />
         Thêm dòng
@@ -543,7 +523,7 @@ function SubTable({ columns, rows, onChange, config, lookups }: {
 
 const TABLE_TITLES: Record<string, string> = { specs: "Thông số kỹ thuật", accessoryLines: "Phụ kiện kèm theo" };
 
-/** Số trường đã điền / tổng số trường của các mục đầu phiếu — "Khai báo 3/7". */
+/** Số trường đã điền, tổng số trường và các trường bắt buộc còn thiếu của đầu phiếu. */
 export function headFillCount(config: VoucherFormConfig | undefined, details: Details | undefined, variant?: string | null) {
   const fields = visibleSections(config, variant).flatMap((s) => s.fields);
   return {
@@ -553,20 +533,17 @@ export function headFillCount(config: VoucherFormConfig | undefined, details: De
   };
 }
 
-/**
- * Nút "Chi tiết" trên một dòng phiếu: hộp thoại nhập các trường chứng từ của dòng
- * (và các bảng con của nó, nếu loại phiếu có).
- */
-/** Lớp bề rộng của lưới 12 cột — viết sẵn để Tailwind sinh ra (không ghép chuỗi lớp lúc chạy). */
+/** Class bề rộng của lưới 12 cột, viết sẵn vì Tailwind không sinh được class ghép lúc chạy. */
 const SPAN_12: Record<number, string> = {
   2: "sm:col-span-2", 3: "sm:col-span-3", 4: "sm:col-span-4", 6: "sm:col-span-6", 8: "sm:col-span-8", 12: "sm:col-span-12",
 };
 
-/** Ô chữ của DÒNG phiếu (cột riêng của dòng, không nằm trong `details`) đặt vào hộp chi tiết — vd. tên cụ thể, thông số. */
+/** Ô chữ lưu ở cột riêng của dòng, không nằm trong `details`, nhưng nhập trong hộp chi tiết. */
 export type LineExtraField = { key: string; label: string; placeholder?: string; max?: number; wide?: boolean };
 
+/** Nút mở hộp thoại nhập các trường chứng từ và bảng con của một dòng phiếu. */
 export function LineDetailsButton({ config, value, onChange, schoolId, title, compact, label = "Chi tiết", buttonClassName, extras, extraValues, onExtraChange, layout }: {
-  /** Nút chỉ có biểu tượng (kèm số mục đã điền / còn thiếu) — cho bảng nhiều cột, nơi chữ "Chi tiết" tràn ô. */
+  /** Nút chỉ có biểu tượng kèm chấm báo đã điền hoặc còn thiếu, dùng cho bảng nhiều cột. */
   compact?: boolean;
   config: VoucherFormConfig | undefined;
   value: Details | undefined;
@@ -575,15 +552,15 @@ export function LineDetailsButton({ config, value, onChange, schoolId, title, co
   title?: ReactNode;
   /** Chữ trên nút và tiêu đề hộp. */
   label?: string;
-  /** Thêm lớp cho nút chữ (vd. màu chữ chính để nút dễ thấy trong bảng). */
+  /** Class thêm cho nút chữ. */
   buttonClassName?: string;
-  /** Ô của dòng hiện đầu hộp (không bắt buộc), sửa cùng lượt với `details` — Huỷ là bỏ cả hai. */
+  /** Các ô của dòng ở đầu hộp, lưu cùng lượt với `details`. Bấm Huỷ là bỏ cả hai. */
   extras?: LineExtraField[];
   extraValues?: Record<string, string | null | undefined>;
   onExtraChange?: (next: Record<string, string>) => void;
   /**
-   * Bố cục 12 cột do màn gọi đặt: thứ tự và bề rộng (2 / 3 / 4 / 6 / 8 / 12 cột) của từng ô — gồm cả `extras` lẫn ô
-   * `details`; ô không có trong danh sách đứng sau, rộng 4. Không truyền thì xếp như cũ (mọi phiếu khác).
+   * Thứ tự và bề rộng của từng ô trên lưới 12 cột, gồm cả `extras`. Ô không có trong danh sách đứng sau,
+   * rộng 4 cột.
    */
   layout?: { key: string; span: number }[];
 }) {
@@ -602,16 +579,13 @@ export function LineDetailsButton({ config, value, onChange, schoolId, title, co
     setExtraDraft(Object.fromEntries(extraList.map((e) => [e.key, String(extraValues?.[e.key] ?? "")])));
     setOpen(true);
   };
-  // Trường bắt buộc của DÒNG nằm sau cái nút này, nên nút phải tự nói là còn
-  // thiếu: máy chủ từ chối lúc trình với câu "Dòng 1 còn thiếu: …", và không có
-  // dấu hiệu nào ở đây thì người dùng không biết mở cái gì ra để sửa.
+  // Nút báo số trường bắt buộc còn thiếu, vì các trường này nằm trong hộp và backend từ chối khi trình.
   const missing = fields.filter((f) => f.required && value?.[f.key] == null).length;
   const shortFields = fields.filter((f) => !f.wide);
   const wideFields = fields.filter((f) => f.wide);
   return (
     <>
       {compact ? (
-        // Nút "Thông tin thêm của dòng"
         <Button type="button" variant="ghost" size="icon-sm" className="relative" aria-label="Thông tin thêm của dòng" title="Thông tin thêm của dòng"
           onClick={openDialog}>
           <ListPlus />
@@ -620,7 +594,6 @@ export function LineDetailsButton({ config, value, onChange, schoolId, title, co
           ) : null}
         </Button>
       ) : (
-      // Nút "Thiếu"
       <Button type="button" variant="ghost" size="sm" className={buttonClassName} onClick={openDialog}>
         {label}
         {missing ? (
@@ -638,8 +611,7 @@ export function LineDetailsButton({ config, value, onChange, schoolId, title, co
           </DialogHeader>
           {layout ? (
             <>
-              {/* Bố cục riêng của màn gọi (12 cột): ô của dòng và ô `details` xếp chung theo `layout` — ô ngắn chung một
-                  hàng, ô dài cả hàng; bảng con (thông số, phụ kiện) mỗi bảng một khung rộng hết hộp — đứng cạnh nhau thì ô quá hẹp để gõ. */}
+              {/* Bố cục theo `layout`. Mỗi bảng con chiếm hết bề rộng hộp. */}
               <div className="grid items-start gap-x-4 gap-y-4 sm:grid-cols-12">
                 {[...layout, ...fields.filter((f) => !layout.some((l) => l.key === f.key)).map((f) => ({ key: f.key, span: f.wide ? 12 : 4 }))].map(({ key, span }) => {
                   const extra = extraList.find((e) => e.key === key);
@@ -703,9 +675,8 @@ export function LineDetailsButton({ config, value, onChange, schoolId, title, co
               ))}
             </div>
           ) : null}
-          {/* Ô NGẮN (số, tiền, ô chọn) đứng trước, mỗi hàng ba ô (hai ô khi số ô không chia hết cho ba); ô DÀI
-              (nguyên nhân, kết luận…) đứng sau, hai ô một hàng và cao hai dòng. Xếp theo thứ tự cấu hình thì ô
-              ngắn và ô dài xen nhau, hàng nào cũng lệch. */}
+          {/* Ô ngắn đứng trước, mỗi hàng ba ô (hai ô khi số ô không chia hết cho ba). Ô dài đứng sau, mỗi
+              hàng hai ô. */}
           <div className={cn("grid items-start gap-x-4 gap-y-4 sm:grid-cols-6", layout && "hidden")}>
             {(layout ? [] : [...shortFields, ...wideFields]).map((f, i) => {
               const wideIndex = i - shortFields.length;
@@ -737,9 +708,7 @@ export function LineDetailsButton({ config, value, onChange, schoolId, title, co
             </div>
           ))}
           <DialogFooter>
-            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Huỷ</Button>
-            {/* Nút "Xong" */}
             <Button type="button" disabled={!!(config && lineDetailsError(config, draft))} onClick={() => {
               onChange(draft);
               if (extraList.length) onExtraChange?.(extraDraft);
@@ -752,7 +721,7 @@ export function LineDetailsButton({ config, value, onChange, schoolId, title, co
   );
 }
 
-/** Trường chứng từ của một dòng, gọn trên một ô: "Đơn vị tính: Bộ · Tình trạng: Tốt". */
+/** Các trường chứng từ của một dòng ghép thành chữ: "Đơn vị tính: Bộ · Tình trạng: Tốt". */
 export function lineDetailsText(config: VoucherFormConfig | undefined, details: Details | undefined) {
   if (!config || !details) return "";
   return (config.line ?? [])

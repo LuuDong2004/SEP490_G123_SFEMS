@@ -17,43 +17,28 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Puts a raised notification on its recipient's live connection.
+ * Đẩy thông báo mới tới các phiên WebSocket đang mở của người nhận. Đẩy lỗi thì không mất gì vì thông báo đã lưu trong CSDL,
+ * chuông đọc lại qua API.
  *
- * <p>Delivery only. The row written by {@code NotificationService} is the
- * record, and it is complete without this: somebody offline finds the
- * notification waiting at their next sign-in, and the bell reads it over HTTP
- * like anything else. What this adds is that somebody who is <em>online</em>
- * does not have to ask.
- *
- * <p>That framing is what keeps the failure modes boring. If the socket is
- * closed, the bus is down, or the client is on a node this message never
- * reaches, nothing is lost — only deferred to the next time the bell loads.
- *
- * <h2>The destination</h2>
- *
- * <p>{@code /user/queue/notifications}, resolved by Spring to the recipient's
- * own sessions. The user name it matches on is the account id as a string,
- * which is what {@code StompAuthChannelInterceptor} sets as the principal name
- * — the two have to agree or every message is addressed to somebody the broker
- * considers absent.
+ * <p>Spring chuyển {@code /user/queue/notifications} tới đúng phiên theo tên người dùng. Tên đó là id tài khoản dạng chuỗi, phải
+ * khớp với tên {@code StompAuthChannelInterceptor} đặt.
  */
 @Component
 public class NotificationPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationPublisher.class);
 
-    /** Where the client subscribes, minus the {@code /user} prefix Spring adds. */
+    /** Nơi client đăng ký nhận, chưa kể tiền tố {@code /user} do Spring thêm. */
     public static final String DESTINATION = "/queue/notifications";
 
-    /** What this feature's messages are labelled with on the shared bus. */
+    /** Nhãn của thông báo trên kênh sự kiện dùng chung. */
     static final String KIND = "notify";
 
     private final SimpMessagingTemplate messaging;
     private final NotificationService notifications;
     private final AuthorizationService authorizationService;
     private final PostgresEventBus bus;
-    // Giao dịch chỉ đọc dựng bằng tay: deliver được gọi từ chính onRaised / onRemote của bean này, gọi nội bộ
-    // không đi qua proxy nên @Transactional đặt trên deliver không bao giờ có hiệu lực.
+    // Dùng TransactionTemplate vì deliver được gọi nội bộ trong bean, không qua proxy nên @Transactional không có tác dụng.
     private final TransactionTemplate readTx;
 
     public NotificationPublisher(SimpMessagingTemplate messaging,
@@ -69,14 +54,7 @@ public class NotificationPublisher {
         this.readTx.setReadOnly(true);
     }
 
-    /**
-     * Delivers a notification raised on this node, then tells the others.
-     *
-     * <p>{@code AFTER_COMMIT} is not a detail. Pushing from inside the
-     * transaction would announce a row the client cannot read yet — and if the
-     * caller's own work then rolled back, would announce something that never
-     * happened at all.
-     */
+    /** Đẩy thông báo tạo ở node này rồi báo các node khác. Chờ commit xong mới đẩy, để không báo một dòng có thể bị rollback. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRaised(NotificationRaised raised) {
         deliver(raised.id(), raised.recipientId());
@@ -84,11 +62,7 @@ public class NotificationPublisher {
     }
 
     /**
-     * Delivers a notification raised on another node.
-     *
-     * <p>The bus carries only the two ids; this node re-reads the row for
-     * itself. Sending the whole payload would work today and break the first
-     * time a notification outgrew Postgres's 8000-byte notification limit.
+     * Đẩy thông báo tạo ở node khác. Sự kiện chỉ mang hai id, node này tự đọc lại dòng, vì NOTIFY của PostgreSQL giới hạn 8000 byte.
      */
     @EventListener
     public void onRemote(PostgresEventBus.RemoteEvent remote) {
@@ -107,24 +81,17 @@ public class NotificationPublisher {
         }
     }
 
-    /**
-     * Sends to whichever of the recipient's sessions are open on this node.
-     *
-     * <p>Costs nothing when they have none: the broker drops a message for a
-     * user it does not know, so there is no need to check first.
-     */
+    /** Gửi tới các phiên của người nhận đang mở ở node này. Không có phiên nào thì broker tự bỏ qua. */
     public void deliver(long notificationId, long recipientId) {
-        // Re-asked per message rather than trusted from whenever the socket was
-        // opened — see AuthorizationService.has. A connection can outlive the
-        // permission that justified it by hours.
+        // Kiểm lại quyền cho từng thông báo, vì kết nối có thể mở lâu hơn thời gian người dùng còn quyền.
         if (!authorizationService.has(recipientId, Permissions.NOTIFICATIONS_READ)) {
             log.debug("Not delivering {} — recipient {} may not read notifications", notificationId, recipientId);
             return;
         }
 
         try {
-            // Đọc và dựng phản hồi trong cùng giao dịch (liên kết LAZY). Lỗi không tìm thấy thoát ra khỏi template
-            // rồi mới bắt, để giao dịch rollback sạch thay vì commit một giao dịch đã bị đánh dấu rollback-only.
+            // Đọc và dựng phản hồi trong cùng giao dịch vì có liên kết LAZY. Bắt lỗi không tìm thấy ở ngoài template để
+            // giao dịch rollback đúng cách.
             NotificationResponse body = readTx.execute(status -> {
                 Notification notification = notifications.get(recipientId, notificationId);
                 return NotificationResponse.from(notification);
@@ -134,8 +101,7 @@ public class NotificationPublisher {
                     DESTINATION,
                     body);
         } catch (ResourceNotFoundException e) {
-            // Deleted between the commit and here, or the message reached a
-            // node after the row was already gone. Nothing to deliver.
+            // Thông báo đã bị xoá trước khi đẩy.
             log.debug("Notification {} no longer exists", notificationId);
         }
     }

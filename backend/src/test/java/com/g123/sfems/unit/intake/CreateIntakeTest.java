@@ -59,13 +59,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** Report 5.1, sheet createIntake: {@link EquipmentIntakeService#create(EquipmentIntakeRequest)}. */
+/**
+ * Lập phiếu ghi tăng, {@link EquipmentIntakeService#create(EquipmentIntakeRequest)}. Số UTCID theo sheet createIntake.
+ */
 class CreateIntakeTest {
 
     static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
     static final String LINE = "Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị))";
 
-    // ---- phụ thuộc
     final EquipmentIntakeRepository repository = mock(EquipmentIntakeRepository.class);
     final RowLevelSecurity rowLevel = mock(RowLevelSecurity.class, RETURNS_MOCKS);
     final SchoolService schools = mock(SchoolService.class);
@@ -83,14 +84,13 @@ class CreateIntakeTest {
 
     EquipmentIntakeService service;
 
-    // ---- dữ liệu (theo sheet)
     School anNghia;
     School anLac;
     Room room1090;
     Room room1088;
     SchoolYear schoolYear;
 
-    // ---- input mặc định (cột UTCID01)
+    // Giá trị mặc định của các ca, mỗi ca chỉ đổi một vài ô.
     IdRef school;
     Long originSource;
     LocalDate documentDate;
@@ -126,7 +126,7 @@ class CreateIntakeTest {
         when(catalogs.get(1160L)).thenReturn(projector);
         when(rooms.getAcrossCampuses(1090L)).thenReturn(room1090);
         when(rooms.getAcrossCampuses(1088L)).thenReturn(room1088);
-        // Phòng 985 của THPT An Lạc: ngoài phạm vi dữ liệu của cán bộ An Nghĩa.
+        // Phòng 985 của trường khác nên nằm ngoài phạm vi dữ liệu.
         when(rooms.getAcrossCampuses(985L)).thenThrow(new ResourceNotFoundException("Room", 985L));
         when(originSources.get(12L)).thenReturn(origin(12L, OriginRule.MUA_NGOAI_KH));
         when(originSources.get(8L)).thenReturn(origin(8L, OriginRule.TANG_TAI_TRO));
@@ -140,7 +140,7 @@ class CreateIntakeTest {
         when(repository.persist(any())).thenAnswer(inv -> inv.getArgument(0));
         when(equipment.serialHolder(anyLong(), anyString(), isNull())).thenReturn(Optional.empty());
 
-        // Tài khoản 79000786.nghiavn: cán bộ thiết bị THPT An Nghĩa.
+        // Cán bộ thiết bị của THPT An Nghĩa.
         when(principals.current()).thenReturn(Optional.of(
                 new RowLevelPrincipal(786L, 1503L, null, null, Set.of("CAN_BO_THIET_BI"), Set.of())));
 
@@ -157,7 +157,6 @@ class CreateIntakeTest {
         serials = null;
     }
 
-    // ---- dựng
     static School school(Long id, String name) {
         School s = new School(null, "TRUONG" + id, name);
         ReflectionTestUtils.setField(s, "id", id);
@@ -214,7 +213,6 @@ class CreateIntakeTest {
         return intake.getLines().get(0);
     }
 
-    // ---- ca kiểm thử
     @Test
     @DisplayName("createIntake UTCID01")
     void utcid01() {

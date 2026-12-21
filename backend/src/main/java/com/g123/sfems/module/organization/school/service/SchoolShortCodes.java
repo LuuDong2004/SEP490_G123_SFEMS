@@ -8,13 +8,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Mã hai ký tự của trường — thành phần TR của mã tài sản ({@code 79.TR.MH.LT.STT.NC}), in trên tem nên chỉ cấp
- * MỘT lần và không tự đổi.
- *
- * <p>Thứ tự cấp: 01…99, A0…Z9, AA…ZZ (thứ tự cũ, 1.035 mã — mã đã cấp giữ nguyên), rồi 0A…9Z và 00. Đủ
- * 36 × 36 = 1.296 tổ hợp chữ / số, vì 1.035 không đủ cho 1.099 trường công lập của Sở. Định dạng
- * vẫn đúng hai ký tự {@code [A-Z0-9]{2}} như {@code Equipment.STANDARD_CODE}, nên chuẩn mã tài sản không đổi.
- * Changelog {@code 214} cấp bù theo đúng thứ tự này — đổi thứ tự thì đổi cả hai.
+ * Mã hai ký tự của trường, nằm trong mã thiết bị nên chỉ cấp một lần và không tự đổi.
+ * Thứ tự cấp: 01…99, A0…Z9, AA…ZZ, rồi 0A…9Z và 00, đủ 1.296 mã.
  */
 public final class SchoolShortCodes {
 
@@ -51,7 +46,7 @@ public final class SchoolShortCodes {
         return Collections.unmodifiableList(out);
     }
 
-    /** Mã đầu tiên chưa có trong {@code taken} (so chữ hoa) và thêm nó vào {@code taken}. */
+    /** Lấy mã đầu tiên chưa có trong {@code taken} (chữ hoa) và thêm nó vào {@code taken}. */
     public static String next(Set<String> taken) {
         for (String c : ORDER) {
             if (!taken.contains(c)) {

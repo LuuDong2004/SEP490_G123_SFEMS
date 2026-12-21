@@ -14,17 +14,14 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 /**
- * Payload sửa học sinh, ngữ nghĩa patch cho mã, họ tên, lớp, cờ hoạt động, ghi chú: vắng là để nguyên. Đổi
- * {@code class} là chuyển lớp — sĩ số cả hai lớp đếm lại.
- *
- * <p>Ngày sinh và giới tính thì THAY HẲN: hộp sửa luôn gửi đủ hai ô, và ô để trống phải xoá được giá trị cũ — với
- * patch, "vắng" và "xoá" là cùng một {@code null}.
+ * Body sửa học sinh. Ô null là giữ nguyên, riêng ngày sinh và giới tính thì null là xoá giá trị cũ,
+ * vì form luôn gửi đủ hai ô này.
  */
 public record StudentPatchRequest(
-        @Size(min = 1, message = "Mã học sinh không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã học sinh")
         @Text(value = FieldRule.CODE, label = "Mã học sinh")
         String code,
-        @Size(min = 1, message = "Họ và tên không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập họ và tên")
         @Text(value = FieldRule.PERSON_NAME, label = "Họ và tên", min = 2)
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

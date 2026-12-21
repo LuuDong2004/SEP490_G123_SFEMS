@@ -26,50 +26,22 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Component;
 
 /**
- * Authentication and authorisation for the STOMP channel.
+ * Xác thực và phân quyền cho kênh STOMP {@code /ws}. Bộ lọc HTTP chỉ chạy lúc bắt tay, nên mọi khung sau đó chỉ được
+ * kiểm ở lớp này.
  *
- * <p>The servlet filter chain runs once, at the HTTP handshake, and then has
- * nothing more to say: the frames that follow are not requests and never reach
- * it. So this is the entire security boundary for everything a client sends
- * over {@code /ws}, and the two commands that matter are handled here.
+ * <p>Token gửi trong khung CONNECT vì WebSocket của trình duyệt không đặt được header Authorization, còn để trên URL thì
+ * token lọt vào log.
  *
- * <h2>CONNECT: where the token can finally be sent properly</h2>
- *
- * <p>The browser's {@code WebSocket} constructor cannot set an
- * {@code Authorization} header, which is the same limitation that makes
- * {@code EventSource} awkward to secure. STOMP sidesteps it: the token travels
- * in the {@code CONNECT} frame, which is ordinary message content rather than
- * an HTTP header, so it never lands in an access log, a browser history or a
- * {@code Referer} the way a token in the query string would.
- *
- * <h2>The trap this class exists to avoid</h2>
- *
- * <p>An access token lives fifteen minutes; a WebSocket lives for hours.
- * Authenticating once at {@code CONNECT} and trusting the resulting
- * {@code Principal} for the life of the connection would reintroduce exactly
- * the staleness the token redesign removed, with a window measured in hours
- * instead of minutes — a user whose role was revoked at lunchtime would go on
- * receiving until they closed the tab.
- *
- * <p>So the {@code Principal} established here is treated as an identity claim
- * and nothing more. Every authorisation decision afterwards — this class on
- * {@code SUBSCRIBE}, and {@code NotificationPublisher} on every message it
- * sends — asks {@code AuthorityCache} again. That is affordable at message rates
- * precisely because it is a memory read; against the database it would not be.
+ * <p>Kết nối sống nhiều giờ trong khi token chỉ 15 phút. Vì vậy {@code Principal} chỉ cho biết là ai, còn quyền thì mỗi
+ * lần SUBSCRIBE và mỗi tin gửi đi ({@code NotificationPublisher}) đều hỏi lại {@code AuthorityCache}.
  */
 @Component
 public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
-    /** Same scheme and header name as the REST side, for one habit rather than two. */
     private static final String AUTHORIZATION = "Authorization";
     private static final String BEARER = "Bearer ";
 
-    /**
-     * Spring's per-session prefix. A client subscribes to
-     * {@code /user/queue/notifications} and the broker resolves it to that
-     * client's own session, so one connection cannot reach another's messages
-     * by guessing a destination.
-     */
+    /** Tiền tố hàng đợi riêng của từng phiên. Nhờ nó một kết nối không đọc được tin của người khác khi đoán địa chỉ. */
     private static final String USER_PREFIX = "/user";
 
     private final JwtDecoder jwtDecoder;
@@ -89,7 +61,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
         if (accessor == null || accessor.getCommand() == null) {
-            // A heartbeat, or a frame the protocol handler produced itself.
+            // Heartbeat hoặc khung do bộ xử lý giao thức tự sinh.
             return message;
         }
 
@@ -97,13 +69,10 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
             case CONNECT -> authenticate(accessor);
             case SUBSCRIBE -> authorizeSubscription(accessor);
             case SEND -> throw new MessageDeliveryException(
-                    // Nothing on the server accepts a client message yet, so
-                    // there is no destination this could legitimately be for.
-                    // Refusing outright beats letting it fall through to a
-                    // broker that would happily relay it to other subscribers.
+                    // Máy chủ không nhận tin nào từ client. Phải chặn ở đây, nếu không broker sẽ chuyển tiếp tin cho người khác.
                     "This connection does not accept messages");
             default -> {
-                // DISCONNECT, UNSUBSCRIBE, ACK, NACK — nothing to decide.
+                // DISCONNECT, UNSUBSCRIBE, ACK, NACK: không cần kiểm.
             }
         }
         return message;
@@ -119,19 +88,14 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         try {
             token = jwtDecoder.decode(header.substring(BEARER.length()));
         } catch (JwtException e) {
-            // Expired, tampered with, or signed by something else. The client
-            // refreshes over HTTP and reconnects; saying which it was would
-            // only help somebody probing.
+            // Không nói rõ token hết hạn hay sai chữ ký, để không gợi ý cho người dò. Client tự làm mới token rồi nối lại.
             throw new MessageDeliveryException("Not signed in");
         }
 
         Collection<GrantedAuthority> authorities = resolve(token.getSubject());
         requireAdminIp(token, accessor);
 
-        // The principal's name is the user id, because that is what
-        // `convertAndSendToUser` matches a message against. Anything else here
-        // and every notification would be addressed to a user that, as far as
-        // the broker is concerned, is not connected.
+        // Tên của principal phải là id người dùng vì convertAndSendToUser so theo tên này.
         accessor.setUser(new JwtAuthenticationToken(token, authorities, token.getSubject()));
     }
 
@@ -144,23 +108,18 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         String required = permissionFor(destination);
 
         if (SELF.equals(required)) {
-            // Being signed in is the whole requirement, which is the same rule
-            // /api/auth/* follows on the HTTP side: every account may ask what
-            // it is and what it may do. Deriving a permission code for this
-            // would mean inventing one that guards nothing.
+            // Quyền của chính mình: chỉ cần đã đăng nhập, giống /api/auth/* bên HTTP.
             return;
         }
         if (required == null) {
             throw new MessageDeliveryException("Unknown destination");
         }
         if (secondFactorMissing(accessor)) {
-            // Cùng luật với AdminPortalGuard bên HTTP: tài khoản quản trị chưa bật xác thực qua email chỉ được phần "của mình".
+            // Cùng luật với AdminPortalGuard: tài khoản quản trị chưa bật xác thực qua email chỉ được phần của mình.
             throw new MessageDeliveryException(AdminAccessDeniedException.MFA_MESSAGE);
         }
 
-        // Resolved now, not reused from CONNECT. A subscription opened three
-        // hours into a session is authorised against what the account may do
-        // now.
+        // Hỏi lại quyền hiện tại, không dùng quyền lúc CONNECT.
         boolean allowed = resolve(accessor.getUser().getName()).stream()
                 .anyMatch(granted -> required.equals(granted.getAuthority()));
 
@@ -169,27 +128,12 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         }
     }
 
-    /**
-     * Marks the destinations that need no permission beyond being signed in.
-     *
-     * <p>Not a real code, and never compared against a granted authority — see
-     * the check in {@link #authorizeSubscription}.
-     */
+    /** Đánh dấu kênh chỉ cần đăng nhập. Không phải mã quyền. */
     private static final String SELF = "auth";
 
     /**
-     * The permission code a destination needs, derived rather than looked up.
-     *
-     * <p>{@code /user/queue/notifications} needs {@code notifications:read},
-     * the same code the REST resource of that name needs, reached the same way
-     * the admin UI's access control provider reaches it. One permission
-     * vocabulary across HTTP and WebSocket: a table mapping destinations to
-     * codes would be a second copy of a rule that already exists, free to drift
-     * from it.
-     *
-     * <p>A subscription only ever reads, so the action is always {@code read}.
-     * The one exception is {@code /user/queue/auth}, which carries the account's
-     * own grants and mirrors {@code /api/auth/*}: signed in is enough.
+     * Mã quyền cần có để nghe một kênh: {@code /user/queue/notifications} cần {@code notifications:read}, giống API cùng tên.
+     * Riêng {@code /user/queue/auth} chỉ cần đã đăng nhập.
      */
     static String permissionFor(String destination) {
         if (destination == null) {
@@ -209,9 +153,8 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
     }
 
     /**
-     * Tài khoản quản trị chỉ mở kết nối từ IP được phép — danh sách chung của khu quản trị và IP riêng của người đó
-     * ({@code user_systems.allowed_ips}), cùng luật với đăng nhập và làm mới token. Kiểm một lần ở CONNECT: kết nối
-     * sống lâu, nhưng máy không đổi IP giữa chừng mà vẫn giữ được cùng một socket.
+     * Tài khoản quản trị chỉ kết nối được từ IP được phép: danh sách chung của khu quản trị và IP riêng của người đó
+     * ({@code user_systems.allowed_ips}), cùng luật với đăng nhập. Chỉ kiểm ở CONNECT.
      */
     private void requireAdminIp(Jwt token, StompHeaderAccessor accessor) {
         if (!UserType.SYSTEM.name().equals(token.getClaimAsString(JwtService.CLAIM_USER_TYPE))) {
@@ -251,7 +194,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         try {
             return authorizationService.authoritiesOf(subject);
         } catch (RuntimeException e) {
-            // The account was disabled or deleted while the socket was open.
+            // Tài khoản bị khoá hoặc bị xoá khi kết nối đang mở.
             throw new MessageDeliveryException("This account is no longer active");
         }
     }

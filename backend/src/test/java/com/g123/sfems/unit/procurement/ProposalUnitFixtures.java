@@ -55,12 +55,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * Mock chung cho unit test đề xuất mua sắm (createProposal ... rejectProposal). Service dùng VoucherWorkflow THẬT
- * (chỉ các phụ thuộc của nó là mock) để trạng thái phiếu và nhật ký duyệt đổi đúng như chạy thật.
+ * Mock chung cho unit test đề xuất mua sắm. VoucherWorkflow chạy thật, chỉ phụ thuộc của nó là mock, để trạng thái
+ * phiếu và lịch sử duyệt đổi đúng như chạy thật.
  *
- * <p>Dữ liệu: THPT Nguyễn Thị Minh Khai (id 101) thuộc Sở GD&ĐT TP.HCM (id 79); THPT Lê Quý Đôn (id 102) cùng Sở;
- * Sở GD&ĐT Hà Nội id 1. Danh mục 11 – Máy chiếu đa năng, 12 – Bảng tương tác thông minh; định mức máy chiếu: có 3,
- * định mức 10. Cơ sở Lý Chính Thắng id 5, Bà Huyện Thanh Quan id 6.
+ * <p>Trường 101 và 102 cùng thuộc Sở GD&amp;ĐT TP.HCM (id 79), Sở GD&amp;ĐT Hà Nội có id 1. Danh mục 11 là máy chiếu
+ * (đang có 3, định mức 10), 12 là bảng tương tác. Trường 101 có hai cơ sở 5 và 6.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -80,7 +79,7 @@ abstract class ProposalUnitFixtures {
     static final BigDecimal BOARD_PRICE = new BigDecimal("42000000");
     static final LocalDate PROPOSAL_DATE = LocalDate.of(2026, 11, 23);
 
-    // phụ thuộc của service
+    // Phụ thuộc của service.
     @Mock RowLevelSecurity rowLevel;
     @Mock SchoolService schools;
     @Mock RowLevelPrincipalResolver principals;
@@ -92,7 +91,7 @@ abstract class ProposalUnitFixtures {
     @Mock AdequacyService adequacy;
     @Mock EquipmentIntakeService intakes;
 
-    // phụ thuộc của vòng duyệt
+    // Phụ thuộc của vòng duyệt.
     @Mock VoucherEventRepository events;
     @Mock DocumentNumberService numbers;
     @Mock ManagedSchoolsCache managedSchools;
@@ -129,13 +128,11 @@ abstract class ProposalUnitFixtures {
         when(campus.touchedCampuses(any())).thenReturn(Set.of());
     }
 
-    // ------------------------------------------------------------------ đăng nhập
-
     void loginAs(RowLevelPrincipal principal) {
         when(principals.current()).thenReturn(Optional.ofNullable(principal));
     }
 
-    /** Nguyễn Văn Hùng – cán bộ thiết bị, cả trường. */
+    /** Nguyễn Văn Hùng, cán bộ thiết bị quản lý cả trường. */
     static RowLevelPrincipal equipmentOfficer() {
         return new RowLevelPrincipal(HUNG_ID, SCHOOL_ID, null, null, Set.of("SCHOOL_STAFF"), Set.of());
     }
@@ -145,42 +142,39 @@ abstract class ProposalUnitFixtures {
         return new RowLevelPrincipal(HUNG_ID, SCHOOL_ID, null, campusId, Set.of("SCHOOL_STAFF"), Set.of());
     }
 
-    /** Lê Thị Mai – hiệu trưởng THPT Nguyễn Thị Minh Khai. */
+    /** Lê Thị Mai, hiệu trưởng THPT Nguyễn Thị Minh Khai. */
     static RowLevelPrincipal principalOfSchool() {
         return new RowLevelPrincipal(110L, SCHOOL_ID, null, null, Set.of("SCHOOL_LEADER"), Set.of());
     }
 
-    /** Phạm Minh Tuấn – hiệu trưởng THPT Lê Quý Đôn. */
+    /** Phạm Minh Tuấn, hiệu trưởng THPT Lê Quý Đôn. */
     static RowLevelPrincipal principalOfOtherSchool() {
         return new RowLevelPrincipal(120L, OTHER_SCHOOL_ID, null, null, Set.of("SCHOOL_LEADER"), Set.of());
     }
 
-    /** Ngô Thanh Hà – phó hiệu trưởng, cơ sở Lý Chính Thắng. */
+    /** Ngô Thanh Hà, phó hiệu trưởng chỉ quản lý một cơ sở. */
     static RowLevelPrincipal vicePrincipalOfCampus(long campusId) {
         return new RowLevelPrincipal(130L, SCHOOL_ID, null, campusId, Set.of("SCHOOL_LEADER"), Set.of());
     }
 
-    /** Võ Thị Thu – phó giám đốc Sở GD&ĐT TP.HCM. */
+    /** Võ Thị Thu, phó giám đốc Sở GD&amp;ĐT TP.HCM. */
     static RowLevelPrincipal hcmDeputyDirector() {
         return new RowLevelPrincipal(200L, null, HCM_BODY_ID, null, Set.of("DEPT_LEADER"), Set.of());
     }
 
-    /** Trần Quốc Bảo – chuyên viên Sở GD&ĐT TP.HCM. */
+    /** Trần Quốc Bảo, chuyên viên Sở GD&amp;ĐT TP.HCM. */
     static RowLevelPrincipal hcmSpecialist() {
         return new RowLevelPrincipal(210L, null, HCM_BODY_ID, null, Set.of("DEPT_STAFF"), Set.of());
     }
 
-    /** Bùi Thanh Hương – phó giám đốc Sở GD&ĐT Hà Nội. */
+    /** Bùi Thanh Hương, phó giám đốc Sở GD&amp;ĐT Hà Nội. */
     static RowLevelPrincipal hanoiDeputyDirector() {
         return new RowLevelPrincipal(300L, null, HANOI_BODY_ID, null, Set.of("DEPT_LEADER"), Set.of());
     }
 
-    /** Hoàng Văn Nam – quản trị viên hệ thống. */
     static RowLevelPrincipal admin() {
         return new RowLevelPrincipal(1L, null, null, null, Set.of("ADMIN"), Set.of());
     }
-
-    // ------------------------------------------------------------------ dữ liệu
 
     static <T> T withId(T entity, Long id) {
         ReflectionTestUtils.setField(entity, "id", id);
@@ -194,7 +188,7 @@ abstract class ProposalUnitFixtures {
         return body;
     }
 
-    /** {@code bodyId == null}: trường chưa gán Sở. */
+    /** {@code bodyId} null là trường chưa gán Sở. */
     static School school(Long id, String name, Long bodyId) {
         School school = mock(School.class);
         lenient().when(school.getId()).thenReturn(id);
@@ -222,7 +216,7 @@ abstract class ProposalUnitFixtures {
         return line;
     }
 
-    /** Đề xuất MS-79000786-26-0001 (id 1) của trường, ngày 23/11/2026, năm ngân sách 2027, có lý do. */
+    /** Đề xuất của trường, ngày 23/11/2026, năm ngân sách 2027, đã có lý do. */
     PurchaseProposal proposal(VoucherStatus status, PurchaseProposalLine... lines) {
         PurchaseProposal p = withId(new PurchaseProposal(), 1L);
         p.setSchool(school);
@@ -236,7 +230,7 @@ abstract class ProposalUnitFixtures {
         return p;
     }
 
-    /** Máy chiếu đa năng: 5 (15.500.000); Bảng tương tác thông minh: 2 (42.000.000). */
+    /** Đề xuất có 5 máy chiếu và 2 bảng tương tác. */
     PurchaseProposal standardProposal(VoucherStatus status) {
         return proposal(status, line(1, projector, 5, PROJECTOR_PRICE), line(2, board, 2, BOARD_PRICE));
     }
@@ -256,13 +250,11 @@ abstract class ProposalUnitFixtures {
         return plan;
     }
 
-    /** Service đọc phiếu qua phạm vi dòng (Specification) — bỏ qua bằng cách trả thẳng phiếu. */
+    /** Trả thẳng phiếu khi service đọc, bỏ qua phạm vi dòng. */
     void serviceFinds(PurchaseProposal proposal) {
         doReturn(proposal).when(service).writable(anyLong());
         doReturn(proposal).when(service).readable(anyLong());
     }
-
-    // ------------------------------------------------------------------ kiểm nhật ký / sự kiện
 
     VoucherEvent savedEvent() {
         ArgumentCaptor<VoucherEvent> captor = ArgumentCaptor.forClass(VoucherEvent.class);
@@ -270,7 +262,7 @@ abstract class ProposalUnitFixtures {
         return captor.getValue();
     }
 
-    /** Các sự kiện đã publish (record sự kiện là package-private của module voucher — đọc qua reflection). */
+    /** Các sự kiện đã phát ra, kiểu Object vì các record sự kiện là package-private. */
     List<Object> publishedEvents() {
         ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
         verify(publisher, org.mockito.Mockito.atLeast(0)).publishEvent(captor.capture());

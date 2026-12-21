@@ -7,12 +7,12 @@ import { cn } from "@/shared/lib/utils";
 const OTHER = "__khac__";
 const NONE = "__none__";
 
-/** Mục "Khác" có sẵn trong danh sách (vd. "Khác (ghi rõ ở ghi chú)") — thay bằng mục Khác gõ tay, khỏi thành hai mục. */
+/** Mục "Khác" có sẵn trong danh sách được bỏ đi để không trùng với mục "Khác" gõ tay. */
 const isOtherOption = (label: string) => /^khác\b/i.test(label.trim());
 
 /**
- * Ô chọn danh sách ngắn có mục "Khác": chọn thì CHÍNH ô này thành ô gõ chữ (không thêm ô mới), mũi tên bên phải mở lại
- * danh sách. Giá trị là mã của mục đã chọn, hoặc chữ gõ tay. Giá trị cũ không có trong danh sách mở ra ở chế độ gõ.
+ * Ô chọn từ danh sách ngắn có mục "Khác": chọn thì ô này chuyển thành ô gõ chữ, mũi tên bên phải mở lại danh sách.
+ * Giá trị là mã của mục đã chọn hoặc chữ gõ tay. Giá trị không có trong danh sách thì mở ở chế độ gõ.
  */
 export function SelectOrText({ value, options, onChange, onBlur, placeholder, maxLength = 255, clearable, invalid, className }: {
   value: string | null | undefined;
@@ -31,7 +31,7 @@ export function SelectOrText({ value, options, onChange, onBlur, placeholder, ma
   const [typing, setTyping] = useState(false);
   const other = typing || (!!value && !known);
   const inputRef = useRef<HTMLInputElement>(null);
-  // Vừa chọn "Khác": ô gõ mới hiện ở lần vẽ sau, nên đánh dấu ở đây rồi trao con trỏ khi danh sách đóng.
+  // Ô gõ chỉ hiện ở lần vẽ sau, nên đánh dấu ở đây rồi đặt con trỏ khi danh sách đóng.
   const focusInput = useRef(false);
 
   const pick = (v: string) => {

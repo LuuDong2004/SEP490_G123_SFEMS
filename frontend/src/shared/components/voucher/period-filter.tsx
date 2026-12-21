@@ -16,7 +16,7 @@ type Kind = "all" | "month" | "quarter" | "year";
 const pad = (n: number) => String(n).padStart(2, "0");
 const lastDay = (y: number, m: number) => new Date(y, m, 0).getDate();
 
-/** Khoảng ngày [từ, đến] của một kỳ: tháng `n` (1–12), quý `n` (1–4) hoặc cả năm. */
+/** Khoảng ngày [từ, đến] của một kỳ: tháng `n` (1 đến 12), quý `n` (1 đến 4) hoặc cả năm. */
 function range(kind: Kind, year: number, n: number): [string, string] | null {
   if (kind === "month") return [`${year}-${pad(n)}-01`, `${year}-${pad(n)}-${pad(lastDay(year, n))}`];
   if (kind === "quarter") {
@@ -27,7 +27,7 @@ function range(kind: Kind, year: number, n: number): [string, string] | null {
   return null;
 }
 
-/** Đọc lại kỳ đang lọc từ hai điều kiện `_gte` / `_lte` trên URL (lọc giữ được khi tải lại trang). */
+/** Đọc lại kỳ đang lọc từ hai điều kiện `_gte` và `_lte` trên địa chỉ. */
 function parse(gte?: string, lte?: string): { kind: Kind; year: number; n: number } {
   const now = new Date();
   if (!gte || !lte) return { kind: "all", year: now.getFullYear(), n: now.getMonth() + 1 };
@@ -39,9 +39,9 @@ function parse(gte?: string, lte?: string): { kind: Kind; year: number; n: numbe
 }
 
 /**
- * Lọc danh sách phiếu theo THÁNG / QUÝ / NĂM của một ô ngày (vd ngày phiếu). Là lọc của máy chủ (`<field>_gte` / `<field>_lte`), nên đếm, phân trang và xuất "tất cả"
- * đều theo kỳ đang chọn. Ghi qua `columnFilters` của TanStack như các ô lọc khác (`ref-filter.tsx`) — đặt thẳng
- * vào `refineCore` thì `useTable` xoá ngay ở lần render sau.
+ * Lọc danh sách phiếu theo tháng, quý, năm của một trường ngày. Lọc ở backend (`<field>_gte`, `<field>_lte`)
+ * nên phân trang và xuất Excel đều theo kỳ đang chọn. Ghi qua `columnFilters` như các ô lọc khác
+ * (`ref-filter.tsx`).
  */
 export function PeriodFilter<T extends BaseRecord>({ table, field }: { table: UseTableReturnType<T, HttpError>; field: string }) {
   const { setColumnFilters, getState } = table.reactTable;
@@ -117,17 +117,13 @@ export function PeriodFilter<T extends BaseRecord>({ table, field }: { table: Us
 }
 
 const vnDate = (iso: string) => iso.split("-").reverse().join("/");
-/** Hôm nay theo giờ máy, "yyyy-MM-dd". */
+/** Hôm nay theo giờ máy, dạng "yyyy-MM-dd". */
 const todayIso = () => {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-/**
- * Lọc theo NGÀY trong một ô (trưởng nhóm 15/11/2026: "gộp chung, một ô thôi … chỉ cần ngày tháng năm"): nút
- * "Thời gian: Mọi lúc" mở ra hai ô ngày Từ ngày / Đến ngày (gõ dd/mm/yyyy hoặc chọn lịch). Để trống một đầu là không
- * chặn đầu đó. Cùng điều kiện máy chủ với `PeriodFilter` (`<field>_gte` / `<field>_lte`), tải lại trang vẫn giữ.
- */
+/** Lọc theo khoảng ngày từ, đến. Để trống một đầu là không chặn đầu đó. Cùng điều kiện với `PeriodFilter`. */
 export function PeriodSelect<T extends BaseRecord>({ table, field, label = "Thời gian" }: {
   table: UseTableReturnType<T, HttpError>;
   field: string;
@@ -155,19 +151,17 @@ export function PeriodSelect<T extends BaseRecord>({ table, field, label = "Th�
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        {/* Nút "Lọc theo …" */}
         <Button type="button" variant="outline" aria-label={`Lọc theo ${label.toLowerCase()}`}
           className={cn("max-w-80 min-w-0 shrink-0 justify-start font-normal", filtering && "border-primary/50 text-primary bg-primary/5")}>
           <span className="min-w-0 truncate">{label}: {text}</span>
           <ChevronDown className="ms-auto size-4 opacity-60" />
         </Button>
       </PopoverTrigger>
-      {/* Không tự đặt con trỏ vào ô đầu: ô ngày bật lịch khi được focus, che mất ô "Đến ngày". */}
+      {/* Không tự focus ô đầu vì ô ngày được focus sẽ bật lịch, che mất ô "Đến ngày". */}
       <PopoverContent align="start" className="w-auto p-3" onOpenAutoFocus={(e) => e.preventDefault()}>
         <div className="grid grid-cols-[auto_10rem] items-center gap-x-3 gap-y-2 text-sm">
           <span className="text-muted-foreground">Từ ngày</span>
-          {/* Chọn "Từ ngày" mà "Đến ngày" còn trống thì "Đến ngày" tự là hôm nay; người dùng sửa thì giữ theo họ
-              (trưởng nhóm 15/11/2026). */}
+          {/* Chọn "Từ ngày" mà "Đến ngày" còn trống thì lấy hôm nay. */}
           <DateInput value={from} onChange={(v) => set(v, to ?? (v ? todayIso() : null))} />
           <span className="text-muted-foreground">Đến ngày</span>
           <DateInput value={to} onChange={(v) => set(from, v)} />
@@ -175,10 +169,8 @@ export function PeriodSelect<T extends BaseRecord>({ table, field, label = "Th�
         {to && from && to < from ? <p className="text-destructive mt-2 text-xs">Đến ngày phải sau từ ngày</p> : null}
         <div className="mt-3 flex justify-end gap-2">
           {filtering ? (
-            // Nút "Xoá lọc"
             <Button type="button" variant="ghost" size="sm" onClick={() => set(null, null)}>Xoá lọc</Button>
           ) : null}
-          {/* Nút "Xong" */}
           <Button type="button" size="sm" onClick={() => setOpen(false)}>Xong</Button>
         </div>
       </PopoverContent>

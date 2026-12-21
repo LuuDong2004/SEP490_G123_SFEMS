@@ -7,11 +7,11 @@ import { DetailTable, type DetailColumn, type DetailFilter } from "@/shared/comp
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 
-/** Một dòng phụ lục khác bộ trước — `GET /equipment_standards/{id}/changes`. */
+/** Một dòng phụ lục khác bộ trước, từ `GET /equipment_standards/{id}/changes`. */
 export type StandardChange = {
   kind: "ADDED" | "CHANGED" | "REMOVED";
   subjectName: string | null;
-  /** Dòng của bộ này (Mới / Đổi) hoặc dòng của bộ trước (Bỏ). */
+  /** Dòng của bộ này (mới, đổi) hoặc của bộ trước (bỏ). */
   normId: number | null;
   name: string;
   topic: string | null;
@@ -31,7 +31,7 @@ const COLUMNS: DetailColumn[] = [
   { key: "after", label: "Số lượng sau" },
 ];
 
-/** Dòng khác bộ trước của một bộ: bộ nháp so ngay, bộ đã áp dụng đọc danh sách ghi lúc áp dụng. */
+/** Các dòng khác bộ trước. Bộ nháp so ngay, bộ đã áp dụng đọc danh sách ghi lúc áp dụng. */
 export function useStandardChanges(standardId: number | null | undefined, enabled = true) {
   const { result, query } = useCustom<StandardChange[]>({
     url: `${API_URL}/equipment_standards/${standardId}/changes`,
@@ -48,16 +48,13 @@ export function useStandardChanges(standardId: number | null | undefined, enable
   return { rows, counts, loading: query.isLoading, refetch: query.refetch };
 }
 
-/** "Mới 3 · Đổi 12 · Bỏ 1" — bỏ phần bằng 0. */
+/** Ví dụ "Mới 3 · Đổi 12 · Bỏ 1", bỏ phần bằng 0. */
 export function countsText(c: { added: number; changed: number; removed: number }) {
   return [c.added ? `Mới ${c.added}` : null, c.changed ? `Đổi ${c.changed}` : null, c.removed ? `Bỏ ${c.removed}` : null]
     .filter(Boolean).join(" · ");
 }
 
-/**
- * Nút "Thay đổi so với bộ trước" trong Hồ sơ bộ — mở bảng từng dòng thêm / đổi / bỏ (lọc theo loại, tìm, sắp). Bộ
- * không có bộ trước thì không vẽ gì.
- */
+/** Nút "Thay đổi so với bộ trước": mở bảng các dòng thêm, đổi, bỏ. Bộ không có bộ trước thì không hiện. */
 export function StandardChangesButton({ standardId, hasPrevious }: { standardId: number; hasPrevious: boolean }) {
   const [open, setOpen] = useState(false);
   const { rows, counts, loading } = useStandardChanges(standardId, hasPrevious);
@@ -69,7 +66,6 @@ export function StandardChangesButton({ standardId, hasPrevious }: { standardId:
   if (!hasPrevious || loading) return null;
   return (
     <>
-      {/* Nút "Thay đổi so với bộ trước: … / Chưa khác bộ trước" */}
       <Button type="button" variant="outline" size="sm" disabled={rows.length === 0} onClick={() => setOpen(true)}>
         <ListChecks />
         {rows.length ? `Thay đổi so với bộ trước: ${countsText(counts)}` : "Chưa khác bộ trước"}

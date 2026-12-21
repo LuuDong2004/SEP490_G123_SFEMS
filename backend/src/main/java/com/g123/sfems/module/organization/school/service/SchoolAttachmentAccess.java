@@ -10,10 +10,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 /**
- * Tệp đính kèm của TRƯỜNG ({@code resource = schools}) — ảnh trường (ảnh đầu / ảnh được đánh dấu
- * là ảnh đại diện) hiện ở hộp thoại "Hồ sơ trường". Đọc được tệp là đọc được chính trường đó, theo
- * phạm vi dòng của {@code schools}. Ghi: ai sửa được trường đó (UBND / Sở), hoặc chính trường ấy khi
- * người gọi mang {@code school_profile:write} (239 — trường tự đổi ảnh của mình).
+ * Ảnh của trường ({@code resource = schools}), hiện ở hộp thoại "Hồ sơ trường". Đọc theo phạm vi dòng của trường.
+ * Ghi: người sửa được trường đó, hoặc chính trường đó nếu có quyền {@code school_profile:write}.
  */
 @Component
 public class SchoolAttachmentAccess implements RecordAccess {

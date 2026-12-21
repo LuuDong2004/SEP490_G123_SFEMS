@@ -11,11 +11,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code GET /api/equipment/{id}/history} — lịch sử một tài sản, mới nhất trước.
- *
- * <p>Đọc thiết bị qua {@link EquipmentService#get} trước, để phạm vi dữ liệu của
- * thiết bị quyết định: không đọc được tài sản thì cũng không đọc được lịch sử của
- * nó, và câu trả lời là 404 như với chính tài sản.
+ * API lịch sử thiết bị {@code GET /api/equipment/{id}/history}, mới nhất trước.
+ * Đọc thiết bị qua {@link EquipmentService#get} trước để thiết bị ngoài phạm vi trả về 404.
  */
 @RestController
 @RequestMapping("/api/equipment")

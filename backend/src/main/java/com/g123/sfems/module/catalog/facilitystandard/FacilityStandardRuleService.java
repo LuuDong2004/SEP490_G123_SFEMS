@@ -22,13 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Quy tắc chuẩn CSVC. Phần chung ở {@link CatalogService}; lớp này:
- * <ul>
- *   <li>sinh {@code code} = {@code <mã loại>.<cấp>.<mức>}, {@code name} = tên loại, thứ tự theo khối → loại → cấp →
- *       mức — người dùng không gõ ba thứ đó;</li>
- *   <li>chỉ nhận loại của Sở (không loại ngoài danh mục của trường) và loại có áp cho cấp đã chọn;</li>
- *   <li>mỗi (loại, cấp, mức) một quy tắc, và quy tắc phải có ít nhất một điều kiện.</li>
- * </ul>
+ * Quy tắc chuẩn CSVC: mỗi bộ (loại, cấp, mức) có một quy tắc và phải có ít nhất một điều kiện.
+ * Chỉ nhận loại CSVC của Sở có áp cho cấp đã chọn. Mã, tên, thứ tự do lớp này sinh.
  */
 @Service
 public class FacilityStandardRuleService
@@ -100,7 +95,7 @@ public class FacilityStandardRuleService
         String tier = request.tier() == null ? item.getTier() : tier(request.tier());
         String code = codeOf(type, level, tier);
         if (!code.equalsIgnoreCase(item.getCode())) {
-            // Kiểm TRƯỚC khi gán — truy vấn kiểm trùng đẩy bản ghi đang sửa xuống DB.
+            // Kiểm trước khi gán, vì truy vấn kiểm trùng làm Hibernate flush bản ghi đang sửa.
             requireFree(code, item.getId());
         }
         item.setRoomType(type);
@@ -109,7 +104,7 @@ public class FacilityStandardRuleService
         item.setCode(code);
         item.setName(type.getName());
         item.setSortOrder(sortOrderOf(type, level, tier));
-        // Form gửi đủ các điều kiện: trống là bỏ điều kiện đó.
+        // Form gửi đủ các điều kiện, trống là bỏ điều kiện đó.
         item.setMinCount(request.minCount());
         item.setCountPerClass(request.countPerClass());
         item.setMinRoomArea(request.minRoomArea());
@@ -143,8 +138,7 @@ public class FacilityStandardRuleService
                 }
             }
         }
-        // Tài khoản của MỘT trường chỉ thấy chuẩn đúng cấp học của trường mình (trường THCS không có việc gì với chuẩn
-        // tiểu học, THPT). Ghép AND, query string không nới được. Sở, UBND, quản trị không bị thu hẹp.
+        // Tài khoản trường chỉ thấy chuẩn đúng cấp học của trường mình.
         String level = callerLevel.educationLevelCode();
         if (level != null) {
             specs.add((root, q, cb) -> cb.equal(root.get("levelCode"), level));
@@ -152,12 +146,10 @@ public class FacilityStandardRuleService
         return Specification.allOf(specs);
     }
 
-    // ------------------------------------------------------------------ cả loại một lần
-
     /**
-     * Lưu chuẩn của một loại ở một cấp, đủ ba mức trong MỘT giao dịch. Mức có điều kiện: tạo hoặc sửa quy tắc (đang ngừng
-     * dùng thì dùng lại). Mức trống: bỏ quy tắc đang dùng — xoá khi người gọi có quyền xoá, không thì ngừng dùng; quy tắc
-     * đã ngừng dùng để nguyên. Lỗi ô báo kèm mức ({@code MIN.minCount}) để màn hình chỉ đúng cột.
+     * Lưu chuẩn của một loại ở một cấp, đủ ba mức trong một transaction.
+     * Mức có điều kiện thì tạo hoặc sửa quy tắc, mức để trống thì ngừng dùng quy tắc đang có.
+     * Lỗi báo kèm mức, ví dụ {@code MIN.minCount}, để màn hình chỉ đúng cột.
      */
     @Transactional
     public List<FacilityStandardRule> saveType(Long roomTypeId, FacilityStandardTypeRequest request) {
@@ -165,7 +157,7 @@ public class FacilityStandardRuleService
         RoomType type = resolveType(roomTypeId, level);
         IdRef ref = new IdRef(type.getId());
         List<FacilityStandardRule> saved = new ArrayList<>();
-        // Hai khối cùng một mức trong một lần lưu: khối sau ghi đè khối trước, người dùng mất số mà không hay.
+        // Chặn khai trùng mức, nếu không khối sau sẽ ghi đè khối trước mà người dùng không biết.
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (FacilityStandardTypeRequest.Tier x : request.tiers()) {
             String tier = tier(x.tier());
@@ -176,9 +168,9 @@ public class FacilityStandardRuleService
             try {
                 if (x.blank()) {
                     if (x.largeClassFrom() != null || x.largeMinCount() != null || x.studentPercent() != null) {
-                        throw new FieldValidationException("minCount", "Nhập ít nhất một điều kiện");
+                        throw new FieldValidationException("minCount", "Vui lòng nhập ít nhất một điều kiện");
                     }
-                    // Bỏ trống một mức: chuẩn của mức ấy ngừng dùng, không xoá (310 — danh mục chỉ ngừng dùng).
+                    // Để trống một mức thì ngừng dùng quy tắc, không xoá.
                     if (existing != null && Boolean.TRUE.equals(existing.getActive())) {
                         getWritable(existing.getId()).setActive(false);
                     }
@@ -187,7 +179,7 @@ public class FacilityStandardRuleService
                 if (x.legalDocuments() == null || x.legalDocuments().isEmpty()) {
                     throw new FieldValidationException("legalDocuments", "Vui lòng chọn văn bản căn cứ");
                 }
-                // Ghi chú: `null` nghĩa là để nguyên ở lớp nền, chuỗi rỗng là xoá.
+                // Ở lớp nền null là để nguyên, nên đổi sang chuỗi rỗng để xoá ghi chú.
                 String note = x.note() == null ? "" : x.note();
                 saved.add(existing == null
                         ? create(new FacilityStandardRuleRequest(null, type.getName(), null, true, note, ref, level, tier,
@@ -206,7 +198,7 @@ public class FacilityStandardRuleService
         return saved;
     }
 
-    /** Văn bản căn cứ: {@code null} là để nguyên; danh sách gửi lên thay cả bộ. */
+    /** Gán văn bản căn cứ, {@code null} là để nguyên, danh sách gửi lên thay cả bộ. */
     private void applyDocuments(FacilityStandardRule item, List<IdRef> refs) {
         if (refs == null) {
             return;
@@ -217,9 +209,7 @@ public class FacilityStandardRuleService
         item.getLegalDocuments().addAll(docs);
     }
 
-    // ------------------------------------------------------------------ luật
-
-    /** Loại của Sở, có áp cho cấp đã chọn (cấp lạ thì để {@link #level} báo). */
+    /** Lấy loại CSVC của Sở có áp cho cấp đã chọn. Cấp lạ để {@link #level} báo lỗi. */
     private RoomType resolveType(Long id, String levelCode) {
         if (id == null) {
             throw new FieldValidationException("roomType", "Vui lòng chọn loại CSVC");
@@ -252,13 +242,13 @@ public class FacilityStandardRuleService
     private static void requireCondition(FacilityStandardRule item) {
         if (item.getMinCount() == null && item.getCountPerClass() == null && item.getMinRoomArea() == null
                 && item.getAreaPerStudent() == null && item.getMinTotalArea() == null) {
-            throw new FieldValidationException("minCount", "Nhập ít nhất một điều kiện");
+            throw new FieldValidationException("minCount", "Vui lòng nhập ít nhất một điều kiện");
         }
         if ((item.getLargeClassFrom() == null) != (item.getLargeMinCount() == null)) {
             throw new FieldValidationException(item.getLargeClassFrom() == null ? "largeClassFrom" : "largeMinCount",
                     "Khai đủ cả số lớp và số phòng của trường lớn");
         }
-        // Điều kiện bằng 0 là "không đòi gì" — muốn không xét thì để trống, không phải khai 0.
+        // Không cho điều kiện bằng 0, muốn không xét thì để trống.
         positive("minCount", "Số phòng tối thiểu", item.getMinCount());
         positive("countPerClass", "Số phòng mỗi lớp", item.getCountPerClass());
         positive("minRoomArea", "Diện tích mỗi phòng", item.getMinRoomArea());
@@ -266,7 +256,7 @@ public class FacilityStandardRuleService
         positive("minTotalArea", "Tổng diện tích", item.getMinTotalArea());
         positive("largeClassFrom", "Trường lớn hơn số lớp", item.getLargeClassFrom());
         positive("largeMinCount", "Số phòng của trường lớn", item.getLargeMinCount());
-        // Trần nghiệp vụ (TT 13/2020 cao nhất vài m²/học sinh, 1 phòng/lớp): số vượt xa là gõ nhầm đơn vị hay dấu phẩy.
+        // Chặn số lớn bất thường, thường do gõ nhầm đơn vị hay dấu phẩy.
         if (item.getCountPerClass() != null && item.getCountPerClass().compareTo(BigDecimal.TEN) > 0) {
             throw new FieldValidationException("countPerClass", "Số phòng mỗi lớp tối đa 10");
         }
@@ -301,14 +291,14 @@ public class FacilityStandardRuleService
                 });
     }
 
-    /** {@code <mã loại>.<cấp>.<mức>}; mã loại quá dài thì dùng id loại để vừa 64 ký tự. */
+    /** Mã {@code <mã loại>.<cấp>.<mức>}. Mã loại quá dài thì dùng id loại để vừa 64 ký tự. */
     static String codeOf(RoomType type, String level, String tier) {
         String suffix = "." + level + "." + tier;
         String head = type.getCode();
         return head.length() + suffix.length() <= 64 ? head + suffix : "T" + type.getId() + suffix;
     }
 
-    /** Khối × 10000 + loại × 10 + cấp × 3 + mức — cùng công thức với changelog 203. */
+    /** Khối × 10000 + loại × 10 + cấp × 3 + mức. */
     static int sortOrderOf(RoomType type, String level, String tier) {
         int group = type.getGroup() == null || type.getGroup().getSortOrder() == null ? 0
                 : type.getGroup().getSortOrder();

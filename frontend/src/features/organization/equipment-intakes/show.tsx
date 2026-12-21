@@ -44,21 +44,12 @@ import { documentNoun, LineStatus } from "./lines-editor";
 import { AssetCodeList, AssetCodesCell } from "./asset-codes";
 import { useIntakeAssets, type IntakeAsset } from "./use-intake-assets";
 
-/**
- * Bảng dòng của màn xem, cùng thứ tự cột với bảng trên form lập phiếu (trưởng nhóm 15/11/2026): # · Mã DM thiết bị ·
- * Thiết bị · Số lượng · ĐVT · Đơn giá · Thành tiền — mã DM và ĐVT là CỘT, không phải dòng chữ phụ dưới tên. Phiếu ĐÃ
- * ghi tăng thêm cột "Mã thiết bị" (mã tài sản đã cấp) đứng đầu — người đối chiếu (dán tem, so hoá đơn) cần thấy mã
- * ngay trên phiếu (góp ý của tester).
- */
+/** Lưới cột của bảng dòng ở màn xem, cùng thứ tự với form lập phiếu. Phiếu đã ghi tăng có thêm cột "Mã thiết bị". */
 const SHOW_GRID =
   "grid grid-cols-[1.75rem_8.5rem_minmax(12rem,1fr)_5.5rem_5rem_7.5rem_8rem_3.25rem] items-center gap-x-3 [&>*]:min-w-0";
 const COMPLETED_GRID =
   "grid grid-cols-[1.75rem_minmax(10rem,13rem)_8.5rem_minmax(12rem,1fr)_5.5rem_5rem_7.5rem_8rem_3.25rem] items-center gap-x-3 [&>*]:min-w-0";
-/**
- * Bề rộng tối thiểu của bảng = tổng cột nhỏ nhất + khe + lề px-3 (PN-X01). Nhỏ hơn tổng đó thì các cột cuối (Thành tiền,
- * Tổng cộng) tràn ra ngoài vùng cuộn và bị cắt ở màn laptop thay vì cuộn ngang tới được.
- * SHOW: 51.5 + 7×0.75 + 1.5 = 58.25rem; COMPLETED: 61.5 + 8×0.75 + 1.5 = 69rem.
- */
+/** Bề rộng tối thiểu bằng tổng cột nhỏ nhất, khe và lề, để cột cuối cuộn ngang tới được. */
 const SHOW_MIN_W = "min-w-[58.25rem]";
 const COMPLETED_MIN_W = "min-w-[69rem]";
 import { useOriginRules } from "@/shared/hooks/use-origin-rules";
@@ -70,7 +61,7 @@ import { headFieldsOf } from "./head-fields";
 
 const money = new Intl.NumberFormat("vi-VN");
 
-/** Phiếu đang ở đâu trong vòng đời, nói bằng một câu — thẻ trạng thái ở cột phải. */
+/** Mô tả trạng thái của phiếu ở thẻ bên phải. */
 const STAGE: Record<VoucherStatus, { icon: ReactNode; tone: string; text: string }> = {
   DRAFT: {
     icon: <FilePen />,
@@ -104,16 +95,16 @@ const STAGE: Record<VoucherStatus, { icon: ReactNode; tone: string; text: string
   },
 };
 
-/** Màn Thiết bị, bảng Chi tiết, lọc sẵn đúng tài sản của phiếu này (chip "Đang xem: phiếu …"). */
+/** Đường dẫn tới màn Thiết bị, lọc sẵn thiết bị của phiếu này. */
 function assetsLink(record: { id: number; code?: string | null }) {
   return `/equipment?drill=intake.id:${record.id}&drillLabel=${encodeURIComponent(`phiếu ${record.code ?? "ghi tăng"}`)}`;
 }
 
-/** Nút "⋯" của hồ sơ phiếu: xem tài sản đã sinh, tải lại — như menu ⋯ của hồ sơ thiết bị. */
+/** Menu phụ của phiếu: xem thiết bị đã sinh, tải lại, huỷ, xoá. */
 function IntakeMoreMenu({ record, onTimeline, onAction }: {
   record: EquipmentIntake | undefined;
   onTimeline: () => void;
-  /** Huỷ phiếu / Xoá: việc ít dùng nằm cuối menu, hộp hỏi lại do `VoucherActions` mở. */
+  /** Huỷ phiếu, Xoá: hộp hỏi lại do `VoucherActions` mở. */
   onAction: (action: TuckedAction) => void;
 }) {
   const navigate = useNavigate();
@@ -131,7 +122,7 @@ function IntakeMoreMenu({ record, onTimeline, onAction }: {
   );
 }
 
-/** Chứng từ HIỆU LỰC của một dòng: của dòng, không thì của đầu phiếu (phiếu lập trước khi chứng từ đi theo dòng). */
+/** Chứng từ của một dòng: của dòng, không có thì của đầu phiếu (phiếu cũ). */
 function effective(line: IntakeLine, head: EquipmentIntake | undefined) {
   return {
     supplier: line.supplier ?? head?.supplier,
@@ -143,7 +134,7 @@ function effective(line: IntakeLine, head: EquipmentIntake | undefined) {
   };
 }
 
-/** Một mục "Tên: giá trị" trên cùng một dòng (trưởng nhóm 14/11/2026: có dấu hai chấm, không xếp tên trên giá trị). */
+/** Một mục "Tên: giá trị" trên cùng một dòng. */
 function Fact({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
     <div className={cn("flex min-w-0 items-baseline gap-1.5 text-sm", wide && "sm:col-span-2")}>
@@ -154,8 +145,8 @@ function Fact({ label, children, wide }: { label: string; children: ReactNode; w
 }
 
 /**
- * Hộp chi tiết một thiết bị trên phiếu (chỉ xem). Tiêu đề là TÊN thiết bị — không gọi "dòng" (trưởng nhóm
- * 14/11/2026); nhóm nào trống thì ẩn hẳn (áo choàng không có nhóm model). Phiếu đã ghi tăng: liệt kê đủ từng thiết bị.
+ * Hộp chi tiết một thiết bị trên phiếu, chỉ xem. Nhóm nào trống thì ẩn. Phiếu đã ghi tăng thì liệt kê từng thiết
+ * bị.
  */
 function LineShowDialog({ line, head, config, issues, canWrite, assets, onClose }: {
   line: IntakeLine;
@@ -256,7 +247,7 @@ function LineShowDialog({ line, head, config, issues, canWrite, assets, onClose 
         ) : serials ? (
           <section className="space-y-2">
             <h4 className="text-overline text-muted-foreground">Số serial</h4>
-            {/* Serial lưu theo vị trí (máy 2 để trống thì máy 3 vẫn đúng số): ghi kèm số thứ tự máy, bỏ ô trống. */}
+            {/* Serial lưu theo vị trí nên ghi kèm số thứ tự máy và bỏ ô trống. */}
             <p className="text-sm">{serials.map((x, i) => (x ? `Máy ${i + 1}: ${x}` : null)).filter(Boolean).join(" · ")}</p>
           </section>
         ) : null}
@@ -275,15 +266,7 @@ function LineShowDialog({ line, head, config, issues, canWrite, assets, onClose 
   );
 }
 
-/**
- * Phiếu ghi tăng trình bày như VĂN BẢN — tờ phiếu để ký, đóng dấu, lưu hồ sơ: quốc hiệu, tên trường, số
- * và ngày, bên giao - bên nhận, bảng thiết bị (số theo chứng từ và số thực nhận), tổng tiền, bốn chữ ký.
- * Cùng dữ liệu với dạng làm việc, không có nút nào: việc trên phiếu vẫn làm ở thanh đầu trang.
- */
-/**
- * Chứng từ của cả phiếu, gom từ các dòng (dòng khai riêng hoặc theo đầu phiếu) — phiếu nhiều hoá đơn có nhiều nhà cung
- * cấp, số hoá đơn, nguồn kinh phí. Bản in và khung "Phiếu ghi tăng" bên phải dùng chung (PN-X02).
- */
+/** Chứng từ của cả phiếu gom từ các dòng, phiếu nhiều hoá đơn thì đủ mọi hoá đơn. */
 function documentsOf(record: EquipmentIntake) {
   const lines = record.lines ?? [];
   const distinct = <T,>(pick: (e: ReturnType<typeof effective>) => T | null | undefined) =>
@@ -297,21 +280,21 @@ function documentsOf(record: EquipmentIntake) {
   };
 }
 
+/** Phiếu ghi tăng dạng văn bản để in, ký và lưu hồ sơ. */
 function IntakeDocument({ record, config }: { record: EquipmentIntake; config: VoucherFormConfig | undefined }) {
   const d = (record.details ?? {}) as Record<string, any>;
   const named = (v: any) => (v && typeof v === "object" ? v.name : v) as string | undefined;
   const lines = record.lines ?? [];
   const { suppliers, invoices, fundings } = documentsOf(record);
   const hasVariance = lines.some((l) => l.receivedQuantity !== l.documentQuantity);
-  // Nhật ký phiếu: lần trình và lần duyệt GẦN NHẤT (phiếu bị trả lại rồi trình lại thì lấy lần sau cùng).
+  // Lần trình và lần duyệt gần nhất trong nhật ký phiếu.
   const { data: eventData } = useVoucherEvents("equipment_intakes", record.id);
   const events = Array.isArray(eventData) ? eventData : [];
   const last = (action: string) => [...events].reverse().find((e) => e.action === action);
   const submitted = last("SUBMIT");
   const approved = last("APPROVE");
-  // Thủ kho của biên bản: hàng ghi tăng luôn về kho, nên là CÁN BỘ PHỤ TRÁCH phòng kho nhận hàng — cùng người
-  // mà hồ sơ tài sản ghi làm người quản lý (EquipmentLifecycle.keeperOf). Phiếu không còn ô khai tay (góp ý của
-  // tester: khai tay là chỗ để biên bản nói khác hồ sơ); phiếu cũ đã khai thì giữ người đã khai.
+  // Thủ kho là cán bộ phụ trách phòng kho nhận hàng, cùng người với hồ sơ thiết bị (EquipmentLifecycle.keeperOf).
+  // Phiếu cũ đã khai tay thì giữ người đã khai.
   const storedKeeper = named(d.warehouseKeeper);
   const storeRoomId = lines.find((l) => l.room?.id)?.room?.id;
   const { result: storeRoom } = useOne<{ managingStaff?: { name?: string } | null }>({
@@ -322,7 +305,7 @@ function IntakeDocument({ record, config }: { record: EquipmentIntake; config: V
   });
   const keeper = storedKeeper ?? storeRoom?.managingStaff?.name;
   const qty = (l: IntakeLine) => (hasVariance ? [l.documentQuantity, l.receivedQuantity] : [l.receivedQuantity]);
-  // Trường chứng từ đã điền mà tờ phiếu chưa có chỗ riêng (cấu hình thêm trường mới) vẫn hiện ra.
+  // Trường cấu hình thêm mà văn bản chưa có chỗ riêng thì vẫn hiện.
   const known = new Set(["deliveredBy", "delivererPhone", "deliveryRepresentative", "receiverName", "receiverPosition", "warehouseKeeper", "inspectionResult", "handoverMinutesNo"]);
   const extra = (config?.sections ?? []).flatMap((sec) => sec.fields)
     .filter((f) => !known.has(f.key) && d[f.key] != null && d[f.key] !== "")
@@ -344,8 +327,6 @@ function IntakeDocument({ record, config }: { record: EquipmentIntake; config: V
         ...extra,
         { label: "Ghi chú", value: record.note, wide: true },
       ]}
-      // Người lập phiếu là TÀI KHOẢN đã lập — tên tài khoản demo dài ("Cán bộ thiết bị THCS Bình An (demo)")
-      // vẫn nằm gọn trong cột chữ ký vì họ tên được xuống dòng.
       table={{
         headers: ["STT", "Tên thiết bị", "Mã DM thiết bị", "ĐVT", ...(hasVariance ? ["SL chứng từ", "SL thực nhận"] : ["Số lượng"]), "Đơn giá", "Thành tiền"],
         rows: lines.map((l, i) => [
@@ -362,7 +343,7 @@ function IntakeDocument({ record, config }: { record: EquipmentIntake; config: V
           "Tổng cộng (đồng)",
           "",
           "",
-          // Khác đơn vị tính thì không cộng số lượng (2 cái + 200 gam ≠ 202).
+          // Khác đơn vị tính thì không cộng số lượng.
           ...(record.totalReceived == null ? (hasVariance ? ["", ""] : [""])
             : hasVariance ? [lines.reduce((s, l) => s + l.documentQuantity, 0), record.totalReceived] : [record.totalReceived]),
           "",
@@ -372,10 +353,9 @@ function IntakeDocument({ record, config }: { record: EquipmentIntake; config: V
         alignRight: hasVariance ? [4, 5, 6, 7] : [4, 5, 6],
         grow: 1,
       }}
-      // Chữ ký theo ĐÚNG quy trình của hệ thống: cán bộ thiết bị lập và trình, lãnh đạo trường duyệt (lần
-      // duyệt đó là lúc ghi tăng). Hai người ấy làm việc trên hệ thống nên chỗ ký là dấu "đã trình / đã duyệt"
-      // kèm thời điểm lấy từ nhật ký phiếu, không phải một ô trống chờ ký tay. Người giao là người ngoài,
-      // ký tay; thủ kho là cán bộ phụ trách kho nhận hàng, chỉ có mặt khi kho đã khai người phụ trách.
+      // Chữ ký theo quy trình: cán bộ thiết bị lập và trình, lãnh đạo trường duyệt, hiện dấu kèm thời điểm từ nhật ký
+      // phiếu.
+      // Người giao ký tay. Thủ kho chỉ có khi kho đã khai người phụ trách.
       signers={[
         { title: "Người giao", name: d.deliveredBy },
         ...(keeper ? [{ title: "Thủ kho", name: keeper }] : []),
@@ -397,13 +377,10 @@ function IntakeDocument({ record, config }: { record: EquipmentIntake; config: V
 }
 
 /**
- * Hồ sơ phiếu nhập — CÙNG BỐ CỤC hai cột với form Lập / Sửa: trái là bảng hàng nhận gọn (bấm dòng
- * xem chi tiết, chứng từ, hoá đơn của dòng), Biên bản giao nhận, tệp đính kèm; phải là thẻ tóm tắt
- * dính khi cuộn — thông tin phiếu, tổng tiền, và với phiếu nháp là "cần hoàn thiện". Thao tác phụ
- * (xem tài sản, tải lại) nằm trong nút ⚙ trên đầu trang.
- *
- * <p>Lần duyệt cuối là thời điểm ghi tăng — nên nút "Duyệt" nói rõ hệ quả: tài sản ra đời và
- * phiếu khoá lại.
+ * Màn chi tiết phiếu ghi tăng (`/equipment-intakes/show/:id`).
+ * Cột trái: bảng thiết bị, biên bản giao nhận, tệp đính kèm. Cột phải: thông tin phiếu, tổng tiền, việc cần hoàn
+ * thiện của phiếu nháp.
+ * Duyệt xong là ghi tăng: sinh thiết bị và khoá phiếu.
  */
 export const EquipmentIntakeShow = () => {
   const { result: record, query } = useShow<EquipmentIntake>({});
@@ -425,7 +402,7 @@ export const EquipmentIntakeShow = () => {
   const rule = useOriginRules().ruleOf(record?.originSource?.id);
   const head = headFieldsOf(rule?.code ?? record?.originSource?.systemKey);
   const docs = record ? documentsOf(record) : null;
-  /** Đầu phiếu trống mà dòng có (phiếu nhiều hoá đơn): hiện giá trị gom từ các dòng, nối bằng dấu phẩy. */
+  /** Phiếu nhiều hoá đơn thì nối giá trị của các dòng bằng dấu phẩy. */
   const joined = (values: string[] | undefined, own: string | null | undefined) =>
     values && values.length > 1 ? values.join(", ") : own ?? values?.[0] ?? null;
   const readiness = intakeReadiness(record ?? {}, catalogOf, config, rule);
@@ -436,12 +413,11 @@ export const EquipmentIntakeShow = () => {
   const grid = showCodes ? COMPLETED_GRID : SHOW_GRID;
   const issuesOf = (l: IntakeLine) => (draft ? lineIssues(l, catalogOf(l), config, record?.fundingSource, rule) : []);
   const canWrite = record?._can?.write === true;
-  // Tệp đính kèm (của phiếu, hoá đơn, dòng) chỉ thêm / xoá khi phiếu còn nháp — kể cả nháp bị trả lại; máy chủ chặn cùng luật.
+  // Tệp đính kèm chỉ thêm, xoá khi phiếu còn nháp, kể cả nháp bị trả lại. Backend chặn cùng luật.
   const canAttach = draft && canWrite;
-  // Hai dạng xem của cùng một phiếu: "Làm việc" (bảng, thẻ, nút) và "Văn bản" (tờ phiếu như bản in).
-  // Nhớ theo người dùng — ai quen đọc phiếu như tờ giấy thì lần sau mở ra vẫn là tờ giấy.
+  // Hai dạng xem "Làm việc" và "Văn bản", nhớ theo người dùng.
   const [view, setView] = useVoucherView("intake");
-  // Huỷ phiếu và Xoá nằm trong menu ⚙ — menu báo việc được chọn, `VoucherActions` mở hộp hỏi lại.
+  // Huỷ phiếu và Xoá nằm trong menu bánh răng. Menu báo việc được chọn, `VoucherActions` mở hộp hỏi lại.
   const [menuAction, setMenuAction] = useState<TuckedAction | null>(null);
   const tucked = useMemo(() => ({ request: menuAction, clear: () => setMenuAction(null) }), [menuAction]);
 
@@ -479,7 +455,6 @@ export const EquipmentIntakeShow = () => {
         </div>
         <div className="overflow-x-auto border-t">
           <div className={showCodes ? COMPLETED_MIN_W : SHOW_MIN_W}>
-            {/* Dải tiêu đề cột cùng màu bảng chung (`bg-table-head`) — tách hẳn khỏi dải "Hoá đơn" và danh sách con bên dưới. */}
             <div className={cn(grid, "bg-table-head text-overline text-table-head-text border-b px-3 py-2.5")}>
               <span className="text-center">#</span>
               {showCodes ? <span>Đã ghi tăng</span> : null}
@@ -489,13 +464,12 @@ export const EquipmentIntakeShow = () => {
               <span>ĐVT</span>
               <span className="text-right">Đơn giá</span>
               <span className="text-right">Thành tiền</span>
-              {/* Phiếu đã ghi tăng KHÔNG có cột "Tăng": nó lặp lại đúng cột SL. Chỉ khi số ghi tăng khác số
-                  nhận thì con số đó hiện thành dòng nhỏ dưới SL. */}
+              {/* Cột "Đủ" chỉ có ở phiếu nháp. */}
               <span className="text-center" title={draft ? "Đủ để trình chưa" : undefined}>{draft ? "Đủ" : ""}</span>
             </div>
             {lines.map((line, i) => {
               const supplier = effective(line, record).supplier;
-              // Phiếu theo hoá đơn (254): mỗi hoá đơn một dòng tiêu đề ngay trên các thiết bị của nó.
+              // Mỗi hoá đơn một dòng tiêu đề ngay trên các thiết bị của nó.
               const docs = (record?.documents ?? []) as any[];
               const docAt = docs.findIndex((d) => d.id === line.documentId);
               const doc = docAt >= 0 ? docs[docAt] : null;
@@ -509,8 +483,7 @@ export const EquipmentIntakeShow = () => {
                     <span className="bg-primary text-primary-foreground rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap">
                       {docNoun.charAt(0).toUpperCase() + docNoun.slice(1)} {docAt + 1}
                     </span>
-                    {/* Chỉ tên nhà cung cấp (trưởng nhóm 15/11/2026): số, ngày, nguồn kinh phí, hình thức nằm ở thẻ
-                        phiếu bên phải và hộp chi tiết của dòng — một dải dài lặp lại thì rối. */}
+                    {/* Chỉ hiện tên nhà cung cấp, thông tin khác nằm ở thẻ bên phải và hộp chi tiết. */}
                     <span className="text-muted-foreground min-w-0 flex-1 truncate">{doc.supplier || "Chưa khai nhà cung cấp"}</span>
                   </div>
                 ) : null}
@@ -537,8 +510,7 @@ export const EquipmentIntakeShow = () => {
                     />
                   ) : null}
                   <span className="text-primary truncate font-mono text-xs" title={line.catalog?.code}>{line.catalog?.code}</span>
-                  {/* Một dòng chữ: tên thiết bị — không dòng chữ phụ (mã DM, ĐVT đã là cột; nơi nhận nằm ở danh sách
-                      mã tài sản và hộp chi tiết của dòng). Cách quản lý, nhà cung cấp ở chú thích khi rê chuột. */}
+                  {/* Chỉ hiện tên thiết bị. Cách quản lý, nhà cung cấp xem khi rê chuột. */}
                   <div className="truncate font-medium"
                     title={[line.name || line.catalog?.name, line.trackingType ? TRACKING_TYPE_LABELS[line.trackingType] : null, supplier].filter(Boolean).join(" · ")}
                   >
@@ -568,15 +540,14 @@ export const EquipmentIntakeShow = () => {
                 </Fragment>
               );
             })}
-            {/* Tổng tiền ở chân bảng, ngay dưới cột Thành tiền (trưởng nhóm 13/11/2026) — cột phải là số thiết bị. */}
+            {/* Tổng tiền ở chân bảng, dưới cột Thành tiền. */}
             {lines.length ? (
               <div className={cn(grid, "bg-surface-subtle border-t px-3 py-2.5 text-sm")}>
-                {/* Số loại thiết bị đứng đầu dòng tổng, dưới cột #, mã — không chen vào cột tên. */}
                 <span className={cn("text-muted-foreground tabular-nums whitespace-nowrap", showCodes ? "col-span-3" : "col-span-2")}>
                   {record?.kindCount ?? lines.length} loại thiết bị
                 </span>
                 <span />
-                {/* Khác đơn vị tính thì không cộng số lượng (2 cái + 200 gam ≠ 202). */}
+                {/* Khác đơn vị tính thì không cộng số lượng. */}
                 <span className="text-right font-semibold tabular-nums">{record?.totalReceived != null ? money.format(record.totalReceived) : ""}</span>
                 <span />
                 <span className="text-muted-foreground text-right font-medium">Tổng cộng</span>
@@ -656,8 +627,7 @@ export const EquipmentIntakeShow = () => {
             ? `${record.originSource.name}${record.originNote ? `: ${record.originNote}` : ""}`
             : <span className="text-warning-text font-normal">Chưa chọn</span>}
         </SideFact>
-        {/* Chứng từ — nhãn theo nguồn hình thành ("Số hoá đơn", "Số quyết định"…), như form. Phiếu nhiều hoá đơn: đủ mọi
-            hoá đơn của các dòng, không chỉ hoá đơn đầu (PN-X02). */}
+        {/* Nhãn chứng từ theo nguồn hình thành, giống form. Phiếu nhiều hoá đơn thì ghi đủ hoá đơn của các dòng. */}
         {(() => {
           const fundings = docs?.fundings.length ? docs.fundings : record?.fundingSource ? [record.fundingSource] : [];
           const supplier = joined(docs?.suppliers, record?.supplier);
@@ -684,7 +654,6 @@ export const EquipmentIntakeShow = () => {
           </p>
         ) : null}
       </SideSection>
-      {/* Nút việc của phiếu ngay dưới thông tin phiếu — cùng chỗ với đề xuất mua sắm, biên bản kiểm kê. */}
       <VoucherActions
         resource="equipment_intakes"
         record={record}
@@ -716,7 +685,7 @@ export const EquipmentIntakeShow = () => {
       />
 
       <SideSection title="Số lượng thiết bị">
-        {/* Các dòng khác đơn vị tính (cái và gam) thì không có tổng số lượng: số lớn là số loại thiết bị. */}
+        {/* Các dòng khác đơn vị tính thì không có tổng số lượng, hiện số loại thiết bị. */}
         <div className="text-2xl font-semibold tracking-tight tabular-nums">
           {record?.totalReceived != null ? (
             <>{money.format(record.totalReceived)} <span className="text-muted-foreground text-base font-normal">đơn vị</span></>
@@ -730,7 +699,6 @@ export const EquipmentIntakeShow = () => {
         </p>
         {completed && (record?.generatedCount ?? 0) > 0 && record ? (
           <div className="pt-1">
-            {/* Nút "Xem thiết bị" */}
             <Button asChild variant="outline" size="sm" className="w-full">
               <Link to={assetsLink(record)}>
                 <CheckCircle2 />
@@ -769,7 +737,6 @@ export const EquipmentIntakeShow = () => {
         }
         actions={
           <>
-            {/* Dạng xem và nút In đứng ở cụm bên phải, cạnh nút ⚙ — cùng chỗ với mọi thao tác của trang. */}
             {record ? (
               <VoucherViewSwitch view={view} onChange={setView} />
             ) : null}
@@ -784,17 +751,13 @@ export const EquipmentIntakeShow = () => {
   );
 };
 
-/** Hai bên của biên bản: các ô này vẽ trong khung Bên giao / Bên nhận, không vào danh sách chung. */
+/** Các ô của bên giao, bên nhận, vẽ trong khung riêng. */
 const HANDOVER_SIDES = {
   "Bên giao": [["deliveredBy", "Người giao"], ["delivererPhone", "Số điện thoại"]],
   "Bên nhận": [["receiverName", "Người nhận"], ["receiverPosition", "Chức vụ"]],
 } as const;
 
-/**
- * Biên bản giao nhận ở dạng "Làm việc": tách Bên giao / Bên nhận như form lập phiếu (trưởng nhóm 14/11/2026), bên dưới
- * là số biên bản và các trường cấu hình thêm. Phiếu nháp nhắc trường bắt buộc còn thiếu.
- */
-/** Ô của biên bản giao nhận do hệ thống tự suy (không ai gõ): trống nghĩa là không suy ra được, không phải bỏ qua. */
+/** Biên bản giao nhận ở dạng "Làm việc". DERIVED_KEYS là ô do hệ thống tự suy, trống nghĩa là không suy ra được. */
 const DERIVED_KEYS = new Set(["receiverPosition"]);
 
 function HandoverCard({ config, details, draft }: { config: VoucherFormConfig | undefined; details: Details | undefined; draft: boolean }) {
@@ -819,8 +782,7 @@ function HandoverCard({ config, details, draft }: { config: VoucherFormConfig | 
           <section key={side} className="rounded-md border px-4 py-3">
             <h4 className="text-overline text-muted-foreground mb-2">{side}</h4>
             <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-              {/* "Nhãn: giá trị" trên một hàng (trưởng nhóm 15/11/2026). Ô người dùng bỏ trống: "Không nhập"; ô hệ thống tự
-                  suy mà không suy ra được (chức vụ của người nhận ngoài danh sách cán bộ): "Chưa xác định". */}
+              {/* Ô người dùng bỏ trống ghi "Không nhập", ô hệ thống không suy ra được ghi "Chưa xác định". */}
               {rows.map(([key, label]) => (
                 <div key={key} className="flex min-w-0 items-baseline gap-1.5 text-sm">
                   <dt className="text-muted-foreground shrink-0">{label}:</dt>

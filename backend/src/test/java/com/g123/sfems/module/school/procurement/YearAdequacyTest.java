@@ -17,8 +17,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Chuẩn tối thiểu theo năm học (docs/du-lieu-theo-nam-hoc.md §7): hỏng / mất vẫn đếm (tách cột), thiết bị đang trên đề nghị ghi
- * giảm không đếm, tổng trường = cộng các điểm trường (thừa điểm này không bù thiếu điểm kia).
+ * Đáp ứng định mức theo năm học: thiết bị Mất chỉ hiện ở cột riêng, số cả trường là tổng các cơ sở (thừa ở cơ sở này
+ * không bù thiếu ở cơ sở kia), năm đã qua chỉ đếm thiết bị vào sổ tới ngày cắt.
  */
 @SpringBootTest
 @Transactional
@@ -43,7 +43,7 @@ class YearAdequacyTest {
                 ORDER BY s.id LIMIT 1""", Long.class);
         Assumptions.assumeTrue(!schools.isEmpty(), "Không có trường THPT");
         school = schools.get(0);
-        // Dòng tính theo trường, cần 2 — đặt riêng cho test để biết chắc số phải có.
+        // Đặt định mức tính theo trường, cần 2, để biết chắc số phải có.
         List<Map<String, Object>> norms = jdbc.queryForList("""
                 SELECT n.id, n.catalog_id FROM equipment_norms n
                 JOIN equipment_standards sd ON sd.id = n.standard_id AND sd.active
@@ -63,7 +63,7 @@ class YearAdequacyTest {
     void lostDoesNotCount() {
         Row before = total(compute());
         equipment("IN_USE", null);
-        // Mất (kiểm kê kết luận) là ra khỏi sổ: chỉ hiện ở cột riêng.
+        // Thiết bị Mất đã ra khỏi sổ nên chỉ hiện ở cột riêng.
         equipment("LOST", null);
         Row after = total(compute());
         assertThat(after.current()).isEqualTo(before.current() + 1);
@@ -81,7 +81,7 @@ class YearAdequacyTest {
         Long room = jdbc.queryForObject("""
                 INSERT INTO rooms (school_id, code, name, campus_id, created_at)
                 VALUES (?, 'TEST-P1', 'Phòng thử', ?, now()) RETURNING id""", Long.class, school, site);
-        // Xoá thiết bị sẵn có của thiết bị này ở cả trường cho dễ đếm: cơ sở chính 0, điểm trường 5.
+        // Chuyển thiết bị sẵn có của trường sang danh mục khác cho dễ đếm: cơ sở chính 0, cơ sở kia 5.
         jdbc.update("UPDATE equipment SET catalog_id = (SELECT id FROM equipment_catalogs WHERE id <> ? ORDER BY id LIMIT 1)"
                 + " WHERE school_id = ? AND catalog_id = ?", catalog, school, catalog);
         for (int i = 0; i < 5; i++) {
@@ -95,7 +95,7 @@ class YearAdequacyTest {
         assertThat(atSite.requiredTt()).isEqualTo(2);
         assertThat(atMain.shortageTt()).isEqualTo(2);
         assertThat(atSite.surplus()).isEqualTo(3);
-        // Cả trường cần 4, có 5 — nhưng cơ sở chính vẫn thiếu 2: thừa ở điểm trường không bù.
+        // Cả trường cần 4, có 5 nhưng cơ sở chính vẫn thiếu 2.
         assertThat(whole.requiredTt()).isEqualTo(4);
         assertThat(whole.current()).isEqualTo(5);
         assertThat(whole.shortageTt()).isEqualTo(2);
@@ -111,8 +111,25 @@ class YearAdequacyTest {
         equipment("IN_USE", null);
         int after = service.compute(Set.of(school), service.year(past)).get(school).totalRows().stream()
                 .filter(x -> Objects.equals(x.catalogId(), catalog)).mapToInt(Row::current).sum();
-        // Ghi tăng hôm nay — sau ngày cắt của năm cũ.
+        // Thiết bị ghi tăng hôm nay nằm sau ngày cắt của năm cũ.
         assertThat(after).isEqualTo(before);
+    }
+
+    @Test
+    void draftProposalIsNotCountedAsProposed() {
+        // Cột Đề xuất chỉ tính đề xuất đang chờ duyệt hoặc đã duyệt mà hàng chưa về, phiếu nháp chưa trình thì chưa tính.
+        assertThat(total(compute()).proposed()).isZero();
+        proposal("DRAFT", 3);
+        assertThat(total(compute()).proposed()).isZero();
+        proposal("PENDING", 2);
+        assertThat(total(compute()).proposed()).isEqualTo(2);
+    }
+
+    private void proposal(String status, int quantity) {
+        Long id = jdbc.queryForObject("INSERT INTO purchase_proposals (school_id, proposal_date, budget_year, status,"
+                + " created_at) VALUES (?, CURRENT_DATE, 2100, ?, now()) RETURNING id", Long.class, school, status);
+        jdbc.update("INSERT INTO purchase_proposal_lines (proposal_id, line_no, catalog_id, name, quantity)"
+                + " VALUES (?, 1, ?, 'Thử', ?)", id, catalog, quantity);
     }
 
     private long equipment(String status, Long room) {

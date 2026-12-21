@@ -595,4 +595,12 @@ databaseChangeLog:
   - include:
       file: db/changelog/changes/317-bo-dich-quy-tac-ma-cong-trinh.sql
   - include:
-      file: db/changelog/changes/318-dieu-chinh-chuan-theo-truong.sql
+      file: db/changelog/changes/318-thong-bao-bo-duong-dan-man-da-go.sql
+  - include:
+      file: db/changelog/changes/319-bo-co-dong-dot-kiem-ke.sql
+  - include:
+      file: db/changelog/changes/319b-quyen-danh-muc-thiet-bi-bo-chu-nhom.sql
+  - include:
+      file: db/changelog/changes/322-quyen-phieu-ghi-tang.sql
+  - include:
+      file: db/changelog/changes/323-dieu-chinh-chuan-theo-truong.sql

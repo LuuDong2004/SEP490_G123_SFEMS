@@ -6,10 +6,8 @@ import { Forbidden } from "@/shared/components/layout/forbidden";
 import { FullPageSpinner } from "@/shared/components/spinner";
 
 /**
- * Gác mọi đường dẫn Thêm / Sửa (`/x/create`, `/x/edit/:id`) theo quyền ghi của tài khoản — gồm cả cổng (quản trị viên chỉ
- * xem dữ liệu nghiệp vụ). Các route chỉ gác `list`, nên gõ địa chỉ hay tải lại trang sửa thì form vẫn mở, bấm Lưu mới nhận
- * lỗi "Thao tác này không được hỗ trợ" (trưởng nhóm 24/11/2026). Không có quyền: trang sửa chuyển sang trang chi tiết, trang
- * thêm báo không có quyền. Máy chủ vẫn là nơi chặn thật.
+ * Chặn đường dẫn thêm, sửa (`/x/create`, `/x/edit/:id`) khi tài khoản không có quyền ghi, kể cả theo cổng.
+ * Trang sửa chuyển sang trang chi tiết, trang thêm báo không có quyền. Backend vẫn kiểm tra lại.
  */
 export function WriteGuard({ children }: { children: ReactNode }) {
   const { resource, action, id } = useResourceParams();

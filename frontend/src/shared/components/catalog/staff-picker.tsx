@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { LEADERSHIP_POSITIONS, POSITION_LABELS, STAFF_TYPE_LABELS } from "@/domains/staff/types";
 import { CrossLink } from "@/shared/components/cross-link";
 import { IconFilter } from "@/shared/components/data-table/icon-filter";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -26,31 +27,24 @@ export type StaffRow = {
   mainSubject?: { name: string } | null;
 };
 
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 
 const positionOf = (r: StaffRow) => (r.position ? (POSITION_LABELS[r.position] ?? r.position) : null);
 
-/** Dòng phụ dưới tên: chức vụ, rồi tổ / môn dạy — thứ phân biệt hai người trùng tên. */
+/** Dòng phụ dưới tên: chức vụ, tổ, môn dạy, để phân biệt người trùng tên. */
 const detailOf = (r: StaffRow) => [positionOf(r), r.department, r.mainSubject?.name].filter(Boolean).join(" · ");
 
-/** Màu nhãn chức vụ: lãnh đạo, giáo viên, còn lại là nhân viên — nhìn cột là biết ai thuộc nhóm nào. */
+/** Màu nhãn chức vụ theo nhóm: lãnh đạo, giáo viên, còn lại. */
 const positionVariant = (r: StaffRow) =>
   LEADERSHIP_POSITIONS.has(r.position ?? "") ? "info" : r.staffType === "teacher" || r.position === "GIAO_VIEN" || r.position === "TO_TRUONG" ? "success" : "neutral";
 
-/**
- * Ô hồ sơ còn trống, tô đỏ: người chọn thấy ngay hồ sơ cán bộ nào khai chưa đủ, và ai sửa được thì đi
- * thẳng sang màn sửa của đúng người đó — tab mới, vì hộp này nằm trên một phiếu đang gõ dở.
- */
+/** Ô hồ sơ còn trống. Bấm vào mở màn sửa cán bộ ở tab mới, vì hộp này nằm trên một phiếu đang nhập. */
 const Missing = ({ staffId }: { staffId: number }) => (
   <CrossLink to={`/staff/edit/${staffId}`} resource="staff" newTab title="Mở hồ sơ cán bộ ở tab mới để khai" className="text-destructive-text text-xs font-medium">
     Chưa khai
   </CrossLink>
 );
 
-/**
- * Nhóm người hay được chọn nhất ở một ô — đưa LÊN ĐẦU danh sách khi mở hộp (không lọc bỏ ai): người
- * dạy thường là giáo viên, thủ kho thường là thủ kho / cán bộ thiết bị, chủ tịch hội đồng là lãnh đạo.
- */
+/** Nhóm cán bộ xếp lên đầu danh sách của một ô, các cán bộ khác vẫn hiện bên dưới. */
 export type StaffPrefer = "teacher" | "staff" | "keeper" | "leader";
 
 const PREFERRED: Record<StaffPrefer, (r: StaffRow) => boolean> = {
@@ -60,7 +54,6 @@ const PREFERRED: Record<StaffPrefer, (r: StaffRow) => boolean> = {
   leader: (r) => LEADERSHIP_POSITIONS.has(r.position ?? ""),
 };
 
-/** Một trang của hộp chọn — vừa đúng chiều cao bảng, không phải cuộn trong cuộn. */
 /** Số dòng hiện thêm mỗi lần cuộn tới đáy. */
 const PAGE_SIZE = 30;
 const TYPES = [
@@ -69,12 +62,7 @@ const TYPES = [
   { value: "staff", label: STAFF_TYPE_LABELS.staff },
 ];
 
-/**
- * Chọn một cán bộ bằng HỘP THOẠI có ô tìm và BẢNG, thay cho danh sách xổ xuống chỉ có tên: mỗi dòng
- * hiện mã, chức vụ, tổ và môn dạy, nên hai người trùng tên vẫn phân biệt được và người chọn biết mình
- * đang giao việc cho ai. Dùng chung cho mọi ô "cán bộ" (`RefField` với `resource="staff"`, ô cán bộ
- * của phần chứng từ phiếu).
- */
+/** Hộp thoại chọn cán bộ có tìm kiếm và bảng (mã, chức vụ, tổ, môn dạy), dùng cho mọi ô cán bộ. */
 export function StaffPicker({
   rows,
   value,
@@ -89,25 +77,22 @@ export function StaffPicker({
   onOther,
 }: {
   rows: StaffRow[];
-  /** Người đang chọn — chỉ cần `id`; tên lấy từ `rows`, không có thì lấy `name` kèm theo. */
+  /** Người đang chọn. Tên lấy từ `rows`, không có thì lấy `name`. */
   value: { id: number; name?: string } | null;
   onChange: (row: StaffRow | null) => void;
   loading?: boolean;
-  /** Tên ô, viết thường — vào câu nhắc và tiêu đề hộp thoại. */
+  /** Tên ô, viết thường, dùng trong câu nhắc và tiêu đề hộp thoại. */
   label?: string;
-  /** Có giá trị = ô bị khoá, hiện câu nhắc này ("Chọn trường trước"). */
+  /** Có giá trị thì khoá ô và hiện câu này, ví dụ "Chọn trường trước". */
   disabledHint?: string;
   invalid?: boolean;
-  /** Thay ô bấm mặc định bằng nút riêng (vd. "Thêm phụ trách" trong một dòng) — nhận hàm mở hộp chọn. */
+  /** Thay ô bấm mặc định bằng nút riêng, nhận hàm mở hộp chọn. */
   trigger?: (open: () => void) => ReactNode;
-  /** Nhóm xếp lên đầu danh sách — xem {@link StaffPrefer}. */
+  /** Nhóm xếp lên đầu danh sách, xem {@link StaffPrefer}. */
   prefer?: StaffPrefer;
-  /**
-   * Chọn NHIỀU người một lượt (tổ kiểm kê, hội đồng): mỗi dòng có ô tích, bấm dòng là tích / bỏ tích, chân hộp có nút
-   * "Thêm N người". Vắng thì hộp chọn MỘT người như cũ (bấm dòng là chọn và đóng).
-   */
+  /** Có hàm này thì hộp cho chọn nhiều người: mỗi dòng có ô tích, bấm "Thêm N người" để xong. */
   onPickMany?: (rows: StaffRow[]) => void;
-  /** Có = góc phải hàng lọc của hộp có nút "Người khác" (người ngoài danh sách): đóng hộp rồi gọi hàm này. */
+  /** Có hàm này thì hộp có nút "Người khác" để nhập người ngoài danh sách. */
   onOther?: () => void;
 }) {
   const many = !!onPickMany;
@@ -134,16 +119,15 @@ export function StaffPicker({
       return !n || fold(`${r.name} ${r.code ?? ""} ${detailOf(r)}`).includes(n);
     });
     if (!prefer) return list;
-    // Sắp ổn định: nhóm hay chọn lên đầu, trong mỗi nhóm giữ nguyên thứ tự danh sách.
+    // Nhóm ưu tiên lên đầu, trong mỗi nhóm giữ nguyên thứ tự.
     const first = PREFERRED[prefer];
     return [...list.filter(first), ...list.filter((r) => !first(r))];
   }, [rows, q, type, prefer]);
 
-  // Cuộn tới đâu hiện thêm tới đó, không phân trang "Trước / Sau" (trưởng nhóm 13/11/2026).
   const more = useShowMore(shown.length, PAGE_SIZE);
   const pageRows = shown.slice(0, more.count);
 
-  // Mở hộp đã hiện tới người đang chọn — không thì người ta tưởng ô đang trống.
+  // Mở hộp thì hiện sẵn tới người đang chọn.
   const openDialog = () => {
     const at = selected ? shown.findIndex((r) => r.id === selected.id) : -1;
     more.reveal(at + 1);
@@ -159,7 +143,6 @@ export function StaffPicker({
   return (
     <>
       {trigger ? trigger(openDialog) : (
-      // Nút "Vui lòng chọn …"
       <button
         type="button"
         onClick={openDialog}
@@ -180,7 +163,6 @@ export function StaffPicker({
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        {/* Cùng khuôn với hộp chọn thiết bị từ danh mục: hàng lọc, bảng trong khung cao cố định, thanh chân. */}
         <DialogContent size="picker">
           <DialogHeader>
             <DialogTitle>Chọn {label}</DialogTitle>
@@ -199,7 +181,7 @@ export function StaffPicker({
                   setQ(e.target.value);
                   more.reset();
                 }}
-                // Hộp này mở TRONG form của màn: Enter ở ô tìm không được submit form bên ngoài.
+                // Hộp này mở bên trong form của màn, nên phải chặn Enter để không gửi form ngoài.
                 onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
                 placeholder="Tìm tên, mã, chức vụ, tổ…"
                 className="rounded-full pl-8"
@@ -213,7 +195,6 @@ export function StaffPicker({
               }}
               groups={[{ items: TYPES.filter((t) => t.value).map((t) => ({ key: t.value, label: t.label })) }]} />
             {onOther ? (
-              // Nút "Người khác"
               <Button type="button" variant="outline" className="ml-auto rounded-full"
                 onClick={() => { setOpen(false); onOther(); }}>
                 <UserPlus />
@@ -222,7 +203,7 @@ export function StaffPicker({
             ) : null}
           </div>
 
-          {/* `table-fixed` + độ rộng từng cột: cột không nhảy chỗ khi sang trang, chữ dài cắt ba chấm. */}
+          {/* Cột rộng cố định để không nhảy khi danh sách thay đổi. */}
           <div className="min-h-0 flex-1 overflow-auto rounded-md border [&>[data-slot=table-container]]:overflow-visible [&_tbody_tr:last-child]:border-b">
             <Table className="table-fixed">
               <colgroup>
@@ -236,10 +217,10 @@ export function StaffPicker({
                 <TableRow>
                   {many ? (
                     <TableHead className="px-4">
-                      {/* Tích / bỏ tích mọi người ĐANG HIỆN (theo ô tìm, loại cán bộ). */}
-                      <Checkbox aria-label="Chọn tất cả đang hiện"
-                        checked={pageRows.length > 0 && pageRows.every((r) => ticked.has(r.id))
-                          ? true : pageRows.some((r) => ticked.has(r.id)) ? "indeterminate" : false}
+                      {/* Tích hoặc bỏ tích mọi người khớp ô tìm và bộ lọc. */}
+                      <Checkbox aria-label="Chọn tất cả người khớp tìm và lọc"
+                        checked={shown.length > 0 && shown.every((r) => ticked.has(r.id))
+                          ? true : shown.some((r) => ticked.has(r.id)) ? "indeterminate" : false}
                         onCheckedChange={(on) => setTicked((prev) => {
                           const next = new Map(prev);
                           for (const r of shown) {
@@ -281,7 +262,8 @@ export function StaffPicker({
                           {positionOf(r) ? <Badge variant={positionVariant(r)}>{positionOf(r)}</Badge> : <Missing staffId={r.id} />}
                         </TableCell>
                         <TableCell className="text-muted-foreground truncate px-4" title={r.mainSubject?.name}>
-                          {/* Chỉ giáo viên mới phải có môn dạy (thiếu: "Chưa khai" bấm sửa được); nhân viên ghi "Không dạy". */}
+                          {/* Chỉ giáo viên mới cần môn dạy. Giáo viên thiếu môn thì hiện "Chưa khai", cán bộ
+                              khác thì hiện "Không dạy". */}
                           {r.mainSubject?.name ?? (r.staffType === "teacher" ? <Missing staffId={r.id} /> : <span className="text-muted-foreground">Không dạy</span>)}
                         </TableCell>
                       </TableRow>
@@ -293,7 +275,6 @@ export function StaffPicker({
             <LoadMore attach={more.attach} hasMore={more.hasMore} />
           </div>
 
-          {/* Số dòng đang hiện / tổng bên trái; nút bấm dồn về tay phải. */}
           <div className="flex flex-wrap items-center gap-3 border-t pt-4">
             <span className="text-muted-foreground me-auto text-sm">
               {more.hasMore ? <><span className="tabular-nums">{pageRows.length}</span> / </> : null}
@@ -301,7 +282,6 @@ export function StaffPicker({
             </span>
             <div className="flex items-center gap-3">
               {many ? (
-                // Nút "Thêm … người / Thêm"
                 <Button type="button" disabled={ticked.size === 0}
                   onClick={() => { onPickMany?.([...ticked.values()]); setOpen(false); }}>
                   <Plus />
@@ -309,13 +289,11 @@ export function StaffPicker({
                 </Button>
               ) : null}
               {!many && selected ? (
-                // Nút "Bỏ chọn"
                 <Button type="button" variant="ghost" onClick={() => pick(null)}>
                   <X />
                   Bỏ chọn
                 </Button>
               ) : null}
-              {/* Nút "Đóng" */}
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Đóng
               </Button>

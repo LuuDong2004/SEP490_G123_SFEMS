@@ -11,6 +11,7 @@ import { DataTablePagination } from "@/shared/components/data-table/data-table-p
 import { usePersistentState } from "@/shared/hooks/use-persistent-state";
 import { IconFilter } from "@/shared/components/data-table/icon-filter";
 import { TableEmpty, TableSkeletonRows } from "@/shared/components/data-table/table-empty";
+import { fold } from "@/shared/lib/fold";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { PROFILE_STATUS_VARIANTS } from "@/shared/lib/status-variants";
 import { cn } from "@/shared/lib/utils";
@@ -22,18 +23,12 @@ import { PROFILE_STATUS_LABELS, type YearOverviewRow } from "@/domains/school-ye
 import { useSchoolYear } from "@/shared/hooks/use-school-year";
 
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
-/** Từ bao nhiêu điểm phần trăm giữa hai tỷ lệ thì gọi là chênh lệch lớn. */
+/** Hai tỷ lệ lệch nhau từ số điểm phần trăm này thì coi là chênh lệch lớn. */
 const BIG_GAP = 30;
 
-/** Lọc theo hồ sơ năm học và theo kết quả đối chiếu — đúng các cột còn trên bảng. */
+/** Các mục lọc theo hồ sơ năm học và kết quả đối chiếu. */
 type Pick = "draft" | "confirmed" | "full" | "short" | "noData";
 
-/**
- * Chuẩn tối thiểu theo năm học của các trường (Sở): tỷ lệ đáp ứng theo thông tư và theo điều chỉnh, số dòng điều
- * chỉnh, số dòng ngoài thông tư; lọc trường có điều chỉnh, có dòng ngoài thông tư, chênh lệch lớn. Bấm một trường mở chuẩn
- * của trường đó.
- */
 function matches(r: YearOverviewRow, pick: Pick) {
   switch (pick) {
     case "draft": return r.status !== "CONFIRMED";
@@ -44,7 +39,7 @@ function matches(r: YearOverviewRow, pick: Pick) {
   }
 }
 
-/** Màn tổng quan năm học. */
+/** Chuẩn tối thiểu theo năm học của các trường, dành cho Sở. Bấm một trường thì mở chuẩn của trường đó. */
 export function YearOverview({ onOpenSchool }: { onOpenSchool: (id: number) => void }) {
   const { id: yearId } = useSchoolYear();
   const [q, setQ] = useState("");
@@ -64,18 +59,18 @@ export function YearOverview({ onOpenSchool }: { onOpenSchool: (id: number) => v
     .filter((r) => !level || r.levelName === level)
     .filter((r) => !pick || matches(r, pick))
     .filter((r) => !term || fold(r.schoolName).includes(term))
-    // Trường đã có thiết bị trước, chênh lệch lớn trước.
+    // Trường đã có thiết bị đứng trước, sau đó theo mức chênh lệch.
     .sort((a, b) => Number(b.hasEquipment) - Number(a.hasEquipment) || (b.percentAdjusted - b.percentTt) - (a.percentAdjusted - a.percentTt));
-  // Phân trang ở trình duyệt: danh sách về một lần (lọc, xếp tại chỗ), mỗi trang một khúc.
+  // Phân trang ở trình duyệt vì danh sách tải về một lần.
   const [page, setPage] = useState(1);
   const [size, setSize] = usePersistentState("yearOverview.pageSize", 20);
   const pageCount = Math.max(1, Math.ceil(shown.length / size));
-  // Đổi tìm / lọc thì về trang 1; danh sách ngắn lại mà đang ở trang sau cùng thì kéo về trang cuối còn dữ liệu.
+  // Đổi ô tìm, bộ lọc thì về trang 1. Danh sách ngắn lại thì lùi về trang cuối còn dữ liệu.
   useEffect(() => setPage(1), [q, pick, level, yearId]);
   useEffect(() => setPage((p) => Math.min(p, pageCount)), [pageCount]);
   const pageRows = shown.slice((page - 1) * size, page * size);
 
-  // Số trường đã nhập thiết bị trên số trường của địa bàn — tỷ lệ đáp ứng đã có ở từng dòng.
+  // Số trường đã nhập thiết bị trên tổng số trường.
   const entered = rows.filter((r) => r.hasEquipment);
 
   const { open: notify } = useNotification();
@@ -100,7 +95,6 @@ export function YearOverview({ onOpenSchool }: { onOpenSchool: (id: number) => v
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm trường…" className="ps-9" />
         </div>
-        {/* Nút có chữ (phễu + "Mọi trường ▾"): hàng công cụ còn rộng, người dùng thấy ngay đang lọc gì. */}
         <IconFilter icon={<Filter />} labeled label="lọc trường" allLabel="Mọi trường" total={rows.length} value={pick}
           onChange={(v) => setPick(v as Pick | null)}
           groups={[
@@ -126,7 +120,6 @@ export function YearOverview({ onOpenSchool }: { onOpenSchool: (id: number) => v
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              {/* Nút "Thao tác khác" */}
               <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác">
                 {exporting ? <Loader2 className="animate-spin" /> : <Settings />}
               </Button>
@@ -159,7 +152,6 @@ export function YearOverview({ onOpenSchool }: { onOpenSchool: (id: number) => v
               ) : pageRows.map((r) => (
                 <TableRow key={r.schoolId} className={cn("group/row cursor-pointer", LIFT_ROW)} onClick={() => onOpenSchool(r.schoolId)}>
                   <TableCell className="max-w-[24rem]">
-                    {/* Không dòng phụ cấp học: hệ thống một cấp (THPT), dòng nào cũng "Trung học phổ thông". */}
                     <div className="truncate font-medium" title={r.schoolName}>{r.schoolName}</div>
                   </TableCell>
                   <TableCell><Badge variant={PROFILE_STATUS_VARIANTS[r.status]}>{PROFILE_STATUS_LABELS[r.status]}</Badge></TableCell>

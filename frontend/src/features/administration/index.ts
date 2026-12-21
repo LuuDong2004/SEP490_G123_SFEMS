@@ -1,7 +1,7 @@
-/** Quản trị hệ thống: người dùng, vai trò, quyền, phạm vi dữ liệu — một feature vì chúng sửa lẫn nhau. */
+/** Quản trị hệ thống: người dùng, vai trò, quyền, phạm vi dữ liệu, nhập dữ liệu, cấu hình thư và thông báo. */
 import { lazyNamed } from "@/shared/lib/lazy-named";
 
-// Màn hình: tải khi mở tới (mỗi thư mục một chunk) — xem `lazyNamed`.
+// Màn hình tải khi mở tới, mỗi thư mục một chunk (xem `lazyNamed`).
 export const UserList = lazyNamed(() => import("./users/list"), "UserList");
 export const UserCreate = lazyNamed(() => import("./users/create"), "UserCreate");
 export const UserEdit = lazyNamed(() => import("./users/edit"), "UserEdit");

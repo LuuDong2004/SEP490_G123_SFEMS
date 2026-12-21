@@ -26,14 +26,9 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api/facility_info/{schoolId}} — thông tin chung CSVC của một trường: diện tích đất, diện tích xây
- * dựng, học sinh, lớp, cơ sở (trường chính / phân hiệu / điểm trường), số chỗ nhà ăn / nội trú / thư viện, số mục chưa
- * khai kết cấu. Tài khoản của trường không có {@code schools:write} nên hai số diện tích sửa ở đây, dưới
- * quyền sửa CSVC ({@code rooms:write}) và phạm vi ghi hạng mục CSVC của trường đó.
- *
- * <p>Mọi số theo {@link FacilityCounting}: hạng mục được tính = còn dùng và đã xác nhận; học sinh / lớp = lớp năm học
- * hiện hành. Hạng mục tính theo LOẠI CHÍNH một lần — phòng kết hợp không đếm thêm ở loại kết hợp (khác chấm mức độ
- * chuẩn, nơi dùng kết hợp cũng làm đạt chuẩn loại đó).
+ * API thông tin chung CSVC của một trường {@code /api/facility_info/{schoolId}}. Cách đếm theo
+ * {@link FacilityCounting}. Tài khoản trường không có {@code schools:write} nên sửa diện tích đất, diện tích xây dựng ở
+ * đây bằng {@code rooms:write}. Phòng kết hợp chỉ đếm một lần theo loại chính.
  */
 @RestController
 @RequestMapping("/api/facility_info")
@@ -54,21 +49,21 @@ public class FacilityInfoController {
         this.campusScope = campusScope;
     }
 
-    /** Một cơ sở; học sinh / lớp chia từ lớp năm nay theo phòng học của lớp (xem {@link FacilityCounting}). */
+    /** Một cơ sở, kèm số lớp và học sinh năm nay theo phòng học. */
     public record CampusInfo(Long id, String code, String name, String kind, Integer studentCount, Integer classCount) {
     }
 
-    /** Số hạng mục theo khối CSVC — cột trái màn khai báo. {@code id} null = chưa phân loại. */
+    /** Số hạng mục theo khối CSVC. {@code id} null là chưa phân loại. */
     public record GroupCount(Long id, String code, String name, long count, BigDecimal area) {
     }
 
-    /** Số hạng mục và diện tích theo kết cấu; {@code key} null = chưa khai kết cấu. */
+    /** Số hạng mục theo kết cấu. {@code key} null là chưa khai kết cấu. */
     public record StructureCount(String key, long count, BigDecimal area) {
     }
 
     /**
-     * {@code studentCount} / {@code classCount} null = chưa có lớp năm học hiện hành; {@code classesMissingSize} = số
-     * lớp năm nay chưa có sĩ số (trống hoặc 0) — học sinh chỉ cộng các lớp đã có sĩ số.
+     * {@code studentCount}, {@code classCount} null khi chưa có lớp năm nay.
+     * {@code classesMissingSize} là số lớp chưa khai sĩ số, không cộng vào số học sinh.
      */
     public record FacilityInfo(
             Long schoolId,
@@ -91,10 +86,7 @@ public class FacilityInfoController {
             BigDecimal totalArea) {
     }
 
-    /**
-     * Ngữ nghĩa sửa từng phần: ô VẮNG trong body là để nguyên, ô gửi {@code null} là xoá. Record không phân biệt được
-     * hai trường hợp đó nên dùng setter ghi lại ô đã gửi.
-     */
+    /** Không gửi là giữ nguyên, gửi null là xoá. Record không phân biệt được hai trường hợp này nên dùng setter. */
     public static final class FacilityInfoRequest {
 
         @Num(value = NumberRule.AREA, label = "Diện tích đất")
@@ -137,9 +129,7 @@ public class FacilityInfoController {
     @Transactional
     public FacilityInfo update(@PathVariable Long schoolId, @Valid @RequestBody FacilityInfoRequest request) {
         requireVisible(schoolId);
-        // Đọc qua phạm vi (404 nếu ngoài phạm vi), rồi kiểm phạm vi GHI hạng mục CSVC của trường này (vế WITH CHECK
-        // của `rooms`) — ai sửa được CSVC trường nào thì sửa được diện tích trường đó, không cần quyền sửa hồ sơ
-        // trường. Số học sinh, số lớp KHÔNG nhập ở đây: tính từ danh sách lớp (xem `info`).
+        // Ai ghi được phòng của trường nào thì sửa được diện tích trường đó, không cần quyền sửa hồ sơ trường.
         School school = schools.get(schoolId);
         Room probe = new Room();
         probe.setSchool(school);
@@ -166,7 +156,7 @@ public class FacilityInfoController {
         }
     }
 
-    /** Sau khi ghi bằng JDBC: đọc lại hai số diện tích từ bảng, không từ thực thể đã nạp trước đó. */
+    /** Đọc lại diện tích từ bảng vì thực thể đã nạp trước đó còn giữ giá trị cũ. */
     private FacilityInfo info(Long schoolId) {
         Map<String, Object> areas = jdbc.queryForMap(
                 "SELECT land_area, construction_area FROM schools WHERE id = ?", schoolId);
@@ -178,15 +168,14 @@ public class FacilityInfoController {
     }
 
     private FacilityInfo info(long id, BigDecimal landArea, BigDecimal constructionArea) {
-        // Tài khoản một cơ sở (271): chỉ số của cơ sở mình — lớp, cơ sở, khối nhà, phòng. Diện tích đất / xây dựng
-        // là của cả trường, giữ nguyên.
+        // Tài khoản một cơ sở chỉ thấy số của cơ sở mình. Diện tích đất, xây dựng là của cả trường nên giữ nguyên.
         Long pinned = campusScope.pinnedCampusIn(id);
         String pinRoom = pinned == null ? " "
                 : FacilityCounting.roomInCampusSql("r.id", "r.school_id", String.valueOf(pinned.longValue()));
         String pinCampus = pinned == null ? " " : " AND c.id = " + pinned.longValue() + " ";
         String pinBuilding = pinned == null ? " "
                 : FacilityCounting.ownCampusInSql("bb.campus_id", "bb.school_id", String.valueOf(pinned.longValue()));
-        // Học sinh / lớp: một nguồn — lớp đang dùng của năm học hiện hành. Không có lớp = null, không mượn số khác.
+        // Chưa có lớp năm nay thì để null, không lấy số khác thay.
         List<Map<String, Object>> cls = jdbc.queryForList(
                 "SELECT classes, students, missing_size FROM ("
                         + (pinned == null ? FacilityCounting.CLASS_COUNTS : FacilityCounting.classCountsOf(pinned))
@@ -202,7 +191,8 @@ public class FacilityInfoController {
                 WHERE c.school_id = ? AND c.active%s ORDER BY c.is_primary DESC, c.branch DESC, c.sort_order NULLS LAST, c.name
                 """.formatted(FacilityCounting.CLASS_COUNTS_BY_CAMPUS, pinCampus),
                 (rs, i) -> {
-                    // Integer.valueOf: để `int` trần thì cả biểu thức `? :` thành int, nhánh null bị unbox → NPE.
+                    // Phải dùng Integer.valueOf, nếu không biểu thức ?: thành int và nhánh null gây
+                    // NullPointerException.
                     Integer classes = rs.getObject("classes") == null ? (hasClasses ? 0 : null)
                             : Integer.valueOf(rs.getInt("classes"));
                     Integer students = rs.getObject("students") == null

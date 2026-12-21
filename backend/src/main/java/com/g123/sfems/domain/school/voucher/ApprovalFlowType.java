@@ -11,14 +11,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Các loại phiếu có luồng phê duyệt (HT-08), cùng luồng MẶC ĐỊNH của từng loại — luồng dùng khi chưa cấu hình gì
- * ({@code approval_flows} không có dòng cho loại đó). Quản trị viên đổi được luồng của loại {@link #configurable()}.
- *
- * <p>Đề xuất mua sắm là trường xin Sở cấp kinh phí, nên luồng CỐ ĐỊNH lãnh đạo trường rồi lãnh đạo Sở (BF-01): không
- * cấu hình bỏ bước Sở được, không có ngưỡng tiền (302).
- *
- * <p>Đây là chỗ DUY NHẤT ghi luồng mặc định: {@code approvalChain()} của từng phiếu đọc lại từ đây, màn cấu hình cũng
- * vậy. Kế hoạch mua sắm (NC-06) do Sở lập, không nằm trong danh sách này.
+ * Các loại phiếu có luồng phê duyệt và luồng mặc định của từng loại, dùng khi {@code approval_flows} chưa có cấu hình.
+ * Chỉ khai luồng mặc định ở đây: {@code approvalChain()} của phiếu và màn cấu hình đều đọc lại từ đây.
+ * Đề xuất mua sắm luôn qua lãnh đạo trường rồi lãnh đạo Sở, không cấu hình được.
  */
 public enum ApprovalFlowType {
     EQUIPMENT_INTAKES("equipment_intakes", "Phiếu ghi tăng", "Thiết bị", EquipmentIntake.class,
@@ -45,7 +40,7 @@ public enum ApprovalFlowType {
         this.configurable = configurable;
     }
 
-    /** Tên resource — cũng là khoá của dòng cấu hình. */
+    /** Tên resource, cũng là khoá của dòng cấu hình. */
     public String resource() {
         return resource;
     }
@@ -54,7 +49,7 @@ public enum ApprovalFlowType {
         return label;
     }
 
-    /** Phân hệ chứa loại phiếu này — màn cấu hình gom theo đó. */
+    /** Phân hệ chứa loại phiếu này, màn cấu hình gom nhóm theo đó. */
     public String module() {
         return module;
     }
@@ -68,16 +63,7 @@ public enum ApprovalFlowType {
         return defaultSteps;
     }
 
-    /**
-     * Các cấp đặt được vào luồng của loại phiếu này. Biên bản kiểm kê chỉ có cấp trường: cổng Sở không mở lối duyệt biên
-     * bản và vai Sở không mang quyền {@code inventory_sessions:approve} — cấu hình thêm cấp Sở thì phiếu kẹt vĩnh viễn ở
-     * bước Sở, phòng khoá mãi (KK-T21).
-     */
-    public List<ApprovalStep> allowedSteps() {
-        return this == INVENTORY_SESSIONS ? List.of(ApprovalStep.SCHOOL) : List.of(ApprovalStep.values());
-    }
-
-    /** Quản trị viên đổi được luồng; {@code false} = luôn chạy {@link #defaultSteps()}. */
+    /** Quản trị viên đổi được luồng không. {@code false} là luôn chạy {@link #defaultSteps()}. */
     public boolean configurable() {
         return configurable;
     }
@@ -86,7 +72,7 @@ public enum ApprovalFlowType {
         return Arrays.stream(values()).filter(t -> t.resource.equals(resource)).findFirst();
     }
 
-    /** Loại của một phiếu. So bằng {@code isInstance} — phiếu nạp lười là lớp con proxy của Hibernate. */
+    /** Loại của một phiếu. Dùng {@code isInstance} vì phiếu nạp lười là lớp con proxy của Hibernate. */
     public static Optional<ApprovalFlowType> of(SchoolVoucher voucher) {
         return Arrays.stream(values()).filter(t -> t.entity.isInstance(voucher)).findFirst();
     }

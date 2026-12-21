@@ -1,9 +1,8 @@
 import { cn } from "@/shared/lib/utils";
 
 /**
- * Dòng nổi khi rê chuột — dùng chung cho MỌI bảng danh sách (DataTable và các bảng tự vẽ: Tổng quan trường, Thiết bị
- * dạng tổng hợp, báo cáo): nhấc lên 2px, bóng đổ + viền màu chính mảnh, nền pha nhẹ màu chính (kể cả ô ghim). Nhấc
- * chứ không phóng to — phóng làm chữ nhoè và xô sang trái. Bật "giảm chuyển động" thì chỉ đổi nền.
+ * Hiệu ứng nổi khi rê chuột lên dòng, dùng chung cho mọi bảng danh sách. Nhấc lên chứ không phóng to vì
+ * phóng to làm chữ bị mờ. Bật giảm chuyển động thì chỉ đổi nền.
  */
 export const LIFT_ROW = cn(
   "relative transition-[translate,box-shadow] duration-200 ease-[cubic-bezier(.2,.8,.2,1)]",

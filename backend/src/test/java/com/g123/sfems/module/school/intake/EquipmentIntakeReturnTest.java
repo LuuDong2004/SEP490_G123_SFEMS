@@ -19,7 +19,10 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet returnIntake — PN-03 4a Trả lại phiếu ghi tăng: {@link EquipmentIntakeService#returnToDraft}. */
+/**
+ * Trả lại phiếu ghi tăng, {@link EquipmentIntakeService#returnToDraft}. Số utcid theo sheet returnIntake của bộ unit
+ * test.
+ */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class EquipmentIntakeReturnTest {
 
@@ -37,7 +40,7 @@ class EquipmentIntakeReturnTest {
         f.stored(intake);
     }
 
-    /** Lỗi: không ghi nhật ký, không publish thông báo, không lưu. */
+    /** Bị chặn thì không ghi lịch sử, không gửi thông báo, không lưu. */
     private void assertRefused(ThrowingCallable call, String message) {
         assertThatThrownBy(call).isInstanceOf(FieldValidationException.class).hasMessage(message);
         verifyNoInteractions(f.events, f.publisher);

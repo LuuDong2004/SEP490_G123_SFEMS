@@ -11,12 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 
-/**
- * Một văn bản căn cứ của bộ tiêu chuẩn (thông tư, quyết định...). Dòng con:
- * sống và chết cùng bộ tiêu chuẩn, chỉ sửa qua form của bộ.
- *
- * <p>Lưu đường dẫn tới văn bản gốc.
- */
+/** Một văn bản căn cứ của bộ tiêu chuẩn. Là dòng con, chỉ sửa qua form của bộ và xoá cùng bộ. */
 @Entity
 @Table(name = "equipment_standard_documents")
 public class EquipmentStandardDocument extends BaseEntity {

@@ -7,19 +7,11 @@ import java.time.Instant;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Wire shape of a policy.
+ * Chính sách phạm vi dòng trả về giao diện.
  *
- * @param scope         the condition tree itself, not a string containing one.
- *                      The admin screen edits it as structure, and handing it
- *                      back as text would mean two parsers with two ideas of
- *                      what is valid
- * @param invalidReason why the loader had to disable this, when it did. Reported
- *                      beside the policy because the person who can fix it is
- *                      looking at this screen, not at a node's log
- * @param source        always {@code runtime} here. Source-declared policies are
- *                      reported by {@code /metadata} instead, read-only, so that
- *                      an administrator sees the whole of what is in force
- *                      rather than only the half they can edit
+ * @param scope         cây điều kiện dạng JSON, giao diện sửa trực tiếp trên cây
+ * @param invalidReason lý do hệ thống tự tắt chính sách, null nếu không bị tắt
+ * @param source        luôn là {@code runtime}. Chính sách trong mã nguồn xem ở {@code /metadata}
  */
 public record RowLevelPolicyResponse(
         Long id,
@@ -31,12 +23,7 @@ public record RowLevelPolicyResponse(
         String policyGroup,
         String description,
         JsonNode scope,
-        /**
-         * The {@code WITH CHECK} clause, or null when it reuses {@code scope}.
-         * Reported as null rather than filled in, so the screen can show the
-         * difference between "no separate check" and "a check that happens to
-         * match".
-         */
+        /** Điều kiện sau khi ghi. null là dùng lại {@code scope}, giữ null để giao diện phân biệt với khai riêng mà giống nhau. */
         JsonNode checkScope,
         boolean enabled,
         String invalidReason,
@@ -46,7 +33,7 @@ public record RowLevelPolicyResponse(
         Instant createdAt,
         Instant updatedAt) {
 
-    /** The role as this endpoint reports it — no permissions, no description. */
+    /** Vai rút gọn. */
     public record RoleSummary(Long id, String code, String name) {
 
         static RoleSummary from(Role role) {
@@ -54,7 +41,7 @@ public record RowLevelPolicyResponse(
         }
     }
 
-    /** Who touched it. Null once that account has been deleted. */
+    /** Người tạo, người sửa. Null khi tài khoản đó đã bị xoá. */
     public record UserSummary(Long id, String username, String fullName) {
 
         static UserSummary from(User user) {

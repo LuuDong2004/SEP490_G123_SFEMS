@@ -13,37 +13,21 @@ import { ConfirmContent } from "@/shared/components/confirm/confirm-content";
 import { useScreenName } from "@/shared/hooks/use-screen-name";
 
 /**
- * Something the user asked for that would lose the edits they have made, held
- * until the dialog is answered.
- *
- * `run` closes over the *original* `push` / `go` — or, for a caller that came in
- * through `useConfirmDiscard`, over whatever that caller wanted to do — so
- * letting it through is a plain call rather than a dance with the effect that
- * installed the patch.
+ * Thao tác làm mất dữ liệu đang nhập, giữ lại tới khi người dùng trả lời hộp hỏi.
+ * `run` gọi `push`, `go` gốc hoặc hàm truyền qua `useConfirmDiscard`.
  */
 type PendingAction = {
   run: () => void;
 };
 
-/**
- * Ask before discarding, from a place the history navigator cannot see.
- *
- * `null` when the guard is not mounted above the caller, which is what makes
- * `useConfirmDiscard` degrade to running the action straight through rather
- * than throwing.
- */
+/** Trả `null` khi phía trên không có guard, lúc đó `useConfirmDiscard` chạy thẳng thao tác. */
 const ConfirmDiscardContext = React.createContext<
   ((run: () => void) => void) | null
 >(null);
 
 /**
- * Run something, but ask first if the form on screen has unsaved edits.
- *
- * For the dismissals the guard cannot recognise on its own. It watches the
- * history navigator's `push` and `go`, which covers every ordinary navigation —
- * but not `replace`, which is deliberately left alone (see the guard below). A
- * dialog that *is* a route dismisses with `replace`, so `route-dialog.tsx` says
- * so explicitly rather than hoping to be guessed at.
+ * Hỏi trước khi chạy một thao tác nếu form đang có dữ liệu chưa lưu. Guard chỉ tự chặn `push` và `go`,
+ * nơi dùng `replace` (`route-dialog.tsx`) phải gọi hook này.
  */
 export function useConfirmDiscard() {
   const confirm = React.useContext(ConfirmDiscardContext);
@@ -51,11 +35,10 @@ export function useConfirmDiscard() {
 }
 
 /**
- * Màn đang mở khai thêm cho hộp hỏi khi rời màn (trưởng nhóm 14/11/2026, phiếu ghi tăng):
- * - `save`: có thì hộp có nút "Lưu nháp" — lưu rồi đi tiếp; trả `false` (lưu hỏng) thì ở lại.
- * - `discard`: việc phải làm khi người dùng chọn thoát không lưu (vd. xoá phiếu nháp hệ thống vừa lập sẵn).
- * - `force`: hỏi cả khi form chưa sửa gì (phiếu hệ thống vừa lập sẵn, người dùng chưa quyết lưu). Hàm — đọc lúc
- *   rời màn, nên màn đổi ý (vừa lưu xong) là có tác dụng ngay, không đợi vẽ lại.
+ * Màn đang mở khai thêm cho hộp hỏi khi rời màn:
+ * - `save`: hộp có thêm nút "Lưu nháp", lưu rồi đi tiếp. Trả `false` (lưu hỏng) thì ở lại.
+ * - `discard`: việc cần làm khi chọn thoát không lưu, ví dụ xoá phiếu nháp hệ thống vừa lập sẵn.
+ * - `force`: hỏi cả khi form chưa sửa gì. Là hàm để đọc đúng lúc rời màn.
  */
 export type LeaveOptions = {
   save?: () => Promise<boolean>;
@@ -67,7 +50,7 @@ export type LeaveOptions = {
 
 const LeaveOptionsContext = React.createContext<((options: LeaveOptions | null) => void) | null>(null);
 
-/** Khai lựa chọn rời màn cho màn đang mở; gỡ khi màn đóng. */
+/** Khai lựa chọn rời màn cho màn đang mở, tự gỡ khi màn đóng. */
 export function useLeaveOptions(options: LeaveOptions | null) {
   const register = React.useContext(LeaveOptionsContext);
   const latest = React.useRef(options);
@@ -75,7 +58,7 @@ export function useLeaveOptions(options: LeaveOptions | null) {
   const active = options != null;
   React.useEffect(() => {
     if (!register || !active) return;
-    // Bọc qua ref: màn vẽ lại không phải khai lại, guard luôn gọi bản mới nhất.
+    // Bọc qua ref để guard luôn gọi bản mới nhất mà màn không phải khai lại.
     register({
       save: latest.current?.save ? () => latest.current?.save?.() ?? Promise.resolve(false) : undefined,
       discard: () => latest.current?.discard?.(),
@@ -88,48 +71,23 @@ export function useLeaveOptions(options: LeaveOptions | null) {
 }
 
 type UnsavedChangesGuardProps = React.PropsWithChildren<{
-  /** Overrides the heading. */
+  /** Tiêu đề thay cho mặc định. */
   title?: React.ReactNode;
-  /**
-   * Overrides the body text. Defaults to the `warnWhenUnsavedChanges`
-   * translation key, so an `i18nProvider` can still supply it.
-   */
+  /** Nội dung thay cho mặc định. */
   message?: React.ReactNode;
-  /** Label of the button that abandons the changes. */
+  /** Nhãn của nút bỏ thay đổi. */
   discardLabel?: React.ReactNode;
-  /** Label of the button that keeps the user where they are. */
+  /** Nhãn của nút ở lại. */
   stayLabel?: React.ReactNode;
 }>;
 
 
 /**
- * What `@refinedev/react-router`'s `UnsavedChangesNotifier` does, asked with the
- * application's own dialog.
- *
- * Refine answers `options.warnWhenUnsavedChanges` with `window.confirm` — a
- * browser chrome dialog that carries the page's origin, ignores the theme, and
- * offers "OK" / "Cancel" for a decision about losing work.
- *
- * The mechanism has to stay the same, though. `App.tsx` mounts a
- * `<BrowserRouter>` rather than a data router, so `useBlocker` does not exist
- * here; the only place to intervene is the history `navigator`, whose `push`
- * and `go` are synchronous and expect an answer *now*. A dialog cannot answer
- * synchronously — so instead of asking, this refuses the navigation outright,
- * keeps the call in `pending`, and replays it if the user says to leave.
- *
- * **`replace` is not patched, and must not be.** It is not the user saying "go
- * somewhere else": `useTable`'s `syncWithLocation` writes filters, sorting and
- * pagination back to the URL with it from inside an effect, and every
- * `<Navigate replace>` redirect in `routes.tsx` uses it too. Patching it would
- * put this dialog in front of a session that just expired, and in front of a
- * list quietly syncing its own query string behind an open dialog. The one
- * `replace` that genuinely is the user's decision — dismissing a `RouteDialog` —
- * asks through `useConfirmDiscard` instead, which is a call somebody wrote
- * rather than a class of navigation guessed at.
- *
- * Closing the tab still gets the browser's own dialog: `beforeunload` is the one
- * prompt no page may style or replace, and browsers stopped honouring a custom
- * message years ago precisely so a page could not dress it up.
+ * Hỏi trước khi rời màn có dữ liệu chưa lưu, bằng hộp thoại của dự án thay cho `window.confirm` của Refine.
+ * App dùng `<BrowserRouter>` nên không có `useBlocker`. Guard thay `push` và `go` của navigator: chặn lại,
+ * giữ trong `pending`, người dùng chọn rời đi thì chạy lại. Không chặn `replace`, vì `useTable`
+ * (`syncWithLocation`) và các `<Navigate replace>` dùng nó để tự cập nhật địa chỉ. Đóng tab thì vẫn là hộp
+ * hỏi của trình duyệt (`beforeunload`), không thay được.
  */
 export function UnsavedChangesGuard({
   children,
@@ -148,21 +106,17 @@ export function UnsavedChangesGuard({
   const leaveRef = React.useRef(leave);
   leaveRef.current = leave;
   const [saving, setSaving] = React.useState(false);
-  // Hộp hỏi gọi đúng tên màn đang mở và phân biệt đang NHẬP MỚI hay đang SỬA.
+  // Hộp hỏi ghi đúng tên màn đang mở và phân biệt đang nhập mới hay đang sửa.
   const screen = useScreenName();
   const editing = screen.action === "edit";
 
-  // `useWarnAboutChange` only returns the context's own setter while Refine's
-  // provider is above us; without it the hook builds a fresh no-op every render.
-  // Reaching both values through refs is what keeps the effects below keyed on
-  // what they are actually about, and `hold` stable enough to hand to consumers.
+  // Đọc hai giá trị qua ref để effect không chạy lại mỗi lần vẽ và `hold` giữ nguyên tham chiếu.
   const warnWhenRef = React.useRef(warnWhen);
   warnWhenRef.current = warnWhen;
   const setWarnWhenRef = React.useRef(setWarnWhen);
   setWarnWhenRef.current = setWarnWhen;
 
-  // Raised while the held action is replayed, so the patch below lets it past
-  // instead of holding it a second time and reopening the dialog.
+  // Bật trong lúc chạy lại thao tác đã giữ, để nó không bị chặn lần nữa.
   const replaying = React.useRef(false);
 
   const hold = React.useCallback((run: () => void) => {
@@ -170,25 +124,22 @@ export function UnsavedChangesGuard({
       run();
       return;
     }
-    // A second attempt while the dialog is up must not overwrite the first — the
-    // user is answering about that one.
+    // Hộp đang mở mà có thêm thao tác thì giữ thao tác đầu tiên.
     setPending((current) => current ?? { run });
   }, []);
 
-  // Refine's own notifier clears the flag whenever the route changes; a form
-  // left behind must not go on warning about the page that replaced it.
+  // Đổi đường dẫn thì xoá cờ, để màn mới không bị cảnh báo thay cho form cũ.
   React.useEffect(() => {
     return () => setWarnWhenRef.current?.(false);
   }, [pathname]);
 
-  // Leaving the application entirely. The browser owns this one.
+  // Rời hẳn ứng dụng: trình duyệt tự hỏi.
   React.useEffect(() => {
     if (!warnWhen) return;
 
     const listener = (event: BeforeUnloadEvent) => {
       event.preventDefault();
-      // Assigning it is what still triggers the prompt in older browsers; the
-      // string itself has been ignored by all of them for years.
+      // Trình duyệt cũ chỉ hỏi khi có gán `returnValue`, nội dung chuỗi không được dùng.
       event.returnValue = "";
       return "";
     };
@@ -197,7 +148,7 @@ export function UnsavedChangesGuard({
     return () => window.removeEventListener("beforeunload", listener);
   }, [warnWhen]);
 
-  // Navigating inside the application. Màn khai `force` thì cài sẵn — `hold` tự quyết có hỏi không.
+  // Chuyển màn trong ứng dụng. Màn khai `force` thì luôn cài, `hold` quyết định có hỏi không.
   const watching = warnWhen || !!leave?.force;
   React.useEffect(() => {
     if (!watching) return;
@@ -227,7 +178,7 @@ export function UnsavedChangesGuard({
     }
   };
 
-  /** "Lưu nháp": lưu bằng hàm màn khai; lưu được thì đi tiếp, hỏng thì ở lại (màn tự báo lỗi). */
+  /** "Lưu nháp": lưu bằng hàm màn khai. Lưu được thì đi tiếp, hỏng thì ở lại. */
   const saveAndLeave = async () => {
     const run = pending?.run;
     const save = leaveRef.current?.save;
@@ -254,12 +205,11 @@ export function UnsavedChangesGuard({
     try {
       await leaveRef.current?.discard?.();
     } catch {
-      // Việc dọn dẹp hỏng không giữ người dùng lại màn này.
+      // Dọn dẹp hỏng thì vẫn cho rời màn.
     }
     if (!run) return;
 
-    // That state has not flushed yet, so the patch is still installed and `run`
-    // may well go straight back through it.
+    // State chưa cập nhật xong nên `push`, `go` vẫn đang bị thay, phải bật cờ này trước khi gọi `run`.
     replaying.current = true;
     try {
       run();
@@ -277,13 +227,12 @@ export function UnsavedChangesGuard({
       <AlertDialog
         open={pending !== null}
         onOpenChange={(open) => {
-          // `Esc` is the same answer as the cancel button: stay, and drop what
-          // was being held.
+          // Bấm Esc coi như chọn ở lại.
           if (!open) setPending(null);
         }}
       >
         {leave?.save ? (
-          // Màn có lưu nháp: ba lựa chọn — ở lại · thoát không lưu · lưu nháp rồi thoát.
+          // Màn có lưu nháp thì hộp có ba lựa chọn: ở lại, thoát không lưu, lưu nháp rồi thoát.
           <ConfirmContent
             tone="warning"
             title={leave.title ?? title ?? (screen.title ? `Lưu nháp trước khi thoát khỏi màn “${screen.title}”?` : "Lưu nháp trước khi thoát?")}

@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { DataTablePagination } from "@/shared/components/data-table/data-table-pagination";
 import { ChoiceList, FilterButton, FilterField } from "@/shared/components/data-table/filter-popover";
-import { IconFilter, fold } from "@/shared/components/data-table/icon-filter";
+import { IconFilter } from "@/shared/components/data-table/icon-filter";
+import { fold } from "@/shared/lib/fold";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
 import { Input } from "@/shared/ui/input";
@@ -15,17 +16,17 @@ import { TableEmpty } from "@/shared/components/data-table/table-empty";
 export type DetailColumn = { key: string; label: string; numeric?: boolean };
 
 /**
- * Một nút lọc tròn cạnh ô tìm. Mặc định lọc theo chữ của cột `key`; `values` cho phép lọc theo thứ không thành cột
- * (loại thiết bị) hoặc dòng mang nhiều giá trị (khối "6,7" khớp cả lớp 6 lẫn lớp 7).
+ * Một nút lọc cạnh ô tìm. Mặc định lọc theo chữ của cột `key`. `values` để lọc theo thứ không thành cột
+ * hoặc dòng mang nhiều giá trị, ví dụ khối "6,7" khớp cả lớp 6 lẫn lớp 7.
  */
 export type DetailFilter<T> = {
   key: string;
-  /** Tên điều kiện, viết thường — "môn", "khối lớp". */
+  /** Tên điều kiện viết thường, ví dụ "môn", "khối lớp". */
   label: string;
   icon?: LucideIcon;
-  /** Các giá trị (khoá) của một dòng; vắng thì là chữ của cột `key`. */
+  /** Các giá trị của một dòng. Không có thì lấy chữ của cột `key`. */
   values?: (row: T) => string[];
-  /** Thứ tự và nhãn cố định của các lựa chọn (tình trạng, khối); vắng thì lấy từ dữ liệu, nhiều dòng lên đầu. */
+  /** Thứ tự và nhãn cố định của các lựa chọn. Không có thì lấy từ dữ liệu, giá trị nhiều dòng đứng trước. */
   options?: readonly { key: string; label: string }[];
   /** Giá trị chọn sẵn lúc mở. */
   initial?: string | null;
@@ -35,14 +36,17 @@ const PAGE_SIZE = 20;
 /** Chiều cao cố định (rem) của dòng tiêu đề và dòng dữ liệu. */
 const HEAD_REM = 2.5;
 const ROW_REM = 3;
-/** Đệm hai bên ô, chỗ cho mũi tên sắp ở tiêu đề, cột rộng nhất (rem) — chữ dài hơn thì cắt, rê chuột thấy đủ. */
+/** Đơn vị rem: lề hai bên ô, chỗ cho mũi tên sắp xếp, bề rộng lớn nhất của cột. */
 const CELL_PAD_REM = 1.75;
 const SORT_ICON_REM = 1.25;
 const MAX_COL_REM = 22;
-/** Hộp hẹp hơn bảng thì cột rộng nhất co trước (chữ xuống tối đa hai dòng), không cột nào bị ép dưới mức này (rem). */
+/** Cột rộng nhất co trước khi hộp hẹp, không cột nào bị ép dưới mức này (rem). */
 const MIN_SHRUNK_REM = 8;
 
-/** Co các cột rộng nhất về cùng một mức trần sao cho tổng vừa `box`; cột vốn hẹp giữ nguyên. Không đủ chỗ thì dừng ở `floor`. */
+/**
+ * Co các cột rộng về cùng một mức trần để tổng vừa `box`, cột vốn hẹp giữ nguyên. Không đủ chỗ thì dừng ở
+ * `floor`.
+ */
 function shrinkToFit(natural: number[], box: number, floor: number) {
   const sum = (cap: number) => natural.reduce((s, w) => s + Math.min(w, cap), 0);
   let high = Math.max(0, ...natural);
@@ -58,7 +62,7 @@ function shrinkToFit(natural: number[], box: number, floor: number) {
   return natural.map((w) => Math.min(w, low));
 }
 
-/** Đo chữ bằng đúng font của trang — ước lượng theo số ký tự thì cột thừa hoặc thiếu, chữ bị cắt oan. */
+/** Đo chữ bằng đúng font của trang, ước lượng theo số ký tự thì cột bị thừa hoặc thiếu. */
 function textMeasurer() {
   const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const family = getComputedStyle(document.body).fontFamily;
@@ -74,40 +78,34 @@ function textMeasurer() {
 }
 
 /**
- * Bảng xem chi tiết trên dữ liệu đã có sẵn trong trình duyệt: phân trang, sắp theo cột, tìm không dấu. Đặt trong
- * `DialogContent size="wide"`: bảng lấp đầy hộp, ít dòng thì còn chỗ trống, phân trang luôn ở đáy.
- *
- * Cạnh ô tìm có ô lọc theo một cột (`filterKey`, thường là Trường) và các ô lọc khác (`filters`); bấm tiêu đề cột để sắp.
- *
- * Tự chọn cột cho gọn:
- * - chỉ bỏ cột trống hết, hoặc cột mọi dòng đều mang đúng giá trị của `context` (tiêu đề hộp đã nói); còn lại luôn hiện
- *   thành cột, kể cả cột mọi dòng giống nhau — đọc danh sách là thấy đủ;
- * - cột rộng theo nội dung thật (không chia đều), chữ quá dài cắt bớt và hiện đủ khi rê chuột.
+ * Bảng xem chi tiết trên dữ liệu đã có sẵn trong trình duyệt: phân trang, sắp theo cột, tìm không dấu, lọc.
+ * Đặt trong `DialogContent size="wide"`. Bỏ cột trống hết và cột mà mọi dòng đều mang một giá trị đã có
+ * trong `context`. Cột rộng theo nội dung thật, chữ quá dài bị cắt và hiện đủ khi rê chuột.
  */
 export function DetailTable<T extends Record<string, any>>({ columns, rows, text, cell, onRowClick, rowTitle, context, filterKey, filters, initialSearch, onView, searchPlaceholder = "Tìm trong danh sách…", compact, toolbarEnd }: {
   columns: DetailColumn[];
   rows: T[];
-  /** Chữ của một ô — dùng để tìm, đo độ rộng cột và so giá trị trùng. */
+  /** Chữ của một ô, dùng để tìm, đo độ rộng cột và so giá trị trùng. */
   text: (row: T, column: DetailColumn) => string;
-  /** Vẽ riêng một ô (vd. liên kết); vắng thì in `text`. */
+  /** Vẽ riêng một ô, ví dụ liên kết. Không có thì in `text`. */
   cell?: (row: T, column: DetailColumn) => ReactNode;
-  /** Bấm dòng; trả `false` ở `clickable` thì dòng đó không bấm được. */
+  /** Bấm dòng. `clickable` trả `false` thì dòng đó không bấm được. */
   onRowClick?: { clickable: (row: T) => boolean; open: (row: T, newTab: boolean) => void };
   rowTitle?: (row: T) => string | undefined;
-  /** Các giá trị người đọc đã biết từ tiêu đề hộp — cột chỉ mang giá trị này thì bỏ hẳn. */
+  /** Các giá trị đã có ở tiêu đề hộp. Cột chỉ mang một giá trị này thì bỏ. */
   context?: string[];
-  /** Cột có ô lọc cạnh ô tìm — thường là cột Trường. */
+  /** Cột có nút lọc cạnh ô tìm, thường là cột Trường. */
   filterKey?: string;
   /** Các nút lọc khác, đứng sau nút của `filterKey`. Nên giữ cùng một mảng giữa các lần vẽ (`useMemo`). */
   filters?: DetailFilter<T>[];
   /** Từ khoá có sẵn lúc mở. */
   initialSearch?: string;
-  /** Báo các dòng đang hiện (đã lọc, tìm, sắp) và giá trị của từng nút lọc mỗi khi chúng đổi — để in đúng thứ đang xem. */
+  /** Báo các dòng đang hiện và giá trị từng nút lọc mỗi khi đổi, để in đúng thứ đang xem. */
   onView?: (rows: T[], picked: Record<string, string | null>) => void;
   searchPlaceholder?: string;
-  /** Bảng nằm nửa hộp thoại: phân trang gọn (không ô số dòng mỗi trang), ô tìm kín bề ngang. */
+  /** Bảng nằm nửa hộp thoại: phân trang gọn, ô tìm kín bề ngang. */
   compact?: boolean;
-  /** Nội dung đẩy về bên phải hàng ô tìm (vd. dòng số tổng) — cùng hàng với ô tìm, hẹp thì xuống dòng. */
+  /** Nội dung bên phải hàng ô tìm, ví dụ dòng số tổng. */
   toolbarEnd?: ReactNode;
 }) {
   const [q, setQ] = useState(initialSearch ?? "");
@@ -118,7 +116,7 @@ export function DetailTable<T extends Record<string, any>>({ columns, rows, text
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
 
-  // Tính trên TOÀN BỘ dòng, không theo tìm kiếm: gõ tìm không được làm cột biến mất.
+  // Tính trên toàn bộ dòng, không theo kết quả tìm, để gõ tìm không làm cột biến mất.
   const shown = useMemo(() => {
     if (rows.length < 2) return columns;
     const kept = columns.filter((c) => {
@@ -130,14 +128,14 @@ export function DetailTable<T extends Record<string, any>>({ columns, rows, text
     return kept.length ? kept : columns;
   }, [columns, rows, text, context]);
 
-  // Độ rộng theo chữ dài nhất của cột (tính trên mọi dòng để đổi trang cột không xê dịch). Bảng rộng hơn thì chia phần dư theo
-  // tỷ lệ; hẹp hơn thì co các cột dài nhất (chữ xuống dòng), hết mức mới cuộn ngang.
+  // Độ rộng theo chữ dài nhất trên mọi dòng, nên đổi trang cột không xê dịch. Hộp hẹp hơn thì co cột dài, hết mức
+  // mới cuộn ngang.
   const scrollRef = useRef<HTMLDivElement>(null);
   const [boxW, setBoxW] = useState(0);
   useEffect(() => {
     const box = scrollRef.current;
     if (!box) return;
-    // `clientWidth` đã trừ thanh cuộn dọc, nên cột cuối không nằm khuất dưới nó.
+    // `clientWidth` đã trừ thanh cuộn dọc nên cột cuối không bị khuất.
     const measure = () => setBoxW(box.clientWidth);
     measure();
     const ro = new ResizeObserver(measure);
@@ -155,7 +153,7 @@ export function DetailTable<T extends Record<string, any>>({ columns, rows, text
   const widths = useMemo(() => shrinkToFit(natural, boxW, MIN_SHRUNK_REM * textMeasurer().root), [natural, boxW]);
   const totalPx = widths.reduce((sum, w) => sum + w, 0);
 
-  // Mọi nút lọc: nút theo cột `filterKey` (biểu tượng trường) rồi các nút của `filters`.
+  // Nút lọc theo cột `filterKey` đứng trước, rồi tới các nút của `filters`.
   const defs = useMemo(() => {
     const column = filterKey ? columns.find((c) => c.key === filterKey) : undefined;
     const all: (DetailFilter<T> & { own?: boolean })[] = column ? [{ key: column.key, label: column.label.toLowerCase(), icon: School, own: true }] : [];
@@ -169,7 +167,7 @@ export function DetailTable<T extends Record<string, any>>({ columns, rows, text
     });
   }, [filterKey, filters, columns, text]);
 
-  // Lựa chọn của mỗi nút kèm số dòng: theo `options` nếu có, không thì nhiều dòng lên đầu. Mục không dòng nào thì bỏ.
+  // Lựa chọn của mỗi nút kèm số dòng. Mục không có dòng nào thì bỏ.
   const filterOptions = useMemo(() => defs.map((f) => {
     const counts = new Map<string, number>();
     for (const r of rows) for (const v of new Set(f.values(r))) counts.set(v, (counts.get(v) ?? 0) + 1);
@@ -199,7 +197,7 @@ export function DetailTable<T extends Record<string, any>>({ columns, rows, text
     return sort.desc ? out.reverse() : out;
   }, [filtered, sort, shown, text]);
 
-  // Hàm báo giữ trong ref: hàm mới mỗi lần vẽ của nơi gọi không được làm báo lại (báo lại → nơi gọi setState → vòng lặp).
+  // Giữ hàm trong ref. Để vào danh sách phụ thuộc thì nơi gọi truyền hàm mới mỗi lần vẽ sẽ thành vòng lặp.
   const onViewRef = useRef(onView);
   onViewRef.current = onView;
   useEffect(() => onViewRef.current?.(sorted, picked), [sorted, picked]);
@@ -208,13 +206,13 @@ export function DetailTable<T extends Record<string, any>>({ columns, rows, text
     setPicked((p) => ({ ...p, [key]: v }));
     setPage(1);
   };
-  // Ô trong hộp "Bộ lọc": chỉ một giá trị thì không có gì để lọc (trừ khi đang chọn sẵn — vẫn bỏ chọn được).
+  // Chỉ một giá trị thì không có gì để lọc, trừ khi đang chọn sẵn để còn bỏ chọn được.
   const extra = filterOptions.filter(({ def, items }) => !def.own && (items.length > 1 || picked[def.key]));
 
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
   const current = Math.min(page, pageCount);
   const visible = sorted.slice((current - 1) * pageSize, current * pageSize);
-  // Bấm lần 1 tăng dần, lần 2 giảm dần, lần 3 về thứ tự gốc.
+  // Bấm lần một tăng dần, lần hai giảm dần, lần ba về thứ tự gốc.
   const toggleSort = (key: string) => {
     setPage(1);
     setSort((s) => (s?.key !== key ? { key, desc: false } : s.desc ? null : { key, desc: true }));
@@ -231,21 +229,19 @@ export function DetailTable<T extends Record<string, any>>({ columns, rows, text
                   setPage(1);
                 }} />
               {q ? (
-                // Nút "Xoá"
                 <button type="button" aria-label="Xoá" onClick={() => setQ("")}
                   className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2">
                   <X className="size-4" />
                 </button>
               ) : null}
           </div>
-          {/* Nút lọc theo cột `filterKey` (thường là Trường) ngay cạnh ô tìm; chỉ một giá trị thì không có gì để lọc. */}
           {filterOptions.filter(({ def }) => def.own).map(({ def, items }) => (items.length > 1 || picked[def.key] ? (
             <IconFilter key={def.key} icon={<School />} label={def.label} allLabel={`Mọi ${def.label}`}
               alwaysSearch total={rows.length} value={picked[def.key] ?? null}
               groups={[{ items }]}
               onChange={(v) => choose(def.key, v)} />
           ) : null))}
-          {/* Các điều kiện của `filters` gom trong MỘT nút "Bộ lọc", mỗi điều kiện một ô trong hộp bật ra. */}
+          {/* Các điều kiện của `filters` gom trong một nút "Bộ lọc". */}
           {extra.length ? (
             <FilterButton modal count={extra.filter(({ def }) => picked[def.key]).length}
               contentClassName={extra.length > 1 ? "w-[36rem]" : undefined}
@@ -256,7 +252,7 @@ export function DetailTable<T extends Record<string, any>>({ columns, rows, text
               <div className={cn("grid items-start gap-x-6 gap-y-4", extra.length > 1 && "grid-cols-2")}>
                 {extra.map(({ def, items }) => (
                   <FilterField key={def.key} label={def.label.charAt(0).toUpperCase() + def.label.slice(1)} icon={def.icon} active={!!picked[def.key]}>
-                    {/* Ô nửa hộp chỉ đủ chỗ hai cột cho nhãn rất ngắn ("Lớp 6 (587)"); dài hơn thì một cột, khỏi bị cắt. */}
+                    {/* Nửa hộp chỉ đủ hai cột cho nhãn ngắn, dài hơn thì một cột. */}
                     <ChoiceList value={picked[def.key] ?? null} onChange={(v) => choose(def.key, v)}
                       columns={extra.length > 1 && items.some((o) => `${o.label} (${o.count})`.length > 12) ? 1 : undefined}
                       options={items.map((o) => ({ value: o.key, label: `${o.label} (${o.count})` }))} />

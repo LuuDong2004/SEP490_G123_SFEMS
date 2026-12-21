@@ -17,21 +17,20 @@ const money = new Intl.NumberFormat("vi-VN");
 type School = ProcurementSummary["schools"][number];
 
 /**
- * Ba chặng của một đề xuất sau khi trình, theo thứ tự luồng — màu gán theo thứ tự cố định của bảng màu biểu đồ
- * (`chart-palette`, đã qua bộ kiểm màu), không theo nghĩa: đây là nhận diện chặng, không phải trạng thái tốt / xấu.
- * "Đã duyệt" ở đây là đã duyệt mà kế hoạch chứa nó CHƯA được duyệt, để ba đoạn cộng đúng bằng tổng đề xuất.
+ * Ba chặng của một đề xuất sau khi trình. "Đã duyệt" là đã duyệt mà kế hoạch chứa nó chưa duyệt, để ba đoạn cộng
+ * lại bằng tổng.
+ * Màu lấy theo thứ tự trong `chart-palette`.
  */
 const STAGES = [
   { key: "pending", label: "Chờ duyệt", of: (s: School) => s.pending },
-  // Gồm cả đề xuất đang nằm trong kế hoạch Sở còn lập / chờ duyệt — chưa là quyết định mua.
+  // Gồm cả đề xuất đang nằm trong kế hoạch chưa duyệt.
   { key: "approved", label: "Đã duyệt", of: (s: School) => Math.max(0, s.approved - s.planned) },
   { key: "planned", label: "Kế hoạch đã duyệt", of: (s: School) => s.planned },
 ] as const;
 
 /**
- * "Theo trường" của màn tổng hợp đề xuất: mỗi trường một thanh ngang dài theo số đề xuất (so với trường nhiều nhất),
- * chia ba đoạn theo chặng — nhìn là thấy trường nào xin nhiều, phần nào còn kẹt ở bước duyệt. Rê chuột vào một đoạn
- * thấy số của chặng đó. Có dạng bảng cho ai cần đọc số (và cho trình đọc màn hình).
+ * Khối "Theo trường": mỗi trường một thanh dài theo số đề xuất, chia ba đoạn theo chặng. Có dạng bảng để đọc số và
+ * cho trình đọc màn hình.
  */
 export function SchoolProgress({ schools, loading, year, empty }: {
   schools: School[];
@@ -57,7 +56,7 @@ export function SchoolProgress({ schools, loading, year, empty }: {
 
       {!schools.length ? empty : view === "chart" ? (
         <div className="flex flex-1 flex-col px-4 py-3">
-          {/* Chú giải: ba chặng, ô màu cùng dải với đoạn thanh — tên chặng không chỉ nằm ở màu. */}
+          {/* Chú giải màu của ba chặng. */}
           <ul className="text-muted-foreground mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
             {STAGES.map((st, i) => (
               <li key={st.key} className="flex items-center gap-1.5">
@@ -75,7 +74,7 @@ export function SchoolProgress({ schools, loading, year, empty }: {
                     {s.amount > 0 ? `Dự toán ${money.format(s.amount)} đ` : "Chưa có giá"}
                   </p>
                 </div>
-                {/* Rãnh xám đủ dài; phần tô dài theo số đề xuất so với trường nhiều nhất, khe 2px giữa các đoạn. */}
+                {/* Độ dài phần tô theo số đề xuất so với trường nhiều nhất. */}
                 <div className="bg-muted relative h-2.5 min-w-0 overflow-hidden rounded-full">
                   <div className="absolute inset-y-0 left-0 flex gap-[2px] transition-[width] duration-700 ease-out"
                     style={{ width: `${max ? (s.proposals / max) * 100 : 0}%` }}>
@@ -85,7 +84,7 @@ export function SchoolProgress({ schools, loading, year, empty }: {
                       return (
                         <Tooltip key={st.key}>
                           <TooltipTrigger asChild>
-                            {/* Nút thật để bàn phím Tab tới từng đoạn và đọc được số đề xuất của chặng. */}
+                            {/* Dùng nút thật để bàn phím Tab tới được từng đoạn. */}
                             <button type="button" className="h-full min-w-1 rounded-full"
                               aria-label={`${s.schoolName} — ${st.label}: ${count.format(n)} đề xuất`}
                               style={{ flexGrow: n, flexBasis: 0, background: seriesGradient(seriesColor(i), 90) }} />

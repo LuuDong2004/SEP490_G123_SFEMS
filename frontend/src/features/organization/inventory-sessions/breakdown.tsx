@@ -13,7 +13,7 @@ import { LIFT_ROW } from "@/shared/lib/row-lift";
 
 type By = "rooms" | "subjects";
 
-/** Ô đầu và ô cuối của dòng thẳng mép với chữ trong thẻ. */
+/** Ô đầu và ô cuối thẳng mép với chữ trong thẻ. */
 const EDGE = "[&>*:first-child]:ps-4 [&>*:last-child]:pe-4";
 
 /** Ô số: 0 thì mờ, khác 0 thì đậm theo màu của loại chênh lệch. */
@@ -26,7 +26,7 @@ function Num({ value, tone }: { value: number; tone?: "success" | "destructive" 
   );
 }
 
-/** Hàng số của một nhóm — dùng chung với bảng chênh lệch theo trường của đợt kiểm kê. */
+/** Các ô số của một nhóm, dùng chung với bảng chênh lệch theo trường của đợt kiểm kê. */
 export function CountCells({ row }: { row: DiscrepancyCounts }) {
   return (
     <>
@@ -41,12 +41,12 @@ export function CountCells({ row }: { row: DiscrepancyCounts }) {
 }
 
 /**
- * Chênh lệch của biên bản theo phòng (kho là phòng loại kho) và theo môn học của thiết bị — đếm theo phòng
- * ghi trên sổ, đọc `GET /inventory_sessions/{id}/breakdown`. Tải lại mỗi lần phiếu được lưu.
+ * Chênh lệch của biên bản theo phòng và theo môn học, từ `GET /inventory_sessions/{id}/breakdown`. Đếm theo phòng
+ * ghi trên sổ.
  */
 export function InventoryBreakdown({ record }: { record: InventorySession }) {
   const { data } = useQuery({
-    // Ghi kết quả kiểm đếm không chắc đổi updatedAt của phiếu — khoá theo cả bản tóm tắt.
+    // Ghi kết quả kiểm đếm có thể không đổi updatedAt của phiếu nên khoá theo cả bản tóm tắt.
     queryKey: ["inventory_breakdown", record.id, record.updatedAt, JSON.stringify(record.summary)],
     queryFn: ({ signal }) => kyInstance.get(`inventory_sessions/${record.id}/breakdown`, { signal }).json<SessionBreakdown>(),
   });
@@ -68,7 +68,7 @@ export function InventoryBreakdown({ record }: { record: InventorySession }) {
             { value: "subjects", label: "Theo môn học" },
           ]} /> : null}
       </CardContent>
-      {/* Cột số hẹp, đứng sát nhau để dò ngang một dòng dễ; tiêu đề dính khi bảng dài. */}
+      {/* Tiêu đề cột dính lại khi bảng dài. */}
       {open ? (
       <div className="max-h-[24rem] overflow-auto border-t [&>[data-slot=table-container]]:overflow-visible">
         <Table>

@@ -1,4 +1,3 @@
-/** Văn bản căn cứ: loại văn bản. */
 export const LEGAL_DOC_TYPE_LABELS: Record<string, string> = {
   LUAT: "Luật",
   NGHI_DINH: "Nghị định",
@@ -9,5 +8,5 @@ export const LEGAL_DOC_TYPE_LABELS: Record<string, string> = {
   KHAC: "Khác",
 };
 
-/** Số hiệu: chữ (cả Đ), số, / . - — cùng luật với `LegalDocumentService.NUMBER_PATTERN`. */
+/** Số hiệu gồm chữ, số và các dấu / . -, cùng luật với `LegalDocumentService.NUMBER_PATTERN`. */
 export const LEGAL_DOC_NUMBER = /^[0-9A-Za-zĐđ/.-]*$/;

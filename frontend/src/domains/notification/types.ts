@@ -1,4 +1,4 @@
-/** Loại thông báo — trùng `NotificationType` ở backend. */
+/** Loại thông báo, khớp với `NotificationType` ở backend. */
 export type NotificationType =
   | "VOUCHER_PENDING"
   | "VOUCHER_RESULT"
@@ -12,7 +12,7 @@ export type NotificationPreference = {
   type: NotificationType;
   label: string;
   emailEnabled: boolean;
-  /** Quản trị có bật email cho loại này không — tắt thì ô tích bị khoá. */
+  /** Quản trị viên có cho gửi email loại này không. Không thì ô tích bị khoá. */
   emailAllowed: boolean;
 };
 
@@ -22,7 +22,7 @@ export type NotificationTypeSetting = {
   label: string;
   inAppEnabled: boolean;
   emailEnabled: boolean;
-  /** Tắt được trên hệ thống không (cảnh báo vận hành, thông báo của quản trị thì không). */
+  /** Có tắt được trên hệ thống không. Cảnh báo vận hành và thông báo của quản trị viên thì không tắt được. */
   inAppOptional: boolean;
 };
 

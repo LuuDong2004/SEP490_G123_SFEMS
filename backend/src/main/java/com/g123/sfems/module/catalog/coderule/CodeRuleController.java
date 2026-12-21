@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/code_rules} — mã quyền {@code code_rules:*} suy ra từ {@link #resource()}. */
+/** API quy tắc sinh mã {@code /api/code_rules}. */
 @RestController
 @RequestMapping("/api/code_rules")
 public class CodeRuleController
@@ -32,18 +32,12 @@ public class CodeRuleController
 
     @Override
     protected Object respond(CodeRule item, RowLevelSecurity rowLevel) {
-        return CodeRuleResponse.from(item, rowLevel);
+        return CodeRuleResponse.from(item, rowLevel, generator);
     }
 
     /**
-     * Mã gợi ý cho bản ghi mới của một danh mục — form tạo mới điền sẵn. Không
-     * tăng bộ đếm. Ai được thêm mục vào danh mục đó ({@code <target>:write}) thì
-     * được hỏi, không cần quyền xem quy tắc. {@code code} là {@code null} khi
-     * danh mục chưa có quy tắc hoặc quy tắc đang ngưng dùng.
-     */
-    /**
-     * Số lớn nhất đã cấp theo khuôn tiền tố / hậu tố trong danh mục {@code target} — form quy tắc báo ngay khi ô "Đã
-     * cấp đến số" đặt lùi dưới số đó (máy chủ vẫn kiểm lại lúc lưu). {@code number} là {@code null} khi chưa có mã nào.
+     * Số lớn nhất đã cấp theo khuôn tiền tố / hậu tố của danh mục {@code target}, để form báo ngay khi đặt số lùi.
+     * {@code number} là {@code null} khi chưa có mã nào.
      */
     @GetMapping("/largest")
     @PreAuthorize("hasAuthority('code_rules:read')")
@@ -65,6 +59,10 @@ public class CodeRuleController
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /**
+     * Mã gợi ý cho bản ghi mới, không tăng bộ đếm. Chỉ cần quyền ghi danh mục đó, không cần quyền xem quy tắc.
+     * {@code code} là {@code null} khi danh mục không có quy tắc đang dùng.
+     */
     @GetMapping("/next")
     @PreAuthorize("hasAuthority(#target + ':write')")
     public Map<String, String> next(@RequestParam String target) {

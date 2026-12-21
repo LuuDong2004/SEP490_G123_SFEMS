@@ -26,7 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet approveIntake — EquipmentIntakeService.approve(Long id, String note). */
+/** Duyệt phiếu ghi tăng, {@code EquipmentIntakeService.approve}. Số UTCID theo sheet approveIntake của bộ unit test. */
 class ApproveIntakeTest {
 
     static final List<String> SERIALS = List.of("X4YK620001", "X4YK620002", "X4YK620003", "X4YK620004", "X4YK620005");
@@ -63,7 +63,7 @@ class ApproveIntakeTest {
         assertCompleted(result);
         assertThat(line.getGeneratedCount()).isEqualTo(5);
         verify(f.equipment, times(1)).generateFromIntakeLine(line);
-        // Báo người trình Nguyễn Vũ Nghĩa (id 1001).
+        // Người trình phiếu nhận được thông báo.
         assertThat(f.publishedEvents()).anySatisfy(e -> assertThat(e).startsWith("VoucherApproved")
                 .contains("recipientId=" + IntakeActionFixture.NGHIA));
     }
@@ -146,7 +146,7 @@ class ApproveIntakeTest {
         f.codesLeft = 4;
         assertThatThrownBy(() -> f.service.approve(ID, "Đồng ý ghi tăng"))
                 .isInstanceOf(FieldValidationException.class)
-                .hasMessage(sheetMessage("MSG37 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): cần 5 mã thiết bị nhưng bộ mã 79.D2.00.TB.xxx.26 chỉ còn 4. Số thứ tự trong mã có bốn chữ số nên mỗi bộ chứa tối đa 9.999 thiết bị một năm. Tách bớt số lượng sang phiếu khác, hoặc khai mã dạy học của môn cho nhóm thiết bị để nhóm có bộ đếm riêng."));
+                .hasMessage(sheetMessage("MSG37 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): cần 5 mã thiết bị nhưng bộ mã 79.D2.00.TB.xxx.26 chỉ còn 4. Số thứ tự trong mã có bốn chữ số nên mỗi bộ chứa tối đa 9.999 thiết bị một năm. Tách bớt số lượng sang phiếu khác, hoặc khai mã dạy học cho môn của thiết bị để môn đó có bộ đếm riêng."));
     }
 
     @Test

@@ -15,22 +15,18 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 type Ref = { id: number; name: string };
 
 /**
- * Ô chọn NHIỀU mục của một danh mục ngắn (cấp học, môn học, khối lớp), cao bằng một ô nhập thường: bấm mở
- * danh sách có ô tích, chọn bao nhiêu cũng được. Giá trị là mảng `[{ id }]` theo THỨ TỰ CHỌN — mục đầu là
- * cái CHÍNH (máy chủ ghi nó vào cột chính), nên trong danh sách nó mang nhãn "chính".
- *
- * <p>Khác `MultiRefPickerField` (một khung ô tích trải cả hàng): cái này dùng khi ô phải nằm gọn trong lưới
- * bốn cột của form.
+ * Ô chọn nhiều mục của một danh mục ngắn, cao bằng ô nhập thường nên đặt được trong lưới của form.
+ * Giá trị là mảng `[{ id }]` theo thứ tự chọn, mục đầu là mục chính (backend ghi vào cột chính).
  */
 export function MultiRefSelectField({ control, name, resource, label, hint, filters, disabledHint, className }: {
   control: Control<any>;
   name: string;
   resource: string;
   label: string;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích hiện ở dấu "?" cạnh nhãn. */
   hint?: string;
   filters?: CrudFilter[];
-  /** Có giá trị = ô bị khoá, kèm câu nhắc này trong chú thích. */
+  /** Có giá trị thì khoá ô và hiện câu này. */
   disabledHint?: string;
   className?: string;
 }) {
@@ -51,7 +47,7 @@ export function MultiRefSelectField({ control, name, resource, label, hint, filt
       render={({ field }) => {
         const chosen: Ref[] = Array.isArray(field.value) ? field.value.filter((v: any) => v?.id != null) : [];
         const ids = chosen.map((c) => Number(c.id));
-        // Mục đã chọn mà không còn trong danh sách (đã tắt, hoặc bị bộ lọc loại) vẫn phải hiện để bỏ chọn được.
+        // Mục đã chọn mà không còn trong danh sách vẫn phải hiện để bỏ chọn được.
         const rows = [...options, ...chosen.filter((c) => !options.some((o) => o.id === Number(c.id)))];
         const nameOf = (id: number) => rows.find((o) => Number(o.id) === id)?.name ?? "…";
         const toggle = (row: Ref) =>
@@ -64,7 +60,6 @@ export function MultiRefSelectField({ control, name, resource, label, hint, filt
             {hint ? <FormHint>{hint}</FormHint> : null}
             <Popover>
               <PopoverTrigger asChild disabled={!!disabledHint}>
-                {/* Nút "Vui lòng chọn …" */}
                 <button
                   type="button"
                   title={disabledHint ?? (ids.length ? ids.map(nameOf).join(", ") : undefined)}
@@ -99,7 +94,6 @@ export function MultiRefSelectField({ control, name, resource, label, hint, filt
                   })
                 )}
                 {ids.length > 0 ? (
-                  // Nút "Bỏ chọn tất cả"
                   <button type="button" className="text-muted-foreground hover:bg-muted mt-1 w-full rounded-sm border-t px-2 py-1.5 text-start text-sm"
                     onClick={() => field.onChange([])}>
                     Bỏ chọn tất cả

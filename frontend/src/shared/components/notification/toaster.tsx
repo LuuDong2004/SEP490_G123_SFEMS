@@ -5,11 +5,8 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 import { useTheme } from "@/shared/components/theme/theme-provider";
 
 /**
- * Toast của cả ứng dụng (mọi `toast.*` của sonner, kể cả thông báo của Refine đi qua đây).
- *
- * Một kiểu chung: thẻ rộng cố định ~22rem, biểu tượng trong ô tròn theo loại, tiêu đề đậm tối đa 2 dòng, dòng giải
- * thích nhỏ tối đa 3 dòng, nút X ở góc phải luôn có. Màu chỉ ở biểu tượng — chữ giữ màu thường, cả khối đỏ trông như máy
- * hỏng.
+ * Thông báo nổi của cả ứng dụng, gồm mọi `toast.*` của sonner và thông báo của Refine. Màu chỉ đặt ở biểu
+ * tượng.
  */
 export function Toaster({ ...props }: ToasterProps) {
   const { theme = "system" } = useTheme();
@@ -23,7 +20,7 @@ export function Toaster({ ...props }: ToasterProps) {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
-      // Góc trên phải, ngay dưới thanh header; các toast xếp chồng, di chuột vào mới xoè ra.
+      // Góc trên bên phải, ngay dưới thanh đầu trang.
       position="top-right"
       offset={{ top: 80, right: 24 }}
       mobileOffset={{ top: 64, left: 16, right: 16 }}
@@ -40,7 +37,7 @@ export function Toaster({ ...props }: ToasterProps) {
       }}
       toastOptions={{
         classNames: {
-          // Cùng kiểu với popover của hệ thống: viền mảnh đều, bóng shadow-e4, bo rounded-xl — không vạch màu.
+          // Cùng kiểu viền và bóng với popover.
           toast:
             "!w-[22rem] !max-w-[calc(100vw-2rem)] !items-start !gap-3 !rounded-xl !border !border-border/80" +
             " !bg-popover !py-3 !pl-3 !pr-11 !text-sm !text-popover-foreground !shadow-e4 !ring-1 !ring-black/[0.03]" +
@@ -52,7 +49,7 @@ export function Toaster({ ...props }: ToasterProps) {
           actionButton:
             "!ml-auto !h-7 !shrink-0 !self-center !rounded-md !bg-primary !px-2.5 !text-xs !font-medium !text-primary-foreground",
           cancelButton: "!h-7 !rounded-md !px-2.5 !text-xs",
-          // Nút X: góc trên phải trong thẻ (sonner mặc định treo ở góc trái ngoài viền).
+          // Nút X ở góc trên bên phải, sonner mặc định đặt ở góc trái ngoài viền.
           closeButton:
             "!left-auto !right-2.5 !top-2.5 !size-6 !transform-none !translate-none !border-0 !bg-transparent" +
             " !text-muted-foreground hover:!bg-muted hover:!text-foreground",

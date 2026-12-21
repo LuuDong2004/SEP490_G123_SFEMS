@@ -28,13 +28,11 @@ export const RowLevelPolicyShow = () => {
   const { result: record, query } = useShow<RowLevelPolicy>({});
   const { isLoading } = query;
 
-  // The explain and simulate endpoints take somebody else's account id, so they
-  // require users:read on top of the policy permission. Without it they would
-  // 403, so the panel is not offered rather than offered and then refused.
+  // API giải thích và thử cần quyền `users:read`, không có thì ẩn.
   const { data: canReadUsers } = useCan({ resource: "users", action: "list" });
   const mayExplain = canReadUsers?.can ?? false;
 
-  // Mở thẳng một id không có (gõ tay, liên kết cũ, ngoài phạm vi): báo "Không tìm thấy", không vẽ trang trống.
+  // Id không có hoặc ngoài phạm vi thì báo "Không tìm thấy".
   if (isRecordMissing(query)) {
     return (
       <ShowView>
@@ -122,11 +120,7 @@ export const RowLevelPolicyShow = () => {
                 <p className="text-sm">
                   {record ? readCondition(record.scope) : "—"}
                 </p>
-                {/*
-                  The stored tree as well as the sentence. Anybody debugging a
-                  policy eventually wants to see exactly what is in the column,
-                  and the alternative is opening devtools to find out.
-                */}
+                {/* Hiện cả cây điều kiện gốc để tra lỗi. */}
                 <pre className="bg-muted overflow-x-auto rounded-md p-3 text-xs">
                   {record ? JSON.stringify(record.scope, null, 2) : ""}
                 </pre>

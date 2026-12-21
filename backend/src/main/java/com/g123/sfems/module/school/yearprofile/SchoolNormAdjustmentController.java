@@ -14,12 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code /api/school_norm_adjustments} — điều chỉnh chuẩn tối thiểu của trường theo điểm trường × năm học (279), mã
- * quyền {@code school_norm_adjustments:*}. Danh sách lọc {@code schoolId}, {@code yearId}, {@code kind},
- * {@code status}; {@code GET /history?normId&campusId}; {@code POST} lưu, {@code POST /{id}/reconfirm},
- * {@code DELETE /{id}}.
- */
+/** API điều chỉnh chuẩn tối thiểu của trường theo cơ sở và năm học {@code /api/school_norm_adjustments}. */
 @RestController
 @RequestMapping("/api/school_norm_adjustments")
 public class SchoolNormAdjustmentController {

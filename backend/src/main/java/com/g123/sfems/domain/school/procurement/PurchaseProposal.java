@@ -22,12 +22,9 @@ import java.util.Objects;
 import org.hibernate.annotations.BatchSize;
 
 /**
- * Đề xuất mua sắm của một trường.
- *
- * <p>Trường xin Sở cấp kinh phí: nêu thiết bị, số lượng, giá tham khảo và lý do đề xuất. Nguồn kinh phí do Sở
- * quyết định khi lập kế hoạch, không do trường chọn (301). Hai bước duyệt: lãnh đạo trường, rồi Sở. Duyệt xong
- * đề xuất CHƯA có tiền — nó chờ được đưa vào kế hoạch mua sắm của Sở. Kế hoạch được duyệt thì đề xuất hoàn tất, và
- * từ đó trường lập phiếu nhập khi hàng về.
+ * Đề xuất mua sắm: trường xin Sở cấp kinh phí. Duyệt hai bước, lãnh đạo trường rồi Sở.
+ * Duyệt xong, đề xuất chờ được đưa vào kế hoạch mua sắm. Kế hoạch được duyệt thì đề xuất hoàn tất và trường
+ * lập phiếu ghi tăng khi hàng về. Nguồn kinh phí do Sở quyết định khi lập kế hoạch.
  */
 @RowLevelResource("purchase_proposals")
 @Entity
@@ -47,12 +44,12 @@ public class PurchaseProposal extends SchoolVoucher {
     @JoinColumn(name = "plan_id")
     private ProcurementPlan plan;
 
-    /** Cơ sở của người lập (297): tài khoản một cơ sở lập thì ghi cơ sở đó; trống = cơ sở chính. */
+    /** Cơ sở của người lập, trống là cơ sở chính. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "campus_id")
     private Campus campus;
 
-    /** Phiếu nhập lập từ đề xuất này khi hàng về. */
+    /** Phiếu ghi tăng lập từ đề xuất này khi hàng về. */
     @Column(name = "intake_id")
     private Long intakeId;
 

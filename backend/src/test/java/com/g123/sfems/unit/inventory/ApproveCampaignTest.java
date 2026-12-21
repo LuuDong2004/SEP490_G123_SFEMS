@@ -10,7 +10,7 @@ import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Unit test duyệt đợt kiểm kê, theo bảng UTCID. */
+/** Duyệt đợt kiểm kê. Số UTCID theo bộ unit test. */
 class ApproveCampaignTest extends CampaignFixture {
 
     static final String OK = "Đồng ý phát động";
@@ -60,6 +60,6 @@ class ApproveCampaignTest extends CampaignFixture {
     void u08() {
         twins = 1;
         fails(Status.PENDING,
-                "Cơ quan đã có một đợt kiểm kê đang mở có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
+                "Cơ quan đã có một đợt kiểm kê có ngày hiệu lực 26/11/2026 — mở đợt đó thay vì lập đợt mới");
     }
 }

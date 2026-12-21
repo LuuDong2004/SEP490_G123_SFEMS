@@ -20,7 +20,9 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet rejectSession — KK-06 3a Từ chối biên bản kiểm kê: {@link InventorySessionService#reject}. */
+/**
+ * Từ chối biên bản kiểm kê, {@link InventorySessionService#reject}. Số utcid theo sheet rejectSession của bộ unit test.
+ */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventorySessionRejectTest {
 
@@ -66,8 +68,9 @@ class InventorySessionRejectTest {
     }
 
     @Test
-    @DisplayName("UTCID03 - A: từ chối biên bản còn Nháp → không từ chối được")
-    void utcid03() {
+    @DisplayName("Phòng thủ ở service (phiếu lọt qua phạm vi dòng): từ chối biên bản còn Nháp → không từ chối được")
+    // Ca có phạm vi dòng thật nằm ở InventorySessionScopeTest.rejectSessionUtcid03.
+    void serviceGuardDraft() {
         session.setStatus(VoucherStatus.DRAFT);
         session.setApprovalStep(null);
         assertRefused(() -> f.sessionService.reject(84L, "Kiểm đếm sai phạm vi, lập biên bản mới"),

@@ -16,8 +16,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sheet "rejectProposal" — VoucherWorkflow.reject(SchoolVoucher voucher, String resource, String reason) trên đề xuất
- * MS-2027-001 (NC-03 3b, NC-04 2a: từ chối đề xuất). Lý do bắt buộc, tối thiểu 5 ký tự, phải có chữ.
+ * Từ chối đề xuất mua sắm, {@code VoucherWorkflow.reject}. Lý do bắt buộc, tối thiểu 5 ký tự và phải có chữ.
+ * Số utcid theo sheet rejectProposal của bộ unit test.
  */
 class ProposalRejectTest extends ProposalWorkflowTestBase {
 

@@ -5,11 +5,7 @@ import com.g123.sfems.module.catalog.base.CatalogService;
 import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import com.g123.sfems.shared.exception.FieldValidationException;
 
-/**
- * Quy tắc sinh mã. Phần chung ở {@link CatalogService}; lớp này giữ hai quy tắc:
- * danh mục đích phải là một danh mục được sinh mã ({@link CodeTargets}), và mỗi
- * danh mục chỉ có một quy tắc.
- */
+/** Quy tắc sinh mã. Danh mục đích phải nằm trong {@link CodeTargets} và mỗi danh mục chỉ có một quy tắc. */
 @org.springframework.stereotype.Service
 public class CodeRuleService
         extends CatalogService<CodeRule, CodeRuleRequest, CodeRulePatchRequest> {
@@ -40,11 +36,13 @@ public class CodeRuleService
 
     @Override
     protected void applyUpdate(CodeRule item, CodeRulePatchRequest request) {
-        String before = shape(item);
+        // So với số form nhận được ở CodeRuleResponse, không so với bộ đếm thô, vì form gửi lại nguyên số đó.
+        long shown = shownNumber(item);
+        String before = shape(item, shown);
         if (request.target() != null) {
             item.setTarget(requireTarget(request.target(), item.getId()));
         }
-        // Tiền tố/hậu tố: "" là xoá (khác null là để nguyên) — form gửi "" khi ô trống.
+        // Chuỗi rỗng là xoá, null là để nguyên.
         if (request.prefix() != null) {
             item.setPrefix(blankToNull(request.prefix()));
         }
@@ -57,22 +55,25 @@ public class CodeRuleService
         if (request.currentNumber() != null) {
             item.setCurrentNumber(request.currentNumber());
         }
-        // Chỉ kiểm khi khuôn hay số THẬT SỰ đổi: sửa tên, ghi chú của một quy tắc cũ (số đang lùi sau mã gõ tay) không
-        // bị chặn vì lỗi nó không gây ra — máy cấp vẫn bỏ qua mã đã có.
-        if (!before.equals(shape(item))) {
+        // Chỉ kiểm khi khuôn hoặc số thật sự đổi, để quy tắc cũ vẫn sửa được tên, ghi chú.
+        Long after = request.currentNumber() != null ? item.getCurrentNumber() : Long.valueOf(shown);
+        if (!before.equals(shape(item, after))) {
             requireNumberFits(item);
         }
     }
 
-    private static String shape(CodeRule r) {
-        return r.getTarget() + "|" + r.getPrefix() + "|" + r.getSuffix() + "|" + r.getNumberLength() + "|"
-                + r.getCurrentNumber();
+    private static String shape(CodeRule r, Long current) {
+        return r.getTarget() + "|" + r.getPrefix() + "|" + r.getSuffix() + "|" + r.getNumberLength() + "|" + current;
     }
 
-    /**
-     * Số đã cấp phải vừa độ dài phần số (3 chữ số thì tối đa 999 — số kế tiếp 1000 làm mã dài hơn khuôn), và không
-     * thấp hơn số lớn nhất đã cấp: đặt lùi thì mã máy cấp vấp trùng mã cũ.
-     */
+    /** Số "Đã cấp đến số" mà màn quy tắc hiện, xem {@link CodeRuleResponse#from}. */
+    private long shownNumber(CodeRule r) {
+        long current = r.getCurrentNumber() == null ? 0L : r.getCurrentNumber();
+        return generator.nextFree(r.getTarget(), r.getPrefix(), r.getSuffix(), r.getNumberLength(), current).number()
+                - 1;
+    }
+
+    /** Số đã cấp phải vừa độ dài phần số và không nhỏ hơn số lớn nhất đã cấp, nếu không mã sinh ra sẽ trùng mã cũ. */
     private void requireNumberFits(CodeRule rule) {
         int length = rule.getNumberLength() == null ? 0 : rule.getNumberLength();
         long current = rule.getCurrentNumber() == null ? 0L : rule.getCurrentNumber();
@@ -91,7 +92,7 @@ public class CodeRuleService
 
     @Override
     protected String codeTarget() {
-        // Chính quy tắc sinh mã không tự sinh mã cho mình.
+        // Bản thân quy tắc sinh mã không sinh mã cho mình.
         return null;
     }
 

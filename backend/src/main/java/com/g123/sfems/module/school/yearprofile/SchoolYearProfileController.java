@@ -11,10 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code /api/school_year_profiles} — hồ sơ năm học của trường: khai dữ liệu đầu năm, xác nhận đã khai (không khoá), mã
- * quyền {@code school_year_profiles:read|write|confirm}.
- */
+/** API hồ sơ năm học của trường {@code /api/school_year_profiles}: khai dữ liệu đầu năm và xác nhận đã khai. */
 @RestController
 @RequestMapping("/api/school_year_profiles")
 public class SchoolYearProfileController {
@@ -27,14 +24,14 @@ public class SchoolYearProfileController {
         this.init = init;
     }
 
-    /** Khai dữ liệu năm học mới từ năm liền trước (lên lớp, chép phân công, điều chỉnh) — chỉ tài khoản trường. */
+    /** Khai dữ liệu năm học mới từ năm liền trước. */
     @PostMapping("/init")
     @PreAuthorize("hasAuthority('school_year_profiles:write')")
     public SchoolYearInitService.InitResult init(@Valid @RequestBody SchoolYearInitService.InitRequest request) {
         return init.init(request);
     }
 
-    /** Bảng xem trước học sinh trước khi khai (chưa ghi gì): kết quả mặc định từng em, để trường rà và sửa rồi mới nâng lớp. */
+    /** Xem trước kết quả từng học sinh trước khi khai, chưa ghi gì. */
     @GetMapping("/init/students")
     @PreAuthorize("hasAuthority('school_year_profiles:write')")
     public List<SchoolYearInitService.StudentPlan> initStudents(@RequestParam Long schoolYearId) {
@@ -56,7 +53,7 @@ public class SchoolYearProfileController {
         return ResponseEntity.ok().header("X-Total-Count", String.valueOf(out.size())).body(out);
     }
 
-    /** Lãnh đạo trường xác nhận đã khai dữ liệu năm học — báo Sở, trường vẫn sửa được. */
+    /** Lãnh đạo trường xác nhận đã khai dữ liệu năm học, hệ thống báo cho Sở. */
     @PostMapping("/confirm")
     @PreAuthorize("hasAuthority('school_year_profiles:confirm')")
     public SchoolYearProfileService.YearProfile confirm(

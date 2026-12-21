@@ -13,23 +13,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Checks the source-code half of the design, and refuses to start if any of it
- * is wrong.
- *
- * <p>Two kinds of data, two very different severities, and conflating them is
- * wrong in both directions.
- *
- * <p><b>Metadata is source code</b>, so a mistake in it is a compile-time
- * mistake that happens to be discoverable only at runtime — a field naming a
- * property the entity does not have, two resources with the same name, two
- * context providers claiming one key. It should stop the application exactly as
- * {@code ddl-auto=validate} stops it for a drifted mapping: at startup, not at
- * the first query, and certainly not by quietly matching nothing.
- *
- * <p><b>A runtime policy is data</b>, and it is handled the other way round —
- * refused hard when it is saved, quarantined when it is loaded. See
- * {@link RowLevelPolicyCache} for why refusing to boot over one row of data is
- * a worse answer than disabling it.
+ * Đối chiếu phần khai trong mã nguồn (cột, liên kết) với mô hình JPA khi khởi động, sai thì không cho chạy.
+ * Chính sách trong CSDL hỏng thì xử lý khác: chỉ tắt riêng nó, xem {@link RowLevelPolicyCache}.
  */
 @Component
 public class RowLevelMetadataValidator {
@@ -44,15 +29,7 @@ public class RowLevelMetadataValidator {
         this.entityManager = entityManager;
     }
 
-    /**
-     * Runs once the context is up, so the JPA metamodel is available to check
-     * paths against.
-     *
-     * <p>Resource-name uniqueness, policy-set-per-entity and context-key
-     * uniqueness are already enforced by {@link RowLevelRegistry}'s constructor,
-     * which fails earlier still. What is left for here is everything that needs
-     * the metamodel.
-     */
+    /** Chạy khi ứng dụng sẵn sàng vì cần mô hình JPA. Trùng tên resource hay khoá đã bị {@link RowLevelRegistry} chặn trước đó. */
     @EventListener(ApplicationReadyEvent.class)
     public void validate() {
         List<String> problems = new ArrayList<>();
@@ -72,9 +49,7 @@ public class RowLevelMetadataValidator {
 
                 boolean association = attribute.isAssociation();
                 if (association != (field.kind() == FieldDescriptor.Kind.REFERENCE)) {
-                    // The kind decides whether the compiler emits an EXISTS or a
-                    // comparison on the root. Getting it wrong is not a warning:
-                    // one of the two would not compile against the schema at all.
+                    // Loại cột quyết định sinh EXISTS hay so trực tiếp, khai sai thì câu SQL không chạy được.
                     problems.add("%s: field \"%s\" is declared %s but is %san association".formatted(
                             managed.resource(), field.attribute(), field.kind(), association ? "" : "not "));
                 }
@@ -84,9 +59,7 @@ public class RowLevelMetadataValidator {
                 boolean declared = managed.fields().values().stream()
                         .anyMatch(field -> field.attribute().equals(unsafe));
                 if (!declared) {
-                    // Not fatal: naming a field that is not policy surface is
-                    // harmless, and being over-cautious about a column that may
-                    // become one later is the right instinct to leave room for.
+                    // Chỉ ghi log: kê thừa một cột không dùng trong chính sách thì vô hại.
                     log.debug("{}: notCheckSafe names \"{}\", which is not a declared policy field",
                             managed.resource(), unsafe);
                 }

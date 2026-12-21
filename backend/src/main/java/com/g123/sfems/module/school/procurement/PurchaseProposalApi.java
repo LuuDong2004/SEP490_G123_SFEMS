@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Payload và DTO của đề xuất mua sắm. */
+/** Body và DTO của đề xuất mua sắm. */
 public final class PurchaseProposalApi {
 
     private PurchaseProposalApi() {
@@ -40,7 +40,7 @@ public final class PurchaseProposalApi {
 
     public record Request(
             IdRef school,
-            // Ngày đề xuất do HỆ THỐNG đặt lúc lập — giá trị gửi lên bị bỏ qua.
+            // Ngày đề xuất do hệ thống đặt, giá trị gửi lên bị bỏ qua.
             LocalDate proposalDate,
             @Min(value = 2000, message = "Năm ngân sách phải từ 2000 đến 2100")
             @Max(value = 2100, message = "Năm ngân sách phải từ 2000 đến 2100") Integer budgetYear,
@@ -52,7 +52,7 @@ public final class PurchaseProposalApi {
 
     public record Patch(
             IdRef school,
-            // Không sửa được: ngày đề xuất giữ nguyên từ lúc lập — giá trị gửi lên bị bỏ qua.
+            // Ngày đề xuất không sửa được, giá trị gửi lên bị bỏ qua.
             LocalDate proposalDate,
             @Min(value = 2000, message = "Năm ngân sách phải từ 2000 đến 2100")
             @Max(value = 2100, message = "Năm ngân sách phải từ 2000 đến 2100") Integer budgetYear,

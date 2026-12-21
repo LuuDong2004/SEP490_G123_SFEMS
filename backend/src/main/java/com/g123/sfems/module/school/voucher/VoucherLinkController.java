@@ -6,10 +6,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code GET /api/voucher_links?resource=&id=} — phiếu gốc và các phiếu sinh ra từ một phiếu ({@link VoucherLinks}).
- * Không có mã quyền riêng: ai đọc được phiếu thì đọc được phiếu liên quan của nó, như nhật ký duyệt.
- */
+/** API phiếu liên quan {@code /api/voucher_links} ({@link VoucherLinks}). Ai đọc được phiếu thì đọc được. */
 @RestController
 @RequestMapping("/api/voucher_links")
 public class VoucherLinkController {

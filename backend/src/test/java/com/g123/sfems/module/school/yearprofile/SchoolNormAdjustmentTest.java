@@ -29,8 +29,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Điều chỉnh của trường (279): đúng kiểu Sở cho, có hiệu lực ngay; dòng "Không được phép" chỉ nhận nhu cầu ngoài thông
- * tư; dòng danh mục đổi thì điều chỉnh hết hiệu lực; năm đã chốt không ghi được.
+ * Điều chỉnh định mức của trường: chỉ nhận kiểu Sở cho phép và có hiệu lực ngay, dòng "Không được phép" chỉ nhận nhu
+ * cầu ngoài thông tư, dòng định mức đổi thì điều chỉnh hết hiệu lực.
  */
 @SpringBootTest
 @Transactional
@@ -63,13 +63,11 @@ class SchoolNormAdjustmentTest {
 
     @BeforeEach
     void setUp() {
-        // Trường thử và cán bộ thiết bị chọn theo vai (TestAccounts). Cấp học lấy theo trường thử: CSDL dev / CI còn
-        // trường THCS demo, qltb_main chỉ còn THPT (changelog 210 chỉ chạy ở đó).
         school = TestAccounts.school(jdbc);
         signIn(TestAccounts.schoolStaff(jdbc));
         year = jdbc.queryForObject("SELECT id FROM school_years WHERE is_current", Long.class);
         jdbc.update("DELETE FROM school_year_profiles WHERE school_id = ? AND school_year_id = ?", school, year);
-        // Hai thiết bị chỉ có MỘT dòng danh mục ở cấp của trường thử — dòng của nó chắc chắn là dòng được tính.
+        // Chọn thiết bị chỉ có một dòng định mức ở cấp học của trường thử để chắc chắn dòng đó là dòng được tính.
         List<Map<String, Object>> single = jdbc.queryForList("""
                 SELECT min(n.id) AS id, n.catalog_id FROM equipment_norms n
                 JOIN equipment_standards sd ON sd.id = n.standard_id AND sd.active
@@ -115,7 +113,7 @@ class SchoolNormAdjustmentTest {
                 .isInstanceOf(FieldValidationException.class);
         adjustments.save(input(plainNorm, "OUTSIDE", 3, "Lớp đông"));
         Row r = row(plainCatalog);
-        // Theo thông tư không đổi; nhu cầu ngoài thông tư tách riêng.
+        // Số theo thông tư không đổi, nhu cầu ngoài thông tư tách riêng.
         assertThat(r.requiredAdjusted()).isEqualTo(r.requiredTt());
         assertThat(r.outsideNeed()).isEqualTo(3);
     }
@@ -123,7 +121,7 @@ class SchoolNormAdjustmentTest {
     @Test
     void changedNormExpiresTheAdjustment() {
         adjustments.save(input(reduceNorm, "REDUCE", null, "Chưa đủ phòng"));
-        // Không đổi gì: vẫn hiệu lực.
+        // Dòng định mức chưa đổi thì điều chỉnh vẫn hiệu lực.
         assertThat(adjustments.expireForNorm(reduceNorm, "Sở sửa dòng", false)).isEmpty();
         jdbc.update("UPDATE equipment_norms SET min_quantity = 5 WHERE id = ?", reduceNorm);
         assertThat(adjustments.expireForNorm(reduceNorm, "Sở sửa dòng", false)).containsExactly(school);
@@ -134,7 +132,7 @@ class SchoolNormAdjustmentTest {
 
     @Test
     void confirmedYearStillTakesAdjustments() {
-        // Xác nhận đã khai không khoá (trưởng nhóm 25/11/2026): điều chỉnh vẫn lưu được.
+        // Xác nhận đã khai không khoá năm học, điều chỉnh vẫn lưu được.
         jdbc.update("""
                 INSERT INTO school_year_profiles (school_id, school_year_id, campus_id, status, confirmed_at)
                 VALUES (?, ?, NULL, 'CONFIRMED', now())""", school, year);
@@ -200,7 +198,7 @@ class SchoolNormAdjustmentTest {
     }
 
     private Row row(Long catalog) {
-        // Dòng của điểm trường được điều chỉnh (trường có thể có nhiều điểm — tổng là cộng các điểm).
+        // Lấy dòng của cơ sở được điều chỉnh vì trường có thể có nhiều cơ sở.
         Long campus = input(reduceNorm, "REDUCE", null, "x").campusId();
         return adequacy.compute(Set.of(school), adequacy.year(year)).get(school).rowsOf(campus).stream()
                 .filter(x -> Objects.equals(x.catalogId(), catalog)).findFirst().orElseThrow();

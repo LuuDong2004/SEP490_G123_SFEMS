@@ -26,8 +26,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sheet "approveProposal" — VoucherWorkflow.approve(SchoolVoucher voucher, String resource, String note) trên đề
- * xuất MS-2027-001 (NC-03 duyệt cấp trường, NC-04 duyệt cấp Sở).
+ * Duyệt đề xuất mua sắm ở cấp trường và cấp Sở, {@code VoucherWorkflow.approve}.
+ * Số utcid theo sheet approveProposal của bộ unit test.
  */
 class ProposalApproveTest extends ProposalWorkflowTestBase {
 

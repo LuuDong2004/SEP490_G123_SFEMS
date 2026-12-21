@@ -23,22 +23,9 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * Năm endpoint của một danh mục, viết một lần.
- *
- * <p>Lớp con mang {@code @RestController} và {@code @RequestMapping("/api/<tên>")};
- * các mapping ở đây được kế thừa. Đoạn đường dẫn phải trùng đúng tên resource
- * trong {@code routes.tsx}, như mọi resource khác.
- *
- * <h2>Mã quyền SUY RA từ tên resource, không khai lại</h2>
- *
- * <p>{@code @PreAuthorize} ở đây đọc {@code #root.this.authority('read')} —
- * tức là hỏi chính controller đang phục vụ request, và nó trả về
- * {@code <resource>:read}. Đó đúng là quy tắc mà cả nền dùng: mã quyền là
- * {@code {resource}:{read|write|delete}}, suy ra chứ không tra bảng. Nhờ vậy
- * một danh mục mới không có chỗ nào để khai sai mã quyền — nó chỉ có một tên.
- *
- * <p>Các hằng số trong {@code Permissions} vẫn là cách viết cho resource ngoài
- * nhóm này; ở đây việc lặp một hằng số cho mỗi danh mục chỉ thêm chỗ để lệch.
+ * Các API chung của một danh mục. Lớp con khai {@code @RestController}, {@code @RequestMapping("/api/<tên>")}, đường dẫn
+ * phải trùng tên resource trong {@code routes.tsx}.
+ * Mã quyền suy từ tên resource: {@code #root.this.authority('read')} trả về {@code <resource>:read}.
  */
 public abstract class CatalogController<
         T extends CatalogEntity, C extends CatalogInput, P extends CatalogInput> {
@@ -51,34 +38,25 @@ public abstract class CatalogController<
         this.rowLevel = rowLevel;
     }
 
-    /** Tên resource, ví dụ {@code units} — nửa đầu mã quyền và đoạn đường dẫn. */
+    /** Tên resource, ví dụ {@code units}. Dùng làm nửa đầu mã quyền và đường dẫn. */
     protected abstract String resource();
 
-    /**
-     * Mã quyền cho một hành động trên resource này. Public vì biểu thức SpEL
-     * của {@code @PreAuthorize} gọi nó qua {@code #root.this}.
-     */
+    /** Mã quyền cho một hành động. Phải public vì SpEL của {@code @PreAuthorize} gọi qua {@code #root.this}. */
     public String authority(String action) {
         return resource() + ":" + action;
     }
 
-    /**
-     * Hình dạng trên đường truyền của một mục. Mặc định là năm trường chung;
-     * danh mục có trường riêng ghi đè để trả thêm chúng.
-     */
+    /** Phản hồi của một mục. Danh mục có trường riêng thì ghi đè để trả thêm. */
     protected Object respond(T item, RowLevelSecurity rowLevel) {
         return CatalogResponse.from(item, rowLevel);
     }
 
-    /**
-     * Hình dạng của một mục TRONG DANH SÁCH — mặc định như {@link #respond}. Danh mục có trường văn
-     * bản dài chỉ hiện ở màn chi tiết ghi đè để bỏ chúng khỏi danh sách (vài nghìn người cùng mở).
-     */
+    /** Phản hồi của một mục trong danh sách. Ghi đè để bỏ trường văn bản dài chỉ dùng ở màn chi tiết. */
     protected Object respondInList(T item, RowLevelSecurity rowLevel) {
         return respond(item, rowLevel);
     }
 
-    /** Phục vụ cả {@code getList} lẫn {@code getMany} — chỉ khác ở query string. */
+    /** Danh sách có phân trang. Có tham số {@code ids} thì trả đúng các mục đó, không phân trang. */
     @GetMapping
     @PreAuthorize("hasAuthority(#root.this.authority('read'))")
     public ResponseEntity<List<Object>> list(
@@ -120,7 +98,7 @@ public abstract class CatalogController<
         return respond(service.update(id, request), rowLevel);
     }
 
-    /** Vọng lại bản ghi vừa xoá — data provider có phân tích body trả về. */
+    /** Xoá và trả lại bản ghi vừa xoá, vì frontend đọc body trả về. */
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority(#root.this.authority('delete'))")
     public Object delete(@PathVariable Long id) {

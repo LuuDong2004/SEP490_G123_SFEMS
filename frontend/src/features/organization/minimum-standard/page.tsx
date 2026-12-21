@@ -9,7 +9,7 @@ import { YearStandardView } from "../school-year/year-standard";
 import { SchoolStandard } from "./school-standard";
 import { StandardOverview } from "./standard-overview";
 
-/** `?school=<id>` trên địa chỉ — gửi liên kết, bấm Quay lại của trình duyệt được. */
+/** Trường đang mở, giữ ở `?school=<id>` trên địa chỉ. */
 function usePickedSchool() {
   const [params, setParams] = useSearchParams();
   const picked = Number(params.get("school")) || null;
@@ -24,8 +24,8 @@ function usePickedSchool() {
 }
 
 /**
- * Thân màn chuẩn tối thiểu HÔM NAY (số dùng được, cả trường) — màn Mua sắm (`equipment_adequacy`) dùng. Tài khoản
- * trường thấy chuẩn của mình; Sở thấy bảng tổng hợp, bấm một trường thì mở trường đó.
+ * Chuẩn tối thiểu tính theo số hiện tại của cả trường, dùng trong màn Mua sắm (`equipment_adequacy`).
+ * Tài khoản trường thấy chuẩn của mình. Sở thấy bảng tổng hợp, bấm một trường thì mở trường đó.
  */
 export function MinimumStandardBody() {
   const { perspective } = usePerspective();
@@ -35,11 +35,7 @@ export function MinimumStandardBody() {
   return <StandardOverview onOpenSchool={open} />;
 }
 
-/**
- * `/equipment-minimum` — chuẩn tối thiểu THEO NĂM HỌC, theo điểm trường (docs/du-lieu-theo-nam-hoc.md, màn D). Trường thấy trường
- * mình; Sở thấy các trường (lọc có điều chỉnh, ngoài thông tư, chênh lệch lớn) và tab "Tổng hợp địa bàn" (cân đối
- * thừa – thiếu theo thiết bị, như trước).
- */
+/** Màn chuẩn tối thiểu theo năm học (`/equipment-minimum`). Trường thấy trường mình, Sở thấy bảng các trường. */
 export const EquipmentMinimum = () => {
   const { perspective } = usePerspective();
   const { picked, open } = usePickedSchool();
@@ -52,8 +48,6 @@ export const EquipmentMinimum = () => {
         <FillBox><YearStandardView schoolId={picked} onBack={() => open(null)} /></FillBox>
       ) : (
         <>
-          {/* Một màn (trưởng nhóm 24/11/2026): "Tổng hợp địa bàn" gộp vào bảng các trường theo năm học — dòng tổng
-              của địa bàn và Xuất Excel nằm trên hàng công cụ của bảng. */}
           <FillBox><YearOverview onOpenSchool={open} /></FillBox>
         </>
       )}

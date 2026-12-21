@@ -63,25 +63,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * Dựng {@link EquipmentIntakeService} với mọi phụ thuộc là mock — trừ {@link VoucherWorkflow} và
- * {@link InventoryFreeze}: hai lớp này chạy thật (trên mock) để câu báo lỗi và nhật ký duyệt là của code thật.
- *
- * <p>Dữ liệu lấy từ CSDL đang chạy của dự án (bản sao lưu sfems_20261127-1350), dùng chung cho unit_test_v5.xlsx:
- * <ul>
- *   <li>THPT An Nghĩa (id 1503, mã 79000786, mã EMIS hai ký tự D2) và THPT An Lạc (id 1527, mã 79000805), thuộc Sở
- *   Giáo dục và Đào tạo Thành phố Hồ Chí Minh (id 1, SGD-HCM);</li>
- *   <li>phòng của THPT An Nghĩa: 1090 Phòng thiết bị giáo dục (C.104), 1105 Nhà kho (D.107), 1088 Phòng Tin học 2
- *   (C.102, test đặt ngừng sử dụng); phòng 985 (Phòng học A.101) là của THPT An Lạc — tài khoản THPT An Nghĩa không
- *   đọc được;</li>
- *   <li>nhóm thiết bị 1160 THPT-00-013 Máy chiếu (hoặc Màn hình hiển thị), đơn vị Bộ, theo từng cái; 1364 THPT-12-092
- *   Sodium chloride (NaCl), đơn vị Gam, hoá chất theo số lượng;</li>
- *   <li>nguồn hình thành theo bảng origin_sources: 6 Khác, 7 Kế hoạch mua sắm, 8 Được tặng, tài trợ, 9 Đơn vị tự làm,
- *   10 Được cấp phát, bàn giao, 11 Kiểm kê thừa, 12 Trường tự mua sắm;</li>
- *   <li>tài khoản: 79000786.nghiavn ({@link #OFFICER}, SCHOOL_STAFF, user id 289), 79000786.tunt01 ({@link #PRINCIPAL},
- *   SCHOOL_LEADER, id 288), 79000805.hieutruong ({@link #PRINCIPAL_2}, SCHOOL_LEADER của THPT An Lạc, id 277);</li>
- *   <li>biên bản kiểm kê id 84 của THPT An Nghĩa (đợt "Kiểm kê toàn địa bàn năm học 2026-2027"), số khi trình
- *   {@link #SESSION_CODE}.</li>
- * </ul>
+ * Dựng {@link EquipmentIntakeService} với các phụ thuộc là mock, riêng {@link VoucherWorkflow} và
+ * {@link InventoryFreeze} chạy thật để kiểm đúng câu báo lỗi và lịch sử duyệt.
+ * Id, mã, tên của trường, phòng, thiết bị, tài khoản lấy theo dữ liệu mẫu của dự án.
  */
 class IntakeFixture {
 
@@ -109,15 +93,14 @@ class IntakeFixture {
     static final String PROJECTOR_NAME = "Máy chiếu (hoặc Màn hình hiển thị)";
     static final String NACL_NAME = "Sodium chloride (NaCl)";
 
-    /** Mã hiển thị thật của nguồn hình thành (bảng origin_sources, cột code). */
+    /** Mã hiển thị của các nguồn hình thành trong bảng origin_sources. */
     static final Map<String, String> ORIGIN_CODES = Map.of("MUA_SAM", "NG001", "MUA_NGOAI_KH", "NG002", "PHAN_BO", "NG003",
             "TANG_TAI_TRO", "NG004", "KIEM_KE_THUA", "NG005", "TU_LAM", "NG006", "KHAC", "NG007");
 
-    /** Id thật của nguồn hình thành (bảng origin_sources). */
+    /** Id của các nguồn hình thành trong bảng origin_sources. */
     static final Map<String, Long> ORIGIN_IDS = Map.of("KHAC", 6L, "MUA_SAM", 7L, "TANG_TAI_TRO", 8L, "TU_LAM", 9L,
             "PHAN_BO", 10L, "KIEM_KE_THUA", 11L, "MUA_NGOAI_KH", 12L);
 
-    // ----------------------------------------------------------------- phụ thuộc
     final EquipmentIntakeRepository repository = mock(EquipmentIntakeRepository.class);
     final RowLevelSecurity rowLevel = mock(RowLevelSecurity.class, RETURNS_MOCKS);
     final SchoolService schools = mock(SchoolService.class);
@@ -143,13 +126,12 @@ class IntakeFixture {
     final JdbcTemplate freezeJdbc = mock(JdbcTemplate.class);
 
     final VoucherWorkflow workflow = new VoucherWorkflow(events, numbers, principals, managedSchools, workflowJdbc,
-            approvalFlows, publisher, new InventoryFreeze(freezeJdbc), campus);
+            approvalFlows, publisher, new InventoryFreeze(freezeJdbc, rooms), campus);
 
     final EquipmentIntakeService service = new EquipmentIntakeService(repository, rowLevel, schools, principals,
             catalogs, rooms, originSources, acquisitionMethods, equipment, workflow, entityManager, forms, schoolYears,
             campus);
 
-    // ----------------------------------------------------------------- dữ liệu
     final School school1 = school(SCHOOL, "79000786", "THPT An Nghĩa");
     final School school2 = school(OTHER_SCHOOL, "79000805", "THPT An Lạc");
     final Room room101 = room(ROOM_101, "Phòng thiết bị giáo dục", school1, true);
@@ -171,7 +153,7 @@ class IntakeFixture {
         for (OriginRule rule : OriginRule.values()) {
             OriginSource origin = new OriginSource();
             ReflectionTestUtils.setField(origin, "id", ORIGIN_IDS.getOrDefault(rule.name(), 100L + rule.ordinal()));
-            // Mã hiển thị NG001… và khoá hệ thống (= tên luật) như bảng origin_sources (changelog 314).
+            // Khoá hệ thống trùng tên của OriginRule.
             origin.setCode(ORIGIN_CODES.get(rule.name()));
             origin.setSystemKey(rule.name());
             origin.setName(rule.label());
@@ -186,7 +168,7 @@ class IntakeFixture {
         for (Room room : List.of(room101, roomClosed, storeroom)) {
             when(rooms.getAcrossCampuses(room.getId())).thenReturn(room);
         }
-        // Phòng của trường khác: ứng dụng thật không đọc được (phạm vi dữ liệu) — 404 "Không tìm thấy phòng".
+        // Phòng của trường khác nằm ngoài phạm vi dữ liệu nên báo không tìm thấy.
         when(rooms.getAcrossCampuses(OTHER_SCHOOL_ROOM))
                 .thenThrow(new ResourceNotFoundException("Room", OTHER_SCHOOL_ROOM));
         when(rooms.storeroomOf(SCHOOL)).thenReturn(storeroom);
@@ -201,23 +183,21 @@ class IntakeFixture {
         when(entityManager.createQuery(anyString(), eq(Long.class))).thenReturn(count);
     }
 
-    // ----------------------------------------------------------------- tài khoản (vai trò thật: bảng roles)
     void signedInAs(long userId, Long schoolId, Long managingBodyId, String role) {
         when(principals.current()).thenReturn(Optional.of(
                 new RowLevelPrincipal(userId, schoolId, managingBodyId, null, Set.of(role), Set.of())));
     }
 
-    /** 79000786.nghiavn — Nguyễn Vũ Nghĩa, cán bộ thiết bị THPT An Nghĩa. */
+    /** Đăng nhập bằng cán bộ thiết bị của THPT An Nghĩa. */
     void officerOfSchool1() {
         signedInAs(OFFICER_ID, SCHOOL, null, "SCHOOL_STAFF");
     }
 
-    /** 79000786.tunt01 — Trần Ngọc Tú (id 288, THPT An Nghĩa) hoặc 79000805.hieutruong — Lê Bảo Nam (id 277, THPT An Lạc). */
+    /** Đăng nhập bằng lãnh đạo của THPT An Nghĩa hoặc THPT An Lạc. */
     void leaderOfSchool(long schoolId) {
         signedInAs(schoolId == SCHOOL ? PRINCIPAL_ID : PRINCIPAL_2_ID, schoolId, null, "SCHOOL_LEADER");
     }
 
-    // ----------------------------------------------------------------- phiếu dựng sẵn
     OriginSource origin(OriginRule rule) {
         return origins.get(rule);
     }
@@ -226,7 +206,7 @@ class IntakeFixture {
         return new IdRef(origin(rule).getId());
     }
 
-    /** Phiếu id 311 của THPT An Nghĩa: nguồn Trường tự mua sắm, hoá đơn 0001234 của Hồng Hà, 1 dòng Máy chiếu 5 / 5 ở Phòng thiết bị giáo dục, 12.000.000 đ. */
+    /** Phiếu 311 của THPT An Nghĩa: nguồn Trường tự mua sắm, có hoá đơn và một dòng 5 máy chiếu. */
     EquipmentIntake intake(VoucherStatus status) {
         EquipmentIntake intake = new EquipmentIntake();
         ReflectionTestUtils.setField(intake, "id", 311L);
@@ -269,14 +249,13 @@ class IntakeFixture {
         return line;
     }
 
-    /** Phiếu được repository trả về khi service đọc theo id (phạm vi đọc / ghi / xoá). */
+    /** Phiếu mà repository trả về khi service đọc theo id. */
     void stored(EquipmentIntake intake) {
         when(repository.findOne(org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<EquipmentIntake>>any())).thenReturn(Optional.ofNullable(intake));
     }
 
     /**
-     * Có phiếu kiểm kê đang mở chạm tới phiếu: InventoryFreeze nhận dòng này từ CSDL. Phiếu kiểm kê nháp chưa có số
-     * ({@code code = null}) thì câu báo nêu tên phiếu.
+     * Giả lập đang có phiếu kiểm kê chạm tới phiếu. {@code code} null là phiếu kiểm kê nháp, câu báo lỗi nêu tên phiếu.
      */
     void frozenBy(String code, String title, String room) {
         Map<String, Object> row = new HashMap<>();
@@ -288,9 +267,8 @@ class IntakeFixture {
     }
 
     /**
-     * Phiếu lập từ biên bản kiểm kê {@link #SESSION_CODE} (id {@link #SESSION_ID}) của trường, nguồn Kiểm kê thừa:
-     * CSDL trả về trạng thái biên bản và số thiết bị thừa biên bản ghi nhận cho thiết bị của dòng 1; chưa phiếu ghi tăng
-     * nào khác lập từ biên bản này.
+     * Phiếu lập từ biên bản kiểm kê {@link #SESSION_CODE} có {@code surplus} thiết bị thừa, chưa có phiếu nào khác cùng
+     * nguồn.
      */
     void fromInventorySession(EquipmentIntake intake, String sessionStatus, int surplus) {
         intake.setOriginSource(origin(OriginRule.KIEM_KE_THUA));
@@ -310,21 +288,20 @@ class IntakeFixture {
         when(entityManager.createQuery(anyString(), eq(Object[].class))).thenReturn(others);
     }
 
-    /** Các sự việc đã ghi vào nhật ký duyệt (voucher_events). */
+    /** Các dòng đã ghi vào lịch sử duyệt. */
     List<VoucherEvent> recordedEvents() {
         ArgumentCaptor<VoucherEvent> captor = ArgumentCaptor.forClass(VoucherEvent.class);
         org.mockito.Mockito.verify(events, org.mockito.Mockito.atLeast(0)).save(captor.capture());
         return captor.getAllValues();
     }
 
-    /** Các sự kiện đã publish (thông báo), dạng chuỗi — các record sự kiện là package-private. */
+    /** Các sự kiện đã phát ra, dạng chuỗi vì các record sự kiện là package-private. */
     List<String> publishedEvents() {
         ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
         org.mockito.Mockito.verify(publisher, org.mockito.Mockito.atLeast(0)).publishEvent(captor.capture());
         return captor.getAllValues().stream().map(String::valueOf).toList();
     }
 
-    // ----------------------------------------------------------------- dựng entity
     static School school(Long id, String code, String name) {
         School school = new School(null, code, name);
         ReflectionTestUtils.setField(school, "id", id);

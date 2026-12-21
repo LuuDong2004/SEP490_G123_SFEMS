@@ -19,9 +19,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 /**
- * Nạp lại quyền của chính người đang đăng nhập (bộ nhớ đệm hết hạn giữa yêu cầu, ngoài giao dịch) không được tự khoá:
- * nạp quyền mở kết nối → RLS dò phạm vi → cần quyền của người đó → chờ lần nạp đang dở. Trước bản sửa
- * ({@code RowSecurityDataSource.unscoped}) luồng treo mãi và mọi yêu cầu sau của người đó cũng treo.
+ * Nạp lại quyền của chính người đang đăng nhập không được tự khoá. Nạp quyền phải mở kết nối, kết nối áp RLS lại cần
+ * quyền của người đó, nên {@code RowSecurityDataSource.unscoped} phải cắt vòng chờ này.
  */
 @SpringBootTest
 class AuthorityCacheRlsTest {
@@ -43,7 +42,6 @@ class AuthorityCacheRlsTest {
 
     @Test
     void reloadingOwnAuthoritiesWhileSignedInDoesNotDeadlock() {
-        // Một tài khoản trường, một tài khoản Sở (UBND đã bỏ ở changelog 252), chọn theo vai.
         for (String username : new String[] {TestAccounts.schoolStaff(jdbc), TestAccounts.soSpecialist(jdbc)}) {
             User user = users.findByUsernameOrEmail(username).orElse(null);
             Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);

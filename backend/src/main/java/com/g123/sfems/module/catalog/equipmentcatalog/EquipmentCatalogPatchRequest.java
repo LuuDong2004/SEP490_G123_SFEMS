@@ -14,12 +14,12 @@ import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 
-/** Payload sửa nhóm thiết bị. {@code null} là để nguyên. */
+/** Payload sửa nhóm thiết bị, {@code null} là để nguyên. */
 public record EquipmentCatalogPatchRequest(
-        @Size(min = 1, message = "Mã DM thiết bị không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã DM thiết bị")
         @Text(value = FieldRule.CODE, label = "Mã DM thiết bị", max = 64)
         String code,
-        @Size(min = 1, message = "Tên không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
@@ -52,8 +52,7 @@ public record EquipmentCatalogPatchRequest(
         Boolean selfMade,
         Boolean minimumRequired,
         /**
-         * Chọn NHIỀU: mục đầu là cái CHÍNH (ghi vào cột chính), các mục sau là thêm. Có danh sách thì nó thay
-         * cho trường đơn cùng nghĩa; vắng ({@code null}) thì trường đơn vẫn dùng như trước.
+         * Chọn nhiều: mục đầu là mục chính, các mục sau là mục thêm. Có danh sách thì nó thay cho trường đơn cùng nghĩa.
          */
         List<IdRef> educationLevels,
         List<IdRef> subjects,

@@ -15,35 +15,29 @@ import org.springframework.data.repository.query.Param;
 /** Truy cập refresh token của các phiên đăng nhập. */
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 
-    /** Looks a presented token up by its digest; the token itself is never stored. */
+    /** Tìm token theo bản băm. Token gốc không lưu ở đâu cả. */
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
-    /** Như trên, khoá dòng: hai lần làm mới đồng thời bằng cùng một token thì lần sau thấy nó đã bị đốt. */
+    /** Như trên nhưng khoá dòng, để hai lần làm mới cùng lúc bằng một token thì lần sau thấy token đã dùng. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from RefreshToken t where t.tokenHash = :tokenHash")
     Optional<RefreshToken> lockByTokenHash(@Param("tokenHash") String tokenHash);
 
-    /** Phiên còn token dùng được — sổ phiên trên Redis hỏi lại đây khi không có câu trả lời của mình. */
+    /** Phiên còn token dùng được không. Dùng khi Redis không có câu trả lời. */
     boolean existsBySessionIdAndRevokedAtIsNullAndExpiresAtAfter(String sessionId, Instant now);
 
-    /** Token còn mở của một phiên. */
+    /** Token chưa thu hồi của một phiên. */
     List<RefreshToken> findBySessionIdAndRevokedAtIsNull(String sessionId);
 
     List<RefreshToken> findByUserAndRevokedAtIsNull(User user);
 
-    /** Token còn dùng được của một tài khoản — mỗi cái là một phiên đang mở. */
+    /** Token còn dùng được của một tài khoản, mỗi token là một phiên đang mở. */
     @Query("select t from RefreshToken t where t.user.id = :userId and t.revokedAt is null and t.expiresAt > :now"
             + " order by t.createdAt desc")
     List<RefreshToken> findOpen(@Param("userId") Long userId, @Param("now") Instant now);
 
-    /**
-     * Drops tokens that are already spent, so the table does not grow forever.
-     *
-     * <p>A revoked or expired row has no further effect on any decision — the
-     * only thing it could still answer is "was this token ever used", which
-     * nothing asks.
-     */
+    /** Xoá token đã hết hạn. Token đã thu hồi mà chưa hết hạn thì giữ, vì xoá rồi sẽ không nhận ra việc dùng lại nó. */
     @Modifying
-    @Query("delete from RefreshToken t where t.expiresAt < :before or t.revokedAt is not null")
-    int deleteSpent(@Param("before") Instant before);
+    @Query("delete from RefreshToken t where t.expiresAt < :before")
+    int deleteExpired(@Param("before") Instant before);
 }

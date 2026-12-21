@@ -13,9 +13,8 @@ const PAGE_SIZE = 10;
 type LogRow = { id: number; createdAt: string; action: string; statusCode: number; ip: string | null; path: string };
 
 /**
- * Lịch sử đăng nhập / đăng xuất của MỘT tài khoản, phân trang ở máy chủ, đọc từ
- * `activity_logs?actorId=`. Lần nhập sai mật khẩu chưa biết là tài khoản nào nên không hiện ở đây. Cần
- * `activity_logs:read`.
+ * Lịch sử đăng nhập, đăng xuất của một tài khoản, đọc từ `activity_logs?actorId=` (cần quyền `activity_logs:read`).
+ * Lần nhập sai mật khẩu không hiện ở đây vì chưa biết là tài khoản nào.
  */
 export function LoginHistoryCard({ userId }: { userId?: number }) {
   const may = useCan({ resource: "activity_logs", action: "list" }).data?.can ?? false;

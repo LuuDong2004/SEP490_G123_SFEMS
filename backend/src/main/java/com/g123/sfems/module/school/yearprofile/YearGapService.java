@@ -29,14 +29,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Xử lý dòng thiếu (docs/du-lieu-theo-nam-hoc.md §8 bước 5) — không có "giải trình":
- * <ul>
- *   <li><b>Đưa vào đề xuất mua sắm</b> đúng số thiếu (theo điều chỉnh), lúc nào cũng lập được; dòng ngoài thông tư lấy nhu
- *       cầu trường nhập và gắn nhãn riêng. Mỗi dòng lưu căn cứ ({@code proposal_standard_traces}) để kế hoạch truy ngược
- *       (bước 7). Trình lúc nào cũng được; trường chưa xác nhận khai năm học thì căn cứ mang cờ
- *       {@code yearConfirmed = false} để màn hình gắn nhãn "Trường chưa xác nhận năm học" — lớp, sĩ số còn đang khai
- *       nên số thiếu có thể đổi (trưởng nhóm 23/11/2026, bỏ luật chặn của 20/11).</li>
- * </ul>
+ * Lập đề xuất mua sắm nháp từ các thiết bị còn thiếu theo chuẩn năm học. Mỗi dòng lưu căn cứ vào
+ * {@code proposal_standard_traces} để xem lại từ đề xuất và kế hoạch.
  */
 @Service
 public class YearGapService {
@@ -55,7 +49,7 @@ public class YearGapService {
             String catalogCode, String catalogName, String campusName, String normCode, int quantity, Integer requiredTt,
             Integer requiredAdjusted, Integer current, String adjustKind, String adjustReason, String basisText,
             boolean outsideStandard,
-            /** Trường đã xác nhận khai năm học của dòng chưa — chưa thì số thiếu còn đổi; màn hình gắn nhãn, không chặn trình. */
+            /** Trường đã xác nhận khai năm học chưa. Chưa thì giao diện gắn nhãn cảnh báo, không chặn trình. */
             boolean yearConfirmed) {
     }
 
@@ -77,26 +71,20 @@ public class YearGapService {
         this.visibleSchools = visibleSchools;
     }
 
-    // ------------------------------------------------------------------ đề xuất mua sắm
-
-    /**
-     * Một đề xuất mua sắm NHÁP từ các dòng thiếu đã chọn: số lượng = số thiếu theo điều chỉnh của điểm trường; dòng
-     * "Không được phép" có nhu cầu ngoài thông tư thì thêm một dòng riêng gắn nhãn "Ngoài thông tư".
-     */
+    /** Lập đề xuất nháp với số lượng bằng số còn thiếu, cộng nhu cầu ngoài thông tư nếu có. */
     @Transactional
     public ProposalResult toProposal(ProposalRequest in) {
         Long school = ownSchool();
         if (in == null || in.lines() == null || in.lines().isEmpty()) {
-            throw new FieldValidationException("lines", "Chọn thiết bị còn thiếu");
+            throw new FieldValidationException("lines", "Vui lòng chọn thiết bị còn thiếu");
         }
         Year year = adequacy.year(in.schoolYearId());
         SchoolYearResult r = standards.result(school, year);
         record Pick(Row row, int quantity, boolean outside) {
         }
         List<Pick> picks = new ArrayList<>();
-        // Không chọn điểm trường (dòng cộng cả trường) = mọi điểm trường đang thiếu thiết bị của dòng đó. Dòng cộng cả
-        // trường gộp theo THIẾT BỊ (YearAdequacyService.sumCampuses), nên ở đây cũng khớp theo thiết bị của dòng định mức,
-        // không chỉ theo mã dòng định mức. Chọn một điểm trường thì chỉ lấy dòng của điểm đó.
+        // Không chọn cơ sở thì lấy mọi cơ sở đang thiếu. Dòng cộng cả trường gộp theo thiết bị nên phải khớp cả theo
+        // thiết bị.
         List<Row> matched = new ArrayList<>();
         for (ProposalLine l : in.lines()) {
             Set<Long> catalogs = new HashSet<>();
@@ -123,9 +111,8 @@ public class YearGapService {
         if (picks.isEmpty()) {
             throw new FieldValidationException("lines", "Các dòng đã chọn không còn thiếu");
         }
-        // Một đề xuất không có hai dòng cùng thiết bị (PurchaseProposalService.validate): nhiều điểm trường, hoặc số thiếu
-        // theo chuẩn và nhu cầu ngoài thông tư của cùng thiết bị, gộp thành MỘT dòng cộng số lượng. Căn cứ
-        // (proposal_standard_traces) vẫn ghi từng phần bên dưới để truy ngược.
+        // Đề xuất không được có hai dòng cùng thiết bị, nên gộp số lượng thành một dòng. Căn cứ vẫn ghi riêng từng
+        // phần.
         Map<Long, List<Pick>> byCatalog = new LinkedHashMap<>();
         for (Pick p : picks) {
             byCatalog.computeIfAbsent(p.row().catalogId(), k -> new ArrayList<>()).add(p);
@@ -162,13 +149,11 @@ public class YearGapService {
         return new ProposalResult(created.getId(), created.getCode(), lines.size());
     }
 
-    // ------------------------------------------------------------------ truy ngược (bước 7)
-
-    /** Căn cứ của các dòng một đề xuất ({@code proposalId}) hoặc mọi đề xuất trong một kế hoạch ({@code planId}). */
+    /** Căn cứ của các dòng trong một đề xuất hoặc trong mọi đề xuất của một kế hoạch. */
     @Transactional(readOnly = true)
     public List<Trace> traces(Long proposalId, Long planId) {
         if (proposalId == null && planId == null) {
-            throw new FieldValidationException("proposalId", "Chọn đề xuất hoặc kế hoạch");
+            throw new FieldValidationException("proposalId", "Vui lòng chọn đề xuất hoặc kế hoạch");
         }
         String where = proposalId != null ? "p.id = ?" : "p.plan_id = ?";
         return jdbc.query("""

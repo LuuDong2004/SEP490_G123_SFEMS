@@ -1,6 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Thiết bị của phiếu nguồn (`GET /equipment_intakes/{id}/source-lines`): đề xuất trong kế hoạch, hoặc biên bản kiểm kê. */
+/**
+ * Thiết bị của phiếu nguồn (`GET /equipment_intakes/{id}/source-lines`): đề xuất trong kế hoạch hoặc biên bản kiểm
+ * kê.
+ */
 export type SourceLine = {
   catalogId: number;
   catalogCode: string | null;
@@ -9,11 +12,11 @@ export type SourceLine = {
   trackingType: string | null;
   assetCategory: string | null;
   physicalOrDigital: string | null;
-  /** Số phiếu nguồn cho ghi tăng. */
+  /** Số lượng phiếu nguồn cho ghi tăng. */
   planned: number;
-  /** Phần phiếu ghi tăng KHÁC đã nhận. */
+  /** Phần các phiếu ghi tăng khác đã nhận. */
   others: number;
-  /** `planned` trừ `others` — trần của phiếu này, tính trên mọi hoá đơn. */
+  /** `planned` trừ `others`, là số tối đa của phiếu này trên mọi hoá đơn. */
   left: number;
 };
 
@@ -22,7 +25,7 @@ export type SourcePick = { source: SourceLine; quantity: number };
 const qty = (l: any) => Number(l?.receivedQuantity ?? 0);
 const of = (l: any, catalogId: number) => Number(l?.catalog?.id) === catalogId;
 
-/** Một thiết bị của phiếu nguồn đang nằm đâu: chưa xếp hoá đơn nào, ở hoá đơn này, ở hoá đơn khác; `max` = lấy thêm được. */
+/** Một thiết bị của phiếu nguồn đã xếp vào đâu: chưa xếp, ở hoá đơn này, ở hoá đơn khác. `max` là số lấy thêm được. */
 export function sourceUsage(lines: any[], source: SourceLine, key: string | null) {
   const mine = lines.filter((l) => of(l, source.catalogId));
   const total = mine.reduce((s, l) => s + qty(l), 0);
@@ -36,7 +39,7 @@ const padded = <T,>(list: T[] | undefined, n: number, blank: T): T[] => Array.fr
 const serials = (l: any) => String(l?.serialText ?? "").split(/\r?\n/);
 const joined = (list: string[]) => list.join("\n").replace(/\s+$/, "");
 
-/** Phần [from, to) của một dòng, dữ liệu từng cái (serial, nơi nhận, thông tin riêng) đi theo đúng cái đó. */
+/** Phần [from, to) của một dòng, kèm dữ liệu của đúng các cái đó (serial, nơi nhận, thông tin riêng). */
 function slice(l: any, from: number, to: number, bulk: boolean): any {
   const count = to - from;
   if (bulk) return { ...l, receivedQuantity: count };
@@ -52,9 +55,9 @@ function slice(l: any, from: number, to: number, bulk: boolean): any {
 
 const SAME_KEYS = ["model", "manufacturer", "otherInfo", "warrantyMonths"] as const;
 const text = (v: unknown) => (v == null ? "" : String(v).trim());
-/** Đơn giá chưa nhập ("" / null / 0) đi được với mọi giá — cùng thiết bị, cùng hoá đơn thì là một dòng. */
+/** Đơn giá chưa nhập ("", null, 0) gộp được với mọi giá. */
 const priceOf = (l: any) => Number(l?.unitPrice ?? 0) || null;
-/** Nơi nhận để trống = kho của trường. */
+/** Nơi nhận để trống được coi là kho của trường. */
 const sameInfo = (a: any, b: any, storeId: number | null) =>
   !a?.differs && !b?.differs && SAME_KEYS.every((k) => text(a?.[k]) === text(b?.[k]))
   && (priceOf(a) == null || priceOf(b) == null || priceOf(a) === priceOf(b))
@@ -73,7 +76,10 @@ function merge(a: any, b: any, bulk: boolean): any {
   };
 }
 
-/** Đặt một dòng vào hoá đơn của nó (`docKey`): có dòng cùng thiết bị, cùng thông tin thì cộng vào, không thì chèn cuối hoá đơn. */
+/**
+ * Đặt một dòng vào hoá đơn của nó (`docKey`): có dòng cùng thiết bị, cùng thông tin thì cộng vào, không thì chèn
+ * cuối hoá đơn.
+ */
 function place(lines: any[], piece: any, order: string[], bulk: boolean, storeId: number | null): any[] {
   const next = [...lines];
   const at = next.findIndex((l) => of(l, Number(piece?.catalog?.id)) && l?.docKey === piece.docKey && sameInfo(l, piece, storeId));
@@ -88,14 +94,14 @@ function place(lines: any[], piece: any, order: string[], bulk: boolean, storeId
   return next;
 }
 
-/** Chuyển CẢ một dòng sang hoá đơn `key` — hoá đơn đó đã có thiết bị này thì cộng vào dòng sẵn có. */
+/** Chuyển cả một dòng sang hoá đơn `key`, đã có thiết bị này thì cộng vào dòng sẵn có. */
 export function moveToDocument(lines: any[], index: number, order: string[], key: string, bulk: boolean, storeId: number | null): any[] {
   return place(lines.filter((_, i) => i !== index), { ...lines[index], docKey: key }, order, bulk, storeId);
 }
 
 /**
- * Lấy thiết bị của phiếu nguồn vào hoá đơn `key`: phần chưa xếp trước, thiếu thì chuyển từ hoá đơn khác sang (tổng của
- * thiết bị trên phiếu không quá phần phiếu nguồn còn lại). Trả mảng dòng mới, xếp theo thứ tự hoá đơn `order`.
+ * Lấy thiết bị của phiếu nguồn vào hoá đơn `key`: lấy phần chưa xếp trước, thiếu thì chuyển từ hoá đơn khác sang.
+ * Tổng trên phiếu không quá phần phiếu nguồn còn lại. Trả mảng dòng mới theo thứ tự hoá đơn `order`.
  */
 export function takeFromSource(lines: any[], order: string[], key: string, picks: SourcePick[],
   blank: (source: SourceLine) => any, storeId: number | null = null): any[] {
@@ -106,7 +112,7 @@ export function takeFromSource(lines: any[], order: string[], key: string, picks
     const want = Math.min(Math.max(0, Math.floor(quantity)), max);
     const fresh = Math.min(want, unplaced);
     let rest = want - fresh;
-    // Chuyển từ hoá đơn khác, từ dòng cuối lên; dòng nguồn hết số thì bỏ khỏi chỗ cũ.
+    // Chuyển từ hoá đơn khác, từ dòng cuối lên. Dòng hết số lượng thì bỏ.
     const moved: any[] = [];
     for (let i = next.length - 1; i >= 0 && rest > 0; i -= 1) {
       const l = next[i];

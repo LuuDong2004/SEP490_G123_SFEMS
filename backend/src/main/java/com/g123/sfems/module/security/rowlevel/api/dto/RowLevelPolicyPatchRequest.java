@@ -6,13 +6,8 @@ import jakarta.validation.constraints.Size;
 import tools.jackson.databind.JsonNode;
 
 /**
- * A partial update. Every field is optional and {@code null} means "leave it
- * alone", as everywhere else in this API.
- *
- * <p>{@code kind} and {@code resource} are deliberately absent. Changing either
- * turns a policy into a different policy about different rows, and doing that in
- * place would leave an audit trail claiming one thing was edited when in truth
- * one rule was withdrawn and another introduced. Delete it and write the new one.
+ * Body sửa chính sách. Ô null là giữ nguyên, trừ {@code checkScope}.
+ * Không cho đổi {@code kind} và {@code resource} vì như vậy là một chính sách khác. Cần thì xoá và tạo mới để nhật ký đúng.
  */
 public record RowLevelPolicyPatchRequest(
         RoleRef role,
@@ -22,18 +17,15 @@ public record RowLevelPolicyPatchRequest(
         @Text(value = FieldRule.NOTE, label = "Mô tả") String description,
         JsonNode scope,
         /**
-         * The {@code WITH CHECK} clause, for a {@code write} policy: what the row
-         * may look like <em>after</em> the save.
-         *
-         * <p>Null means "the same as {@code scope}", which is Postgres's default
-         * and the safe one — the same condition on both sides is what stops a
-         * row being pushed out of its writer's own sight. Send one explicitly
-         * when the condition is about workflow state rather than ownership:
-         * "you may edit drafts" must not also mean "and never publish one".
-         *
-         * <p>Ignored for {@code read} and {@code delete}, which leave no new
-         * state to check.
+         * Điều kiện dòng phải thoả sau khi lưu, chỉ dùng cho chính sách {@code write}. Chưa khai riêng thì dùng lại
+         * {@code scope}, nhờ vậy người sửa không đẩy được dòng ra ngoài phạm vi của mình.
+         * Không gửi là giữ nguyên, gửi {@code null} ({@code NullNode}) là bỏ điều kiện riêng.
          */
         JsonNode checkScope,
         Boolean enabled) {
+
+    /** Jackson đọc ô JSON {@code null} thành {@code NullNode}. Đưa về null để không bị hiểu là cây rỗng, tức thấy hết. */
+    public RowLevelPolicyPatchRequest {
+        scope = scope == null || scope.isNull() ? null : scope;
+    }
 }

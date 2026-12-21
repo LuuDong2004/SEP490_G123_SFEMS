@@ -4,26 +4,15 @@ import com.g123.sfems.shared.security.rowlevel.DefaultScope;
 import java.util.List;
 
 /**
- * Everything that applies to one caller, one resource and one action, assembled.
- *
- * <p>The algebra it stands for is the whole feature in two lines:
+ * Mọi chính sách áp cho một resource và một thao tác, đã gom lại.
  *
  * <pre>
- *   VISIBLE = ( OR over the SCOPEs of the roles the caller holds )
- *           AND ( AND over every FILTER on the resource )
+ *   THẤY ĐƯỢC = (OR các SCOPE của những vai đang giữ) AND (AND mọi FILTER của resource)
  * </pre>
  *
- * <p>with the first half falling back to {@link DefaultScope} when the caller
- * holds no role that has a scope here, and the second half being {@code TRUE}
- * when there are no filters.
+ * <p>Không vai nào có SCOPE thì dùng {@link DefaultScope}. Không có thứ tự ưu tiên giữa các chính sách.
  *
- * <p>There is no priority and no ordering. An authorisation algorithm that
- * depends on the order its rules were written in is one nobody can verify by
- * reading it. A {@code FILTER} always wins because intersection always wins —
- * not because it sorted first.
- *
- * @param blocked true when a broken {@code FILTER} has closed this pair
- *                entirely; nothing else in this record is then consulted
+ * @param blocked true khi có FILTER hỏng, khi đó chặn hết và không xét phần còn lại
  */
 public record EffectiveScope(
         String resource,
@@ -38,19 +27,13 @@ public record EffectiveScope(
     }
 
     /**
-     * One policy that applies, whichever layer it came from.
+     * Một chính sách đang áp, từ CSDL hoặc từ mã nguồn.
      *
-     * @param source     {@code runtime#11} or {@code code:TaskRowLevelPolicies},
-     *                   so {@code /explain} can say where a rule lives — which
-     *                   is the first thing anybody asks after seeing one
-     * @param role       the role a {@code SCOPE} belongs to, null for a filter
-     * @param plan       the compiled {@code USING} tree, for a runtime policy
-     * @param checkPlan  the compiled {@code WITH CHECK} tree. Equal to
-     *                   {@code plan} unless the policy declared its own — which
-     *                   is exactly the shape a design-time policy has always
-     *                   had, since {@link DesignTime} carries the two halves
-     *                   separately. This brings runtime policies into line
-     * @param designTime the hand-written pair, for a source-declared policy
+     * @param source     nơi khai: {@code runtime#11} hoặc {@code code:<tên>}
+     * @param role       vai của {@code SCOPE}, null với {@code FILTER}
+     * @param plan       điều kiện đọc đã biên dịch, chỉ có ở chính sách trong CSDL
+     * @param checkPlan  điều kiện sau khi ghi, bằng {@code plan} nếu không khai riêng
+     * @param designTime cặp điều kiện viết tay của chính sách trong mã nguồn
      */
     public record Contribution(
             String source,
@@ -64,30 +47,25 @@ public record EffectiveScope(
             return plan != null;
         }
 
-        /** How the {@code USING} half reads, for {@code /explain} and the audit trail. */
+        /** Điều kiện đọc ở dạng dễ đọc, cho {@code /explain}. */
         public String describe() {
             return plan != null ? plan.describe() : name;
         }
 
-        /** How the {@code WITH CHECK} half reads. */
+        /** Điều kiện sau khi ghi ở dạng dễ đọc. */
         public String describeCheck() {
             return checkPlan != null ? checkPlan.describe() : name;
         }
 
-        /** True when the two clauses differ, which is worth pointing out in an explanation. */
+        /** Hai điều kiện có khác nhau không. */
         public boolean hasDistinctCheck() {
             return plan != null && checkPlan != null && !plan.describe().equals(checkPlan.describe());
         }
     }
 
     /**
-     * A source-declared policy's two halves, kept together.
-     *
-     * <p>Both are needed and neither can be generated from the other: a
-     * design-time policy is arbitrary Java, which is exactly the expressive
-     * power that makes it uncompilable. That is the price of writing one by
-     * hand, and it is why every one of them owes a cross-check test that the
-     * runtime policies get for free.
+     * Hai nửa của chính sách khai trong mã nguồn: lọc bằng SQL và kiểm trong bộ nhớ. Đây là code Java tuỳ ý nên không suy được
+     * nửa này từ nửa kia, người viết phải giữ hai nửa khớp nhau.
      */
     public record DesignTime(
             org.springframework.data.jpa.domain.Specification<Object> using,

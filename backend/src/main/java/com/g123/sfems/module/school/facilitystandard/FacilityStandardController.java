@@ -14,14 +14,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api/facility-standard} — đánh giá mức độ chuẩn CSVC của một trường.
- *
- * <ul>
- *   <li>{@code GET /schools/{id}} — kết quả theo khối, loại, ba mức;</li>
- *   <li>{@code GET /schools/{id}/export} — tệp Excel theo mẫu "Đánh giá mức độ chuẩn" của Sở.</li>
- * </ul>
- * Ai xem được phòng (cán bộ trường) hoặc báo cáo (UBND, Sở) đều xem được; trường ngoài phạm vi là 404. Bảng tổng hợp
- * nhiều trường là báo cáo {@code facility-standard} của {@code /api/reports}.
+ * API đánh giá chuẩn CSVC của một trường {@code /api/facility-standard}, xem và xuất Excel theo mẫu của Sở.
+ * Trường ngoài phạm vi thì trả 404. Bảng nhiều trường là báo cáo {@code facility-standard} ở {@code /api/reports}.
  */
 @RestController
 @RequestMapping("/api/facility-standard")

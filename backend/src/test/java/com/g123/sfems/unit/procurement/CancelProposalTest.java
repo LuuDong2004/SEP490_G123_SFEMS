@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** cancelProposal — PurchaseProposalService.cancel(id, note). */
+/** Huỷ đề xuất mua sắm, {@code PurchaseProposalService.cancel}. Số UTCID theo bộ unit test. */
 class CancelProposalTest extends ProposalUnitFixtures {
 
     @BeforeEach

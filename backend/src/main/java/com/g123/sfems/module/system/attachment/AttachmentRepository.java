@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Modifying;
 import java.util.Optional;
 
-/** Quyền trên tệp là quyền trên bản ghi gốc — kiểm ở controller qua {@code RecordAccessRegistry}. */
+/** Truy cập tệp đính kèm. Quyền theo bản ghi gốc, kiểm ở controller qua {@code RecordAccessRegistry}. */
 public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
 
     @Query("""
@@ -27,7 +27,7 @@ public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
             where a.id = :id""")
     Optional<AttachmentInfo> info(Long id);
 
-    /** Số ẢNH (không tính PDF, tài liệu) đã gắn vào một bản ghi — trần số ảnh khi tải lên. */
+    /** Số ảnh đã gắn vào một bản ghi, không tính PDF và tài liệu. */
     @Query("select count(a) from Attachment a where a.resource = :resource and a.recordId = :recordId "
             + "and a.contentType like 'image/%'")
     long countImages(String resource, Long recordId);
@@ -35,11 +35,11 @@ public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
     @Query("select a.storageKey from Attachment a where a.id = :id")
     String storageKeyOf(Long id);
 
-    /** Dòng còn nội dung trong database, chưa chuyển sang kho đối tượng. */
+    /** Các tệp còn nằm trong CSDL, chưa chuyển sang kho. */
     @Query("select a.id from Attachment a where a.storageKey is null")
     List<Long> idsNotInObjectStorage();
 
-    /** Bỏ dấu đại diện của mọi tệp khác cùng bản ghi — chạy TRƯỚC khi đặt dấu cho tệp mới. */
+    /** Bỏ dấu ảnh đại diện của các tệp khác cùng bản ghi. Chạy trước khi đặt dấu cho tệp mới. */
     @Modifying(flushAutomatically = true)
     @Query("update Attachment a set a.cover = false, a.coverCrop = null "
             + "where a.resource = :resource and a.recordId = :recordId and a.id <> :keepId and a.cover = true")

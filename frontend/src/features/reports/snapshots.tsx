@@ -36,7 +36,7 @@ type Column = { key: string; label: string; type: string };
 type Snapshot = SnapshotRow & { columns: Column[]; rows: Record<string, unknown>[] };
 
 const number = new Intl.NumberFormat("vi-VN", { useGrouping: false });
-// Số đếm, số lượng không có dấu ngăn nghìn (trưởng nhóm 24/11/2026). Tiền vẫn có: 2.500.000.000 đ dễ đọc hơn 2500000000.
+// Số đếm, số lượng không có dấu ngăn nghìn, tiền thì có.
 const money = new Intl.NumberFormat("vi-VN");
 const cell = (v: unknown, type: string) => {
   if (v == null || v === "") return "";
@@ -48,8 +48,8 @@ const cell = (v: unknown, type: string) => {
 const LEVEL_LABELS: Record<string, string> = { CITY: "Cấp Sở", BODY: "Cơ quan quản lý", SCHOOL: "Trường" };
 
 /**
- * Hộp "Lưu bản số liệu" của màn báo cáo (mở từ menu ⚙): chụp lại số liệu đúng lúc lập, với đúng bộ lọc đang
- * xem, kèm ghi chú (vd "Nộp Sở quý III"). Bản lưu không sửa được — mở lại ở "Báo cáo đã lưu".
+ * Hộp "Lưu bản số liệu" của màn báo cáo: lưu số liệu hiện tại với bộ lọc đang xem, kèm ghi chú.
+ * Bản lưu không sửa được, xem lại ở "Báo cáo đã lưu".
  */
 export function SaveSnapshotDialog({ name, params, open, onOpenChange: setOpen }: {
   name: string;
@@ -94,9 +94,7 @@ export function SaveSnapshotDialog({ name, params, open, onOpenChange: setOpen }
             <Input id="snapshot-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Vd: Nộp Sở quý III/2026" />
           </div>
           <DialogFooter>
-            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={busy}>Huỷ</Button>
-            {/* Nút "Lưu bản này" */}
             <Button type="button" onClick={() => void save()} disabled={busy}>Lưu bản này</Button>
           </DialogFooter>
         </DialogContent>
@@ -104,7 +102,7 @@ export function SaveSnapshotDialog({ name, params, open, onOpenChange: setOpen }
   );
 }
 
-/** Danh sách báo cáo đã lưu mà người xem được phép thấy (theo nơi lập). */
+/** Màn danh sách báo cáo đã lưu mà người xem được phép thấy. */
 export const ReportSnapshotList = () => {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
@@ -173,7 +171,7 @@ export const ReportSnapshotList = () => {
   );
 };
 
-/** Một bản đã lưu: đúng số liệu lúc lưu, In / Xuất Excel không tính lại. */
+/** Màn xem một bản đã lưu. In, xuất Excel dùng số liệu lúc lưu, không tính lại. */
 export const ReportSnapshotShow = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -208,10 +206,8 @@ export const ReportSnapshotShow = () => {
         <ListViewHeader canCreate={false}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              {/* Nút "Xuất Excel" */}
               {mayExport ? <Button type="button" variant="outline" disabled={!s} onClick={() => void exportXlsx()}><FileSpreadsheet />Xuất Excel</Button> : null}
               {s && me && s.createdById === me.id ? (
-                // Nút "Xoá bản lưu"
                 <Button type="button" variant="ghost" onClick={() => setRemoving(true)}><Trash2 />Xoá bản lưu</Button>
               ) : null}
             </div>

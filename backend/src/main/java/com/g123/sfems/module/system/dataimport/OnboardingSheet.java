@@ -4,13 +4,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Các trang của tệp dữ liệu đầu vào, theo THỨ TỰ GHI: trang sau tham chiếu mã của trang trước (khối nhà
- * cần cơ sở và cán bộ phụ trách, phòng cần khối nhà, lớp cần phòng và giáo viên, học sinh cần lớp, thiết bị cần
- * phòng và người quản lý). Cán bộ đứng trước khối nhà vì khối nhà, phòng đều có cột "Mã cán bộ phụ trách".
+ * Các trang của tệp dữ liệu đầu vào, xếp theo thứ tự ghi vì trang sau tham chiếu mã của trang trước.
  *
- * <p>Trang được nhận ra theo DÒNG TIÊU ĐỀ (đủ các cột bắt buộc), không theo tên trang: trường đổi tên trang,
- * xếp lại thứ tự hay chèn dòng ghi chú lên đầu đều không sao. Mỗi cột nhận thêm các tên hay gặp ở tệp của
- * trường và tệp xuất từ phần mềm cũ (MISA…) — so sau khi bỏ dấu, bỏ phần trong ngoặc như "(đ)", "(*)".
+ * <p>Trang được nhận ra theo dòng tiêu đề, không theo tên trang, nên trường đổi tên hay xếp lại trang đều được. Mỗi cột nhận thêm
+ * các tên hay gặp trong tệp của trường và phần mềm khác.
  */
 public enum OnboardingSheet {
 
@@ -99,8 +96,7 @@ public enum OnboardingSheet {
             col("room", "Mã phòng học", false, "Theo trang Phòng", "Phòng học", "Mã phòng", "Phòng"),
             col("note", "Ghi chú", false, ""))),
 
-    // Danh sách học sinh (304): lớp có học sinh thì sĩ số tự đếm từ trang này. Lớp theo trang Lớp học của tệp hoặc
-    // lớp đã có trên hệ thống; năm học suy ra từ lớp.
+    // Lớp có học sinh thì sĩ số tự đếm từ trang này. Năm học suy ra từ lớp.
     STUDENT("Học sinh", List.of(
             col("code", "Mã học sinh", true, "Mã do trường đặt (hoặc mã trên phần mềm cũ), duy nhất trong một lớp",
                     "Mã HS", "Mã số học sinh", "Mã số HS", "Mã định danh học sinh", "Mã học viên", "MSHS"),
@@ -114,7 +110,8 @@ public enum OnboardingSheet {
             col("note", "Ghi chú", false, ""))),
 
     EQUIPMENT("Thiết bị", List.of(
-            col("legacy", "Mã cũ", false, "Mã cũ trên tem hoặc phần mềm cũ — giữ để tra cứu; mã chuẩn do hệ thống cấp",
+            col("legacy", "Mã cũ", false, "Mã cũ trên tem hoặc phần mềm cũ — giữ để tra cứu; mã chuẩn do hệ thống cấp. "
+                    + "Chỉ ghi khi số lượng là 1",
                     "Mã tài sản", "Mã TS", "Mã số tài sản", "Số hiệu", "Số hiệu tài sản", "Mã cá biệt", "Số thẻ",
                     "Mã quản lý", "Mã vạch"),
             col("name", "Tên thiết bị", true, "Tên gọi trên sổ", "Tên tài sản", "Tên TB", "Tên TS",
@@ -156,14 +153,10 @@ public enum OnboardingSheet {
                     "Tình trạng sử dụng", "Chất lượng", "Tình trạng hiện tại"),
             col("note", "Ghi chú", false, "", "Ghi chú khác"))),
 
-    /**
-     * Thiết bị trường có mà danh mục tối thiểu không liệt kê — trang riêng của tệp mẫu, có cột Môn để thiết bị ngoài
-     * danh mục mang môn ngay khi tạo (trước đây chỉ suy được từ môn của phòng, còn lại "Chưa gắn môn"). Cùng các cột
-     * của trang Thiết bị, bỏ cột Mã DM; ghi như trang Thiết bị.
-     */
+    /** Thiết bị trường có mà danh mục tối thiểu không liệt kê. Cùng cột với trang Thiết bị, thay cột Mã DM bằng cột Môn. */
     EQUIPMENT_OUTSIDE("Thiết bị ngoài danh mục", outsideColumns());
 
-    /** Cột trang Thiết bị ngoài danh mục: như trang Thiết bị, thay cột Mã DM bằng cột Môn (bắt buộc). */
+    /** Cột của trang Thiết bị ngoài danh mục. */
     private static List<Column> outsideColumns() {
         List<Column> out = new java.util.ArrayList<>();
         for (Column c : EQUIPMENT.columns()) {
@@ -177,19 +170,15 @@ public enum OnboardingSheet {
         return List.copyOf(out);
     }
 
-    /** Hai trang thiết bị — cùng cách kiểm, cùng cách ghi. */
+    /** Hai trang thiết bị dùng chung cách kiểm và cách ghi. */
     public boolean equipment() {
         return this == EQUIPMENT || this == EQUIPMENT_OUTSIDE;
     }
 
-    /**
-     * Cột bắt buộc trong DỮ LIỆU nhưng không bắt buộc có trên TỆP: thiếu cột này trang vẫn được nhận, ô trống thì
-     * bộ kiểm báo hoặc tự suy (thiết bị không có cột mã → ghép theo tên).
-     */
-    /** Cột bắt buộc mà máy tự điền được nên không cần để nhận ra trang: mã phòng (tệp mẫu CSDL HCM không có — 201). */
+    /** Cột bắt buộc nhưng hệ thống tự suy hoặc tự cấp được, nên thiếu trên tệp vẫn nhận ra trang. */
     private static final Set<String> INFERABLE = Set.of("EQUIPMENT.catalog", "ROOM.code");
 
-    /** Một cột: khoá trong dữ liệu, nhãn trên tệp, có bắt buộc không, hướng dẫn, các nhãn khác cũng nhận. */
+    /** Một cột: khoá trong dữ liệu, nhãn trên tệp, có bắt buộc không, câu hướng dẫn, các nhãn khác cũng nhận. */
     public record Column(String key, String label, boolean required, String hint, List<String> aliases) {
     }
 
@@ -214,7 +203,7 @@ public enum OnboardingSheet {
         return columns.stream().filter(c -> c.required() && !INFERABLE.contains(name() + "." + c.key())).toList();
     }
 
-    /** Tên trang dùng trong API và URL: {@code campus}, {@code staff}… */
+    /** Tên trang dùng trong API và URL, ví dụ {@code campus}, {@code staff}. */
     public String key() {
         return name().toLowerCase();
     }

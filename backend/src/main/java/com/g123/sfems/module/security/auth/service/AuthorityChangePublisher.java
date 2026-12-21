@@ -20,30 +20,10 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Tells an open tab that its permissions moved, without waiting for it to ask.
+ * Đẩy quyền mới qua WebSocket khi quyền đổi, để tab đang để yên cũng nhận được ngay.
  *
- * <p>The last gap {@code X-Auth-Version} leaves. That stamp rides on every
- * response, so a client learns of a change on its next request — which, in a
- * dashboard somebody is using, is seconds away. But a tab sitting idle sends
- * nothing and therefore hears nothing, and now that there is a socket open
- * anyway there is no reason for it to wait.
- *
- * <p>The header is not replaced by this and should not be. It is the path that
- * still works while the socket is reconnecting, or is blocked by a proxy, or
- * was never established because the browser is on a network that will not
- * upgrade — and it costs nothing to keep, being a header on a response that was
- * already being sent. Two mechanisms, one converging on the same client state:
- * whichever arrives first wins and the other becomes a no-op, because both
- * write the same version stamp.
- *
- * <h2>The payload is the grants, not a nudge</h2>
- *
- * <p>Sending "something changed" and letting the client re-read would cost a
- * request per change, which is what the socket exists to avoid. Sending the
- * grants themselves costs nothing extra — they are already in memory, in the
- * cache that was just refilled — and leaves the client with nothing to fetch.
- * The stamp travels with them so the next response's header agrees rather than
- * looking like a further change.
+ * <p>Header {@code X-Auth-Version} vẫn cần vì nó hoạt động cả khi socket đang nối lại hoặc bị proxy chặn. Hai đường mang
+ * cùng dấu phiên bản nên tới trước hay sau đều như nhau. Tin gửi nguyên bộ quyền để giao diện không phải gọi API đọc lại.
  */
 @Component
 public class AuthorityChangePublisher {
@@ -51,12 +31,8 @@ public class AuthorityChangePublisher {
     private static final Logger log = LoggerFactory.getLogger(AuthorityChangePublisher.class);
 
     /**
-     * Where the client subscribes, minus the {@code /user} prefix Spring adds.
-     *
-     * <p>Under {@code auth} rather than a resource name because it needs no
-     * permission — see {@code StompAuthChannelInterceptor}. Every account may be
-     * told what it may do; requiring a permission to receive your own
-     * permissions would be circular.
+     * Kênh giao diện đăng ký nghe, chưa gồm tiền tố {@code /user}. Kênh này chỉ cần đã đăng nhập, không cần mã quyền
+     * (xem {@code StompAuthChannelInterceptor}).
      */
     public static final String DESTINATION = "/queue/auth";
 
@@ -64,16 +40,14 @@ public class AuthorityChangePublisher {
     private final SimpUserRegistry users;
     private final AuthorizationService authorizationService;
 
-    // The push carries the same payload the endpoint would, which now includes
-    // the resources this account is narrowed on. Leaving it out here would make
-    // a socket delivery and a fetch leave the client in two different states.
+    // Để tin đẩy có cả các resource bị giới hạn dòng, giống GET /auth/permissions.
     private final RowLevelSecurity rowLevel;
 
-    /** Số người đẩy liền nhau trước một lần nghỉ {@link #PUSH_PAUSE_MS}. */
+    /** Số người được đẩy liên tiếp trước mỗi lần nghỉ {@link #PUSH_PAUSE_MS}. */
     private static final int PUSH_BATCH = 100;
     private static final long PUSH_PAUSE_MS = 50;
 
-    /** Một luồng nền duy nhất: các lượt đẩy cho mọi người không chạy chồng lên nhau. */
+    /** Chỉ một luồng nền, để các lượt đẩy cho mọi người không chạy chồng lên nhau. */
     private final ExecutorService pushExecutor = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().name("authority-push").daemon().factory());
     private final AtomicBoolean everyoneDirty = new AtomicBoolean();
@@ -90,12 +64,8 @@ public class AuthorityChangePublisher {
     }
 
     /**
-     * A change made on this node.
-     *
-     * <p>Ordered last of the three listeners on this event: {@link
-     * AuthorityCache} evicts at {@code 0} and {@link AuthorityChangeChannel}
-     * tells the other nodes at {@code 1}. Running before the eviction would push
-     * the grants that are being replaced.
+     * Quyền đổi trên node này. Chạy sau cùng: {@link AuthorityCache} xoá bộ nhớ đệm (0), {@link AuthorityChangeChannel}
+     * báo node khác (1), rồi mới đẩy. Đẩy trước khi xoá là gửi quyền cũ.
      */
     @Order(2)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
@@ -103,14 +73,7 @@ public class AuthorityChangePublisher {
         push(change);
     }
 
-    /**
-     * A change that reached this node from another one.
-     *
-     * <p>Each node pushes to its own sessions and only its own, which is what
-     * makes this correct across nodes with the in-memory broker: the message
-     * never has to cross a broker, only the fact that something changed —
-     * and {@link AuthorityChangeChannel} already carries that.
-     */
+    /** Quyền đổi ở node khác. Mỗi node chỉ đẩy cho các kết nối của chính nó. */
     @Order(2)
     @EventListener
     public void onRemoteChange(AuthorityChangeChannel.Received received) {
@@ -121,26 +84,17 @@ public class AuthorityChangePublisher {
         switch (change) {
             case AuthoritiesChanged.ForUser forUser -> send(String.valueOf(forUser.userId()));
             case AuthoritiesChanged.ForEveryone ignored -> {
-                // Everyone holding the edited role is affected, and working out
-                // who that is would mean reading the user feature's table from
-                // here. Telling every account with a socket open on this node
-                // is the same trade the cache makes when it drops everything:
-                // bounded by who is actually connected.
-                //
-                // Nhưng KHÔNG chạy trong luồng này: đây là luồng HTTP của người bấm Lưu (hoặc luồng
-                // LISTEN của PostgresEventBus ở node khác), và cache vừa bị xoá sạch nên mỗi người là
-                // một lần nạp lại từ CSDL — 3.600 người là hàng chục giây chặn người bấm Lưu, và chặn
-                // mọi tin huỷ cache khác đang chờ trên bus. Thứ tự vẫn giữ: việc được ĐẶT vào hàng
-                // sau khi cache xoá (@Order 0) và kênh đã báo node khác (@Order 1).
+                // Báo mọi tài khoản đang kết nối, không dò xem ai giữ vai vừa sửa.
+                // Chạy ở luồng nền: bộ nhớ đệm vừa bị xoá nên mỗi người là một lần đọc CSDL. Làm ngay trong luồng này
+                // sẽ giữ chân người bấm Lưu, hoặc chặn các tin khác trên PostgresEventBus.
                 requestPushToEveryone();
             }
         }
     }
 
     /**
-     * Xếp một lượt đẩy cho mọi người đang kết nối vào luồng nền. Nhiều thay đổi dồn dập (sửa vài
-     * vai liền tay) gộp thành MỘT lượt chạy sau thay đổi cuối: lượt đó đọc quyền mới nhất của mỗi
-     * người, nên các lượt ở giữa không mang gì thêm.
+     * Xếp một lượt đẩy cho mọi người vào luồng nền. Nhiều thay đổi liên tiếp gộp thành một lượt, vì lượt sau cùng luôn đọc
+     * quyền mới nhất.
      */
     private void requestPushToEveryone() {
         everyoneDirty.set(true);
@@ -159,11 +113,10 @@ public class AuthorityChangePublisher {
                     try {
                         send(user.getName());
                     } catch (RuntimeException e) {
-                        // Một người hỏng không được chặn cả lượt; X-Auth-Version vẫn sửa được họ ở yêu cầu kế tiếp.
+                        // Lỗi ở một người không được dừng cả lượt. Người đó vẫn nhận quyền mới qua X-Auth-Version.
                         log.warn("Could not push authorities to {}", user.getName(), e);
                     }
-                    // Rải tải: mỗi người là một lần nạp quyền từ CSDL vì cache vừa xoá sạch. Nghỉ ngắn
-                    // sau mỗi lô để lượt đẩy không chiếm pool kết nối của người dùng đang làm việc.
+                    // Nghỉ ngắn sau mỗi lô để lượt đẩy không chiếm hết kết nối CSDL.
                     if (++sent % PUSH_BATCH == 0) {
                         Thread.sleep(PUSH_PAUSE_MS);
                     }
@@ -173,7 +126,7 @@ public class AuthorityChangePublisher {
             Thread.currentThread().interrupt();
         } finally {
             everyoneRunning.set(false);
-            // Một thay đổi tới đúng lúc vòng trên vừa thoát: nhận lấy nó thay vì để nó nằm đó.
+            // Có thay đổi tới đúng lúc vòng lặp vừa thoát thì chạy thêm một lượt.
             if (everyoneDirty.get() && everyoneRunning.compareAndSet(false, true)) {
                 pushExecutor.execute(this::drainEveryone);
             }
@@ -185,19 +138,13 @@ public class AuthorityChangePublisher {
         pushExecutor.shutdownNow();
     }
 
-    /**
-     * Sends one account its current grants.
-     *
-     * <p>Costs nothing when they have no session here: the broker drops a
-     * message for a user it does not know, so there is no need to check first.
-     */
+    /** Gửi quyền hiện tại cho một tài khoản. Người không kết nối ở node này thì broker tự bỏ tin. */
     private void send(String name) {
         long userId;
         try {
             userId = Long.parseLong(name);
         } catch (NumberFormatException e) {
-            // The principal's name is always the account id — see
-            // StompAuthChannelInterceptor. Anything else is not one of ours.
+            // Tên principal luôn là id tài khoản, tên khác thì bỏ qua.
             return;
         }
 
@@ -206,10 +153,7 @@ public class AuthorityChangePublisher {
                 .ifPresent(entry -> messaging.convertAndSendToUser(
                         name,
                         DESTINATION,
-                        // Identical to what /auth/permissions would answer,
-                        // scoped resources included. The client must not be able
-                        // to tell which path delivered it, or a push and a fetch
-                        // would leave it in two different states.
+                        // Phải giống hệt phản hồi của /auth/permissions.
                         AuthoritiesResponse.from(entry, rowLevel.scopedResourcesFor(userId))));
     }
 }

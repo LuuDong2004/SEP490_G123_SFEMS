@@ -14,6 +14,7 @@ import static com.g123.sfems.module.school.procurement.ProcurementFixtures.schoo
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -25,6 +26,7 @@ import com.g123.sfems.domain.school.procurement.ProcurementPlan.Status;
 import com.g123.sfems.domain.school.procurement.PurchaseProposal;
 import com.g123.sfems.domain.school.voucher.VoucherEvent;
 import com.g123.sfems.domain.school.voucher.VoucherStatus;
+import com.g123.sfems.domain.school.voucher.ApprovalStep;
 import com.g123.sfems.domain.system.notification.NotificationLevel;
 import com.g123.sfems.domain.system.notification.NotificationType;
 import com.g123.sfems.shared.exception.FieldValidationException;
@@ -37,9 +39,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sheet "approvePlan" — ProcurementPlanService.approve(Long id, String note) (NC-06: duyệt kế hoạch KHMS-2027-001).
- * Người duyệt: Võ Thị Thu – Phó Giám đốc Sở GD&ĐT TP.HCM. Người lập kế hoạch: Trần Quốc Bảo (501). Đề xuất trong kế
- * hoạch: MS-2027-021 (THPT Nguyễn Thị Minh Khai, Nguyễn Văn Hùng lập), MS-2027-022 (THPT Lê Quý Đôn, Trần Thị Thanh lập).
+ * Duyệt kế hoạch mua sắm, {@code ProcurementPlanService.approve}. Số utcid theo sheet approvePlan của bộ unit test.
+ * Người duyệt là Phó Giám đốc Sở, người lập là chuyên viên Sở. Kế hoạch gồm hai đề xuất MS-2027-021 và MS-2027-022 của
+ * hai trường.
  */
 class ProcurementPlanServiceApproveTest extends ProcurementPlanServiceTestBase {
 
@@ -73,16 +75,19 @@ class ProcurementPlanServiceApproveTest extends ProcurementPlanServiceTestBase {
                 .hasMessageContaining(message);
         verify(workflow, never()).complete(any(), anyString(), any());
         verify(repository, never()).save(any());
+        verify(workflow, never()).log(anyString(), anyLong(), any(), any(), any(), any(), any());
     }
 
     @Test
-    @DisplayName("UTCID01 - N: duyệt kế hoạch 2 đề xuất → Đã duyệt, 2 đề xuất Hoàn tất, báo trường và người lập (MSG11)")
+    @DisplayName("UTCID01 - N: duyệt kế hoạch 2 đề xuất → Đã duyệt, 2 đề xuất Hoàn tất, ghi quá trình duyệt, báo trường và người lập (MSG11)")
     void utcid01() {
         inPlan.addAll(List.of(p1, p2));
         ProcurementPlan result = service.approve(1L, "  Đồng ý mua sắm  ");
         assertThat(result.getStatus()).isEqualTo(Status.APPROVED);
         assertThat(result.getApprovedAt()).isNotNull();
         assertThat(result.getApprovalNote()).isEqualTo("Đồng ý mua sắm");
+        verify(workflow).log(ProcurementPlanService.RESOURCE, 1L, VoucherEvent.Action.APPROVE, VoucherStatus.PENDING,
+                VoucherStatus.APPROVED, ApprovalStep.MANAGING_BODY, "Đồng ý mua sắm");
         verify(workflow).complete(p1, PurchaseProposalService.RESOURCE, MESSAGE);
         verify(workflow).complete(p2, PurchaseProposalService.RESOURCE, MESSAGE);
         verify(notifications).notify(NotificationType.VOUCHER_RESULT, U_HUNG, NotificationLevel.SUCCESS,

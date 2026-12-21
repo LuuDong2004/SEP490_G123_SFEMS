@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Lịch mở cửa của phòng (206): thứ trong tuần theo ISO (1 = Thứ 2 … 7 = Chủ nhật) và buổi (SANG, CHIEU,
- * TOI). Lưu chuỗi cách dấu phẩy; trống = không giới hạn. Chỉ là thông tin trên hồ sơ phòng.
+ * Lịch mở cửa của phòng: thứ theo ISO (1 là Thứ 2, 7 là Chủ nhật) và buổi (SANG, CHIEU, TOI).
+ * Lưu thành chuỗi cách dấu phẩy, trống là không giới hạn.
  */
 public final class OpeningHours {
 
@@ -18,7 +18,7 @@ public final class OpeningHours {
     private OpeningHours() {
     }
 
-    /** Danh sách thứ → chuỗi lưu; rỗng hoặc đủ bảy ngày → {@code null}. */
+    /** Đổi danh sách thứ thành chuỗi lưu. Rỗng hoặc đủ bảy ngày thì trả {@code null}. */
     public static String joinDays(List<Integer> days) {
         if (days == null || days.isEmpty()) {
             return null;
@@ -37,7 +37,7 @@ public final class OpeningHours {
         return out.size() == 7 ? null : String.join(",", out);
     }
 
-    /** Danh sách buổi → chuỗi lưu; rỗng hoặc đủ ba buổi → {@code null}. */
+    /** Đổi danh sách buổi thành chuỗi lưu. Rỗng hoặc đủ ba buổi thì trả {@code null}. */
     public static String joinSessions(List<String> sessions) {
         if (sessions == null || sessions.isEmpty()) {
             return null;
@@ -66,17 +66,15 @@ public final class OpeningHours {
         return stored == null || stored.isBlank() ? List.of() : List.of(stored.split(","));
     }
 
-    /** Mở vào thứ này không. */
     public static boolean openOn(String storedDays, DayOfWeek day) {
         return storedDays == null || storedDays.isBlank() || days(storedDays).contains(day.getValue());
     }
 
-    /** Mở vào buổi này không. */
     public static boolean openAt(String storedSessions, String session) {
         return storedSessions == null || storedSessions.isBlank() || sessions(storedSessions).contains(session);
     }
 
-    /** "Thứ 2" … "Chủ nhật". */
+    /** Tên thứ bằng tiếng Việt, "Thứ 2" tới "Chủ nhật". */
     public static String dayName(DayOfWeek day) {
         return DayOfWeek.SUNDAY.equals(day) ? "Chủ nhật" : "Thứ " + (day.getValue() + 1);
     }

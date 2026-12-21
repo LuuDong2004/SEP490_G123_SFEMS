@@ -9,8 +9,8 @@ import tools.jackson.databind.deser.jdk.StringDeserializer;
 import tools.jackson.databind.module.SimpleModule;
 
 /**
- * Gắn {@link TextNormalizer} vào bộ đọc JSON: mọi ô chữ của mọi payload đi qua nó, nên không DTO nào phải tự
- * {@code trim()} và không ô nào bị quên. Spring Boot tự đăng ký mọi bean {@link JacksonModule}.
+ * Gắn {@link TextNormalizer} vào bộ đọc JSON để mọi chuỗi trong payload đều được chuẩn hoá, DTO không cần tự
+ * {@code trim()}. Spring Boot tự đăng ký mọi bean {@link JacksonModule}.
  */
 @Configuration(proxyBeanMethods = false)
 public class TextNormalizationConfig {

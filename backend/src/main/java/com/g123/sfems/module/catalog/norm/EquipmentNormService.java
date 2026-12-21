@@ -62,15 +62,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Dòng của Danh mục thiết bị dạy học tối thiểu. Quy tắc riêng:
- * <ul>
- *   <li>văn bản nguồn phải là văn bản CỦA CHÍNH bộ tiêu chuẩn đã chọn — kiểm lại sau mỗi lần đổi
- *       bộ hay đổi văn bản;</li>
- *   <li>chọn thiết bị mà để trống loại / môn / đơn vị thì lấy theo thiết bị;</li>
- *   <li>mã để trống thì cấp {@code DM-<cấp học>-NNNN}.</li>
- * </ul>
- */
+/** Dòng của danh mục thiết bị dạy học tối thiểu. Văn bản nguồn của dòng phải thuộc đúng bộ tiêu chuẩn của dòng. */
 @Service
 public class EquipmentNormService
         extends CatalogService<EquipmentNorm, EquipmentNormRequest, EquipmentNormPatchRequest> {
@@ -90,10 +82,7 @@ public class EquipmentNormService
     private final SchoolYearService schoolYears;
     private final DataChangeService dataChanges;
 
-    /**
-     * Bảng KHÔNG tính là "dòng đã được dùng" khi trỏ tới thiết bị của dòng: chính danh mục tối thiểu và danh mục thiết
-     * bị — còn lại (tài sản, phiếu, đề xuất, điều chỉnh của trường…) là đã dùng.
-     */
+    /** Các bảng không tính là "dòng đã được dùng" khi trỏ tới thiết bị của dòng. */
     private static final Set<String> NOT_USAGE = Set.of("equipment_norms", "equipment_catalogs");
 
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -141,13 +130,13 @@ public class EquipmentNormService
         Hibernate.initialize(item.getAdjustShared());
     }
 
-    /** Số dòng của mỗi môn, theo đúng bộ lọc của danh sách — đầu nhóm của màn danh mục tối thiểu. */
+    /** Số dòng và số thiết bị của mỗi môn theo bộ lọc của danh sách. */
     public record SubjectGroup(Long subjectId, String subjectCode, String subjectName, long count, long catalogs) {
     }
 
     /**
-     * Một lựa chọn của ô lọc "Chủ đề": chủ đề dạy học ({@code kind = topic}) hoặc nhóm của phụ lục
-     * ({@code kind = section} — với môn ghi chủ đề ở tiêu đề nhóm, như Tiếng Việt "Chủ đề 1: Tập viết").
+     * Một lựa chọn của ô lọc Chủ đề: chủ đề dạy học ({@code kind = topic}) hoặc nhóm của phụ lục ({@code kind = section}),
+     * vì có môn ghi chủ đề ở tiêu đề nhóm.
      */
     public record TopicOption(Long subjectId, String subjectName, String kind, String value, long count) {
     }
@@ -161,10 +150,7 @@ public class EquipmentNormService
         return super.create(request);
     }
 
-    /**
-     * Sửa nhiều dòng trong MỘT giao dịch — tất cả hoặc không gì. Mỗi dòng đi qua {@link #update}, nên
-     * luật "chỉ bộ nháp", phạm vi dòng và kiểm hợp lệ vẫn áp dụng y như sửa từng dòng.
-     */
+    /** Sửa nhiều dòng trong một transaction. Mỗi dòng đi qua {@link #update} nên mọi kiểm tra vẫn áp dụng. */
     @Transactional
     public int updateAll(List<EquipmentNormBatchRequest.Item> items) {
         for (EquipmentNormBatchRequest.Item item : items) {
@@ -174,21 +160,20 @@ public class EquipmentNormService
     }
 
     /**
-     * THAY các dòng của những môn có trong văn bản vừa đọc ({@code subjectIds}) bằng {@code rows} — một giao dịch,
-     * tất cả hoặc không gì; chỉ bộ NHÁP. Môn không có trong văn bản giữ nguyên. Xoá đi qua {@link #delete} (phạm vi
-     * dòng, luật nháp), thêm đi qua {@link #create} (kiểm trùng mã, kế thừa từ thiết bị). Trả số dòng đã xoá.
+     * Thay các dòng của những môn {@code subjectIds} bằng {@code rows} trong một transaction, trả số dòng đã xoá.
+     * Xoá và thêm đi qua {@link #delete}, {@link #create} nên mọi kiểm tra vẫn áp dụng. Môn khác giữ nguyên.
      */
     @Transactional
     public int replaceSubjects(Long standardId, java.util.Collection<Long> subjectIds, List<EquipmentNormRequest> rows) {
         EquipmentStandard standard = standards.get(standardId);
-        requireDraft(standard);
+        requireEditable(standard);
         List<Long> old = subjectIds.isEmpty() ? List.of() : entityManager().createQuery("""
                 SELECT n.id FROM EquipmentNorm n WHERE n.standard = :s AND n.subject.id IN :subjects""", Long.class)
                 .setParameter("s", standard).setParameter("subjects", subjectIds).getResultList();
         for (Long id : old) {
             delete(id);
         }
-        // Mã mới trùng mã của dòng vừa xoá (cùng môn, cùng số thứ tự): đẩy lệnh xoá xuống trước khi kiểm trùng.
+        // Dòng mới có thể trùng mã dòng vừa xoá nên phải flush lệnh xoá trước khi kiểm trùng.
         entityManager().flush();
         for (EquipmentNormRequest row : rows) {
             create(row);
@@ -196,21 +181,19 @@ public class EquipmentNormService
         return old.size();
     }
 
-    /** Mọi dòng khớp bộ lọc của danh sách, KHÔNG phân trang, theo thứ tự phụ lục — cho xuất Excel. */
+    /** Mọi dòng khớp bộ lọc, không phân trang, theo thứ tự phụ lục. Dùng cho xuất Excel. */
     @Transactional(readOnly = true)
     public List<EquipmentNorm> listAll(ListParams params) {
         return normRepository.findAll(listSpecification(params), Sort.by("sortOrder", "id"));
     }
 
     /**
-     * Nhập nhiều dòng vào một bộ NHÁP — tất cả hoặc không gì (một giao dịch). Mỗi dòng đi qua
-     * {@link #create}, nên luật "chỉ bộ nháp" và cấp mã / kiểm trùng mã vẫn áp dụng; thứ tự nối tiếp
-     * dòng cuối của bộ.
+     * Nhập nhiều dòng vào một bộ trong một transaction. Mỗi dòng đi qua {@link #create}, thứ tự nối tiếp dòng cuối của bộ.
      */
     @Transactional
     public int importRows(Long standardId, List<EquipmentNormRequest> rows) {
         EquipmentStandard standard = standards.get(standardId);
-        requireDraft(standard);
+        requireEditable(standard);
         Integer max = entityManager()
                 .createQuery("SELECT max(n.sortOrder) FROM EquipmentNorm n WHERE n.standard = :s", Integer.class)
                 .setParameter("s", standard)
@@ -229,11 +212,11 @@ public class EquipmentNormService
         Root<EquipmentNorm> root = query.from(EquipmentNorm.class);
         Join<EquipmentNorm, Subject> subject = root.join("subject", JoinType.LEFT);
         var predicate = listSpecification(params).toPredicate(root, query, cb);
-        // count = số DÒNG phụ lục; catalogs = số THIẾT BỊ khác nhau (một thiết bị có thể ghi ở nhiều chủ đề / lớp).
+        // count là số dòng phụ lục, catalogs là số thiết bị khác nhau (một thiết bị có thể ghi ở nhiều chủ đề / lớp).
         query.select(cb.tuple(subject.get("id"), subject.get("code"), subject.get("name"), cb.count(root),
                         cb.countDistinct(root.get("catalog"))))
                 .groupBy(subject.get("id"), subject.get("code"), subject.get("name"))
-                // Thứ tự môn như trong phụ lục: theo dòng đầu tiên của môn.
+                // Thứ tự môn theo dòng đầu tiên của môn trong phụ lục.
                 .orderBy(cb.asc(cb.min(root.get("sortOrder"))));
         if (predicate != null) {
             query.where(predicate);
@@ -246,7 +229,7 @@ public class EquipmentNormService
         return result;
     }
 
-    /** Chủ đề và nhóm của một bộ tiêu chuẩn, theo thứ tự phụ lục — các lựa chọn của ô lọc Chủ đề. */
+    /** Chủ đề và nhóm của một bộ tiêu chuẩn, theo thứ tự phụ lục. */
     @Transactional(readOnly = true)
     public List<TopicOption> topics(Long standardId) {
         List<TopicOption> result = new ArrayList<>();
@@ -274,7 +257,7 @@ public class EquipmentNormService
     @Override
     protected void applyCreate(EquipmentNorm item, EquipmentNormRequest request) {
         item.setStandard(standards.get(request.standard().id()));
-        requireDraft(item.getStandard());
+        requireEditable(item.getStandard());
         item.setCatalog(ref(request.catalog(), catalogs::get));
         item.setEquipmentType(ref(request.equipmentType(), equipmentTypes::get));
         item.setSubject(ref(request.subject(), subjects::get));
@@ -301,7 +284,7 @@ public class EquipmentNormService
         }
         inheritFromCatalog(item);
         applyBasis(item, request.legalDocument());
-        // Danh mục tối thiểu là cấp cao nhất: dòng mới tự có thiết bị chuẩn (cùng cấp + môn + tên thì dùng lại), mã tự cấp.
+        // Bộ đang áp dụng: dòng mới tự gắn thiết bị chuẩn, cùng cấp + môn + tên thì dùng lại.
         if (item.getCatalog() == null && item.getStandard().getStatus() == StandardStatus.ACTIVE
                 && item.getStandard().getEducationLevel() != null) {
             item.setCatalog(catalogs.ensureForStandard(item.getStandard().getEducationLevel(), item.getSubject(),
@@ -313,7 +296,7 @@ public class EquipmentNormService
         applyAdjustment(item, request.adjustment());
     }
 
-    /** Sửa một dòng là sửa luôn thiết bị chuẩn của nó, và tên của các dòng khác cùng thiết bị (định mức theo lớp). */
+    /** Sửa một dòng thì cập nhật luôn thiết bị chuẩn của nó và tên các dòng khác cùng thiết bị. */
     @Override
     @Transactional
     public EquipmentNorm update(Long id, EquipmentNormPatchRequest request) {
@@ -332,7 +315,7 @@ public class EquipmentNormService
         return item;
     }
 
-    /** Xoá dòng cuối cùng của một thiết bị chuẩn thì thiết bị cũng rời danh mục (xoá hẳn nếu chưa nơi nào dùng). */
+    /** Xoá dòng cuối cùng của một thiết bị chuẩn thì thiết bị cũng rời danh mục tối thiểu. */
     @Override
     @Transactional
     public EquipmentNorm delete(Long id) {
@@ -359,13 +342,13 @@ public class EquipmentNormService
 
     @Override
     protected void applyUpdate(EquipmentNorm item, EquipmentNormPatchRequest request) {
-        requireDraft(item.getStandard());
+        requireEditable(item.getStandard());
         applyBasis(item, request.legalDocument());
         if (request.standard() != null && request.standard().id() != null) {
             item.setStandard(standards.get(request.standard().id()));
-            requireDraft(item.getStandard());
+            requireEditable(item.getStandard());
         }
-        // Ba trạng thái cho tham chiếu tuỳ chọn: vắng là để nguyên, id null là xoá.
+        // Không gửi là để nguyên, id null là xoá.
         if (request.catalog() != null) {
             item.setCatalog(ref(request.catalog(), catalogs::get));
         }
@@ -430,26 +413,25 @@ public class EquipmentNormService
             item.setSourceDocument(documentOf(item.getStandard(), request.sourceDocument()));
         } else if (item.getSourceDocument() != null
                 && !item.getSourceDocument().getStandard().getId().equals(item.getStandard().getId())) {
-            // Đổi bộ mà không chọn lại văn bản: văn bản cũ thuộc bộ khác, bỏ đi.
+            // Đổi bộ mà không chọn lại văn bản thì bỏ văn bản cũ vì nó thuộc bộ khác.
             item.setSourceDocument(null);
         }
         inheritFromCatalog(item);
         requireQuantityAndGrades(item);
-        // Điều chỉnh là cấu hình của Sở trên dòng đang áp dụng — sửa trực tiếp, có hiệu lực ngay, nhật ký giữ lại.
+        // Điều chỉnh sửa trực tiếp trên dòng đang áp dụng, có hiệu lực ngay.
         if (request.adjustment() != null) {
             applyAdjustment(item, request.adjustment());
         }
     }
 
-    /** Lớp của từng cấp học — cùng bảng với {@code AppendixParser} (đọc phụ lục thông tư). */
+    /** Lớp của từng cấp học, phải khớp với {@link AppendixParser}. */
     private static final java.util.Map<String, java.util.Set<Integer>> LEVEL_GRADES = java.util.Map.of(
             "TH", java.util.Set.of(1, 2, 3, 4, 5), "THCS", java.util.Set.of(6, 7, 8, 9),
             "THPT", java.util.Set.of(10, 11, 12));
 
     /**
-     * Số tối thiểu phải hợp đơn vị (0,5 "cái" là gõ nhầm — đơn vị chia được như kg, lít mới nhận số lẻ), và "Lớp áp dụng"
-     * phải là lớp của cấp học của bộ, không lặp: "6" trong bộ THPT không khớp lớp nào nên dòng thành không ai đếm.
-     * Kiểm SAU khi kế thừa từ thiết bị chuẩn — đơn vị có thể đến từ đó.
+     * Số tối thiểu phải hợp đơn vị (0,5 "cái" là nhập nhầm), lớp áp dụng phải thuộc cấp học của bộ và không lặp.
+     * Phải gọi sau {@link #inheritFromCatalog} vì đơn vị có thể lấy từ thiết bị chuẩn.
      */
     private static void requireQuantityAndGrades(EquipmentNorm item) {
         if (item.getUnit() != null && !Unit.accepts(item.getUnit(), item.getMinQuantity())) {
@@ -477,7 +459,7 @@ public class EquipmentNormService
         }
     }
 
-    /** Tài khoản của một trường chỉ thấy dòng định mức thuộc bộ tiêu chuẩn của CẤP HỌC trường mình. */
+    /** Tài khoản trường chỉ thấy dòng thuộc bộ tiêu chuẩn của cấp học trường mình. */
     private Specification<EquipmentNorm> levelScope() {
         Long levelId = callerLevel.educationLevelId();
         return levelId == null ? Specification.unrestricted()
@@ -485,9 +467,8 @@ public class EquipmentNormService
     }
 
     /**
-     * Lọc: {@code standard.id}, {@code catalog.id}, {@code equipmentType.id}, {@code subject.id}, {@code sourceDocument.id};
-     * {@code gradeLevel=7} — dòng dùng cho lớp 7 (kể cả dòng không ghi lớp, tức mọi lớp);
-     * {@code target=teacher|student} — đối tượng sử dụng; {@code normBasis=PER_CLASS}…
+     * Bộ lọc riêng. {@code gradeLevel=7} lấy cả dòng không ghi lớp (mọi lớp), {@code target=teacher|student} là đối tượng
+     * sử dụng, {@code at} / {@code upcoming} xem {@link #dateScope}.
      */
     @Override
     protected Specification<EquipmentNorm> extraFilters(ListParams params) {
@@ -497,7 +478,7 @@ public class EquipmentNormService
                 CatalogSpecifications.referenceFilter(params, "catalog"),
                 CatalogSpecifications.referenceFilter(params, "equipmentType"),
                 CatalogSpecifications.referenceFilter(params, "subject"),
-                // Lọc theo căn cứ (thông tư của dòng) — trưởng nhóm 17/11/2026.
+                // Căn cứ: thông tư của dòng.
                 CatalogSpecifications.referenceFilter(params, "sourceDocument")));
         for (ListParams.Criterion c : params.filters()) {
             if (c.value() == null || c.value().isBlank()) {
@@ -522,15 +503,15 @@ public class EquipmentNormService
                         specs.add((root, q, cb) -> cb.isTrue(root.get(field)));
                     }
                 }
-                // Ô lọc Chủ đề: đúng chủ đề / đúng nhóm của phụ lục (giá trị lấy từ /topics).
+                // Giá trị lấy từ /topics.
                 case "topic", "sectionName" -> specs.add((root, q, cb) -> cb.equal(root.get(c.field()), c.value()));
-                // standardStatus=ACTIVE: chỉ dòng của bộ đang áp dụng (hồ sơ thiết bị — không lặp theo các phiên bản).
+                // Chỉ lấy dòng của bộ đang áp dụng, để hồ sơ thiết bị không lặp dòng của các bộ cũ.
                 case "standardStatus" -> specs.add((root, q, cb) -> cb.equal(
                         root.get("standard").get("status").as(String.class), c.value().toUpperCase()));
                 case "normBasis" -> specs.add((root, q, cb) -> cb.equal(root.get("normBasis").as(String.class),
                         c.value().toUpperCase()));
-                // Hiệu lực: active = còn áp dụng hôm nay; stopped = Sở đã ngừng (có văn bản căn cứ ngừng, kể cả ngừng từ
-                // năm học sau); expired = đã qua ngày thôi áp dụng mà không do Sở ngừng.
+                // active: còn áp dụng hôm nay. stopped: Sở đã ngừng, kể cả ngừng từ năm học sau.
+                // expired: đã qua ngày thôi áp dụng mà không do Sở ngừng.
                 case "validity" -> {
                     LocalDate today = LocalDate.now(VN);
                     switch (c.value()) {
@@ -543,7 +524,7 @@ public class EquipmentNormService
                         }
                     }
                 }
-                // Điều chỉnh: true = được phép (kiểu khác NONE), false = không được phép.
+                // true: kiểu điều chỉnh khác NONE.
                 case "adjustable" -> {
                     boolean allowed = "true".equalsIgnoreCase(c.value());
                     specs.add((root, q, cb) -> allowed ? cb.notEqual(root.get("adjustKind"), AdjustKind.NONE)
@@ -560,8 +541,8 @@ public class EquipmentNormService
     }
 
     /**
-     * {@code at=YYYY-MM-DD}: dòng áp dụng vào ngày đó; thêm {@code upcoming=true} thì kèm dòng bắt đầu SAU ngày đó (thay
-     * đổi sắp áp dụng). Không có {@code at} mà lọc {@code standardStatus=ACTIVE} thì là hôm nay. Bộ nháp không lọc ngày.
+     * {@code at=YYYY-MM-DD} lấy dòng áp dụng vào ngày đó, thêm {@code upcoming=true} thì kèm dòng bắt đầu sau ngày đó.
+     * Không có {@code at} mà lọc {@code standardStatus=ACTIVE} thì tính theo hôm nay. Bộ nháp không lọc ngày.
      */
     private static Specification<EquipmentNorm> dateScope(ListParams params) {
         String at = null;
@@ -587,14 +568,14 @@ public class EquipmentNormService
         }
         boolean future = upcoming;
         return (root, q, cb) -> {
-            // Ngày áp dụng chỉ để biết (danh sách phẳng): chỉ dòng đã thôi áp dụng bị loại.
+            // Chỉ loại dòng đã thôi áp dụng. Dòng có ngày bắt đầu ở tương lai vẫn hiện.
             var on = cb.or(cb.isNull(root.get("effectiveTo")), cb.greaterThan(root.get("effectiveTo"), day));
             var draft = cb.equal(root.get("standard").get("status"), StandardStatus.DRAFT);
             return future ? cb.or(draft, on, cb.greaterThan(root.get("effectiveFrom"), day)) : cb.or(draft, on);
         };
     }
 
-    /** Loại, môn, đơn vị để trống thì theo thiết bị đã chọn — một thiết bị chỉ khai một lần. */
+    /** Loại, môn, đơn vị để trống thì lấy theo thiết bị đã chọn. */
     private static void inheritFromCatalog(EquipmentNorm item) {
         EquipmentCatalog catalog = item.getCatalog();
         if (catalog == null) {
@@ -611,19 +592,16 @@ public class EquipmentNormService
         }
     }
 
-    /**
-     * Bộ đang áp dụng chỉ xoá được dòng CHƯA được dùng ở đâu (thường là nhập nhầm) — dòng đã có trường dùng thì ngừng áp
-     * dụng từ một năm học ({@link #stop}), không xoá.
-     */
+    /** Bộ đang áp dụng chỉ xoá được dòng chưa trường nào dùng. Dòng đã dùng thì ngừng áp dụng bằng {@link #stop}. */
     @Override
     protected void beforeDelete(EquipmentNorm item) {
-        requireDraft(item.getStandard());
+        requireEditable(item.getStandard());
         if (item.getStandard().getStatus() == StandardStatus.ACTIVE && inUse(item)) {
             throw new ConflictException("Thiết bị đã được trường dùng — không xoá được, chỉ ngừng áp dụng.");
         }
     }
 
-    /** Dòng đã được dùng: thiết bị của nó có tài sản, phiếu, đề xuất, điều chỉnh của trường… trỏ tới. */
+    /** Dòng đã được dùng chưa: thiết bị của nó có phiếu, đề xuất, điều chỉnh, thiết bị của trường… trỏ tới. */
     @Transactional(readOnly = true)
     public boolean inUse(Long id) {
         return inUse(get(id));
@@ -634,9 +612,8 @@ public class EquipmentNormService
     }
 
     /**
-     * Ngừng áp dụng một dòng từ một năm học, theo văn bản căn cứ: ngày thôi áp dụng = ĐÚNG ngày bắt đầu năm học đó
-     * (trưởng nhóm 20/11/2026; {@code effective_to} không tính — từ ngày đó dòng không còn áp dụng).
-     * Đủ / thiếu và báo cáo bỏ dòng từ đó ({@code effective_to}); báo cáo đã lưu và tài sản của trường không đổi.
+     * Ngừng áp dụng một dòng từ một năm học. {@code effective_to} là ngày bắt đầu năm học đó, từ ngày này dòng không còn
+     * áp dụng nên tính đủ / thiếu và báo cáo bỏ qua. Báo cáo đã lưu và thiết bị của trường không đổi.
      */
     @Transactional
     public EquipmentNorm stop(Long id, IdRef legalRef, IdRef yearRef) {
@@ -645,10 +622,10 @@ public class EquipmentNormService
             throw new FieldValidationException("standard", "Chỉ ngừng được dòng của bộ đang áp dụng");
         }
         if (legalRef == null || legalRef.id() == null) {
-            throw new FieldValidationException("legalDocument", "Chọn văn bản căn cứ");
+            throw new FieldValidationException("legalDocument", "Vui lòng chọn văn bản căn cứ");
         }
         if (yearRef == null || yearRef.id() == null) {
-            throw new FieldValidationException("schoolYear", "Chọn năm học");
+            throw new FieldValidationException("schoolYear", "Vui lòng chọn năm học");
         }
         SchoolYear year = schoolYears.get(yearRef.id());
         if (year.getStartDate() == null) {
@@ -670,7 +647,6 @@ public class EquipmentNormService
 
     private ApplicationEventPublisher events;
 
-    /** Tiêm qua setter — báo dòng đổi cho điều chỉnh của trường (bước 9). */
     @Autowired
     void setEvents(ApplicationEventPublisher events) {
         this.events = events;
@@ -682,7 +658,7 @@ public class EquipmentNormService
         }
     }
 
-    /** Các nhóm "chọn trong nhóm" của một môn trong một bộ, theo thứ tự phụ lục — lựa chọn của ô Nhóm. */
+    /** Các nhóm "chọn trong nhóm" của một môn trong một bộ, theo thứ tự phụ lục. */
     @Transactional(readOnly = true)
     public List<AdjustGroup> adjustGroups(Long standardId, Long subjectId) {
         var query = entityManager().createQuery("""
@@ -703,8 +679,8 @@ public class EquipmentNormService
     }
 
     /**
-     * Gán điều chỉnh (thay cả khối). Kiểu nào chỉ giữ ô của kiểu đó; trừ NONE, luôn bắt buộc câu căn cứ trong thông tư.
-     * Tập thiết bị dùng chung là bảng nối — bộ ghi nhật ký tự động không thấy, nên ghi tay một dòng.
+     * Gán điều chỉnh, thay cả khối. Mỗi kiểu chỉ giữ ô của kiểu đó, trừ NONE đều bắt buộc có câu căn cứ trong thông tư.
+     * Thiết bị dùng chung nằm ở bảng nối, nhật ký tự động không ghi được nên phải ghi tay.
      */
     private void applyAdjustment(EquipmentNorm item, NormAdjustmentRequest a) {
         AdjustKind kind = a == null || a.kind() == null ? AdjustKind.NONE : a.kind();
@@ -724,7 +700,7 @@ public class EquipmentNormService
         if (kind != AdjustKind.NONE) {
             String basisText = blankToNull(a.basisText());
             if (basisText == null) {
-                throw new FieldValidationException("adjustment.basisText", "Nhập câu căn cứ trong thông tư");
+                throw new FieldValidationException("adjustment.basisText", "Vui lòng nhập câu căn cứ trong thông tư");
             }
             item.setAdjustBasisText(basisText.trim());
         }
@@ -735,7 +711,7 @@ public class EquipmentNormService
                         a.quantity(), a.basis(), a.basisSize());
                 String condition = blankToNull(a.condition());
                 if (condition == null) {
-                    throw new FieldValidationException("adjustment.condition", "Nhập khi nào được giảm");
+                    throw new FieldValidationException("adjustment.condition", "Vui lòng nhập khi nào được giảm");
                 }
                 item.setAdjustQuantity(a.quantity());
                 item.setAdjustBasis(a.basis());
@@ -747,7 +723,7 @@ public class EquipmentNormService
                 String text = blankToNull(a.substituteText());
                 if (by == null && text == null) {
                     throw new FieldValidationException("adjustment.substituteCatalog",
-                            "Chọn thiết bị hoặc ghi hình thức thay thế");
+                            "Vui lòng chọn thiết bị hoặc ghi hình thức thay thế");
                 }
                 if (by != null && text != null) {
                     throw new FieldValidationException("adjustment.substituteText",
@@ -771,13 +747,13 @@ public class EquipmentNormService
                     shared.add(catalogs.get(r.id()));
                 }
                 if (shared.isEmpty()) {
-                    throw new FieldValidationException("adjustment.shared", "Chọn ít nhất một thiết bị dùng chung");
+                    throw new FieldValidationException("adjustment.shared", "Vui lòng chọn ít nhất một thiết bị dùng chung");
                 }
             }
             case CHOOSE_IN_GROUP -> {
                 String group = blankToNull(a.group());
                 if (group == null) {
-                    throw new FieldValidationException("adjustment.group", "Chọn hoặc đặt tên nhóm");
+                    throw new FieldValidationException("adjustment.group", "Vui lòng chọn hoặc đặt tên nhóm");
                 }
                 if (a.groupPick() == null || a.groupPick() < 1) {
                     throw new FieldValidationException("adjustment.groupPick", "Số được chọn ít nhất là 1");
@@ -798,8 +774,8 @@ public class EquipmentNormService
     }
 
     /**
-     * Nhóm "chọn trong nhóm": số được chọn phải ít hơn số thiết bị của nhóm (nhóm mới một thiết bị thì chờ thêm thiết bị
-     * vào mới kiểm được), và là số CHUNG của cả nhóm — lưu một dòng là đặt cho mọi dòng cùng nhóm.
+     * Số được chọn phải ít hơn số thiết bị của nhóm (nhóm mới có một thiết bị thì chưa kiểm được).
+     * Số này chung cho cả nhóm nên lưu một dòng là cập nhật mọi dòng cùng nhóm.
      */
     private void syncGroup(EquipmentNorm item) {
         String sameGroup = "n.standard = :s AND n.adjustKind = :kind AND lower(n.adjustGroup) = lower(:g)"
@@ -825,7 +801,7 @@ public class EquipmentNormService
         update.setParameter("pick", item.getAdjustGroupPick()).executeUpdate();
     }
 
-    /** "THCS-20-014, THCS-20-015" — giá trị trên nhật ký của tập dùng chung. */
+    /** Giá trị ghi nhật ký của tập dùng chung, ví dụ "THCS-20-014, THCS-20-015". */
     private static String sharedText(Collection<EquipmentCatalog> items) {
         String text = items.stream().map(c -> Objects.requireNonNullElse(c.getCode(), c.getName()))
                 .sorted(Comparator.naturalOrder()).collect(Collectors.joining(", "));
@@ -833,14 +809,13 @@ public class EquipmentNormService
     }
 
     /**
-     * Xoá khỏi danh mục theo văn bản căn cứ: ghi văn bản (và ngày hiệu lực của nó) lên dòng trước — nhật ký giữ lại
-     * "xoá theo văn bản nào" — rồi xoá.
+     * Xoá một dòng theo văn bản căn cứ. Ghi văn bản và ngày hiệu lực lên dòng trước khi xoá để nhật ký giữ lại căn cứ.
      */
     @Transactional
     public EquipmentNorm remove(Long id, IdRef legalRef) {
         EquipmentNorm item = getWritable(id);
         if (legalRef == null || legalRef.id() == null) {
-            throw new FieldValidationException("legalDocument", "Chọn văn bản căn cứ của lần xoá");
+            throw new FieldValidationException("legalDocument", "Vui lòng chọn văn bản căn cứ của lần xoá");
         }
         LegalDocument legal = legalDocuments.get(legalRef.id());
         item.setEndDocument(standardDocumentFor(item.getStandard(), legal));
@@ -851,22 +826,25 @@ public class EquipmentNormService
     }
 
     /**
-     * Thêm / sửa ở bộ đang áp dụng phải có văn bản căn cứ (danh mục Văn bản quy định): văn bản thành căn cứ của dòng,
-     * ngày hiệu lực của văn bản thành ngày áp dụng của dòng. Bộ nháp (nhập phụ lục) không bắt.
+     * Gán văn bản căn cứ cho dòng, ngày hiệu lực của văn bản thành ngày áp dụng của dòng. Bộ đang áp dụng bắt buộc có.
+     * Bộ nháp không gửi văn bản (nhập Excel, đọc phụ lục) thì giữ căn cứ đang có.
      */
     private void applyBasis(EquipmentNorm item, IdRef legalRef) {
-        if (item.getStandard() == null || item.getStandard().getStatus() != StandardStatus.ACTIVE) {
+        if (item.getStandard() == null) {
             return;
         }
         if (legalRef == null || legalRef.id() == null) {
-            throw new FieldValidationException("legalDocument", "Chọn văn bản căn cứ");
+            if (item.getStandard().getStatus() == StandardStatus.ACTIVE) {
+                throw new FieldValidationException("legalDocument", "Vui lòng chọn văn bản căn cứ");
+            }
+            return;
         }
         LegalDocument legal = legalDocuments.get(legalRef.id());
         item.setSourceDocument(standardDocumentFor(item.getStandard(), legal));
         item.setEffectiveFrom(legal.getEffectiveFrom());
     }
 
-    /** Văn bản trong căn cứ của bộ, khớp số hiệu với văn bản đã chọn; chưa có thì thêm vào (vai trò sửa đổi). */
+    /** Văn bản của bộ khớp số hiệu với văn bản đã chọn, chưa có thì thêm vào với vai trò sửa đổi. */
     private EquipmentStandardDocument standardDocumentFor(EquipmentStandard standard, LegalDocument legal) {
         for (EquipmentStandardDocument d : standard.getDocuments()) {
             if (d.getDocumentNo() != null && d.getDocumentNo().trim().equalsIgnoreCase(legal.getCode().trim())) {
@@ -887,7 +865,7 @@ public class EquipmentNormService
         return d;
     }
 
-    /** Mã dòng chỉ cần duy nhất TRONG một bộ: bộ mới chép nguyên mã của bộ cũ. */
+    /** Mã dòng chỉ duy nhất trong một bộ, vì bộ mới chép nguyên mã của bộ cũ. */
     @Override
     protected Optional<EquipmentNorm> findSameCode(EquipmentNorm item, String code) {
         if (item == null || item.getStandard() == null) {
@@ -899,24 +877,14 @@ public class EquipmentNormService
                 .getResultList().stream().findFirst();
     }
 
-    /**
-     * Thiết bị đi theo BỘ, bộ đi theo văn bản: chỉ bộ NHÁP mới thêm / sửa / xoá thiết bị được. Bộ đang
-     * áp dụng (hay đã hết hiệu lực) là căn cứ của dữ liệu đã có — đổi thiết bị là lập bộ mới theo văn
-     * bản mới (`POST /equipment_standards/{id}/revise`), sửa trong bản nháp rồi áp dụng.
-     */
-    private static void requireDraft(EquipmentStandard standard) {
-        // Danh sách phẳng: bộ đang áp dụng thêm / sửa / xoá trực tiếp (không còn bản nháp); bộ đã hết hiệu lực chỉ xem.
-        if (standard != null && standard.getStatus() == StandardStatus.ACTIVE) {
-            return;
-        }
-        if (standard != null && standard.getStatus() != StandardStatus.DRAFT) {
-            throw new FieldValidationException("standard", standard.getStatus() == StandardStatus.ACTIVE
-                    ? "Bộ đang áp dụng theo văn bản căn cứ — muốn thay đổi thiết bị, lập bộ mới theo văn bản mới."
-                    : "Bộ đã hết hiệu lực — chỉ xem, không sửa.");
+    /** Bộ nháp và bộ đang áp dụng được thêm / sửa / xoá dòng, bộ đã hết hiệu lực thì chỉ xem. */
+    private static void requireEditable(EquipmentStandard standard) {
+        if (standard != null && standard.getStatus() == StandardStatus.RETIRED) {
+            throw new FieldValidationException("standard", "Bộ đã hết hiệu lực — chỉ xem, không sửa.");
         }
     }
 
-    /** {@code DM-THCS-0712}: số lớn nhất đang có của cấp + 1. */
+    /** Mã kế tiếp của cấp học, ví dụ {@code DM-THCS-0712}. */
     private String nextCode(EquipmentStandard standard) {
         String level = standard.getEducationLevel() == null ? "KHAC" : standard.getEducationLevel().getCode();
         String prefix = "DM-" + level + "-";

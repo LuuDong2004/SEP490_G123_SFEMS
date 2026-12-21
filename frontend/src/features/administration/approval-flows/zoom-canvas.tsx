@@ -8,13 +8,10 @@ const MAX = 1.6;
 const clamp = (z: number) => Math.min(MAX, Math.max(MIN, z));
 
 /**
- * Khung sơ đồ thu phóng được, như các công cụ vẽ quy trình: lăn chuột để thu phóng quanh con trỏ, kéo nền để
- * di chuyển, nút ở góc dưới để thu / phóng / vừa khung. Không có thanh cuộn — sơ đồ to hơn khung thì kéo.
- *
- * Kéo NỀN mới di chuyển; bấm lên một nút của sơ đồ (thẻ bước, nút "+") thì để nguyên cho nút đó — thẻ bước
- * dùng kéo thả HTML5 riêng, hai thứ không được giành nhau.
- *
- * `fitKey` đổi (vd. thêm / bỏ nhánh) thì tự vừa khung lại.
+ * Khung sơ đồ thu phóng được: lăn chuột để thu phóng quanh con trỏ, kéo nền để di chuyển, nút ở góc dưới để thu,
+ * phóng, vừa khung.
+ * Bấm vào nút hay thẻ trong sơ đồ thì không di chuyển khung, vì thẻ bước dùng kéo thả HTML5 riêng.
+ * `fitKey` đổi thì tự vừa khung lại.
  */
 export function ZoomCanvas({ children, fitKey, className }: { children: ReactNode; fitKey?: string; className?: string }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -23,7 +20,7 @@ export function ZoomCanvas({ children, fitKey, className }: { children: ReactNod
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
 
-  /** Vừa khung: thu nhỏ cho lọt cả sơ đồ (không phóng quá 100%), rồi đặt vào giữa. */
+  /** Thu nhỏ cho vừa cả sơ đồ (không phóng quá 100%) rồi căn giữa. */
   const fit = useCallback(() => {
     const f = frame.current;
     const c = content.current;
@@ -38,7 +35,7 @@ export function ZoomCanvas({ children, fitKey, className }: { children: ReactNod
     fit();
   }, [fit, fitKey]);
 
-  /** Thu phóng quanh một điểm của khung (con trỏ, hoặc giữa khung khi bấm nút). */
+  /** Thu phóng quanh một điểm của khung, mặc định là giữa khung. */
   const zoomAt = useCallback((next: number, cx?: number, cy?: number) => {
     const f = frame.current;
     if (!f) return;
@@ -51,7 +48,7 @@ export function ZoomCanvas({ children, fitKey, className }: { children: ReactNod
     });
   }, []);
 
-  // Lăn chuột: phải gắn listener không-passive thì mới chặn được trang cuộn theo.
+  // Phải gắn listener không passive mới chặn được trang cuộn theo.
   useEffect(() => {
     const f = frame.current;
     if (!f) return;
@@ -76,7 +73,7 @@ export function ZoomCanvas({ children, fitKey, className }: { children: ReactNod
     <div
       ref={frame}
       onPointerDown={(e) => {
-        // Chỉ kéo khi bấm vào NỀN — không phải vào thẻ, nút hay ô nhập trong sơ đồ.
+        // Chỉ kéo khi bấm vào nền, không phải thẻ, nút hay ô nhập trong sơ đồ.
         if (e.button !== 0 || (e.target as HTMLElement).closest("button, [draggable=true], input, [role=menu]")) return;
         drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -103,22 +100,17 @@ export function ZoomCanvas({ children, fitKey, className }: { children: ReactNod
         {children}
       </div>
 
-      {/* Điều khiển thu phóng, góc dưới phải. */}
       <div className="bg-card shadow-e2 absolute right-3 bottom-3 flex items-center gap-0.5 rounded-lg border p-0.5" onPointerDown={(e) => e.stopPropagation()}>
-        {/* Nút "Thu nhỏ" */}
         <button type="button" className={button} onClick={() => zoomAt(zoom / 1.2)} aria-label="Thu nhỏ" title="Thu nhỏ">
           <Minus />
         </button>
-        {/* Nút "Về 100%" */}
         <button type="button" className="text-muted-foreground hover:bg-muted w-12 rounded-md py-1 text-xs tabular-nums" onClick={() => zoomAt(1)} title="Về 100%">
           {Math.round(zoom * 100)}%
         </button>
-        {/* Nút "Phóng to" */}
         <button type="button" className={button} onClick={() => zoomAt(zoom * 1.2)} aria-label="Phóng to" title="Phóng to">
           <Plus />
         </button>
         <span className="bg-border mx-0.5 h-4 w-px" />
-        {/* Nút "Vừa khung" */}
         <button type="button" className={button} onClick={fit} aria-label="Vừa khung" title="Vừa khung">
           <Maximize2 />
         </button>

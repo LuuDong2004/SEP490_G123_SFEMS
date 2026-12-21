@@ -9,8 +9,8 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 
 /**
- * Loại phiếu bị khoá khi trường đang kiểm kê — cùng danh sách với `InventoryFreeze.TOUCHES` ở máy chủ.
- * Máy chủ là nơi chặn; dải này chỉ nói TRƯỚC để người lập khỏi lập xong cả phiếu rồi mới biết (E2E-02).
+ * Loại phiếu bị khoá khi trường đang kiểm kê, cùng danh sách với `InventoryFreeze.TOUCHES` ở backend.
+ * Backend là nơi chặn, dải này chỉ báo trước cho người lập.
  */
 const FROZEN_RESOURCES = new Set(["equipment_intakes"]);
 
@@ -21,11 +21,11 @@ type ActiveInventory = {
   status: "DRAFT" | "PENDING" | "APPROVED";
   roomName: string | null;
   canOpen: boolean;
-  /** Kiểm kê toàn một cơ sở (tài khoản một cơ sở lập, không chọn phòng). */
+  /** Cơ sở đang kiểm kê, khi tài khoản một cơ sở lập phiếu mà không chọn phòng. */
   campusName?: string | null;
 };
 
-/** Dải cảnh báo khi trường có phiếu kiểm kê chưa duyệt xong (nháp hoặc chờ duyệt). Chỉ tài khoản của trường. */
+/** Dải cảnh báo khi trường có phiếu kiểm kê chưa duyệt xong. Chỉ hiện với tài khoản của trường. */
 export function InventoryFreezeNotice({ resource, className }: { resource: string | undefined; className?: string }) {
   const { perspective } = usePerspective();
   const enabled = perspective === "school" && !!resource && FROZEN_RESOURCES.has(resource);
@@ -38,13 +38,11 @@ export function InventoryFreezeNotice({ resource, className }: { resource: strin
   if (!enabled) return null;
   if (!data?.length) return null;
   const s = data.find((item) => item.roomName == null && !item.campusName) ?? data.find((item) => item.roomName == null) ?? data[0];
-  // Tên phòng thường đã có chữ "Phòng" ("Phòng thí nghiệm") — không ghi thành "phòng Phòng thí nghiệm".
+  // Tên phòng thường đã có chữ "Phòng" nên không thêm lần nữa.
   const scope = s.roomName
     ? /^phòng\s/i.test(s.roomName) ? s.roomName : `phòng ${s.roomName}`
     : s.campusName ? `cơ sở ${s.campusName}` : "cả trường";
   const what = s.code ?? `phiếu nháp “${s.title}”`;
-  // Một dòng ngắn nói chuyện gì + trạng thái; dòng nhỏ nói hệ quả; nút mở phiếu tách riêng bên phải — không để cả
-  // đoạn văn màu cam dài hết bề ngang.
   return (
     <div role="status" className={cn("bg-card shadow-e1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3.5 py-2.5", className)}>
       <span className="bg-warning-subtle text-warning-text grid size-8 shrink-0 place-items-center rounded-md" aria-hidden>
@@ -63,7 +61,6 @@ export function InventoryFreezeNotice({ resource, className }: { resource: strin
         </p>
       </div>
       {s.canOpen ? (
-        // Nút "Mở phiếu kiểm kê"
         <Button asChild size="sm" variant="outline" className="shrink-0">
           <Link to={`/inventory-sessions/show/${s.id}`}>
             Mở phiếu kiểm kê

@@ -8,21 +8,17 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Tài liệu API ở {@code /swagger-ui.html}: mọi endpoint, tham số, kiểu trả về — sinh từ chính code
- * nên không lệch khỏi API thật. Xác thực bằng access token Bearer của tài khoản người dùng
- * ({@code POST /api/auth/login}).
- */
+/** Tài liệu API ở {@code /swagger-ui.html}, sinh từ code. Xác thực bằng access token của {@code POST /api/auth/login}. */
 @Configuration
 public class OpenApiConfig {
 
     private static final String BEARER = "bearer";
 
     @Bean
-    OpenAPI qltbOpenApi() {
+    OpenAPI sfemsOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("QLTB — API quản lý cơ sở vật chất và thiết bị trường học")
+                        .title("SFEMS — API quản lý cơ sở vật chất và thiết bị trường học")
                         .version("1.0")
                         .description("""
                                 Danh sách là `GET /api/{resource}?_start=&_end=&_sort=&_order=&{field}{_op}=`, trả mảng JSON, \

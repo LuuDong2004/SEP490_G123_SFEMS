@@ -42,12 +42,7 @@ import { RoleDataScopes } from "@/features/administration/roles/data-scopes";
 import { USER_TYPE_LABELS } from "@/domains/user/types";
 import type { UserType } from "@/domains/portal/types";
 
-/**
- * A read-only label-and-value pair in the details panel.
- *
- * Deliberately the same shape as the one on every show page, so a fact reads
- * identically whether you are looking at a role or changing one.
- */
+/** Một cặp nhãn và giá trị chỉ đọc, cùng dạng với các trang xem. */
 function Field({
   label,
   children,
@@ -64,22 +59,9 @@ function Field({
 }
 
 /**
- * Editing a role.
- *
- * Three parts, and the split follows what each one *is*. On top, the short form
- * of what a role is called, beside a panel of the facts about it that are not
- * fields at all. Below them, the two things a role actually grants sit as tabs,
- * because they answer questions of different shapes about the same subject: a
- * permission decides whether an endpoint answers this role at all, a data scope
- * decides which rows it answers with. Reading one without the other gives half
- * a picture, and until now they were a navigation apart.
- *
- * **The tabs do not share a save.** Details and permissions are fields of this
- * form and go up together when Save is pressed; a data scope is a row in
- * another resource, with its own compiler, its own `422` naming the node at
- * fault, and its own audit trail, so each is written the moment its dialog is
- * submitted. `data-scopes.tsx` explains why folding them together would cost
- * more than it saved.
+ * Màn sửa vai trò: thông tin vai ở trên, tab quyền và tab phạm vi dữ liệu ở dưới.
+ * Thông tin và quyền lưu chung khi bấm Lưu. Phạm vi dữ liệu lưu riêng từng dòng trong hộp thoại (xem
+ * `data-scopes.tsx`).
  */
 export const RoleEdit = () => {
   const navigate = useNavigate();
@@ -93,14 +75,12 @@ export const RoleEdit = () => {
 
   const record = query?.data?.data;
   const isSystemRole = record?.systemRole === true;
-  /** Vai Quản trị viên khoá quyền: sửa được thì tự bỏ quyền quản lý vai của mình, không ai mở lại được. */
+  /** Khoá quyền của vai Quản trị viên, tránh tự bỏ quyền quản lý vai rồi không ai mở lại được. */
   const locked = record?.code === "ADMIN";
 
   const grantedCount = form.watch("permissions")?.length ?? 0;
 
-  // `row_level_policies:*` is seeded to ADMIN alone, so somebody who may edit a
-  // role is not necessarily somebody who may see its data scopes. The tab is
-  // not offered rather than offered and then refused on arrival.
+  // Mặc định chỉ ADMIN có `row_level_policies:*`, không có quyền đọc thì ẩn tab Phạm vi dữ liệu.
   const { data: canReadScopes } = useCan({
     resource: "row_level_policies",
     action: "list",
@@ -114,11 +94,9 @@ export const RoleEdit = () => {
       ? (values.permissions as PermissionRef[]).map((p) => ({ id: p.id }))
       : values.permissions;
 
-    // The API refuses to change a system role's code, so sending it back
-    // unchanged would be a no-op at best and a 409 if the field were touched.
-    // Leaving it out of the payload states the intent instead.
+    // API không cho đổi mã của vai hệ thống nên không gửi mã lên.
     const { code, ...rest } = values as Record<string, unknown>;
-    // Loại vai cố định từ lúc tạo — không gửi.
+    // Loại vai không đổi sau khi tạo nên không gửi.
     delete rest.roleType;
     const payload = isSystemRole
       ? { ...rest, permissions }
@@ -153,13 +131,7 @@ export const RoleEdit = () => {
             </Alert>
           )}
 
-          {/* Two columns, and the split is what each half is for. The form on
-              the left is everything about this role that is yours to change;
-              the panel on the right is what the role *is* — facts the API
-              settled, not fields. Putting them side by side is what stops the
-              read-only ones being mistaken for inputs somebody forgot to fill
-              in. It stacks below `lg`, where two columns of it would be
-              narrower than the code they hold. */}
+          {/* Trái: các ô sửa được. Phải: thông tin chỉ đọc. Dưới `lg` thì xếp chồng. */}
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
             <Card>
               <CardHeader>
@@ -173,7 +145,7 @@ export const RoleEdit = () => {
                   control={form.control}
                   name="code"
                   rules={{
-                    required: "Bắt buộc nhập mã",
+                    required: "Vui lòng nhập mã",
                     maxLength: { value: 64, message: "Mã tối đa 64 ký tự" },
                     pattern: {
                       value: /^[A-Z][A-Z0-9_]*$/,
@@ -204,7 +176,7 @@ export const RoleEdit = () => {
                 <FormField
                   control={form.control}
                   name="name"
-                  rules={mergeRules(textRules("NAME", "Tên"), { required: "Bắt buộc nhập tên" })}
+                  rules={mergeRules(textRules("NAME", "Tên"), { required: "Vui lòng nhập tên" })}
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Tên</FormLabel>
@@ -216,8 +188,7 @@ export const RoleEdit = () => {
                   )}
                 />
 
-                {/* Spans both columns: a description is prose, and prose in a
-                    half-width box wraps every few words. */}
+                {/* Mô tả dài nên chiếm cả hai cột. */}
                 <FormField
                   control={form.control}
                   name="description"
@@ -240,15 +211,7 @@ export const RoleEdit = () => {
               </CardContent>
             </Card>
 
-            {/*
-              What the API settled about this role, rather than what it holds.
-              There is no `status`, and no created/updated audit trail, because
-              `roles` carries none of them — the table is code, name,
-              description and the system flag, and nothing else. Rendering the
-              labels with an em dash beside each would draw five fields that
-              will never fill in, so the panel reports the three facts that do
-              exist and stops there.
-            */}
+            {/* Thông tin chỉ đọc của vai. Bảng `roles` không có trạng thái và ngày tạo, ngày sửa. */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Chi tiết</CardTitle>
@@ -267,8 +230,7 @@ export const RoleEdit = () => {
                 <Field label="ID vai trò">
                   <span className="tabular-nums">{record?.id ?? "—"}</span>
                 </Field>
-                {/* Live, not from the record: it counts what the matrix holds
-                    now, so ticking a box moves it before anything is saved. */}
+                {/* Đếm theo ô đang tích trên form, không theo bản ghi đã lưu. */}
                 <Field label="Số quyền đã cấp">
                   <span className="tabular-nums">{grantedCount}</span>
                 </Field>
@@ -342,20 +304,15 @@ export const RoleEdit = () => {
             )}
           </Tabs>
 
-          {/* Sticky, because the matrix is tall enough that a footer button
-              would be scrolled off the moment you started using it. */}
+          {/* Thanh nút dính đáy vì bảng quyền dài. */}
           <div className="bg-card shadow-e2 sticky bottom-3 z-10 flex flex-row-reverse flex-wrap items-center gap-2 rounded-lg border px-4 py-3">
-            {/* Nút "Đang lưu... / Lưu" */}
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "Đang lưu..." : "Lưu"}
             </Button>
-            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => navigate(-1)}>
               Huỷ
             </Button>
-            {/* Said where the ambiguity actually is. On the permissions tab
-                this button is the only way anything is written; on the other
-                one it has nothing to do with what is on screen. */}
+            {/* Tab phạm vi lưu riêng nên nói rõ nút Lưu không liên quan tới nó. */}
             {tab === "scopes" && (
               <span className="text-muted-foreground me-auto text-sm">
                 Nút Lưu chỉ lưu thông tin và quyền. Phạm vi dữ liệu đã được lưu

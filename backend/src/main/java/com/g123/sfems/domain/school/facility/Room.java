@@ -19,10 +19,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
-/**
- * Phòng — phòng học, phòng bộ môn, phòng chức năng. Thuộc một khối nhà (tuỳ
- * chọn); cơ sở suy từ khối nhà khi có, để hai thứ không mâu thuẫn.
- */
+/** Phòng học, phòng bộ môn, phòng chức năng. Có khối nhà thì cơ sở suy từ khối nhà. */
 @RowLevelResource("rooms")
 @Entity
 @Table(name = "rooms")
@@ -41,8 +38,8 @@ public class Room extends SchoolOwnedEntity {
     private RoomType roomType;
 
     /**
-     * Phòng bộ môn / thí nghiệm / máy tính là của môn nào (100). Trống với phòng học thường, kho, thư
-     * viện. Định mức "tính cho 01 phòng học bộ môn" nhân theo số phòng của môn này.
+     * Môn của phòng bộ môn, thí nghiệm, máy tính. Trống với phòng học thường, kho, thư viện.
+     * Định mức "tính cho 01 phòng học bộ môn" nhân theo số phòng của môn này.
      */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "subject_id")
@@ -73,29 +70,29 @@ public class Room extends SchoolOwnedEntity {
     @JoinColumn(name = "managing_staff_id")
     private Staff managingStaff;
 
-    /** Đơn vị / tổ quản lý phòng, nhập tự do: "Tổ Vật lý", "Thư viện". */
+    /** Tổ / bộ phận quản lý phòng, nhập tự do: "Tổ Vật lý", "Thư viện". */
     @Column(name = "managing_unit", length = 255)
     private String managingUnit;
 
-    /** Kết cấu (Kiên cố / Bán kiên cố / Tạm / Nhờ, mượn, thuê) — 201. */
+    /** Kết cấu: kiên cố, bán kiên cố, tạm, hoặc nhờ / mượn / thuê. */
     @Enumerated(EnumType.STRING)
     @Column(name = "structure", length = 20)
     private FacilityStructure structure;
-    /** Lịch mở cửa: thứ ISO (1 = Thứ 2 … 7 = Chủ nhật) cách dấu phẩy; trống = mọi ngày — 206. */
+    /** Các thứ mở cửa, cách nhau dấu phẩy, 1 là Thứ 2 và 7 là Chủ nhật. Trống là mọi ngày. */
     @Column(name = "open_days", length = 20)
     private String openDays;
 
-    /** Buổi mở cửa: SANG, CHIEU, TOI cách dấu phẩy; trống = mọi buổi — 206. */
+    /** Các buổi mở cửa: SANG, CHIEU, TOI, cách nhau dấu phẩy. Trống là mọi buổi. */
     @Column(name = "open_sessions", length = 20)
     private String openSessions;
 
 
-    /** Loại CSVC thứ hai mà phòng dùng kết hợp (phòng học kết hợp nghỉ trưa…) — 201. */
+    /** Loại CSVC thứ hai mà phòng dùng kết hợp, ví dụ phòng học kết hợp nghỉ trưa. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "combined_type_id")
     private RoomType combinedType;
 
-    /** Thông số riêng theo loại, khoá theo {@code RoomType.params} — 201. */
+    /** Thông số riêng theo loại, khoá lấy từ {@code RoomType.params}. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "params", columnDefinition = "jsonb", nullable = false)
     private Map<String, String> params = new LinkedHashMap<>();

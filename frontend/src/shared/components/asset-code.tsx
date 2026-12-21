@@ -1,6 +1,6 @@
 import { HelpHint } from "@/shared/components/form/help-hint";
 
-/** Sáu phần của mã thiết bị, theo quy tắc sinh mã ở máy chủ (`EquipmentCodeService`). */
+/** Sáu phần của mã thiết bị, theo `EquipmentCodeService` ở backend. */
 const CODE_PARTS: [string, string][] = [
   ["TT", "Mã tỉnh, thành phố (79 là TP. Hồ Chí Minh)"],
   ["TR", "Mã trường, 2 ký tự"],
@@ -10,7 +10,7 @@ const CODE_PARTS: [string, string][] = [
   ["NC", "2 số cuối năm cấp phát (năm tiếp nhận, không có thì năm mua)"],
 ];
 
-/** Nội dung giải thích mã gồm sáu phần nào, mỗi phần một gạch đầu dòng (đặt vào `meta.hint` của cột, hoặc `EquipmentCodeHint`). */
+/** Nội dung giải thích sáu phần của mã thiết bị, dùng trong `meta.hint` của cột hoặc `EquipmentCodeHint`. */
 export function EquipmentCodeExplain() {
   return (
     <>
@@ -25,7 +25,7 @@ export function EquipmentCodeExplain() {
   );
 }
 
-/** Dấu "?" giải thích cấu tạo mã thiết bị, cho chỗ không phải tiêu đề cột bảng. */
+/** Dấu "?" giải thích mã thiết bị, dùng ngoài tiêu đề cột. */
 export function EquipmentCodeHint({ className }: { className?: string }) {
   return (
     <HelpHint className={className} label="Cấu tạo mã thiết bị">
@@ -34,10 +34,7 @@ export function EquipmentCodeHint({ className }: { className?: string }) {
   );
 }
 
-/**
- * Mã tài sản `TT.TR.MH.LT.ST.NC` với SỐ THỨ TỰ (ST) tô đậm, màu chính (trưởng nhóm 15/11/2026): cả danh sách chung phần
- * đầu "79.T6.27.TB." và đuôi năm ".26", chỉ số thứ tự là thứ mắt cần dò. Mã không theo chuẩn thì in nguyên.
- */
+/** Mã thiết bị `TT.TR.MH.LT.ST.NC`, tô đậm số thứ tự cho dễ dò. Mã không theo chuẩn thì in nguyên. */
 export function AssetCode({ code }: { code: string | null | undefined }) {
   const m = /^(.*\.)(\d{2,4})(\.\d{2})$/.exec(code ?? "");
   if (!m) return <span className="font-mono text-[0.8125rem] font-medium tabular-nums">{code}</span>;

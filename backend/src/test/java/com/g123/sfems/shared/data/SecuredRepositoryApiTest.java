@@ -12,31 +12,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * T11 — the unscoped read paths must not exist.
- *
- * <p>The design's sixth principle is that you cannot forget something that is
- * not there to be called. {@code SchoolRepository} extends
- * {@link SecuredRepository}, which extends {@code Repository} and
- * {@code JpaSpecificationExecutor} and deliberately not {@code JpaRepository} —
- * so {@code findById}, {@code findAll()} and {@code findAllById} are absent, and
- * {@code repository.findById(1L)} does not compile.
- *
- * <p>Asserted by reflection rather than by a compilation harness. "This does not
- * compile" is the property, and a compile-testing library would be a dependency
- * added to prove one fact; the interface's method set is the same fact, and this
- * fails just as loudly the day somebody changes the {@code extends} clause back.
- *
- * <p>What it does <em>not</em> claim: that a scope is correct. Only that no
- * method exists which could skip one.
+ * {@link SecuredRepository} không được có hàm đọc nào bỏ qua phạm vi dữ liệu, ví dụ {@code findById} hay
+ * {@code findAll()} không tham số. Kiểm bằng reflection, ai đổi sang kế thừa {@code JpaRepository} thì test báo lỗi.
  */
 class SecuredRepositoryApiTest {
 
     /**
-     * The inherited methods that read rows without being handed a scope.
-     *
-     * <p>{@code findAll()} is spelled by arity below rather than by name,
-     * because {@code findAll(Specification)} is exactly the method that must
-     * survive.
+     * Các hàm đọc không nhận phạm vi. {@code findAll()} kiểm riêng theo số tham số vì {@code findAll(Specification)}
+     * hợp lệ.
      */
     private static final List<String> FORBIDDEN = List.of(
             "findById", "findAllById", "getReferenceById", "getById", "getOne", "existsById");
@@ -85,8 +68,7 @@ class SecuredRepositoryApiTest {
 
         assertTrue(names.contains("persist"));
         assertTrue(names.contains("remove"));
-        // flush() is on the create path: the WITH CHECK has to run against a row
-        // that already has its identity and its @PrePersist stamps.
+        // Luồng tạo mới cần flush() để bản ghi có id và các giá trị @PrePersist trước khi kiểm WITH CHECK.
         assertTrue(names.contains("flush"));
     }
 }

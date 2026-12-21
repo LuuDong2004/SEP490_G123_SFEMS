@@ -30,7 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/** Sheet "approvePlan" — ProcurementPlanService.approve. */
+/** Duyệt kế hoạch mua sắm, {@code ProcurementPlanService.approve}. Số UTCID theo sheet approvePlan của bộ unit test. */
 class ApprovePlanTest extends PlanUnitFixtures {
 
     static final String MESSAGE = "Đưa vào kế hoạch mua sắm \"" + TITLE + "\" (năm 2027) đã được duyệt";
@@ -52,7 +52,7 @@ class ApprovePlanTest extends PlanUnitFixtures {
                 THANH, line(221L, "Bảng tương tác", 2, new BigDecimal("30000000"), 2));
         p21.setPlan(plan);
         p22.setPlan(plan);
-        // VoucherWorkflow.complete chuyển phiếu sang Hoàn tất.
+        // Workflow là mock nên phải tự chuyển phiếu sang Hoàn tất như VoucherWorkflow.complete.
         doAnswer(inv -> {
             ((SchoolVoucher) inv.getArgument(0)).setStatus(VoucherStatus.COMPLETED);
             return null;
@@ -166,7 +166,7 @@ class ApprovePlanTest extends PlanUnitFixtures {
         verify(workflow, never()).complete(any(), anyString(), any());
     }
 
-    /** Chặn ở @PreAuthorize của controller: unit test không có Spring Security, kiểm annotation. */
+    /** Quyền chặn bằng @PreAuthorize ở controller, unit test không có Spring Security nên chỉ kiểm annotation. */
     @Test
     @DisplayName("approvePlan UTCID10")
     void utcid10() throws Exception {
@@ -184,10 +184,10 @@ class ApprovePlanTest extends PlanUnitFixtures {
         inPlan.addAll(List.of(p21, p22));
         ProcurementPlan result = service.approve(PLAN_ID, null);
         assertThat(result.getStatus()).isEqualTo(Status.APPROVED);
-        // MS-79000786-26-0021: Hoàn tất.
+        // Đề xuất thứ nhất hoàn tất.
         verify(workflow).complete(p21, PurchaseProposalService.RESOURCE, MESSAGE);
         assertThat(p21.getStatus()).isEqualTo(VoucherStatus.COMPLETED);
-        // MS-79000805-26-0022 rời kế hoạch, giữ Đã duyệt, bỏ số kế hoạch.
+        // Đề xuất thứ hai rời kế hoạch, giữ Đã duyệt và bỏ số kế hoạch.
         verify(workflow, never()).complete(eq(p22), anyString(), any());
         assertThat(p22.getStatus()).isEqualTo(VoucherStatus.APPROVED);
         assertThat(p22.getPlan()).isNull();

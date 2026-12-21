@@ -46,12 +46,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Kiểm kê: chụp sổ → kiểm đếm → biên bản → lãnh đạo trường duyệt.
- *
- * <p>Duyệt biên bản là ghi kết quả vào sổ (KK-06, trưởng nhóm chốt 20/11/2026): thiếu → trạng thái "Mất", tình trạng
- * khác sổ → tình trạng thấy, sai vị trí → phòng theo nơi thấy kèm trạng thái Trong kho / Đang sử dụng của phòng đó; mỗi
- * thay đổi một dòng lịch sử thiết bị. Riêng thiết bị thừa thì lập phiếu ghi tăng nháp
- * (nguồn "Kiểm kê thừa", PN-01) — tự động lúc duyệt, và còn nút LẬP NHANH ({@link #followUp}) nếu phiếu đó bị huỷ.
+ * Nghiệp vụ phiếu kiểm kê: lập phiếu thì chụp danh sách thiết bị trên sổ, tổ kiểm kê đếm, lãnh đạo trường duyệt.
+ * Duyệt xong mới ghi kết quả vào hồ sơ thiết bị ({@link #onApproved}) và lập phiếu ghi tăng nháp cho thiết bị thừa.
  */
 @Service
 public class InventorySessionService
@@ -83,7 +79,7 @@ public class InventorySessionService
         this.jdbc = jdbc;
     }
 
-    /** Lập phiếu = chụp sổ tài sản ngay lúc đó, cả trường hoặc một phòng. */
+    /** Lập phiếu và chụp ngay danh sách thiết bị trên sổ của cả trường hoặc một phòng. */
     @Override
     protected void applyCreate(InventorySession voucher, InventorySessionApi.Request request) {
         voucher.setTitle(request.title().trim());
@@ -99,7 +95,7 @@ public class InventorySessionService
         if (campaign != null) {
             requireFitsCampaign(voucher, campaign, room);
         }
-        // Không chọn phòng: tài khoản một cơ sở kiểm kê toàn cơ sở mình (onRegister cũng chỉ trả thiết bị của cơ sở).
+        // Không chọn phòng thì tài khoản một cơ sở kiểm kê toàn cơ sở mình.
         Long campus = room == null ? campusScope.pinnedCampusIn(voucher.getSchool().getId()) : null;
         requireNoOverlappingInventory(voucher, room, campus);
         voucher.setCampaign(campaign);
@@ -114,7 +110,7 @@ public class InventorySessionService
             line.setEquipment(item);
             line.setExpectedRoom(item.getRoom());
             line.setExpectedCondition(item.getCondition());
-            // Lô hoá chất, vật tư (một mã, nhiều đơn vị): kiểm theo số lượng.
+            // Vật tư quản lý theo lô thì kiểm theo số lượng.
             if (item.getCatalog() != null && item.getCatalog().getTrackingType() == TrackingType.BULK) {
                 line.setExpectedQuantity(item.getQuantity());
             }
@@ -124,12 +120,9 @@ public class InventorySessionService
     }
 
     /**
-     * A school may count different rooms in parallel, but never the same room or asset twice.
-     * Lock the school row before checking so two concurrent requests cannot both create a draft.
-     * A submitted inventory remains active until its approval completes the record.
-     *
-     * <p>Phạm vi cơ sở (271): kiểm kê toàn cơ sở ({@code campus}) chặn kiểm kê cả trường, cùng cơ sở, và phòng thuộc
-     * cơ sở đó — không chặn toàn cơ sở / phòng của cơ sở khác. Kiểm kê cả trường chặn tất cả.
+     * Trường được kiểm kê nhiều phòng song song, nhưng không có hai phiếu chưa hoàn tất chồng phạm vi nhau.
+     * Phiếu cả trường chồng với mọi phiếu, phiếu toàn cơ sở chồng với phiếu cùng cơ sở và các phòng của cơ sở đó.
+     * Khoá dòng trường trước khi kiểm để hai yêu cầu đồng thời không cùng lập được phiếu.
      */
     private void requireNoOverlappingInventory(InventorySession voucher, Room room, Long campus) {
         Long schoolId = voucher.getSchool().getId();
@@ -173,13 +166,12 @@ public class InventorySessionService
 
     private CampusScope campusScope;
 
-    /** Tiêm qua setter — phạm vi cơ sở của kiểm kê toàn cơ sở (271). */
     @Autowired
     void setCampusScope(CampusScope campusScope) {
         this.campusScope = campusScope;
     }
 
-    /** Active inventory scopes are visible to school users even when a draft is not yet readable. */
+    /** Phiếu kiểm kê đang mở của trường. {@code canOpen} cho biết người xem có mở được phiếu không. */
     public record ActiveInventory(Long id, String code, String title, VoucherStatus status,
             String roomName, boolean canOpen, String campusName) {
     }
@@ -208,20 +200,10 @@ public class InventorySessionService
     }
 
     /**
-     * Hai kiểu kiểm kê: trường TỰ kiểm kê định kỳ (không gắn đợt — cả trường hoặc một phòng, các lần
-     * cùng phạm vi phải hoàn tất lần lượt), và kiểm kê THEO ĐỢT của cấp trên. Đợt của Sở / UBND là kiểm kê TOÀN BỘ và
-     * mỗi trường nộp MỘT biên bản, nên phiếu gắn đợt phải là cả trường, đợt phải còn mở, và trường chưa
-     * có phiếu còn hiệu lực nào cho đợt đó (phiếu đã huỷ / bị từ chối thì lập lại được).
-     *
-     * <p>"Cả trường" là mọi cơ sở: tài khoản bị giới hạn trong một cơ sở chỉ chụp được thiết bị của cơ sở mình
-     * ({@code onRegister}), mà phiếu đó lại chặn phiếu thứ hai của đợt — biên bản đợt của trường thiếu các cơ sở kia. Nên
-     * phiếu theo đợt do tài khoản quản lý cả trường lập. Tài khoản một cơ sở vẫn tự kiểm kê cơ sở / phòng của mình.
+     * Phiếu theo đợt của cấp trên phải kiểm kê cả trường, mỗi trường một phiếu còn hiệu lực cho một đợt.
+     * Tài khoản một cơ sở không lập được phiếu này vì chỉ thấy thiết bị của cơ sở mình. Quá hạn của đợt vẫn lập được.
      */
     private void requireFitsCampaign(InventorySession voucher, InventoryCampaign campaign, Room room) {
-        if (campaign.isClosed()) {
-            throw new FieldValidationException("campaign",
-                    "Đợt \"%s\" đã đóng, không lập phiếu cho đợt này được nữa".formatted(campaign.getTitle()));
-        }
         if (campusScope.pinnedCampusIn(voucher.getSchool().getId()) != null) {
             throw new FieldValidationException("campaign",
                     "Kiểm kê theo đợt của cấp trên là kiểm kê toàn bộ các cơ sở của trường, mỗi trường một biên bản. "
@@ -259,7 +241,7 @@ public class InventorySessionService
         if (request.council() != null) {
             voucher.setCouncil(requireCouncil(request.council()));
         }
-        // Kết luận (người kết luận, nội dung) chỉ ghi khi đã kiểm ĐỦ mọi dòng — chưa kiểm xong thì chưa có gì để kết luận.
+        // Kiểm xong mọi dòng thì mới ghi được kết luận.
         boolean concluding = (request.conclusion() != null && !request.conclusion().isBlank())
                 || (request.concludedBy() != null && !request.concludedBy().isBlank());
         if (concluding) {
@@ -293,7 +275,7 @@ public class InventorySessionService
                 item.setName(input.name() == null || input.name().isBlank() ? item.getCatalog().getName() : input.name().trim());
                 item.setQuantity(input.quantity() == null ? 1 : input.quantity());
                 item.setRoom(input.room() == null || input.room().id() == null ? null : rooms.getAcrossCampuses(input.room().id()));
-                // Phòng của thiết bị thừa phải thuộc trường của phiếu — như phòng của cả phiếu (applyCreate).
+                // Phòng của thiết bị thừa phải thuộc trường của phiếu.
                 if (item.getRoom() != null && !item.getRoom().getSchool().getId().equals(voucher.getSchool().getId())) {
                     throw new FieldValidationException("surplus", "Thiết bị thừa %d: phòng không thuộc trường của phiếu".formatted(lineNo - 1));
                 }
@@ -304,7 +286,7 @@ public class InventorySessionService
         }
     }
 
-    /** Ghi kết quả kiểm đếm. Chỉ khi phiếu còn nháp: biên bản đã trình thì kết quả đã chốt. */
+    /** Ghi kết quả kiểm đếm, chỉ khi phiếu còn nháp. */
     @Transactional
     public InventorySession count(Long id, InventorySessionApi.Count request) {
         InventorySession voucher = writable(id);
@@ -343,47 +325,41 @@ public class InventorySessionService
         return initialize(repository.persist(voucher));
     }
 
-    /** Tổ kiểm kê bắt buộc ngay lúc lập / sửa phiếu — không chỉ lúc trình. */
+    /** Phiếu phải có tổ kiểm kê, kiểm cả lúc lập và lúc sửa. */
     private static String requireCouncil(String council) {
         String value = trimToNull(council);
         if (value == null) {
-            throw new FieldValidationException("council", "Chọn người trong tổ kiểm kê");
+            throw new FieldValidationException("council", "Vui lòng chọn người trong tổ kiểm kê");
         }
         return value;
     }
 
     @Override
     protected void validateSubmit(InventorySession voucher) {
-        requireCampaignOpen(voucher, "trình", "Huỷ phiếu nháp này, hoặc đề nghị cơ quan phát động mở lại đợt.");
         long unchecked = voucher.getLines().stream().filter(l -> l.getFound() == null).count();
         if (unchecked > 0) {
             throw new FieldValidationException("lines",
                     "Còn %d thiết bị chưa kiểm — ghi \"có\" hoặc \"không thấy\" cho mọi dòng trước khi trình biên bản"
                             .formatted(unchecked));
         }
-        // Biên bản kiểm kê phải nói AI đã kiểm: không có tổ kiểm kê thì biên bản không có người ký.
         if (voucher.getCouncil() == null || voucher.getCouncil().isBlank()) {
             throw new FieldValidationException("council",
                     "Chưa khai tổ kiểm kê — sửa phiếu, chọn người trong tổ rồi trình lại biên bản");
         }
-        // Biên bản kiểm kê phải có kết luận của tổ kiểm kê.
         if (voucher.getConclusion() == null || voucher.getConclusion().isBlank()) {
-            throw new FieldValidationException("conclusion", "Nhập kết luận của tổ kiểm kê trước khi trình");
+            throw new FieldValidationException("conclusion", "Vui lòng nhập kết luận của tổ kiểm kê trước khi trình");
         }
         if (voucher.getConcludedBy() == null || voucher.getConcludedBy().isBlank()) {
-            throw new FieldValidationException("concludedBy", "Chọn người kết luận trước khi trình");
+            throw new FieldValidationException("concludedBy", "Vui lòng chọn người kết luận trước khi trình");
         }
-        // Ngày kiểm kê không trước ngày hiệu lực của đợt.
+        // Phiếu theo đợt được lập trước ngày hiệu lực để chuẩn bị, nên tới lúc trình mới kiểm ngày.
         if (voucher.getCampaign() != null && voucher.getInventoryDate() != null
                 && voucher.getInventoryDate().isBefore(voucher.getCampaign().getCutoffDate())) {
             throw new FieldValidationException("inventoryDate", "Ngày kiểm kê không được trước ngày hiệu lực của đợt");
         }
     }
 
-    /**
-     * Ngày kiểm kê khi lập / sửa phiếu trường tự kiểm kê: lùi tối đa một năm (không sau hôm nay đã có
-     * {@code @DateValue}). Phiếu theo đợt kiểm ngày hiệu lực của đợt lúc trình — lập sớm để chuẩn bị vẫn được.
-     */
+    /** Phiếu trường tự lập thì ngày kiểm kê lùi tối đa một năm. Phiếu theo đợt kiểm theo ngày hiệu lực lúc trình. */
     private static void requireInventoryDate(InventorySession voucher) {
         if (voucher.getCampaign() == null) {
             VoucherDates.requireRecent("inventoryDate", "Ngày kiểm kê", voucher.getInventoryDate());
@@ -391,36 +367,9 @@ public class InventorySessionService
     }
 
     /**
-     * Duyệt từng bước cũng phải còn đợt: đợt đóng khi biên bản đang chờ duyệt thì người duyệt trả lại / từ chối, hoặc
-     * cơ quan phát động mở lại đợt. Bước cuối ghi kết quả vào sổ ({@link #onApproved}).
-     */
-    @Override
-    @Transactional
-    public InventorySession approve(Long id, String note) {
-        requireCampaignOpen(readable(id), "duyệt",
-                "Trả lại hoặc từ chối biên bản, hoặc đề nghị cơ quan phát động mở lại đợt.");
-        return super.approve(id, note);
-    }
-
-    /**
-     * Đợt của cấp trên đã đóng thì không trình, không duyệt biên bản của đợt nữa (trước đây chỉ kiểm lúc lập phiếu).
-     * Hạn nộp chỉ là mốc mềm — danh sách đợt báo "quá hạn" mà vẫn cho chọn — nên quá hạn không chặn.
-     */
-    private static void requireCampaignOpen(InventorySession voucher, String action, String advice) {
-        InventoryCampaign campaign = voucher.getCampaign();
-        if (campaign != null && campaign.isClosed()) {
-            throw new FieldValidationException("campaign", "Đợt \"%s\" đã đóng, không %s biên bản của đợt này được nữa. %s"
-                    .formatted(campaign.getTitle(), action, advice));
-        }
-    }
-
-    /**
-     * Biên bản được duyệt: ghi kết quả vào hồ sơ từng tài sản (đúng như hộp duyệt nói) — khớp thì một dòng lịch sử;
-     * thiếu → "Mất"; sai vị trí → chuyển về phòng thực tế thấy, kèm trạng thái theo phòng mới (kho → Trong kho, phòng
-     * khác → Đang sử dụng, cùng luật với {@code EquipmentService.isStoreroom}); tình trạng thấy khác sổ → ghi tình trạng
-     * thấy (hồ sơ không cho sửa tay tình trạng, kiểm kê là đường đổi nó); lô theo số lượng đếm thiếu → số lượng trên sổ
-     * thành số đếm được (KK-T20).
-     * Thừa → phiếu ghi tăng nháp. Tài sản đã ở trạng thái khác (vd. đã mất từ trước) thì chỉ ghi lịch sử.
+     * Phiếu được duyệt thì ghi kết quả vào hồ sơ từng thiết bị: không thấy là "Mất", sai vị trí thì chuyển về phòng đã
+     * thấy và đổi trạng thái theo phòng đó, khác tình trạng thì ghi tình trạng đã thấy. Lô theo số lượng đếm thiếu thì
+     * số lượng trên sổ thành số đếm được. Thiết bị không còn ở trạng thái trên sổ thì chỉ ghi lịch sử.
      */
     @Override
     protected void onApproved(InventorySession voucher) {
@@ -429,7 +378,7 @@ public class InventorySessionService
             Set<Discrepancy> found = line.discrepancies();
             Equipment item = line.getEquipment();
             if (item == null) {
-                // Không xảy ra với phiếu chưa duyệt: thiết bị trên phiếu còn dở không xoá được (EquipmentService.beforeDelete).
+                // Thiết bị đang nằm trên phiếu chưa duyệt không xoá được, nên dòng trống chỉ để phòng hờ.
                 continue;
             }
             if (found.isEmpty()) {
@@ -484,16 +433,14 @@ public class InventorySessionService
         }
     }
 
-    /** Trạng thái còn trong sổ — kiểm kê được phép đổi sang mất / phòng khác / tình trạng khác. */
+    /** Trạng thái còn trên sổ. Chỉ các thiết bị này được kiểm kê đổi trạng thái, phòng, tình trạng. */
     private static final Set<AssetStatus> ON_BOOK = Set.of(AssetStatus.IN_STOCK, AssetStatus.IN_USE);
 
     private static String conditionText(EquipmentCondition condition) {
         return condition == null ? "chưa ghi" : EquipmentLifecycle.conditionLabel(condition);
     }
 
-    // ------------------------------------------------------------------ lập phiếu nhanh sau kiểm kê
-
-    /** Nhóm chênh lệch có phiếu lập nhanh: chỉ thiết bị thừa → phiếu ghi tăng (nguồn "Kiểm kê thừa"). */
+    /** Nhóm chênh lệch lập nhanh được phiếu xử lý. Hiện chỉ có thiết bị thừa, lập phiếu ghi tăng. */
     public enum FollowUp {
         SURPLUS("equipment_intakes", "thiết bị thừa");
 
@@ -510,14 +457,11 @@ public class InventorySessionService
         }
     }
 
-    /**
-     * Tình hình một nhóm: {@code total} — số chênh lệch biên bản ghi; {@code pending} — số còn lập phiếu được (chưa
-     * nằm trên phiếu nào lập từ biên bản này mà còn hiệu lực, và tài sản vẫn ở trạng thái phiếu đó nhận).
-     */
+    /** Một nhóm chênh lệch: {@code total} là số ghi trên phiếu, {@code pending} là số chưa có phiếu xử lý. */
     public record FollowUpState(FollowUp kind, String resource, int total, int pending) {
     }
 
-    /** Kết quả một lần lập nhanh: loại phiếu và id các phiếu nháp vừa lập. */
+    /** Loại phiếu và id các phiếu nháp vừa lập. */
     public record FollowUpResult(String resource, List<Long> ids) {
     }
 
@@ -538,9 +482,8 @@ public class InventorySessionService
     }
 
     /**
-     * Lập nhanh phiếu nháp cho một nhóm chênh lệch của biên bản ĐÃ DUYỆT, chỉ với những tài sản chưa có phiếu. Dùng lại
-     * đúng listener của phiếu ghi tăng — phiếu nháp ra đời giống hệt phiếu lập
-     * tay, mang nguồn là biên bản này, người dùng sửa / bớt dòng rồi tự trình.
+     * Lập nhanh phiếu nháp cho một nhóm chênh lệch của phiếu đã duyệt.
+     * Dùng chung listener với lúc duyệt nên phiếu tạo ra giống nhau.
      */
     @Transactional
     public FollowUpResult followUp(Long id, FollowUp kind) {
@@ -565,7 +508,7 @@ public class InventorySessionService
                 RESOURCE_NAME, session.getId(), before));
     }
 
-    /** Thừa: còn lập được khi chưa có phiếu ghi tăng nào lập từ biên bản này còn hiệu lực. */
+    /** Phiếu kiểm kê đã có phiếu ghi tăng còn hiệu lực thì không lập thêm. */
     private int pendingCount(InventorySession session, FollowUp kind) {
         Integer active = jdbc.queryForObject("SELECT COUNT(*) FROM " + kind.resource + " WHERE source_resource = ?"
                 + " AND source_id = ? AND status NOT IN ('CANCELLED', 'REJECTED')", Integer.class,
@@ -584,17 +527,13 @@ public class InventorySessionService
         return actions;
     }
 
-    /** Danh sách không nạp dòng, cũng không nạp tài sản thừa: số tóm tắt lấy từ {@link #summaries}. */
+    /** Danh sách không nạp các dòng, số tóm tắt lấy từ {@link #summaries}. */
     @Override
     protected InventorySession initializeForList(InventorySession voucher) {
         return voucher;
     }
 
-    /**
-     * Số tóm tắt của từng biên bản, đếm bằng SQL — cùng phép đếm với {@code InventoryLine.discrepancies()}: không
-     * thấy là thiếu; thấy mà khác phòng trên sổ là sai vị trí; thấy mà tình trạng khác sổ là sai tình trạng; thấy và
-     * không lệch gì (kể cả số lượng lô) là khớp. Đổi một bên thì đổi bên kia.
-     */
+    /** Số tóm tắt của từng phiếu, đếm bằng SQL. Cách đếm phải khớp {@code InventoryLine.discrepancies()}. */
     @Transactional(readOnly = true)
     public Map<Long, InventorySessionApi.Summary> summaries(Collection<Long> sessionIds) {
         Map<Long, InventorySessionApi.Summary> result = new HashMap<>();
@@ -648,7 +587,7 @@ public class InventorySessionService
                 specs.add(spec);
             }
         }
-        // Năm học trên header: phiếu theo đợt lấy năm học của đợt, phiếu trường tự lập lấy theo ngày kiểm kê.
+        // Phiếu theo đợt lấy năm học của đợt, phiếu trường tự lập lấy theo ngày kiểm kê.
         Long yearId = VoucherSpecs.schoolYearId(params);
         if (yearId != null) {
             specs.add((root, q, cb) -> {
@@ -668,12 +607,11 @@ public class InventorySessionService
         return Set.of("id", "code", "status", "inventoryDate", "createdAt", "updatedAt");
     }
 
-    /** Hình dạng phạm vi cơ sở của biên bản kiểm kê — {@code InventoryCampaignService} dùng lại. */
+    /** Các trường dùng để lọc phiếu kiểm kê theo cơ sở, {@code InventoryCampaignService} dùng lại. */
     public static final VoucherCampus.Shape CAMPUS_SHAPE = VoucherCampus.Shape.of(List.of("room"), List.of(),
             new VoucherCampus.Line("lines", List.of("expectedRoom", "foundRoom"), List.of("equipment")),
             new VoucherCampus.Line("surplus", List.of("room"), List.of()));
 
-    /** Phạm vi cơ sở: Phòng kiểm kê ở đầu phiếu; dòng: thiết bị, phòng theo sổ, phòng thấy; thừa: phòng thấy. */
     @Override
     protected VoucherCampus.Shape campusShape() {
         return CAMPUS_SHAPE;

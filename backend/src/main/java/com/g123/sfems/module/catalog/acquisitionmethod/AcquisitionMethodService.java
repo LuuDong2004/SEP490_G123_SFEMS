@@ -7,10 +7,7 @@ import com.g123.sfems.module.catalog.base.dto.CatalogRequest;
 import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import org.springframework.stereotype.Service;
 
-/**
- * Hình thức mua sắm. Toàn bộ logic ở {@link CatalogService}; feature khác cần phân
- * giải một mục thì gọi {@code get(id)} của lớp này.
- */
+/** Hình thức mua sắm. Logic nằm ở {@link CatalogService}. */
 @Service
 public class AcquisitionMethodService extends CatalogService<AcquisitionMethod, CatalogRequest, CatalogPatchRequest> {
 

@@ -32,6 +32,7 @@ import { IconFilter } from "@/shared/components/data-table/icon-filter";
 import { TableEmpty, TableSkeletonRows } from "@/shared/components/data-table/table-empty";
 import { QueryError } from "@/shared/components/query-error";
 import { errorMessage } from "@/shared/lib/api-error";
+import { fold } from "@/shared/lib/fold";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { ADJUST_KIND_VARIANTS } from "@/shared/lib/status-variants";
 import { cn } from "@/shared/lib/utils";
@@ -49,7 +50,6 @@ import { AdjustDialog, AdjustHistoryDialog } from "./adjust-dialog";
 import { useSchoolYear } from "@/shared/hooks/use-school-year";
 
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 const QK = "year_standards";
 
 type View = "all" | "shortTt" | "shortAdj" | "full" | "adjusted" | "outside" | "expired";
@@ -70,19 +70,14 @@ export function useYearStandard(schoolId: number | null | undefined, yearId: num
   });
 }
 
-/** Đủ / thiếu một cột: "Đủ" xanh, "Thiếu n" đỏ, chưa tính được thì ghi chữ nhạt. */
+/** Cột kết quả: "Đủ", "Thiếu n" hoặc "Chưa tính được". */
 function Gap({ value }: { value: number | null }) {
   if (value == null) return <span className="text-muted-foreground">Chưa tính được</span>;
   return value === 0 ? <span className="text-success-text font-medium">Đủ</span>
     : <span className="text-destructive-text font-medium tabular-nums">Thiếu {num.format(value)}</span>;
 }
 
-/**
- * Chuẩn tối thiểu theo năm học của MỘT trường (màn D): ô chọn năm học và điểm trường; hai cột theo thông tư / theo điều
- * chỉnh, tỷ lệ đáp ứng hai số. Cả trường = cộng các điểm trường. Năm đã qua tính lại theo dữ liệu năm đó, thiết bị
- * sau đợt kiểm kê (dải xanh). Trường áp dụng điều chỉnh trên từng dòng (khi đã chọn một điểm trường).
- */
-/** Cột số của bảng chuẩn: cùng bề rộng, căn phải. */
+/** Lớp CSS của các cột số. */
 const NUM_COL = "w-32 text-right";
 
 export function YearStandardView({ schoolId, onBack }: { schoolId?: number | null; onBack?: () => void }) {
@@ -95,7 +90,7 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
   const [view, setView] = useState<View>("all");
   const [subject, setSubject] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  // Đổi năm trên header thì về trang 1 của bảng.
+  // Đổi năm trên header thì về trang 1.
   useEffect(() => setPage(1), [yearId]);
   const [pageSize, setPageSize] = useState(50);
   const [adjusting, setAdjusting] = useState<YearRow | null>(null);
@@ -103,11 +98,11 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
   const [removing, setRemoving] = useState<YearRow | null>(null);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
-  // Xử lý dòng thiếu (bước 5): chỉ trường mình — đưa vào đề xuất mua sắm.
+  // Chỉ trường xem chuẩn của mình mới đưa dòng thiếu vào đề xuất mua sắm được.
   const own = !schoolId;
   const canPropose = (useCan({ resource: "purchase_proposals", action: "create" }).data?.can ?? false) && own;
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  // Dòng đã tích thuộc bảng đang xem: đổi điểm trường / năm học thì bỏ chọn — không mang dòng của điểm này sang điểm khác.
+  // Đổi điểm trường, năm học thì bỏ các dòng đã tích.
   useEffect(() => setSelected(new Set()), [campusId, yearId]);
 
   const rows = useMemo(() => d?.rows ?? [], [d]);
@@ -126,7 +121,7 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
   const pageRows = shown.slice((page - 1) * pageSize, page * pageSize);
   const multi = (d?.campuses.length ?? 0) > 1;
   const showOutside = rows.some((r) => r.outsideNeed != null);
-  // Trường chưa điều chỉnh dòng nào: cột "sau điều chỉnh" trùng số với cột theo thông tư — ẩn đi.
+  // Trường chưa điều chỉnh dòng nào thì ẩn cột sau điều chỉnh vì trùng số với cột theo thông tư.
   const showAdjusted = rows.some((r) => r.requiredAdjusted !== r.requiredTt || r.shortageAdjusted !== r.shortageTt);
   const refresh = () => qc.invalidateQueries({ queryKey: [QK] });
   const needs = (r: YearRow) => (r.shortageAdjusted ?? 0) > 0 || (r.adjustment?.kind === "OUTSIDE" && r.adjustment.status !== "EXPIRED");
@@ -134,8 +129,8 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
     if (!d) return;
     setBusy(true);
     try {
-      // Điểm trường của chính dòng được tích (dòng cộng cả trường không có điểm trường = mọi điểm đang thiếu thiết bị đó);
-      // máy chủ gộp các phần cùng thiết bị thành một dòng đề xuất.
+      // Lấy điểm trường của chính dòng được tích. Dòng cộng cả trường thì không có điểm trường, backend gộp các phần
+      // cùng thiết bị thành một dòng đề xuất.
       const byNorm = new Map(rows.map((r) => [r.normId, r]));
       const lines = normIds.map((normId) => ({ normId, campusId: byNorm.get(normId)?.campusId ?? d.campusId }));
       const r = await kyInstance.post("year_standards/proposal", {
@@ -176,10 +171,7 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
       setBusy(false);
     }
   };
-  /**
-   * Xuất Excel ĐÚNG bảng đang hiện: cùng các cột trên màn (cột điều chỉnh, ngoài thông tư chỉ khi màn có), cùng các dòng
-   * đang lọc — không mã danh mục, không cột ẩn. Môn là một cột vì trên màn nó là nhãn mở đầu nhóm.
-   */
+  /** Xuất Excel đúng các cột và các dòng đang hiện. */
   const [exporting, setExporting] = useState(false);
   const exportXlsx = async () => {
     if (!d) return;
@@ -217,13 +209,11 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
   };
 
   if (isError && !d) return <QueryError error={error} onRetry={() => void refetch()} retrying={isFetching} />;
-  // Không cột Hỏng / mất (trưởng nhóm 24/11/2026).
   const cols = 6 + (showAdjusted ? 2 : 0) + (showOutside ? 1 : 0) + (canPropose ? 1 : 0);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {onBack ? (
-          // Nút "Về bảng tổng hợp"
           <Button type="button" variant="ghost" size="icon-sm" onClick={onBack} aria-label="Về bảng tổng hợp">
             <ArrowLeft />
           </Button>
@@ -238,10 +228,9 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Tìm thiết bị…" className="ps-9" />
         </div>
-        {/* Nút có chữ (biểu tượng + giá trị đang chọn ▾), không nút tròn: nhìn là biết đang lọc gì. */}
         <IconFilter icon={<Filter />} labeled label="tình trạng" allLabel="Mọi tình trạng" total={rows.length} value={view === "all" ? null : view}
           onChange={(v) => { setView((v ?? "all") as View); setPage(1); }}
-          // Gọn (trưởng nhóm 24/11/2026): Còn thiếu / Đủ; các mục về điều chỉnh chỉ hiện khi trường thật sự có.
+          // Các mục về điều chỉnh chỉ hiện khi trường có điều chỉnh.
           groups={[{ items: [
             { key: "shortAdj", label: "Còn thiếu", count: rows.filter((r) => (r.shortageAdjusted ?? 0) > 0).length },
             { key: "full", label: "Đủ", count: rows.filter((r) => r.shortageAdjusted === 0).length },
@@ -254,13 +243,11 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
           groups={[{ items: subjects.map((s) => ({ key: s, label: s })) }]} />
         <span className="flex-1" />
         {canPropose && selected.size ? (
-          // Nút "Đưa / loại thiết bị vào đề xuất"
           <Button type="button" disabled={busy} onClick={() => void toProposal([...selected])}>
             <ShoppingCart />
             Đưa {selected.size} loại thiết bị vào đề xuất
           </Button>
         ) : null}
-        {/* Nút "Xuất Excel" */}
         <Button type="button" variant="outline" disabled={!d || exporting} onClick={() => void exportXlsx()}>
           {exporting ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
           Xuất Excel
@@ -276,15 +263,13 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
       {d ? (
         <Card className="gap-0 overflow-hidden py-0">
           <div className="grid divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-            {/* Mỗi ô một số chính — số trường phải đạt (sau điều chỉnh của trường, chưa điều chỉnh thì chính là thông tư);
-                số theo thông tư chỉ ghi ở dòng phụ khi hai số khác nhau. "0% · 0%" ghép hai số bằng dấu chấm thì khó đọc. */}
+            {/* Mỗi ô một số sau điều chỉnh. Số theo thông tư chỉ ghi ở dòng phụ khi hai số khác nhau. */}
             <StatTile flat icon={<ListChecks />} label="Thiết bị phải có" value={<WithUnit value={num.format(d.counted)} unit="loại" />}
               hint="theo danh mục tối thiểu của thông tư" />
             <StatTile flat tone="success" icon={<CircleCheck />} label="Đã đủ"
               value={<WithUnit value={`${d.percentAdjusted}%`} unit={`${num.format(d.metAdjusted)} / ${num.format(d.counted)} loại`} />}
               hint={d.percentAdjusted !== d.percentTt ? `Theo thông tư, không tính điều chỉnh: ${d.percentTt}%` : "Số loại có đủ số lượng cần"} />
-            {/* Đếm LOẠI, không cộng số lượng: các dòng khác đơn vị (ml hoá chất, gam, bộ, tờ…) cộng lại thành một số
-                "chiếc" vô nghĩa. Số lượng từng loại xem ở bảng dưới. */}
+            {/* Đếm số loại, không cộng số lượng vì các dòng khác đơn vị. */}
             <StatTile flat tone="destructive" icon={<CircleAlert />} label="Còn thiếu"
               value={<WithUnit value={num.format(d.counted - d.metAdjusted)} unit="loại" />}
               hint={d.metAdjusted !== d.metTt ? `Theo thông tư, không tính điều chỉnh: ${num.format(d.counted - d.metTt)} loại` : "Số lượng cần mua từng loại xem ở bảng dưới"} />
@@ -297,7 +282,7 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
       <div className="bg-card shadow-e1 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
         <div className="min-h-0 flex-1 overflow-auto [&>[data-slot=table-container]]:overflow-visible">
           <Table>
-            {/* Đầu bảng dính khi cuộn — 569 dòng, cuộn xuống là quên cột nào là "Cần có", cột nào là "Đang có". */}
+            {/* Tiêu đề cột dính lại khi cuộn. */}
             <TableHeader className="bg-surface-subtle sticky top-0 z-10">
               <TableRow>
                 {canPropose ? (
@@ -308,7 +293,6 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
                 ) : null}
                 <TableHead className="min-w-[14rem]">Thiết bị</TableHead>
                 <TableHead className="w-24">ĐVT</TableHead>
-                {/* Cột số rộng đều nhau, căn phải; cột Thiết bị lấy phần còn lại (không để cột nào giãn lệch). */}
                 <TableHead className={NUM_COL}>{showAdjusted ? "Cần theo TT" : "Cần có"}</TableHead>
                 {showAdjusted ? <TableHead className={NUM_COL}>Cần sau điều chỉnh</TableHead> : null}
                 {showOutside ? <TableHead className={NUM_COL}>Ngoài TT</TableHead> : null}
@@ -329,7 +313,6 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
                 const canAct = d.canAdjust;
                 return [
                   group ? (
-                    // Nhãn môn mở đầu nhóm: viên màu chính, chữ hoa nhỏ — cùng kiểu với Danh mục thiết bị tối thiểu.
                     <TableRow key={`g-${r.normId}`} className="hover:bg-transparent">
                       <TableCell colSpan={cols} className="py-2">
                         <span className="bg-primary text-primary-foreground rounded-md px-2.5 py-1 text-xs font-semibold tracking-wide uppercase">
@@ -352,7 +335,6 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
                       </TableCell>
                     ) : null}
                     <TableCell className="max-w-[24rem]">
-                      {/* Không dòng mã dưới tên: mã nằm trong chú thích khi rê chuột và trong tệp xuất. */}
                       <div className="truncate font-medium" title={`${r.name} · ${r.catalogCode ?? r.normCode}`}>{r.name}</div>
                       {adj || r.warning ? (
                       <div className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
@@ -381,7 +363,6 @@ export function YearStandardView({ schoolId, onBack }: { schoolId?: number | nul
                     <TableCell className="py-1">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          {/* Nút "Thao tác" */}
                           <Button type="button" variant="ghost" size="icon-sm" aria-label="Thao tác">
                             <Ellipsis />
                           </Button>

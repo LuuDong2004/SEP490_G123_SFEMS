@@ -38,7 +38,7 @@ export const EducationLevelShow = () => {
   const { result: record, query } = useShow<EducationLevel>({});
   const { isLoading } = query;
 
-  // Mở thẳng một id không có (gõ tay, liên kết cũ, ngoài phạm vi): báo "Không tìm thấy", không vẽ trang trống.
+  // Id không có hoặc ngoài phạm vi thì báo "Không tìm thấy".
   if (isRecordMissing(query)) {
     return (
       <ShowView>
@@ -50,8 +50,6 @@ export const EducationLevelShow = () => {
 
   return (
     <ShowView>
-      {/* Header là chỗ có breadcrumb, nút Sửa, Xoá và Tải lại. Quên nó thì
-          trang hiện ra không có đường ra nào và không có lỗi nào. */}
       <ShowViewHeader />
       <LoadingOverlay loading={isLoading}>
         <Card>

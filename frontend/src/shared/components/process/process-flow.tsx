@@ -7,10 +7,7 @@ import { cn } from "@/shared/lib/utils";
 
 import type { ProcessStep } from "./process-page";
 
-/**
- * Bảng màu từng bước (lặp vòng). Chữ dùng họ màu trạng thái / biểu đồ của hệ thống, nền chip
- * là chính màu đó pha loãng; đường nối chạy gradient từ màu bước này sang màu bước sau.
- */
+/** Bảng màu từng bước, dùng lặp vòng. Đường nối chuyển dần từ màu bước này sang màu bước sau. */
 const TONES = [
   { text: "text-[oklch(0.52_0.16_255)]", chip: "bg-[oklch(0.95_0.03_255)]", stroke: "oklch(0.62 0.15 255)" },
   { text: "text-[oklch(0.52_0.1_190)]", chip: "bg-[oklch(0.95_0.03_190)]", stroke: "oklch(0.66 0.1 190)" },
@@ -21,23 +18,19 @@ const TONES = [
 ];
 
 const CARD_H = 68;
-/** Nhịp tiếp sức giữa hai đoạn, và thời gian một thẻ nhãn chạy hết một đoạn (giây). */
+/** Khoảng cách thời gian giữa hai đoạn và thời gian một nhãn chạy hết một đoạn (giây). */
 const SEG = 2;
 const TRAVEL = 2.2;
-/** Biên độ dọc của làn sóng mà các thẻ nằm trên — đủ cao để đường nối uốn thành chữ S dài. */
+/** Độ cao của làn sóng mà các thẻ nằm trên (px). */
 const WAVE = 190;
-/**
- * Độ cao của từng thẻ trên làn sóng (0 = đỉnh, 1 = đáy), lặp lại nếu quy trình dài hơn. KHÔNG so le đều
- * trên / dưới: mỗi thẻ một độ cao khác nhau thì các đường cong dài ngắn, dốc thoải khác nhau — cả chuỗi
- * trông như một dòng chảy chứ không như răng cưa.
- */
+/** Độ cao của từng thẻ trên làn sóng (0 là đỉnh, 1 là đáy), lặp lại nếu quy trình dài hơn. */
 const LEVELS = [0.12, 0.82, 0.0, 1.0, 0.3, 0.72, 0.08, 0.9];
 
-/** Đang giảm chuyển động (Tuỳ chỉnh → Hiệu ứng chuyển động) thì đường nối đứng yên, không có chấm chạy. */
+/** Người dùng chọn giảm chuyển động thì đường nối đứng yên. */
 function useReducedMotion() {
   const [reduced, setReduced] = useState(isMotionReduced);
   useEffect(() => {
-    // Cờ `data-reduce-motion` trên <html> đổi khi người dùng đổi lựa chọn hoặc Windows bật / tắt hiệu ứng.
+    // Cờ `data-reduce-motion` trên <html> đổi khi người dùng đổi lựa chọn hoặc Windows bật, tắt hiệu ứng.
     const obs = new MutationObserver(() => setReduced(isMotionReduced()));
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-reduce-motion"] });
     return () => obs.disconnect();
@@ -48,10 +41,8 @@ function useReducedMotion() {
 type Laid = { x: number; y: number; w: number };
 
 /**
- * Quy trình dạng LUỒNG: các bước là thẻ nhỏ nằm trên một làn sóng, nối bằng những đường cong dài, mềm,
- * có quầng sáng và chấm chạy từ trái sang phải — đọc một lượt là thấy thứ tự và ai làm gì. Mỗi thẻ: biểu tượng của
- * màn đó, số bước, tên bước, người lập, và dòng màu là người duyệt (hoặc "không cần duyệt").
- * Kết quả của bước hiện khi rê chuột. Màn hẹp thì xếp dọc.
+ * Quy trình dạng luồng: các bước là thẻ nối với nhau bằng đường cong từ trái sang phải.
+ * Người lập, người duyệt và kết quả của bước hiện khi rê chuột. Màn hẹp thì xếp dọc.
  */
 export function ProcessFlow({
   steps,
@@ -77,8 +68,7 @@ export function ProcessFlow({
 
   const reduced = useReducedMotion();
   const n = steps.length;
-  // Thẻ NHỎ và khe RỘNG: đường cong cần chỗ để uốn dài. Thẻ chiếm chừng 60% phần của nó, phần còn lại
-  // là khe; hẹp quá thì thẻ giữ tối thiểu 176px và khe co lại.
+  // Thẻ chiếm khoảng 60% phần của nó để còn khe cho đường cong. Hẹp quá thì thẻ giữ tối thiểu 176px và khe co lại.
   const slot = n > 0 ? width / n : 0;
   const w = Math.max(176, Math.min(232, slot * 0.62));
   const spacing = n > 1 ? (width - w) / (n - 1) : 0;
@@ -95,8 +85,7 @@ export function ProcessFlow({
           {(item?.meta?.icon as ReactNode) ?? null}
         </span>
         <span className="min-w-0 flex-1 pe-5">
-          {/* Thẻ chỉ mang TÊN BƯỚC: ai lập, ai duyệt và kết quả nằm trong chú thích khi rê chuột — hai dòng
-              chữ nhỏ bị cắt ba chấm ("Cán bộ thi…", "Duyệt: Lãn…") không đọc được mà chỉ làm thẻ rối. */}
+          {/* Thẻ chỉ hiện tên bước vì không đủ chỗ cho người lập, người duyệt. */}
           <span className="line-clamp-2 text-sm leading-snug font-semibold">{s.title}</span>
         </span>
         <span className={cn("absolute top-2 right-2 flex size-5 items-center justify-center rounded-full text-[0.6875rem] font-semibold tabular-nums", tone.chip, tone.text)}>{i + 1}</span>
@@ -119,9 +108,8 @@ export function ProcessFlow({
   };
 
   /**
-   * Đường nối: một chữ S DÀI từ giữa cạnh phải thẻ này sang giữa cạnh trái thẻ sau. Hai tay nắm nằm
-   * ngang và vươn xa (65% khoảng cách, không dưới 60px) nên đường rời thẻ thật êm rồi mới đổi độ cao —
-   * hai thẻ sát nhau thì tay nắm vươn quá điểm đến, đường vòng nhẹ ra ngoài thay vì gãy góc.
+   * Đường nối chữ S từ cạnh phải thẻ này sang cạnh trái thẻ sau. Hai điểm điều khiển cách ít nhất 60px
+   * để hai thẻ sát nhau thì đường vẫn cong, không gãy góc.
    */
   const path = (a: Laid, b: Laid) => {
     const x1 = a.x + a.w, y1 = a.y + CARD_H / 2, x2 = b.x, y2 = b.y + CARD_H / 2;
@@ -131,7 +119,7 @@ export function ProcessFlow({
 
   return (
     <>
-      {/* Màn rộng: luồng so le có đường nối. */}
+      {/* Màn rộng: luồng có đường nối. */}
       <div
         ref={box}
         className="relative hidden bg-[radial-gradient(circle,color-mix(in_oklch,var(--border)_70%,transparent)_1px,transparent_1px)] [background-size:22px_22px] lg:block"
@@ -164,13 +152,13 @@ export function ProcessFlow({
                 const from = TONES[i % TONES.length].stroke;
                 const to = TONES[(i + 1) % TONES.length].stroke;
                 const label = steps[i].handoff;
-                // Tiếp sức: đoạn i xuất phát sau đoạn i-1 một nhịp, cả chuỗi lặp lại cùng một chu kỳ.
+                // Đoạn i bắt đầu sau đoạn i-1 một nhịp, cả chuỗi lặp cùng một chu kỳ.
                 const dur = Math.max(8, (n - 1) * SEG + 2);
                 const f = TRAVEL / dur;
                 const chipW = label ? label.length * 6.1 + 26 : 0;
                 return (
                   <g key={i}>
-                    {/* Ba lớp: quầng sáng mờ, nét mảnh liền, rồi chấm trôi — đường nối sáng lên như một dòng chảy. */}
+                    {/* Ba lớp: quầng mờ, nét mảnh, chấm chạy. */}
                     <path d={d} fill="none" stroke={`url(#pf-g${i})`} strokeOpacity={0.3} strokeWidth={9} strokeLinecap="round" filter="url(#pf-halo)" />
                     <path d={d} fill="none" stroke={`url(#pf-g${i})`} strokeOpacity={0.7} strokeWidth={1.8} strokeLinecap="round" />
                     <path d={d} fill="none" stroke={`url(#pf-g${i})`} strokeWidth={2.8} strokeLinecap="round"

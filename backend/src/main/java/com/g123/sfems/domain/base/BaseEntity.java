@@ -12,37 +12,8 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Khoá chính và vết tạo/sửa, dùng chung cho mọi entity nghiệp vụ.
- *
- * <p>Đây là thứ đã có sẵn ở mọi entity của nền này dưới dạng chép tay —
- * {@code Organization}, {@code Department} và {@code Task} đều lặp lại nguyên
- * khối {@code createdAt}/{@code updatedAt} kèm {@code @PrePersist}. Nâng nó lên
- * một {@code @MappedSuperclass} không đổi hành vi gì, chỉ bỏ chỗ để quên.
- *
- * <h2>Ba thứ cố ý KHÔNG có ở đây</h2>
- *
- * <p><b>Không xoá mềm.</b> Nền này không có bộ lọc tự động ở mọi truy vấn, nên một cột {@code deleted_at} sẽ bắt
- * từng truy vấn phải tự nhớ loại trừ — quên một lần là rò dữ liệu đã xoá, im
- * lặng. Nền đã có câu trả lời riêng cho "đừng mất dữ liệu" và nó mạnh hơn:
- * khoá ngoại {@code RESTRICT} khắp nơi, tức là không xoá được thứ còn được
- * tham chiếu. Còn "giữ lại thiết bị đã mất" là <em>trạng thái nghiệp
- * vụ</em>, không phải cờ đã-xoá.
- *
- * <p><b>Không {@code @Version}.</b> Khoá lạc quan buộc mọi {@code PATCH} phải
- * mang theo số phiên bản, tức là đổi hợp đồng API mà cả hai phía đang giữ bằng
- * tay. Thêm sau rẻ hơn gỡ ra.
- *
- * <p><b>{@code createdById} là {@code Long}, không phải {@code @ManyToOne
- * User}.</b> Cột này nằm trên <em>mọi</em> bảng, nên giá phải trả lúc ghi mới
- * là thứ đáng quan tâm: {@link CurrentUser#id()} đọc thẳng từ
- * {@code SecurityContextHolder} — không truy vấn, không bean, không vòng phụ
- * thuộc. Một {@code @ManyToOne} sẽ cần một instance {@code User} thật, tức là
- * một truy vấn cho mỗi lần ghi, để phục vụ một cái tên hiếm khi được hiển thị.
- * Khoá ngoại vẫn có thật, khai trong Liquibase kèm {@code ON DELETE SET NULL}:
- * ai tạo bản ghi là thứ đáng giữ, nhưng không đáng để từ chối xoá một tài
- * khoản đã nghỉ việc. Entity nào thực sự <em>hiển thị</em> người tạo thì khai
- * quan hệ riêng của nó — {@code Task.createdBy} làm đúng như vậy, và đó là
- * quan hệ nghiệp vụ, không phải cột audit.
+ * Khoá chính và vết tạo / sửa dùng chung cho mọi entity nghiệp vụ.
+ * Không có cột xoá mềm: bản ghi còn được tham chiếu thì khoá ngoại chặn xoá.
  */
 @MappedSuperclass
 public abstract class BaseEntity {
@@ -58,9 +29,8 @@ public abstract class BaseEntity {
     private Instant updatedAt;
 
     /**
-     * Id tài khoản đã tạo bản ghi, hoặc {@code null} khi không có ai đăng nhập
-     * — khởi động, job theo lịch, luồng đăng nhập. Xem javadoc của lớp về việc
-     * vì sao đây là {@code Long} chứ không phải một quan hệ.
+     * Id tài khoản đã tạo bản ghi, {@code null} khi không có ai đăng nhập (khởi động, job theo lịch).
+     * Để {@code Long} thay vì quan hệ tới User để lúc ghi không phải truy vấn thêm bảng tài khoản.
      */
     @Column(name = "created_by_id", updatable = false)
     private Long createdById;
@@ -78,10 +48,7 @@ public abstract class BaseEntity {
         }
     }
 
-    /**
-     * Đánh dấu bản ghi vừa đổi dù chỉ bảng con (dòng phiếu) đổi — {@code @PreUpdate} không chạy khi chính hàng này
-     * không bẩn, mà dấu {@code updatedAt} là thứ kiểm xung đột khi hai người cùng sửa (BL-11).
-     */
+    /** Đánh dấu bản ghi vừa đổi kể cả khi chỉ dòng con đổi, để kiểm xung đột khi hai người cùng sửa. */
     public void touch() {
         onUpdate();
     }
@@ -113,13 +80,8 @@ public abstract class BaseEntity {
     }
 
     /**
-     * Định danh theo khoá chính — thoả hiệp quen thuộc của JPA, trong đó một
-     * instance chưa được lưu chỉ bằng chính nó.
-     *
-     * <p>{@code getClass()} chứ không phải {@code instanceof}: hai entity khác
-     * bảng có cùng id sẽ không được coi là bằng nhau. Với một lớp cha dùng
-     * chung thì điều đó là bắt buộc — {@code instanceof BaseEntity} sẽ làm
-     * {@code EducationLevel#1} bằng {@code School#1}.
+     * So bằng khoá chính, entity chưa lưu chỉ bằng chính nó.
+     * Dùng {@code getClass()} thay cho {@code instanceof} để hai entity khác bảng trùng id không bị coi là bằng nhau.
      */
     @Override
     public boolean equals(Object other) {

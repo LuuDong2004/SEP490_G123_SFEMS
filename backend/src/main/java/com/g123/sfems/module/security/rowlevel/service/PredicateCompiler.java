@@ -17,44 +17,17 @@ import java.util.Locale;
 import org.springframework.stereotype.Component;
 
 /**
- * Compiles a {@link ScopePlan} into the {@code WHERE} clause of the query that
- * is being run anyway. This is the {@code USING} half: what the caller can see.
+ * Biên dịch {@link ScopePlan} thành mệnh đề {@code WHERE} của câu truy vấn đang chạy.
  *
- * <h2>Everything off the root becomes an EXISTS. No joins are generated.</h2>
- *
- * <p>Four things come out of that one rule at once.
- *
- * <p><b>There is no inner-versus-left join to get wrong.</b> The trap that
- * {@code TaskSpecifications.relationSpec} has to carry a comment about —
- * {@code root.get("assignee").get("id")} letting JPA add an inner join, which
- * swallows every row whose foreign key is null — does not exist here, because
- * no join is ever produced.
- *
- * <p><b>Rows are not multiplied</b>, so {@code Page.getTotalElements()} and the
- * {@code X-Total-Count} header stay accurate with no {@code distinct} to
- * remember.
- *
- * <p><b>Spring Data's separate count query keeps its meaning</b>, because it
- * carries no join either.
- *
- * <p><b>It maps one-to-one onto {@link EntityEvaluator}.</b> An {@code EXISTS}
- * over a to-one association is exactly "read the association, then compare",
- * which is what the in-memory evaluator does — and the two agreeing is the
- * property this whole design rests on.
- *
- * <p>The cost is a correlated subquery on an indexed foreign key. PostgreSQL
- * generally rewrites that into a semi-join, so the plan is what a join would
- * have produced anyway.
+ * <p>Điều kiện trên bảng liên kết viết bằng {@code EXISTS}, không sinh join. Nhờ vậy không mất dòng có khoá ngoại null vì
+ * inner join, không nhân dòng nên {@code X-Total-Count} đúng, và cùng cách tính với {@link EntityEvaluator}.
  */
 @Component
 public class PredicateCompiler {
 
-    /**
-     * @param query never null in practice — every {@code JpaSpecificationExecutor}
-     *              path passes one — but a subquery cannot be built without it,
-     *              so this says so plainly rather than failing later as a null
-     *              dereference somewhere less obvious
-     */
+    private static final char ESCAPE = '\\';
+
+    /** @param query cần để dựng truy vấn con, thiếu thì báo lỗi rõ khi gặp điều kiện trên bảng liên kết */
     public Predicate toPredicate(
             ScopePlan plan,
             Root<?> root,
@@ -100,10 +73,8 @@ public class PredicateCompiler {
             return comparison(cb, root.get(field.attribute()), leaf.op(), value(leaf, principal));
         }
 
-        // "department.id is null" is a question about the association itself,
-        // and an EXISTS cannot answer it: a subquery over the target rows can
-        // never find one whose own id is null. Asked on the root, it is a
-        // foreign key test, which is what was meant.
+        // "department.id is null" hỏi chính khoá ngoại nên phải kiểm ở bảng gốc. EXISTS không bao giờ tìm được dòng có
+        // id null.
         if (leaf.op() == Op.IS_NULL) {
             return cb.isNull(root.get(field.attribute()));
         }
@@ -127,14 +98,8 @@ public class PredicateCompiler {
     }
 
     /**
-     * One comparison, in SQL.
-     *
-     * <p>SQL's own three-valued logic does most of the work: {@code x = ?} with
-     * a null {@code x} is {@code NULL}, and {@code WHERE NULL} drops the row —
-     * which is exactly the "{@code UNKNOWN} is a refusal" rule. Two cases need
-     * writing out, because they are definitions this design chose rather than
-     * things SQL can express: an empty {@code in} and an empty {@code notIn}.
-     * SQL cannot write {@code x IN ()} at all.
+     * Một phép so trong SQL. So với null ra {@code NULL} và {@code WHERE} bỏ dòng đó, đúng luật UNKNOWN là từ chối.
+     * Riêng tập rỗng phải viết tay vì SQL không có {@code x IN ()}.
      */
     private Predicate comparison(CriteriaBuilder cb, Path<?> path, Op op, Object value) {
         if (op == Op.IS_NULL) {
@@ -144,10 +109,7 @@ public class PredicateCompiler {
             return cb.isNotNull(path);
         }
 
-        // A context key that resolved to nothing -- "this account is in no
-        // department" -- makes the comparison UNKNOWN, and UNKNOWN is a
-        // refusal. Binding a null parameter would let the database decide, and
-        // it does not decide the same way everywhere.
+        // Khoá ngữ cảnh không có giá trị, ví dụ tài khoản không thuộc trường nào, thì từ chối.
         if (value == null) {
             return cb.disjunction();
         }
@@ -155,9 +117,7 @@ public class PredicateCompiler {
         if (op == Op.IN || op == Op.NOT_IN) {
             Collection<?> values = collection(value);
             if (values.isEmpty()) {
-                // "In nothing" is no rows. "In nothing" negated is every row --
-                // but still not the rows whose field is null, because a null
-                // field is UNKNOWN before the operator is even considered.
+                // `in` tập rỗng không khớp dòng nào. `notIn` tập rỗng khớp mọi dòng, trừ dòng có cột null.
                 return op == Op.IN ? cb.disjunction() : cb.isNotNull(path);
             }
             Predicate in = path.in(values);
@@ -171,15 +131,14 @@ public class PredicateCompiler {
             case LTE -> cb.lessThanOrEqualTo(comparablePath(path), comparable(value));
             case GT -> cb.greaterThan(comparablePath(path), comparable(value));
             case GTE -> cb.greaterThanOrEqualTo(comparablePath(path), comparable(value));
-            case LIKE -> cb.like(lower(cb, path), pattern(value));
-            case NOT_LIKE -> cb.notLike(lower(cb, path), pattern(value));
-            // BETWEEN was expanded by the compiler; the two nullary operators
-            // and the two set operators were handled above.
+            case LIKE -> cb.like(lower(cb, path), pattern(value), ESCAPE);
+            case NOT_LIKE -> cb.notLike(lower(cb, path), pattern(value), ESCAPE);
+            // BETWEEN đã được trình biên dịch tách ra, các phép còn lại đã xử lý ở trên.
             default -> throw new IllegalStateException("Unhandled operator " + op);
         };
     }
 
-    /** The operand for this request: a constant, a set of them, or whatever a context key answers. */
+    /** Vế phải của phép so: hằng số, tập hằng số hoặc giá trị của khoá ngữ cảnh. */
     private Object value(ScopePlan.Leaf leaf, RowLevelPrincipal principal) {
         return switch (leaf.operand()) {
             case ScopePlan.Operand.None ignored -> null;
@@ -197,8 +156,11 @@ public class PredicateCompiler {
         return cb.lower(path.as(String.class));
     }
 
+    /** Mẫu "chứa chuỗi con". Ký tự đại diện trong giá trị được thoát để khớp từng chữ như {@link EntityEvaluator}. */
     private static String pattern(Object value) {
-        return "%" + value.toString().toLowerCase(Locale.ROOT) + "%";
+        String text = value.toString().toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return "%" + text + "%";
     }
 
     @SuppressWarnings("unchecked")

@@ -1,8 +1,8 @@
 package com.g123.sfems.domain.catalog.standard;
 
 /**
- * Điều chỉnh của một dòng danh mục tối thiểu — Sở khai tay cho từng dòng theo câu của thông tư (changelog 276).
- * {@link #NONE}: không được phép điều chỉnh (mặc định).
+ * Kiểu điều chỉnh của một dòng danh mục tối thiểu, Sở khai theo câu của thông tư.
+ * {@link #NONE} là không được điều chỉnh (mặc định).
  */
 public enum AdjustKind {
     NONE,

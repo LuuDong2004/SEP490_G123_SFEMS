@@ -7,8 +7,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
 /**
- * Cơ sở (điểm trường) — tầng trên cùng của cơ sở vật chất: Cơ sở → Khối nhà → Phòng.
- * Mỗi trường có tối đa một cơ sở chính; service tự bỏ cờ của cơ sở chính cũ.
+ * Cơ sở (điểm trường), tầng trên cùng của cơ sở vật chất: Cơ sở → Khối nhà → Phòng.
+ * Mỗi trường có tối đa một cơ sở chính, service tự bỏ cờ của cơ sở chính cũ.
  */
 @RowLevelResource("campuses")
 @Entity
@@ -24,7 +24,7 @@ public class Campus extends SchoolOwnedEntity {
     @Column(length = 500)
     private String address;
 
-    /** Cơ sở không phải trường chính: phân hiệu (true) hay điểm trường (false) — 201. */
+    /** Với cơ sở không phải trường chính: {@code true} là phân hiệu, {@code false} là điểm trường. */
     @Column(name = "branch", nullable = false)
     private boolean branch;
 

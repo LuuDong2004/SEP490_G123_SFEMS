@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 const STEP = 200;
 
 /**
- * Đọc MỌI dòng của một resource, từng trang một, cho hộp chọn phải lọc tiếp ở trình duyệt. `useList` với một cỡ trang cố
- * định thì dòng vượt quá cỡ đó mất mà không báo.
+ * Đọc mọi dòng của một resource theo từng trang, cho hộp chọn lọc tiếp ở trình duyệt. `useList` với cỡ trang
+ * cố định sẽ thiếu dòng.
  */
 export function useAllRows<T extends BaseRecord>(resource: string, filters: CrudFilter[], enabled: boolean) {
   const dataProvider = useDataProvider();
@@ -13,7 +13,7 @@ export function useAllRows<T extends BaseRecord>(resource: string, filters: Crud
     queryKey: [resource, "all-rows", filters],
     enabled,
     retry: false,
-    // Mở hộp là đọc lại: phiếu vừa lập ở màn khác phải có mặt, khoá này nằm ngoài lượt làm mới của Refine.
+    // Luôn đọc lại khi mở hộp, vì khoá này không được Refine làm mới khi có bản ghi mới.
     staleTime: 0,
     queryFn: async ({ signal }) => {
       const all: T[] = [];

@@ -41,18 +41,18 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.RowCallbackHandler;
 
 /**
- * Sheet "setPlanProposals" — ProcurementPlanService.setProposals(Long id, List&lt;Long&gt; proposalIds) (NC-05 bước
- * 3–4). Kế hoạch KHMS-2027-001 của Sở GD&ĐT TP.HCM; đề xuất MS-2027-021 của THPT Nguyễn Thị Minh Khai (5 máy chiếu).
+ * Chọn đề xuất đưa vào kế hoạch, {@code ProcurementPlanService.setProposals}.
+ * Số utcid theo sheet setPlanProposals của bộ unit test.
  */
 class ProcurementPlanServiceSetProposalsTest extends ProcurementPlanServiceTestBase {
 
     ProcurementPlan plan;
     PurchaseProposal approved;
-    /** Đề xuất đang nằm trong kế hoạch này (trước khi gọi). */
+    /** Đề xuất đang nằm trong kế hoạch trước khi gọi. */
     List<PurchaseProposal> current = new ArrayList<>();
-    /** Đề xuất người dùng xem được trong số id truyền vào. */
+    /** Các đề xuất người dùng xem được trong số id truyền vào. */
     List<PurchaseProposal> visible = new ArrayList<>();
-    /** plan_id đang giữ mỗi đề xuất, đọc trong câu SELECT ... FOR UPDATE. */
+    /** Kế hoạch đang giữ từng đề xuất, đọc bằng câu SELECT ... FOR UPDATE. */
     Map<Long, Long> lockedPlan = new HashMap<>();
 
     @BeforeEach

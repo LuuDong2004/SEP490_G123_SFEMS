@@ -13,8 +13,8 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 
 /**
- * Phần chung của tài khoản cơ quan quản lý — {@link SoUser} (bảng {@code user_sos}). Cơ quan quản lý không đổi sau khi tạo; khoá ngoại kép
- * {@code (managing_body_id, body_type)} ở CSDL bắt cơ quan đúng loại (tài khoản Sở luôn gắn cơ quan loại Sở).
+ * Phần chung của tài khoản cơ quan quản lý, hiện chỉ có {@link SoUser}. Cơ quan quản lý không đổi sau khi tạo.
+ * Khoá ngoại kép {@code (managing_body_id, body_type)} bắt tài khoản Sở gắn đúng cơ quan loại Sở.
  */
 @MappedSuperclass
 public abstract class AgencyUser extends User {

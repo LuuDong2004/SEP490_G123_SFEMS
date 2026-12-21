@@ -18,7 +18,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Bước 9: Sở sửa dòng danh mục → điều chỉnh của trường trên dòng đó hết hiệu lực, trường được nhắc chọn lại. */
+/** Sở sửa dòng định mức thì điều chỉnh của trường trên dòng đó hết hiệu lực và trường được nhắc chọn lại. */
 @SpringBootTest
 @Transactional
 class NormChangeTest {
@@ -43,7 +43,6 @@ class NormChangeTest {
                 Long.class);
         Assumptions.assumeTrue(!found.isEmpty(), "Thiếu danh mục THPT");
         Long norm = found.get(0);
-        // Trường thử và cán bộ thiết bị của trường chọn theo vai (TestAccounts). Hệ thống chỉ còn cấp THPT.
         String staff = TestAccounts.schoolStaff(jdbc);
         Long school = TestAccounts.school(jdbc);
         Long year = jdbc.queryForObject("SELECT id FROM school_years WHERE is_current", Long.class);

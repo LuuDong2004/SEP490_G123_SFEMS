@@ -10,12 +10,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Báo cho người lập khi phiếu của họ bị TRẢ LẠI hoặc bị TỪ CHỐI, kèm lý do và lối mở đúng phiếu. Trước đó
- * người lập chỉ biết khi tình cờ mở lại danh sách.
- *
- * <p>Nghe đồng bộ ({@link EventListener}, không phải AFTER_COMMIT): dòng thông báo là bản ghi, phải nằm cùng giao
- * dịch với việc trả lại / từ chối — giao dịch lùi lại thì không có thông báo về một việc không xảy ra. Đẩy qua
- * socket thì {@code NotificationPublisher} đã đợi commit.
+ * Báo cho người lập khi phiếu bị trả lại hoặc từ chối, kèm lý do.
+ * Nghe đồng bộ để thông báo nằm cùng giao dịch với việc trả lại, từ chối.
  */
 @Component
 class VoucherDecisionNotifier {
@@ -29,7 +25,7 @@ class VoucherDecisionNotifier {
     @EventListener
     void on(VoucherDecided event) {
         Long recipient = event.recipientId();
-        // Tự trả lại / từ chối phiếu của chính mình thì không cần chuông.
+        // Tự trả lại phiếu của mình thì không cần báo.
         if (recipient == null || Objects.equals(recipient, CurrentUser.id().orElse(null))) {
             return;
         }
@@ -43,7 +39,7 @@ class VoucherDecisionNotifier {
                 "/" + event.resource().replace('_', '-') + "/show/" + event.voucherId());
     }
 
-    /** Một phiếu vừa bị trả lại / từ chối. {@code recipientId}: người trình, không có thì người lập. */
+    /** Phiếu vừa bị trả lại hoặc từ chối. {@code recipientId} là người trình, không có thì người lập. */
     record VoucherDecided(String resource, Long voucherId, String code, Decision decision, String note,
             Long recipientId) {
 

@@ -11,7 +11,7 @@ import { VOUCHER_ROUTES } from "@/domains/equipment/types";
 import { humanizeResource } from "@/domains/permission/types";
 import { voucherStatusText, type VoucherStatus } from "@/domains/voucher/types";
 
-/** Một phiếu liên quan (`GET /api/voucher_links`, máy chủ `VoucherLinks`). */
+/** Một phiếu liên quan (`GET /api/voucher_links`). */
 type VoucherLink = {
   direction: "source" | "child";
   resource: string;
@@ -45,9 +45,8 @@ function Row({ link }: { link: VoucherLink }) {
 }
 
 /**
- * Phiếu liên quan của một phiếu: phiếu GỐC đã sinh ra nó và các phiếu sinh ra TỪ nó (đề xuất mua sắm → ghi tăng,
- * kiểm kê → ghi tăng). Không có phiếu
- * nào liên quan thì không vẽ gì. Dùng chung cho mọi màn chi tiết phiếu (`VoucherShowShell` tự gắn).
+ * Phiếu gốc và các phiếu được lập từ phiếu đang xem, ví dụ đề xuất mua sắm và phiếu ghi tăng. Không có thì
+ * không vẽ.
  */
 export function RelatedVouchers({ resource, id }: { resource: string; id?: number | null }) {
   const { data } = useQuery({

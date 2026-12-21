@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một khối lớp. */
+/** Phản hồi của một khối lớp. */
 public record GradeResponse(
         Long id,
         String code,
@@ -20,10 +20,7 @@ public record GradeResponse(
         Instant updatedAt,
         @JsonProperty("_can") Map<String, Boolean> can) {
 
-    /**
-     * Cấp học rút gọn. Khai ngay ở đây chứ không import DTO của feature cấp học:
-     * nới rộng payload bên đó không được lặng lẽ nới rộng payload bên này.
-     */
+    /** Cấp học rút gọn. */
     public record EducationLevelSummary(Long id, String code, String name) {
     }
 

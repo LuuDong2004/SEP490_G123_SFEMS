@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.g123.sfems.module.school.facility.RoomService;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import java.util.HashMap;
 import java.util.List;
@@ -16,7 +17,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Khoá số liệu khi kiểm kê: loại phiếu nào bị khoá, và câu từ chối nêu đúng phiếu kiểm kê. */
+/** Khoá số liệu khi kiểm kê: loại phiếu nào bị khoá, và câu từ chối phải nêu đúng phiếu kiểm kê. */
 class InventoryFreezeTest {
 
     @Test
@@ -29,7 +30,7 @@ class InventoryFreezeTest {
     @Test
     void uncoveredResourceNeverQueries() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        new InventoryFreeze(jdbc).requireNotFrozen("inventory_sessions", 1L);
+        new InventoryFreeze(jdbc, mock(RoomService.class)).requireNotFrozen("inventory_sessions", 1L, 2L);
         verifyNoInteractions(jdbc);
     }
 
@@ -41,7 +42,7 @@ class InventoryFreezeTest {
         row.put("title", "Kiểm kê cuối năm");
         row.put("room", null);
         when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of(row));
-        assertThatThrownBy(() -> new InventoryFreeze(jdbc).requireNotFrozen("equipment_intakes", 5L))
+        assertThatThrownBy(() -> new InventoryFreeze(jdbc, mock(RoomService.class)).requireNotFrozen("equipment_intakes", 5L, 2L))
                 .isInstanceOf(FieldValidationException.class)
                 .hasMessageContaining("KK-2026-001")
                 .hasMessageContaining("cả trường");
@@ -60,7 +61,7 @@ class InventoryFreezeTest {
     void freeWhenNoSessionMatches() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
-        assertThatCode(() -> new InventoryFreeze(jdbc).requireNotFrozen("equipment_intakes", 5L))
+        assertThatCode(() -> new InventoryFreeze(jdbc, mock(RoomService.class)).requireNotFrozen("equipment_intakes", 5L, 2L))
                 .doesNotThrowAnyException();
     }
 }

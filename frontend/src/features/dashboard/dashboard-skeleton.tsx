@@ -5,10 +5,7 @@ import { Card } from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { LoadingText } from "@/shared/components/spinner";
 
-/**
- * Màn Tổng hợp lúc CHƯA có số liệu: cùng bố cục với màn thật (đầu trang, bốn thẻ số, các khối biểu đồ) nhưng là các
- * khối chờ có vệt sáng lướt qua — không vẽ khung thẻ trống, trông như đã tải xong mà không có gì.
- */
+/** Khung chờ của màn Tổng hợp khi chưa có số liệu, cùng bố cục với màn thật. */
 export function DashboardSkeleton() {
   return (
     <div className="space-y-4" role="status" aria-live="polite" aria-label="Đang tải số liệu tổng hợp">
@@ -74,7 +71,7 @@ function BlockSkeleton({ className, rows, donut, bars }: { className?: string; r
   );
 }
 
-/** Không tải được số liệu (máy chủ chưa lên, mất mạng): nói thẳng và cho thử lại, không để màn trống. */
+/** Báo không tải được số liệu, có nút thử lại. */
 export function DashboardError({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
   return (
     <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-3 text-center">
@@ -83,7 +80,6 @@ export function DashboardError({ onRetry, retrying }: { onRetry: () => void; ret
       </span>
       <p className="text-base font-semibold">Chưa tải được số liệu tổng hợp</p>
       <p className="text-muted-foreground text-sm">Máy chủ chưa phản hồi. Thử lại sau giây lát.</p>
-      {/* Nút "Thử lại" */}
       <Button type="button" variant="outline" onClick={onRetry} disabled={retrying}>
         <RefreshCw className={retrying ? "animate-spin" : undefined} />
         Thử lại

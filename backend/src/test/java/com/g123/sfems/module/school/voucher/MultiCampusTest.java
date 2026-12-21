@@ -37,12 +37,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.LinkedMultiValueMap;
 
 /**
- * Trường nhiều cơ sở: lãnh đạo một cơ sở chỉ duyệt phiếu chỉ chạm cơ sở mình, phiếu chạm nhiều cơ sở để lãnh đạo cả
- * trường duyệt; người quản lý một cơ sở chỉ cấp, xem tài khoản của cơ sở mình; đề xuất mua sắm mang cơ sở của người lập.
+ * Trường nhiều cơ sở: lãnh đạo một cơ sở chỉ duyệt phiếu chỉ chạm cơ sở mình, phiếu chạm nhiều cơ sở do lãnh đạo cả
+ * trường duyệt. Người quản lý một cơ sở chỉ cấp, xem tài khoản của cơ sở mình. Đề xuất mua sắm mang cơ sở của người
+ * lập.
  */
 @SpringBootTest
 @Transactional
-// Giả người gọi bằng spy dựng thêm một ngữ cảnh Spring riêng: đóng ngay sau lớp này, không giữ thêm kết nối CSDL.
+// Spy tạo thêm một context Spring riêng, đóng ngay sau lớp này để không giữ thêm kết nối CSDL.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class MultiCampusTest {
 
@@ -120,7 +121,7 @@ class MultiCampusTest {
     @Test
     void branchStaffCanKeepTheirOwnProposal() {
         as(branch);
-        // Trước đây đề xuất không phòng, không thiết bị luôn thuộc cơ sở chính: cơ sở phụ lập là bị từ chối.
+        // Đề xuất không có phòng, không có thiết bị vẫn thuộc cơ sở của người lập.
         campus.requireWritable(PurchaseProposalService.CAMPUS_SHAPE, proposal(branch), Set.of());
         assertThatThrownBy(() -> campus.requireWritable(PurchaseProposalService.CAMPUS_SHAPE, proposal(null), Set.of()))
                 .isInstanceOf(FieldValidationException.class);
@@ -147,7 +148,7 @@ class MultiCampusTest {
                 .allSatisfy(u -> assertThat(((SchoolUser) u).getCampus().getId()).isEqualTo(branch));
     }
 
-    /** Người gọi là lãnh đạo của trường thử; {@code campusId} trống = quản lý cả trường. */
+    /** Giả lập người gọi là lãnh đạo của trường thử, {@code campusId} null là quản lý cả trường. */
     private void as(Long campusId) {
         Set<Long> roles = Set.copyOf(jdbc.queryForList("SELECT id FROM roles WHERE code = 'SCHOOL_LEADER'", Long.class));
         doReturn(Optional.of(new RowLevelPrincipal(-1L, school, null, campusId, Set.of("SCHOOL_LEADER"), roles)))

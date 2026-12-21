@@ -46,8 +46,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -57,21 +55,15 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Kế hoạch mua sắm của Sở.
- *
- * <p>Ai thấy kế hoạch nào: Sở và quản trị viên thấy mọi kế hoạch (tổng hợp toàn
- * ngành); TRƯỜNG chỉ thấy kế hoạch ĐÃ DUYỆT có đề xuất của chính mình, và trong đó chỉ thấy đề xuất của mình
- * ({@code 115}). Chỉ chuyên viên của Sở lập kế hoạch mới sửa, trình được; chỉ lãnh đạo Sở đó mới duyệt.
- *
- * <p>Một kế hoạch chỉ nhận đề xuất ĐÃ DUYỆT của các trường mà Sở đó quản lý
- * — cùng Sở đã duyệt đề xuất ở bước "lãnh đạo Sở". Một đề xuất nằm trong
- * nhiều nhất một kế hoạch.
+ * Nghiệp vụ kế hoạch mua sắm của Sở: gom các đề xuất đã duyệt, đặt số lượng và đơn giá, trình lãnh đạo Sở duyệt.
+ * Một đề xuất thuộc nhiều nhất một kế hoạch. Tài khoản trường chỉ thấy kế hoạch đã duyệt có đề xuất của mình,
+ * và chỉ thấy phần của mình trong đó.
  */
 @Service
 @Transactional(readOnly = true)
 public class ProcurementPlanService {
 
-    /** Tên tài nguyên trong nhật ký duyệt và tệp đính kèm. */
+    /** Tên resource dùng trong lịch sử duyệt và tệp đính kèm. */
     public static final String RESOURCE = "procurement_plans";
 
     private static final Set<String> SORTABLE = Set.of("id", "title", "budgetYear", "status", "createdAt");
@@ -111,24 +103,20 @@ public class ProcurementPlanService {
     }
 
     /**
-     * {@code lines}: dòng đề xuất trong kế hoạch và số đưa vào kế hoạch của từng dòng. Có mặt thì THAY tập đề
-     * xuất của kế hoạch bằng các đề xuất chứa những dòng đó; dòng của một đề xuất có mặt mà không được kê thì
-     * lấy đủ số đề nghị. {@code null} là để nguyên.
+     * Dữ liệu lập, sửa kế hoạch. {@code lines} null là giữ nguyên, có gửi thì thay toàn bộ đề xuất trong kế hoạch
+     * bằng các đề xuất chứa những dòng đó. Dòng không kê của cùng đề xuất thì lấy đủ số đề nghị.
      */
     public record Input(Long managingBodyId, String title, Integer budgetYear, Long schoolYearId, LocalDate planDate,
             String note, List<LineQuantity> lines, Map<String, Object> details) {
     }
 
-    /**
-     * Một dòng đề xuất trong kế hoạch: số đưa vào kế hoạch, 0 (bỏ dòng) tới số đề nghị; và đơn giá kế hoạch —
-     * {@code null} là theo giá trường ghi.
-     */
+    /** Số lượng (0 là bỏ dòng) và đơn giá kế hoạch của một dòng đề xuất. Đơn giá null là theo giá trường ghi. */
     public record LineQuantity(Long lineId,
             @Num(value = NumberRule.QUANTITY_OR_ZERO, label = "Số lượng đưa vào kế hoạch") Integer plannedQuantity,
             @Num(value = NumberRule.UNIT_PRICE, label = "Đơn giá") BigDecimal unitPrice) {
     }
 
-    /** Cộng theo nhóm thiết bị trên mọi đề xuất trong kế hoạch. */
+    /** Tổng theo từng thiết bị trên các đề xuất của kế hoạch. */
     public record CatalogTotal(Long catalogId, String catalogCode, String catalogName, String unitName,
             int quantity, BigDecimal amount, int schools) {
     }
@@ -141,7 +129,7 @@ public class ProcurementPlanService {
             int planned, BigDecimal amount, BigDecimal approvedAmount) {
     }
 
-    /** Một trường trong màn tổng hợp: số đề xuất theo tình trạng và dự toán (cùng luật đếm với {@link BodyTotal}). */
+    /** Số đề xuất theo tình trạng và dự toán của một trường. */
     public record SchoolTotal(Long schoolId, String schoolName, int proposals, int pending, int approved, int planned,
             BigDecimal amount) {
     }
@@ -150,12 +138,9 @@ public class ProcurementPlanService {
             BigDecimal amount, BigDecimal approvedAmount) {
     }
 
-    // ------------------------------------------------------------------ đọc
-
     public Page<ProcurementPlan> list(ListParams params) {
         Specification<ProcurementPlan> spec = visible();
-        // Năm học trên header. Lọc "Chờ duyệt" thì thấy mọi năm: kế hoạch chờ duyệt của năm cũ không được khuất (số đếm
-        // trên menu cũng đếm mọi năm).
+        // Lọc "Chờ duyệt" thì bỏ qua năm học, để khớp số đếm trên menu và không sót kế hoạch của năm cũ.
         Long yearId = VoucherSpecs.schoolYearId(params);
         boolean pendingOnly = params.filters().stream()
                 .anyMatch(c -> "status".equals(c.field()) && Status.PENDING.name().equals(c.value()));
@@ -174,7 +159,7 @@ public class ProcurementPlanService {
             } else if ("managingBody.id".equals(c.field())) {
                 spec = spec.and((root, q, cb) -> cb.equal(root.get("managingBody").get("id"), Long.valueOf(c.value())));
             } else if ("school.id".equals(c.field())) {
-                // Kế hoạch có đề xuất của trường này — kế hoạch của Sở gom đề xuất nhiều trường.
+                // Kế hoạch có đề xuất của trường này.
                 Long schoolId = Long.valueOf(c.value());
                 spec = spec.and((root, q, cb) -> {
                     var sub = q.subquery(Long.class);
@@ -186,7 +171,7 @@ public class ProcurementPlanService {
             }
         }
         if (params.search().isPresent()) {
-            // Không phân biệt dấu, như mọi ô tìm khác.
+            // Tìm không phân biệt dấu.
             String term = params.search().get();
             spec = spec.and((root, q, cb) -> ListParams.foldedLike(cb, root.get("title"), term));
         }
@@ -204,22 +189,21 @@ public class ProcurementPlanService {
         List<PurchaseProposal> rows = rowLevel.asSystem("procurement_plans.proposals",
                 () -> proposals.findAll((root, q, cb) -> cb.equal(root.get("plan").get("id"), id),
                         Sort.by("school.name", "id")));
-        // Tài khoản của một trường: kế hoạch gồm đề xuất của nhiều trường, trường chỉ xem phần của mình.
+        // Kế hoạch gồm đề xuất của nhiều trường, tài khoản trường chỉ xem phần của mình.
         Long ownSchool = principals.current().map(RowLevelPrincipal::schoolId).orElse(null);
         if (ownSchool != null) {
             rows = rows.stream().filter(p -> ownSchool.equals(p.getSchool().getId())).toList();
         }
         rows.forEach(p -> p.getLines().size());
         List<CatalogTotal> totals = totals(rows);
-        // Theo số ĐƯA VÀO KẾ HOẠCH, không theo số đề nghị: phần Sở bớt đi không phải là tiền sẽ chi.
+        // Tính theo số đưa vào kế hoạch, không theo số đề nghị.
         BigDecimal amount = rows.stream().flatMap(p -> p.getLines().stream())
                 .map(PurchaseProposalLine::plannedAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new Detail(plan, rows, totals, amount);
     }
 
     /**
-     * Đề xuất đã duyệt, chưa vào kế hoạch nào, của các trường Sở lập kế hoạch quản lý, CÙNG NĂM NGÂN SÁCH với kế
-     * hoạch. {@code schoolYearId}: năm học đang chọn trên màn (chưa lưu) — có thì năm ngân sách theo năm học đó.
+     * Đề xuất chọn được cho kế hoạch: đã duyệt, chưa thuộc kế hoạch nào, thuộc Sở của kế hoạch và cùng năm ngân sách.
      */
     public List<PurchaseProposal> candidates(Long id, Long schoolYearId) {
         ProcurementPlan plan = get(id);
@@ -227,16 +211,12 @@ public class ProcurementPlanService {
                 schoolYearId != null ? budgetYearOf(schoolYearId) : plan.getBudgetYear());
     }
 
-    /**
-     * Như {@link #candidates(Long, Long)} nhưng cho kế hoạch CHƯA LƯU: Sở là Sở của người lập (quản trị
-     * viên thì Sở được chọn) — màn lập kế hoạch chọn đề xuất trước khi lưu lần đầu. Chưa chọn năm học thì không
-     * lọc năm (lúc lưu vẫn kiểm).
-     */
+    /** Đề xuất chọn được cho kế hoạch chưa lưu. Chưa chọn năm học thì không lọc theo năm. */
     public List<PurchaseProposal> candidatesForNew(Long requestedBody, Long schoolYearId) {
         return candidatesOf(ownBody(requestedBody).getId(), schoolYearId == null ? null : budgetYearOf(schoolYearId));
     }
 
-    /** Năm ngân sách của một năm học: năm kết thúc (2026-2027 → 2027) — cùng luật với {@link #apply}. */
+    /** Năm ngân sách là năm kết thúc của năm học (2026-2027 là 2027). */
     private int budgetYearOf(Long schoolYearId) {
         return schoolYears.get(schoolYearId).getEndDate().getYear();
     }
@@ -257,16 +237,12 @@ public class ProcurementPlanService {
         return rows;
     }
 
-    /**
-     * Tổng hợp theo năm ngân sách: mỗi Sở bao nhiêu đề xuất, bao
-     * nhiêu tiền, bao nhiêu đã duyệt / đã vào kế hoạch; và cộng theo nhóm thiết
-     * bị.
-     */
+    /** Tổng hợp đề xuất theo năm ngân sách: số đề xuất, dự toán theo Sở, theo trường và theo thiết bị. */
     public Summary summary(Integer year) {
         return summary(year, null);
     }
 
-    /** {@code bodyId}: chỉ trường của MỘT Sở — mỗi Sở lập kế hoạch mua sắm của riêng mình. */
+    /** Có {@code bodyId} thì chỉ tính các trường của cơ quan quản lý đó. */
     public Summary summary(Integer year, Long bodyId) {
         Set<Long> visible = visibleSchools.current();
         if (visible != null && visible.isEmpty()) {
@@ -283,14 +259,11 @@ public class ProcurementPlanService {
                 JOIN schools s ON s.id = p.school_id
                 LEFT JOIN departments_of_education d ON d.id = s.department_of_education_id
                 WHERE p.status IN ('PENDING', 'APPROVED', 'COMPLETED')""" + schoolFilter + yearFilter;
-        // Luật đếm của màn tổng hợp:
-        // - "Tổng dự toán đề xuất": số TRƯỜNG ĐỀ NGHỊ × đơn giá.
-        // - "Đã được duyệt" và bảng "Thiết bị cần mua": số ĐƯA VÀO KẾ HOẠCH khi đề xuất đã nằm trong một kế hoạch
-        //   (planned_quantity chỉ có giá trị lúc đó), không thì số đề nghị — phần Sở bớt không phải là thứ sẽ mua.
-        // - Đơn giá kế hoạch (planned_unit_price) chỉ tính khi kế hoạch ĐÃ DUYỆT (đề xuất hoàn tất); kế hoạch còn nháp /
-        //   chờ duyệt thì giá đó chưa là quyết định, dùng giá trường ghi. Nhờ vậy số "đã duyệt" không vượt "tổng dự toán".
-        // - "Đã vào kế hoạch": kế hoạch chứa đề xuất đã được duyệt (đề xuất hoàn tất) — kế hoạch còn nháp / chờ duyệt chưa
-        //   tính. Cùng luật với báo cáo mua sắm (ReportService.PLANNED).
+        // Cách tính các số của màn tổng hợp:
+        // - Tổng dự toán đề xuất: số trường đề nghị nhân đơn giá.
+        // - Đã được duyệt và thiết bị cần mua: lấy số đưa vào kế hoạch, chưa vào kế hoạch thì lấy số đề nghị.
+        // - Đơn giá kế hoạch chỉ dùng khi đề xuất đã hoàn tất, trước đó dùng giá trường ghi.
+        // - Đã vào kế hoạch: đề xuất đã hoàn tất, cùng cách với ReportService.PLANNED.
         String price = "CASE WHEN p.status = 'COMPLETED' THEN COALESCE(l.planned_unit_price, l.unit_price, 0)"
                 + " ELSE COALESCE(l.unit_price, 0) END";
         String planned = "COALESCE(l.planned_quantity, l.quantity)";
@@ -320,7 +293,7 @@ public class ProcurementPlanService {
                 WHERE""".formatted(price)) + " GROUP BY s.id, s.name ORDER BY 7 DESC, 3 DESC, 2",
                 (rs, n) -> new SchoolTotal(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5),
                         rs.getInt(6), rs.getBigDecimal(7)));
-        // Dòng Sở bỏ (số đưa vào kế hoạch 0) không phải thiết bị cần mua, và không làm tăng "số trường".
+        // Dòng có số đưa vào kế hoạch bằng 0 thì không tính là thiết bị cần mua.
         List<CatalogTotal> byCatalog = jdbc.query("""
                 SELECT c.id, c.code, c.name, MAX(l.unit_name), SUM(%2$s),
                        COALESCE(SUM(%2$s * %1$s), 0), COUNT(DISTINCT p.school_id)
@@ -335,18 +308,16 @@ public class ProcurementPlanService {
         return new Summary(year, byBody, bySchool, byCatalog, amount, approved);
     }
 
-    // ------------------------------------------------------------------ ghi
-
     @Transactional
     public ProcurementPlan create(Input input) {
         ProcurementPlan plan = new ProcurementPlan();
         plan.setManagingBody(ownBody(input.managingBodyId()));
         plan.setStatus(Status.DRAFT);
         apply(plan, input);
-        // Ngày lập do hệ thống đặt và giữ nguyên, như ngày lập phiếu ghi tăng — ngày gửi lên bị bỏ qua.
+        // Ngày lập do hệ thống đặt, bỏ qua giá trị gửi lên.
         plan.setPlanDate(VoucherDates.today());
         requirePlanDate(plan);
-        plan.setCode(nextCode(plan.getBudgetYear()));
+        plan.setCode(PlanCodes.next(jdbc, plan.getBudgetYear()));
         plan.setDetails(forms.header("procurement_plans", input.details(), null, null));
         ProcurementPlan saved = repository.save(plan);
         if (input.lines() != null) {
@@ -357,13 +328,18 @@ public class ProcurementPlanService {
 
     @Transactional
     public ProcurementPlan update(Long id, Input input) {
-        ProcurementPlan plan = ownedDraft(id);
+        ProcurementPlan plan = ownedDraft(locked(id));
         Long yearBefore = plan.getSchoolYear() == null ? null : plan.getSchoolYear().getId();
+        Integer budgetBefore = plan.getBudgetYear();
         apply(plan, input);
         Long yearAfter = plan.getSchoolYear() == null ? null : plan.getSchoolYear().getId();
-        // Ngày lập không đổi được, nên chỉ xét lại khi ĐỔI năm học — kế hoạch cũ lưu lại không bị chặn vì ngày đã có.
+        // Ngày lập không đổi được nên chỉ kiểm lại khi đổi năm học.
         if (!Objects.equals(yearBefore, yearAfter)) {
             requirePlanDate(plan);
+        }
+        // Mã mang năm ngân sách nên đổi năm thì cấp lại mã theo năm mới.
+        if (!Objects.equals(budgetBefore, plan.getBudgetYear())) {
+            plan.setCode(PlanCodes.next(jdbc, plan.getBudgetYear()));
         }
         if (input.details() != null) {
             plan.setDetails(forms.header("procurement_plans", input.details(), plan.getDetails(), null));
@@ -378,8 +354,8 @@ public class ProcurementPlanService {
     }
 
     /**
-     * Thay tập dòng của kế hoạch nháp: các đề xuất chứa những dòng được kê vào kế hoạch (cùng luật với
-     * {@link #setProposals}), rồi từng dòng nhận số đưa vào kế hoạch.
+     * Thay các dòng của kế hoạch nháp: cập nhật tập đề xuất ({@link #setProposals}) rồi đặt số lượng, đơn giá từng
+     * dòng.
      */
     private void applyLines(ProcurementPlan plan, List<LineQuantity> lines) {
         Map<Long, Integer> wanted = new HashMap<>();
@@ -418,7 +394,7 @@ public class ProcurementPlanService {
                                     p.getCode(), line.getName(), requested));
                 }
                 line.setPlannedQuantity(value);
-                // Giá Sở đặt; trùng giá trường ghi (hoặc để trống) thì không giữ bản riêng — theo giá trường.
+                // Giá trống hoặc trùng giá trường ghi thì để null, tức là theo giá trường.
                 BigDecimal price = prices.get(line.getId());
                 line.setPlannedUnitPrice(price == null || price.signum() <= 0
                         || (line.getUnitPrice() != null && price.compareTo(line.getUnitPrice()) == 0) ? null : price);
@@ -427,25 +403,9 @@ public class ProcurementPlanService {
         }
     }
 
-    private static final Pattern CODE_NUMBER = Pattern.compile("-(\\d+)$");
-
-    /** Mã kế hoạch kế tiếp trong năm ngân sách: {@code KHMS-2027-001}… — số lớn nhất đang có + 1. */
-    private String nextCode(int year) {
-        String prefix = "KHMS-" + year + "-";
-        int max = 0;
-        for (String code : jdbc.queryForList("SELECT code FROM procurement_plans WHERE code LIKE ?", String.class,
-                prefix + "%")) {
-            Matcher m = CODE_NUMBER.matcher(code);
-            if (m.find()) {
-                max = Math.max(max, Integer.parseInt(m.group(1)));
-            }
-        }
-        return prefix + String.format("%03d", max + 1);
-    }
-
     @Transactional
     public ProcurementPlan delete(Long id) {
-        ProcurementPlan plan = ownedDraft(id);
+        ProcurementPlan plan = ownedDraft(locked(id));
         if (returned(plan)) {
             throw new FieldValidationException("status",
                     "Kế hoạch đã từng được trình, không xoá được. Hãy huỷ kế hoạch");
@@ -456,12 +416,12 @@ public class ProcurementPlanService {
     }
 
     /**
-     * Huỷ kế hoạch BỊ TRẢ VỀ: người lập không sửa trình lại nữa. Kế hoạch còn trong danh sách (giữ mã, lý do trả lại);
-     * đề xuất rời kế hoạch, về hàng chờ để vào kế hoạch khác. Kế hoạch chưa trình lần nào thì xoá.
+     * Huỷ kế hoạch nháp từng bị trả lại. Kế hoạch vẫn còn trong danh sách, các đề xuất được rút ra để vào kế hoạch
+     * khác. Kế hoạch chưa trình lần nào thì xoá, không huỷ.
      */
     @Transactional
     public ProcurementPlan cancel(Long id) {
-        ProcurementPlan plan = ownedDraft(id);
+        ProcurementPlan plan = ownedDraft(locked(id));
         if (!returned(plan)) {
             throw new FieldValidationException("status", "Kế hoạch chưa trình lần nào thì xoá, không cần huỷ");
         }
@@ -472,25 +432,25 @@ public class ProcurementPlanService {
         return saved;
     }
 
-    /** Nháp kèm lý do trả lại ({@code approvalNote}, trình lại thì xoá) là kế hoạch bị trả về. */
+    /** Nháp có lý do trả lại là kế hoạch bị trả về. Trình lại thì lý do này bị xoá. */
     private static boolean returned(ProcurementPlan plan) {
         return plan.getStatus() == Status.DRAFT && plan.getApprovalNote() != null;
     }
 
     private void releaseProposals(Long id) {
-        // Giá / số do kế hoạch này đặt không được theo đề xuất sang kế hoạch sau.
+        // Xoá số lượng và giá do kế hoạch này đặt, để không theo đề xuất sang kế hoạch sau.
         jdbc.update("""
                 UPDATE purchase_proposal_lines SET planned_quantity = NULL, planned_unit_price = NULL
                 WHERE proposal_id IN (SELECT id FROM purchase_proposals WHERE plan_id = ?)""", id);
         jdbc.update("UPDATE purchase_proposals SET plan_id = NULL WHERE plan_id = ?", id);
     }
 
-    /** Kế hoạch người gọi sửa được (nháp, đúng người) — tệp đính kèm thêm / xoá theo luật này. */
+    /** Kế hoạch người gọi sửa được, dùng cho tệp đính kèm. */
     public ProcurementPlan getWritable(Long id) {
-        return ownedDraft(id);
+        return ownedDraft(get(id));
     }
 
-    /** Tệp của kế hoạch là giấy tờ chung của Sở: tài khoản trường chỉ xem phần đề xuất của mình, không xem tệp. */
+    /** Tài khoản trường không xem được tệp của kế hoạch. */
     public void requireFilesReadable(Long id) {
         get(id);
         if (principals.current().map(RowLevelPrincipal::schoolId).isPresent()) {
@@ -498,10 +458,10 @@ public class ProcurementPlanService {
         }
     }
 
-    /** Thay tập đề xuất trong kế hoạch nháp. */
+    /** Thay tập đề xuất của kế hoạch nháp. */
     @Transactional
     public ProcurementPlan setProposals(Long id, List<Long> proposalIds) {
-        ProcurementPlan plan = ownedDraft(id);
+        ProcurementPlan plan = ownedDraft(locked(id));
         Long bodyId = plan.getManagingBody().getId();
         Set<Long> wanted = new HashSet<>(proposalIds == null ? List.of() : proposalIds);
         List<PurchaseProposal> current = rowLevel.asSystem("procurement_plans.proposals",
@@ -514,13 +474,12 @@ public class ProcurementPlanService {
             }
         }
         if (!wanted.isEmpty()) {
-            // Khoá các đề xuất (theo id) và đọc kế hoạch đang giữ chúng NGAY trong câu khoá: hai chuyên viên lưu hai kế
-            // hoạch nháp cùng một đề xuất thì người sau chờ người trước commit rồi thấy đề xuất đã thuộc kế hoạch kia.
-            // Đọc qua entity thì có thể nhận lại bản đã nạp trong giao dịch này, chưa có plan_id mới.
+            // Khoá các đề xuất và đọc plan_id ngay trong câu khoá, để hai kế hoạch không cùng nhận một đề xuất.
+            // Đọc qua entity có thể nhận bản đã nạp từ trước, chưa có plan_id mới.
             Map<Long, Long> lockedPlan = new HashMap<>();
             jdbc.query("SELECT id, plan_id FROM purchase_proposals WHERE id = ANY (?) ORDER BY id FOR UPDATE",
                     rs -> {
-                        // wasNull() nói về cột đọc SAU CÙNG: đọc id trước, plan_id sau rồi mới hỏi.
+                        // wasNull() tính theo cột đọc sau cùng nên phải đọc plan_id ngay trước khi hỏi.
                         long proposalId = rs.getLong(1);
                         long planId = rs.getLong(2);
                         lockedPlan.put(proposalId, rs.wasNull() ? null : planId);
@@ -532,8 +491,7 @@ public class ProcurementPlanService {
             }
             for (PurchaseProposal p : adding) {
                 Long heldBy = lockedPlan.get(p.getId());
-                // Kế hoạch chi tiền của MỘT năm ngân sách: đề xuất xin cho năm khác không vào được — kể cả đề xuất đã nằm
-                // sẵn trong kế hoạch rồi kế hoạch đổi năm học.
+                // Đề xuất phải cùng năm ngân sách với kế hoạch, kể cả đề xuất đã có sẵn khi kế hoạch đổi năm học.
                 requireSameYear(p, plan);
                 if (heldBy != null && heldBy.equals(id)) {
                     continue;
@@ -548,7 +506,7 @@ public class ProcurementPlanService {
                                     p.getSchool().getName()));
                 }
                 p.setPlan(plan);
-                // Vào kế hoạch thì mặc định đưa đủ số đề nghị; Sở bớt sau trên màn kế hoạch.
+                // Mặc định đưa đủ số đề nghị, Sở bớt sau trên màn kế hoạch.
                 p.getLines().forEach(l -> {
                     l.setPlannedQuantity(l.getQuantity());
                     l.setPlannedUnitPrice(null);
@@ -568,7 +526,7 @@ public class ProcurementPlanService {
         }
     }
 
-    /** Sửa kế hoạch mà không gửi lại tập dòng: đổi năm học thì đề xuất đang có trong kế hoạch phải cùng năm mới. */
+    /** Đổi năm học mà không gửi lại các dòng thì các đề xuất đang có phải cùng năm ngân sách mới. */
     private void requireProposalsOfYear(ProcurementPlan plan) {
         List<String> other = jdbc.queryForList("""
                 SELECT COALESCE(code, '#' || id) FROM purchase_proposals
@@ -584,7 +542,7 @@ public class ProcurementPlanService {
 
     @Transactional
     public ProcurementPlan submit(Long id) {
-        ProcurementPlan plan = ownedDraft(id);
+        ProcurementPlan plan = ownedDraft(locked(id));
         Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM purchase_proposals WHERE plan_id = ?",
                 Integer.class, id);
         if (count == null || count == 0) {
@@ -603,7 +561,7 @@ public class ProcurementPlanService {
         plan.setApprovalNote(null);
         ProcurementPlan saved = repository.save(plan);
         workflow.log(RESOURCE, id, VoucherEvent.Action.SUBMIT, VoucherStatus.DRAFT, VoucherStatus.PENDING, null, null);
-        // Báo lãnh đạo cùng cơ quan có kế hoạch chờ duyệt (quả chuông).
+        // Báo người có quyền duyệt của cùng Sở.
         notifyAll(bodyRecipients.holding("procurement_plans:approve", saved.getManagingBody().getId()),
                 NotificationType.VOUCHER_PENDING, NotificationLevel.INFO, "Kế hoạch mua sắm chờ duyệt: " + saved.getTitle(),
                 "Chuyên viên đã trình kế hoạch mua sắm năm %d — duyệt hoặc trả lại.".formatted(saved.getBudgetYear()),
@@ -611,7 +569,7 @@ public class ProcurementPlanService {
         return saved;
     }
 
-    /** Người lập kế hoạch (tài khoản tạo bản ghi). */
+    /** Tài khoản đã lập kế hoạch. */
     private Long authorOf(Long planId) {
         return jdbc.queryForList("SELECT created_by_id FROM procurement_plans WHERE id = ?", Long.class, planId)
                 .stream().filter(Objects::nonNull).findFirst().orElse(null);
@@ -621,7 +579,7 @@ public class ProcurementPlanService {
         return "/procurement-plans/show/" + plan.getId();
     }
 
-    /** Gửi cho từng người, trừ chính người đang thao tác. */
+    /** Gửi thông báo cho từng người, trừ người đang thao tác. */
     private void notifyAll(List<Long> to, NotificationType type, NotificationLevel level, String title, String body,
             String link) {
         Long me = CurrentUser.id().orElse(null);
@@ -633,15 +591,13 @@ public class ProcurementPlanService {
     }
 
     /**
-     * Lãnh đạo Sở duyệt: đề xuất trong kế hoạch hoàn tất — trừ đề xuất mà MỌI dòng đều để 0 (Sở không mua gì
-     * của nó). Đề xuất đó rời kế hoạch, về lại "Đã duyệt" (bỏ số / giá kế hoạch như khi rút ra) để vào được kế hoạch sau,
-     * kèm một dòng trong quá trình duyệt và thông báo cho trường. Hoàn tất nó thì trường thấy "Hoàn tất" mà không có gì để
-     * nhập, và nhu cầu đó không vào được kế hoạch nào nữa.
+     * Lãnh đạo Sở duyệt kế hoạch, các đề xuất trong kế hoạch hoàn tất và trường được báo.
+     * Đề xuất có mọi dòng bằng 0 thì rời kế hoạch và vẫn "Đã duyệt", để còn vào được kế hoạch sau.
      */
     @Transactional
     public ProcurementPlan approve(Long id, String note) {
         ProcurementPlan plan = pendingForApprover(id);
-        // Kế hoạch trình trước khi có luật này vẫn có thể mang dòng 0 đ — kiểm lại lúc duyệt.
+        // Kiểm lại đơn giá lúc duyệt, không chỉ lúc trình.
         requirePriced(id);
         plan.setStatus(Status.APPROVED);
         plan.setApprovedAt(Instant.now());
@@ -660,7 +616,7 @@ public class ProcurementPlanService {
             } else {
                 workflow.complete(p, PurchaseProposalService.RESOURCE, message);
                 proposals.persist(p);
-                // Trường được báo đề xuất đã vào kế hoạch được duyệt — bước tiếp là chờ mua, rồi ghi tăng.
+                // Báo trường đề xuất đã vào kế hoạch được duyệt.
                 Long submitter = p.getSubmittedById() != null ? p.getSubmittedById() : p.getCreatedById();
                 notifyAll(submitter == null ? List.of() : List.of(submitter), NotificationType.VOUCHER_RESULT,
                         NotificationLevel.SUCCESS,
@@ -679,13 +635,13 @@ public class ProcurementPlanService {
         return saved;
     }
 
-    /** Đề xuất bị cắt hết (mọi dòng 0) khi kế hoạch được duyệt: ra khỏi kế hoạch, giữ "Đã duyệt", báo trường. */
+    /** Rút đề xuất có mọi dòng bằng 0 ra khỏi kế hoạch vừa duyệt và báo cho trường. */
     private void leavePlan(PurchaseProposal p, ProcurementPlan plan) {
         p.setPlan(null);
         clearPlanned(p);
         String text = ("Không đưa vào kế hoạch mua sắm \"%s\" (năm %d): mọi thiết bị đều để số lượng 0. Đề xuất trở lại"
                 + " Đã duyệt, chờ kế hoạch sau.").formatted(plan.getTitle(), plan.getBudgetYear());
-        // Không đổi trạng thái — ghi như một lần "trả lại" về hàng chờ kế hoạch, lời nhắn là nội dung.
+        // Không đổi trạng thái đề xuất, chỉ ghi một dòng trả lại vào lịch sử duyệt.
         workflow.remark(p, PurchaseProposalService.RESOURCE, VoucherEvent.Action.RETURN, text);
         proposals.persist(p);
         Long recipient = p.getSubmittedById() != null ? p.getSubmittedById() : p.getCreatedById();
@@ -696,7 +652,7 @@ public class ProcurementPlanService {
         }
     }
 
-    /** Bỏ số / giá do kế hoạch đặt: không được theo đề xuất sang kế hoạch sau. */
+    /** Xoá số lượng và giá do kế hoạch đặt. */
     private static void clearPlanned(PurchaseProposal p) {
         p.getLines().forEach(l -> {
             l.setPlannedQuantity(null);
@@ -704,11 +660,7 @@ public class ProcurementPlanService {
         });
     }
 
-    /**
-     * Mọi thiết bị đưa vào kế hoạch (số đưa vào > 0) phải có đơn giá dự kiến — kế hoạch là quyết định chi tiền, dự toán
-     * 0 đ ("Bằng chữ: Không đồng") thì người duyệt không biết duyệt bao nhiêu. Trường không bắt buộc ghi giá lúc đề
-     * xuất; Sở nhập đơn giá ngay trên kế hoạch ({@code planned_unit_price}, trống thì theo giá trường ghi).
-     */
+    /** Thiết bị có số đưa vào kế hoạch lớn hơn 0 phải có đơn giá, do Sở đặt hoặc do trường ghi. */
     private void requirePriced(Long planId) {
         List<String> unpriced = jdbc.queryForList("""
                 SELECT p.code || ' · ' || c.name FROM purchase_proposal_lines l
@@ -746,7 +698,6 @@ public class ProcurementPlanService {
         return saved;
     }
 
-    // SUPPORTS như actions gọi nó: chỉ đọc người đăng nhập và id Sở của kế hoạch, không cần giao dịch riêng.
     @Transactional(propagation = Propagation.SUPPORTS)
     public boolean canManage(ProcurementPlan plan) {
         return principals.current()
@@ -755,9 +706,8 @@ public class ProcurementPlanService {
     }
 
     /**
-     * Ai sửa / trình / xoá được kế hoạch nháp: người thuộc Sở lập kế hoạch. Riêng người giữ quyền duyệt kế hoạch
-     * (lãnh đạo Sở) chỉ làm vậy với kế hoạch chính mình lập — kế hoạch của chuyên viên, kể cả vừa bị lãnh đạo trả lại,
-     * do chuyên viên sửa rồi trình lại; lãnh đạo không sửa thay rồi tự duyệt.
+     * Ai sửa, trình, xoá được kế hoạch nháp. Người có quyền duyệt chỉ làm được với kế hoạch chính mình lập,
+     * để không sửa thay chuyên viên rồi tự duyệt.
      */
     private boolean canEditDraft(ProcurementPlan plan) {
         if (!canManage(plan)) {
@@ -770,7 +720,7 @@ public class ProcurementPlanService {
         return me != null && Objects.equals(me, plan.getCreatedById());
     }
 
-    /** Các nút người gọi bấm được trên kế hoạch này. */
+    /** Các nút người gọi bấm được trên kế hoạch. */
     @Transactional(propagation = Propagation.SUPPORTS)
     public Set<String> actions(ProcurementPlan plan) {
         Set<String> actions = new LinkedHashSet<>();
@@ -794,15 +744,13 @@ public class ProcurementPlanService {
         return actions;
     }
 
-    // ------------------------------------------------------------------ nội bộ
-
     private List<CatalogTotal> totals(List<PurchaseProposal> rows) {
         Map<Long, CatalogTotal> totals = new LinkedHashMap<>();
         Map<Long, Set<Long>> schools = new LinkedHashMap<>();
         for (PurchaseProposal p : rows) {
             for (var l : p.getLines()) {
                 var c = l.getCatalog();
-                // Dòng Sở bỏ (0) không tính trường đó vào "số trường" của thiết bị.
+                // Dòng bằng 0 thì không tính trường đó vào số trường của thiết bị.
                 if (l.effectiveQuantity() == 0) {
                     continue;
                 }
@@ -829,14 +777,13 @@ public class ProcurementPlanService {
             if (principal == null) {
                 return cb.disjunction();
             }
-            // Kế hoạch là việc chung của Sở: mọi tài khoản Sở thấy cả kế hoạch NHÁP — lãnh đạo, chuyên viên cùng mở, sửa,
-            // rút đề xuất ra hay trình thay (một đề xuất chỉ thuộc một kế hoạch, nháp riêng một người thì người khác
-            // bị kẹt mà không thấy vì sao). Khác phiếu của trường: nháp phiếu chỉ trường lập thấy.
+            // Mọi tài khoản Sở thấy cả kế hoạch nháp, vì đề xuất đã nằm trong nháp của người này thì người khác không
+            // chọn được.
             if (isAdmin(principal) || visibleSchools.isCityBody(principal.managingBodyId())) {
                 return cb.conjunction();
             }
             if (principal.schoolId() != null) {
-                // Trường: chỉ kế hoạch đã duyệt mà có đề xuất của chính trường đó.
+                // Trường chỉ thấy kế hoạch đã duyệt có đề xuất của mình.
                 Subquery<Long> own = q.subquery(Long.class);
                 Root<PurchaseProposal> proposal = own.from(PurchaseProposal.class);
                 own.select(proposal.get("id")).where(
@@ -851,8 +798,16 @@ public class ProcurementPlanService {
         };
     }
 
-    private ProcurementPlan ownedDraft(Long id) {
-        ProcurementPlan plan = get(id);
+    /**
+     * Khoá dòng kế hoạch rồi mới đọc trạng thái, để hai người trình, duyệt, trả lại cùng lúc thì người sau thấy trạng thái
+     * người trước đã ghi. Phải gọi trước lần đọc kế hoạch đầu tiên trong giao dịch.
+     */
+    private ProcurementPlan locked(Long id) {
+        repository.lockById(id);
+        return get(id);
+    }
+
+    private ProcurementPlan ownedDraft(ProcurementPlan plan) {
         if (!canManage(plan)) {
             throw new FieldValidationException("managingBody", "Chỉ Sở lập kế hoạch mới sửa được kế hoạch này");
         }
@@ -867,7 +822,7 @@ public class ProcurementPlanService {
     }
 
     private ProcurementPlan pendingForApprover(Long id) {
-        ProcurementPlan plan = get(id);
+        ProcurementPlan plan = locked(id);
         if (!canManage(plan)) {
             throw new FieldValidationException("managingBody",
                     "Chỉ lãnh đạo Sở lập kế hoạch mới duyệt được kế hoạch này");
@@ -900,14 +855,13 @@ public class ProcurementPlanService {
             plan.setTitle(input.title().trim());
         }
         if (input.schoolYearId() != null) {
-            // Năm học quyết định năm ngân sách: năm kết thúc của năm học (2026-2027 → 2027).
+            // Năm ngân sách là năm kết thúc của năm học (2026-2027 là 2027).
             var year = schoolYears.get(input.schoolYearId());
             plan.setSchoolYear(year);
             plan.setBudgetYear(year.getEndDate().getYear());
         } else if (input.budgetYear() != null) {
             plan.setBudgetYear(input.budgetYear());
-            // Chỉ gửi năm ngân sách (gọi API thẳng — NC-T24): lấy năm học kết thúc trong năm đó, để luật ngày lập dưới
-            // vẫn áp như khi chọn năm học trên form.
+            // Chỉ gửi năm ngân sách thì lấy năm học kết thúc trong năm đó để luật ngày lập vẫn áp.
             jdbc.queryForList("SELECT id FROM school_years WHERE EXTRACT(YEAR FROM end_date) = ? ORDER BY end_date DESC LIMIT 1",
                     Long.class, input.budgetYear()).stream().findFirst().ifPresent(id -> plan.setSchoolYear(schoolYears.get(id)));
         }
@@ -915,7 +869,7 @@ public class ProcurementPlanService {
             plan.setNote(trimToNull(input.note()));
         }
         if (plan.getTitle() == null || plan.getBudgetYear() == null) {
-            throw new FieldValidationException("title", "Nhập tên kế hoạch và chọn năm học");
+            throw new FieldValidationException("title", "Vui lòng nhập tên kế hoạch và chọn năm học");
         }
         if (plan.getBudgetYear() < 2000 || plan.getBudgetYear() > 2100) {
             throw new FieldValidationException("budgetYear", "Năm ngân sách không hợp lệ");
@@ -923,8 +877,8 @@ public class ProcurementPlanService {
     }
 
     /**
-     * Kế hoạch lập trong năm học của nó hoặc năm học liền trước (thường lập từ hè, trước khi năm học bắt đầu). Ngày lập do hệ
-     * thống đặt nên lỗi nằm ở NĂM HỌC được chọn: năm đã qua, hoặc còn xa.
+     * Ngày lập phải nằm trong năm học của kế hoạch hoặc một năm trước khi năm học bắt đầu.
+     * Ngày lập do hệ thống đặt nên lỗi báo ở ô năm học.
      */
     private static void requirePlanDate(ProcurementPlan plan) {
         var year = plan.getSchoolYear();

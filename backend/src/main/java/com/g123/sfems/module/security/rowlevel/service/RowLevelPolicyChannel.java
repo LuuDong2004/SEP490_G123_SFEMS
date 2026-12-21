@@ -10,20 +10,13 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Carries {@link RowLevelPoliciesChanged} to the other nodes, and brings theirs
- * back — the same shape as {@code AuthorityChangeChannel}, over the same bus.
- *
- * <p>{@link RowLevelPolicyCache} lives in one JVM's memory, so a policy edited
- * on one node would otherwise leave every other node filtering by what it
- * cached. Nothing here is needed for <em>this</em> node to be correct: its cache
- * has already reloaded from the same event. If the bus is down, the other nodes
- * fall back to the cache's expiry — stale for up to a minute rather than
- * indefinitely.
+ * Gửi {@link RowLevelPoliciesChanged} tới các node khác và nhận sự kiện của chúng, cùng cách với {@code AuthorityChangeChannel}.
+ * Kênh hỏng thì node khác vẫn đúng lại sau khi {@link RowLevelPolicyCache} hết hạn (tối đa một phút).
  */
 @Component
 public class RowLevelPolicyChannel {
 
-    /** What this feature's messages are labelled with on the shared bus. */
+    /** Nhãn tin của phân hệ này trên kênh dùng chung. */
     static final String KIND = "rls";
 
     private static final String CHANGED = "changed";
@@ -36,18 +29,14 @@ public class RowLevelPolicyChannel {
         this.events = events;
     }
 
-    /**
-     * Ordered after the cache's own listener, so this node has already applied
-     * the change before it announces it. A node should never be the last to know
-     * about its own change.
-     */
+    /** Báo node khác. Chạy sau bộ nhớ đệm để node này áp dụng trước. */
     @Order(1)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void broadcast(RowLevelPoliciesChanged change) {
         bus.publish(KIND, CHANGED);
     }
 
-    /** Turns another node's message back into the event the cache listens for. */
+    /** Đổi tin của node khác thành sự kiện cho bộ nhớ đệm. */
     @EventListener
     public void onRemote(PostgresEventBus.RemoteEvent remote) {
         if (!KIND.equals(remote.kind())) {
@@ -56,13 +45,7 @@ public class RowLevelPolicyChannel {
         events.publishEvent(new Received());
     }
 
-    /**
-     * A change that happened on another node.
-     *
-     * <p>A distinct type from {@link RowLevelPoliciesChanged} on purpose. If the
-     * cache could not tell the two apart it would re-broadcast what it had just
-     * received, and two nodes would notify each other forever.
-     */
+    /** Thay đổi từ node khác. Tách khỏi {@link RowLevelPoliciesChanged} để hai node không báo qua lại mãi. */
     public record Received() {
     }
 }

@@ -14,12 +14,12 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
-/** Payload sửa phòng. {@code null} là để nguyên. */
+/** Body sửa phòng. Ô null là giữ nguyên. */
 public record RoomPatchRequest(
-        @Size(min = 1, message = "Mã phòng không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã phòng")
         @Text(value = FieldRule.CODE, label = "Mã phòng")
         String code,
-        @Size(min = 1, message = "Tên phòng không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên phòng")
         @Text(value = FieldRule.NAME, label = "Tên phòng")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
@@ -35,23 +35,23 @@ public record RoomPatchRequest(
         String location,
         @Text(value = FieldRule.SHORT_TEXT, label = "Tầng", max = 50)
         String floor,
-        @Num(value = NumberRule.ROOM_AREA, label = "Diện tích")
+        @Num(value = NumberRule.AREA, label = "Diện tích")
         BigDecimal area,
-        @Num(value = NumberRule.CAPACITY, label = "Sức chứa")
+        @Num(value = NumberRule.COUNT, label = "Sức chứa")
         Integer capacity,
         FacilityCondition condition,
         RoomUsageStatus usageStatus,
         IdRef managingStaff,
         @Text(value = FieldRule.SHORT_TEXT, label = "Đơn vị quản lý")
         String managingUnit,
-        /** Kết cấu: Kiên cố / Bán kiên cố / Tạm / Nhờ, mượn, thuê. */
+        /** Kết cấu của phòng. */
         FacilityStructure structure,
-        /** Loại CSVC thứ hai mà phòng dùng kết hợp; id null là bỏ. */
+        /** Loại CSVC thứ hai mà phòng dùng kết hợp. Gửi id null là bỏ. */
         IdRef combinedType,
-        /** Thông số theo loại (khoá theo thông số của loại CSVC). */
+        /** Thông số riêng theo loại CSVC. */
         Map<String, String> params,
-        /** Lịch mở cửa: thứ 1–7 (ISO); rỗng = mọi ngày. */
+        /** Thứ mở cửa, 1 đến 7 theo ISO. Rỗng là mọi ngày. */
         List<Integer> openDays,
-        /** Buổi mở cửa: SANG, CHIEU, TOI; rỗng = mọi buổi. */
+        /** Buổi mở cửa: SANG, CHIEU, TOI. Rỗng là mọi buổi. */
         List<String> openSessions) implements SchoolOwnedInput {
 }

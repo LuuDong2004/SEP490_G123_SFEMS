@@ -53,35 +53,32 @@ export const EMPTY_LINE = {
   receivedQuantity: 1,
   varianceReason: "",
   unitPrice: null,
-  // Model/hãng là của từng lô — KHÔNG chép từ dòng trước.
+  // Model, hãng là của từng lô nên không chép từ dòng trước.
   model: null,
   manufacturer: null,
-  /** Cấu hình, công suất, xuất xứ… — chữ tự do, chép xuống từng tài sản khi duyệt. */
+  /** Cấu hình, công suất, xuất xứ… chép xuống từng thiết bị khi duyệt. */
   otherInfo: null,
   room: { id: null },
   warrantyMonths: null,
-  /** Chỉ trên form: hoá đơn (chứng từ) mà dòng thuộc về — `key` của một mục trong `documents` (254). */
+  /** Chỉ trên form: `key` của hoá đơn mà dòng thuộc về. */
   docKey: "",
   /** Chỉ trên form: số nhận khác số trên hoá đơn. */
   differs: false,
   /** Chỉ trên form: số serial, mỗi dòng một số. */
   serialText: "",
-  /** Chỉ trên form: phòng nhận riêng của từng cái theo vị trí; null = theo phòng nhận của dòng. */
+  /** Chỉ trên form: phòng nhận riêng của từng cái theo vị trí, null là theo phòng nhận của dòng. */
   unitRooms: [] as (number | null)[],
-  /** Chỉ trên form: model, hãng, bảo hành, thông tin khác của từng cái (vắng = theo dòng). */
+  /** Chỉ trên form: model, hãng, bảo hành, thông tin khác của từng cái. Trống là theo dòng. */
   units: [] as UnitInfo[],
 };
 
-/**
- * Cột của bảng dòng ở MÀN XEM (`show.tsx`): # · Thiết bị · Đơn giá · SL · Thành tiền · Đủ. Form lập phiếu dùng bảng
- * lưới riêng bên dưới.
- */
+/** Lưới cột của bảng dòng ở màn xem (`show.tsx`). Form lập phiếu dùng bảng riêng bên dưới. */
 export const LINES_GRID =
   "grid grid-cols-[1.75rem_minmax(12rem,1fr)_7.5rem_5.5rem_8rem_3.25rem] items-center gap-x-5 [&>*]:min-w-0";
 
 /**
- * Mã DM của một dòng phiếu — bấm là mở thiết bị đó trong Danh mục thiết bị (màn chi tiết, có định mức tối thiểu).
- * `newTab` trên form đang lập: không rời phiếu chưa lưu.
+ * Mã danh mục của một dòng, bấm mở thiết bị đó trong danh mục. `newTab` dùng trên form đang lập để không rời phiếu
+ * chưa lưu.
  */
 export function CatalogCodeLink({ id, code, newTab }: { id: number; code?: string | null; newTab?: boolean }) {
   return (
@@ -94,7 +91,7 @@ export function CatalogCodeLink({ id, code, newTab }: { id: number; code?: strin
   );
 }
 
-/** ✓ khi dòng đủ thông tin, ⚠N (rê chuột: còn thiếu gì) khi chưa. */
+/** Dấu đủ thông tin, hoặc cảnh báo kèm số chỗ còn thiếu. */
 export function LineStatus({ issues }: { issues: string[] }) {
   if (!issues.length) {
     return (
@@ -122,7 +119,7 @@ export function LineStatus({ issues }: { issues: string[] }) {
   );
 }
 
-/** Dòng phải có thiết bị, và nhận khác hoá đơn phải có lý do — CSDL giữ cả hai, nên lưu nháp cũng phải đủ. */
+/** Lỗi chặn lưu nháp: dòng phải có thiết bị, và nhận khác hoá đơn phải có lý do (CSDL bắt buộc cả hai). */
 export function lineSaveProblem(line: any): string | null {
   if (!line?.catalog?.id) return "Chưa chọn thiết bị";
   if (line.differs && Number(line.documentQuantity ?? 0) !== Number(line.receivedQuantity ?? 0) && !String(line.varianceReason ?? "").trim()) {
@@ -132,9 +129,9 @@ export function lineSaveProblem(line: any): string | null {
   return null;
 }
 
-// ------------------------------------------------------------------ mã dự kiến
+// Mã dự kiến
 
-/** Mã tài sản dự kiến của một dòng — hỏi máy chủ mã KẾ TIẾP của bộ đếm (không tăng bộ đếm). */
+/** Mã thiết bị dự kiến của một dòng, hỏi backend mã kế tiếp của bộ đếm mà không tăng bộ đếm. */
 function useCodePreview(catalogId: unknown, schoolId: number | null, physicalOrDigital: unknown, intakeDate: unknown) {
   const query: Record<string, string> = {};
   if (catalogId) query.catalogId = String(catalogId);
@@ -150,7 +147,7 @@ function useCodePreview(catalogId: unknown, schoolId: number | null, physicalOrD
   return customResult(result?.data, "code");
 }
 
-/** Số trang hiện trên thanh chuyển trang (0-based); `null` là chỗ "…". */
+/** Số trang hiện trên thanh chuyển trang (từ 0), `null` là chỗ "…". */
 function pageButtons(page: number, pages: number): (number | null)[] {
   if (pages <= 7) return Array.from({ length: pages }, (_, k) => k);
   const keep = new Set([0, pages - 1, page - 1, page, page + 1].filter((k) => k >= 0 && k < pages));
@@ -162,7 +159,7 @@ function pageButtons(page: number, pages: number): (number | null)[] {
   return out;
 }
 
-/** `79.T6.08.TB.007.26` → bộ đếm `79.T6.08.TB.26` và số thứ tự 7. */
+/** Tách `79.T6.08.TB.007.26` thành bộ đếm `79.T6.08.TB.26` và số thứ tự 7. */
 function splitCode(code: string): { counter: string; seq: number } | null {
   const parts = code.split(".");
   if (parts.length !== 6 || !/^\d{3,4}$/.test(parts[4])) return null;
@@ -175,7 +172,7 @@ function withSeq(code: string, seq: number) {
   return parts.join(".");
 }
 
-/** Mã dự kiến, TÔ MÀU phần số thứ tự 3 chữ số (phần thứ 5 của mã) — thấy ngay máy này mang STT mấy. */
+/** Mã dự kiến, tô màu phần số thứ tự (phần thứ 5 của mã). */
 function SeqCode({ code }: { code: string }) {
   const parts = code.split(".");
   if (parts.length < 6) return <>{code}</>;
@@ -191,15 +188,15 @@ function SeqCode({ code }: { code: string }) {
 type Preview = { counter: string | null; code: string | null; reason: string | null };
 
 
-// ------------------------------------------------------------------ ô trong bảng
+// Ô trong bảng
 
-/** Ô trong DÒNG của bảng không có khung: khung chỉ hiện khi rê chuột hoặc đang gõ; ô sai thì viền đỏ luôn. */
+/** Ô trong bảng không có khung, khung chỉ hiện khi rê chuột, đang gõ hoặc có lỗi. */
 const CELL_INPUT =
   "h-8 border-transparent bg-transparent shadow-none hover:border-input hover:bg-field focus-visible:border-ring focus-visible:bg-card " +
   "aria-invalid:border-destructive aria-invalid:bg-destructive-subtle " +
   "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
-/** Chữ gợi ý trong ô của bảng từng thiết bị: nhỏ, nghiêng, mờ — không lấn giá trị đã nhập. */
+/** Chữ gợi ý trong ô của bảng từng thiết bị. */
 const UNIT_PH = "placeholder:text-[0.6875rem] placeholder:italic placeholder:text-muted-foreground/60";
 
 function IntInput({ value, onChange, className, ...rest }: {
@@ -219,16 +216,16 @@ function IntInput({ value, onChange, className, ...rest }: {
 
 type Room = { id: number; name: string; roomType?: { code?: string; systemKey?: string | null } | null };
 
-/** Kho của trường: phòng loại KHO — cùng quy tắc `isStoreroom` ở máy chủ; không có mã loại thì theo tên. */
+/** Kho của trường: phòng loại KHO, cùng quy tắc `isStoreroom` ở backend. Không có mã loại thì theo tên. */
 export function storeroomOf(rooms: Room[]): Room | undefined {
   return rooms.find((r) => r.roomType?.systemKey === "KHO") ?? rooms.find((r) => /(^|\s)kho(\s|$)/i.test(r.name ?? ""));
 }
 
 const NO_ROOM = "__store__";
 
-/** `placeholder`: ô chọn để ÁP một lượt (thanh chọn nhiều cái) — luôn trống, chọn xong là áp. */
+/** `placeholder`: dùng cho ô áp một lượt ở thanh chọn nhiều cái, luôn trống. */
 function RoomCell({ value, onChange, rooms, label, placeholder }: { value: any; onChange: (v: { id: number | null }) => void; rooms: Room[]; label: string; placeholder?: string }) {
-  // Chưa chọn phòng = về kho: trường có phòng kho thật thì hiện đúng phòng đó (không thì ô trống — trưởng nhóm 14/11/2026).
+  // Chưa chọn phòng là về kho: trường có phòng kho thì hiện phòng đó, không thì để trống.
   const store = storeroomOf(rooms);
   const id = value?.id ? String(value.id) : store ? String(store.id) : "";
   const options = [
@@ -248,14 +245,12 @@ function RoomCell({ value, onChange, rooms, label, placeholder }: { value: any; 
   );
 }
 
-// ------------------------------------------------------------------ hàng công cụ: chọn từ danh mục
+// Hàng công cụ
 
 /**
- * Hàng công cụ đầu bảng: nút "Thêm thiết bị" mở hộp chọn trong danh mục (hộp chọn đã có tìm). Thông tin phiếu chưa khai
- * xong (`locked` là lý do) thì chưa thêm thiết bị được: dòng thiết bị đọc nguồn hình thành, nguồn kinh phí của phiếu.
- *
- * <p>Phiếu lập từ phiếu nguồn: `label` là "Thêm từ kế hoạch" / "Thêm từ biên bản"; `full` là lý do không còn gì để thêm vào
- * hoá đơn này, `hint` nói được thêm gì — cả hai chỉ hiện khi rê chuột.
+ * Hàng công cụ đầu bảng với nút thêm thiết bị. `locked` là lý do chưa thêm được (thông tin phiếu chưa khai xong).
+ * Phiếu lập từ phiếu nguồn: `label` là tên nút, `full` là lý do không còn gì để thêm, `hint` là gợi ý, hai thứ sau
+ * hiện khi rê chuột.
  */
 function LinesToolbar({ onBrowse, locked, label = "Thêm thiết bị", full, hint }: {
   onBrowse: () => void;
@@ -265,7 +260,7 @@ function LinesToolbar({ onBrowse, locked, label = "Thêm thiết bị", full, hi
   hint?: string;
 }) {
   return (
-    // `data-field`: mục "Thêm ít nhất một thiết bị" của "Trước khi trình" đưa con trỏ tới nút đầu tiên ở đây.
+    // `data-field` để mục "Thêm ít nhất một thiết bị" của "Trước khi trình" đưa con trỏ tới nút này.
     <div className="flex flex-wrap items-center justify-end gap-2" data-field="catalog-search">
       {locked ? (
         <span className="text-warning-text me-1 inline-flex items-center gap-1.5 text-xs font-medium">
@@ -273,7 +268,7 @@ function LinesToolbar({ onBrowse, locked, label = "Thêm thiết bị", full, hi
           {locked}
         </span>
       ) : null}
-      {/* Nút mờ không nhận rê chuột: chú thích đặt ở khung bọc. */}
+      {/* Nút mờ không nhận rê chuột nên đặt chú thích ở khung bọc. */}
       <span title={locked ? undefined : (full ?? hint)}>
         <Button type="button" variant="outline" className="h-9" onClick={onBrowse} disabled={!!locked || !!full}>
           <Plus />
@@ -284,18 +279,15 @@ function LinesToolbar({ onBrowse, locked, label = "Thêm thiết bị", full, hi
   );
 }
 
-// ------------------------------------------------------------------ một dòng
+// Một dòng
 
 const COLS = 9;
 
-/**
- * Một dòng của bảng lưới: số lượng, đơn giá, phòng nhận gõ thẳng tại chỗ; ⌄ mở ngay dưới dòng phần chi tiết (model,
- * hãng, bảo hành, quy cách của vật tư, số serial, nhận khác hoá đơn, hoá đơn riêng).
- */
+/** Một dòng của bảng: số lượng, đơn giá gõ tại chỗ, nút Chi tiết mở phần chi tiết ngay dưới dòng. */
 function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, issues, expanded, onToggle, onRemove, onSplit, separate, priceNo, preview, offset, onPreview, moveTargets, onMove }: {
-  /** Đơn giá dự toán của kế hoạch mua sắm (phiếu lập từ kế hoạch) — chỉ là chữ mờ trong ô, không phải giá trị. */
+  /** Đơn giá dự toán của kế hoạch mua sắm, chỉ hiện làm chữ gợi ý trong ô. */
   estimate?: number | null;
-  /** Hoá đơn khác của phiếu — chuyển thiết bị sang (khai nhầm hoá đơn). */
+  /** Các hoá đơn khác của phiếu, để chuyển thiết bị sang khi khai nhầm. */
   moveTargets: { key: string; label: string }[];
   onMove: (key: string) => void;
   control: Control<any>;
@@ -309,9 +301,9 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
   onToggle: () => void;
   onRemove: () => void;
   onSplit: (positions: number[]) => void;
-  /** Phần tách ra (đơn giá khác) của một thiết bị đã có ở mục trên (cùng mã DM). */
+  /** Phần tách ra (đơn giá khác) của một thiết bị đã có ở dòng trên. */
   separate?: boolean;
-  /** Thứ tự đơn giá khi cùng thiết bị được tách thành nhiều mục (1, 2, …); không có khi chỉ một mục. */
+  /** Thứ tự đơn giá khi cùng thiết bị được tách thành nhiều dòng. */
   priceNo?: number;
   preview: Preview | undefined;
   offset: number;
@@ -332,16 +324,16 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
   const serialBad = tracking === "serial" && !!serialError(line);
   const serialCount = serialsOf(line).length;
   const name = line?.name || catalog?.name;
-  // Lô vật tư, hoá chất không quy đổi bao bì: số lượng luôn theo đơn vị tính của danh mục (g, ml…).
+  // Số lượng vật tư, hoá chất luôn theo đơn vị tính của danh mục (g, ml…).
   const unitName = catalog?.unit?.name;
 
   return (
     <>
-      {/* Dòng đang mở và phần chi tiết của nó là MỘT khối: chung nền xanh nhạt. */}
+      {/* Dòng đang mở và phần chi tiết chung một màu nền. */}
       <TableRow data-row={index} className={cn("hover:bg-muted/30", expanded && "bg-info-subtle hover:bg-info-subtle border-b-0")}>
         <TableCell className="text-muted-foreground text-center tabular-nums">{index + 1}</TableCell>
         <TableCell className="truncate">
-          {/* Mã DM bấm được: mở thiết bị trong Danh mục — ở THẺ MỚI, để không rời phiếu đang lập dở. */}
+          {/* Mở ở thẻ mới để không rời phiếu đang lập. */}
           {catalog?.id ? (
             <CatalogCodeLink id={catalog.id} code={catalog.code} newTab />
           ) : <span className="text-muted-foreground font-mono text-xs">…</span>}
@@ -356,7 +348,6 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
             {issues.length ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  {/* Nút "Dòng … còn … chỗ cần sửa" */}
                   <button type="button" className="shrink-0" aria-label={`Dòng ${index + 1} còn ${issues.length} chỗ cần sửa`} onClick={onToggle}>
                     <CircleAlert className="text-warning-text size-4" />
                   </button>
@@ -372,12 +363,12 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
           <FormField
             control={control}
             name={`${path}.receivedQuantity`}
-            rules={mergeRules(numberRules(line?.differs ? "QUANTITY_OR_ZERO" : "QUANTITY", "Số lượng"), { required: "Nhập số lượng" })}
+            rules={mergeRules(numberRules(line?.differs ? "QUANTITY_OR_ZERO" : "QUANTITY", "Số lượng"), { required: "Vui lòng nhập số lượng" })}
             render={({ field, fieldState }) => (
               <IntInput value={field.value} name={field.name} onBlur={field.onBlur} aria-label={`Số lượng dòng ${index + 1}`}
                 aria-invalid={!!fieldState.error || undefined} title={fieldState.error?.message} className={CELL_INPUT}
                 onChange={(v) => {
-                  // Chưa khai "nhận khác hoá đơn" thì số trên hoá đơn đi theo — đa số dòng hai số bằng nhau.
+                  // Chưa khai "nhận khác hoá đơn" thì số trên hoá đơn lấy bằng số nhận.
                   if (!getValues(`${path}.differs`)) setValue(`${path}.documentQuantity`, v, { shouldDirty: true });
                   field.onChange(v);
                 }} />
@@ -392,7 +383,7 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
             rules={numberRules("UNIT_PRICE", "Đơn giá")}
             render={({ field, fieldState }) => (
               <MoneyInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} name={field.name}
-                // Ô hẹp: "~" là dự toán; rê chuột thấy đủ chữ.
+                // "~" là dự toán.
                 placeholder={estimate ? `~${money.format(estimate)}` : "0"}
                 maxValue={numberMax("UNIT_PRICE")}
                 aria-label={`Đơn giá dòng ${index + 1}`} aria-invalid={!!fieldState.error || undefined}
@@ -404,10 +395,7 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
         <TableCell className="text-right font-medium tabular-nums">
           {amount != null && amount > 0 ? money.format(amount) : <span className="text-muted-foreground text-xs font-normal">Nhập đơn giá</span>}
         </TableCell>
-        {/* Cột "Chi tiết" (trưởng nhóm 13/11/2026): MỘT nút — tóm tắt điều cần biết của dòng và mũi tên sát bên — mở phần
-            chi tiết (model, hãng, bảo hành, serial từng máy, nhận khác hoá đơn, hoá đơn riêng). */}
         <TableCell className="p-1">
-          {/* Nút "Chi tiết" */}
           <button type="button" onClick={onToggle} aria-expanded={expanded}
             title={tracking === "serial" ? `${serialCount}/${received} máy đã có serial — bấm để xem chi tiết`
               : tracking === "bulk" ? "Hãng, thông tin khác, nơi nhận của lô" : "Model, hãng, bảo hành, nhận khác hoá đơn, hoá đơn riêng"}
@@ -423,7 +411,6 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
           {moveTargets.length ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                {/* Nút "Chuyển cả dòng sang chứng từ khác" */}
                 <Button type="button" variant="ghost" size="icon" className="size-8" title="Chuyển cả dòng sang chứng từ khác">
                   <ArrowRightLeft />
                 </Button>
@@ -433,7 +420,6 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
-          {/* Nút "Xoá dòng" */}
           <Button type="button" variant="ghost" size="icon" className="hover:text-destructive size-8" onClick={onRemove} title="Xoá dòng">
             <Trash2 />
           </Button>
@@ -450,7 +436,7 @@ function LineRow({ control, path, index, catalog, estimate, rooms, schoolId, iss
   );
 }
 
-/** Phần mở ngay dưới dòng. */
+/** Phần chi tiết mở ngay dưới dòng. */
 function LineDetail({ control, path, line, catalog, preview, offset, onSplit, rooms, priceNo }: {
   priceNo?: number;
   control: Control<any>;
@@ -484,10 +470,8 @@ function LineDetail({ control, path, line, catalog, preview, offset, onSplit, ro
     />
   );
   return (
-    // Dạng HÀNG VÀ CỘT (phương án A, trưởng nhóm 14/11/2026): một hàng ô chung của cả mục, hai liên kết mở ô hiếm dùng,
-    // rồi bảng từng thiết bị — không khung thẻ trái / phải.
     <div className="grid gap-3">
-      {/* Chưa chọn thiết bị (chưa biết cách quản lý) thì còn hàng ô chung; từng cái và theo lô đều là BẢNG ở dưới. */}
+      {/* Chưa chọn thiết bị thì hiện hàng ô chung. Thiết bị từng cái và theo lô dùng bảng ở dưới. */}
       {tracking !== "serial" && tracking !== "bulk" ? (
       <div className="grid items-start gap-x-3 gap-y-3 sm:grid-cols-2 lg:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
         <FormField
@@ -534,9 +518,8 @@ function LineDetail({ control, path, line, catalog, preview, offset, onSplit, ro
 }
 
 /**
- * Cột phải của chi tiết dòng: TỪNG thiết bị sẽ sinh ra lúc duyệt — mỗi máy một hàng, mã dự kiến của chính máy đó và
- * ô serial của nó (lưu theo VỊ TRÍ: máy 2 để trống thì máy 3 vẫn mang đúng số của nó). Dán một cột serial từ Excel
- * vào ô nào thì điền từ máy đó trở xuống. Dòng theo lô: một mã chung, không serial.
+ * Bảng từng thiết bị sẽ sinh ra khi duyệt: mã dự kiến, serial và thông tin riêng của từng cái, lưu theo vị trí.
+ * Dán một cột serial từ Excel vào ô nào thì điền từ cái đó trở xuống.
  */
 function UnitsPanel({ control, path, tracking, count, received, outcome, code, reason, offset, onSplit, rooms, lineRoomId, priceNo }: {
   priceNo?: number;
@@ -554,8 +537,7 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
   lineRoomId: number | null;
 }) {
   const { setValue } = useFormContext();
-  // Nơi nhận của TỪNG cái (trưởng nhóm 14/11/2026): mặc định theo ô "Nhận vào" của cả lô, sửa riêng từng cái được,
-  // hoặc chọn nhiều cái rồi chuyển một lượt ở thanh dưới.
+  // Nơi nhận của từng cái, mặc định theo phòng nhận của dòng.
   const unitRooms = (useWatch({ control, name: `${path}.unitRooms` }) ?? []) as (number | null)[];
   const roomAt = (i: number) => unitRooms[i] ?? lineRoomId;
   const setRooms = (positions: number[], id: number | null) => {
@@ -564,23 +546,20 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
     while (next.length && next[next.length - 1] == null) next.pop();
     setValue(`${path}.unitRooms`, next, { shouldDirty: true });
   };
-  // Cột của bảng từng cái: [chọn] # · mã dự kiến · serial · model · hãng · bảo hành · thông tin khác · nhận vào.
-  // Tiêu đề và ô dùng CÙNG một lưới, cùng khoảng cách cột (gap-x-2); chữ tiêu đề thụt px-3 = lề trong của ô nhập, nên
-  // tiêu đề thẳng cột với chữ trong ô (trưởng nhóm 14/11/2026: cột lệch). Cột cuối hẹp dành cho nút chép cả hàng.
-  // Khung hẹp (không đủ chỗ cho một hàng): mỗi thiết bị HAI hàng — mã, serial, model, hãng / bảo hành, thông tin khác, nhận
-  // vào — thay vì cuộn ngang và cụt cột Nhận vào. Tiêu đề xếp hai hàng đúng như vậy.
+  // Cột của bảng từng cái. Tiêu đề và ô dùng chung một lưới.
+  // Từ 54rem mỗi thiết bị một hàng, hẹp hơn thì hai hàng thay vì cuộn ngang.
   const cols = cn("gap-x-2", received >= 2
-    ? "grid-cols-[1.25rem_1.5rem_9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_1.5rem] @min-[66rem]:grid-cols-[1.25rem_1.5rem_10rem_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_6rem_minmax(8rem,1.4fr)_11rem_1.5rem]"
-    : "grid-cols-[1.5rem_9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_1.5rem] @min-[66rem]:grid-cols-[1.5rem_10rem_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_6rem_minmax(8rem,1.4fr)_11rem_1.5rem]");
-  // Hàng hai của khung hẹp: bảo hành dưới cột mã, thông tin khác dưới serial + model, nhận vào dưới hãng; nút chép cột cuối.
+    ? "grid-cols-[1.25rem_1.5rem_9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_1.5rem] @min-[54rem]:grid-cols-[1.25rem_1.5rem_9.5rem_minmax(5rem,1fr)_minmax(5rem,1fr)_minmax(5rem,1fr)_4.5rem_minmax(5.5rem,1.4fr)_minmax(8.5rem,11rem)_1.5rem]"
+    : "grid-cols-[1.5rem_9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_1.5rem] @min-[54rem]:grid-cols-[1.5rem_9.5rem_minmax(5rem,1fr)_minmax(5rem,1fr)_minmax(5rem,1fr)_4.5rem_minmax(5.5rem,1.4fr)_minmax(8.5rem,11rem)_1.5rem]");
+  // Vị trí các ô ở hàng hai của khung hẹp.
   const at = received >= 2
     ? { warranty: "col-start-3 row-start-2", other: "col-span-2 col-start-4 row-start-2", room: "col-start-6 row-start-2", copy: "col-start-7 row-start-1" }
     : { warranty: "col-start-2 row-start-2", other: "col-span-2 col-start-3 row-start-2", room: "col-start-5 row-start-2", copy: "col-start-6 row-start-1" };
-  const wide = "@min-[66rem]:col-auto @min-[66rem]:row-auto";
+  const wide = "@min-[54rem]:col-auto @min-[54rem]:row-auto";
   const units = (useWatch({ control, name: `${path}.units` }) ?? []) as UnitInfo[];
   const lineNow = { ...(useWatch({ control, name: path }) ?? {}), units };
   const valueAt = (i: number, key: (typeof UNIT_KEYS)[number]) => unitValue(lineNow, i, key);
-  /** Ghi ô `key` cho các cái ở `positions` (đủ cả mảng theo vị trí, ô chưa sửa lấy giá trị đang hiện). */
+  /** Ghi ô `key` cho các cái ở `positions`. Ô chưa sửa lấy giá trị đang hiện. */
   const setUnit = (positions: number[], key: (typeof UNIT_KEYS)[number], v: unknown) => {
     const next: UnitInfo[] = Array.from({ length: received }, (_, k) => {
       const cur = units[k] ?? {};
@@ -590,10 +569,9 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
     setValue(`${path}.units`, next, { shouldDirty: true });
   };
   const roomName = (id: number | null) => (id == null ? "Kho thiết bị" : rooms.find((r) => r.id === id)?.name ?? "…");
-  // Sao chép chỉ dùng khi đã ĐÁNH DẤU thiết bị (trưởng nhóm 14/11/2026): giá trị ô bấm chép sang đúng các cái đã chọn.
-  // Biểu tượng ở từng ô (chép ô đó) và ở cột cuối (chép cả hàng) — như bản 178c8759; không có hàng "Áp cho".
+  // Chỉ sao chép sang các cái đã đánh dấu.
   const targets = (i: number) => chosen.filter((k) => k !== i);
-  /** Cột cuối: chép cả hàng (model, hãng, bảo hành, thông tin khác, nơi nhận) sang các cái đã chọn. */
+  /** Chép cả hàng (model, hãng, bảo hành, thông tin khác, nơi nhận) sang các cái đã chọn. */
   const copyRow = (i: number, t: number[]) => {
     const vals = Object.fromEntries(UNIT_KEYS.map((k) => [k, valueAt(i, k)])) as UnitInfo;
     const next: UnitInfo[] = Array.from({ length: received }, (_, k) => {
@@ -605,20 +583,17 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
     setRooms(t, roomAt(i));
   };
   const same = (a: unknown, b: unknown) => String(a ?? "").trim() === String(b ?? "").trim();
-  /**
-   * Nút sao chép chỉ ở hàng ĐÃ CHỌN, ô ĐÃ CÓ giá trị, và còn ít nhất một cái chọn KHÁC giá trị — các cái đã giống hết
-   * thì không hiện nữa, tránh nhầm là chưa chép (trưởng nhóm 14/11/2026).
-   */
-  /** Chép chỉ sang những cái chọn CÒN KHÁC giá trị — cái đã giống thì bỏ khỏi danh sách (trưởng nhóm 14/11/2026). */
+  /** Nút sao chép chỉ hiện ở hàng đã chọn, ô đã có giá trị và còn cái khác giá trị. */
+  /** Chỉ chép sang những cái đã chọn còn khác giá trị. */
   const cellTargets = (i: number, key: (typeof UNIT_KEYS)[number]) => targets(i).filter((k) => !same(valueAt(k, key), valueAt(i, key)));
   const rowTargets = (i: number) => targets(i).filter((k) => UNIT_KEYS.some((key) => !same(valueAt(k, key), valueAt(i, key))) || roomAt(k) !== roomAt(i));
   const canCopy = (i: number, key: (typeof UNIT_KEYS)[number]) => {
     const v = valueAt(i, key);
     return picked.has(i) && v != null && String(v).trim() !== "" && cellTargets(i, key).length > 0;
   };
-  /** Cột cuối: hiện khi còn cái chọn khác ở bất kỳ ô nào (kể cả nơi nhận). */
+  /** Còn cái đã chọn khác ở bất kỳ ô nào thì hiện nút chép cả hàng. */
   const canCopyRow = (i: number) => picked.has(i) && rowTargets(i).length > 0;
-  // Bấm sao chép thì hỏi lại trước khi ghi đè; hộp hỏi nói rõ chép TỪ cái nào SANG cái nào, từng ô thành giá trị gì.
+  // Hỏi lại trước khi ghi đè, nói rõ chép từ cái nào sang cái nào.
   const [copying, setCopying] = useState<{ from: number; to: number[]; what: string; facts: [string, unknown][]; run: (to: number[]) => void } | null>(null);
   const copyButton = (from: number, to: number[], what: string, facts: [string, unknown][], onCopy: (to: number[]) => void, inline = false) => {
     const label = `Chép ${what} sang ${to.length} thiết bị đã chọn`;
@@ -631,7 +606,7 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
     );
   };
   const listNo = (t: number[]) => (t.length <= 6 ? t.map((k) => k + 1).join(", ") : `${t.slice(0, 5).map((k) => k + 1).join(", ")} và ${t.length - 5} cái khác`);
-  /** Enter ở ô serial (máy quét mã vạch tự gõ Enter): xuống ô serial của cái tiếp theo, sang trang nếu cần. */
+  /** Enter ở ô serial (máy quét mã vạch tự gõ Enter) thì xuống ô tiếp theo, sang trang nếu cần. */
   const serialId = (i: number) => `${path}-serial-${i}`.replace(/\./g, "-");
   const nextSerial = (i: number) => {
     if (i + 1 >= received) return;
@@ -639,10 +614,9 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
     if (p !== page) setPageNo(p);
     requestAnimationFrame(() => document.getElementById(serialId(i + 1))?.focus());
   };
-  // Tách đơn giá khác (thay "Tách dòng" / "Khai riêng", trưởng nhóm 14/11/2026): đánh dấu những cái khác model / hãng / đơn giá rồi bấm
-  // nút ở thanh dưới — chúng thành một mục riêng ngay dưới, serial đã nhập đi theo đúng cái đó.
+  // Các cái được đánh dấu, dùng để sao chép hoặc tách thành một dòng riêng có đơn giá khác.
   const [picked, setPicked] = useState<Set<number>>(new Set());
-  // Bảng từng cái: 10 cái một trang, không cuộn trong khung (trưởng nhóm 14/11/2026).
+  // 10 cái một trang.
   const PAGE = 10;
   const pages = Math.max(1, Math.ceil(received / PAGE));
   const [pageNo, setPageNo] = useState(0);
@@ -673,13 +647,13 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
     values.forEach((v, k) => { if (i + k < received) next[i + k] = v.replace(/\s+/g, "").toUpperCase(); });
     write(next);
   };
-  // Vì sao số thứ tự bắt đầu từ số này — một câu: số thiết bị đã có cùng bộ mã (và phần các dòng trên đã chiếm).
+  // Lý do số thứ tự bắt đầu từ số này.
   const pad = (n: number) => String(n).padStart(4, "0");
   const why = split && first != null
     ? (split.seq > 1 ? `Đã có ${split.seq - 1} thiết bị cùng loại` : "Chưa có thiết bị nào cùng loại")
       + (offset ? `, dòng trên dùng ${offset} số` : "") + ` và STT sẽ bắt đầu là ${pad(first)}`
     : "Mã sinh tự động sau khi duyệt";
-  // Lỗi của TỪNG ô serial — cùng luật máy chủ: 3–50 ký tự kiểu SERIAL, không trùng máy khác trong dòng.
+  // Lỗi của từng ô serial, cùng luật với backend: 3–50 ký tự kiểu SERIAL, không trùng cái khác trong dòng.
   const slotError = (i: number) => {
     const v = (slots[i] ?? "").trim();
     if (!v) return undefined;
@@ -787,9 +761,9 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
               </div>
             </div>
           ))}
-          {/* Trang cuối ít hơn 10 cái: thêm hàng trống để khung giữ nguyên chiều cao, không co lại khi chuyển trang. */}
+          {/* Trang cuối ít hơn 10 cái thì thêm hàng trống để khung không co lại. */}
           {pages > 1 ? Array.from({ length: PAGE - shown.length }, (_, k) => (
-            <div key={`pad-${k}`} aria-hidden className={cn("grid items-center border-b px-4 py-0.5", cols)}><div className="h-16 @min-[66rem]:h-8" /></div>
+            <div key={`pad-${k}`} aria-hidden className={cn("grid items-center border-b px-4 py-0.5", cols)}><div className="h-16 @min-[54rem]:h-8" /></div>
           )) : null}
           {pages > 1 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2 text-sm">
@@ -797,7 +771,6 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
                 Hiện <span className="text-foreground font-medium">{page * PAGE + 1}–{Math.min(received, (page + 1) * PAGE)}</span> trong {received} cái
               </span>
               <div className="flex items-center gap-1">
-                {/* Nút "Trước" */}
                 <Button type="button" variant="outline" size="sm" className="h-8" disabled={page === 0} onClick={() => setPageNo(page - 1)}>
                   <ChevronLeft /> Trước
                 </Button>
@@ -807,7 +780,6 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
                   <Button key={k} type="button" size="sm" variant={k === page ? "default" : "outline"} className="h-8 min-w-8 px-2 tabular-nums"
                     aria-current={k === page ? "page" : undefined} onClick={() => setPageNo(k)}>{k + 1}</Button>
                 ))}
-                {/* Nút "Sau" */}
                 <Button type="button" variant="outline" size="sm" className="h-8" disabled={page >= pages - 1} onClick={() => setPageNo(page + 1)}>
                   Sau <ChevronRight />
                 </Button>
@@ -830,9 +802,7 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
         <div className="bg-info-subtle flex flex-wrap items-center gap-3 border-t px-4 py-2 text-sm">
           <span className="flex-1 font-medium">Đã chọn {chosen.length} cái</span>
           <div className="w-52"><RoomCell value={{ id: null, name: "" }} rooms={rooms} label="Chuyển các cái đã chọn vào" placeholder="Chuyển vào…" onChange={(v) => setRooms(chosen, v.id)} /></div>
-          {/* Nút "Bỏ chọn" */}
           <button type="button" className="text-muted-foreground hover:text-foreground hover:underline" onClick={() => setPicked(new Set())}>Bỏ chọn</button>
-          {/* Nút "Tách đơn giá khác" */}
           <Button type="button" size="sm" className="h-8" disabled={chosen.length >= received}
             title={chosen.length >= received ? "Phải để lại ít nhất một cái" : "Các thiết bị đã chọn thành một mục riêng ngay dưới, để khai đơn giá khác"}
             onClick={() => { onSplit(chosen); setPicked(new Set()); }}>
@@ -844,10 +814,7 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
   );
 }
 
-/**
- * Chi tiết của dòng THEO LÔ (vật tư, hoá chất): cùng dạng bảng với "Từng thiết bị" — một hàng, vì cả lô là một mã.
- * Không quy đổi bao bì: số lượng của dòng đã là số theo đơn vị tính của danh mục (g, ml…), lọ / chai chỉ là đồ đựng.
- */
+/** Chi tiết của dòng theo lô (vật tư, hoá chất): một hàng vì cả lô chung một mã. */
 function LotPanel({ control, path, line, catalog, rooms, received, code, reason, offset, priceNo }: {
   control: Control<any>;
   path: string;
@@ -869,8 +836,7 @@ function LotPanel({ control, path, line, catalog, rooms, received, code, reason,
     ? (split.seq > 1 ? `Đã có ${split.seq - 1} thiết bị cùng loại` : "Chưa có thiết bị nào cùng loại")
       + (offset ? `, dòng trên dùng ${offset} số` : "") + ` và STT sẽ bắt đầu là ${pad(first)}`
     : "Mã sinh tự động sau khi duyệt";
-  // Lưới giống bảng từng thiết bị, nhưng chỉ những cột có nghĩa với vật tư, hoá chất: không model, không bảo hành.
-  // # · mã dự kiến · hãng sản xuất · thông tin khác (quy cách đóng gói, độ tinh khiết…) · nhận vào.
+  // Cùng kiểu lưới với bảng từng thiết bị nhưng không có model và bảo hành.
   const cols = "gap-x-2 grid-cols-[1.5rem_9.5rem_minmax(0,1fr)_minmax(0,1.4fr)_minmax(8.5rem,1fr)]";
   const text = (key: "manufacturer" | "otherInfo", label: string, rule: "SHORT_TEXT" | "NOTE", max: number | undefined, placeholder: string) => (
     <FormField
@@ -922,18 +888,14 @@ function LotPanel({ control, path, line, catalog, rooms, received, code, reason,
   );
 }
 
-/** `values.lines.3` theo đường dẫn "lines.3". */
+/** Giá trị theo đường dẫn, ví dụ "lines.3" ra `values.lines.3`. */
 function pathValue(values: any, path: string) {
   return path.split(".").reduce((v, k) => v?.[k], values);
 }
 
-// ------------------------------------------------------------------ cả bảng
+// Cả bảng
 
-/** "hoá đơn" / "biên bản tặng" / "quyết định giao" / "chứng từ" — tên chứng từ theo nguồn; null = nguồn không có chứng từ. */
-/**
- * "3 loại thiết bị · số lượng 25" (trưởng nhóm 14/11/2026): loại = số thiết bị danh mục KHÁC NHAU (một thiết bị tách
- * nhiều đơn giá vẫn là một loại), số lượng = tổng số nhận.
- */
+/** Câu đếm, ví dụ "3 loại thiết bị · số lượng 25". Một thiết bị tách nhiều đơn giá vẫn là một loại. */
 export function countText(rows: any[], short = false): string {
   const kinds = new Set(rows.map((l) => l?.catalog?.id).filter((id) => id != null && id !== "")).size;
   const units = rows.reduce((s, l) => s + Number(l?.receivedQuantity ?? 0), 0);
@@ -947,35 +909,30 @@ export function documentNoun(code: string | undefined): string | null {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * "Hoá đơn và thiết bị" của phiếu ghi tăng (254, bản mẫu chốt 14/11/2026): mỗi HOÁ ĐƠN một khối — nhà cung cấp, mã số
- * thuế, số, ngày, nguồn kinh phí, hình thức mua sắm, tệp — và bảng thiết bị của nó ngay dưới; "+ Thêm hoá đơn" ở cuối.
- * Thiết bị khai nhầm hoá đơn thì chuyển sang hoá đơn khác bằng nút ⇄ trên dòng.
- *
- * <p>Các dòng vẫn là MỘT mảng \`lines\` (mỗi dòng mang \`docKey\`), xếp theo thứ tự hoá đơn — số dòng, mã dự kiến nối
- * tiếp đúng như máy chủ cấp lúc duyệt.
- *
- * @param reveal dòng mà khối "Trước khi trình" muốn mở ({@code at} đổi mỗi lần bấm, để bấm lại vẫn mở)
+ * Khối "Hoá đơn và thiết bị": mỗi hoá đơn một khối gồm các ô chứng từ, bảng thiết bị và tệp.
+ * Các dòng vẫn là một mảng `lines` (mỗi dòng mang `docKey`), xếp theo thứ tự hoá đơn để số dòng và mã dự kiến khớp
+ * với backend khi duyệt.
+ * @param reveal dòng mà khối "Trước khi trình" muốn mở (`at` đổi mỗi lần bấm, để bấm lại vẫn mở)
  */
 export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", open = true, onToggle, locked, sourceKind, intakeId, actions, expandAll }: {
   control: Control<any>;
-  /** Khối đang mở (form phiếu cho thu gọn); thu gọn thì chỉ còn tên khối và số thiết bị, tổng tiền. */
+  /** Khối đang mở. Thu gọn thì chỉ hiện tên khối, số thiết bị và tổng tiền. */
   open?: boolean;
   onToggle?: () => void;
   catalogs: Map<number, any>;
   reveal: { index: number; at: number } | null;
   name?: string;
-  /** Thông tin phiếu chưa khai xong — lý do, hiện cạnh nút; khi đó chưa thêm thiết bị được. */
+  /** Lý do chưa thêm được thiết bị (thông tin phiếu chưa khai xong), hiện cạnh nút. */
   locked?: string;
   /**
-   * Phiếu lập từ phiếu nguồn (đề xuất trong kế hoạch, biên bản kiểm kê): chỉ thêm thiết bị của phiếu nguồn, không quá số
-   * còn lại — tách ra nhiều hoá đơn, thêm lại dòng lỡ xoá.
+   * Phiếu lập từ phiếu nguồn (đề xuất mua sắm, biên bản kiểm kê): chỉ thêm thiết bị của phiếu nguồn, không quá số
+   * còn lại.
    */
   sourceKind?: "plan" | "stocktake";
-  /** Phiếu đang sửa (kiểm trùng hoá đơn bỏ qua chính nó). */
+  /** Id phiếu đang sửa, để kiểm trùng hoá đơn bỏ qua chính nó. */
   intakeId?: number | null;
-  /** Nút thêm ở đầu khối. */
   actions?: React.ReactNode;
-  /** Đổi giá trị = mở mọi hoá đơn đang thu gọn (form cần tới một ô bên trong). */
+  /** Đổi giá trị thì mở mọi hoá đơn đang thu gọn. */
   expandAll?: number;
 }) {
   const config = useVoucherForm("equipment_intakes");
@@ -984,8 +941,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
   const rule = ruleOf(originId);
   const originCode = origins.find((o) => String(o.id) === String(originId ?? ""))?.systemKey;
   const noun = documentNoun(originCode);
-  // Lập từ kế hoạch mua sắm: đơn giá KHÔNG điền sẵn (đó là dự toán, không phải giá thật) — ô đơn giá hiện dự toán làm
-  // chữ mờ để người lập so khi gõ giá theo chứng từ / quyết định giao.
+  // Lập từ kế hoạch mua sắm thì không điền sẵn đơn giá, chỉ hiện dự toán làm chữ gợi ý.
   const source = useWatch({ control, name: "source" }) as { resource?: string; id?: number } | null;
   const proposalId = source?.resource === "purchase_proposals" && source.id ? source.id : null;
   const { data: estimates } = useQuery({
@@ -997,12 +953,11 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
       return new Map(rows.filter((r) => Number(r.unitPrice) > 0).map((r) => [r.catalogId, Number(r.unitPrice)]));
     },
   });
-  // Chưa chọn nguồn hình thành, hoặc nguồn không có chứng từ: không có ô nào của chứng từ ở đây (nguồn kinh phí của nguồn
-  // không chứng từ đứng ở hàng "Thông tin phiếu"; chưa chọn nguồn thì chưa biết hỏi gì).
+  // Thiết bị và số còn lại của phiếu nguồn.
   const { data: sources } = useQuery({
     queryKey: ["intake-source-lines", intakeId],
     enabled: !!sourceKind && intakeId != null,
-    // Phiếu ghi tăng khác của cùng phiếu nguồn có thể vừa lập: mở form là đọc lại.
+    // Phiếu ghi tăng khác của cùng phiếu nguồn có thể vừa lập nên mở form là đọc lại.
     refetchOnMount: "always",
     queryFn: ({ signal }) => kyInstance.get(`equipment_intakes/${intakeId}/source-lines`, { signal }).json<SourceLine[]>(),
   });
@@ -1019,19 +974,19 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
     },
   });
   const { fields: docFields, append: appendDoc, remove: removeDoc } = useFieldArray({ control, name: "documents" });
-  // Phiếu mới chưa có trường trên form (máy chủ tự gán khi lưu): lấy trường của tài khoản — không thì mã dự kiến không ra.
+  // Phiếu mới chưa có trường trên form thì lấy trường của tài khoản, nếu không sẽ không ra mã dự kiến.
   const schoolId = (useWatch({ control, name: "school.id" }) as number | null | undefined) ?? getAuthorities()?.schoolId ?? null;
   const lines = (useWatch({ control, name }) ?? []) as any[];
   const documents = (useWatch({ control, name: "documents" }) ?? []) as DocumentForm[];
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  // Hoá đơn đang THU GỌN (theo khoá hoá đơn) — mặc định mở hết; ô bên trong vẫn gắn với form khi thu gọn.
+  // Các hoá đơn đang thu gọn, theo khoá. Mặc định mở hết.
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const fold = (key: string) => setFolded((prev) => {
     const next = new Set(prev);
     if (!next.delete(key)) next.add(key);
     return next;
   });
-  // Mở ngay TRONG lần vẽ này (không chờ effect): form trao con trỏ cho ô bên trong ngay sau đó.
+  // Mở ngay trong lần vẽ này, không chờ effect, vì form đưa con trỏ tới ô bên trong ngay sau đó.
   const [seenExpand, setSeenExpand] = useState(expandAll);
   if (expandAll !== seenExpand) {
     setSeenExpand(expandAll);
@@ -1048,7 +1003,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
     return `${cap(noun ?? "chứng từ")} ${i + 1}${d?.supplier ? ` · ${d.supplier}` : d?.documentNo ? ` · số ${d.documentNo}` : ""}`;
   };
 
-  // Luôn có ít nhất một hoá đơn; dòng chưa thuộc hoá đơn nào (lập từ kế hoạch, phiếu cũ) vào hoá đơn đầu.
+  // Luôn có ít nhất một hoá đơn. Dòng chưa thuộc hoá đơn nào thì vào hoá đơn đầu.
   useEffect(() => {
     if (!documents.length) {
       appendDoc(newDocument(), { shouldFocus: false });
@@ -1074,7 +1029,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
 
 
 
-  // Khối "Trước khi trình" bấm vào một dòng: mở dòng đó và cuộn tới.
+  // Khối "Trước khi trình" bấm vào một dòng thì mở dòng đó và cuộn tới.
   useEffect(() => {
     if (!reveal || !fields[reveal.index]) return;
     const id = fields[reveal.index].id;
@@ -1085,7 +1040,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reveal]);
 
-  // Mã dự kiến của từng dòng (theo id ổn định của dòng), để dòng sau nối số tiếp dòng trước.
+  // Mã dự kiến của từng dòng theo id dòng, để dòng sau nối số tiếp dòng trước.
   const [previews, setPreviews] = useState<Record<string, Preview>>({});
   const reporters = useRef(new Map<string, (p: Preview) => void>());
   const reporter = (key: string) => {
@@ -1110,8 +1065,8 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
   };
 
   /**
-   * Tách đơn giá khác: những cái ĐÃ CHỌN thành một mục mới ngay dưới, cùng mã DM, cùng hoá đơn — chép model, hãng, đơn
-   * giá, nơi nhận để sửa phần khác; serial đi theo đúng cái đó.
+   * Tách đơn giá khác: các cái đã chọn thành một dòng mới ngay dưới, cùng thiết bị, cùng hoá đơn. Serial đi theo
+   * đúng cái đó.
    */
   const [opening, setOpening] = useState<number | null>(null);
   const pendingNested = useRef<{ index: number; unitRooms: (number | null)[]; units: UnitInfo[] } | null>(null);
@@ -1147,7 +1102,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
       unitRooms: all.filter((i) => pick.has(i)).map((i) => roomsOf[i] ?? null),
       units: unitsOf.length ? all.filter((i) => pick.has(i)).map((i) => unitsOf[i] ?? {}) : [],
     }, { shouldFocus: false });
-    // Mảng lồng (từng cái) chèn kèm insert() bị field array bỏ qua: ghi lại sau khi dòng mới đã có.
+    // insert() của field array bỏ qua mảng lồng (từng cái) nên ghi lại sau khi dòng mới đã có.
     pendingNested.current = {
       index: index + 1,
       unitRooms: all.filter((i) => pick.has(i)).map((i) => roomsOf[i] ?? null),
@@ -1155,7 +1110,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
     };
     setOpening(index + 1);
   };
-  // Dòng vừa tách: mở chi tiết và cuộn tới (id của dòng mới chỉ có sau khi vẽ lại).
+  // Mở chi tiết dòng vừa tách và cuộn tới (id của dòng mới chỉ có sau khi vẽ lại).
   useEffect(() => {
     if (opening == null || !fields[opening]) return;
     const nested = pendingNested.current;
@@ -1171,7 +1126,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
     requestAnimationFrame(() => document.querySelector(`[data-row="${at}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
   }, [opening, fields, name, setValue]);
 
-  /** Chỗ chèn dòng mới của hoá đơn \`key\`: ngay sau dòng cuối của hoá đơn đó (hoặc của các hoá đơn trước nó). */
+  /** Chỗ chèn dòng mới của hoá đơn `key`: sau dòng cuối của hoá đơn đó hoặc của các hoá đơn trước nó. */
   const insertAt = (current: any[], key: string) => {
     const di = docIndex(key);
     let pos = 0;
@@ -1190,8 +1145,8 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
   });
 
   /**
-   * Thêm thiết bị vào hoá đơn `key`: hoá đơn đó đã có ĐÚNG MỘT dòng cùng thiết bị thì cộng số lượng; còn lại (chưa có, đã
-   * tách nhiều dòng) thì thêm dòng.
+   * Thêm thiết bị vào hoá đơn `key`. Hoá đơn đã có đúng một dòng cùng thiết bị thì cộng số lượng, còn lại thì thêm
+   * dòng.
    */
   const add = (picked: PickedCatalog[], key: string, roomId?: number | null) => {
     const current = [...((getValues(name) ?? []) as any[])];
@@ -1212,7 +1167,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
     }
   };
 
-  /** Lấy thiết bị của phiếu nguồn vào hoá đơn `key` — dựng lại cả mảng dòng một lượt (tách, chuyển, gộp). */
+  /** Lấy thiết bị của phiếu nguồn vào hoá đơn `key`, dựng lại cả mảng dòng một lượt. */
   const [rebuilt, setRebuilt] = useState<any[] | null>(null);
   const takeSource = (picks: { source: SourceLine; quantity: number }[], key: string) => {
     const next = takeFromSource((getValues(name) ?? []) as any[], documents.map((d) => d.key), key, picks, (s) =>
@@ -1220,7 +1175,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
     replace(next);
     setRebuilt(next);
   };
-  // Mảng lồng (từng cái) nằm trong dòng: ghi lại sau khi mảng dòng mới đã có, như lúc tách dòng.
+  // Ghi lại mảng lồng (từng cái) sau khi mảng dòng mới đã có, như lúc tách dòng.
   useEffect(() => {
     if (!rebuilt || fields.length !== rebuilt.length) return;
     rebuilt.forEach((l, i) => {
@@ -1230,7 +1185,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
     setRebuilt(null);
   }, [rebuilt, fields, name, setValue]);
 
-  /** Chuyển một thiết bị sang hoá đơn khác: đã có dòng cùng thiết bị ở đó thì cộng vào, không thì dời xuống cuối hoá đơn. */
+  /** Chuyển một thiết bị sang hoá đơn khác. Ở đó đã có dòng cùng thiết bị thì cộng vào, không thì dời xuống cuối. */
   const moveLine = (index: number, key: string) => {
     const current = (getValues(name) ?? []) as any[];
     const bulk = catalogs.get(Number(current[index]?.catalog?.id))?.trackingType === "bulk";
@@ -1302,14 +1257,12 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
             <section key={docField.id} className="bg-card @container overflow-hidden rounded-lg border" data-field={`documents.${di}`}>
               {noun ? (
                 <header className={cn("bg-surface-subtle flex items-center gap-3 px-4 py-2", !isFolded && "border-b")}>
-                  {/* Nút "Chưa khai" */}
                   <button type="button" onClick={() => fold(doc.key)} aria-expanded={!isFolded}
                     title={isFolded ? `Mở ${noun} này` : `Thu gọn ${noun} này`}
                     className="hover:bg-muted -ms-1.5 me-auto flex min-w-0 items-center gap-2 rounded-md px-1.5 py-0.5 text-start">
                     <ChevronDown className={cn("text-muted-foreground size-4 shrink-0 transition-transform", isFolded && "-rotate-90")} />
                     <span className="bg-primary text-primary-foreground rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap">{cap(noun)} {di + 1}</span>
-                    {/* Không nhắc lại các ô ngay bên dưới (trưởng nhóm 14/11/2026, CLAUDE.md): tóm tắt chỉ khi THU GỌN — lúc đó
-                        các ô bị ẩn, cần biết hoá đơn nào. */}
+                    {/* Tóm tắt chỉ hiện khi thu gọn. */}
                     {isFolded ? (
                       <span className="text-muted-foreground min-w-0 truncate text-sm">
                         {[doc.supplier, doc.documentNo ? `Số ${doc.documentNo}` : null].filter(Boolean).join(" · ") || "Chưa khai"}
@@ -1320,7 +1273,6 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
                     {docLines.length ? countText(docLines.map(({ i }) => lines[i])) : "Chưa có thiết bị"}
                   </span>
                   {documents.length > 1 ? (
-                    // Nút "Xoá … này"
                     <Button type="button" variant="ghost" size="icon" className="hover:text-destructive size-8" title={`Xoá ${noun} này`}
                       onClick={() => (docLines.length ? setRemoving(di) : removeDoc(di))}>
                       <Trash2 />
@@ -1329,13 +1281,12 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
                 </header>
               ) : null}
               <div className={cn(isFolded && "hidden")}>
-                {/* Nguồn không có chứng từ: ô duy nhất (nguồn kinh phí) đã đứng ở hàng "Thông tin phiếu". */}
+                {/* Nguồn hình thành không có chứng từ thì ô nguồn kinh phí đã ở hàng "Thông tin phiếu". */}
                 {headless ? null : (
                   <div className="p-4">
                     <DocumentFields control={control} index={di} schoolId={schoolId} intakeId={intakeId} />
                   </div>
                 )}
-                {/* Nút thêm thiết bị ở ĐẦU bảng (trưởng nhóm 14/11/2026). */}
                 <div className={cn("flex flex-wrap items-center justify-between gap-2 px-4 py-2.5", !headless && "border-t")}>
                   <span className="text-sm font-medium">
                     Thiết bị
@@ -1373,7 +1324,7 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
                           Đơn giá{purchase ? <span className="text-destructive"> *</span> : null}
                         </TableHead>
                         <TableHead className="text-right">Thành tiền</TableHead>
-                        {/* Chi tiết bắt buộc mở: nơi nhận của thiết bị chọn ở trong (trưởng nhóm 14/11/2026). */}
+                        {/* Phải mở chi tiết vì nơi nhận của thiết bị chọn ở trong đó. */}
                         <TableHead className="pe-3 text-right" title="Chọn nơi nhận của thiết bị trong phần chi tiết">Chi tiết <span className="text-destructive">*</span></TableHead>
                         <TableHead />
                       </TableRow>
@@ -1420,7 +1371,6 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
                     </TableBody>
                   </Table>
                 </div>
-                {/* Tệp của hoá đơn: sau bảng thiết bị, vùng thả một dòng. */}
                 {noun ? (
                   <div className="border-t px-4 py-3">
                     <DocumentFiles control={control} index={di} />
@@ -1430,10 +1380,8 @@ export function IntakeLinesEditor({ control, catalogs, reveal, name = "lines", o
             </section>
           );
         })}
-        {/* Thêm hoá đơn: ngay dưới hoá đơn cuối — chỗ người dùng vừa khai xong (trưởng nhóm 14/11/2026). */}
         {noun ? (
           <div className="flex justify-center">
-            {/* Nút "Thêm" */}
             <Button type="button" variant="outline" className="h-9" onClick={() => appendDoc(newDocument(), { shouldFocus: false })}>
               <Plus />
               Thêm {noun}

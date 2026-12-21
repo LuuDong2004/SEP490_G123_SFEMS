@@ -44,10 +44,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/**
- * Mock và dữ liệu chung cho unit test kế hoạch mua sắm (ProcurementPlanService): createPlan, setPlanProposals,
- * submitPlan, approvePlan, returnPlan. Kế hoạch KHMS-2027-001 (id 1) của Sở GD&ĐT TP.HCM.
- */
+/** Mock và dữ liệu chung cho unit test kế hoạch mua sắm, kế hoạch mẫu là KHMS-2027-001 của Sở GD&amp;ĐT TP.HCM. */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 abstract class PlanUnitFixtures {
@@ -58,19 +55,19 @@ abstract class PlanUnitFixtures {
     static final Long SCHOOL_NTMK = 786L;
     static final Long SCHOOL_CVA = 805L;
 
-    /** Trần Quốc Bảo – Chuyên viên Sở GD&ĐT TP.HCM (người lập kế hoạch). */
+    /** Trần Quốc Bảo, Chuyên viên Sở GD&amp;ĐT TP.HCM, người lập kế hoạch. */
     static final long BAO = 200L;
-    /** Đỗ Hoàng Long – Chuyên viên Sở GD&ĐT Hà Nội. */
+    /** Đỗ Hoàng Long, Chuyên viên Sở GD&amp;ĐT Hà Nội. */
     static final long LONG_HN = 210L;
-    /** Võ Thị Thu – Phó Giám đốc Sở GD&ĐT TP.HCM. */
+    /** Võ Thị Thu, Phó Giám đốc Sở GD&amp;ĐT TP.HCM. */
     static final long THU = 300L;
-    /** Bùi Thanh Hương – Phó Giám đốc Sở GD&ĐT Hà Nội. */
+    /** Bùi Thanh Hương, Phó Giám đốc Sở GD&amp;ĐT Hà Nội. */
     static final long HUONG = 310L;
-    /** Nguyễn Văn Hùng – Cán bộ thiết bị THPT Nguyễn Thị Minh Khai. */
+    /** Nguyễn Văn Hùng, cán bộ thiết bị THPT Nguyễn Thị Minh Khai. */
     static final long HUNG = 401L;
-    /** Trần Thị Thanh – người trình đề xuất MS-79000805-26-0022. */
+    /** Trần Thị Thanh, người trình đề xuất thứ hai. */
     static final long THANH = 402L;
-    /** Hoàng Văn Nam – Quản trị viên hệ thống. */
+    /** Hoàng Văn Nam, quản trị viên hệ thống. */
     static final long NAM = 1L;
 
     static final String CODE_21 = "MS-79000786-26-0021";
@@ -93,7 +90,7 @@ abstract class PlanUnitFixtures {
 
     ProcurementPlanService service;
 
-    /** Đề xuất đang nằm trong kế hoạch (đọc qua asSystem). */
+    /** Đề xuất đang nằm trong kế hoạch. */
     final List<PurchaseProposal> inPlan = new ArrayList<>();
 
     @BeforeEach
@@ -103,7 +100,7 @@ abstract class PlanUnitFixtures {
                 workflow, visibleSchools, jdbc, forms, schoolYears, notifications, bodyRecipients);
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(proposals.persist(any())).thenAnswer(inv -> inv.getArgument(0));
-        // asSystem chỉ đổi ngữ cảnh phân quyền — trong unit test chạy thẳng phần việc bên trong.
+        // asSystem chỉ đổi ngữ cảnh phân quyền, ở đây chạy thẳng phần việc bên trong.
         when(rowLevel.asSystem(anyString(), any(Supplier.class)))
                 .thenAnswer(inv -> ((Supplier<?>) inv.getArgument(1)).get());
         when(rowLevel.<List<PurchaseProposal>>asSystem(eq("procurement_plans.proposals"), any(Supplier.class)))
@@ -117,7 +114,7 @@ abstract class PlanUnitFixtures {
         when(principals.current()).thenReturn(Optional.ofNullable(principal));
     }
 
-    /** get(id) đọc qua repository.findOne(spec): kế hoạch được tìm thấy là {@code plan}. */
+    /** Kế hoạch mà repository trả về khi service đọc theo id. */
     @SuppressWarnings("unchecked")
     void givenPlan(ProcurementPlan plan) {
         when(repository.findOne(any(Specification.class))).thenReturn(Optional.of(plan));
@@ -136,12 +133,10 @@ abstract class PlanUnitFixtures {
         when(jdbc.queryForList(contains("planned_unit_price"), eq(String.class), eq(PLAN_ID))).thenReturn(rows);
     }
 
-    /** Người lập kế hoạch (procurement_plans.created_by_id). */
+    /** Giả lập người lập kế hoạch. */
     void givenAuthor(Long userId) {
         when(jdbc.queryForList(contains("created_by_id"), eq(Long.class), eq(PLAN_ID))).thenReturn(List.of(userId));
     }
-
-    // ------------------------------------------------------------------ dữ liệu
 
     static <T> T withId(T entity, Long id) {
         ReflectionTestUtils.setField(entity, "id", id);

@@ -25,7 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/** Sheet "createPlan" — ProcurementPlanService.create. */
+/** Lập kế hoạch mua sắm, {@code ProcurementPlanService.create}. Số UTCID theo sheet createPlan của bộ unit test. */
 class CreatePlanTest extends PlanUnitFixtures {
 
     DepartmentOfEducation hcm;
@@ -89,19 +89,19 @@ class CreatePlanTest extends PlanUnitFixtures {
     @Test
     @DisplayName("createPlan UTCID04")
     void utcid04() {
-        expectError(input(null, null, 2027, null, null, null), "Nhập tên kế hoạch và chọn năm học");
+        expectError(input(null, null, 2027, null, null, null), "Vui lòng nhập tên kế hoạch và chọn năm học");
     }
 
     @Test
     @DisplayName("createPlan UTCID05")
     void utcid05() {
-        expectError(input(null, "   ", 2027, null, null, null), "Nhập tên kế hoạch và chọn năm học");
+        expectError(input(null, "   ", 2027, null, null, null), "Vui lòng nhập tên kế hoạch và chọn năm học");
     }
 
     @Test
     @DisplayName("createPlan UTCID06")
     void utcid06() {
-        expectError(input(null, TITLE, null, null, null, null), "Nhập tên kế hoạch và chọn năm học");
+        expectError(input(null, TITLE, null, null, null, null), "Vui lòng nhập tên kế hoạch và chọn năm học");
     }
 
     @Test
@@ -140,7 +140,7 @@ class CreatePlanTest extends PlanUnitFixtures {
                 "Chỉ tài khoản thuộc Sở mới lập được kế hoạch mua sắm");
     }
 
-    /** Chặn ở @PreAuthorize của controller: unit test không có Spring Security, kiểm annotation. */
+    /** Quyền chặn bằng @PreAuthorize ở controller, unit test không có Spring Security nên chỉ kiểm annotation. */
     @Test
     @DisplayName("createPlan UTCID12")
     void utcid12() throws Exception {
@@ -164,7 +164,7 @@ class CreatePlanTest extends PlanUnitFixtures {
         ProcurementPlan plan = service.create(input(null, "  Kế hoạch mua sắm thiết bị năm 2027  ", 2027, null,
                 LocalDate.of(2026, 12, 1), "  Ưu tiên phòng thí nghiệm Vật lý  "));
         assertThat(plan.getTitle()).isEqualTo(TITLE);
-        // Ngày lập do hệ thống đặt: ngày gửi lên bị bỏ qua.
+        // Ngày lập do hệ thống đặt, ngày gửi lên bị bỏ qua.
         assertThat(plan.getPlanDate()).isEqualTo(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
         assertThat(plan.getNote()).isEqualTo("Ưu tiên phòng thí nghiệm Vật lý");
         assertThat(plan.getStatus()).isEqualTo(Status.DRAFT);

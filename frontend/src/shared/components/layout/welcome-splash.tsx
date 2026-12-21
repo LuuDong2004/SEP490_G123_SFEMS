@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import { withoutDemoTag } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/utils";
 
-const KEY = "qltb.welcomed";
-/** Đủ lâu để đọc trọn lời chào, kể cả khi dữ liệu về rất nhanh. */
+const KEY = "sfems.welcomed";
+/** Thời gian tối thiểu để đọc hết lời chào (ms). */
 const MIN_MS = 2300;
-/** Máy chủ chậm cũng không giữ người dùng ở màn chào quá lâu. */
+/** Quá thời gian này thì tắt màn chào dù dữ liệu chưa tải xong (ms). */
 const MAX_MS = 5500;
 const EXIT_MS = 650;
 
@@ -21,11 +21,8 @@ function firstVisit() {
 }
 
 /**
- * Màn chào lúc vừa vào app (kiểu "hello" khi bật máy Apple): "Xin chào" hiện dần từng chữ, rồi tên người dùng —
- * trong lúc đó màn Tổng hợp tải dữ liệu phía sau. Có dữ liệu (không còn truy vấn nào đang chạy) và đã đủ thời gian
- * đọc thì màn chào mờ đi, lộ ra màn đã dựng xong, thay vì vài giây nhìn các ô "Đang tải…".
- *
- * Một lần mỗi phiên (sessionStorage — đăng xuất xoá nó, nên lần đăng nhập sau lại chào).
+ * Màn chào lúc vừa vào ứng dụng, trong lúc đó màn Tổng hợp tải dữ liệu phía sau. Tắt khi không còn truy vấn
+ * nào đang chạy và đã đủ thời gian đọc. Mỗi phiên chỉ hiện một lần (sessionStorage, đăng xuất sẽ xoá).
  */
 export function WelcomeSplash() {
   const [phase, setPhase] = useState<"in" | "out" | "gone">(() => (firstVisit() ? "in" : "gone"));
@@ -39,7 +36,7 @@ export function WelcomeSplash() {
     try {
       window.sessionStorage.setItem(KEY, "1");
     } catch {
-      /* không lưu được thì lần sau chào lại — không sao */
+      /* không lưu được thì lần sau chào lại */
     }
     const min = setTimeout(() => setReady(true), MIN_MS);
     const max = setTimeout(() => setPhase((p) => (p === "in" ? "out" : p)), MAX_MS);
@@ -54,7 +51,7 @@ export function WelcomeSplash() {
     if (phase === "in" && ready && fetching === 0) setPhase("out");
   }, [phase, ready, fetching]);
 
-  // Người dùng vội: nhấn phím bất kỳ là bỏ qua (chạm / bấm chuột ở onPointerDown của khung).
+  // Nhấn phím bất kỳ để bỏ qua. Chạm hoặc bấm chuột xử lý ở `onPointerDown` của khung.
   useEffect(() => {
     if (phase !== "in") return;
     const skip = () => setPhase("out");
@@ -78,13 +75,10 @@ export function WelcomeSplash() {
         "transition-[opacity,filter,scale] duration-[650ms] ease-[cubic-bezier(.4,0,.2,1)]",
         phase === "out" && "pointer-events-none scale-[1.04] opacity-0 blur-sm",
       )}>
-      {/* Quầng màu chính mờ phía sau. */}
       <div aria-hidden className="bg-brand-gradient pointer-events-none absolute top-1/2 left-1/2 size-[48rem] -translate-1/2 rounded-full opacity-[0.13] blur-[140px]" />
 
-      {/* Logo Sở GD&ĐT TP.HCM — hiện trước, chữ chào theo sau. */}
       <div className="animate-hello-logo relative mb-4 flex flex-col items-center gap-5">
         <div className="relative">
-          {/* Vòng sáng lan nhẹ quanh logo. */}
           <span aria-hidden className="bg-primary/25 absolute -inset-3 rounded-full blur-xl" />
           <span aria-hidden className="ring-primary/15 absolute -inset-2.5 rounded-full ring-1" />
           <img src="/logo-so-gddt-hcm.png" alt="Sở GD&ĐT TP.HCM"
@@ -117,7 +111,6 @@ export function WelcomeSplash() {
         {name || " "}
       </p>
 
-      {/* Lời nhắc bỏ qua — hiện sau lời chào, mờ, sát đáy. */}
       <p className="animate-hello-sub text-muted-foreground absolute inset-x-0 bottom-8 text-sm" style={{ animationDelay: "1.4s" }}>
         Chạm để bỏ qua
       </p>

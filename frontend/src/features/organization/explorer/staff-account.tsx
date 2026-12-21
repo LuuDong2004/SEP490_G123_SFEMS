@@ -17,22 +17,22 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Vai phía trường cấp ở lối này (vai loại trường, docs/kien-truc/11 §11). */
+/** Các vai phía trường cấp được ở đây. */
 const ROLES = [
   { code: "SCHOOL_STAFF", label: "Cán bộ thiết bị (CSVC)" },
   { code: "SCHOOL_LEADER", label: "Lãnh đạo trường" },
 ];
 
-/** Vai mặc định theo chức vụ — như `StaffAccountService.defaultRole`; chức vụ khác phải chọn. */
+/** Vai mặc định theo chức vụ, giống `StaffAccountService.defaultRole`. Chức vụ khác phải chọn. */
 function defaultRole(staff: any) {
   if (staff.position === "HIEU_TRUONG" || staff.position === "PHO_HIEU_TRUONG") return "SCHOOL_LEADER";
   return staff.position === "CAN_BO_THIET_BI" ? "SCHOOL_STAFF" : "";
 }
 
-/** `invitedEmail`: email (đã che) đã nhận thư mời tự đặt mật khẩu — máy chủ gửi khi cán bộ có email. */
+/** `invitedEmail`: email (đã che) nhận thư mời tự đặt mật khẩu, có khi cán bộ có email. */
 export type Issued = { userId: number; username: string; role: string | null; temporaryPassword: string; invitedEmail?: string | null };
 
-/** Hiện tên đăng nhập + mật khẩu tạm MỘT lần, có nút chép. */
+/** Hiện tên đăng nhập và mật khẩu tạm một lần, có nút chép. */
 export function CredentialsDialog({ issued, name, onClose }: { issued: Issued | null; name: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const text = issued ? `Tên đăng nhập: ${issued.username}\nMật khẩu: ${issued.temporaryPassword}` : "";
@@ -58,7 +58,6 @@ export function CredentialsDialog({ issued, name, onClose }: { issued: Issued | 
           </div>
         </dl>
         <DialogFooter>
-          {/* Nút "Đã chép / Chép" */}
           <Button
             type="button"
             variant="outline"
@@ -70,7 +69,6 @@ export function CredentialsDialog({ issued, name, onClose }: { issued: Issued | 
             {copied ? <Check /> : <Copy />}
             {copied ? "Đã chép" : "Chép"}
           </Button>
-          {/* Nút "Xong" */}
           <Button type="button" onClick={onClose}>Xong</Button>
         </DialogFooter>
       </DialogContent>
@@ -79,9 +77,8 @@ export function CredentialsDialog({ issued, name, onClose }: { issued: Issued | 
 }
 
 /**
- * Ô "Tài khoản" của một dòng cán bộ: đã cấp thì tên đăng nhập + trạng thái + đặt lại mật khẩu /
- * khoá; chưa cấp thì nút "Cấp tài khoản" (với người có `staff_accounts:write`). Mọi nút chặn sự
- * kiện lan lên dòng — bấm dòng là mở hồ sơ cán bộ.
+ * Ô "Tài khoản" của một dòng cán bộ. Đã cấp thì hiện tên đăng nhập, trạng thái, đặt lại mật khẩu, khoá.
+ * Chưa cấp thì hiện nút "Cấp tài khoản" cho người có quyền `staff_accounts:write`.
  */
 export function StaffAccountCell({ staff }: { staff: any }) {
   const canManage = useCan({ resource: "staff_accounts", action: "edit" }).data?.can ?? false;
@@ -110,19 +107,18 @@ export function StaffAccountCell({ staff }: { staff: any }) {
     }
   }
 
-  // Khung bọc (role="presentation") chỉ chặn cú bấm nổi lên dòng bảng; thao tác thật là các nút bên trong.
+  // Chỉ chặn cú bấm nổi lên dòng bảng (bấm dòng là mở hồ sơ).
   const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   if (account) {
     const active = account.status === "active";
-    // Một biểu tượng: xanh = đang dùng được, xám = đã khoá. Bấm mở ô nhỏ: tên đăng nhập và thao tác.
+    // Biểu tượng xanh là đang dùng được, xám là đã khoá. Bấm để mở tên đăng nhập và các thao tác.
     return (
       <div role="presentation" className="flex justify-center" onClick={stop}>
         <Popover>
           <Tooltip>
             <TooltipTrigger asChild>
               <PopoverTrigger asChild>
-                {/* Nút "Tài khoản …" */}
                 <Button type="button" variant="ghost" size="icon-sm" aria-label={`Tài khoản ${account.username}`}
                   className={active ? "text-success-text" : "text-muted-foreground"}>
                   {active ? <UserCheck /> : <UserX />}
@@ -141,7 +137,6 @@ export function StaffAccountCell({ staff }: { staff: any }) {
             </div>
             {canManage ? (
               <div className="grid gap-1.5">
-                {/* Nút "Đặt lại mật khẩu" */}
                 <Button type="button" variant="outline" size="sm" disabled={busy} className="justify-start"
                   onClick={async () => {
                     const res = await call("/password");
@@ -150,7 +145,6 @@ export function StaffAccountCell({ staff }: { staff: any }) {
                   <KeyRound />
                   Đặt lại mật khẩu
                 </Button>
-                {/* Nút "Khoá tài khoản / Mở khoá" */}
                 <Button type="button" variant="outline" size="sm" disabled={busy} className="justify-start"
                   onClick={async () => {
                     const res = await call("/status", { active: !active });
@@ -168,7 +162,7 @@ export function StaffAccountCell({ staff }: { staff: any }) {
     );
   }
 
-  // Cán bộ đã nghỉ: không cấp tài khoản (HT-T20, máy chủ cũng chặn) — chỉ báo, không có nút.
+  // Cán bộ đã nghỉ thì không cấp tài khoản, chỉ báo.
   const left = staff?.active === false;
   if (!canManage || left) {
     return (
@@ -189,7 +183,6 @@ export function StaffAccountCell({ staff }: { staff: any }) {
     <div role="presentation" className="flex justify-center" onClick={stop}>
       <Tooltip>
         <TooltipTrigger asChild>
-          {/* Nút "Cấp tài khoản" */}
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Cấp tài khoản" className="text-primary" onClick={() => setCreating(true)}>
             <UserPlus />
           </Button>
@@ -225,9 +218,7 @@ export function StaffAccountCell({ staff }: { staff: any }) {
             </div>
           </div>
           <DialogFooter>
-            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => setCreating(false)}>Huỷ</Button>
-            {/* Nút "Cấp tài khoản" */}
             <Button type="button" disabled={busy || !role || !!usernameError} onClick={async () => {
               const res = await call("", { role, username: username || null, campus: { id: campus } });
               if (res) {

@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một quy tắc; {@code nextCode} là mã sẽ cấp tiếp theo. */
+/** Phản hồi của một quy tắc sinh mã, {@code nextCode} là mã sẽ cấp tiếp theo. */
 public record CodeRuleResponse(
         Long id,
         String code,
@@ -24,13 +24,21 @@ public record CodeRuleResponse(
         Instant updatedAt,
         @JsonProperty("_can") Map<String, Boolean> can) {
 
-    public static CodeRuleResponse from(CodeRule item, RowLevelSecurity rowLevel) {
+    /**
+     * Mã tiếp theo tính như lúc cấp thật, bỏ qua mã đã có ({@link CodeGenerator#nextFree}).
+     * {@code currentNumber} trả về là số ngay trước mã tiếp theo, không phải bộ đếm thô, để hai ô trên form khớp nhau.
+     */
+    public static CodeRuleResponse from(CodeRule item, RowLevelSecurity rowLevel, CodeGenerator generator) {
         long current = item.getCurrentNumber() == null ? 0L : item.getCurrentNumber();
+        CodeGenerator.Next next = generator == null
+                ? new CodeGenerator.Next(current + 1, item.format(current + 1))
+                : generator.nextFree(item.getTarget(), item.getPrefix(), item.getSuffix(), item.getNumberLength(),
+                        current);
         return new CodeRuleResponse(
                 item.getId(), item.getCode(), item.getName(), item.getSortOrder(),
                 item.getActive(), item.getNote(), item.getTarget(), item.getPrefix(),
-                item.getSuffix(), item.getNumberLength(), item.getCurrentNumber(),
-                item.format(current + 1), item.getCreatedAt(), item.getUpdatedAt(),
+                item.getSuffix(), item.getNumberLength(), next.number() - 1,
+                next.code(), item.getCreatedAt(), item.getUpdatedAt(),
                 rowLevel == null ? Map.of() : rowLevel.capabilities(item));
     }
 }

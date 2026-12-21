@@ -10,12 +10,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
 /**
- * Nút "Bộ lọc" gom các ô lọc phụ (trạng thái, hình thức, thời gian…) vào một hộp bật ra — hàng công cụ chỉ còn ô
- * tìm, lọc chính và việc chính. Số trên nút = số điều kiện đang bật trong `fields`; "Xoá lọc" gỡ đúng các điều kiện đó.
+ * Nút "Bộ lọc" gom các ô lọc phụ vào một hộp bật ra. Số trên nút là số điều kiện đang bật trong `fields`,
+ * "Xoá lọc" chỉ gỡ các điều kiện đó.
  */
 export function FilterPopover<T extends BaseRecord>({ table, fields, children }: {
   table: UseTableReturnType<T, HttpError>;
-  /** Các trường lọc nằm trong hộp — để đếm và xoá. */
+  /** Các trường lọc nằm trong hộp, dùng để đếm và xoá. */
   fields: string[];
   children: ReactNode;
 }) {
@@ -24,7 +24,6 @@ export function FilterPopover<T extends BaseRecord>({ table, fields, children }:
     .filter((e) => fields.includes(e.id) && e.value != null && e.value !== "")
     .map((e) => e.id));
   return (
-    // Nút có chữ "Bộ lọc" ở mọi màn — chỉ biểu tượng phễu thì người mới không nhận ra là chỗ lọc.
     <FilterButton count={ids.size}
       onClear={() => setColumnFilters((prev) =>
         (prev as unknown as { id: string }[]).filter((e) => !fields.includes(e.id)) as ColumnFiltersState)}>
@@ -34,20 +33,20 @@ export function FilterPopover<T extends BaseRecord>({ table, fields, children }:
 }
 
 /**
- * Khung nút "Bộ lọc" không gắn bảng — màn tự giữ trạng thái lọc (vd. báo cáo) thì truyền số điều kiện đang bật và
- * cách xoá. Cùng hình dạng với {@link FilterPopover} để mọi màn lọc giống nhau.
+ * Nút "Bộ lọc" không gắn với bảng, dùng khi màn tự giữ trạng thái lọc (báo cáo).
+ * Cùng hình dạng với {@link FilterPopover}.
  */
 export function FilterButton({ count, onClear, children, className, contentClassName, align = "start", iconOnly, hint, modal }: {
   count: number;
-  /** Nằm trong hộp thoại: hộp lọc tự giữ cuộn, không thì lớp khoá cuộn của hộp thoại nuốt bánh xe chuột. */
+  /** Đặt `true` khi nằm trong hộp thoại, nếu không hộp thoại chặn cuộn chuột trong hộp lọc. */
   modal?: boolean;
-  /** Chỉ biểu tượng (hàng công cụ chật): chữ "Bộ lọc" hiện khi rê chuột, số điều kiện thành chấm số ở góc. */
+  /** Chỉ hiện biểu tượng: chữ "Bộ lọc" hiện khi rê chuột, số điều kiện nằm ở góc nút. */
   iconOnly?: boolean;
-  /** Lời giải thích khi rê chuột lên nút chỉ biểu tượng — vd. "Lọc theo trạng thái, tình trạng". */
+  /** Lời giải thích khi rê chuột lên nút chỉ có biểu tượng. */
   hint?: string;
-  /** Độ rộng hộp khi nội dung rộng hơn mặc định (22rem) — vd. các viên chọn trạng thái. */
+  /** Class của hộp, ví dụ để rộng hơn mặc định 22rem. */
   contentClassName?: string;
-  /** Hộp bật ra canh theo mép nào của nút — nút nằm cuối hàng thì "end". */
+  /** Hộp canh theo mép nào của nút. Nút nằm cuối hàng thì dùng "end". */
   align?: "start" | "end";
   onClear: () => void;
   children: ReactNode;
@@ -57,7 +56,6 @@ export function FilterButton({ count, onClear, children, className, contentClass
   const trigger = (
       <PopoverTrigger asChild>
         {iconOnly ? (
-          // Nút "Bộ lọc"
           <Button type="button" variant="outline" size="icon" aria-label="Bộ lọc"
             className={cn("relative shrink-0", count && "border-primary/50 text-primary bg-primary/5", className)}>
             <Funnel />
@@ -68,7 +66,6 @@ export function FilterButton({ count, onClear, children, className, contentClass
             ) : null}
           </Button>
         ) : (
-          // Nút "Bộ lọc"
           <Button type="button" variant="outline" className={cn(count && "border-primary/50 text-primary", className)}>
             <Funnel />
             Bộ lọc
@@ -90,7 +87,6 @@ export function FilterButton({ count, onClear, children, className, contentClass
         </Tooltip>
       ) : trigger}
       <PopoverContent align={align} className={cn("w-[22rem] max-w-[calc(100vw-2rem)] p-0", contentClassName)} onOpenAutoFocus={(e) => e.preventDefault()}>
-        {/* Đầu hộp: tên + số ô đang lọc, "Xoá lọc" ngay góc — không cần một dải chân chỉ có một nút. */}
         <div className="bg-surface-subtle flex items-center justify-between gap-2 rounded-t-xl border-b px-4 py-2.5">
           <span className="flex items-center gap-2 text-sm font-semibold">
             <Funnel className="text-muted-foreground size-4" />
@@ -98,23 +94,19 @@ export function FilterButton({ count, onClear, children, className, contentClass
             {count ? <span className="text-muted-foreground text-xs font-normal">· {count} đang bật</span> : null}
           </span>
           {count ? (
-            // Nút "Xoá lọc"
             <Button type="button" variant="ghost" size="sm" className="text-primary h-7 px-2" onClick={onClear}>
               <X /> Xoá lọc
             </Button>
           ) : null}
         </div>
-        {/* Hộp dài (nhiều ô lọc) không tràn khỏi màn hình: cuộn bên trong, đầu hộp đứng yên. */}
+        {/* Hộp dài thì cuộn bên trong, phần đầu hộp đứng yên. */}
         <div className="grid max-h-[calc(var(--radix-popover-content-available-height)-3.5rem)] gap-4 overflow-y-auto p-4 [scrollbar-width:thin]">{children}</div>
       </PopoverContent>
     </Popover>
   );
 }
 
-/**
- * Một ô trong hộp lọc: nhãn (kèm biểu tượng) phía trên, ô lọc chiếm hết bề ngang. Ô đang lọc (`active`) viền xanh và
- * nhãn có chấm xanh — mở hộp ra là thấy ngay đang lọc theo gì.
- */
+/** Một ô trong hộp lọc: nhãn phía trên, ô lọc bên dưới. Đang lọc (`active`) thì tô viền và thêm chấm ở nhãn. */
 export function FilterField({ label, icon: Icon, active, children }: {
   label: string;
   icon?: LucideIcon;
@@ -133,7 +125,7 @@ export function FilterField({ label, icon: Icon, active, children }: {
   );
 }
 
-/** Ô tích tự vẽ của hộp lọc (có trạng thái "một phần" cho đầu nhóm) — cả dòng là nút bấm, ô tích chỉ để nhìn. */
+/** Ô tích của hộp lọc, có trạng thái "một phần" cho đầu nhóm. Chỉ để nhìn, cả dòng mới là nút bấm. */
 export function FilterCheck({ state }: { state: boolean | "some" }) {
   return (
     <span aria-hidden className={cn("flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors",
@@ -143,7 +135,7 @@ export function FilterCheck({ state }: { state: boolean | "some" }) {
   );
 }
 
-/** Một dòng chọn trong hộp lọc: ô tích + nhãn, gọn như mục menu. */
+/** Một dòng chọn trong hộp lọc: ô tích và nhãn. */
 export function FilterOption({ on, label, onToggle, className }: { on: boolean; label: string; onToggle: () => void; className?: string }) {
   return (
     <button type="button" role="checkbox" aria-checked={on} onClick={onToggle} title={label}
@@ -157,17 +149,14 @@ export function FilterOption({ on, label, onToggle, className }: { on: boolean; 
 
 export type FilterChoice = { value: string; label: string };
 
-/**
- * Danh sách lựa chọn của một ô lọc — dáng của bộ lọc màn Thiết bị (ô tích, hai cột khi nhãn ngắn, dài thì cuộn).
- * Chọn MỘT giá trị (API lọc mỗi trường theo một giá trị): bấm mục khác là đổi, bấm lại mục đang chọn là bỏ lọc.
- */
+/** Danh sách lựa chọn của một ô lọc, chỉ chọn một giá trị. Bấm lại mục đang chọn là bỏ lọc. */
 export function ChoiceList({ value, onChange, options, columns, className }: {
   value: string | null | undefined;
   onChange: (v: string | null) => void;
   options: FilterChoice[];
-  /** Mặc định: hai cột khi mọi nhãn ngắn, một cột khi có nhãn dài. */
+  /** Mặc định hai cột khi mọi nhãn đều ngắn, có nhãn dài thì một cột. */
   columns?: 1 | 2;
-  /** Ghi đè, vd. chiều cao tối đa (`max-h-*`) khi danh sách đứng một mình một cột của hộp lọc rộng. */
+  /** Class ghi đè, ví dụ chiều cao tối đa khi danh sách đứng một mình trong hộp rộng. */
   className?: string;
 }) {
   const cols = columns ?? (options.every((o) => o.label.length <= 16) ? 2 : 1);

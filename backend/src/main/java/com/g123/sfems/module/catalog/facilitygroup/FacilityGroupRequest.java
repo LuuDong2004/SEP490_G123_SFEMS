@@ -8,11 +8,11 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 
-/** Payload tạo khối CSVC: năm trường chung + cấp áp dụng (rỗng là mọi cấp). */
+/** Payload tạo khối CSVC, {@code levels} rỗng là mọi cấp. */
 public record FacilityGroupRequest(
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

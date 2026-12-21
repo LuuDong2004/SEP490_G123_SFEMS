@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Payload và DTO của phiếu kiểm kê. */
+/** Body và DTO của phiếu kiểm kê. */
 public final class InventorySessionApi {
 
     private InventorySessionApi() {
@@ -37,9 +37,9 @@ public final class InventorySessionApi {
     public record Request(
             IdRef school,
             IdRef campaign,
-            @NotBlank(message = "Nhập tên phiếu kiểm kê")
+            @NotBlank(message = "Vui lòng nhập tên phiếu kiểm kê")
             @Text(value = FieldRule.NAME, label = "Tên phiếu kiểm kê") String title,
-            @NotNull(message = "Chọn ngày kiểm kê")
+            @NotNull(message = "Vui lòng chọn ngày kiểm kê")
             @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày kiểm kê") LocalDate inventoryDate,
             IdRef room,
             @Text(value = FieldRule.LONG_TEXT, label = "Tổ kiểm kê", max = 1000) String council,
@@ -47,7 +47,7 @@ public final class InventorySessionApi {
             Map<String, Object> details) implements VoucherRequest {
     }
 
-    /** Sửa đầu phiếu và danh sách tài sản thừa. Danh sách tài sản trên sổ không sửa ở đây. */
+    /** Sửa đầu phiếu và danh sách thiết bị thừa. Danh sách thiết bị trên sổ không sửa ở đây. */
     public record Patch(
             IdRef school,
             @Text(value = FieldRule.NAME, label = "Tên phiếu kiểm kê") String title,
@@ -62,13 +62,13 @@ public final class InventorySessionApi {
 
     public record SurplusInput(@NotNull IdRef catalog,
             @Text(value = FieldRule.NAME, label = "Tên thiết bị thừa") String name,
-            @NotNull(message = "Nhập số lượng thừa")
+            @NotNull(message = "Vui lòng nhập số lượng thừa")
             @Num(value = NumberRule.QUANTITY, label = "Số lượng") Integer quantity,
             IdRef room,
             @Text(value = FieldRule.NOTE, label = "Ghi chú", max = 255) String note) {
     }
 
-    /** Ghi kết quả kiểm đếm cho một hoặc nhiều dòng. */
+    /** Kết quả kiểm đếm của một hoặc nhiều dòng. */
     public record Count(@Size(max = VoucherLimits.MAX_COUNT_LINES, message = VoucherLimits.TOO_MANY_COUNT_LINES) @NotNull List<@Valid CountLine> lines) {
     }
 
@@ -77,7 +77,7 @@ public final class InventorySessionApi {
             @Text(value = FieldRule.NOTE, label = "Ghi chú", max = 255) String note, Map<String, Object> details) {
     }
 
-    /** {@code wrongCondition}: thấy nhưng tình trạng khác sổ ({@code Discrepancy.CONDITION}). */
+    /** {@code wrongCondition} là số thiết bị thấy nhưng tình trạng khác sổ. */
     public record Summary(int total, int checked, int matched, int missing, int wrongRoom, int wrongCondition,
             int surplus) {
     }
@@ -96,10 +96,7 @@ public final class InventorySessionApi {
             List<Surplus> surplus,
             int lineCount) {
 
-        /**
-         * {@code equipment} trống khi hồ sơ thiết bị đã bị xoá sau khi biên bản duyệt xong (chỉ thiết bị đã Mất), lúc
-         * đó mã và tên đọc từ {@code equipmentCode} / {@code equipmentName} — bản chụp lúc lập phiếu.
-         */
+        /** {@code equipment} null khi hồ sơ đã bị xoá sau kiểm kê, lúc đó đọc mã và tên đã lưu ở dòng. */
         public record Line(Long id, Integer lineNo, EquipmentSummary equipment, String equipmentCode,
                 String equipmentName, RefSummary expectedRoom,
                 EquipmentCondition expectedCondition, Boolean found, RefSummary foundRoom,
@@ -127,8 +124,8 @@ public final class InventorySessionApi {
         }
 
         /**
-         * Dòng của danh sách: số tóm tắt đếm sẵn bằng SQL ({@code InventorySessionService.summaries}), không nạp
-         * dòng nào — một biên bản kiểm kê cả trường có một dòng cho mỗi tài sản.
+         * Dòng của danh sách phiếu. Số tóm tắt đếm sẵn bằng SQL ({@code InventorySessionService.summaries}), không nạp
+         * các dòng.
          */
         public static Response listRow(InventorySession s, Map<String, Boolean> can, Set<String> actions,
                 Summary summary) {

@@ -28,27 +28,15 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 /**
- * The facade, and the only place the algebra of §2 is actually applied.
- *
- * <p>Everything else in the slice compiles, caches or evaluates. This is where
- * scopes are unioned, filters are intersected, the default is applied when a
- * role has nothing of its own, and the answer is handed back as either a
- * {@link Specification} for SQL or a {@link Tri} for an entity in hand.
+ * Nơi ghép các chính sách: OR các {@code SCOPE}, AND các {@code FILTER}, vai không có chính sách thì dùng mặc định. Kết quả
+ * là {@link Specification} cho SQL hoặc {@link Tri} cho đối tượng đã nạp.
  */
 @Service
 public class RowLevelSecurityImpl implements RowLevelSecurity {
 
     private static final Logger log = LoggerFactory.getLogger(RowLevelSecurityImpl.class);
 
-    /**
-     * Set only inside {@link #asSystem}.
-     *
-     * <p>A thread local rather than a parameter threaded through every service
-     * signature, for the same reason {@code CurrentUser} is a static read of the
-     * security context: the alternative is an argument on methods that have no
-     * other reason to know about authorisation. It is always cleared in a
-     * {@code finally}, so a pooled thread cannot inherit somebody's bypass.
-     */
+    /** Cờ bỏ qua phạm vi dòng, chỉ bật trong {@link #asSystem} và luôn được trả lại trong {@code finally}. */
     private static final ThreadLocal<Boolean> BYPASS = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     private final RowLevelRegistry registry;
@@ -81,10 +69,7 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
 
         Optional<RowLevelPrincipal> principal = principals.current();
         if (principal.isEmpty()) {
-            // Startup, scheduled work, the sign-in flow itself. No caller means
-            // nothing to scope to -- and answering with an exception here would
-            // make the authority cache's own load fail the moment `users` came
-            // under management.
+            // Không có người gọi (khởi động, việc theo lịch, lúc đăng nhập) thì không giới hạn.
             return unrestricted();
         }
 
@@ -136,9 +121,7 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
             return Map.of();
         }
 
-        // Fail fast rather than degrade. A lazy association the evaluator would
-        // have to initialise turns one query into one per row, and a silent N+1
-        // is far harder to notice than a missing flag.
+        // Liên kết chưa nạp mà vẫn tính thì mỗi dòng tốn thêm một câu SQL, nên bỏ cờ và ghi cảnh báo.
         if (!isFullyLoaded(managed.get(), entity)) {
             log.warn("Not reporting row flags for {}: a policy association was not fetched",
                     managed.get().resource());
@@ -148,9 +131,7 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
         RowLevelPrincipal caller = principal.get();
         Map<String, Boolean> flags = new LinkedHashMap<>();
         EffectiveScope write = effectiveScope(managed.get(), Action.WRITE);
-        // Both halves, against the state the row is in now: "you may open the
-        // edit form, as long as you do not push it out of your scope". Reporting
-        // USING alone would offer a button that always ends in a 422.
+        // Xét cả điều kiện đọc và điều kiện sau khi ghi, để không hiện nút Sửa mà bấm lưu luôn bị 422.
         flags.put("write", evaluate(write, entity, caller, Clause.USING).isTrue()
                 && evaluate(write, entity, caller, Clause.CHECK).isTrue());
         flags.put("delete", evaluate(effectiveScope(managed.get(), Action.DELETE), entity, caller).isTrue());
@@ -181,14 +162,6 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
                 .orElseGet(List::of);
     }
 
-    /**
-     * Which resources this caller is actually narrowed on.
-     *
-     * <p>Sent to the client so a list that comes back empty can say
-     * <em>why</em>. Somebody with {@code tasks:read} and a narrow scope sees
-     * exactly what a system with no data looks like, and that is a support
-     * ticket waiting to be raised.
-     */
     @Override
     public List<String> scopedResourcesForCurrentUser() {
         return scopedResources(principals.current());
@@ -217,17 +190,14 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
     @Override
     public <R> R asSystem(String taskName, Supplier<R> work) {
         boolean previous = BYPASS.get();
-        // INFO, not DEBUG. In production a debug line is the same as no line at
-        // all, and a request that skipped row-level filtering is the last thing
-        // that should leave no trace.
+        // Ghi ở mức INFO để môi trường thật cũng để lại dấu vết.
         log.info("Row-level filtering bypassed for {}", taskName);
         meters.ifAvailable(registry -> registry.counter("rowlevel.bypass", "task", taskName).increment());
         BYPASS.set(Boolean.TRUE);
         try {
             return work.get();
         } finally {
-            // Lớp ngoài cùng thì remove() hẳn (lần get sau trả lại FALSE): luồng trong pool không giữ lại giá trị
-            // ThreadLocal. Lồng trong một asSystem khác thì trả về TRUE cho lớp ngoài.
+            // Lớp ngoài cùng thì remove() để luồng trong pool không giữ giá trị cũ. Lồng trong asSystem khác thì trả lại TRUE.
             if (previous) {
                 BYPASS.set(Boolean.TRUE);
             } else {
@@ -244,13 +214,7 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
         });
     }
 
-    /**
-     * Assembles every rule in force for a resource and action.
-     *
-     * <p>Both layers land in the same two lists, so the algebra below does not
-     * have to know which is which — a design-time scope widens exactly as a
-     * runtime one does, and a design-time filter is just as inescapable.
-     */
+    /** Gom mọi chính sách của một resource và thao tác, cả trong CSDL lẫn trong mã nguồn. */
     EffectiveScope effectiveScope(RowLevelRegistry.Managed managed, Action action) {
         List<EffectiveScope.Contribution> scopes = new ArrayList<>();
         List<EffectiveScope.Contribution> filters = new ArrayList<>();
@@ -292,7 +256,7 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
                 cache.isBlocked(managed.resource(), action));
     }
 
-    /** The scopes this caller's roles actually contribute. Runtime ones match by id, design-time by code. */
+    /** Các {@code SCOPE} thuộc vai mà người gọi đang giữ. Chính sách trong CSDL so theo id vai, trong mã nguồn so theo mã vai. */
     List<EffectiveScope.Contribution> applicableScopes(EffectiveScope effective, RowLevelPrincipal principal) {
         List<EffectiveScope.Contribution> applicable = new ArrayList<>();
         for (EffectiveScope.Contribution scope : effective.scopes()) {
@@ -312,9 +276,7 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
     @SuppressWarnings("unchecked")
     private <T> Specification<T> specification(EffectiveScope effective, RowLevelPrincipal principal) {
         if (effective.blocked()) {
-            // A quarantined FILTER. Everything is refused until it is fixed,
-            // because a prohibition that stopped applying is a leak and losing
-            // one rule quietly is worse than losing the screen loudly.
+            // Có FILTER hỏng: từ chối hết cho tới khi sửa, vì mất một lệnh cấm là lộ dữ liệu.
             return (root, query, cb) -> cb.disjunction();
         }
 
@@ -346,19 +308,13 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
         }
         Predicate predicate = contribution.designTime().using()
                 .toPredicate((Root<Object>) root, query, cb);
-        // A design-time Specification is allowed to return null, the way
-        // Spring Data's own do to mean "no restriction".
+        // Specification được phép trả null với nghĩa không giới hạn.
         return predicate == null ? cb.conjunction() : predicate;
     }
 
     /**
-     * Which half of a write policy a question is about.
-     *
-     * <p>{@code USING} asks "may this row be touched", against the state it is
-     * in. {@code CHECK} asks "may it be left looking like this", against the
-     * state a save would produce. They are the same condition unless a policy
-     * says otherwise, and separating them is what lets "you may edit drafts"
-     * not also mean "and never publish one".
+     * Nửa điều kiện đang xét. {@code USING}: được chạm vào dòng ở trạng thái hiện tại không.
+     * {@code CHECK}: được để lại dòng ở trạng thái sau khi lưu không.
      */
     enum Clause {
         USING,
@@ -395,23 +351,14 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
             Clause clause) {
 
         if (!contribution.isRuntime()) {
-            // A design-time policy has always carried its two halves separately;
-            // its Tri predicate is the check half, and its Specification is the
-            // using half, which cannot be evaluated in memory. Asking it either
-            // question gets the same answer it always gave.
+            // Chính sách trong mã nguồn chỉ có một hàm kiểm trong bộ nhớ, dùng cho cả hai nửa.
             return contribution.designTime().check().test(entity, principal);
         }
         ScopePlan plan = clause == Clause.CHECK ? contribution.checkPlan() : contribution.plan();
         return evaluator.evaluate(plan, entity, principal);
     }
 
-    /**
-     * The field to name in a refusal.
-     *
-     * <p>Taken from the scope that came closest — the caller's own role's rule —
-     * rather than from a filter, because the field a person can actually change
-     * is the useful thing to point at.
-     */
+    /** Lỗi từ chối, nêu cột và giá trị gây ra. */
     private RowLevelViolationException violation(
             EffectiveScope effective, Object entity, RowLevelPrincipal principal) {
 
@@ -420,9 +367,7 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
             return new RowLevelViolationException(null, null);
         }
 
-        // The value the writer just chose, echoed back. Naming the field alone
-        // says a change was refused; naming the value says which change, which
-        // is the difference between "why?" and "oh, that one".
+        // Báo kèm giá trị vừa chọn để người dùng biết thay đổi nào bị từ chối.
         FieldDescriptor field = blamed.get().field();
         Object rejected = org.springframework.beans.PropertyAccessorFactory
                 .forBeanPropertyAccess(entity)
@@ -431,13 +376,7 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
         return new RowLevelViolationException(field.attribute(), describe(rejected));
     }
 
-    /**
-     * The leaf to name in a refusal.
-     *
-     * <p>Taken from the scope belonging to the caller's own role first, rather
-     * than from a filter, because the field a person can actually change is the
-     * useful thing to point at.
-     */
+    /** Điều kiện gây ra từ chối. Xét {@code SCOPE} của vai người gọi trước, vì đó là cột họ tự sửa được. */
     private Optional<ScopePlan.Leaf> blame(
             EffectiveScope effective, Object entity, RowLevelPrincipal principal) {
 
@@ -463,7 +402,7 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
         return Optional.empty();
     }
 
-    /** A value as somebody would recognise it on the form they just filled in. */
+    /** Giá trị ở dạng người dùng nhận ra được trên form. */
     private static String describe(Object value) {
         if (value == null) {
             return null;
@@ -471,8 +410,7 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
         if (value instanceof Enum<?> constant) {
             return constant.name();
         }
-        // A reference reads as its id, which is what the policy compares and
-        // what the form's picker submitted.
+        // Liên kết thì hiện id, đúng giá trị ô chọn trên form đã gửi.
         Object id = org.springframework.beans.PropertyAccessorFactory
                 .forBeanPropertyAccess(value)
                 .isReadableProperty("id")
@@ -482,13 +420,7 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
         return String.valueOf(id != null ? id : value);
     }
 
-    /**
-     * Whether this caller is genuinely narrowed here — which is not the same as
-     * "there is a policy". A scope of {@code {"all": []}} is a policy that
-     * restricts nothing, and telling somebody their empty list might be a
-     * permissions problem when it is not would send them to ask a question with
-     * no answer.
-     */
+    /** Người gọi có thật sự bị giới hạn không. Chính sách {@code {"all": []}} không giới hạn gì nên không tính. */
     private boolean isNarrowed(EffectiveScope effective, RowLevelPrincipal principal) {
         if (effective.blocked()) {
             return true;
@@ -504,15 +436,8 @@ public class RowLevelSecurityImpl implements RowLevelSecurity {
         return applicable.stream().allMatch(scope -> !scope.isRuntime() || !scope.plan().isUnrestricted());
     }
 
-    /**
-     * Every association a policy on this resource might read, actually loaded.
-     *
-     * <p>Checked rather than assumed, because the cost of being wrong is a query
-     * per row on a path that runs for every row.
-     */
+    /** Mọi liên kết mà chính sách cần đọc đã được nạp chưa. */
     private boolean isFullyLoaded(RowLevelRegistry.Managed managed, Object entity) {
-        // The same list fetchHints reports, so what a feature is told to fetch
-        // and what is checked here cannot drift apart.
         for (String association : fetchHints(managed.entityClass())) {
             Object value = org.springframework.beans.PropertyAccessorFactory
                     .forBeanPropertyAccess(entity)

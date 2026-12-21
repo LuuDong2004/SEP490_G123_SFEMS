@@ -23,17 +23,9 @@ import { ACTIONS, actionLabel, type CoverageResponse } from "@/domains/row-level
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 
 /**
- * The coverage grid: which roles have a scope on which resource, per action.
- *
- * It exists to make one specific thing impossible to miss. A resource whose
- * default is `FULL` and a role with no scope means that role is **not narrowed
- * at all** — which is the price of being able to switch a running resource on
- * without anybody losing a row on the day it ships. Left implicit, that price
- * is a default somebody guessed at months ago; shown here, it is a red cell
- * with a name on it.
- *
- * A resource on `NONE` with no scope is the opposite and is fine: the role sees
- * nothing, which is loud, immediate and safe. It is marked, not coloured.
+ * Bảng cho biết vai nào có phạm vi dữ liệu trên tài nguyên nào, theo từng hành động.
+ * Tài nguyên mặc định `FULL` mà vai không có phạm vi thì vai đó thấy hết dữ liệu, ô tô đỏ.
+ * Tài nguyên mặc định `NONE` mà không có phạm vi thì vai không thấy gì, chỉ ghi chú.
  */
 export function CoverageMatrix() {
   const { result, query } = useCustom<CoverageResponse>({
@@ -41,8 +33,7 @@ export function CoverageMatrix() {
     method: "get",
   });
 
-  // Same trap as in `policy-form`: a query with no data yet reports a frozen
-  // empty object, which is truthy and has no `resources` to read a length off.
+  // Query chưa có dữ liệu trả về object rỗng, không phải undefined, nên phải qua `customResult`.
   const coverage = customResult(result?.data, "resources");
 
   if (query.isLoading) {
@@ -130,8 +121,7 @@ function RiskBadge({ risk }: { risk: string | undefined }) {
     return <Badge variant="outline">có phạm vi</Badge>;
   }
   if (risk === "CLOSED") {
-    // Fail-closed, which is the destination for every resource. Worth naming so
-    // nobody "fixes" it by writing a scope that grants everything.
+    // Mặc định chặn hết, không cần thêm phạm vi để sửa.
     return (
       <Badge variant="outline" className="text-muted-foreground">
         không dòng nào

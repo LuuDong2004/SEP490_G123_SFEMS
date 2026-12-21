@@ -18,9 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/inventory_sessions} — phiếu kiểm kê; thêm {@code POST /{id}/count} ghi kết quả kiểm đếm,
- * {@code GET/POST /{id}/follow-ups} lập nhanh phiếu xử lý chênh lệch sau khi duyệt,
- * {@code GET /{id}/breakdown} chênh lệch theo phòng / môn. */
+/** API phiếu kiểm kê {@code /api/inventory_sessions}, gồm kiểm đếm, kiểm kê CSVC, chênh lệch và lập phiếu xử lý. */
 @RestController
 @RequestMapping("/api/inventory_sessions")
 public class InventorySessionController
@@ -38,14 +36,14 @@ public class InventorySessionController
         this.facilities = facilities;
     }
 
-    /** Hạng mục CSVC của biên bản: khối nhà, phòng / hạng mục, kết cấu và hiện trạng sổ → thực tế. */
+    /** Danh sách hạng mục CSVC của phiếu. */
     @GetMapping("/{id}/facility-lines")
     public InventoryFacilityApi.Lines facilityLines(@PathVariable Long id) {
         require("read");
         return facilities.list(id);
     }
 
-    /** Lập / bổ sung danh sách hạng mục theo phạm vi phiếu — phiếu còn nháp. */
+    /** Lập hoặc bổ sung danh sách hạng mục CSVC khi phiếu còn nháp. */
     @PostMapping("/{id}/facility-lines/generate")
     public InventoryFacilityApi.Lines generateFacilityLines(@PathVariable Long id) {
         require("write");
@@ -59,21 +57,21 @@ public class InventorySessionController
         return facilities.update(id, lineId, request);
     }
 
-    /** Biên bản đã duyệt: ghi kết cấu / hiện trạng thấy thực tế vào hồ sơ CSVC . */
+    /** Ghi kết quả kiểm kê CSVC của phiếu đã duyệt vào hồ sơ. */
     @PostMapping("/{id}/facility-lines/apply")
     public InventoryFacilityApi.Applied applyFacilityLines(@PathVariable Long id) {
         require("read");
         return facilities.apply(id);
     }
 
-    /** Show the school's active locks without linking to drafts the caller cannot read. */
+    /** Các phiếu kiểm kê đang mở của trường. Phiếu người gọi không đọc được thì không kèm đường dẫn. */
     @GetMapping("/active")
     public List<InventorySessionService.ActiveInventory> active() {
         require("read");
         return sessions.activeForMySchool();
     }
 
-    /** Chênh lệch của biên bản theo phòng và theo môn học của thiết bị. */
+    /** Chênh lệch của phiếu theo phòng và theo môn. */
     @GetMapping("/{id}/breakdown")
     public InventoryDiscrepancies.SessionBreakdown breakdown(@PathVariable Long id) {
         require("read");
@@ -86,14 +84,14 @@ public class InventorySessionController
         return respond(sessions.count(id, request));
     }
 
-    /** Biên bản đã duyệt: mỗi nhóm chênh lệch còn bao nhiêu tài sản chưa có phiếu xử lý. */
+    /** Các nhóm chênh lệch của phiếu đã duyệt và số thiết bị chưa có phiếu xử lý. */
     @GetMapping("/{id}/follow-ups")
     public List<InventorySessionService.FollowUpState> followUps(@PathVariable Long id) {
         require("read");
         return sessions.followUps(id);
     }
 
-    /** Lập nhanh phiếu nháp xử lý một nhóm chênh lệch — cần quyền ghi của loại phiếu được lập. */
+    /** Lập nhanh phiếu nháp xử lý một nhóm chênh lệch. Cần quyền ghi của loại phiếu được lập. */
     @PostMapping("/{id}/follow-ups")
     public InventorySessionService.FollowUpResult followUp(@PathVariable Long id,
             @RequestParam InventorySessionService.FollowUp kind) {
@@ -105,7 +103,7 @@ public class InventorySessionController
         return sessions.followUp(id, kind);
     }
 
-    /** Danh sách đếm số tóm tắt bằng một câu SQL cho cả trang, không nạp dòng nào của biên bản. */
+    /** Đếm số tóm tắt của cả trang bằng một câu SQL, không nạp các dòng của phiếu. */
     @Override
     protected List<Object> listRows(List<InventorySession> vouchers) {
         Map<Long, InventorySessionApi.Summary> summaries =

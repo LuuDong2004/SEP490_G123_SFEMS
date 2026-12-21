@@ -13,10 +13,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Chuyển nội dung tệp còn nằm trong database ({@code attachments.data}) sang MinIO, mỗi lần
- * khởi động, cho tới khi không còn dòng nào. Mỗi tệp một giao dịch: đẩy đối tượng lên, ghi khoá,
- * đặt {@code data = NULL} — hỏng giữa chừng thì tệp đó vẫn đọc được từ database và lần khởi
- * động sau làm tiếp. MinIO chưa lên thì chỉ ghi cảnh báo, ứng dụng vẫn chạy.
+ * Khi khởi động, chuyển nội dung tệp còn trong CSDL ({@code attachments.data}) sang MinIO, mỗi tệp một giao dịch. Hỏng giữa
+ * chừng thì tệp vẫn đọc được từ CSDL và lần khởi động sau chuyển tiếp. MinIO chưa chạy thì chỉ ghi cảnh báo.
  */
 @Component
 public class AttachmentStorageMigrator {

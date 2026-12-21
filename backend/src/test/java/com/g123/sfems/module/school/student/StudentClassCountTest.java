@@ -38,9 +38,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Danh sách học sinh (304): sĩ số lớp tự đếm khi thêm, chuyển lớp, ngừng, xoá học sinh; lớp chưa có học sinh giữ sĩ
- * số nhập tay; sĩ số lớp đã có danh sách không sửa tay. Quyền học sinh chỉ ở vai loại trường. Chạy trong giao dịch, lùi
- * hết sau mỗi test.
+ * Sĩ số lớp tự đếm khi thêm, chuyển lớp, ngừng, xoá học sinh. Lớp chưa có học sinh giữ sĩ số nhập tay, lớp đã có danh
+ * sách thì không sửa tay được. Quyền về học sinh chỉ cấp cho vai loại trường.
  */
 @SpringBootTest
 @Transactional
@@ -88,39 +87,38 @@ class StudentClassCountTest {
         long untouched = picked.get(2);
         jdbc.update("UPDATE school_classes SET student_count = 40 WHERE id IN (?, ?)", a, untouched);
 
-        // Thêm: lớp có học sinh đầu tiên thì sĩ số = số học sinh, bỏ số nhập tay.
+        // Lớp có học sinh đầu tiên thì sĩ số bằng số học sinh, bỏ số nhập tay.
         var s1 = students.create(request("TEST-HS-1", "Nguyễn Văn Thử", a));
         assertThat(count(a)).isEqualTo(1);
         var s2 = students.create(request("TEST-HS-2", "Trần Thị Thử", a));
         var s3 = students.create(request("TEST-HS-3", "Lê Minh Thử", b));
         assertThat(count(a)).isEqualTo(2);
         assertThat(count(b)).isEqualTo(1);
-        // Mã trùng trong cùng lớp bị từ chối; lớp khác cùng mã thì được.
+        // Mã trùng trong cùng lớp bị từ chối, không phân biệt hoa thường.
         assertThatThrownBy(() -> students.create(request("test-hs-1", "Phạm Văn Trùng", a)))
                 .isInstanceOf(ConflictException.class);
 
-        // Chuyển lớp: cả lớp đi lẫn lớp đến đếm lại.
+        // Chuyển lớp thì cả lớp đi lẫn lớp đến đều đếm lại.
         students.update(s2.getId(), patch(null, b));
         assertThat(count(a)).isEqualTo(1);
         assertThat(count(b)).isEqualTo(2);
-        // Ngừng: không tính vào sĩ số, lớp vẫn là lớp có danh sách (0, không trả về số nhập tay).
+        // Học sinh ngừng không tính vào sĩ số. Lớp về 0 chứ không quay lại số nhập tay.
         students.update(s1.getId(), patch(false, null));
         assertThat(count(a)).isZero();
-        // Xoá.
         students.delete(s3.getId());
         assertThat(count(b)).isEqualTo(1);
         // Lớp không có học sinh nào giữ nguyên sĩ số nhập tay.
         assertThat(count(untouched)).isEqualTo(40);
 
-        // Lớp đã có danh sách: sĩ số không sửa tay, không xoá được lớp.
+        // Lớp đã có danh sách thì không sửa tay sĩ số, không xoá được lớp.
         assertThatThrownBy(() -> classes.update(b, new SchoolClassPatchRequest(null, null, null, null, null, null, null,
                 null, null, null, 35))).isInstanceOf(FieldValidationException.class)
                 .hasMessageContaining("tự đếm");
         assertThatThrownBy(() -> classes.delete(b)).isInstanceOf(ConflictException.class);
-        // Gửi lại đúng sĩ số đang có (hộp sửa gửi đủ ô) thì vẫn lưu được.
+        // Form sửa gửi đủ ô, sĩ số gửi lại đúng số đang có thì vẫn lưu được.
         classes.update(b, new SchoolClassPatchRequest(null, null, null, null, "ghi chú thử", null, null, null, null,
                 null, 1));
-        // Lớp chưa có học sinh vẫn sửa tay như cũ.
+        // Lớp chưa có học sinh thì sửa tay được.
         classes.update(untouched, new SchoolClassPatchRequest(null, null, null, null, null, null, null, null, null,
                 null, 38));
         entityManager.flush();
@@ -137,12 +135,12 @@ class StudentClassCountTest {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM row_level_policy p JOIN roles r ON r.id = p.role_id"
                     + " WHERE r.code = ? AND p.resource = 'students'", Long.class, role)).as(role).isZero();
         }
-        // Vai trường mang đúng như trên lớp học.
+        // Vai của trường có cùng quyền trên học sinh như trên lớp học.
         for (String role : List.of("SCHOOL_LEADER", "SCHOOL_STAFF")) {
             List<String> onClasses = actions(role, "school_classes");
             assertThat(actions(role, "students")).as(role).isEqualTo(onClasses).contains("read");
         }
-        // Cổng: chỉ cổng trường; quyền chỉ cấp được cho vai loại trường — ở service lẫn ở CSDL.
+        // Học sinh chỉ mở ở cổng trường, quyền chỉ cấp được cho vai loại trường, chặn ở cả service lẫn CSDL.
         assertThat(PortalRoutes.rule("students").read()).isEqualTo(EnumSet.of(Portal.SCHOOL));
         assertThat(PortalRoutes.rule("students").write()).isEqualTo(EnumSet.of(Portal.SCHOOL));
         for (Permission p : permissions.findAll()) {
@@ -184,7 +182,7 @@ class StudentClassCountTest {
                 classId == null ? null : new IdRef(classId), LocalDate.of(2010, 5, 14), StudentGender.FEMALE);
     }
 
-    /** Lãnh đạo trường (không giới hạn cơ sở) của một trường có lớp năm học hiện hành; trả id trường. */
+    /** Đăng nhập bằng lãnh đạo quản lý cả trường của một trường có lớp năm học hiện hành, trả id trường. */
     private long signInLeader() {
         List<String> names = jdbc.queryForList("""
                 SELECT u.username FROM users u JOIN user_schools us ON us.id = u.id

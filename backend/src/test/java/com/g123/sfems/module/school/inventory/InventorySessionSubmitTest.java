@@ -19,6 +19,7 @@ import com.g123.sfems.domain.school.voucher.ApprovalStep;
 import com.g123.sfems.domain.school.voucher.VoucherEvent;
 import com.g123.sfems.domain.school.voucher.VoucherStatus;
 import com.g123.sfems.shared.exception.FieldValidationException;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -26,7 +27,9 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet submitSession — KK-05 Trình biên bản kiểm kê: {@link InventorySessionService#submit}. */
+/**
+ * Trình biên bản kiểm kê, {@link InventorySessionService#submit}. Số utcid theo sheet submitSession của bộ unit test.
+ */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventorySessionSubmitTest {
 
@@ -146,19 +149,20 @@ class InventorySessionSubmitTest {
     }
 
     @Test
-    @DisplayName("UTCID09 - A: biên bản theo đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" đã đóng → không trình được")
+    @DisplayName("UTCID09 - B: biên bản theo đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" đã quá hạn nộp 01/12/2026 → vẫn trình, Chờ duyệt")
     void utcid09() {
+        // Đợt không có cờ đóng, quá hạn nộp vẫn trình được.
         InventorySession session = f.session(VoucherStatus.DRAFT, l1, l2, l3);
-        session.setCampaign(f.campaign(20L, true));
-        assertRefused(session, "Đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" đã đóng, không trình biên bản của đợt"
-                + " này được nữa. Huỷ phiếu nháp này, hoặc đề nghị cơ quan phát động mở lại đợt.");
+        session.setCampaign(f.campaign(20L));
+        session.getCampaign().setDeadline(LocalDate.of(2026, 12, 1));
+        assertAwaitingLeader(f.sessionService.submit(84L));
     }
 
     @Test
-    @DisplayName("UTCID10 - N: biên bản theo đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" còn mở → Chờ duyệt")
+    @DisplayName("UTCID10 - N: biên bản theo đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" còn hạn nộp → Chờ duyệt")
     void utcid10() {
         InventorySession session = f.session(VoucherStatus.DRAFT, l1, l2, l3);
-        session.setCampaign(f.campaign(20L, false));
+        session.setCampaign(f.campaign(20L));
         assertAwaitingLeader(f.sessionService.submit(84L));
     }
 }

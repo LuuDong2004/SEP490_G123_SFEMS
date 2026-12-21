@@ -23,14 +23,14 @@ import { CONDITION_LABELS, STRUCTURE_LABELS } from "@/domains/facility/types";
 import type { InventoryFacilityLine, InventoryFacilityLines, InventorySession } from "@/domains/inventory/types";
 
 const SAME = "__same__";
-/** Ô đầu và ô cuối của dòng thẳng mép với chữ trong thẻ. */
+/** Ô đầu và ô cuối thẳng mép với chữ trong thẻ. */
 const EDGE = "[&>*:first-child]:ps-4 [&>*:last-child]:pe-4";
 
 const key = (id: number) => ["inventory_facility_lines", id];
 
 type Patch = Partial<Pick<InventoryFacilityLine, "structureFound" | "conditionFound" | "checked" | "note">>;
 
-/** "Kiên cố → Tạm" khi thấy khác sổ; như sổ thì chỉ giá trị sổ. */
+/** Giá trị trên sổ và giá trị thấy thực tế, ví dụ "Kiên cố → Tạm". Giống sổ thì chỉ hiện giá trị sổ. */
 function Change({ before, found, labels }: { before: string | null; found: string | null; labels: Record<string, string> }) {
   const was = before ? labels[before] ?? before : "Chưa khai";
   if (!found || found === before) return <span className={cn(!before && "text-muted-foreground")}>{was}</span>;
@@ -41,7 +41,7 @@ function Change({ before, found, labels }: { before: string | null; found: strin
   );
 }
 
-/** Ô chọn giá trị thấy thực tế: lựa chọn đầu là giá trị trên sổ (trống = như sổ). */
+/** Ô chọn giá trị thấy thực tế, lựa chọn đầu là giá trị trên sổ. */
 function FoundSelect({ before, found, labels, onChange, label }: {
   before: string | null;
   found: string | null;
@@ -62,7 +62,7 @@ function FoundSelect({ before, found, labels, onChange, label }: {
   );
 }
 
-/** Ô ghi chú lưu khi rời ô — không gọi máy chủ ở mỗi phím. */
+/** Ô ghi chú, lưu khi rời ô. */
 function NoteInput({ value, onSave }: { value: string | null; onSave: (v: string) => void }) {
   const [text, setText] = useState(value ?? "");
   useEffect(() => setText(value ?? ""), [value]);
@@ -76,9 +76,9 @@ function NoteInput({ value, onSave }: { value: string | null; onSave: (v: string
 }
 
 /**
- * Hạng mục CSVC của biên bản kiểm kê: khối nhà và phòng / hạng mục trong phạm vi phiếu, kết cấu và
- * hiện trạng trên sổ → thấy thực tế. Phiếu còn nháp thì ghi ngay từng ô; biên bản đã duyệt thì "Áp dụng vào hồ sơ CSVC"
- * ghi phần khác sổ thẳng vào hồ sơ CSVC (InventoryFacilityService — bước chờ lãnh đạo xác nhận đã bỏ ở 240).
+ * Hạng mục CSVC của biên bản kiểm kê: kết cấu và hiện trạng trên sổ so với thực tế.
+ * Phiếu nháp thì ghi ngay từng ô. Biên bản đã duyệt thì "Áp dụng vào hồ sơ CSVC" ghi phần khác sổ vào hồ sơ
+ * (InventoryFacilityService).
  */
 export function InventoryFacilityPanel({ record }: { record: InventorySession }) {
   const queryClient = useQueryClient();
@@ -88,15 +88,13 @@ export function InventoryFacilityPanel({ record }: { record: InventorySession })
   const [confirming, setConfirming] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const mobile = useIsMobile();
-  // Phân trang 20 hạng mục một trang — bảng cao theo số dòng, không cuộn trong khung.
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const { data } = useQuery({
     queryKey: [...key(record.id), record.status],
     queryFn: ({ signal }) => kyInstance.get(`inventory_sessions/${record.id}/facility-lines`, { signal }).json<InventoryFacilityLines>(),
   });
-  // Biên bản nháp chưa có hạng mục: TỰ lập danh sách (khối nhà, phòng của trường / phòng của phiếu) — không bắt người
-  // dùng bấm "Lập danh sách hạng mục". Mỗi biên bản gọi một lần.
+  // Biên bản nháp chưa có hạng mục thì tự lập danh sách, mỗi biên bản gọi một lần.
   const canGenerate = !!data?.editable && !!record._actions?.includes("count") && data?.total === 0;
   const generated = useRef<number | null>(null);
   const [generatedFor, setGeneratedFor] = useState<number | null>(null);
@@ -110,7 +108,7 @@ export function InventoryFacilityPanel({ record }: { record: InventorySession })
   }, [canGenerate, record.id, record.status, queryClient, open]);
   if (!data) return null;
   const editable = data.editable && record._actions?.includes("count");
-  // Biên bản cũ (lập trước khi có phần này) không có hạng mục nào và không sửa được nữa: không vẽ gì.
+  // Biên bản cũ không có hạng mục và không sửa được nữa thì không hiện gì.
   if (data.total === 0 && !editable) return null;
   const set = (next: InventoryFacilityLines) => queryClient.setQueryData([...key(record.id), record.status], next);
 
@@ -157,7 +155,6 @@ export function InventoryFacilityPanel({ record }: { record: InventorySession })
         <div className="flex flex-wrap items-center gap-2">
           {data.applied ? <span className="text-muted-foreground text-xs">Đã áp dụng {data.applied} hạng mục</span> : null}
           {data.applicable ? (
-            // Nút "Áp dụng vào hồ sơ CSVC"
             <Button type="button" size="sm" disabled={busy} onClick={() => setConfirming(true)}>
               <ClipboardCheck /> Áp dụng vào hồ sơ CSVC
             </Button>
@@ -170,7 +167,6 @@ export function InventoryFacilityPanel({ record }: { record: InventorySession })
         </p>
       ) : (
         <div className="border-t">
-          {/* Không cuộn ngang: mã và loại về dòng phụ dưới tên; "Đã kiểm" đứng trước — tích rồi mới khai kết quả. */}
           <Table className="table-fixed">
             {mobile ? null : (
             <colgroup>
@@ -192,7 +188,7 @@ export function InventoryFacilityPanel({ record }: { record: InventorySession })
             </TableHeader>
             <TableBody>
               {pageLines.map((l) => mobile ? (
-                // Điện thoại: một thẻ xếp dọc — tên, ô "Đã kiểm" to; tích rồi mới hiện kết cấu (nếu chưa khai), hiện trạng, ghi chú.
+                // Trên điện thoại mỗi hạng mục là một thẻ dọc, tích "Đã kiểm" rồi mới hiện các ô khai.
                 <TableRow key={l.id} className={cn("hover:bg-transparent", changed(l) && "bg-warning-subtle/40")}>
                   <TableCell colSpan={5} className="space-y-2 !px-4 py-3 whitespace-normal">
                     <div className="flex items-start justify-between gap-3">
@@ -256,7 +252,7 @@ export function InventoryFacilityPanel({ record }: { record: InventorySession })
                       <span className="text-muted-foreground text-sm">Chưa</span>
                     )}
                   </TableCell>
-                  {/* Kết cấu: hồ sơ ĐÃ khai thì chỉ xem; chưa khai thì tích "Đã kiểm" rồi khai bổ sung. */}
+                  {/* Kết cấu đã khai trong hồ sơ thì chỉ xem, chưa khai thì tích "Đã kiểm" rồi khai bổ sung. */}
                   <TableCell className={editable && l.checked && !l.structureBefore ? "py-1" : undefined}>
                     {editable && l.checked && !l.structureBefore ? (
                       <FoundSelect label={`Kết cấu ${l.name}`} before={null} found={l.structureFound} labels={STRUCTURE_LABELS}
@@ -265,7 +261,7 @@ export function InventoryFacilityPanel({ record }: { record: InventorySession })
                       <Change before={l.structureBefore} found={l.checked ? l.structureFound : null} labels={STRUCTURE_LABELS} />
                     )}
                   </TableCell>
-                  {/* Hiện trạng, ghi chú: chỉ hiện ô khi đã tích "Đã kiểm". */}
+                  {/* Hiện trạng, ghi chú chỉ nhập được khi đã tích "Đã kiểm". */}
                   <TableCell className={editable && l.checked ? "py-1" : undefined}>
                     {editable && l.checked ? (
                       <FoundSelect label={`Hiện trạng ${l.name}`} before={l.conditionBefore} found={l.conditionFound} labels={CONDITION_LABELS}

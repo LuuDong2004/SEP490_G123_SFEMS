@@ -35,9 +35,8 @@ function StatusBadge({ status, bold }: { status: StandardStatus; bold?: boolean 
 }
 
 /**
- * Đánh giá mức độ chuẩn CSVC của MỘT trường: ba mức theo TT 13/2020 sửa bởi TT 23/2024, chuẩn do Sở
- * khai ở Danh mục chung → Chuẩn CSVC. Bảng theo khối (dòng khối đậm), mỗi loại một dòng với kết quả ba mức và điều
- * kiện còn thiếu; nút tải bản Excel theo mẫu của Sở. Khung cao theo chỗ chứa nó (`min-h-0 flex-1`), bảng cuộn bên trong.
+ * Đánh giá chuẩn CSVC của một trường theo ba mức của TT 13/2020 sửa bởi TT 23/2024. Chuẩn khai ở Danh mục chung,
+ * mục Chuẩn CSVC. Bảng theo khối, mỗi loại một dòng với kết quả ba mức và điều kiện còn thiếu.
  */
 export function FacilityStandardPanel({ schoolId, className }: { schoolId: number; className?: string }) {
   const { open: notify } = useNotification();
@@ -99,7 +98,6 @@ export function FacilityStandardPanel({ schoolId, className }: { schoolId: numbe
               { value: "rules", label: "Có chuẩn" },
               { value: "all", label: "Tất cả", hint: unruled ? `Thêm ${unruled} loại chưa có chuẩn` : undefined },
             ]} />
-          {/* Nút "Tải Excel" */}
           <Button type="button" variant="outline" size="sm" disabled={!data || busy} onClick={() => void download()}>
             {busy ? <Loader2 className="animate-spin" /> : <Download />}
             Tải Excel

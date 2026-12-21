@@ -15,8 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 const KEY = ["notification_preferences"];
 
 /**
- * Tab "Thông báo" của hồ sơ cá nhân: mỗi loại thông báo tài khoản này nhận được, ô tích nhận qua email.
- * Thông báo trên hệ thống luôn có; email chỉ bật được khi quản trị cho phép loại đó gửi email.
+ * Tab "Thông báo" của hồ sơ cá nhân: chọn loại thông báo nhận qua email.
+ * Thông báo trên hệ thống luôn có, email chỉ bật được khi quản trị viên cho phép loại đó gửi email.
  */
 export function NotificationPreferencesCard({ email }: { email?: string | null }) {
   const { open: notify } = useNotification();

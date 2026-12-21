@@ -20,7 +20,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Danh sách lô nhập dữ liệu chia trang: đúng số dòng, không trùng không sót, tổng và số đếm khớp nhau. */
+/** Danh sách lô nhập dữ liệu chia trang: đúng số dòng, không trùng không sót, tổng khớp số đếm. */
 @SpringBootTest
 @Transactional
 class ImportBatchPageTest {
@@ -55,7 +55,7 @@ class ImportBatchPageTest {
                 + " JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id"
                 + " WHERE ur.user_id = ?", String.class, user.getId()).stream().map(SimpleGrantedAuthority::new).toList();
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(decoder.decode(token), granted));
-        // Cùng một thời điểm tạo: thứ tự trang vẫn phải cố định.
+        // Các lô tạo cùng một thời điểm thì thứ tự trang vẫn phải cố định.
         for (int i = 0; i < 5; i++) {
             jdbc.update("INSERT INTO data_import_batches (school_id, file_name, created_at) VALUES (?, ?, now())", school,
                     "thu-" + i + ".xlsx");

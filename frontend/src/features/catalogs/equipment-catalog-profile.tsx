@@ -35,21 +35,18 @@ import { cn } from "@/shared/lib/utils";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Hồ sơ một thiết bị trong Danh mục thiết bị. SỬA và TẠO cùng một bố cục (cùng nhóm, cùng thứ tự, lưới
- * 4 cột); màn XEM là một trang hồ sơ riêng (`EquipmentCatalogDetail`) — chữ thường, không phải ô bị khoá.
+ * Màn hồ sơ và form thiết bị trong danh mục. Thêm và sửa dùng chung một bố cục lưới 4 cột, màn xem là trang riêng
+ * (`EquipmentCatalogDetail`).
  */
 
 const GRID = "grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-4";
 const NONE = "__none__";
 
-/** Tên các mục của một danh sách tham chiếu, cái chính đứng đầu: "Tiểu học, THCS". Rỗng thì `undefined`. */
+/** Tên các mục của một danh sách, mục chính đứng đầu. Rỗng thì `undefined`. */
 const names = (list?: { name: string }[]) => (list?.length ? list.map((x) => x.name).join(", ") : undefined);
 
-/**
- * Thẻ trải hết bề ngang trang, nhưng Ô NHẬP thì không: trên màn rộng mỗi ô của lưới bốn cột dài gần 400px
- * cho một giá trị vài chữ ("Bộ", "Tiểu học"). Nội dung giới hạn ở `max-w-5xl` — mỗi ô khoảng 240px.
- */
-function Panel({ children, bare }: { children: ReactNode; /** Trong hộp thoại: không khung, không lề — hộp thoại đã là khung. */ bare?: boolean }) {
+/** Khung của form. Nội dung giới hạn `max-w-5xl` để ô nhập không quá dài trên màn rộng. */
+function Panel({ children, bare }: { children: ReactNode; /** Trong hộp thoại: không khung, không lề. */ bare?: boolean }) {
   if (bare) return <div className="space-y-6">{children}</div>;
   return (
     <div className="bg-card rounded-lg border p-5 sm:p-6">
@@ -58,15 +55,12 @@ function Panel({ children, bare }: { children: ReactNode; /** Trong hộp thoạ
   );
 }
 
-// ------------------------------------------------------------------ XEM
+// Xem
 
 type Fact = { label: string; value: ReactNode };
 const filled = (f: Fact) => f.value !== null && f.value !== undefined && f.value !== "";
 
-/**
- * Một ô của dải sáu ô — CÙNG KHUÔN với dải ô của hồ sơ thiết bị (`features/organization/resources/equipment-detail`
- * `Stat`): thẻ trắng nổi nhẹ, biểu tượng + nhãn có dấu hai chấm, giá trị đậm. Giá trị dài xuống dòng, không cắt.
- */
+/** Một ô của dải sáu ô, cùng kiểu `Stat` ở `features/organization/resources/equipment-detail`. */
 function Stat({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <div className="bg-card shadow-e1 min-w-0 rounded-xl border px-3.5 py-2.5">
@@ -80,7 +74,7 @@ function Stat({ icon, label, children }: { icon: ReactNode; label: string; child
   );
 }
 
-/** Một cột thông tin của tab Tổng quan: tiêu đề nhỏ có vạch, mỗi dòng "Nhãn: giá trị". Ô chưa khai không hiện. */
+/** Một cột thông tin của tab Tổng quan. Ô chưa khai không hiện. */
 function Column({ title, items }: { title: string; items: Fact[] }) {
   const shown = items.filter(filled);
   if (shown.length === 0) return null;
@@ -99,7 +93,7 @@ function Column({ title, items }: { title: string; items: Fact[] }) {
   );
 }
 
-/** Thẻ nhỏ dưới ba cột thông tin — cùng khuôn `MiniCard` của hồ sơ thiết bị. */
+/** Thẻ nhỏ dưới ba cột thông tin, cùng kiểu `MiniCard` của hồ sơ thiết bị. */
 function MiniCard({ icon, title, action, className, children }: {
   icon: ReactNode; title: string; action?: ReactNode; className?: string; children: ReactNode;
 }) {
@@ -117,9 +111,8 @@ function MiniCard({ icon, title, action, className, children }: {
 type Tab = "overview" | "norms";
 
 /**
- * Màn XEM một thiết bị trong danh mục — CÙNG BỐ CỤC với hồ sơ thiết bị (phương án AB-1): thẻ trái (biểu tượng, tên,
- * mã, chip, căn cứ), bên phải dải sáu ô hay hỏi, rồi thẻ có tab Tổng quan / Định mức theo thông tư. Tổng quan: ba cột
- * "Nhãn: giá trị" (ô chưa khai không hiện), rồi thẻ Mô tả và thẻ Định mức gọn. Không vẽ lại form với ô bị khoá.
+ * Màn xem một thiết bị trong danh mục, cùng bố cục với hồ sơ thiết bị của trường:
+ * thẻ trái là thông tin nhận diện, bên phải là dải sáu ô và các tab Tổng quan, Định mức theo thông tư.
  */
 export function EquipmentCatalogDetail({ record: r }: { record: any }) {
   const canEditOwn = useCanEditSchoolItem(r);
@@ -133,9 +126,8 @@ export function EquipmentCatalogDetail({ record: r }: { record: any }) {
     ...(norms.mayRead ? [{ key: "norms" as const, label: "Định mức theo thông tư", icon: <BookCheck />, count: norms.rows.length }] : []),
   ];
   return (
-    // Kín chiều cao cửa sổ như hồ sơ thiết bị: không để khoảng trắng dưới thẻ, nội dung dài thì cuộn bên trong.
+    // Cao vừa cửa sổ, nội dung dài thì cuộn bên trong.
     <FillBox className="grid gap-4 lg:grid-cols-[18.75rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-      {/* Thẻ trái: nó LÀ gì. */}
       <Card className="flex min-h-0 flex-col gap-0 overflow-hidden py-0">
         <div className="scrollbar-fade min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           <div className="bg-muted/60 text-primary flex h-36 items-center justify-center rounded-xl border [&_svg]:size-10">
@@ -151,10 +143,9 @@ export function EquipmentCatalogDetail({ record: r }: { record: any }) {
             {r.ownerSchool ? <Badge variant="warning">Ngoài danh mục · {r.ownerSchool.name}</Badge> : null}
             {r.selfMade ? <Badge variant="neutral">Thiết bị tự làm</Badge> : null}
           </div>
-          {/* Thiết bị ngoài danh mục của chính trường: trường sửa được (máy chủ kiểm trường sở hữu). Thiết bị của
-              Sở thì sửa ở nút Sửa đầu trang, chỉ Sở có quyền. */}
+          {/* Thiết bị ngoài danh mục của chính trường thì trường sửa được (backend kiểm trường sở hữu).
+              Thiết bị của Sở sửa ở nút Sửa đầu trang, chỉ Sở có quyền. */}
           {canEditOwn ? (
-            // Nút "Sửa"
             <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil /> Sửa
             </Button>
@@ -214,7 +205,6 @@ export function EquipmentCatalogDetail({ record: r }: { record: any }) {
                   ]} />
                 </div>
 
-                {/* Hai thẻ lấp phần còn lại của khung — không để một khoảng trắng dưới thông tin. */}
                 <div className="mt-5 grid min-h-[13rem] flex-1 gap-4 border-t pt-5 lg:grid-cols-3">
                   <MiniCard icon={<FileText />} title="Mô tả, yêu cầu kỹ thuật" className="lg:col-span-2">
                     {r.description ? (
@@ -228,7 +218,6 @@ export function EquipmentCatalogDetail({ record: r }: { record: any }) {
                   </MiniCard>
                   <MiniCard icon={<BookCheck />} title="Định mức theo thông tư"
                     action={norms.rows.length ? (
-                      // Nút "Xem tất cả"
                       <button type="button" onClick={() => setTab("norms")} className="text-primary text-sm font-medium hover:underline">Xem tất cả</button>
                     ) : null}>
                     <NormsSummary rows={norms.rows} mayRead={norms.mayRead} loading={norms.loading} />
@@ -253,7 +242,7 @@ export function EquipmentCatalogDetail({ record: r }: { record: any }) {
   );
 }
 
-/** Các dòng phụ lục thông tư đòi thiết bị này — chỉ bộ đang áp dụng (bộ nháp / hết hiệu lực chép cùng dòng). */
+/** Các dòng phụ lục thông tư có thiết bị này, chỉ lấy bộ đang áp dụng. */
 function useNorms(catalogId: number) {
   const mayRead = useCan({ resource: "equipment_norms", action: "list" }).data?.can ?? false;
   const { result, query } = useList<EquipmentNorm>({
@@ -269,10 +258,7 @@ function useNorms(catalogId: number) {
   return { mayRead, loading: mayRead && query.isLoading, rows: result?.data ?? [] };
 }
 
-/**
- * Thẻ Định mức gọn ở Tổng quan: định mức của dòng đầu (số lượng tô vàng đồng như "Phải có" của chuẩn tối thiểu),
- * lớp, đối tượng; nhiều dòng thì nói còn bao nhiêu dòng nữa.
- */
+/** Thẻ định mức gọn ở Tổng quan: định mức, lớp, đối tượng của dòng đầu và số dòng còn lại. */
 function NormsSummary({ rows, mayRead, loading }: { rows: EquipmentNorm[]; mayRead: boolean; loading: boolean }) {
   if (!mayRead) return <p className="text-muted-foreground text-sm">Không có quyền xem định mức.</p>;
   if (loading) return <LoadingText />;
@@ -303,7 +289,7 @@ function NormsSummary({ rows, mayRead, loading }: { rows: EquipmentNorm[]; mayRe
   );
 }
 
-/** Tab Định mức: bảng đủ các dòng phụ lục — cùng khuôn bảng tự vẽ của app. */
+/** Tab Định mức: bảng đủ các dòng phụ lục. */
 function NormsTable({ rows, loading }: { rows: EquipmentNorm[]; loading: boolean }) {
   return (
     <div className="bg-card shadow-e1 overflow-hidden rounded-lg border">
@@ -341,20 +327,20 @@ function NormsTable({ rows, loading }: { rows: EquipmentNorm[]; loading: boolean
   );
 }
 
-// ------------------------------------------------------------------ SỬA / TẠO
+// Thêm và sửa
 
 function TextInput({ control, name, label, placeholder, rules, className, transform, readOnly, required, rule, max }: {
   control: Control<any>;
   name: string;
   label: string;
   required?: boolean;
-  /** Ô chỉ đọc (giá trị theo thông tư) — vẫn nằm trong form để gửi lại nguyên giá trị. */
+  /** Ô chỉ đọc (giá trị theo thông tư), vẫn nằm trong form để gửi lại nguyên giá trị. */
   readOnly?: boolean;
   placeholder?: string;
   rules?: any;
   className?: string;
   transform?: (v: string) => string;
-  /** Kiểu trường chuẩn — cùng `@Text` của `EquipmentCatalogRequest`. */
+  /** Kiểu trường chuẩn, khớp `@Text` của `EquipmentCatalogRequest` ở backend. */
   rule?: TextRule;
   max?: number;
 }) {
@@ -406,7 +392,7 @@ function EnumInput({ control, name, label, options }: { control: Control<any>; n
   );
 }
 
-/** Cờ có / không, cùng chiều cao ô nhập để hàng không lệch. */
+/** Cờ có, không, cao bằng ô nhập. */
 function SwitchInput({ control, name, label, text }: { control: Control<any>; name: string; label: string; text: string }) {
   return (
     <FormField
@@ -428,13 +414,13 @@ export function EquipmentCatalogFormBody({ control, record, suggestedCode, confi
   suggestedCode?: string | null;
   config: CatalogConfig;
 }) {
-  // Cấp học, môn học, khối lớp chọn NHIỀU (mục đầu là cái chính). Môn và khối chỉ lọc theo cấp khi chọn đúng
-  // MỘT cấp — chọn hai cấp thì hai danh sách đó hiện đủ.
+  // Cấp học, môn học, khối lớp chọn được nhiều, mục đầu là mục chính.
+  // Môn và khối chỉ lọc theo cấp khi chọn đúng một cấp.
   const levels = useWatch({ control, name: "educationLevels" }) as { id: number }[] | undefined;
   const byLevel = levels?.length === 1 ? [{ field: "educationLevel.id", operator: "eq" as const, value: levels[0].id }] : undefined;
-  // Thiết bị của danh mục tối thiểu: mọi thứ THÔNG TƯ quy định (mã, tên, cấp, môn, đơn vị tính, mô tả kỹ thuật,
-  // khối lớp, đối tượng dùng, trạng thái) không sửa tay — máy chủ cũng từ chối. Chỉ thiết lập quản lý sửa được.
-  // Đơn vị tính / mô tả đang trống thì vẫn cho bổ sung (dữ liệu nạp thiếu).
+  // Thiết bị của danh mục tối thiểu không sửa được phần thông tư quy định (mã, tên, cấp, môn, đơn vị tính, mô tả...),
+  // backend cũng từ chối.
+  // Đơn vị tính và mô tả đang trống thì vẫn cho bổ sung.
   const byCircular = !!record?.minimumRequired && !record?.ownerSchool;
   const unitLocked = byCircular && !!record?.unit;
   const descriptionLocked = byCircular && !!record?.description?.trim();
@@ -442,10 +428,8 @@ export function EquipmentCatalogFormBody({ control, record, suggestedCode, confi
   const creating = !record;
   const { getValues, setValue } = useFormContext();
   /**
-   * Chọn loại thiết bị thì điền sẵn ĐƠN VỊ TÍNH hay dùng nhất của loại đó (Tranh ảnh → Tờ, Hoá chất → Lọ…),
-   * đọc từ chính các thiết bị đang có trong danh mục — loại không mang đơn vị tính của riêng nó. Đổi loại thì
-   * đơn vị ĐỔI THEO, miễn là ô đang trống hoặc đang giữ đúng giá trị lần gợi ý trước; người dùng đã tự chọn
-   * một đơn vị khác thì không đè.
+   * Chọn loại thiết bị thì điền sẵn đơn vị tính hay dùng nhất của loại đó, đọc từ các thiết bị đang có.
+   * Đổi loại thì đổi theo, trừ khi người dùng đã tự chọn đơn vị khác.
    */
   const suggested = useRef<number | null>(null);
   const suggestUnit = async (typeId?: number) => {
@@ -462,16 +446,15 @@ export function EquipmentCatalogFormBody({ control, record, suggestedCode, confi
       for (const row of rows) if (row.unit?.id) count.set(row.unit.id, (count.get(row.unit.id) ?? 0) + 1);
       const top = [...count.entries()].sort((x, y) => y[1] - x[1])[0];
       if (!untouched()) return;
-      // Loại chưa có thiết bị nào thì không có gì để gợi ý — bỏ luôn gợi ý của loại trước.
+      // Loại chưa có thiết bị nào thì bỏ gợi ý cũ.
       suggested.current = top ? top[0] : null;
       setValue("unit.id", top ? top[0] : null, { shouldDirty: true });
     } catch {
-      // Gợi ý thôi — không đọc được thì người dùng tự chọn.
+      // Không đọc được gợi ý thì người dùng tự chọn.
     }
   };
   return (
     <Panel bare={inDialog}>
-      {/* Một dòng chữ nhỏ, không phải dải nền chạy hết bề ngang: nó là lời nhắc, không phải nội dung. */}
       <p className="text-muted-foreground flex items-start gap-2 text-xs [&_svg]:mt-px [&_svg]:size-3.5 [&_svg]:shrink-0">
         <Info />
         {byCircular
@@ -479,7 +462,7 @@ export function EquipmentCatalogFormBody({ control, record, suggestedCode, confi
           : "Thiết bị thêm tay là thiết bị ngoài danh mục tối thiểu (ngoài thông tư). Thiết bị của thông tư sinh ra khi áp dụng một bộ tiêu chuẩn."}
       </p>
 
-      {/* 1. Nó LÀ gì: mã, tên, đơn vị tính, rồi xếp vào đâu (loại, cấp học, môn, khối). */}
+      {/* 1. Thông tin nhận diện và phân loại. */}
       <FormSection title="Thông tin thiết bị" compact>
         <div className={GRID}>
           <FormField
@@ -519,7 +502,7 @@ export function EquipmentCatalogFormBody({ control, record, suggestedCode, confi
             hint={byCircular ? undefined : "Chọn được nhiều môn; môn đầu tiên vào mã thiết bị."} />
           <MultiRefSelectField control={control} name="grades" resource="grades" label="Khối lớp" filters={byLevel} disabledHint={lockedHint}
             hint={byCircular ? undefined : "Chọn được nhiều khối; để trống là mọi khối."} />
-          {/* Mô tả nằm trong lưới, rộng hai cột, cao một dòng và tự giãn — không phải một ô trải hết bề ngang thẻ. */}
+          {/* Mô tả chiếm hai cột và tự giãn theo nội dung. */}
           {descriptionLocked ? (
             <ReadField label="Mô tả / yêu cầu kỹ thuật" className="sm:col-span-2 [&>div]:max-h-40 [&>div]:items-start [&>div]:overflow-y-auto [&>div]:rounded-xl [&>div]:py-2 [&>div]:whitespace-pre-line">
               {record?.description}
@@ -541,8 +524,7 @@ export function EquipmentCatalogFormBody({ control, record, suggestedCode, confi
         </div>
       </FormSection>
 
-      {/* 2. Ta QUẢN LÝ nó thế nào. Khai MỘT LẦN ở đây, form tài sản và dòng phiếu ghi tăng điền theo — khai lại
-          cho từng tài sản là cách hai cái cùng lô ra hai kiểu hạch toán. */}
+      {/* 2. Cách quản lý và hạch toán. Form thiết bị và dòng phiếu ghi tăng điền sẵn theo các ô này. */}
       <FormSection title="Quản lý và hạch toán" compact>
         <div className={GRID}>
           <EnumInput control={control} name="trackingType" label="Cách quản lý" options={TRACKING_TYPE_LABELS} />
@@ -572,14 +554,12 @@ export function EquipmentCatalogFormBody({ control, record, suggestedCode, confi
             </div>
           </FormItem>
           <SwitchInput control={control} name="selfMade" label="Thiết bị tự làm" text="Có" />
-          {/* Mục mới luôn đang hoạt động; ngưng dùng là việc của màn Sửa. Thiết bị của thông tư hết hiệu lực khi
-              áp dụng bộ mới không còn nó — không tắt tay. */}
+          {/* Mục mới luôn đang hoạt động. Thiết bị của thông tư hết hiệu lực khi áp dụng bộ mới nên không tắt tay. */}
           {creating || byCircular ? null : <SwitchInput control={control} name="active" label="Trạng thái" text="Đang hoạt động" />}
         </div>
       </FormSection>
 
-      {/* 3. Thứ ít dùng và thứ hệ thống đặt — chỉ ở màn SỬA. Lúc thêm mới không ai cần nhóm cha, mã loại
-          chuẩn hay mã thống kê, và "nguồn", "thuộc danh mục tối thiểu" thì không phải thứ để nhập. */}
+      {/* 3. Thông tin ít dùng, chỉ có ở màn sửa. */}
       {creating ? null : (
         <FormSection title="Thông tin khác" compact>
           <div className={GRID}>
@@ -598,9 +578,8 @@ export function EquipmentCatalogFormBody({ control, record, suggestedCode, confi
 }
 
 /**
- * Trường được sửa thiết bị ngoài danh mục của CHÍNH MÌNH khi có quyền ghi tăng hoặc quyền thiết bị (cùng quyền
- * lúc thêm). Ở góc nhìn trường, thiết bị ngoài danh mục đọc được chỉ là của trường mình, nên không cần so trường
- * ở đây — máy chủ vẫn kiểm.
+ * Trường sửa được thiết bị ngoài danh mục của mình khi có quyền ghi tăng hoặc quyền thiết bị.
+ * Trường chỉ đọc được thiết bị ngoài danh mục của mình nên không so trường ở đây, backend vẫn kiểm.
  */
 function useCanEditSchoolItem(r: any) {
   const { perspective } = usePerspective();

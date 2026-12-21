@@ -5,18 +5,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * {@code POST /users/{id}/password} payload — an administrator setting somebody
- * else's password.
- *
- * <p>No current password is asked for, and none could be: the administrator
- * does not know it, and the point of the endpoint is to restore access to an
- * account whose password has been lost. The permission check is what authorises
- * it. Changing your <em>own</em> password goes through
- * {@code POST /api/auth/change-password} instead, which does require the
- * current one.
+ * Body của {@code POST /users/{id}/password}: quản trị viên đặt mật khẩu cho người khác, không cần mật khẩu cũ.
+ * Tự đổi mật khẩu của mình đi qua {@code POST /api/auth/change-password}.
  */
 public record SetPasswordRequest(
-        @NotBlank(message = "Nhập mật khẩu")
+        @NotBlank(message = "Vui lòng nhập mật khẩu")
         @Size(max = 128, message = "Mật khẩu tối đa 128 ký tự")
         String password) {
 

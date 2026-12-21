@@ -11,6 +11,9 @@ import static org.mockito.Mockito.verify;
 
 import com.g123.sfems.domain.school.procurement.ProcurementPlan;
 import com.g123.sfems.domain.school.procurement.ProcurementPlan.Status;
+import com.g123.sfems.domain.school.voucher.ApprovalStep;
+import com.g123.sfems.domain.school.voucher.VoucherEvent;
+import com.g123.sfems.domain.school.voucher.VoucherStatus;
 import com.g123.sfems.domain.system.notification.NotificationLevel;
 import com.g123.sfems.domain.system.notification.NotificationType;
 import com.g123.sfems.shared.exception.FieldValidationException;
@@ -19,9 +22,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sheet "returnPlan" — ProcurementPlanService.returnToDraft(Long id, String note) (NC-06 2a: trả lại kế hoạch
- * KHMS-2027-001). Người trả lại: Võ Thị Thu – Phó Giám đốc Sở GD&ĐT TP.HCM; người lập: Trần Quốc Bảo (501). Lý do bắt
- * buộc, tối thiểu 5 ký tự, phải có chữ.
+ * Trả lại kế hoạch mua sắm, {@code ProcurementPlanService.returnToDraft}. Lý do bắt buộc, tối thiểu 5 ký tự và phải có
+ * chữ. Số utcid theo sheet returnPlan của bộ unit test.
  */
 class ProcurementPlanServiceReturnTest extends ProcurementPlanServiceTestBase {
 
@@ -43,15 +45,18 @@ class ProcurementPlanServiceReturnTest extends ProcurementPlanServiceTestBase {
                 .hasMessageContaining(message);
         verify(repository, never()).save(any());
         verify(notifications, never()).notify(any(), anyLong(), any(), anyString(), anyString(), anyString());
+        verify(workflow, never()).log(anyString(), anyLong(), any(), any(), any(), any(), any());
     }
 
     @Test
-    @DisplayName("UTCID01 - N: trả lại có lý do → về Nháp, lưu lý do đã trim, báo người lập")
+    @DisplayName("UTCID01 - N: trả lại có lý do → về Nháp, lưu lý do đã trim, ghi quá trình duyệt, báo người lập")
     void utcid01() {
         ProcurementPlan result = service.returnToDraft(1L, "  Giảm số máy chiếu còn 3  ");
         assertThat(result.getStatus()).isEqualTo(Status.DRAFT);
         assertThat(result.getApprovalNote()).isEqualTo("Giảm số máy chiếu còn 3");
         verify(repository).save(plan);
+        verify(workflow).log(ProcurementPlanService.RESOURCE, 1L, VoucherEvent.Action.RETURN, VoucherStatus.PENDING,
+                VoucherStatus.DRAFT, ApprovalStep.MANAGING_BODY, "Giảm số máy chiếu còn 3");
         verify(notifications).notify(NotificationType.VOUCHER_RESULT, TRAN_QUOC_BAO, NotificationLevel.WARNING,
                 "Kế hoạch mua sắm bị trả lại: Kế hoạch mua sắm thiết bị năm 2027", "Giảm số máy chiếu còn 3",
                 "/procurement-plans/show/1");

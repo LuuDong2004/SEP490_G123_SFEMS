@@ -14,30 +14,30 @@ import {
 import { APPROVAL_STEP_ORDER, APPROVAL_STEP_SHORT, APPROVAL_STEP_TITLES } from "@/domains/approval-flow/types";
 import type { ApprovalStep } from "@/domains/voucher/types";
 
-/* Kéo thả bằng HTML5 thuần. Dữ liệu kéo: "new:<bước>". */
+/* Kiểu dữ liệu khi kéo thả (HTML5), nội dung là "new:<bước>". */
 const MIME = "text/x-approval-flow";
 
 export type FlowDraft = {
   steps: ApprovalStep[];
 };
 
-/** Mỗi cấp một sắc riêng, để nhìn sơ đồ là phân biệt được cấp — không dựa vào chữ. */
+/** Mỗi cấp duyệt một màu riêng. */
 const STEP_STYLE: Record<ApprovalStep, { icon: ReactNode; chip: string }> = {
   SCHOOL: { icon: <School />, chip: "bg-info-subtle text-info-text" },
   MANAGING_BODY: { icon: <Landmark />, chip: "bg-warning-subtle text-warning-text" },
 };
 
-/** Thêm một bước, giữ đúng thứ tự cấp — trường luôn duyệt trước Sở. */
+/** Thêm một bước, giữ đúng thứ tự cấp: trường duyệt trước Sở. */
 const withStep = (steps: ApprovalStep[], s: ApprovalStep) => APPROVAL_STEP_ORDER.filter((x) => x === s || steps.includes(x));
 
-/** Đọc dữ liệu kéo — chỉ đọc được lúc thả (trình duyệt giấu nó trong lúc kéo qua). */
+/** Đọc dữ liệu kéo. Chỉ đọc được lúc thả vì trình duyệt giấu nó trong lúc kéo qua. */
 function readDrag(e: DragEvent): ApprovalStep | null {
   const raw = e.dataTransfer.getData(MIME);
   const [kind, step] = raw ? raw.split(":") : [];
   return kind === "new" ? (step as ApprovalStep) : null;
 }
 
-/** Điểm đầu và điểm cuối của luồng: viên thuốc có biểu tượng. */
+/** Nút đầu và nút cuối của luồng. */
 function Terminal({ end, children }: { end?: boolean; children: ReactNode }) {
   return (
     <div
@@ -52,10 +52,7 @@ function Terminal({ end, children }: { end?: boolean; children: ReactNode }) {
   );
 }
 
-/**
- * Đoạn nối giữa hai nút, kèm nút "+" ở giữa để chèn bước. Đoạn nối cũng là chỗ THẢ: kéo một bước vào đây là
- * thêm vào luồng (vị trí vẫn theo thứ tự cấp).
- */
+/** Đoạn nối giữa hai nút, có nút "+" để chèn bước và nhận bước được kéo thả vào. Vị trí vẫn theo thứ tự cấp. */
 function Connector({ available, onAdd, onDropStep }: {
   available: ApprovalStep[];
   onAdd: (step: ApprovalStep) => void;
@@ -77,7 +74,6 @@ function Connector({ available, onAdd, onDropStep }: {
       className="relative flex w-16 shrink-0 items-center justify-center self-stretch"
     >
       <span className={cn("absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full transition-colors", over ? "bg-primary" : "bg-border")} />
-      {/* Đầu mũi tên. */}
       <span aria-hidden className={cn("absolute top-1/2 right-0 size-0 -translate-y-1/2 border-y-[5px] border-l-[7px] border-y-transparent", over ? "border-l-primary" : "border-l-border")} />
       {over ? (
         <span className="border-primary bg-card text-primary relative rounded-full border border-dashed px-2 py-0.5 text-[0.6875rem] font-medium whitespace-nowrap">
@@ -86,7 +82,6 @@ function Connector({ available, onAdd, onDropStep }: {
       ) : available.length ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            {/* Nút "Thêm bước duyệt" */}
             <button
               type="button"
               aria-label="Thêm bước duyệt"
@@ -115,7 +110,7 @@ function Connector({ available, onAdd, onDropStep }: {
   );
 }
 
-/** Thẻ một bước duyệt: biểu tượng màu của cấp, số bước, ai duyệt; bỏ bằng ×. */
+/** Thẻ một bước duyệt: cấp, số thứ tự, ai duyệt, nút bỏ. */
 function StepCard({ step, index, onRemove }: { step: ApprovalStep; index: number; onRemove: () => void }) {
   const style = STEP_STYLE[step];
   return (
@@ -127,7 +122,6 @@ function StepCard({ step, index, onRemove }: { step: ApprovalStep; index: number
         <span className="text-muted-foreground block text-xs leading-snug">{APPROVAL_STEP_TITLES[step].who}</span>
       </span>
       <GripVertical className="text-muted-foreground/50 size-4 shrink-0 group-hover:hidden" aria-hidden />
-      {/* Nút "Bỏ bước …" */}
       <button
         type="button"
         onClick={onRemove}
@@ -141,20 +135,14 @@ function StepCard({ step, index, onRemove }: { step: ApprovalStep; index: number
 }
 
 /**
- * Bộ dựng luồng phê duyệt: sơ đồ NGANG, đọc từ trái sang phải như các công cụ dựng quy trình — điểm bắt đầu, các thẻ
- * bước nối nhau, điểm hoàn tất.
- *
- * Thêm bước: bấm "+" trên đường nối, hoặc kéo một khối từ hàng công cụ trên cùng thả vào đường nối; bấm × để bỏ. Thứ tự
- * KHÔNG kéo đổi được, và đó là cố ý: phiếu không thể lên Sở trước khi trường duyệt, nên bước thả vào tự đứng đúng chỗ
- * của cấp nó.
+ * Bộ dựng luồng phê duyệt: sơ đồ ngang từ trái sang phải. Thêm bước bằng nút "+" hoặc kéo khối thả vào đường nối.
+ * Thứ tự không kéo đổi được vì phiếu phải qua trường rồi mới lên Sở.
  */
-export function FlowDesigner({ value, onChange, allowed }: {
+export function FlowDesigner({ value, onChange }: {
   value: FlowDraft;
   onChange: (next: FlowDraft) => void;
-  /** Các cấp loại phiếu này nhận; không truyền thì mọi cấp. */
-  allowed?: ApprovalStep[];
 }) {
-  const palette = allowed ? APPROVAL_STEP_ORDER.filter((s) => allowed.includes(s)) : APPROVAL_STEP_ORDER;
+  const palette = APPROVAL_STEP_ORDER;
   const available = palette.filter((s) => !value.steps.includes(s));
   const add = (step: ApprovalStep) => onChange({ steps: withStep(value.steps, step) });
   const remove = (step: ApprovalStep) => onChange({ steps: value.steps.filter((x) => x !== step) });
@@ -169,11 +157,10 @@ export function FlowDesigner({ value, onChange, allowed }: {
 
   return (
     <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border">
-      {/* Hàng công cụ: khối kéo được vào sơ đồ (bấm cũng thêm được). */}
+      {/* Hàng công cụ: khối kéo vào sơ đồ, bấm cũng thêm được. */}
       <div className="bg-surface-subtle flex flex-wrap items-center gap-2 border-b px-3 py-2">
         <span className="text-muted-foreground me-1 text-xs">Kéo vào sơ đồ:</span>
         {palette.map((s) => (
-          // Nút "Kéo vào đường nối trên sơ đồ, hoặc bấm để thêm"
           <button
             key={s}
             type="button"
@@ -192,7 +179,6 @@ export function FlowDesigner({ value, onChange, allowed }: {
         ))}
       </div>
 
-      {/* Sơ đồ trên nền lưới chấm, đọc từ trái sang phải. */}
       <ZoomCanvas fitKey={String(value.steps.length)} className="min-h-[18rem]">
         <div className="flex items-center px-4 py-12">
           <Terminal>Lập và trình phiếu</Terminal>
@@ -217,12 +203,12 @@ export function FlowDesigner({ value, onChange, allowed }: {
   );
 }
 
-/** Luồng viết thành câu — "Trường duyệt → Sở duyệt", rỗng thì "trình là xong". */
+/** Viết luồng thành câu, ví dụ "Trường duyệt → Sở duyệt". */
 // eslint-disable-next-line react-refresh/only-export-components
 export const flowSentence = (steps: ApprovalStep[]) =>
   steps.length ? steps.map((s) => APPROVAL_STEP_TITLES[s].title).join(" → ") : "Trình là xong, không cần duyệt";
 
-/** Sơ đồ thu nhỏ, chỉ xem — dùng trên danh sách các loại phiếu. */
+/** Sơ đồ thu nhỏ chỉ xem, dùng ở danh sách loại phiếu. */
 export function FlowMini({ steps }: { steps: ApprovalStep[] }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">

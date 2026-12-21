@@ -31,8 +31,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Đề xuất và kế hoạch mua sắm (NC-05, NC-06): đề xuất bị cắt hết khi duyệt kế hoạch thì rời kế hoạch, số tổng hợp theo
- * số đưa vào kế hoạch, kế hoạch chỉ nhận đề xuất cùng năm ngân sách, số "đang đề xuất" trừ phần đã nhập về.
+ * Đề xuất và kế hoạch mua sắm: đề xuất bị cắt hết khi duyệt kế hoạch thì rời kế hoạch, số tổng hợp lấy số đưa vào
+ * kế hoạch, kế hoạch chỉ nhận đề xuất cùng năm ngân sách, số "đang đề xuất" trừ phần đã nhập về.
  */
 @SpringBootTest
 @Transactional
@@ -101,8 +101,6 @@ class ProcurementPlanFlowTest {
         SecurityContextHolder.clearContext();
     }
 
-    // ------------------------------------------------------------------ #1 đề xuất bị cắt hết
-
     @Test
     void proposalCutToZeroLeavesThePlanOnApproval() {
         long plan = plan("PENDING", YEAR);
@@ -116,7 +114,7 @@ class ProcurementPlanFlowTest {
         plans.approve(plan, null);
         em.flush();
 
-        // Bị cắt hết: rời kế hoạch, vẫn "Đã duyệt", không mang số / giá kế hoạch theo — vào được kế hoạch sau.
+        // Bị cắt hết thì rời kế hoạch, vẫn "Đã duyệt" và bỏ số, giá kế hoạch để vào được kế hoạch sau.
         Map<String, Object> left = jdbc.queryForMap("SELECT status, plan_id FROM purchase_proposals WHERE id = ?", cut);
         assertThat(left.get("status")).isEqualTo("APPROVED");
         assertThat(left.get("plan_id")).isNull();
@@ -127,7 +125,7 @@ class ProcurementPlanFlowTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE recipient_id = ? AND link = ?",
                 Integer.class, schoolUser, "/purchase-proposals/show/" + cut)).isEqualTo(1);
 
-        // Còn một dòng được mua: hoàn tất, ở lại kế hoạch; dòng 0 không thành dòng nhập hàng.
+        // Còn một dòng được mua thì hoàn tất và ở lại kế hoạch, dòng 0 không thành dòng nhập hàng.
         Map<String, Object> done = jdbc.queryForMap("SELECT status, plan_id FROM purchase_proposals WHERE id = ?", kept);
         assertThat(done.get("status")).isEqualTo("COMPLETED");
         assertThat(((Number) done.get("plan_id")).longValue()).isEqualTo(plan);
@@ -140,7 +138,7 @@ class ProcurementPlanFlowTest {
 
     @Test
     void completedProposalWithNothingPlannedIsNotReportedAsFullyReceived() {
-        // Dữ liệu cũ: đề xuất đã hoàn tất mà mọi dòng 0 — không có gì để nhập, không phải "đã nhập đủ".
+        // Đề xuất đã hoàn tất mà mọi dòng là 0 thì không có gì để nhập, khác với "đã nhập đủ".
         long plan = plan("APPROVED", YEAR);
         long p = proposal("COMPLETED", plan, YEAR);
         line(p, 1, catalog, 3, 0, "100");
@@ -151,11 +149,9 @@ class ProcurementPlanFlowTest {
                 .hasMessageContaining("không có gì để nhập");
     }
 
-    // ------------------------------------------------------------------ #2 số tổng hợp
-
     @Test
     void summaryCountsPlannedQuantitiesAndApprovedPrices() {
-        // Chưa vào kế hoạch; ở kế hoạch nháp (giá kế hoạch chưa là quyết định); ở kế hoạch đã duyệt (dòng thứ hai bỏ).
+        // Ba đề xuất: chưa vào kế hoạch, ở kế hoạch nháp, ở kế hoạch đã duyệt (dòng thứ hai bị bỏ).
         line(proposal("PENDING", null, YEAR), 1, catalog, 10, null, "100");
         long draft = proposal("APPROVED", plan("DRAFT", YEAR), YEAR);
         line(draft, 1, catalog, 5, 3, "100");
@@ -173,16 +169,16 @@ class ProcurementPlanFlowTest {
         assertThat(b.proposals()).isEqualTo(3);
         assertThat(b.pending()).isEqualTo(1);
         assertThat(b.approved()).isEqualTo(2);
-        // "Đã vào kế hoạch": chỉ khi kế hoạch đã duyệt — đề xuất ở kế hoạch nháp chưa tính.
+        // Đề xuất ở kế hoạch nháp chưa tính là đã vào kế hoạch.
         assertThat(b.planned()).isEqualTo(1);
         assertThat(s.schools()).hasSize(1);
         assertThat(s.schools().get(0).proposals()).isEqualTo(3);
         assertThat(s.schools().get(0).planned()).isEqualTo(1);
-        // Đề nghị × giá: 10×100 + 5×100 (kế hoạch nháp: giá trường) + 4×150 + 6×100.
+        // Số đề nghị nhân giá: 10×100 + 5×100 + 4×150 + 6×100. Kế hoạch nháp thì vẫn lấy giá của trường.
         assertThat(b.amount()).isEqualByComparingTo(new BigDecimal("2700"));
-        // Số vào kế hoạch × giá: 3×100 + 2×150 + 0.
+        // Số vào kế hoạch nhân giá: 3×100 + 2×150 + 0.
         assertThat(b.approvedAmount()).isEqualByComparingTo(new BigDecimal("600"));
-        // Thiết bị cần mua: 10 + 3 + 2; dòng bỏ (0) không thành thiết bị cần mua.
+        // Thiết bị cần mua: 10 + 3 + 2, dòng bị bỏ không tính.
         assertThat(s.catalogs()).hasSize(1);
         assertThat(s.catalogs().get(0).catalogId()).isEqualTo(catalog);
         assertThat(s.catalogs().get(0).quantity()).isEqualTo(15);
@@ -222,16 +218,13 @@ class ProcurementPlanFlowTest {
                 " AND p.school_id = " + school + " AND p.budget_year = " + YEAR), rs -> {
             proposed.put(rs.getLong("catalog_id"), rs.getInt("n"));
         });
-        // Kế hoạch đưa 6, đã lên sổ 4 (phiếu nháp chưa trừ) → còn 2; cộng đề xuất đang chờ duyệt 3. Dòng bỏ không tính.
+        // Kế hoạch đưa 6, đã lên sổ 4 nên còn 2 (phiếu ghi tăng nháp chưa trừ), cộng 3 của đề xuất đang chờ duyệt.
         assertThat(proposed).containsEntry(catalog, 5).doesNotContainKey(other);
     }
 
-    // ------------------------------------------------------------------ #3b kế hoạch nháp là việc chung của Sở
-
     @Test
     void draftPlanIsSharedWithinTheManagingBody() {
-        // Nháp do người khác ở Sở lập (không ghi người lập là tài khoản của test): vẫn mở được — lãnh đạo, chuyên viên
-        // cùng sửa, rút đề xuất ra hay trình thay, không ai bị kẹt bởi một bản nháp mình không thấy.
+        // Kế hoạch nháp là việc chung của Sở, người khác ở Sở lập thì vẫn mở được.
         long others = jdbc.queryForObject("INSERT INTO procurement_plans (managing_body_id, code, plan_date, title,"
                 + " budget_year, status, created_at) VALUES (?, ?, CURRENT_DATE, 'Của người khác', ?, 'DRAFT', now())"
                 + " RETURNING id", Long.class, body, "THU-KHAC-" + System.nanoTime(), YEAR);
@@ -241,8 +234,8 @@ class ProcurementPlanFlowTest {
 
     @Test
     void leaderLeavesAnotherPersonsDraftToItsAuthor() {
-        // Lãnh đạo Sở trả lại kế hoạch của chuyên viên: kế hoạch về nháp nhưng lãnh đạo không sửa / trình / xoá thay —
-        // chuyên viên sửa rồi trình lại. Kế hoạch chính lãnh đạo lập thì vẫn sửa, trình được.
+        // Lãnh đạo trả lại kế hoạch của chuyên viên thì không sửa, trình hay xoá thay được, chuyên viên phải tự sửa rồi
+        // trình lại. Kế hoạch do chính lãnh đạo lập thì vẫn sửa, trình được.
         signIn(soUsername);
         Assumptions.assumeTrue(CurrentUser.has("procurement_plans:approve") && CurrentUser.has("procurement_plans:write"),
                 "Cần tài khoản lãnh đạo Sở vừa lập vừa duyệt kế hoạch");
@@ -259,8 +252,6 @@ class ProcurementPlanFlowTest {
                 .hasMessageContaining("chuyên viên sửa");
         assertThat(plans.actions(plans.get(mine))).contains("edit", "submit");
     }
-
-    // ------------------------------------------------------------------ #4 năm ngân sách
 
     @Test
     void planTakesOnlyProposalsOfItsBudgetYear() {
@@ -282,9 +273,7 @@ class ProcurementPlanFlowTest {
                 .isEqualTo(plan);
     }
 
-    // ------------------------------------------------------------------ dữ liệu thử
-
-    /** Kế hoạch thử do chính tài khoản Sở của test lập — nháp chưa trình chỉ người lập xem được. */
+    /** Kế hoạch thử do chính tài khoản Sở của test lập. */
     private long plan(String status, int year) {
         return jdbc.queryForObject("INSERT INTO procurement_plans (managing_body_id, code, plan_date, title, budget_year,"
                 + " status, created_by_id, created_at) VALUES (?, ?, CURRENT_DATE, 'Thử', ?, ?,"

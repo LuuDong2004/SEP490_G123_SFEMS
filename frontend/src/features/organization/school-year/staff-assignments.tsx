@@ -14,6 +14,7 @@ import { SearchSelect } from "@/shared/components/form/search-select";
 import { TextareaField } from "@/shared/components/form/simple-fields";
 import { useCampusOptions, usePinnedCampusId } from "@/shared/components/campus/use-campus";
 import { errorMessage } from "@/shared/lib/api-error";
+import { fold } from "@/shared/lib/fold";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
 import { AlertDialog } from "@/shared/ui/alert-dialog";
@@ -28,12 +29,10 @@ import type { AssignmentCandidate, CopyResult, Ref, StaffAssignment } from "@/do
 import { yearLabel, useSchoolYear } from "@/shared/hooks/use-school-year";
 
 const RESOURCE = "staff_assignments";
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 
 /**
- * Phân công giáo viên theo năm học (màn B, docs/du-lieu-theo-nam-hoc.md §2.A): mỗi giáo viên một dòng mỗi năm — điểm trường, môn
- * chính, môn giảng dạy; chủ nhiệm đọc từ lớp của năm đó. Năm đã chốt chỉ xem. Đứng trong tab Nhân sự của trường
- * (mục "Phân công năm học") và ở `/staff-assignments`.
+ * Phân công giáo viên theo năm học: điểm trường, môn chính, môn giảng dạy. Chủ nhiệm đọc từ lớp của năm đó.
+ * Năm đã chốt chỉ xem. Dùng ở tab Nhân sự của trường và màn `/staff-assignments`.
  */
 export function StaffAssignmentsPanel({ schoolId }: { schoolId?: number | null }) {
   const { open: notify } = useNotification();
@@ -119,14 +118,12 @@ export function StaffAssignmentsPanel({ schoolId }: { schoolId?: number | null }
           groups={[{ items: subjects.map(([id, name]) => ({ key: String(id), label: name })) }]} />
         <span className="flex-1" />
         {editable && previous ? (
-          // Nút "Chép từ năm học"
           <Button type="button" variant="outline" disabled={busy} onClick={() => void copy()}>
             {busy ? <Loader2 className="animate-spin" /> : <CopyPlus />}
             Chép từ năm học {yearLabel(previous)}
           </Button>
         ) : null}
         {editable ? (
-          // Nút "Phân công"
           <Button type="button" onClick={() => setEditing("new")}>
             <Plus />
             Phân công
@@ -152,7 +149,6 @@ export function StaffAssignmentsPanel({ schoolId }: { schoolId?: number | null }
                 <TableEmpty colSpan={cols} icon={<Users />} filtered={all.length > 0}
                   title={all.length ? "Không có phân công khớp bộ lọc" : `Chưa phân công giáo viên năm học ${yearLabel(year)}`}
                   action={!all.length && editable && previous ? (
-                    // Nút "Chép từ năm học"
                     <Button type="button" variant="outline" disabled={busy} onClick={() => void copy()}>
                       <CopyPlus />
                       Chép từ năm học {yearLabel(previous)}
@@ -175,7 +171,6 @@ export function StaffAssignmentsPanel({ schoolId }: { schoolId?: number | null }
                     {editable ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          {/* Nút "Thao tác" */}
                           <Button type="button" variant="ghost" size="icon-sm" aria-label="Thao tác">
                             <Ellipsis />
                           </Button>
@@ -290,7 +285,7 @@ function AssignmentDialog({ yearId, record, showCampus, campuses, onClose, onSav
           <DialogTitle>{record ? `Phân công: ${record.staffName}` : "Phân công giáo viên"}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
-          {/* Không `items-start`: `.dialog-fixed > form` là cột flex, `items-start` co mọi ô bằng nội dung. */}
+          {/* Không dùng `items-start`: `.dialog-fixed > form` là cột flex, các ô sẽ co lại theo nội dung. */}
           <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
             {!record ? (
               <FormField control={form.control} name="staff" rules={{ required: "Vui lòng chọn giáo viên" }} render={({ field, fieldState }) => (
@@ -324,9 +319,7 @@ function AssignmentDialog({ yearId, record, showCampus, campuses, onClose, onSav
             <TextareaField control={form.control} name="note" label="Ghi chú" rule="NOTE" />
             {error ? <p className="text-destructive-text text-sm">{error}</p> : null}
             <DialogFooter className="justify-self-end">
-              {/* Nút "Đóng" */}
               <Button type="button" variant="outline" onClick={onClose}>Đóng</Button>
-              {/* Nút "Lưu" */}
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : null}
                 Lưu

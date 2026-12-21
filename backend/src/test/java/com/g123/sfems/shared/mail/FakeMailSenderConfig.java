@@ -11,11 +11,9 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 /**
- * Máy chủ thư giả dùng chung cho các test gửi thư: giữ lại thư đã gửi; bật {@code failing} thì mọi lần gửi đều lỗi.
- * {@link MailService} chỉ gửi qua {@link MailServer} (cấu hình máy chủ thư trong CSDL), nên lớp này thay luôn
- * {@link MailServer} bằng bản luôn bật, trả về bộ gửi giả.
- * Mọi test thư {@code @Import} cùng lớp này (và cùng thuộc tính) để Spring dùng lại MỘT context — mỗi context riêng là
- * thêm một pool kết nối CSDL.
+ * Máy chủ thư giả cho các test gửi thư: giữ lại thư đã gửi, bật {@code failing} thì lần gửi nào cũng lỗi.
+ * {@link MailService} chỉ gửi qua {@link MailServer} nên lớp này thay luôn {@link MailServer}.
+ * Các test thư {@code @Import} cùng lớp này và cùng thuộc tính để dùng chung một context, đỡ thêm pool kết nối CSDL.
  */
 @TestConfiguration
 public class FakeMailSenderConfig {

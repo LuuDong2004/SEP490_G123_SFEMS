@@ -8,17 +8,12 @@ import { Form } from "@/shared/ui/form";
 import { IntakeFormBody } from "./form-body";
 import { INTAKE_DEFAULT_VALUES, type IntakeFormValues } from "./fields";
 
-/**
- * Lập phiếu ghi tăng — luôn là MỘT phiếu, mở thẳng vào form, không hỏi trước. Chứng từ (nhà cung cấp, hoá đơn,
- * nguồn kinh phí, hình thức mua sắm) khai MỘT LẦN ở đầu phiếu, áp cho mọi dòng; dòng nào có hoá đơn khác thì bật
- * "Hoá đơn riêng" trong chi tiết dòng. Phiếu mới luôn là NHÁP: lưu xong đi tới màn chi tiết, hoặc "Trình duyệt" để
- * lưu và trình một lần.
- */
+/** Màn lập phiếu ghi tăng (`/equipment-intakes/create`). Phiếu mới luôn là nháp, "Trình duyệt" là lưu rồi trình. */
 export const EquipmentIntakeCreate = () => {
   const [params] = useSearchParams();
-  // Quay lại: về danh sách (trưởng nhóm 14/11/2026), không lùi lịch sử.
+  // Nút Quay lại về danh sách, không lùi lịch sử trình duyệt.
   const { list } = useNavigation();
-  // Hỏi TRƯỚC rồi mới đi (lưu nháp / bỏ) — lệnh đi của Refine không chặn được giữa chừng.
+  // Phải hỏi trước khi chuyển trang (lưu nháp hay bỏ) vì lệnh chuyển trang của Refine không chặn được giữa chừng.
   const confirmLeave = useConfirmDiscard();
   const presetSchool = Number(params.get("school.id"));
 
@@ -27,7 +22,7 @@ export const EquipmentIntakeCreate = () => {
     ...form
   } = useForm({
     refineCoreProps: { redirect: false },
-    // Báo lỗi khi rời ô (mẫu chốt: gõ sai là thấy ngay), không đợi bấm Lưu.
+    // Báo lỗi khi rời ô, không đợi bấm Lưu.
     mode: "onTouched",
     defaultValues: {
       ...INTAKE_DEFAULT_VALUES,

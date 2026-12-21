@@ -12,8 +12,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Năm học mới thành hiện hành → báo mọi tài khoản trường (trưởng nhóm 25/11/2026): khai dữ liệu đầu năm ở tab Năm học
- * (lên lớp, rà soát phân công giáo viên, phòng) rồi xác nhận đã khai. Chạy trong giao dịch ghi năm học.
+ * Năm học mới thành hiện hành thì báo các tài khoản trường vào khai dữ liệu đầu năm. Chạy trong giao dịch ghi năm học.
  */
 @Component
 class YearStartNotifier {

@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một mục danh mục. */
+/** Phản hồi của một mục danh mục. */
 public record CatalogResponse(
         Long id,
         String code,
@@ -17,7 +17,7 @@ public record CatalogResponse(
         String note,
         Instant createdAt,
         Instant updatedAt,
-        /** Khoá hệ thống (312) — chỉ danh mục có khoá, còn lại {@code null}. */
+        /** Khoá hệ thống, {@code null} với danh mục không có. */
         String systemKey,
         @JsonProperty("_can") Map<String, Boolean> can) {
 

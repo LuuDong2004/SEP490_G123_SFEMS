@@ -4,10 +4,7 @@ import com.g123.sfems.shared.data.RecordAccess;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
-/**
- * Tệp đính kèm của đợt kiểm kê ({@code resource = inventory_campaigns}) — công văn, kế hoạch kiểm kê của Sở gửi các
- * trường. Trường thấy đợt thì tải được tệp; chỉ cơ quan đã phát động thêm / xoá tệp.
- */
+/** Quyền đọc, ghi tệp đính kèm của đợt kiểm kê. Trường thấy đợt thì tải được, chỉ cơ quan lập đợt thêm và xoá được. */
 @Component
 public class InventoryCampaignAttachmentAccess implements RecordAccess {
 

@@ -20,54 +20,25 @@ import {
 } from "@/shared/ui/tooltip";
 
 type DeleteButtonProps = {
-  /**
-   * Resource name for API data interactions. `identifier` of the resource can be used instead of the `name` of the resource.
-   * @default Inferred resource name from the route
-   */
+  /** Tên resource, mặc định lấy theo route. */
   resource?: string;
-  /**
-   * Data item identifier for the actions with the API
-   * @default Reads `:id` from the URL
-   */
+  /** Id bản ghi, mặc định lấy `:id` trên URL. */
   recordItemId?: BaseKey;
-  /**
-   * Access Control configuration for the button
-   * @default `{ enabled: true, hideIfUnauthorized: false }`
-   */
+  /** Cấu hình kiểm tra quyền của nút. */
   accessControl?: {
     enabled?: boolean;
     hideIfUnauthorized?: boolean;
   };
-  /**
-   * `meta` property is used when creating the URL for the related action and path.
-   */
+  /** Tham số thêm gửi kèm lệnh xoá. */
   meta?: Record<string, unknown>;
-  /**
-   * Drop the text and render a square icon button. The label is not lost — it
-   * moves to a tooltip and to `aria-label`, which is what keeps a row of
-   * unlabelled icons usable. Defaults the size to `icon`; pass `size` to pick
-   * one of the other square sizes.
-   */
+  /** Nút vuông chỉ có biểu tượng, chữ chuyển sang tooltip và `aria-label`. */
   iconOnly?: boolean;
-  /**
-   * Called once the row is gone.
-   *
-   * Needed wherever the screen the button sits on is *about* the record that
-   * was just deleted — a show page has to navigate away, while a list only has
-   * to refetch, which Refine already does. Without this the prop would fall
-   * into `...rest` and be spread onto the DOM button, where React would warn
-   * about it and nothing would call it.
-   */
+  /** Gọi sau khi xoá xong. Trang chi tiết dùng để chuyển đi nơi khác, danh sách thì Refine tự tải lại. */
   onSuccess?: (value: DeleteOneResponse) => void;
-  /**
-   * Bản ghi sắp xoá — hộp hỏi lại gọi đúng tên nó ("Xoá phòng “P101”?"). Không truyền thì hỏi
-   * "Xoá phòng này?".
-   */
+  /** Bản ghi sắp xoá, để hộp xác nhận gọi đúng tên. Không truyền thì hỏi chung, ví dụ "Xoá phòng này?". */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   record?: any;
-  /**
-   * Tên gọi loại bản ghi trong câu hỏi, khi nhãn của resource không phải một danh từ — phiếu thì hỏi "Xoá phiếu này?").
-   */
+  /** Tên gọi loại bản ghi trong câu hỏi, ví dụ "phiếu". Dùng khi nhãn của resource không phải danh từ. */
   noun?: string;
 } & Omit<React.ComponentProps<typeof Button>, "onSuccess">;
 
@@ -91,8 +62,7 @@ export const DeleteButton = React.forwardRef<
   });
   const menu = useRowActionsMenu();
   const [open, setOpenState] = React.useState(false);
-  // Trong menu "⋯": giữ menu mở suốt lúc hộp xác nhận mở, vì đóng menu là gỡ
-  // luôn nút này cùng hộp thoại của nó; hộp đóng thì menu đóng theo.
+  // Nằm trong menu "⋯" thì giữ menu mở khi hộp xác nhận đang mở, vì đóng menu là gỡ luôn nút và hộp thoại.
   const setOpen = (o: boolean) => {
     setOpenState(o);
     menu?.hold(o);
@@ -124,17 +94,13 @@ export const DeleteButton = React.forwardRef<
     </AlertDialogTrigger>
   ) : (
     <AlertDialogTrigger asChild>
-      {/* The span keeps the trigger clickable while the button is disabled. */}
+      {/* Bọc span để vẫn bấm được khi nút bị khoá. */}
       <span>
         <Button
           {...rest}
           ref={ref}
           disabled={isDisabled}
-          // Icon-only means a table row, where a red button on every row reads
-          // as forty warnings rather than one available action — and the row a
-          // pointer is actually over is the only one the warning is about. So
-          // it is a ghost that goes red on hover and on focus: no less visible
-          // at the moment of the click, and no louder before it.
+          // Nút chỉ có biểu tượng nằm trên từng dòng của bảng nên chỉ chuyển đỏ khi rê chuột hoặc focus.
           variant={rest.variant ?? (iconOnly ? "ghost" : "destructive")}
           className={cn(
             iconOnly &&

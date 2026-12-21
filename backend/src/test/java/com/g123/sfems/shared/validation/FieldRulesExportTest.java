@@ -16,11 +16,11 @@ import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code frontend/src/shared/lib/field-rules.json} là BẢN SINH của {@link FieldRule}, {@link NumberRule} và độ dài
- * mật khẩu — frontend kiểm ngay khi gõ bằng đúng các số máy chủ dùng. Lệch nhau thì test này đỏ.
+ * {@code frontend/src/shared/lib/field-rules.json} được sinh từ {@link FieldRule}, {@link NumberRule} và độ dài mật
+ * khẩu để frontend kiểm khi gõ bằng đúng số của máy chủ. Lệch nhau thì test báo lỗi.
  *
- * <p>Sửa luật ở Java rồi chạy {@code UPDATE_FIELD_RULES=1 ./gradlew test --tests '*FieldRulesExportTest'} để ghi
- * lại tệp.
+ * <p>Sửa luật ở Java rồi chạy {@code UPDATE_FIELD_RULES=1 ./gradlew test --tests '*FieldRulesExportTest'} để ghi lại
+ * tệp.
  */
 class FieldRulesExportTest {
 
@@ -28,8 +28,7 @@ class FieldRulesExportTest {
 
     @Test
     void frontendCopyMatches() throws IOException {
-        // CI build backend trong container chỉ chép thư mục backend — không có frontend để đối chiếu thì bỏ qua (máy dev
-        // có đủ repo vẫn kiểm như thường).
+        // CI build backend trong container không có thư mục frontend để đối chiếu nên bỏ qua.
         Assumptions.assumeTrue(Files.isDirectory(TARGET.getParent()), "không có frontend/ cạnh backend/ — bỏ qua");
         String expected = render();
         if (System.getenv("UPDATE_FIELD_RULES") != null) {

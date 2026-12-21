@@ -24,15 +24,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cấp tài khoản đăng nhập cho cán bộ, giáo viên của trường — lối HẸP thay cho {@code users:write}
- * (xem changelog 091): tài khoản luôn thuộc trường của cán bộ, cán bộ phải nằm trong phạm vi GHI
- * của người gọi, và vai chỉ là vai loại trường. Mật khẩu tạm do máy sinh, trả về
- * MỘT lần để người cấp đưa cho cán bộ; đăng nhập xong họ tự đổi.
+ * Cấp tài khoản đăng nhập cho cán bộ của trường, không cần quyền {@code users:write}.
+ * Tài khoản luôn thuộc trường của cán bộ và chỉ nhận vai trò của trường.
  */
 @Service
 public class StaffAccountService {
 
-    /** Vai được phép gán ở lối này — không bao giờ vai của Sở, UBND hay quản trị. */
+    /** Các vai trò được gán ở đây, không gồm vai trò của Sở và quản trị. */
 
 
     private final StaffService staff;
@@ -50,8 +48,7 @@ public class StaffAccountService {
         this.schoolUsers = schoolUsers;
     }
 
-    /** Kết quả cấp / đặt lại: tài khoản kèm mật khẩu tạm (chỉ trả một lần, không lưu ở đâu). */
-    /** {@code invitedEmail}: email (đã che) nhận thư mời tự đặt mật khẩu; {@code null} = không gửi thư. */
+    /** Kết quả cấp hoặc đặt lại. {@code invitedEmail} là email đã che của người nhận thư, null là không gửi thư. */
     public record Issued(Long userId, String username, String role, String temporaryPassword, String invitedEmail) {
     }
 
@@ -59,7 +56,7 @@ public class StaffAccountService {
     public Issued create(Long staffId, String requestedUsername, String requestedRole, Long campusId) {
         Staff person = staff.getWritable(staffId);
         if (!Boolean.TRUE.equals(person.getActive())) {
-            // Cán bộ đã nghỉ không được cấp tài khoản — cấp rồi là người ngoài đọc được dữ liệu trường (HT-T20).
+            // Cán bộ đã nghỉ không được cấp tài khoản.
             throw new FieldValidationException("staff",
                     "%s đã nghỉ việc — không cấp tài khoản được. Đặt lại đang làm việc nếu cán bộ quay lại".formatted(person.getName()));
         }
@@ -68,7 +65,7 @@ public class StaffAccountService {
         }
         String role = requestedRole == null || requestedRole.isBlank() ? defaultRole(person) : requestedRole.trim().toUpperCase(Locale.ROOT);
         if (role == null) {
-            throw new FieldValidationException("role", "Chọn vai cho tài khoản");
+            throw new FieldValidationException("role", "Vui lòng chọn vai cho tài khoản");
         }
         Long roleId = roles.getByCode(role, UserType.SCHOOL).getId();
         String username = requestedUsername == null || requestedUsername.isBlank()
@@ -83,10 +80,10 @@ public class StaffAccountService {
                 username, email, person.getName(), password, UserStatus.ACTIVE,
                 new SchoolRef(person.getSchool().getId()), null,
                 List.of(new RoleRef(roleId)), null));
-        // Phạm vi cơ sở (270): trống = cả trường; kiểm cùng trường, còn dùng ở SchoolUserService.
+        // Để trống là cả trường. SchoolUserService kiểm cơ sở có thuộc trường không.
         schoolUsers.assignCampus(user, campusId);
         staff.linkAccount(staffId, user);
-        // Cán bộ có email: gửi thư mời tự đặt mật khẩu (đi sau commit); mật khẩu tạm vẫn hiện cho người cấp.
+        // Cán bộ có email thì gửi thêm thư mời tự đặt mật khẩu.
         return new Issued(user.getId(), user.getUsername(), role, password, invites.invite(user));
     }
 
@@ -95,12 +92,12 @@ public class StaffAccountService {
         User account = accountOf(staffId);
         String password = temporaryPassword();
         User updated = users.setPassword(account.getId(), password);
-        // Có email thật thì gửi link tự đặt mật khẩu; mật khẩu tạm vẫn hiện cho lúc thư không tới.
+        // Có email thì gửi thêm liên kết tự đặt mật khẩu.
         return new Issued(account.getId(), account.getUsername(), null, password,
                 invites.sendResetLink(updated, "Lãnh đạo trường"));
     }
 
-    /** Khoá (không cho đăng nhập) hoặc mở lại tài khoản của cán bộ. */
+    /** Khoá hoặc mở lại tài khoản của cán bộ. */
     @Transactional
     public void setActive(Long staffId, boolean active) {
         User account = accountOf(staffId);
@@ -113,18 +110,14 @@ public class StaffAccountService {
         if (person.getAccount() == null) {
             throw new ConflictException("Cán bộ này chưa có tài khoản");
         }
-        // Tài khoản về sau được cấp vai Sở / UBND / quản trị thì không còn là việc của trường: đặt lại mật khẩu ở
-        // đây là chiếm được tài khoản đó.
+        // Tài khoản đã được cấp vai trò ngoài trường thì trường không được đặt lại mật khẩu, tránh bị chiếm tài khoản.
         if (!SchoolUserService.onlySchoolRoles(person.getAccount())) {
             throw new ConflictException("Tài khoản này mang vai ngoài trường — liên hệ quản trị viên");
         }
         return person.getAccount();
     }
 
-    /**
-     * Vai mặc định theo chức vụ: hiệu trưởng / phó → Lãnh đạo trường; cán bộ thiết bị → Cán bộ thiết bị. Chức vụ
-     * khác không có vai mặc định (đã bỏ vai Giáo viên / Trưởng bộ môn, changelog 234) — người cấp phải chọn vai.
-     */
+    /** Vai trò mặc định theo chức vụ, null thì người cấp phải tự chọn. */
     static String defaultRole(Staff person) {
         StaffPosition position = person.getPosition();
         if (position == StaffPosition.HIEU_TRUONG || position == StaffPosition.PHO_HIEU_TRUONG) {
@@ -133,7 +126,7 @@ public class StaffAccountService {
         return position == StaffPosition.CAN_BO_THIET_BI ? "SCHOOL_STAFF" : null;
     }
 
-    /** "thcsbinhanq2.gv01" — mã trường + mã cán bộ, không dấu; trùng thì thêm số. */
+    /** Gợi ý tên đăng nhập từ mã trường và mã cán bộ, ví dụ "thcsbinhanq2.gv01". Trùng thì thêm số. */
     private String suggestUsername(Staff person) {
         String base = (slug(person.getSchool().getCode()) + "." + slug(person.getCode())).replaceAll("(?:^\\.)|(?:\\.$)", "");
         if (base.length() < 3) {
@@ -153,7 +146,6 @@ public class StaffAccountService {
         return plain.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "");
     }
 
-    /** Mật khẩu tạm do máy sinh, đạt {@code PasswordPolicy}. */
     private static String temporaryPassword() {
         return PasswordPolicy.temporary();
     }

@@ -1,23 +1,13 @@
 /**
- * Where the signed-in session lives on the client.
- *
- * Two things have to read it and they cannot go through React state: the auth
- * provider (which runs outside the component tree) and the data provider's ky
- * hooks (which run per request). A module holding the tokens is the one place
- * both can reach.
- *
- * `localStorage` rather than a cookie, because the API is a stateless bearer-
- * token service on a different origin: a cookie would not be sent with the
- * `Authorization` header anyway, and making it work would mean re-introducing
- * CSRF as a problem the token design had already removed. The trade-off is the
- * honest one — a script that can run on this page can read the token, so the
- * access token is short-lived and the refresh token is revocable server-side.
+ * Nơi giữ phiên đăng nhập ở trình duyệt. Để ở module vì auth provider và các hook của ky đều cần đọc
+ * mà không đi qua state của React.
+ * Dùng `localStorage` vì API nhận token qua header. Đổi lại, script trên trang đọc được token, nên access token
+ * chỉ sống ngắn và refresh token thu hồi được ở backend.
  */
 
 import type { UserType } from "@/domains/portal/types";
 import type { API_URL } from "@/shared/api/constants";
 
-/** Keys are namespaced the same way the theme's are, so one glance at devtools tells you what owns what. */
 const STORAGE_KEYS = {
   accessToken: "dth-auth-access-token",
   refreshToken: "dth-auth-refresh-token",
@@ -27,80 +17,47 @@ const STORAGE_KEYS = {
 } as const;
 
 /**
- * The header every API response carries, stamping what the server currently
- * says this account may do.
- *
- * Stored alongside the permissions it came with, so the data provider can tell
- * from any response whether the cached copy has gone out of date — without
- * asking, and without a connection held open. See `AuthVersionAdvice` on the
- * server for the other half.
+ * Header có trong mọi phản hồi, cho biết phiên bản quyền hiện tại của tài khoản (`AuthVersionAdvice` ở
+ * backend).
  */
 export const AUTH_VERSION_HEADER = "X-Auth-Version";
 
-/** The signed-in identity, exactly as `CurrentUserResponse` reports it. */
+/** Người đang đăng nhập, khớp với `CurrentUserResponse` ở backend. */
 export type Identity = {
   id: number;
   username: string;
   email: string;
   fullName: string;
   /**
-   * Tài khoản quản trị chưa có lớp xác thực thứ hai trong khi cổng Admin bắt buộc (`app.portal.admin-mfa-required`):
-   * máy chủ trả 403 cho mọi API ngoài `/auth/*`, nên giao diện chỉ mở màn bật xác thực qua email.
+   * Quản trị viên chưa bật xác thực qua email trong khi cổng Admin bắt buộc (`app.portal.admin-mfa-required`).
+   * Khi đó backend chặn mọi API ngoài `/auth/*`, giao diện chỉ mở màn bật xác thực.
    */
   mfaSetupRequired?: boolean;
 };
 
-/**
- * What the account may do, exactly as `GET /auth/permissions` reports it.
- *
- * Kept apart from the identity because it is fetched separately and for a
- * different reason. The access token says who you are and nothing else, so this
- * is the only thing the UI has to go on when deciding what to offer — and
- * keeping it out of the token is what stops every request carrying the whole
- * permission model in a header.
- */
+/** Quyền của tài khoản, theo `GET /auth/permissions`. Tải riêng vì token không chứa quyền. */
 export type Authorities = {
   roles: string[];
-  /** Every permission code from every role the user holds, flattened. */
+  /** Mã quyền gộp từ mọi vai của tài khoản. */
   permissions: string[];
   /**
-   * The stamp `X-Auth-Version` carries, sent in the body too.
-   *
-   * It travels with the codes so that whichever path delivered them — the
-   * endpoint, or a push over the socket — also leaves the stored stamp current.
-   * Without it a push would update the codes but not the stamp, and the very
-   * next response's header would look like a further change and send the client
-   * back to re-read what it had just been given.
+   * Cùng giá trị với header `X-Auth-Version`. Gửi kèm để quyền nhận qua kênh live cũng cập nhật được phiên
+   * bản đang lưu.
    */
   version: string;
   /**
-   * Resources whose rows are narrowed for this account by a row-level policy.
-   *
-   * One field, and it exists to answer one question. Somebody holding
-   * `tasks:read` with a narrow data scope sees exactly what a system with no
-   * data in it looks like — so without this the list says "no records" and the
-   * person has no way to tell whether that is the truth or a permissions
-   * problem. It is a support ticket waiting to be raised.
-   *
-   * Absent on a payload from an older API, which is why every read of it
-   * tolerates `undefined` rather than assuming an array.
+   * Các resource mà tài khoản chỉ thấy một phần dữ liệu. Dùng để báo cho người dùng biết khi danh sách trống.
+   * Backend bản cũ có thể không gửi trường này.
    */
   scopedResources?: string[];
-  /**
-   * Chỗ công tác của tài khoản — trường, hoặc cơ quan quản lý (Sở, UBND). Giao
-   * diện chọn GÓC NHÌN theo đây (`getPerspective`), không theo tên vai trò: đây
-   * cũng là thứ phạm vi dòng dựa vào. Vắng trên payload của API cũ.
-   */
+  /** Đơn vị công tác của tài khoản: trường hoặc cơ quan quản lý. */
   schoolId?: number | null;
   managingBodyId?: number | null;
-  /**
-   * Phạm vi cơ sở của tài khoản trường: có = chỉ thấy, chỉ sửa dữ liệu của cơ sở này (máy chủ đã lọc); trống = cả
-   * trường. Màn hình ẩn bộ lọc Cơ sở khi đã bị giới hạn.
-   */
+  /** Cơ sở mà tài khoản bị giới hạn trong đó, trống là cả trường. Có giới hạn thì màn hình ẩn bộ lọc Cơ sở. */
   campusId?: number | null;
 };
 
-/** The token pair as `/api/auth/login` and `/api/auth/refresh` return it. */
+/** Cặp token do `/api/auth/login` và `/api/auth/refresh` trả về. */
 export type TokenPair = {
   accessToken: string;
   refreshToken: string;
@@ -109,12 +66,7 @@ export type TokenPair = {
   user: Identity;
 };
 
-/**
- * Reads and writes are wrapped because storage throws rather than returning
- * null in a few real situations — Safari private browsing, a browser set to
- * block site data, an embedded webview. A session that cannot be persisted
- * should degrade to "signed out", not crash the shell on first paint.
- */
+/** Trình duyệt chặn lưu trữ thì `localStorage` ném lỗi. Khi đó coi như chưa đăng nhập, không để hỏng cả trang. */
 function read(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -127,7 +79,7 @@ function write(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
   } catch {
-    // Nothing useful to do: the session simply will not survive a reload.
+    // Không lưu được thì phiên sẽ mất khi tải lại trang.
   }
 }
 
@@ -135,7 +87,7 @@ function remove(key: string) {
   try {
     localStorage.removeItem(key);
   } catch {
-    // As above.
+    // Bỏ qua như trên.
   }
 }
 
@@ -145,7 +97,7 @@ function readJson<T>(key: string): T | null {
   try {
     return JSON.parse(raw) as T;
   } catch {
-    // A half-written or stale-format value is worth exactly as much as none.
+    // Dữ liệu hỏng hoặc sai định dạng thì coi như không có.
     return null;
   }
 }
@@ -158,43 +110,25 @@ export function getRefreshToken(): string | null {
   return read(STORAGE_KEYS.refreshToken);
 }
 
-/**
- * The cached identity.
- *
- * Cached so the header and the account menu can render synchronously on first
- * paint instead of flashing a skeleton while `/auth/me` is in flight. It is
- * rewritten on every login and refresh, and it is never the authority on
- * anything.
- */
+/** Người đang đăng nhập, đọc từ bộ nhớ đệm để vẽ đầu trang ngay. */
 export function getIdentity(): Identity | null {
   return readJson<Identity>(STORAGE_KEYS.identity);
 }
 
 /**
- * The cached roles and permissions.
- *
- * Cached for the same reason the identity is, and it matters more here: Refine
- * asks `can` for every menu item and every action button, so a table of twenty
- * rows would otherwise be dozens of requests. It is refreshed whenever the
- * token pair is, which bounds how stale it can be — and it is only ever used to
- * decide what to *offer*. The API re-checks every code it describes.
+ * Vai trò và quyền đã lưu. Refine hỏi `can` cho từng menu và từng nút nên phải đọc tại chỗ.
+ * Chỉ dùng để ẩn hiện, backend vẫn kiểm tra lại.
  */
 export function getAuthorities(): Authorities | null {
   return readJson<Authorities>(STORAGE_KEYS.authorities);
 }
 
-/** Cơ sở mà tài khoản bị giới hạn trong, hoặc `null` = cả trường. */
+/** Cơ sở mà tài khoản bị giới hạn trong đó, `null` là cả trường. */
 export function getPinnedCampusId(): number | null {
   return getAuthorities()?.campusId ?? null;
 }
 
-/**
- * Whether this account's view of a resource is narrowed by a data scope.
- *
- * Read by the table's empty state, and by nothing that decides access: it
- * changes what a screen *says*, never what it offers. The server has already
- * decided which rows to send.
- */
+/** Tài khoản có chỉ thấy một phần dữ liệu của resource này không. Dùng cho câu báo khi bảng trống. */
 export function isScopedResource(resource: string | undefined): boolean {
   if (!resource) return false;
   return getAuthorities()?.scopedResources?.includes(resource) ?? false;
@@ -204,18 +138,16 @@ export function saveSession(tokens: TokenPair) {
   write(STORAGE_KEYS.accessToken, tokens.accessToken);
   write(STORAGE_KEYS.refreshToken, tokens.refreshToken);
   write(STORAGE_KEYS.identity, JSON.stringify(tokens.user));
-  // A fetch already in flight belongs to whoever was signed in a moment ago.
-  // Sharing it with the account signing in now would hand them somebody else's
-  // permissions.
+  // Bỏ yêu cầu tải quyền đang chạy dở của tài khoản trước.
   inFlightAuthorities = null;
 }
 
-/** Ghi lại danh tính sau `GET /auth/me` (vd. vừa bật xác thực qua email) mà không đụng tới token. */
+/** Cập nhật danh tính sau `GET /auth/me`, không đụng tới token. */
 export function saveIdentity(identity: Identity) {
   write(STORAGE_KEYS.identity, JSON.stringify(identity));
 }
 
-/** Ai vừa rời phiên trong tab này — màn đăng nhập chỉ đưa về trang cũ (`?to=`) khi đúng người đó đăng nhập lại. */
+/** Người vừa rời phiên trong tab này, để màn đăng nhập biết có nên quay về trang cũ (`?to=`) không. */
 const LAST_USER_KEY = "sfems.lastUser";
 
 export function lastSignedOutUser(): string | null {
@@ -227,7 +159,7 @@ export function lastSignedOutUser(): string | null {
 }
 
 export function clearSession() {
-  // Không có ai đang đăng nhập (Refine `check` gọi lại khi mở trang lúc đã đăng xuất) thì giữ dấu người rời trước.
+  // Chưa có ai đăng nhập thì giữ nguyên người rời phiên trước đó.
   const leaving = getIdentity()?.username ?? lastSignedOutUser();
   remove(STORAGE_KEYS.accessToken);
   remove(STORAGE_KEYS.refreshToken);
@@ -235,29 +167,22 @@ export function clearSession() {
   remove(STORAGE_KEYS.authorities);
   remove(STORAGE_KEYS.authVersion);
   inFlightAuthorities = null;
-  // The next session must read its own authorities rather than inherit this
-  // one's clean bill of health.
+  // Phiên sau phải đọc lại quyền từ backend.
   revalidated = false;
-  // "Chỗ đang đứng" của tab (nút đang chọn trên cây, tầng đang mở, trang...) lưu ở
-  // sessionStorage và thuộc về NGƯỜI vừa đăng xuất. Để lại thì người đăng nhập sau trên
-  // cùng tab mở ra đúng bộ lọc của người trước — một danh sách rỗng khó hiểu. Sở thích
-  // lâu dài (dạng xem, giao diện) ở localStorage thì giữ.
+  // Bộ lọc, trang đang xem lưu ở sessionStorage là của người vừa đăng xuất, phải xoá để người sau không bị dính.
+  // Lựa chọn giao diện ở localStorage thì giữ.
   try {
     window.sessionStorage.clear();
     if (leaving) window.sessionStorage.setItem(LAST_USER_KEY, leaving);
   } catch {
-    // bộ nhớ bị chặn — không có gì để dọn
+    // Trình duyệt chặn lưu trữ nên không có gì để xoá.
   }
 }
 
-/**
- * Đăng xuất ở MỘT tab thì các tab khác cùng trình duyệt cũng về màn đăng nhập ngay (BL-22): phiên nằm ở localStorage
- * nên tab kia nhận sự kiện `storage` khi khoá phiên bị xoá. Không nghe thì tab kia vẫn mang tên, menu, quyền cũ trong
- * bộ nhớ, bấm một mục là ra màn "không có quyền" khó hiểu. Trả về hàm gỡ.
- */
+/** Đăng xuất ở một tab thì các tab khác cùng trình duyệt về màn đăng nhập ngay. Trả về hàm gỡ. */
 export function watchSignOutElsewhere(onSignedOut: () => void): () => void {
   const handler = (e: StorageEvent) => {
-    // key null = cả localStorage bị xoá (xoá dữ liệu trang).
+    // key null là cả localStorage bị xoá.
     const ended = e.key === null || (e.key === STORAGE_KEYS.refreshToken && !e.newValue);
     if (ended && !getRefreshToken()) onSignedOut();
   };
@@ -266,19 +191,14 @@ export function watchSignOutElsewhere(onSignedOut: () => void): () => void {
 }
 
 /**
- * GÓC NHÌN của giao diện: `school` — vận hành một trường (phân hệ, phiếu);
- * `management` — quản lý tập trung của Sở / UBND (tổng quan địa bàn, trường học,
- * thiết bị, mua sắm, kiểm kê, báo cáo); `full` — ADMIN thấy TẤT CẢ (phân hệ nghiệp
- * vụ lẫn các mục quản lý) mà không phải chuyển gì. Cùng một backend, cùng quyền: góc
- * nhìn chỉ đổi menu và trang tổng quan, không mở hay chặn dữ liệu nào.
- *
- * Quyết định HOÀN TOÀN bởi tài khoản đăng nhập — không có nút chuyển.
+ * Góc nhìn của giao diện, quyết định menu và trang chủ: `school` cho tài khoản trường, `management` cho Sở,
+ * `full` cho quản trị viên. Không ảnh hưởng tới quyền hay phạm vi dữ liệu.
  */
 export type Perspective = "school" | "management" | "full";
 
 /**
- * Loại tài khoản trong access token (claim `userType`, docs/kien-truc/11) — đúng thứ máy chủ dùng để chặn cổng.
- * Chưa đăng nhập hoặc token cũ chưa có claim → null.
+ * Loại tài khoản trong access token (claim `userType`), backend cũng dùng giá trị này để chặn cổng.
+ * Chưa đăng nhập hoặc token không có claim thì trả null.
  */
 export function getUserType(token: string | null = getAccessToken()): UserType | null {
   if (!token) return null;
@@ -292,7 +212,7 @@ export function getUserType(token: string | null = getAccessToken()): UserType |
 }
 
 export function getPerspective(): Perspective {
-  // Theo loại tài khoản (cổng): Admin chỉ quản trị, trường nhìn trường mình, Sở / UBND nhìn nhiều trường.
+  // Xét theo loại tài khoản trước, token không có loại mới xét theo vai và đơn vị.
   const type = getUserType();
   if (type === "SYSTEM") return "full";
   if (type === "SCHOOL") return "school";
@@ -303,11 +223,11 @@ export function getPerspective(): Perspective {
 }
 
 /**
- * Màn mở đầu sau khi đăng nhập. Cán bộ thiết bị (chỉ có vai SCHOOL_STAFF) vào thẳng danh sách thiết bị — việc
- * làm hằng ngày; lãnh đạo, Sở, UBND, quản trị vào Tổng hợp, nơi có việc chờ duyệt và tình hình chung.
+ * Màn mở đầu sau khi đăng nhập. Tài khoản chỉ có vai SCHOOL_STAFF vào danh sách thiết bị, các vai khác vào
+ * trang chủ.
  */
 export function homePath(): string {
-  // Admin chỉ quản trị (docs/kien-truc/11): vào thẳng danh sách người dùng.
+  // Quản trị viên vào danh sách người dùng.
   if (getUserType() === "SYSTEM") return "/users";
   const roles = getAuthorities()?.roles ?? [];
   const staffOnly = roles.includes("SCHOOL_STAFF") && !roles.some((r) => r.endsWith("_LEADER") || r === "ADMIN");
@@ -315,13 +235,8 @@ export function homePath(): string {
 }
 
 /**
- * Notified whenever a load actually changes what this account may do.
- *
- * The cache above is read synchronously and outside React, so nothing re-renders
- * when it is rewritten. Refine caches every `can` answer and the sidebar's
- * `usePermissions` in react-query, which means a role edited mid-session would
- * otherwise sit behind stale query results until the next full page load.
- * `useAuthoritiesSync` subscribes here and invalidates them.
+ * Gọi khi quyền của tài khoản thật sự thay đổi. Cần có vì Refine giữ kết quả quyền trong react-query,
+ * ghi lại bộ nhớ đệm ở đây không làm giao diện vẽ lại. `AuthoritiesSync` nghe ở đây để làm mới.
  */
 const listeners = new Set<() => void>();
 
@@ -333,26 +248,13 @@ export function subscribeToAuthorities(listener: () => void): () => void {
 }
 
 /**
- * Fetches the caller's roles and permissions and caches them.
- *
- * The separate request that pays for the small token. Called before the shell
- * renders on every page load, after signing in, after every token refresh, and
- * after this client writes to `users` or `roles`.
- *
- * Deliberately `fetch` rather than the shared ky instance: that instance
- * recovers from a 401 by refreshing, and a refresh calls this — routing it
- * through there would put the two in a loop.
- *
- * Returns `null` when the call fails. That is "could not ask", not "no
- * permissions": answering an empty list would render an empty shell that looks
- * exactly like a revoked account.
+ * Tải vai trò và quyền rồi lưu lại. Dùng `fetch` thay cho ky dùng chung, vì ky gặp 401 sẽ làm mới token,
+ * mà làm mới token lại gọi hàm này. Trả `null` khi gọi không được, khác với danh sách quyền rỗng.
  */
 export function loadAuthorities(
   apiUrl: typeof API_URL
 ): Promise<Authorities | null> {
-  // De-duplicated for the same reason `refreshSession` is: a dashboard fires
-  // several requests at once, so a version change arrives on several responses
-  // at once, and each would otherwise start its own fetch of the same thing.
+  // Nhiều phản hồi cùng báo phiên bản mới thì chỉ tải một lần.
   inFlightAuthorities ??= fetchAuthorities(apiUrl).finally(() => {
     inFlightAuthorities = null;
   });
@@ -382,16 +284,8 @@ async function fetchAuthorities(apiUrl: string): Promise<Authorities | null> {
 }
 
 /**
- * Stores what the server says this account may do, wherever it came from.
- *
- * The one place authorities are written, so that a payload fetched from
- * `/auth/permissions` and one pushed over the socket land identically — the
- * client should not be able to tell which arrived. The stamp travels inside the
- * payload rather than being read from a response header for exactly that
- * reason: a push has no headers to read.
- *
- * Returns null for anything that is not the expected shape, which is the honest
- * answer for a message this application did not send.
+ * Nơi duy nhất ghi quyền vào bộ nhớ đệm, dùng cho cả dữ liệu tải từ API và dữ liệu nhận qua kênh live.
+ * Dữ liệu sai dạng thì trả null.
  */
 export function applyAuthorities(payload: unknown): Authorities | null {
   const authorities = payload as Authorities | null;
@@ -399,17 +293,12 @@ export function applyAuthorities(payload: unknown): Authorities | null {
     return null;
   }
 
-  // Compared as text against what was stored last time, so the field order is
-  // the server's and stable. Only a real change notifies: this runs on every
-  // page load, and invalidating every `can` each time would throw away a cache
-  // that is right far more often than not.
+  // Chỉ báo khi quyền thật sự đổi, vì hàm này chạy ở mỗi lần tải trang.
   const serialized = JSON.stringify(authorities);
   const changed = read(STORAGE_KEYS.authorities) !== serialized;
 
   write(STORAGE_KEYS.authorities, serialized);
-  // Written together with the codes it describes. Storing them from two
-  // different responses would leave a window where the stamp says "current"
-  // about codes that are not.
+  // Ghi phiên bản cùng lúc với quyền để hai giá trị luôn khớp nhau.
   write(STORAGE_KEYS.authVersion, authorities.version ?? "");
 
   if (changed) {
@@ -418,81 +307,41 @@ export function applyAuthorities(payload: unknown): Authorities | null {
   return authorities;
 }
 
-/**
- * Whether this page load has already read authorities from the server.
- *
- * Module state, so it resets on reload and only on reload — which is exactly
- * the scope wanted.
- */
+/** Lần tải trang này đã đọc quyền từ backend chưa. */
 let revalidated = false;
 
 /**
- * The authorities, read from the server once per page load and from the cache
- * after that.
- *
- * `authProvider.check` is the only caller, and the distinction matters because
- * Refine runs `check` far more often than a page loads: `useIsAuthenticated`
- * has react-query's default `staleTime: 0`, so it re-runs on every window
- * focus and whenever a new observer mounts — and `routes.tsx` mounts
- * `<Authenticated>` twice under the same query key. Fetching on each of those
- * put a request on the wire for no new information.
- *
- * Once per page load is still the right floor, though. It is what makes a
- * reload show the permissions an administrator changed a moment ago, rather
- * than whatever this browser last cached — the bug that made a change need a
- * full sign-out to appear. Between reloads, `X-Auth-Version` on every response
- * is what keeps the cache honest, which is why the calls beyond the first are
- * genuinely redundant rather than merely expensive.
+ * Đọc quyền từ backend một lần mỗi lần tải trang, sau đó đọc bộ nhớ đệm. Refine gọi `check` mỗi khi cửa sổ
+ * được focus nên không thể lần nào cũng gọi API. Giữa hai lần tải trang thì `X-Auth-Version` báo khi quyền
+ * đổi.
  */
 export async function revalidateAuthorities(
   apiUrl: typeof API_URL
 ): Promise<Authorities | null> {
   if (revalidated) {
-    // Nothing cached despite having read once — storage was cleared underneath
-    // us. Read again rather than reporting no permissions, which reads as a
-    // revoked account.
+    // Bộ nhớ đệm bị xoá thì đọc lại từ backend, không coi là không có quyền.
     return getAuthorities() ?? (await loadAuthorities(apiUrl));
   }
 
-  // Falls back to the cache on a failed request rather than a refused one: a
-  // network blip should not sign anyone out. `revalidated` stays false so the
-  // next check tries again.
+  // Gọi không được thì dùng bộ nhớ đệm để không đăng xuất vì lỗi mạng. `revalidated` vẫn là false nên lần sau thử
+  // lại.
   return (await loadAuthorities(apiUrl)) ?? getAuthorities();
 }
 
-/**
- * Acts on the stamp a response carried.
- *
- * Called for every API response. Same stamp as the one held: nothing to do,
- * which is the case almost every time. Different: the grants moved, so re-read
- * them — that reload notifies subscribers, which is what re-renders the menu.
- *
- * A missing header means the response did not come from an authenticated
- * request (a login, or the API behind an old build), and says nothing either
- * way.
- */
+/** So phiên bản quyền trong phản hồi với bản đang lưu, khác thì tải lại quyền. Không có header thì bỏ qua. */
 export function reconcileAuthVersion(version: string | null, apiUrl: typeof API_URL) {
   if (!version || version === read(STORAGE_KEYS.authVersion)) {
     return;
   }
-  // Written before the fetch so that the several responses of one page load do
-  // not each queue a reload; `loadAuthorities` will overwrite it with the value
-  // that actually accompanied the codes it fetched.
+  // Ghi trước khi tải để các phản hồi tới cùng lúc không gọi tải thêm lần nữa.
   write(STORAGE_KEYS.authVersion, version);
   void loadAuthorities(apiUrl);
 }
 
 /**
- * Exchanges the stored refresh token for a new pair, at most once at a time.
- *
- * The de-duplication is the point. A dashboard fires several list requests at
- * once, so an expired access token produces several simultaneous 401s. Without
- * this, each would try to refresh, and since the server rotates the refresh
- * token on use, the first would succeed and the rest would present a token that
- * had just been burned — signing the user out in the middle of a working
- * session. Sharing one in-flight promise makes that impossible.
- *
- * Returns the new access token, or `null` if the session is over.
+ * Đổi refresh token lấy cặp token mới, mỗi lúc chỉ chạy một lần. Refresh token chỉ dùng được một lần,
+ * nên nhiều yêu cầu cùng gặp 401 mà tự làm mới riêng thì người dùng bị đăng xuất.
+ * Trả access token mới, hoặc `null` nếu phiên đã hết.
  */
 let inFlightRefresh: Promise<string | null> | null = null;
 
@@ -508,9 +357,7 @@ async function performRefresh(apiUrl: string): Promise<string | null> {
   if (!refreshToken) return null;
 
   try {
-    // Deliberately `fetch` and not the shared ky instance: that instance is the
-    // thing whose 401 handling called us, and routing this through it would put
-    // a refresh inside a refresh.
+    // Dùng `fetch` vì chính ky dùng chung gọi hàm này khi gặp 401.
     const response = await fetch(`${apiUrl}/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -524,16 +371,11 @@ async function performRefresh(apiUrl: string): Promise<string | null> {
 
     const tokens = (await response.json()) as TokenPair;
     saveSession(tokens);
-    // A refresh is the one moment the client is guaranteed to be talking to the
-    // server anyway, so it is where a role change catches up. Nothing waits on
-    // the result: the request that triggered the refresh should not be held up
-    // by a menu that will be right on the next render.
+    // Tiện cập nhật luôn quyền. Không chờ để yêu cầu đang đợi token được gửi lại ngay.
     void loadAuthorities(apiUrl);
     return tokens.accessToken;
   } catch {
-    // A network failure is not proof the session ended, but there is no token
-    // to carry on with either. Clearing sends the user to the login screen,
-    // which is recoverable; leaving a dead token in place is not.
+    // Lỗi mạng cũng xoá phiên, vì không còn token nào dùng được.
     clearSession();
     return null;
   }

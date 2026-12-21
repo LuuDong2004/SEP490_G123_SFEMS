@@ -8,12 +8,12 @@ import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.NotBlank;
 
-/** Payload tạo cơ sở. */
+/** Body tạo cơ sở. */
 public record CampusRequest(
-        // Để trống (hoặc vắng) là để máy chủ cấp theo quy tắc mã; danh mục không có quy tắc thì báo thiếu.
+        // Để trống thì hệ thống tự cấp mã.
         @Text(value = FieldRule.CODE, label = "Mã cơ sở")
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên cơ sở")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
@@ -26,6 +26,6 @@ public record CampusRequest(
         String phone,
         @Text(value = FieldRule.ADDRESS, label = "Địa chỉ")
         String address,
-        /** Không phải trường chính: phân hiệu (true) hay điểm trường (false). */
+        /** Với cơ sở không phải trường chính: true là phân hiệu, false là điểm trường. */
         Boolean branch) implements SchoolOwnedInput {
 }

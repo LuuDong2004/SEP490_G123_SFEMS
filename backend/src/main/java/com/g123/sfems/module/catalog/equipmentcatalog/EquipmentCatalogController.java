@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/equipment_catalogs} — mã quyền {@code equipment_catalogs:*}. */
+/** API danh mục thiết bị {@code /api/equipment_catalogs}, gồm cả thiết bị ngoài danh mục do trường thêm. */
 @RestController
 @RequestMapping("/api/equipment_catalogs")
 public class EquipmentCatalogController extends CatalogController<
@@ -36,9 +36,8 @@ public class EquipmentCatalogController extends CatalogController<
     }
 
     /**
-     * Trường thêm thiết bị NGOÀI danh mục của Sở lúc ghi tăng. Gác bằng quyền lập phiếu nhập (hoặc
-     * sửa thiết bị), không bằng {@code equipment_catalogs:write} — danh mục của Sở vẫn chỉ Sở ghi;
-     * cái được thêm ở đây chỉ thuộc trường của người gọi.
+     * Trường thêm thiết bị ngoài danh mục của Sở. Kiểm bằng quyền lập phiếu ghi tăng hoặc sửa thiết bị, vì trường không có
+     * quyền ghi danh mục của Sở.
      */
     @PostMapping("/school-items")
     @PreAuthorize("hasAnyAuthority('equipment_intakes:write', 'equipment:write')")
@@ -51,10 +50,7 @@ public class EquipmentCatalogController extends CatalogController<
     public record NameCheckResponse(Object same, List<Object> similar) {
     }
 
-    /**
-     * Kiểm tên lúc đang gõ trong hộp "Thêm thiết bị ngoài danh mục" — cùng luật so theo từ với lúc lưu
-     * ({@link EquipmentCatalogService#checkSchoolItemName}). {@code excludeId}: thiết bị đang sửa.
-     */
+    /** Kiểm tên lúc đang gõ ở hộp "Thêm thiết bị ngoài danh mục". {@code excludeId} là thiết bị đang sửa. */
     @GetMapping("/school-items/name-check")
     @PreAuthorize("hasAnyAuthority('equipment_intakes:write', 'equipment:write')")
     public NameCheckResponse checkSchoolItemName(@RequestParam String name,
@@ -65,7 +61,7 @@ public class EquipmentCatalogController extends CatalogController<
                 found.similar().stream().map(c -> respond(c, rowLevel)).toList());
     }
 
-    /** Trường sửa thiết bị ngoài danh mục của chính mình — cùng quyền với lúc thêm. */
+    /** Trường sửa thiết bị ngoài danh mục của chính mình. */
     @PatchMapping("/school-items/{id}")
     @PreAuthorize("hasAnyAuthority('equipment_intakes:write', 'equipment:write')")
     public Object updateSchoolItem(@PathVariable Long id, @Valid @RequestBody SchoolItemRequest request) {
@@ -73,7 +69,7 @@ public class EquipmentCatalogController extends CatalogController<
         return respond(service.updateForSchool(id, request, schoolId), rowLevel);
     }
 
-    /** Như đọc chung, cộng phạm vi trường của thiết bị ngoài danh mục — xem {@link EquipmentCatalogService#getVisible}. */
+    /** Xem một thiết bị, có kiểm phạm vi trường như {@link EquipmentCatalogService#getVisible}. */
     @Override
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority(#root.this.authority('read'))")

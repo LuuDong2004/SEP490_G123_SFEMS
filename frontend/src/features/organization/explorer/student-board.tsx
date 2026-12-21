@@ -11,7 +11,7 @@ import { GENDER_LABELS, type StudentGender } from "@/domains/student/types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-// Cột dàn theo tỉ lệ bề ngang bảng (không cố định rem): màn rộng thì các cột giãn đều, Ghi chú lấy phần còn lại.
+// Độ rộng cột theo tỉ lệ bề ngang bảng, Ghi chú lấy phần còn lại.
 const COLUMNS: MiniColumn[] = [
   {
     header: "Mã HS",
@@ -41,9 +41,8 @@ const COLUMNS: MiniColumn[] = [
 ];
 
 /**
- * Gom theo lớp NHƯNG phân trang thật: máy chủ xếp học sinh theo lớp (thứ tự lớp, mã lớp) rồi số thứ tự, tên — mỗi trang
- * là một khúc liền, dòng tiêu đề lớp vẽ khi lớp đổi (lớp nối từ trang trước ghi "(tiếp)"). Trước đây đọc một lần tối đa
- * 500 em rồi chia nhóm: trường 2.000 em mất học sinh ở nhiều lớp và không có phân trang.
+ * Gom theo lớp nhưng vẫn phân trang ở backend: sắp theo lớp rồi số thứ tự, tên. Lớp nối từ trang trước thì ghi
+ * "(tiếp)".
  */
 const BY_CLASS = (s: any) => ({ key: String(s.class?.id ?? "none"), label: s.class?.name ?? "Chưa gán lớp", icon: <GraduationCap /> });
 const SORTERS = [
@@ -55,8 +54,8 @@ const SORTERS = [
 ];
 
 /**
- * Học sinh của một trường, năm học đang làm việc (ô năm học trên header): gom theo lớp, lọc theo lớp, tìm theo mã hoặc
- * họ tên. Thêm / xem / sửa trong hộp thoại; xoá có hỏi lại. Sĩ số lớp tự đếm sau mỗi lần thêm, chuyển lớp, xoá.
+ * Học sinh của một trường trong năm học đang làm việc: gom và lọc theo lớp, tìm theo mã hoặc họ tên.
+ * Sĩ số lớp tự đếm lại sau mỗi lần thêm, chuyển lớp, xoá.
  */
 export function StudentBoard({
   schoolId,
@@ -80,7 +79,7 @@ export function StudentBoard({
     ],
     [schoolId, yearId],
   );
-  // Chưa biết năm học thì chưa đọc: đọc sớm là hiện lẫn học sinh của mọi năm rồi mới co lại.
+  // Chờ biết năm học rồi mới đọc, tránh hiện lẫn học sinh của mọi năm.
   if (!yearId && (yearsLoading || years.length > 0)) return <Skeleton className="h-64 w-full" />;
   return (
     <MiniTable

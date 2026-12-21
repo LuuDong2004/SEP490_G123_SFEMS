@@ -16,21 +16,17 @@ export type DataTableQuickFilterProps<TData extends BaseRecord> = {
   table: UseTableReturnType<TData, HttpError>;
   placeholder?: string;
   /**
-   * Field name sent to the data provider. `q` is the full-text search field
-   * handled specially by the simple-rest provider (`?q=...`), which is the only
-   * way to match several columns in a single request — this API has no OR
-   * support across separate fields.
+   * Tên tham số gửi lên API. `q` là tìm toàn văn trên nhiều cột trong một lần gọi.
    * @default "q"
    */
   searchField?: string;
   /**
-   * Delay before the filter is pushed to the data provider, so typing does not
-   * fire one request per keystroke.
+   * Thời gian chờ sau khi gõ rồi mới lọc, để không gọi API theo từng phím.
    * @default 400
    */
   debounceMs?: number;
   className?: string;
-  /** Bấm Enter trong ô (vd. màn Thiết bị: gõ đúng một mã thiết bị thì mở thẳng hồ sơ). */
+  /** Bấm Enter trong ô, ví dụ màn Thiết bị mở thẳng hồ sơ khi gõ đúng một mã thiết bị. */
   onEnter?: (value: string) => void;
 };
 
@@ -45,30 +41,26 @@ export function DataTableQuickFilter<TData extends BaseRecord>({
   const t = useTranslate();
   const { setColumnFilters, getState } = table.reactTable;
 
-  // Written through TanStack's columnFilters rather than refineCore.setFilters:
-  // useTable rebuilds the core filters from columnFilters on every change and
-  // drops anything missing from it, so a filter set on the core directly would
-  // be wiped the moment a column or advanced filter changes.
+  // Ghi qua `columnFilters` của TanStack, không dùng `refineCore.setFilters`. `useTable` dựng lại bộ lọc từ
+  // `columnFilters` mỗi lần đổi nên bộ lọc đặt thẳng vào core sẽ bị xoá.
   const entries = getState().columnFilters as unknown as FilterEntry[];
   const activeValue = entries.find((entry) => entry.id === searchField)?.value;
 
-  // Seed from the current filters so a reload (or a shared link, since
-  // syncWithLocation is on) keeps the input filled.
+  // Lấy giá trị đầu từ bộ lọc hiện tại, để tải lại trang hoặc mở liên kết chia sẻ vẫn còn chữ trong ô.
   const [value, setValue] = useState(() =>
     activeValue != null ? String(activeValue) : ""
   );
 
   const isFirstRun = useRef(true);
 
-  // Keep in sync when the filter is removed elsewhere (a chip, "Clear all").
+  // Bộ lọc bị gỡ ở nơi khác (chip lọc, nút xoá lọc) thì ô cũng đổi theo.
   useEffect(() => {
     const next = activeValue != null ? String(activeValue) : "";
     setValue((prev) => (prev === next ? prev : next));
   }, [activeValue]);
 
   useEffect(() => {
-    // Skip the initial run: the input already mirrors the filters, and pushing
-    // an identical filter would reset the page on links pointing at page N.
+    // Bỏ qua lần chạy đầu vì đặt lại bộ lọc giống cũ sẽ đưa trang về 1.
     if (isFirstRun.current) {
       isFirstRun.current = false;
       return;
@@ -96,9 +88,7 @@ export function DataTableQuickFilter<TData extends BaseRecord>({
   }, [value, searchField, debounceMs]);
 
   return (
-    // No width of its own beyond `w-full`. The field's width is a decision
-    // about the row it sits in, not about the field — `ListToolbar` makes it,
-    // and a `max-w-sm` here used to override whatever the row wanted.
+    // Không đặt bề rộng ở đây, hàng công cụ chứa ô quyết định.
     <div className={cn("relative", "w-full", className)}>
       <Search
         className={cn(

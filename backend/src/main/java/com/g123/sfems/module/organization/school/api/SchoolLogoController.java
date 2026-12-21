@@ -25,14 +25,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Logo của trường, lưu thẳng trong database ({@code school_logos}).
- *
- * <p>Hệ thống chưa có kho lưu tệp, và logo là ảnh nhỏ (frontend thu về tối đa
- * 256px trước khi gửi) nên bảng riêng là đủ. Tách khỏi {@code schools} để danh
- * sách trường không kéo theo ảnh.
- *
- * <p>Chỉ nhận PNG / JPEG / WebP — không SVG: SVG là tài liệu có thể chứa script.
- * Phạm vi: xem theo quyền đọc trường, đặt/xoá theo quyền SỬA trường đó.
+ * Logo của trường, lưu trong bảng riêng {@code school_logos} để danh sách trường không kéo theo ảnh.
+ * Không nhận SVG vì có thể chứa script. Xem theo quyền đọc trường, đặt / xoá theo quyền sửa trường đó.
  */
 @RestController
 @RequestMapping("/api/schools/{id}/logo")
@@ -58,8 +52,7 @@ public class SchoolLogoController {
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT content_type, data FROM school_logos WHERE school_id = ?", id);
         if (rows.isEmpty()) {
-            // Chưa có logo là chuyện thường, không phải lỗi: 204 thay vì 404, khỏi một dòng lỗi đỏ trên console mỗi
-            // lần mở màn trường (E2E-29). Giao diện coi 204 là "chưa có logo".
+            // Chưa có logo là bình thường nên trả 204, trả 404 sẽ hiện lỗi đỏ trên console mỗi lần mở màn Trường.
             return ResponseEntity.noContent().build();
         }
         Map<String, Object> row = rows.getFirst();
@@ -69,7 +62,7 @@ public class SchoolLogoController {
                 .body((byte[]) row.get("data"));
     }
 
-    /** 300 KB ảnh là khoảng 410 nghìn ký tự base64, cộng phần đầu "data:image/…;base64,". */
+    /** 300 KB ảnh là khoảng 410 nghìn ký tự base64, cộng phần đầu "data:image/…". */
     public record LogoRequest(@Size(max = 450_000, message = "Logo tối đa 300 KB") String dataUrl) {
     }
 

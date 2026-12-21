@@ -18,11 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Tệp Excel của MỘT kế hoạch mua sắm: trang chi tiết theo dòng đề xuất (trường, thiết bị, số đề nghị, số đưa
- * vào kế hoạch, đơn giá, thành tiền) và trang tổng hợp theo thiết bị. Cùng số với màn hình, vì cùng đọc
- * {@link ProcurementPlanService#detail}: thành tiền tính theo số đưa vào kế hoạch.
- */
+/** Xuất Excel một kế hoạch mua sắm: trang chi tiết theo dòng đề xuất và trang tổng hợp theo thiết bị. */
 final class ProcurementPlanExcel {
 
     private static final Locale VI = Locale.forLanguageTag("vi-VN");

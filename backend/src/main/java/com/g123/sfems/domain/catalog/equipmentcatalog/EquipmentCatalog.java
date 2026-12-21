@@ -26,15 +26,9 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
 /**
- * Danh mục thiết bị (nhóm thiết bị): cây phân cấp
- * mà mỗi thiết bị của trường sẽ thuộc về một nút.
- *
- * <p>Cha–con qua {@link #parent}; service chặn vòng lặp (một nhóm không thể
- * nằm dưới chính nó hay dưới con cháu của nó).
- *
- * <p>{@link #ownerSchool} để trống là danh mục của Sở, mọi trường dùng. Có giá trị là thiết bị
- * NGOÀI danh mục của riêng trường ấy (tự làm, tài trợ, mua ngoài danh mục), do trường tự thêm lúc
- * ghi tăng — khi đó {@link #origin} bắt buộc. Trường khác không thấy nó.
+ * Danh mục thiết bị dạng cây, mỗi thiết bị của trường thuộc một nhóm. Service chặn vòng lặp cha con.
+ * {@link #ownerSchool} trống là danh mục của Sở, mọi trường dùng. Có giá trị là thiết bị ngoài danh mục do riêng
+ * trường đó thêm, khi đó {@link #origin} bắt buộc và trường khác không thấy.
  */
 @Entity
 @Table(name = "equipment_catalogs")
@@ -45,17 +39,10 @@ public class EquipmentCatalog extends CatalogEntity {
     private String teachingCode;
 
     /**
-     * Nhóm cha. EAGER kéo theo cả chuỗi tổ tiên, nhưng cây chỉ vài tầng — đổi
-     * lại DTO đọc được nhóm cha sau khi transaction đóng.
+     * Nhóm cha. LAZY để nạp một nhóm không kéo theo cả chuỗi tổ tiên, chỗ nào cần thì
+     * {@code EquipmentCatalogService.loadForResponse} nạp.
+     * Các liên kết ở lớp này dùng SELECT riêng vì JOIN lồng nhiều tầng làm màn Thiết bị chậm hẳn.
      */
-    // Nạp bằng SELECT riêng thay vì JOIN: nhóm thiết bị tự trỏ vào cha, và cùng
-    // với năm liên kết EAGER bên dưới, Hibernate dựng một câu JOIN lồng nhiều
-    // tầng cho mỗi lần chạm tới danh mục. Đo được 53 giây cho 12 tài sản trên
-    // màn Thiết bị. Mỗi liên kết một SELECT nhỏ thì tổng chi phí tuyến tính.
-    //
-    // LAZY: EAGER thì nạp một nhóm là nạp cả chuỗi cha của nó, cho MỌI tài sản của mọi dòng phiếu. Chỉ
-    // phản hồi của /api/equipment_catalogs (một tầng) và phép kiểm vòng (trong giao dịch) đọc nó —
-    // EquipmentCatalogService.loadForResponse nạp tầng đó.
     @ManyToOne(fetch = FetchType.LAZY)
     @Fetch(FetchMode.SELECT)
     @JoinColumn(name = "parent_id")
@@ -72,12 +59,9 @@ public class EquipmentCatalog extends CatalogEntity {
     private Subject subject;
 
     /**
-     * Các môn THÊM ngoài môn chính ({@link #subject}) — thiết bị dùng cho nhiều môn (108). Môn chính vẫn
-     * là thứ quyết định mã dạy học trong mã tài sản và mọi phép cộng theo môn; tập này chỉ để tra cứu
-     * và hiển thị. {@code SUBSELECT}: một trang danh sách tốn thêm đúng một câu truy vấn, không phải N.
+     * Các môn thêm ngoài môn chính ({@link #subject}), chỉ để tra cứu và hiển thị. Mã thiết bị và phép cộng theo môn
+     * vẫn dùng môn chính. {@code SUBSELECT}: cả trang danh sách tốn một câu truy vấn cho mỗi bảng nối.
      */
-    // LAZY (cả ba bảng nối): chỉ phản hồi danh mục / hồ sơ tài sản và vài phép kiểm trong giao dịch đọc.
-    // SUBSELECT nên chạm một tập là nạp tập đó cho mọi nhóm của cùng câu truy vấn.
     @ManyToMany(fetch = FetchType.LAZY)
     @Fetch(FetchMode.SUBSELECT)
     @JoinTable(name = "equipment_catalog_subjects",
@@ -95,9 +79,7 @@ public class EquipmentCatalog extends CatalogEntity {
     @JoinColumn(name = "education_level_id")
     private EducationLevel educationLevel;
 
-    /** Các cấp học THÊM ngoài cấp chính ({@link #educationLevel}) — thiết bị dùng cho nhiều cấp (114). */
-    // LAZY (cả ba bảng nối): chỉ phản hồi danh mục / hồ sơ tài sản và vài phép kiểm trong giao dịch đọc.
-    // SUBSELECT nên chạm một tập là nạp tập đó cho mọi nhóm của cùng câu truy vấn.
+    /** Các cấp học thêm ngoài cấp chính ({@link #educationLevel}). */
     @ManyToMany(fetch = FetchType.LAZY)
     @Fetch(FetchMode.SUBSELECT)
     @JoinTable(name = "equipment_catalog_levels",
@@ -115,9 +97,7 @@ public class EquipmentCatalog extends CatalogEntity {
     @JoinColumn(name = "grade_id")
     private Grade grade;
 
-    /** Các khối lớp THÊM ngoài khối chính ({@link #grade}) — thiết bị dùng cho nhiều khối (114). */
-    // LAZY (cả ba bảng nối): chỉ phản hồi danh mục / hồ sơ tài sản và vài phép kiểm trong giao dịch đọc.
-    // SUBSELECT nên chạm một tập là nạp tập đó cho mọi nhóm của cùng câu truy vấn.
+    /** Các khối lớp thêm ngoài khối chính ({@link #grade}). */
     @ManyToMany(fetch = FetchType.LAZY)
     @Fetch(FetchMode.SUBSELECT)
     @JoinTable(name = "equipment_catalog_grades",
@@ -146,71 +126,55 @@ public class EquipmentCatalog extends CatalogEntity {
     private TrackingType trackingType = TrackingType.SERIAL;
 
     /**
-     * Loại tài sản để hạch toán (TSCĐ / CCDC / vật tư / hoá chất).
-     *
-     * <p>Ở đây chứ không phải chỉ trên từng tài sản: "ống nghiệm là vật tư" là
-     * tính chất của MẶT HÀNG, không phải của riêng cái ống nghiệm phòng 5. Khai
-     * lại cho từng tài sản là mời hai cái cùng nhóm hạch toán khác nhau — và
-     * người nhập không có cách nào biết cái trước đã chọn gì.
-     *
-     * <p>Để trống nghĩa là nhóm chưa khai; form thiết bị khi đó không điền hộ,
-     * người nhập tự chọn như trước.
+     * Loại tài sản để hạch toán, khai ở nhóm để các thiết bị cùng nhóm không hạch toán khác nhau.
+     * Trống thì form thiết bị không điền sẵn, người nhập tự chọn.
      */
     @Enumerated(EnumType.STRING)
     @Column(name = "asset_category", length = 30)
     private AssetCategory assetCategory;
 
-    /**
-     * Vật lý / phần mềm / hỗ trợ học tập — nhóm LT của mã tài sản (TB/PM/HL).
-     *
-     * <p>Cùng lý do: một nhóm thiết bị không lúc là phần mềm lúc là máy móc.
-     */
+    /** Vật lý, phần mềm hay hỗ trợ học tập. Đây là nhóm TB / PM / HL trong mã thiết bị. */
     @Enumerated(EnumType.STRING)
     @Column(name = "physical_or_digital", length = 30)
     private PhysicalDigitalType physicalOrDigital;
 
-    /** Thuộc danh mục thiết bị tối thiểu (theo thông tư) hay ngoài danh mục. */
+    /** Thuộc danh mục thiết bị tối thiểu theo thông tư hay không. */
     @Column(name = "minimum_required", nullable = false)
     private Boolean minimumRequired = Boolean.FALSE;
 
     /**
-     * Mã trong danh mục do cấp chủ quản ban hành, tách khỏi {@code code} là mã
-     * trường tự đặt: đổi mã nội bộ không được làm mất đường ghép số liệu gửi
-     * lên với danh mục gốc.
+     * Mã trong danh mục do cấp trên ban hành. Tách khỏi {@code code} để đổi mã nội bộ không làm mất đường ghép số liệu.
      */
     @Column(name = "statistical_code", length = 64)
     private String statisticalCode;
 
-    /** Căn cứ pháp lý của định mức — "Thông tư 38/2011/TT-BGDĐT"… */
+    /** Căn cứ pháp lý của định mức, ví dụ "Thông tư 38/2011/TT-BGDĐT". */
     @Column(name = "legal_basis", length = 255)
     private String legalBasis;
 
-    /** Mô tả / yêu cầu kỹ thuật — với thiết bị tối thiểu là cột "Mô tả chi tiết" của phụ lục. */
+    /** Mô tả, yêu cầu kỹ thuật. Với thiết bị tối thiểu là cột "Mô tả chi tiết" của phụ lục. */
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    /** Đối tượng sử dụng; hai cờ vì rất nhiều thiết bị dùng cho cả hai. */
+    /** Đối tượng sử dụng, tách hai cờ vì nhiều thiết bị dùng cho cả giáo viên và học sinh. */
     @Column(name = "used_by_teacher", nullable = false)
     private Boolean usedByTeacher = Boolean.FALSE;
 
     @Column(name = "used_by_student", nullable = false)
     private Boolean usedByStudent = Boolean.FALSE;
 
-    /**
-     * Trường sở hữu thiết bị ngoài danh mục; {@code null} là danh mục của Sở. SELECT riêng như
-     * các liên kết khác — danh sách trả kèm tên trường.
-     */
+    /** Trường sở hữu thiết bị ngoài danh mục, {@code null} là danh mục của Sở. */
     @ManyToOne(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
     @JoinColumn(name = "owner_school_id")
     private School ownerSchool;
 
-    /** Nguồn gốc — bắt buộc khi {@link #ownerSchool} có giá trị (CHECK ở database). */
+    /** Nguồn gốc, bắt buộc khi {@link #ownerSchool} có giá trị (database có CHECK). */
     @Enumerated(EnumType.STRING)
     @Column(name = "origin", length = 30)
     private CatalogOrigin origin;
 
-    /** Giáo viên tự chế tạo — có báo cáo riêng, không nằm trong danh mục mua sắm. */
+    /** Giáo viên tự làm. Có báo cáo riêng, không nằm trong danh mục mua sắm. */
     @Column(name = "self_made", nullable = false)
     private Boolean selfMade = Boolean.FALSE;
 

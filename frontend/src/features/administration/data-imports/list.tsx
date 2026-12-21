@@ -36,12 +36,12 @@ function fileSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
 }
 
-/** Trần của máy chủ (`OnboardingController.MAX_UPLOAD`). */
+/** Giới hạn dung lượng tệp, bằng `OnboardingController.MAX_UPLOAD` ở backend. */
 const MAX_UPLOAD = 10 * 1024 * 1024;
 
 /**
- * Kiểm tệp ngay khi chọn, khỏi tải lên mới biết. Xlsx là tệp zip nên hai byte đầu phải là "PK": tệp .xls hay tệp khác
- * đổi đuôi thành .xlsx bị bắt ở đây. Máy chủ vẫn kiểm lại, kể cả nội dung các trang tính.
+ * Kiểm tệp ngay khi chọn. Xlsx là tệp zip nên hai byte đầu phải là "PK", tệp khác đổi đuôi sẽ bị bắt ở đây. Backend
+ * vẫn kiểm lại.
  */
 async function fileProblem(f: File): Promise<string | null> {
   if (!f.name.toLowerCase().endsWith(".xlsx")) return "Chỉ nhận tệp Excel .xlsx.";
@@ -71,7 +71,10 @@ const UPLOAD_TITLE: Record<ImportKind, string> = {
   wards: "Tải danh mục phường/xã",
 };
 
-/** Loại dữ liệu tài khoản được nhập: dữ liệu của trường luôn có; danh mục dùng chung khi có quyền sửa danh mục đó. */
+/**
+ * Các loại dữ liệu tài khoản được nhập: dữ liệu của trường luôn có, danh mục dùng chung khi có quyền sửa danh mục
+ * đó.
+ */
 function useKinds(): ImportKind[] {
   const canSchools = useCan({ resource: "schools", action: "create" }).data?.can ?? false;
   const canWards = useCan({ resource: "wards", action: "create" }).data?.can ?? false;
@@ -79,9 +82,8 @@ function useKinds(): ImportKind[] {
 }
 
 /**
- * Tệp mẫu. Dữ liệu của trường: có {@code school} thì tệp ĐIỀN SẴN của trường đó (danh mục thiết bị tối thiểu, số phải có,
- * dữ liệu đã có); không có thì máy chủ lấy trường của tài khoản, tài khoản không gắn trường được mẫu chung (vẫn đủ
- * danh mục thiết bị tối thiểu, chưa có số phải có).
+ * Tệp mẫu theo loại dữ liệu. Với dữ liệu của trường, có `school` thì tải tệp điền sẵn của trường đó.
+ * Không có thì backend lấy trường của tài khoản, tài khoản không gắn trường nhận mẫu chung.
  */
 function templateOf(kind: ImportKind, school?: { id: number; name: string } | null) {
   if (kind !== "school_data") {
@@ -98,7 +100,8 @@ const DEACTIVATE_LABEL: Partial<Record<ImportKind, string>> = {
 };
 
 /**
- * Tải tệp vào vùng chờ, rồi mở lô vừa tạo. LOẠI dữ liệu là tab đang chọn trên màn danh sách. Mỗi lần mở là một lần gắn mới (key), nên không còn sót tệp của lần trước.
+ * Hộp tải tệp vào vùng chờ, xong thì mở lô vừa tạo. Loại dữ liệu là tab đang chọn. Mỗi lần mở gắn mới bằng key nên
+ * không sót tệp của lần trước.
  */
 function UploadDialog({ kind, open, setOpen }: { kind: ImportKind; open: boolean; setOpen: (v: boolean) => void }) {
   const go = useGo();
@@ -124,7 +127,7 @@ function UploadDialog({ kind, open, setOpen }: { kind: ImportKind; open: boolean
     if (ready) void pick(e.dataTransfer.files?.[0]);
   };
 
-  // Chỉ để biết tài khoản thấy mấy trường: tài khoản của một trường thì trường nhận là chính trường đó.
+  // Kiểm tra tài khoản thấy mấy trường: chỉ một thì trường nhận là chính trường đó.
   const { result: visible } = useList<{ id: number }>({ resource: "schools", pagination: { pageSize: 2 } });
   const onlySchool = visible?.total === 1 ? String(visible.data[0].id) : "";
   const school = picked ? String(picked.id) : onlySchool;
@@ -143,7 +146,7 @@ function UploadDialog({ kind, open, setOpen }: { kind: ImportKind; open: boolean
       setOpen(false);
       go({ to: `/data-imports/${batch.id}` });
     } catch (error) {
-      // Lỗi của tệp (không nhận ra trang nào…) hiện ngay dưới ô tệp, không phải thông báo góc màn hình.
+      // Lỗi của tệp hiện ngay dưới ô tệp.
       setProblem(await errorMessage(error));
     } finally {
       setBusy(false);
@@ -164,7 +167,7 @@ function UploadDialog({ kind, open, setOpen }: { kind: ImportKind; open: boolean
             {catalog || onlySchool ? null : (
               <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
                 <Label>Trường</Label>
-                {/* Hơn nghìn trường: chọn trong hộp có ô tìm, lọc cấp học và phân trang, không phải danh sách xổ xuống. */}
+                {/* Có hơn nghìn trường nên chọn trong hộp có ô tìm và phân trang. */}
                 <SchoolPickerField value={picked} onChange={setPicked} />
               </div>
             )}
@@ -181,15 +184,12 @@ function UploadDialog({ kind, open, setOpen }: { kind: ImportKind; open: boolean
                     <p className="truncate text-sm font-medium" title={file.name}>{file.name}</p>
                     <p className="text-muted-foreground text-xs tabular-nums">{fileSize(file.size)}</p>
                   </div>
-                  {/* Nút "Đổi tệp" */}
                   <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => input.current?.click()}>Đổi tệp</Button>
-                  {/* Nút "Bỏ tệp" */}
                   <Button type="button" variant="ghost" size="icon-sm" disabled={busy} aria-label="Bỏ tệp" onClick={() => setFile(null)}>
                     <X />
                   </Button>
                 </div>
               ) : (
-                // Nút "Chọn tệp / hoặc kéo thả vào đây"
                 <button type="button" disabled={!ready} onClick={() => input.current?.click()}
                   onDragOver={(e) => { e.preventDefault(); if (ready) setDrag(true); }}
                   onDragLeave={() => setDrag(false)}
@@ -217,7 +217,6 @@ function UploadDialog({ kind, open, setOpen }: { kind: ImportKind; open: boolean
                   {DEACTIVATE_LABEL[kind]}
                 </Label>
               ) : <span />}
-              {/* Nút "Tệp mẫu điền sẵn của trường / Tệp mẫu" */}
               <button type="button" className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
                 onClick={() => void templateOf(kind, picked)}>
                 <Download className="size-3.5" />
@@ -226,9 +225,7 @@ function UploadDialog({ kind, open, setOpen }: { kind: ImportKind; open: boolean
             </div>
           </div>
           <DialogFooter>
-            {/* Nút "Đóng" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Đóng</Button>
-            {/* Nút "Đang tải lên… / Tải lên" */}
             <Button type="button" disabled={!file || !ready || busy} onClick={() => void send()}>
               {busy ? "Đang tải lên…" : "Tải lên"}
             </Button>
@@ -240,8 +237,8 @@ function UploadDialog({ kind, open, setOpen }: { kind: ImportKind; open: boolean
 }
 
 /**
- * Nhập dữ liệu đầu vào: danh sách các lô. Mỗi lô là một tệp của một trường đã đọc vào vùng chờ — sửa được
- * trên hệ thống trước khi ghi, ghi rồi vẫn hoàn tác được khi dữ liệu chưa được dùng.
+ * Màn nhập dữ liệu: danh sách các lô. Mỗi lô là một tệp đã đọc vào vùng chờ, sửa được trước khi ghi và hoàn tác
+ * được khi dữ liệu chưa dùng.
  */
 export const DataImports = () => {
   const go = useGo();
@@ -249,11 +246,11 @@ export const DataImports = () => {
   const mayDelete = useCan({ resource: "data_imports", action: "delete" }).data?.can ?? false;
   const { open: notify } = useNotification();
   const queryClient = useQueryClient();
-  // Lô đang chờ ghi muốn xoá (hộp xác nhận); lô đã ghi thì hoàn tác trong lô, không xoá ở đây.
+  // Lô chờ ghi đang hỏi xoá. Lô đã ghi thì hoàn tác trong lô.
   const [removing, setRemoving] = useState<ImportBatch | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
   const kinds = useKinds();
-  // Tab loại dữ liệu: lọc bảng, và là loại của "Tải tệp mẫu" / "Tải tệp lên" — không chọn lại trong menu nút.
+  // Tab loại dữ liệu: lọc bảng và quyết định loại của "Tải tệp mẫu", "Tải tệp lên".
   const [tab, setTab] = useState<ImportKind>("school_data");
   const kind = kinds.includes(tab) ? tab : "school_data";
   const [upload, setUpload] = useState<{ seq: number; open: boolean }>({ seq: 0, open: false });
@@ -262,7 +259,7 @@ export const DataImports = () => {
   useEffect(() => setPage(1), [kind, pageSize]);
   const { data, isLoading } = useQuery<{ rows: ImportBatch[]; total: number }>({
     queryKey: [...BATCHES_KEY, kind, page, pageSize],
-    // Lật trang thì trang cũ đứng yên tới khi trang mới về; đổi loại dữ liệu thì không giữ dòng của loại kia.
+    // Lật trang thì giữ trang cũ tới khi trang mới về. Đổi loại dữ liệu thì không giữ.
     placeholderData: (previous, query) => (query?.queryKey[BATCHES_KEY.length] === kind ? previous : undefined),
     queryFn: async ({ signal }) => {
       const res = await kyInstance.get("data_imports", { signal,
@@ -276,11 +273,11 @@ export const DataImports = () => {
     queryFn: ({ signal }) => kyInstance.get("data_imports/counts", { signal }).json<Partial<Record<ImportKind, number>>>(),
   });
   const batches = data?.rows ?? [];
-  // Trường đã khoá khai thiết bị ban đầu: trang Thiết bị của tệp không ghi nữa (máy chủ đánh dấu bỏ qua từng dòng).
+  // Trường đã khoá khai thiết bị ban đầu thì trang Thiết bị của tệp không ghi nữa.
   const lockedAt = useOpeningBalance().data?.closedAt ?? null;
   const total = data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  // Xoá lô cuối của trang cuối: lùi về trang còn dòng.
+  // Xoá lô cuối của trang cuối thì lùi về trang còn dòng.
   useEffect(() => {
     if (data && page > pageCount) setPage(pageCount);
   }, [data, page, pageCount]);
@@ -305,11 +302,9 @@ export const DataImports = () => {
     <ListView>
       <ListViewHeader canCreate={false} actions={
         <>
-          {/* Nút "Tải tệp mẫu" */}
           <Button type="button" variant="outline" onClick={() => void templateOf(kind)}><Download />Tải tệp mẫu</Button>
           {mayWrite ? (
             <>
-              {/* Nút "Tải tệp lên" */}
               <Button type="button" onClick={() => setUpload((u) => ({ seq: u.seq + 1, open: true }))}><Upload />Tải tệp lên</Button>
               <UploadDialog key={upload.seq} kind={kind} open={upload.open}
                 setOpen={(v) => setUpload((u) => ({ ...u, open: v }))} />
@@ -376,7 +371,6 @@ export const DataImports = () => {
                   <TableRow key={b.id} className={cn("group/row", LIFT_ROW, "cursor-pointer")} onClick={() => go({ to: `/data-imports/${b.id}` })}>
                     {schoolCol ? <TableCell className="font-medium">{b.school?.name ?? <span className="text-muted-foreground">Chưa gắn trường</span>}</TableCell> : null}
                     <TableCell className="max-w-56 truncate">{b.fileName}</TableCell>
-                    {/* Vai trò người tải lên; họ tên khi rê chuột. */}
                     <TableCell className="text-muted-foreground max-w-56 truncate text-sm" title={b.createdBy ?? undefined}>
                       {b.createdByRole ?? b.createdBy ?? "Không rõ"}
                     </TableCell>
@@ -393,9 +387,8 @@ export const DataImports = () => {
                     </TableCell>
                     {mayDelete ? (
                       <TableCell className="w-12 text-right">
-                        {/* Chỉ lô đang chờ ghi xoá được; lô đã ghi thì vào lô bấm Hoàn tác. */}
+                        {/* Chỉ xoá được lô chờ ghi. Lô đã ghi thì vào lô bấm Hoàn tác. */}
                         {b.status === "DRAFT" ? (
-                          // Nút "Xoá lô …"
                           <Button type="button" variant="ghost" size="icon-sm" title="Xoá lô" aria-label={`Xoá lô ${b.fileName}`}
                             className="text-muted-foreground hover:text-destructive-text"
                             onClick={(e) => { e.stopPropagation(); setRemoving(b); }}>
@@ -409,7 +402,6 @@ export const DataImports = () => {
               })}
             </TableBody>
           </Table>
-          {/* Trống: đứng giữa phần còn lại của khung, cùng kiểu ô trống của bảng chung. */}
           {!isLoading && batches.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-10 text-center">
               <span className="bg-accent text-muted-foreground mb-1 flex size-14 items-center justify-center rounded-full">

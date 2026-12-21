@@ -4,11 +4,9 @@ import { FUNDING_LABELS, FUNDING_OPTIONS } from "@/domains/equipment/types";
 const NONE = "__none__";
 
 /**
- * Ô chọn NGUỒN KINH PHÍ — năm nguồn chuẩn của danh mục. `allowed` thu hẹp lựa chọn theo nguồn hình
- * thành đang chọn (luật của máy chủ, `useOriginRules`); vắng thì hiện cả danh mục.
- *
- * Giá trị đang có mà KHÔNG còn nằm trong `allowed` vẫn hiện (kèm "không còn phù hợp") — Radix `Select`
- * không vẽ được giá trị thiếu mục tương ứng, và một ô đã có dữ liệu trông như ô trống là lỗi khó thấy nhất.
+ * Ô chọn nguồn kinh phí. `allowed` giới hạn theo nguồn hình thành đang chọn (`useOriginRules`), không có thì
+ * hiện cả danh mục. Giá trị đang có mà không nằm trong `allowed` vẫn hiện kèm chữ "không còn phù hợp", nếu
+ * không ô trông như trống.
  */
 export function FundingSelect({ value, onChange, allowed, placeholder = "Vui lòng chọn nguồn kinh phí", disabled, invalid, clearable }: {
   value: string | null | undefined;
@@ -26,8 +24,8 @@ export function FundingSelect({ value, onChange, allowed, placeholder = "Vui lò
     <Select
       value={value ?? ""}
       onValueChange={(v) => {
-        // Radix bắn `""` khi màn sửa nạp giá trị lúc chưa khớp mục nào — nhận vào là xoá nguồn kinh phí
-        // của bản ghi, và máy chủ trả 400 vì "" không phải một nguồn. Không mục nào mang value rỗng.
+        // Radix gọi với `""` khi màn sửa nạp giá trị mà chưa khớp mục nào. Nhận giá trị đó sẽ xoá nguồn kinh phí
+        // của bản ghi.
         if (v === "") return;
         onChange(v === NONE ? null : v);
       }}

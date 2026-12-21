@@ -3,7 +3,7 @@ import { useRef, useState, type DragEvent, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-/** Biểu tượng theo loại tệp — nhìn là biết ảnh / bảng tính / PDF / văn bản. */
+/** Biểu tượng theo loại tệp. */
 export function FileTypeIcon({ name, type }: { name: string; type?: string | null }) {
   const t = type ?? "";
   const n = name.toLowerCase();
@@ -13,7 +13,7 @@ export function FileTypeIcon({ name, type }: { name: string; type?: string | nul
   return <FileText className="text-muted-foreground size-5" />;
 }
 
-/** Một tệp trong ô: biểu tượng, tên (bấm để xem), dòng phụ (cỡ · lúc tải) và các nút bên phải. */
+/** Một tệp trong ô: biểu tượng, tên (bấm để xem), dòng phụ và các nút bên phải. */
 export type FileDropItem = {
   key: string;
   name: string;
@@ -24,31 +24,28 @@ export type FileDropItem = {
 };
 
 /**
- * Ô tệp dạng TRƯỜNG FORM (hoá đơn, biên bản của phiếu): nhãn như nhãn các ô khác (dấu * khi bắt buộc), giới hạn tệp
- * bên phải nhãn; chưa có tệp thì một vùng viền đứt — kéo thả vào hoặc bấm để chọn; có tệp thì lưới thẻ tệp, ô cuối là
- * "Thêm tệp" (cũng nhận kéo thả). Thả tệp lên bất kỳ chỗ nào của ô đều nhận.
- *
- * Chỉ vẽ; nơi gọi giữ tệp (chờ lưu: `PendingAttachments`, đã lưu: `AttachmentsPanel`) và quyết định thêm / xoá.
+ * Ô tệp dạng trường của form, nhận kéo thả hoặc bấm chọn. Chỉ lo phần hiển thị, nơi gọi giữ danh sách tệp:
+ * `PendingAttachments` khi chưa lưu, `AttachmentsPanel` khi đã lưu.
  */
 export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp", hint, items, onAdd, busy, disabled, compact }: {
   label: string;
   required?: boolean;
   /** Chữ nhỏ bên phải nhãn. */
   limit?: string;
-  /** Dòng phụ trong vùng trống, vd. "Bản đã ký, đóng dấu · tải lên khi lưu phiếu". */
+  /** Dòng phụ trong vùng trống. */
   hint?: string;
   items: FileDropItem[];
   onAdd: (files: File[]) => void;
   busy?: boolean;
-  /** Chỉ xem: không có vùng thả, không có ô "Thêm tệp". */
+  /** Chỉ xem, không thêm được tệp. */
   disabled?: boolean;
-  /** Vùng thả MỘT DÒNG (ô tệp nằm trong khối khác, vd. tệp của từng hoá đơn) thay cho ô cao. */
+  /** Vùng thả một dòng, dùng khi ô nằm trong khối khác (tệp của từng hoá đơn). */
   compact?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const pick = () => {
-    // Xoá giá trị cũ TRƯỚC khi mở, để chọn lại đúng tệp vừa bỏ vẫn nhận.
+    // Xoá giá trị cũ trước khi mở để chọn lại đúng tệp vừa bỏ vẫn nhận.
     if (input.current) input.current.value = "";
     input.current?.click();
   };
@@ -71,14 +68,12 @@ export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp
     disabled ? "cursor-default" : "hover:border-primary/50 hover:bg-primary/5 cursor-pointer",
     over && "border-primary bg-primary/5", busy && "pointer-events-none opacity-60");
 
-  // Gọn: chia cột theo bề rộng THẬT của khung (hộp hẹp một cột, thẻ rộng nhiều cột), không theo khổ màn — trong hộp
-  // thoại hẹp, `xl:grid-cols-3` bóp mỗi ô còn vài chữ.
+  // Kiểu gọn chia cột theo bề rộng của khung, không theo màn hình, vì khung có thể nằm trong hộp thoại hẹp.
   const list = (
     <ul className={compact ? "grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-2" : "grid gap-2 sm:grid-cols-2 xl:grid-cols-3"}>
       {items.map((f) => (
         <li key={f.key} className="bg-card hover:border-primary/40 flex min-w-0 items-center gap-2.5 rounded-lg border py-2 ps-2.5 pe-1.5 transition-colors">
           <span className="bg-surface-subtle flex size-9 shrink-0 items-center justify-center rounded-md border">{f.icon}</span>
-          {/* Nút "Xem …" */}
           <button type="button" className="min-w-0 flex-1 text-left" title={`Xem ${f.name}`} onClick={f.onOpen}>
             <span className="hover:text-primary block truncate text-sm font-medium">{f.name}</span>
             <span className="text-muted-foreground block truncate text-xs tabular-nums">{f.meta}</span>
@@ -89,8 +84,7 @@ export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp
     </ul>
   );
 
-  // Gọn (tệp của từng hoá đơn): MỘT hàng — nhãn, nút chọn tệp (cũng nhận kéo thả), chữ phụ; có tệp thì danh sách ở dưới.
-  // Không vùng thả chạy hết bề ngang (trưởng nhóm 14/11/2026, CLAUDE.md "không dài ngoằng").
+  // Kiểu gọn: nhãn và nút chọn tệp trên một hàng, danh sách tệp ở dưới.
   if (compact) {
     return (
       <div className={cn("grid gap-2 rounded-lg", over && "bg-primary/5")} {...drop}>
@@ -102,9 +96,8 @@ export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp
           </span>
           <input ref={input} type="file" multiple className="hidden"
             onChange={(e) => { if (e.target.files?.length) onAdd(Array.from(e.target.files)); }} />
-          {/* Nút ở BÊN PHẢI, không dòng chữ phụ (trưởng nhóm 14/11/2026) — gợi ý, giới hạn tệp nằm trong chú thích nút. */}
+          {/* Gợi ý và giới hạn tệp hiện khi rê chuột lên nút. */}
           {disabled ? (items.length ? null : <span className="text-muted-foreground ms-auto text-sm">Chưa có tệp nào.</span>) : (
-            // Nút "Thêm tệp / Chọn hoặc kéo thả tệp"
             <button type="button" onClick={pick} title={[hint, limit].filter(Boolean).join(" · ")}
               className={cn(zone, "bg-card text-primary ms-auto items-center gap-2 px-3 py-1.5 text-sm font-medium")}>
               <Upload className="size-4" />
@@ -134,7 +127,6 @@ export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp
         disabled ? (
           <p className="text-muted-foreground rounded-lg border border-dashed px-3 py-2.5 text-sm">Chưa có tệp nào.</p>
         ) : (
-          // Nút "Kéo thả tệp vào đây hoặc / chọn tệp"
           <button type="button" onClick={pick} className={cn(zone, "bg-card flex-col items-center justify-center gap-1.5 px-4 py-5 text-center")}>
             <span className="bg-muted text-muted-foreground flex size-9 items-center justify-center rounded-full">
               <Upload className="size-4" />
@@ -150,7 +142,6 @@ export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp
           {items.map((f) => (
             <li key={f.key} className="bg-card hover:border-primary/40 flex min-w-0 items-center gap-2.5 rounded-lg border py-2 ps-2.5 pe-1.5 transition-colors">
               <span className="bg-surface-subtle flex size-9 shrink-0 items-center justify-center rounded-md border">{f.icon}</span>
-              {/* Nút "Xem …" */}
               <button type="button" className="min-w-0 flex-1 text-left" title={`Xem ${f.name}`} onClick={f.onOpen}>
                 <span className="hover:text-primary block truncate text-sm font-medium">{f.name}</span>
                 <span className="text-muted-foreground block truncate text-xs tabular-nums">{f.meta}</span>
@@ -160,7 +151,6 @@ export function FileDrop({ label, required, limit = "Tối đa 10 MB mỗi tệp
           ))}
           {disabled ? null : (
             <li className="min-h-[3.375rem]">
-              {/* Nút "Thêm tệp" */}
               <button type="button" onClick={pick} className={cn(zone, "text-muted-foreground hover:text-primary size-full items-center justify-center gap-2 text-sm")}>
                 <Upload className="size-4" />
                 Thêm tệp

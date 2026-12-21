@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/schools} — resource {@code schools} của màn quản trị. */
+/** API trường {@code /api/schools}. */
 @RestController
 @RequestMapping("/api/schools")
 public class SchoolController {

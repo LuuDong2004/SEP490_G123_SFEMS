@@ -43,11 +43,7 @@ import { PasswordRules } from "@/shared/components/form/password-rules";
 import { passwordOk } from "@/shared/lib/password-policy";
 import { inputModeOf, maxLengthOf, mergeRules, textRules } from "@/shared/lib/field-rules";
 
-/**
- * The create payload, which is `UserRequest` on the backend rather than the
- * `UserResponse` shape the rest of the resource speaks. Naming it keeps the
- * defaults below and the submit handler agreeing on one type.
- */
+/** Dữ liệu gửi khi tạo tài khoản, khớp `UserRequest` ở backend. */
 type UserFormValues = {
   username: string;
   email: string;
@@ -60,10 +56,7 @@ type UserFormValues = {
   profile: Partial<UserProfile>;
 };
 
-/**
- * Annotated rather than inferred, so `status` widens to the union instead of
- * being pinned to the literal "active" the object happens to start with.
- */
+/** Giá trị mặc định của form tạo. */
 const DEFAULT_VALUES: UserFormValues = {
   username: "",
   email: "",
@@ -71,35 +64,27 @@ const DEFAULT_VALUES: UserFormValues = {
   password: "",
   status: "active",
   roles: [],
-  // `{ id: null }` chứ không bỏ trống: đó là hình dạng mà API đọc thành "không
-  // thuộc trường nào", và nó giữ giá trị của ô chọn luôn là một object ổn định.
+  // `{ id: null }` là "không thuộc trường nào" theo API.
   school: { id: null },
   managingBody: { id: null },
   profile: {},
 };
 
-/** Tiền tố tài khoản của một trường — cùng phép với máy chủ (`UserService.schoolLogin`) và màn đăng nhập. */
+/** Tiền tố tên đăng nhập theo mã trường, cùng cách với backend `UserService.schoolLogin`. */
 function loginPrefix(code: string): string {
   return code.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D")
     .toLowerCase().replace(/[^a-z0-9._-]/g, "");
 }
 
 const GRID = "grid items-start gap-x-4 gap-y-5";
-/** Các phần trong hộp thoại không mang khung thẻ riêng — hộp đã là khung; ngăn nhau bằng một đường kẻ mảnh. */
+/** Các phần trong hộp thoại ngăn nhau bằng đường kẻ mảnh, không có khung riêng. */
 const SECTION = "@container grid gap-4 border-t py-5 first:border-t-0";
-/** Nút Thêm mới nằm ở chân hộp, ngoài `<form>` — nối lại bằng thuộc tính `form`. */
+/** Nút Thêm mới ở chân hộp, ngoài `<form>`, nối vào form bằng thuộc tính `form`. */
 const FORM_ID = "user-create-form";
 
 /**
- * Creating an account.
- *
- * This is the only way a user comes into existence — there is no
- * self-registration. Mật khẩu để trống thì máy chủ gửi thư mời tới email, chủ
- * tài khoản tự đặt mật khẩu qua link; nhập thì người tạo tự giao mật khẩu.
- *
- * <p>Hộp thoại mở trên danh sách (route `create` lồng dưới route danh sách,
- * danh sách vẽ `<Outlet />`): các phần xếp theo thứ tự điền (tài khoản · nơi
- * công tác · vai trò), chỉ thân cuộn, Huỷ · Thêm mới ở chân hộp.
+ * Hộp thoại Thêm người dùng (`/users/create`), mở trên màn danh sách.
+ * Thứ tự: tài khoản, nơi công tác, vai trò. Bỏ trống mật khẩu thì hệ thống gửi thư mời qua email.
  */
 export const UserCreate = () => {
   const navigate = useNavigate();
@@ -109,7 +94,7 @@ export const UserCreate = () => {
     ...form
   } = useForm({
     refineCoreProps: {
-      // Mật khẩu trống = mời qua email: nói rõ để người tạo không phải tự giao mật khẩu.
+      // Mật khẩu trống thì báo đã gửi thư mời tới email nào.
       successNotification: (_data, values) => ({
         type: "success",
         message: (values as UserFormValues | undefined)?.password
@@ -124,7 +109,7 @@ export const UserCreate = () => {
   const [placementMode, setPlacementMode] = useState<PlacementMode>("school");
   const [placementError, setPlacementError] = useState<string | null>(null);
   const profileKind: ProfileKind = placementMode === "school" ? "school" : placementMode === "body" ? "agency" : "system";
-  // Tài khoản trường mang tên <mã trường>.<tên> — máy chủ tự ghép; ô tên đăng nhập hiện sẵn tiền tố để người tạo thấy tên đầy đủ.
+  // Tài khoản trường có tên <mã trường>.<tên>. Ô tên đăng nhập hiện sẵn tiền tố.
   const schoolId = form.watch("school")?.id ?? null;
   const { result: pickedSchool } = useOne<{ code: string }>({
     resource: "schools",
@@ -148,7 +133,7 @@ export const UserCreate = () => {
           <FormField
             control={form.control}
             name="fullName"
-            rules={mergeRules(textRules("PERSON_NAME", "Họ tên", { min: 2 }), { required: "Họ tên là bắt buộc" })}
+            rules={mergeRules(textRules("PERSON_NAME", "Họ tên", { min: 2 }), { required: "Vui lòng nhập họ tên" })}
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Họ tên</FormLabel>
@@ -164,7 +149,7 @@ export const UserCreate = () => {
             control={form.control}
             name="username"
             rules={mergeRules(textRules("USERNAME", "Tên đăng nhập", { max: 100 }), {
-              required: "Tên đăng nhập là bắt buộc",
+              required: "Vui lòng nhập tên đăng nhập",
               minLength: { value: 3, message: "Tên đăng nhập tối thiểu 3 ký tự" },
             })}
             render={({ field }) => (
@@ -195,7 +180,7 @@ export const UserCreate = () => {
           <FormField
             control={form.control}
             name="email"
-            rules={mergeRules(textRules("EMAIL", "Email"), { required: "Email là bắt buộc" })}
+            rules={mergeRules(textRules("EMAIL", "Email"), { required: "Vui lòng nhập email" })}
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Email</FormLabel>
@@ -313,8 +298,7 @@ export const UserCreate = () => {
     </>
   );
 
-  // Đóng hộp là về danh sách — kể cả Esc, bấm ra ngoài, nút X. Đi qua `navigate`
-  // thường (không `replace`) để còn hỏi lại khi form đang có chữ chưa lưu.
+  // Đóng hộp (Esc, bấm ra ngoài, nút X) thì về danh sách. Không dùng `replace` để còn hỏi khi form chưa lưu.
   const close = () => navigate("/users");
 
   return (

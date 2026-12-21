@@ -14,7 +14,7 @@ import com.g123.sfems.shared.exception.FieldValidationException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** returnProposal — VoucherWorkflow.returnToDraft(voucher, "purchase_proposals", note). */
+/** Trả lại đề xuất mua sắm, {@code VoucherWorkflow.returnToDraft}. Số UTCID theo bộ unit test. */
 class ReturnProposalTest extends ProposalUnitFixtures {
 
     private void assertReturned(PurchaseProposal p, String note) {
@@ -101,7 +101,6 @@ class ReturnProposalTest extends ProposalUnitFixtures {
         loginAs(principalOfSchool());
         PurchaseProposal p = pendingAt(ApprovalStep.MANAGING_BODY);
 
-        // MSG10: Không thuộc cấp duyệt: Sở
         assertThatThrownBy(() -> workflow.returnToDraft(p, RESOURCE, "Bổ sung báo giá"))
                 .isInstanceOf(FieldValidationException.class)
                 .hasMessageContaining("Phiếu đang chờ lãnh đạo Sở duyệt")

@@ -12,13 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import org.hibernate.annotations.BatchSize;
 
-/**
- * Môn học — Toán, Vật lý, Hoạt động trải nghiệm... cùng với các cấp học mà môn
- * đó được dạy, và ở mỗi cấp nó là bắt buộc hay tự chọn.
- *
- * <p>Năm trường chung ở {@link CatalogEntity}; lớp này thêm mã dạy học và danh
- * sách cấp học.
- */
+/** Môn học, kèm các cấp học mà môn được dạy và ở mỗi cấp là bắt buộc hay tự chọn. */
 @Entity
 @Table(name = "subjects")
 public class Subject extends CatalogEntity {
@@ -28,20 +22,9 @@ public class Subject extends CatalogEntity {
     private String teachingCode;
 
     /**
-     * Các cấp học mà môn được dạy.
-     *
-     * <p>{@code Set} chứ không {@code List}: tổ chuyên môn nạp môn học EAGER, và
-     * môn học lại nạp danh sách này EAGER — hai "bag" ({@code List} không thứ tự)
-     * lồng nhau trong cùng một lần nạp là {@code MultipleBagFetchException} ngay
-     * lúc khởi động. {@code @OrderBy} vẫn giữ thứ tự, vì Hibernate dùng
-     * {@code LinkedHashSet} cho một {@code Set} có thứ tự.
-     *
-     * <p>{@code EAGER} vì DTO được ánh xạ sau khi transaction đã đóng.
-     * {@code @BatchSize} để màn danh sách nạp các dòng con theo lô thay vì một
-     * truy vấn cho mỗi môn.
-     *
-     * <p>{@code orphanRemoval}: gỡ một cấp khỏi danh sách là XOÁ dòng đó — nó
-     * không có ý nghĩa gì khi đứng một mình.
+     * Các cấp học mà môn được dạy. Gỡ một cấp khỏi danh sách là xoá dòng đó ({@code orphanRemoval}).
+     * Phải là {@code Set}: tổ bộ môn cũng nạp EAGER danh sách môn, hai {@code List} EAGER lồng nhau sẽ gây
+     * {@code MultipleBagFetchException}.
      */
     @OneToMany(mappedBy = "subject", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.EAGER)
@@ -58,10 +41,7 @@ public class Subject extends CatalogEntity {
     }
 
     /**
-     * Tập sống — sửa trực tiếp trên đây. KHÔNG thay bằng một tập mới:
-     * {@code orphanRemoval} chỉ hoạt động khi Hibernate còn theo dõi đúng
-     * collection nó đã nạp; gán tập mới là "A collection with
-     * cascade=all-delete-orphan was no longer referenced" lúc flush.
+     * Tập Hibernate đang theo dõi, sửa trực tiếp trên đây. Gán tập mới sẽ làm {@code orphanRemoval} báo lỗi lúc flush.
      */
     public Set<SubjectEducationLevel> getEducationLevels() {
         return educationLevels;

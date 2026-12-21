@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { kyInstance } from "@/shared/api/data";
 import { IconFilter } from "@/shared/components/data-table/icon-filter";
 import { errorMessage } from "@/shared/lib/api-error";
+import { fold } from "@/shared/lib/fold";
 import { formatPlainDate } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -21,20 +22,17 @@ import { cn } from "@/shared/lib/utils";
 import { TableEmpty } from "@/shared/components/data-table/table-empty";
 
 const money = new Intl.NumberFormat("vi-VN");
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 
-/** Nguồn hình thành nào thì phiếu ghi tăng đi từ một phiếu nghiệp vụ khác (mã của `OriginRule`). */
+/** Các nguồn hình thành phải chọn phiếu nguồn (mã của `OriginRule`). */
 export type SourceKind = "MUA_SAM" | "KIEM_KE_THUA";
 // eslint-disable-next-line react-refresh/only-export-components
 export const isSourceKind = (code: string | undefined | null): code is SourceKind => code === "MUA_SAM" || code === "KIEM_KE_THUA";
 
 const TEXT: Record<SourceKind, { title: string; description: string; empty: string; emptyHint?: string; button: string; code: string; info: string; search: string }> = {
   MUA_SAM: {
-    // Người lập chọn KẾ HOẠCH của Sở / UBND (trưởng nhóm 13/11/2026) — đề xuất của trường trong kế hoạch là thứ máy
-    // chủ chép dòng từ đó, chỉ hiện như một cột phụ.
+    // Người lập chọn kế hoạch, backend chép dòng từ đề xuất của trường trong kế hoạch đó.
     title: "Chọn kế hoạch mua sắm",
     description: "Kế hoạch mua sắm của Sở đã duyệt, còn thiết bị của trường chưa nhập. Chọn kế hoạch rồi chọn thiết bị nhập đợt này.",
-    // Màn trống một dòng ngắn (trưởng nhóm 13/11/2026).
     empty: "Chưa có kế hoạch mua sắm",
     button: "Chọn kế hoạch mua sắm",
     code: "Đề xuất của trường",
@@ -42,7 +40,6 @@ const TEXT: Record<SourceKind, { title: string; description: string; empty: stri
     search: "Tìm kế hoạch, cơ quan lập, số đề xuất…",
   },
   KIEM_KE_THUA: {
-    // Cùng khuôn với kế hoạch mua sắm (trưởng nhóm 13/11/2026): chữ ngắn, đóng hộp là trả nguồn hình thành về.
     title: "Chọn biên bản kiểm kê",
     description: "Biên bản kiểm kê đã duyệt còn thiết bị thừa chưa ghi tăng.",
     empty: "Chưa có biên bản kiểm kê",
@@ -53,19 +50,19 @@ const TEXT: Record<SourceKind, { title: string; description: string; empty: stri
   },
 };
 
-/** Một dòng của hộp chọn — đề xuất mua sắm và biên bản kiểm kê về cùng một hình để chung bảng, chung tìm và xếp. */
+/** Một dòng của hộp chọn. Đề xuất mua sắm và biên bản kiểm kê đưa về cùng một dạng để dùng chung bảng. */
 type Row = {
   key: string;
   code: string;
   date: string | null;
   info: string;
   lines: number;
-  /** Giá trị của phiếu nguồn; biên bản kiểm kê không có. */
+  /** Giá trị của phiếu nguồn, biên bản kiểm kê không có. */
   amount: number | null;
-  /** Cơ quan lập kế hoạch và năm ngân sách — chỉ với mua sắm. */
+  /** Cơ quan lập kế hoạch và năm ngân sách, chỉ có với mua sắm. */
   body?: string;
   year?: number | null;
-  /** Phiếu ghi tăng nháp đã lập từ phiếu nguồn này — chọn là mở tiếp nó, không lập phiếu thứ hai. */
+  /** Phiếu ghi tăng nháp đã lập từ phiếu nguồn này. Chọn thì mở tiếp phiếu đó, không lập phiếu thứ hai. */
   draftId: number | null;
   proposal?: PurchaseProposal;
 };
@@ -80,14 +77,14 @@ type IntakeLine = {
   planned: number;
   received: number;
   remaining: number;
-  /** Phần của `received` còn ở phiếu ghi tăng chưa hoàn tất — giữ chỗ (B13). */
+  /** Phần của `received` còn ở phiếu ghi tăng chưa hoàn tất, hiện là "đang lập". */
   pending?: number;
   unitPrice: number | null;
 };
 
 /**
- * Bước hai khi lập phiếu ghi tăng từ kế hoạch: hàng về nhiều đợt, nên chọn THIẾT BỊ và SỐ LƯỢNG nhập đợt
- * này. Mặc định chọn mọi dòng còn thiếu với đủ số còn lại; phần không nhập đợt này vẫn lập phiếu ghi tăng sau được.
+ * Bước hai khi lập phiếu ghi tăng từ kế hoạch: chọn thiết bị và số lượng nhập đợt này.
+ * Mặc định chọn mọi dòng còn thiếu với đủ số còn lại, phần còn lại lập phiếu sau được.
  */
 function ProposalLinesStep({ row, busy, onBack, onConfirm }: {
   row: Row;
@@ -153,8 +150,9 @@ function ProposalLinesStep({ row, busy, onBack, onConfirm }: {
                   <TableCell className="truncate px-3 font-medium" title={l.name}>{l.name}</TableCell>
                   <TableCell className="px-3 text-end tabular-nums">{l.planned} {l.unitName ?? ""}</TableCell>
                   <TableCell className="px-3 text-end tabular-nums">
-                    {l.received}
-                    {l.pending ? <div className="text-warning-text text-xs">{l.pending} ở phiếu đang lập</div> : null}
+                    {/* "Đã nhập" chỉ tính phiếu đã hoàn tất. Phần "đang lập" vẫn giữ chỗ nên không nhập trùng được. */}
+                    {l.received - (l.pending ?? 0)}
+                    {l.pending ? <div className="text-warning-text text-xs">{l.pending} đang lập</div> : null}
                   </TableCell>
                   <TableCell className="px-3 text-end">
                     {done ? (l.pending ? "Đang lập phiếu" : "Đã nhập đủ") : (
@@ -174,13 +172,10 @@ function ProposalLinesStep({ row, busy, onBack, onConfirm }: {
         </Table>
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-        {/* Nút "Chọn kế hoạch khác" */}
         <Button type="button" variant="ghost" onClick={onBack} disabled={busy}><ArrowLeft />Chọn kế hoạch khác</Button>
         <span className="text-muted-foreground me-auto text-sm">
-          {/* Chỉ số thiết bị — không tiền (trưởng nhóm 14/11/2026: phiếu ghi tăng quan tâm thiết bị nhận về). */}
           <span className="text-foreground font-medium tabular-nums">{chosen.length}</span> thiết bị
         </span>
-        {/* Nút "Lập phiếu ghi tăng" */}
         <Button type="button" disabled={busy || chosen.length === 0} onClick={() => onConfirm(chosen)}>
           {busy ? <Loader2 className="animate-spin" /> : null}
           Lập phiếu ghi tăng
@@ -200,21 +195,17 @@ const SORTS = [
 type Sort = (typeof SORTS)[number]["value"];
 
 /**
- * Hộp chọn PHIẾU NGUỒN khi lập phiếu ghi tăng tay. Nguồn hình thành "Kế hoạch mua sắm" đi từ một đề xuất
- * mua sắm, "Kiểm kê thừa" đi từ một biên bản kiểm kê — chọn nguồn mà không nối phiếu thì phiếu ghi tăng
- * không biết hàng này theo đề xuất nào, và đề xuất không bao giờ thấy mình đã nhập hàng.
- *
- * <p>Không tự dựng liên kết ở trình duyệt: mua sắm gọi đúng hành động có sẵn của đề xuất
- * (`POST /purchase_proposals/{id}/intake` kèm các dòng nhập đợt này — hàng về nhiều đợt thì một đề xuất nhiều phiếu
- * ghi tăng, máy chủ giữ số còn lại), kiểm kê thừa mở
- * phiếu nháp máy chủ đã lập lúc duyệt biên bản. Chọn xong là sang màn SỬA của phiếu nháp đó.
+ * Hộp chọn phiếu nguồn khi lập phiếu ghi tăng: kế hoạch mua sắm hoặc biên bản kiểm kê.
+ * Mua sắm gọi `POST /purchase_proposals/{id}/intake` kèm các dòng nhập đợt này. Kiểm kê thừa mở phiếu nháp backend
+ * đã lập lúc duyệt biên bản.
+ * Chọn xong chuyển sang màn sửa của phiếu nháp đó.
  */
 export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCancel }: {
   kind: SourceKind;
   schoolId: number | null | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Đóng hộp mà KHÔNG chọn phiếu nguồn (nút Đóng, dấu ×, Esc) — chọn xong thì không gọi. */
+  /** Gọi khi đóng hộp mà không chọn phiếu nguồn. */
   onCancel?: () => void;
 }) {
   const cancel = () => {
@@ -225,24 +216,22 @@ export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCance
   const navigate = useNavigate();
   const { open: notify } = useNotification();
   const [busy, setBusy] = useState<string | null>(null);
-  // Kế hoạch (đề xuất của trường) đã chọn — sang bước chọn thiết bị nhập đợt này.
+  // Kế hoạch đã chọn, chuyển sang bước chọn thiết bị.
   const [chosen, setChosen] = useState<Row | null>(null);
   useEffect(() => {
     if (!open) setChosen(null);
   }, [open]);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
-  // Tài khoản của một trường không có ô Trường trên form (máy chủ tự điền) — khi đó phạm vi dòng đã lọc sẵn.
+  // Tài khoản của một trường không có ô Trường trên form vì danh sách đã lọc sẵn theo phạm vi.
   const bySchool = schoolId ? [{ field: "school.id", operator: "eq" as const, value: schoolId }] : [];
 
-  // Còn nhập được hay không (hành động "intake", phiếu nháp từ kiểm kê) chỉ biết sau khi đọc từng phiếu: đọc đủ mọi trang rồi
-  // lọc, một cỡ trang cố định thì phiếu nằm ngoài mất mà không báo.
+  // Còn nhập được hay không chỉ biết sau khi đọc từng phiếu nên phải đọc đủ mọi trang rồi lọc.
   const proposals = useAllRows<PurchaseProposal>("purchase_proposals",
     [...bySchool, { field: "status", operator: "eq", value: "COMPLETED" }], open && kind === "MUA_SAM");
   const drafts = useAllRows<EquipmentIntake>("equipment_intakes",
     [...bySchool, { field: "status", operator: "eq", value: "DRAFT" }], open && kind === "KIEM_KE_THUA");
-  // Kế hoạch là thứ người lập CHỌN (cơ quan nào ban hành, năm nào); đề xuất của trường trong kế hoạch là thứ
-  // phiếu ghi tăng chép dòng từ đó. Trường chỉ đọc được kế hoạch đã duyệt có đề xuất của mình (115).
+  // Trường chỉ đọc được kế hoạch đã duyệt có đề xuất của mình.
   const plans = useAllRows<{ id: number; title: string; budgetYear: number | null; managingBody?: { name: string } | null }>("procurement_plans",
     [], open && kind === "MUA_SAM");
   const source = kind === "MUA_SAM" ? proposals : drafts;
@@ -256,11 +245,10 @@ export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCance
         key: `d${d.id}`, code: d.source?.code ?? "Chưa cấp số", date: d.intakeDate, info: d.note ?? "", lines: d.lineCount, amount: null, draftId: d.id,
       }));
     }
-    // Chỉ đề xuất còn thiết bị chưa nhập (còn hành động "intake"); đã nhập đủ — kể cả bằng phiếu còn nháp — thì
-    // không hiện.
+    // Chỉ hiện đề xuất còn thiết bị chưa nhập (còn hành động "intake").
     const planOf = new Map((plans.data ?? []).map((pl) => [pl.id, pl]));
     return (proposals.data ?? [])
-      // Chỉ đề xuất ĐÃ VÀO kế hoạch (có kế hoạch) — "Kế hoạch mua sắm" không nhận hàng ngoài kế hoạch.
+      // Chỉ lấy đề xuất đã vào kế hoạch.
       .filter((p) => p._actions?.includes("intake") && p.plan != null)
       .map((p) => ({
         key: `p${p.id}`, code: p.code ?? "Chưa cấp số", date: p.proposalDate, info: p.plan?.title ?? "", lines: p.lineCount, amount: p.totalAmount ?? 0,
@@ -284,7 +272,7 @@ export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCance
 
   const paged = usePagedRows(shown, { resetKey: `${kind}|${q}|${sort}`, sizeKey: "intakeSource" });
 
-  // `replace`: form lập phiếu đang mở bị thay bằng phiếu nháp vừa có — không hỏi "thoát chưa lưu".
+  // `replace` để thay form đang mở, không hỏi "thoát chưa lưu".
   const openDraft = (id: number) => {
     onOpenChange(false);
     edit("equipment_intakes", id, "replace");
@@ -300,7 +288,7 @@ export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCance
     setBusy(row.key);
     try {
       const res = await kyInstance.post(`purchase_proposals/${row.proposal.id}/intake`, { json: { lines: picks } }).json<{ intakeId: number }>();
-      // Phiếu lập sẵn chưa tính là đã lưu: màn sửa hỏi "Lưu nháp?" khi rời đi, không lưu thì bỏ (`?fresh=1`).
+      // Phiếu lập sẵn chưa tính là đã lưu: rời màn sửa thì hỏi, không lưu thì xoá (`?fresh=1`).
       onOpenChange(false);
       void navigate(`${editUrl("equipment_intakes", res.intakeId)}?fresh=1`, { replace: true });
     } catch (error) {
@@ -314,16 +302,14 @@ export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCance
   const columns = withAmount ? 6 : 5;
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : cancel())}>
-      {/* Cùng khuôn với hộp chọn cán bộ: hàng tìm + xếp, bảng trong khung cao cố định, thanh chân. */}
       <DialogContent size="picker">
         <DialogHeader>
           <DialogTitle>{chosen ? "Chọn thiết bị nhập đợt này" : text.title}</DialogTitle>
-          {/* Hộp chọn kế hoạch không có dòng phụ (trưởng nhóm 13/11/2026) — tiêu đề và bảng đã đủ; giữ cho trình đọc màn hình. */}
-          {/* Bước hai: tiêu đề ngắn, dòng phụ chỉ là tên kế hoạch (trưởng nhóm 14/11/2026: đơn giản lại). */}
+          {/* Hộp chọn kế hoạch không hiện dòng phụ, chỉ giữ cho trình đọc màn hình. */}
+          {/* Bước hai: dòng phụ là tên kế hoạch. */}
           <DialogDescription className={cn(chosen && "truncate", !chosen && kind === "MUA_SAM" && "sr-only")} title={chosen ? chosen.info || chosen.code : undefined}>
             {chosen ? (
               <>
-                {/* Nhãn cơ quan lập kế hoạch (Sở / UBND) trước tên kế hoạch — trưởng nhóm 14/11/2026. */}
                 {chosen.body ? <span className="bg-info-subtle text-info-text me-2 rounded-md px-1.5 py-0.5 text-xs font-medium">{chosen.body}</span> : null}
                 {chosen.info || chosen.code}
               </>
@@ -343,7 +329,7 @@ export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCance
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              // Hộp này mở TRONG form của màn: Enter ở ô tìm không được submit form bên ngoài.
+              // Hộp này mở bên trong form của màn: Enter ở ô tìm không được submit form bên ngoài.
               onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
               placeholder={text.search}
               className="rounded-full pl-8"
@@ -355,7 +341,7 @@ export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCance
             groups={[{ items: SORTS.filter((x) => withAmount || (x.value !== "amount" && x.value !== "name")).map((x) => ({ key: x.value, label: x.label })) }]} />
         </div>
 
-        {/* `table-fixed` + độ rộng từng cột: bảng không tràn ngang hộp, chữ dài cắt ba chấm. */}
+        {/* `table-fixed` và độ rộng từng cột để bảng không tràn ngang hộp. */}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border">
         <div ref={paged.boxRef} className="min-h-0 flex-1 overflow-auto [&>[data-slot=table-container]]:overflow-visible [&_tbody_tr:last-child]:border-b">
           <Table className="table-fixed">
@@ -422,7 +408,6 @@ export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCance
                       </>
                     )}
                     <TableCell className="px-3 text-end">
-                      {/* Một nút, một chữ cho mọi dòng: phiếu nháp đã có hay chưa là việc của cột "Phiếu ghi tăng". */}
                       <Button type="button" size="sm" variant="outline" disabled={busy != null}>
                         {busy === r.key ? <Loader2 className="animate-spin" /> : null}
                         Chọn
@@ -437,13 +422,11 @@ export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCance
         {paged.pager}
         </div>
 
-        {/* Số dòng bên trái; nút dồn về tay phải. */}
         <div className="flex flex-wrap items-center gap-3 border-t pt-4">
           <span className="text-muted-foreground me-auto text-sm">
             <span className="text-foreground font-medium tabular-nums">{shown.length}</span> {withAmount ? "kế hoạch" : "biên bản"}
           </span>
-          {/* "Kế hoạch mua sắm" bắt buộc theo kế hoạch (trưởng nhóm 13/11/2026): không có lối "nhập không theo phiếu" —
-              đóng hộp thì phiếu chưa trình được tới khi chọn đề xuất hoặc đổi nguồn. */}
+          {/* Đóng hộp mà không chọn thì phiếu chưa trình được. */}
           <Button type="button" variant="outline" onClick={cancel}>
             Đóng
           </Button>
@@ -454,7 +437,7 @@ export function IntakeSourcePicker({ kind, schoolId, open, onOpenChange, onCance
   );
 }
 
-/** Nút mở lại hộp chọn phiếu nguồn, đứng dưới ô Nguồn hình thành. */
+/** Nút mở lại hộp chọn phiếu nguồn, dưới ô Nguồn hình thành. */
 export function IntakeSourceButton({ kind, onClick }: { kind: SourceKind; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="text-primary flex min-w-0 items-center gap-1.5 text-xs font-medium hover:underline">

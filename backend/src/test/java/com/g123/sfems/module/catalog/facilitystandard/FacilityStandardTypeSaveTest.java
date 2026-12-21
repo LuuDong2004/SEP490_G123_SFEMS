@@ -17,7 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Lưu chuẩn của một loại CSVC đủ ba mức một lần (291): tạo, sửa, bỏ mức trống, báo lỗi đúng cột, gắn văn bản. */
+/** Lưu chuẩn của một loại CSVC đủ ba mức trong một lần: tạo, sửa, bỏ mức trống, báo lỗi đúng cột, gắn văn bản. */
 @SpringBootTest
 @Transactional
 class FacilityStandardTypeSaveTest {

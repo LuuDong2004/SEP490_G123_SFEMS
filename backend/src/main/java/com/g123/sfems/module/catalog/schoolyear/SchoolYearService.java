@@ -13,30 +13,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 /**
- * Năm học. Phần chung ở {@link CatalogService}; lớp này giữ ba quy tắc.
- *
- * <p><b>Ngày kết thúc phải sau ngày bắt đầu</b> — kiểm trên giá trị SAU KHI
- * GỘP với bản ghi đã lưu, vì một PATCH có thể chỉ gửi một trong hai ngày.
- * Vi phạm là 422 gắn vào đúng ô {@code endDate}, để form hiện lỗi dưới ô đó.
- *
- * <p><b>Chỉ một năm hiện hành.</b> Đánh dấu một năm là hiện hành thì bỏ cờ của
- * năm cũ trong CÙNG transaction. Thứ tự quan trọng: phải bỏ cờ năm cũ TRƯỚC
- * khi đặt cờ năm mới — lệnh cập nhật hàng loạt làm Hibernate đẩy các thay đổi
- * đang chờ xuống database trước, và nếu năm mới đã mang cờ lúc đó thì unique
- * index sẽ thấy hai năm hiện hành và từ chối.
- *
- * <p><b>Năm đã kết thúc không làm hiện hành được</b> — cả khi bật cờ, lẫn khi lùi
- * ngày kết thúc của năm đang hiện hành về trước hôm nay. Lỗi gắn vào ô {@code current}.
- *
- * <p><b>Tên và ngày khớp nhau</b> (trưởng nhóm 27/11/2026 — năm học "@@@@@123" từ 27/11 đến 01/12 từng lưu được và
- * thành hiện hành): tên đúng dạng "Năm học YYYY-YYYY" với năm sau = năm trước + 1; ngày bắt đầu trong năm đầu, ngày kết
- * thúc trong năm sau; dài 6–12 tháng; không chồng ngày với năm học khác.
- *
- * <p><b>Năm hiện hành</b> phải đang diễn ra hoặc sắp bắt đầu trong {@value #CURRENT_LEAD_DAYS} ngày (chuẩn bị đầu
- * năm); bỏ cờ của năm đang hiện hành mà không chọn năm khác thì bị chặn — hệ thống luôn có một năm hiện hành.
- *
- * <p>Một năm vừa thành hiện hành thì phát {@link SchoolYearActivated} — hồ sơ năm học báo các trường khai dữ liệu đầu
- * năm.
+ * Năm học. Tên, khoảng ngày và độ dài phải khớp nhau, xem {@link #requireConsistent}. Các năm không chồng ngày.
+ * Luôn có đúng một năm hiện hành: chọn năm khác thì bỏ cờ năm cũ trong cùng transaction, không cho tự bỏ cờ.
+ * Năm hiện hành phải đang diễn ra hoặc bắt đầu trong {@value #CURRENT_LEAD_DAYS} ngày tới.
+ * Phải bỏ cờ năm cũ trước khi đặt cờ năm mới, nếu không unique index sẽ thấy hai năm hiện hành và từ chối.
  */
 @Service
 public class SchoolYearService
@@ -47,17 +27,17 @@ public class SchoolYearService
         return true;
     }
 
-    /** Tên năm học: "Năm học 2026-2027" (gạch nối hoặc gạch ngang). */
+    /** Ví dụ "Năm học 2026-2027", nhận cả gạch nối và gạch ngang. */
     private static final Pattern NAME = Pattern.compile("^Năm học (\\d{4})\\s*[-–]\\s*(\\d{4})$");
-    /** Năm học ngắn nhất / dài nhất (ngày). Thực tế: 05/09 → 31/05 ≈ 268 ngày. */
+    /** Độ dài cho phép của một năm học, tính bằng ngày. Thực tế từ 05/09 tới 31/05 khoảng 268 ngày. */
     private static final int MIN_DAYS = 180;
     private static final int MAX_DAYS = 366;
-    /** Năm chưa bắt đầu được chọn làm hiện hành nếu bắt đầu trong chừng này ngày tới. */
+    /** Năm chưa bắt đầu được chọn làm hiện hành nếu bắt đầu trong số ngày này. */
     static final int CURRENT_LEAD_DAYS = 90;
-    /** "Hôm nay" theo giờ Việt Nam, không theo múi giờ của máy chủ. */
+    /** Tính hôm nay theo giờ Việt Nam, không theo múi giờ của máy chủ. */
     private static final java.time.ZoneId VIETNAM = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
 
-    /** Id không bao giờ tồn tại — "bỏ cờ của TẤT CẢ" khi năm mới chưa có id. */
+    /** Id không tồn tại, dùng khi năm mới chưa có id và cần bỏ cờ của mọi năm. */
     private static final long NO_ID = -1L;
 
     private final SchoolYearRepository repository;
@@ -121,8 +101,8 @@ public class SchoolYearService
     }
 
     /**
-     * Năm học của một ngày: năm học chứa ngày đó, ngày rơi ngoài mọi năm học đã khai thì năm học hiện
-     * hành, chưa khai năm học nào thì {@code null}. Dùng để điền sẵn năm học cho chứng từ.
+     * Năm học để điền sẵn cho chứng từ: năm chứa ngày {@code day}, không có thì năm hiện hành, chưa khai năm nào thì
+     * {@code null}.
      */
     public SchoolYear forDate(LocalDate day) {
         if (day != null) {
@@ -141,8 +121,8 @@ public class SchoolYearService
     }
 
     /**
-     * Tên, ngày, độ dài khớp nhau và không chồng năm khác; trả tên đã chuẩn hoá ("Năm học 2026-2027"). Kiểm sau khi gộp
-     * với bản đã lưu (PATCH có thể chỉ gửi một ô).
+     * Kiểm tên, ngày, độ dài khớp nhau và không chồng năm khác, trả tên đã chuẩn hoá. Phải gọi trên giá trị đã gộp với
+     * bản đã lưu vì PATCH có thể chỉ gửi một ô.
      */
     private String requireConsistent(Long selfId, String rawName, LocalDate start, LocalDate end) {
         String name = rawName == null ? "" : rawName.strip().replaceAll("\\s+", " ");

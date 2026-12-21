@@ -3,10 +3,10 @@ import { forwardRef, useLayoutEffect, useRef, type ComponentProps } from "react"
 import { Input } from "@/shared/ui/input";
 import { cn } from "@/shared/lib/utils";
 
-/** Đồng không có phần lẻ: hiện theo hàng nghìn kiểu Việt Nam, 1500000 → "1.500.000". */
+/** Tiền đồng không có phần lẻ, ngăn hàng nghìn bằng dấu chấm: 1500000 thành "1.500.000". */
 const GROUPS = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 
-/** Giá trị form → chữ hiện trong ô. Nhận cả số lẫn chuỗi số (form nào cũng có lúc giữ tiền dạng chuỗi). */
+/** Giá trị của form thành chữ trong ô. Nhận cả số lẫn chuỗi số. */
 function formatMoney(value: unknown): string {
   if (value === null || value === undefined || value === "") {
     return "";
@@ -20,8 +20,8 @@ type Props = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type"> &
   /** Số đồng, hoặc `null` khi ô trống. */
   onChange: (value: number | null) => void;
   /**
-   * Số lớn nhất nhận được — gõ thêm chữ số làm vượt thì phím đó không ăn (ô không bao giờ chứa số tràn khỏi ô và
-   * tràn cả bảng). Truyền `numberMax("UNIT_PRICE")`…; mặc định 15 chữ số, trần số nguyên chính xác của JavaScript.
+   * Số lớn nhất nhận được, gõ vượt thì phím không có tác dụng. Nên truyền `numberMax("UNIT_PRICE")`.
+   * Mặc định 15 chữ số vì JavaScript chỉ giữ chính xác số nguyên tới mức đó.
    */
   maxValue?: number;
 };
@@ -29,11 +29,8 @@ type Props = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type"> &
 const SAFE_MAX = 999_999_999_999_999;
 
 /**
- * Ô nhập số tiền: chèn dấu chấm hàng nghìn ngay khi gõ, nhưng giá trị của form vẫn là SỐ — máy chủ không
- * bao giờ thấy dấu chấm. Chỉ nhận chữ số (dán "1.500.000 đ" cũng được), bỏ số 0 thừa ở đầu.
- *
- * <p>Chèn dấu chấm làm chuỗi dài ra, nên con trỏ được đặt lại theo SỐ CHỮ SỐ đứng trước nó, không theo vị trí
- * ký tự — nếu không, gõ vào giữa "1.500.000" là con trỏ nhảy về cuối sau mỗi phím.
+ * Ô nhập số tiền: tự thêm dấu chấm hàng nghìn khi gõ, giá trị của form vẫn là số. Chỉ nhận chữ số.
+ * Con trỏ được đặt lại theo số chữ số đứng trước nó, nếu không gõ vào giữa là con trỏ nhảy về cuối.
  */
 export const MoneyInput = forwardRef<HTMLInputElement, Props>(function MoneyInput(
   { value, onChange, placeholder = "Nhập số tiền", maxValue = SAFE_MAX, ...rest },
@@ -80,7 +77,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, Props>(function MoneyInpu
         const raw = e.target.value;
         const caret = e.target.selectionStart ?? raw.length;
         const digits = raw.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-        // Vượt trần: giữ nguyên số cũ (React vẽ lại đúng chữ cũ), không cắt bớt số người dùng vừa dán.
+        // Vượt mức thì giữ nguyên số cũ, không cắt bớt số vừa dán.
         if (digits !== "" && Number(digits) > maxValue) return;
         caretDigits.current = Math.min(raw.slice(0, caret).replace(/\D/g, "").length, digits.length);
         onChange(digits === "" ? null : Number(digits));

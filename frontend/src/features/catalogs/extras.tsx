@@ -45,14 +45,14 @@ function TextField({
   control: Control<any>;
   name: string;
   label: string;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích hiện ở dấu "?" cạnh nhãn. */
   hint?: string;
   max: number;
-  /** Kiểu trường chuẩn — cùng `@Text` của DTO ở máy chủ. */
+  /** Kiểu trường chuẩn, khớp `@Text` của DTO ở backend. */
   rule?: TextRule;
   placeholder?: string;
   description?: string;
-  /** Luật thêm (bắt buộc, pattern…) — gộp với kiểm độ dài `max`. */
+  /** Luật thêm (bắt buộc, pattern…), gộp với giới hạn độ dài `max`. */
   rules?: object;
 }) {
   return (
@@ -80,9 +80,10 @@ function TextField({
 const levelColumn: ColumnDef<any, any> = {
   id: "educationLevel",
   header: "Cấp học",
-  // Không sắp xếp được: API sắp theo thuộc tính của chính danh mục, không theo
-  // tên của bảng liên kết.
+  // Không sắp được vì API chỉ sắp theo thuộc tính của chính danh mục, không theo bảng liên kết.
   enableSorting: false,
+  // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
+  meta: { exportValue: (r: any) => r.educationLevel?.name ?? "Chưa gắn cấp học" },
   cell: ({ row }) => {
     const level = row.original.educationLevel;
     return level ? (
@@ -109,9 +110,9 @@ function DateField({
   control: Control<any>;
   name: string;
   label: string;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích hiện ở dấu "?" cạnh nhãn. */
   hint?: string;
-  /** Kiểm thêm (vd. so với ô ngày khác). */
+  /** Kiểm thêm, ví dụ so với ô ngày khác. */
   validate?: (value: any, values: any) => true | string;
 }) {
   return (
@@ -124,7 +125,7 @@ function DateField({
           <FormLabel>{label}</FormLabel>
           {hint ? <FormHint>{hint}</FormHint> : null}
           <FormControl>
-            {/* Ô rỗng gửi null chứ không phải "": backend nhận LocalDate. */}
+            {/* Ô rỗng gửi null vì backend nhận LocalDate. */}
             <DateInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} name={field.name} />
           </FormControl>
           <FormMessage />
@@ -135,7 +136,7 @@ function DateField({
 }
 
 
-/** Một dòng `educationLevels` trên payload môn học (theo `SubjectResponse.Level`). */
+/** Một dòng `educationLevels` của môn học (theo `SubjectResponse.Level`). */
 type SubjectLevelRow = {
   educationLevel: { id: number; code: string; name: string };
   subjectType: string;
@@ -177,6 +178,10 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         id: "educationLevels",
         header: "Cấp học giảng dạy",
         enableSorting: false,
+        meta: {
+          exportValue: (r: any) => ((r.educationLevels ?? []) as SubjectLevelRow[])
+            .map((l) => `${l.educationLevel.code} · ${SUBJECT_TYPE_LABELS[l.subjectType] ?? l.subjectType}`).join(", ") || "Chưa gắn cấp học",
+        },
         cell: ({ row }) => {
           const levels: SubjectLevelRow[] = row.original.educationLevels ?? [];
           if (levels.length === 0) return <span className="text-muted-foreground">Chưa gắn cấp học</span>;
@@ -192,8 +197,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         },
       },
     ],
-    // Cột MÃ trên màn xem đã là mã môn dạy học (code = teaching_code) nên không
-    // lặp lại — chỉ còn thông tin cấp học giảng dạy.
+    // Cột Mã đã là mã môn dạy học (code = teaching_code) nên chỉ hiện thêm cấp học giảng dạy.
     show: (r) => [
       {
         label: "Cấp học giảng dạy",
@@ -211,7 +215,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
     ],
   },
   school_years: {
-    // Năm học chỉ cần cờ Hiện hành: cờ Đang hoạt động không có nghĩa với năm học.
+    // Năm học chỉ dùng cờ Hiện hành.
     hideActive: true,
     section: { title: "Thời gian" },
     defaults: { startDate: null, endDate: null, current: false },
@@ -219,13 +223,13 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
       <div className="form-flow">
         <DateField control={control} name="startDate" label="Ngày bắt đầu" />
         <DateField control={control} name="endDate" label="Ngày kết thúc"
-          // `@DateRange` của `SchoolYearRequest`.
+          // Khớp `@DateRange` của `SchoolYearRequest`.
           validate={(v, values) => !v || !values?.startDate || String(v) > String(values.startDate)
             || "Ngày kết thúc phải sau ngày bắt đầu"} />
         <FormField
           control={control}
           name="current"
-          // Cùng quy tắc `SchoolYearService.requireNotEnded`: năm đã kết thúc không làm hiện hành được.
+          // Cùng quy tắc `SchoolYearService.requireNotEnded`: năm đã kết thúc không đặt làm hiện hành được.
           rules={{
             deps: ["endDate"],
             validate: (v, values) => {
@@ -249,6 +253,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         accessorKey: "startDate",
         header: "Bắt đầu",
         enableSorting: false,
+        meta: { exportValue: (r: any) => formatPlainDate(r.startDate) },
         cell: ({ getValue }) => formatPlainDate(getValue() as string),
       },
       {
@@ -256,6 +261,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         accessorKey: "endDate",
         header: "Kết thúc",
         enableSorting: false,
+        meta: { exportValue: (r: any) => formatPlainDate(r.endDate) },
         cell: ({ getValue }) => formatPlainDate(getValue() as string),
       },
       {
@@ -263,6 +269,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         accessorKey: "current",
         header: "Hiện hành",
         enableSorting: false,
+        meta: { exportValue: (r: any) => r.current ? "Hiện hành" : null },
         cell: ({ getValue }) =>
           getValue() ? <Badge variant="success">Hiện hành</Badge> : null,
       },
@@ -301,6 +308,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         accessorKey: "teachingCode",
         header: "Mã khối",
         enableSorting: false,
+        meta: { exportValue: (r: any) => r.teachingCode ?? "Chưa có mã" },
         cell: ({ getValue }) => (
           <span className="font-mono text-xs">{(getValue() as string) ?? <span className="text-muted-foreground font-sans">Chưa có mã</span>}</span>
         ),
@@ -311,8 +319,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
   units: {
     section: { title: "Cách đếm" },
     defaults: { allowsFraction: false },
-    // Số lẻ chỉ có nghĩa với đơn vị chia được (kg, g, lít, ml, mét) — 0,25 kg hoá chất thì có,
-    // 0,5 cái máy tính thì không. Máy chủ từ chối số lẻ khi cờ này tắt.
+    // Số lẻ chỉ dùng cho đơn vị chia được (kg, lít, mét). Cờ này tắt thì backend từ chối số lẻ.
     Fields: ({ control }) => (
       <div className="form-flow">
         <FormField
@@ -332,6 +339,7 @@ export const CATALOG_EXTRAS: Record<string, CatalogExtra> = {
         id: "allowsFraction",
         header: "Số lẻ",
         enableSorting: false,
+        meta: { exportValue: (r: any) => r.allowsFraction ? "Cho phép" : "Không" },
         cell: ({ row }) => (row.original.allowsFraction ? <Badge variant="success">Cho phép</Badge> : <span className="text-muted-foreground">Không</span>),
       },
     ] as ColumnDef<any, any>[],

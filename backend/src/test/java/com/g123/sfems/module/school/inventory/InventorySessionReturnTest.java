@@ -20,7 +20,10 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet returnSession — KK-06 3a Trả lại biên bản kiểm kê: {@link InventorySessionService#returnToDraft}. */
+/**
+ * Trả lại biên bản kiểm kê, {@link InventorySessionService#returnToDraft}.
+ * Số utcid theo sheet returnSession của bộ unit test.
+ */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventorySessionReturnTest {
 
@@ -73,8 +76,9 @@ class InventorySessionReturnTest {
     }
 
     @Test
-    @DisplayName("UTCID04 - A: hiệu trưởng THPT An Lạc Lê Bảo Nam trả lại biên bản của THPT An Nghĩa → MSG10")
-    void utcid04() {
+    @DisplayName("Phòng thủ ở service (phiếu lọt qua phạm vi dòng): hiệu trưởng THPT An Lạc trả lại biên bản của THPT An Nghĩa → MSG10")
+    // Ca có phạm vi dòng thật nằm ở InventorySessionScopeTest.returnSessionUtcid04.
+    void serviceGuardOtherSchoolLeader() {
         f.leaderOfSchool(InventoryFixture.OTHER_SCHOOL);
         assertRefused(() -> f.sessionService.returnToDraft(84L, "  Kiểm đếm lại Phòng Tin học 2  "), NOT_MY_TIER);
     }

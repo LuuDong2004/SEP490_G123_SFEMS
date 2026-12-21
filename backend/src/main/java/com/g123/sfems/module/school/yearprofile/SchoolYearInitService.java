@@ -20,10 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Khởi tạo năm học mới (docs/du-lieu-theo-nam-hoc.md §4, màn C) từ năm học liền trước: lớp (lên lớp tự động / chép nguyên / để
- * trống), học sinh theo lớp khi lên lớp (lớp cuối cấp ra trường), phân công giáo viên (bỏ người đã nghỉ), điều chỉnh chuẩn của trường (chờ xác nhận lại, bỏ dòng danh mục đã đổi /
- * ngừng). CSVC, thiết bị liên tục nên không chép. Việc của TỪNG TRƯỜNG: lãnh đạo trường chạy cho trường mình. Sở và quản trị
- * không khởi tạo thay — Sở chỉ xem tiến độ, nhận báo khi trường xác nhận đã khai.
+ * Khai dữ liệu năm học mới từ năm liền trước: lớp, học sinh, phân công giáo viên, điều chỉnh chuẩn của trường.
+ * Phòng và thiết bị không theo năm học nên không chép. Trường tự chạy cho mình, Sở không chạy thay.
  */
 @Service
 public class SchoolYearInitService {
@@ -31,9 +29,9 @@ public class SchoolYearInitService {
     public enum Classes { PROMOTE, COPY, EMPTY }
 
     /**
-     * {@code copyStudents} trống = có. Chỉ áp dụng khi lên lớp tự động. {@code students}: kết quả từng học sinh trường đã
-     * rà ở bước xem trước ({@link #preview}); trống = theo mặc định (đang học lên lớp, cuối cấp ra trường, đã nghỉ không
-     * chuyển). Học sinh không có trong danh sách cũng theo mặc định.
+     * Lựa chọn khi khai năm học. {@code copyStudents} null là có, chỉ áp dụng khi lên lớp.
+     * {@code students} là kết quả từng em đã sửa ở bước xem trước ({@link #preview}), em không có trong đó thì theo mặc
+     * định.
      */
     public record InitRequest(Long schoolYearId, Classes classes, Boolean copyAssignments, Boolean copyAdjustments,
             Boolean copyStudents, List<StudentDecision> students) {
@@ -45,15 +43,14 @@ public class SchoolYearInitService {
     }
 
     /**
-     * Kết quả của một học sinh khi sang năm mới. {@code PROMOTE}: lên lớp ("10A1" → "11A1"). {@code REPEAT}: lưu ban, ở lại
-     * lớp cùng tên năm mới. {@code GRADUATE}: lớp cuối cấp ra trường. {@code LEAVE}: không chuyển (nghỉ học, chuyển trường).
+     * Kết quả của học sinh: {@code PROMOTE} lên lớp, {@code REPEAT} lưu ban, {@code GRADUATE} ra trường, {@code LEAVE}
+     * không chuyển.
      */
     public enum Outcome { PROMOTE, REPEAT, GRADUATE, LEAVE }
 
     /**
-     * Kết quả trường chọn cho một học sinh. {@code toClass}: lớp mới (mã lớp năm mới), trống = lớp theo kết quả
-     * ("10A1" lên lớp → "11A1", lưu ban → "10A1"). Lên lớp được xếp vào lớp khác cùng khối mới ("10A1" → "11A2"), lưu ban
-     * vào lớp khác cùng khối cũ.
+     * Kết quả trường chọn cho một học sinh. {@code toClass} là mã lớp mới cùng khối đích, để trống thì lấy lớp mặc
+     * định.
      */
     public record StudentDecision(Long studentId, Outcome outcome, String toClass) {
 
@@ -62,26 +59,24 @@ public class SchoolYearInitService {
         }
     }
 
-    /** Một dòng của bảng xem trước: học sinh năm trước, lớp cũ, kết quả mặc định và lớp mới theo kết quả đó. */
+    /** Một dòng xem trước: học sinh, lớp cũ, kết quả mặc định và lớp mới. */
     public record StudentPlan(Long studentId, String code, String name, String birthDate, String gender,
             String fromClass, String grade, boolean lastGrade, boolean active, Outcome outcome, String toClass) {
     }
 
     /**
-     * {@code students}: học sinh chuyển sang năm mới (lên lớp và lưu ban). {@code repeated}: trong đó lưu ban.
-     * {@code graduated}: học sinh lớp cuối cấp ra trường. {@code left}: không chuyển (đã nghỉ, chuyển trường).
-     * {@code unplaced}: học sinh trường chọn lên lớp hoặc lưu ban mà chưa chuyển được vì lớp mới đã có học sinh từ trước
-     * ({@code unplacedClasses}), để trường thêm tay ở màn Học sinh.
+     * Kết quả khai năm học. {@code students} gồm cả lên lớp và lưu ban, trong đó {@code repeated} là lưu ban.
+     * {@code unplaced} là số em chưa chuyển được (xem {@link #promoteStudents}), trường phải thêm tay ở màn Học sinh.
      */
     public record InitResult(int schools, int classes, int students, int repeated, int graduated, int left,
             int unplaced, List<String> unplacedClasses, int assignments, int adjustments, int skippedAdjustments) {
     }
 
-    /** Kết quả kết chuyển học sinh của một trường. */
+    /** Kết quả chuyển học sinh của một trường. */
     record Moved(int moved, int repeated, int graduated, int left, int created, int unplaced, Set<String> unplacedClasses) {
     }
 
-    /** Chép điều chỉnh của trường sang năm mới — bảng điều chỉnh của trường cài (279). */
+    /** Chép điều chỉnh chuẩn của trường sang năm mới. */
     public interface AdjustmentCopier {
         /** @return {chép được, bỏ qua} */
         int[] copy(Long schoolId, Long fromYearId, Long toYearId);
@@ -105,11 +100,10 @@ public class SchoolYearInitService {
     @Transactional
     public InitResult init(InitRequest request) {
         if (request == null || request.schoolYearId() == null) {
-            throw new FieldValidationException("schoolYearId", "Chọn năm học");
+            throw new FieldValidationException("schoolYearId", "Vui lòng chọn năm học");
         }
         Long year = request.schoolYearId();
-        // Chỉ khai cho năm học HIỆN HÀNH (NH-X02) — cùng luật màn hình hiện nút (SchoolYearProfileService.initYear). Khai
-        // vào năm đã qua hay năm chưa tới sinh lớp, học sinh, phân công làm lệch số liệu năm đó.
+        // Chỉ khai cho năm học hiện hành, cùng luật màn hình hiện nút.
         Boolean current = jdbc.queryForList("SELECT is_current FROM school_years WHERE id = ?", Boolean.class, year)
                 .stream().findFirst().orElse(null);
         if (current == null) {
@@ -169,14 +163,11 @@ public class SchoolYearInitService {
                 List.copyOf(unplacedClasses), staff, adjusted, skipped);
     }
 
-    /**
-     * Bảng xem trước khi khai (chưa ghi gì): mọi học sinh của các lớp năm liền trước, kết quả mặc định và lớp mới. Trường
-     * rà, sửa từng em (lưu ban, nghỉ học…) rồi gửi lại trong {@link InitRequest#students()}.
-     */
+    /** Xem trước học sinh của năm liền trước và kết quả mặc định, chưa ghi gì. */
     @Transactional(readOnly = true)
     public List<StudentPlan> preview(Long schoolYearId) {
         if (schoolYearId == null) {
-            throw new FieldValidationException("schoolYearId", "Chọn năm học");
+            throw new FieldValidationException("schoolYearId", "Vui lòng chọn năm học");
         }
         Long from = previousYear(schoolYearId);
         return sourceStudents(ownSchool(), from).stream().map(r -> {
@@ -186,7 +177,7 @@ public class SchoolYearInitService {
         }).toList();
     }
 
-    /** Học sinh một lớp năm trước, kèm khối và cờ khối cuối cấp. */
+    /** Học sinh của một lớp năm trước. */
     private record Source(Long id, String code, String name, String birthDate, String gender, Long classId,
             String classCode, Long gradeId, String grade, boolean lastGrade, boolean active, Integer sortOrder) {
     }
@@ -214,7 +205,7 @@ public class SchoolYearInitService {
         return r.lastGrade() ? Outcome.GRADUATE : Outcome.PROMOTE;
     }
 
-    /** Lớp mới theo kết quả: lên lớp "10A1" → "11A1", lưu ban giữ "10A1"; ra trường, không chuyển thì không có lớp. */
+    /** Mã lớp mới mặc định theo kết quả: lên lớp 10A1 thành 11A1, lưu ban giữ 10A1, còn lại không có lớp. */
     private static String targetCode(Source r, Outcome o) {
         return switch (o) {
             case PROMOTE -> promote(r.classCode());
@@ -224,18 +215,13 @@ public class SchoolYearInitService {
     }
 
     /**
-     * Kết chuyển học sinh theo kết quả từng em ({@code decisions}; em không có trong đó theo mặc định): lên lớp sang lớp
-     * lên khối tương ứng của năm mới ("10A1" → "11A1"), lưu ban sang lớp cùng tên năm mới (chưa có thì tạo, cùng khối,
-     * chủ nhiệm để trống), giữ mã, họ tên, ngày sinh, giới tính. Ra trường, không chuyển thì thôi. Lớp mới đã có học sinh
-     * TỪ TRƯỚC thì không thêm (chạy lại không nhân đôi, không đè danh sách trường đã sửa), các em đó đếm vào "chưa chuyển"
-     * kèm mã lớp để trường biết mà thêm tay. Sĩ số đếm lại theo danh sách cho lớp có em chuyển vào và cho mọi lớp lên lớp
-     * từ một lớp năm trước có danh sách học sinh: cả lớp không ai lên thì sĩ số về 0, không giữ sĩ số năm trước chép sang.
-     * Lớp năm trước không có danh sách (trường chỉ khai sĩ số) thì giữ sĩ số chép sang.
+     * Chuyển học sinh sang năm mới theo kết quả từng em, em không có trong {@code decisions} thì theo mặc định.
+     * Lớp mới đã có học sinh từ trước thì không thêm, để chạy lại không nhân đôi, các em đó tính vào {@code unplaced}.
+     * Sĩ số các lớp nhận học sinh được đếm lại. Lớp năm trước không khai danh sách thì giữ sĩ số đã chép.
      */
     Moved promoteStudents(Long school, Long from, Long year, Map<Long, StudentDecision> decisions) {
         List<Source> source = sourceStudents(school, from);
-        // Lớp năm trước theo khối: lớp mới chọn được = lớp lên khối của các lớp cùng khối (lên lớp), hoặc chính các lớp
-        // cùng khối (lưu ban). Khối kế tiếp để tạo lớp lên lớp còn thiếu.
+        // Các lớp cùng khối của năm trước, để kiểm lớp mới trường chọn. Khối kế tiếp dùng khi phải tạo lớp còn thiếu.
         Map<Long, Set<String>> gradeClasses = new HashMap<>();
         Map<Long, Long> nextGrade = new HashMap<>();
         jdbc.query("""
@@ -251,7 +237,7 @@ public class SchoolYearInitService {
                 nextGrade.put(grade, ((Number) next).longValue());
             }
         }, school, from);
-        // Lớp năm mới theo mã; lớp đã có học sinh trước lần chạy này thì không nhận thêm.
+        // Lớp của năm mới theo mã. Lớp đã có học sinh trước lần chạy này thì không nhận thêm.
         Map<String, Long> targets = new HashMap<>();
         Set<Long> filled = new HashSet<>();
         jdbc.query("""
@@ -306,7 +292,7 @@ public class SchoolYearInitService {
             }
             Long target = targets.get(code);
             if (target == null) {
-                // Lưu ban vào lớp cùng khối cũ; lên lớp vào khối kế tiếp. Lớp chưa có thì tạo, chủ nhiệm để trống.
+                // Lớp chưa có thì tạo, lưu ban ở khối cũ, lên lớp ở khối kế tiếp.
                 Long grade = o == Outcome.REPEAT ? r.gradeId() : nextGrade.get(r.gradeId());
                 if (grade == null) {
                     unplaced++;
@@ -334,7 +320,7 @@ public class SchoolYearInitService {
                     ON CONFLICT (class_id, code) DO NOTHING""", target, user, r.id());
             moved += n;
             if (n == 0) {
-                // Trùng mã học sinh trong lớp mới (hai em cùng mã xếp chung một lớp).
+                // Trùng mã học sinh trong lớp mới.
                 unplaced++;
                 unplacedClasses.add(code);
             }
@@ -343,7 +329,7 @@ public class SchoolYearInitService {
             }
             touched.add(target);
         }
-        // Lớp lên lớp từ lớp năm trước có danh sách: sĩ số theo danh sách, kể cả khi không em nào chuyển vào.
+        // Đếm lại cả lớp không có em nào chuyển vào, nếu không lớp sẽ giữ sĩ số chép từ năm trước.
         for (Source r : source) {
             Long k = r.lastGrade() ? null : targets.get(promote(r.classCode()));
             if (k != null && !filled.contains(k)) {
@@ -368,9 +354,8 @@ public class SchoolYearInitService {
     }
 
     /**
-     * Lớp của năm trước sang năm mới, chỉ khi năm mới chưa có lớp nào (chạy lại không nhân đôi). Lên lớp: khối + 1, mã
-     * "6A1" → "7A1", khối cuối cấp ra trường; chủ nhiệm để trống. Chép: nguyên khối, mã, chủ nhiệm. Sĩ số, phòng học giữ
-     * để trường sửa.
+     * Tạo lớp của năm mới từ lớp năm trước, chỉ khi năm mới chưa có lớp nào.
+     * Lên lớp thì tăng khối, để trống chủ nhiệm và bỏ khối cuối cấp. Chép nguyên thì giữ cả khối, mã và chủ nhiệm.
      */
     int copyClasses(Long school, Long from, Long year, Classes mode) {
         Integer existing = jdbc.queryForObject(
@@ -414,7 +399,7 @@ public class SchoolYearInitService {
         return n;
     }
 
-    /** "6A1" → "7A1", "10C2" → "11C2"; mã không bắt đầu bằng số khối thì giữ nguyên. */
+    /** Tăng số khối trong mã lớp: 6A1 thành 7A1. Mã không bắt đầu bằng số thì giữ nguyên. */
     static String promote(String code) {
         Matcher m = LEADING.matcher(code == null ? "" : code);
         return m.matches() ? (Integer.parseInt(m.group(1)) + 1) + m.group(2) : code;

@@ -26,7 +26,7 @@ import { ROW_ACTION_ITEM, RowActions } from "@/shared/components/data-table/row-
 import type { SchoolCodeRule } from "@/features/organization/resources/school-code";
 import type { School } from "@/domains/school/types";
 
-/** Quy tắc mã của trường — dùng chung cho màn quản lý và "Thêm nhanh". */
+/** Quy tắc mã của trường, dùng chung cho màn quản lý và "Thêm nhanh". */
 export function useSchoolCodeRules(schoolId: number, enabled = true) {
   const mayRead = useCan({ resource: "school_code_rules", action: "list" }).data?.can ?? false;
   const { data, isLoading } = useQuery({
@@ -41,10 +41,10 @@ export function useSchoolCodeRules(schoolId: number, enabled = true) {
 
 const pad = (n: number, len: number) => String(n).padStart(len, "0");
 
-/** Trần độ dài mã của từng loại — cùng `SchoolCodeService.codeMax`: phòng, cán bộ 20; còn lại trần chung ô mã. */
+/** Độ dài mã tối đa của từng loại, cùng `SchoolCodeService.codeMax`: phòng, cán bộ 20, còn lại theo giới hạn chung. */
 const codeMax = (target?: string) => (target === "rooms" || target === "staff" ? 20 : maxLengthOf("CODE"));
 
-/** Cùng luật máy chủ (`SchoolCodeService.save`): số bắt đầu lọt phần số, ký hiệu + phần số lọt cột mã. */
+/** Cùng luật `SchoolCodeService.save`: số bắt đầu phải vừa phần số, ký hiệu và phần số phải vừa cột mã. */
 function ruleError(target: string | undefined, label: string, prefix: string, len: number, start: number): string | undefined {
   const top = 10 ** len - 1;
   if (start > top) return `Số bắt đầu tối đa ${top} với phần số ${len} chữ số`;
@@ -53,7 +53,7 @@ function ruleError(target: string | undefined, label: string, prefix: string, le
   return undefined;
 }
 
-/** Hộp thoại sửa MỘT quy tắc: ba ô, xem trước mã ngay dưới. */
+/** Hộp thoại sửa một quy tắc, xem trước mã ngay dưới. */
 function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | null; schoolId: number; onClose: () => void }) {
   const [prefix, setPrefix] = useState("");
   const [len, setLen] = useState(4);
@@ -127,13 +127,10 @@ function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | nu
         {problem ? <p role="alert" className="text-destructive-text text-xs">{problem}</p> : null}
         <DialogFooter className="sm:justify-between">
           {rule?.custom ? (
-            // Nút "Về mặc định"
             <Button type="button" variant="ghost" disabled={busy} onClick={() => void run("reset")}>Về mặc định</Button>
           ) : <span />}
           <div className="flex gap-2">
-            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
-            {/* Nút "Lưu" */}
             <Button type="button" disabled={busy || !!problem} onClick={() => void run("save")}>Lưu</Button>
           </div>
         </DialogFooter>
@@ -142,7 +139,7 @@ function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | nu
   );
 }
 
-/** Hộp thoại XEM một quy tắc (bấm dòng): các giá trị và ví dụ mã; người sửa được thì có nút "Sửa". */
+/** Hộp thoại xem một quy tắc. Người sửa được thì có nút "Sửa". */
 function ViewRuleDialog({ rule, canWrite, onEdit, onClose }: {
   rule: SchoolCodeRule | null;
   canWrite: boolean;
@@ -176,10 +173,8 @@ function ViewRuleDialog({ rule, canWrite, onEdit, onClose }: {
           </dl>
         ) : null}
         <DialogFooter>
-          {/* Nút "Đóng" */}
           <Button type="button" variant="outline" onClick={onClose}>Đóng</Button>
           {canWrite && rule ? (
-            // Nút "Sửa"
             <Button type="button" onClick={() => onEdit(rule)}>
               <Pencil />
               Sửa
@@ -191,10 +186,7 @@ function ViewRuleDialog({ rule, canWrite, onEdit, onClose }: {
   );
 }
 
-/**
- * Các loại mã của MỘT trường — bảng cùng khuôn với mọi danh sách khác của hệ thống (khung thẻ, dải tiêu đề cột,
- * menu "⋯" ở cuối dòng). Bấm dòng là XEM; sửa qua nút "Sửa" của hộp xem hoặc menu "⋯".
- */
+/** Bảng các loại mã của một trường. Bấm dòng là xem, sửa qua hộp xem hoặc menu cuối dòng. */
 function RulesTable({ schoolId, toolbar }: { schoolId: number; toolbar: React.ReactNode }) {
   const { rules, isLoading } = useSchoolCodeRules(schoolId);
   const canWrite = useCan({ resource: "school_code_rules", action: "edit" }).data?.can ?? false;
@@ -239,13 +231,11 @@ function RulesTable({ schoolId, toolbar }: { schoolId: number; toolbar: React.Re
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <RowActions>
-                        {/* Nút "Xem" */}
                         <Button type="button" variant="ghost" size="sm" className={ROW_ACTION_ITEM} onClick={() => setViewing(r)}>
                           <Eye />
                           Xem
                         </Button>
                         {canWrite ? (
-                          // Nút "Sửa"
                           <Button type="button" variant="ghost" size="sm" className={ROW_ACTION_ITEM} onClick={() => setEditing(r)}>
                             <Pencil />
                             Sửa
@@ -267,7 +257,7 @@ function RulesTable({ schoolId, toolbar }: { schoolId: number; toolbar: React.Re
   );
 }
 
-/** Trường đang xem — chỉ tên trường, một dòng chữ cạnh ô chọn trường, không phải một khối riêng. */
+/** Tên trường đang xem, cạnh ô chọn trường. */
 function SchoolLine({ schoolId }: { schoolId: number }) {
   const { result: school } = useOne<School>({ resource: "schools", id: schoolId });
   if (!school) return <Skeleton className="h-5 w-56" />;
@@ -275,8 +265,8 @@ function SchoolLine({ schoolId }: { schoolId: number }) {
 }
 
 /**
- * Trang "Mã tự tăng của trường" (Quản trị hệ thống). Tài khoản trường thấy thẳng trường mình; tài khoản thấy nhiều
- * trường chọn trong hộp có ô tìm (hơn nghìn trường) — trường đã chọn được nhớ trong tab.
+ * Màn "Mã tự tăng của trường". Tài khoản trường thấy thẳng trường mình, tài khoản thấy nhiều trường thì chọn
+ * trường, lựa chọn nhớ trong tab.
  */
 export function SchoolCodeRulesPage() {
   const ownSchool = getAuthorities()?.schoolId ?? null;

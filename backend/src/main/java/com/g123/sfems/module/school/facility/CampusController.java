@@ -6,7 +6,7 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/campuses} — cơ sở; mã quyền {@code campuses:*}, phạm vi dòng theo trường. */
+/** API cơ sở của trường {@code /api/campuses}. */
 @RestController
 @RequestMapping("/api/campuses")
 public class CampusController extends CatalogController<Campus, CampusRequest, CampusPatchRequest> {

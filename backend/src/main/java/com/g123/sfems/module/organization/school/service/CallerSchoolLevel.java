@@ -5,15 +5,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Cấp học của trường mà người gọi thuộc về — cho các danh mục chia theo cấp (thiết bị, bộ tiêu chuẩn):
- * tài khoản của một trường THCS không có việc gì với danh mục của tiểu học hay THPT.
- *
- * <p>Chỉ trả giá trị cho tài khoản của ĐÚNG một trường. Sở, UBND, quản trị làm việc với nhiều cấp nên
- * nhận {@code null} — "không thu hẹp". Trường chưa khai cấp học cũng {@code null}: thà không lọc còn
- * hơn lọc ra một danh mục rỗng mà không ai hiểu vì sao.
- *
- * <p>Đọc thẳng một cột bằng JDBC thay vì qua {@code SchoolService}: nơi dùng nó là các service danh mục
- * mà chính {@code SchoolService} phụ thuộc vào, và một bean nữa trong vòng đó là một vòng phụ thuộc.
+ * Cấp học của trường mà người gọi thuộc về, dùng cho các danh mục chia theo cấp.
+ * Trả {@code null} (không lọc) với Sở, UBND, quản trị viên và trường chưa khai cấp học.
+ * Đọc bằng JDBC vì {@code SchoolService} phụ thuộc vào các service danh mục đang dùng lớp này.
  */
 @Component
 public class CallerSchoolLevel {
@@ -38,7 +32,7 @@ public class CallerSchoolLevel {
                 rs -> rs.next() ? (Long) rs.getObject(1, Long.class) : null, visible.iterator().next());
     }
 
-    /** Như {@link #educationLevelId()} nhưng trả MÃ cấp (TH, THCS, THPT) — cho danh mục lưu cấp bằng mã. */
+    /** Như {@link #educationLevelId()} nhưng trả mã cấp (TH, THCS, THPT). */
     public String educationLevelCode() {
         Long id = educationLevelId();
         if (id == null) {

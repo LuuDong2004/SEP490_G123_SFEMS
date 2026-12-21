@@ -17,7 +17,7 @@ import {
 import { PasswordRules } from "@/shared/components/form/password-rules";
 import { passwordOk } from "@/shared/lib/password-policy";
 
-/** Email giả máy đặt cho tài khoản chưa có email (`PasswordResetService.PLACEHOLDER_DOMAIN`) — không gửi thư tới đó. */
+/** Đuôi email giả của tài khoản chưa có email (`PasswordResetService.PLACEHOLDER_DOMAIN`), không gửi thư tới đó. */
 const PLACEHOLDER_DOMAIN = "@qltb.local";
 
 function hasRealEmail(email: string | null | undefined): email is string {
@@ -25,15 +25,10 @@ function hasRealEmail(email: string | null | undefined): email is string {
 }
 
 /**
- * Đặt lại mật khẩu thay người dùng — hai cách:
- *
- * - **Gửi link qua email** (`POST /users/{id}/password-reset-link`): mật khẩu cũ mất hiệu lực, mọi phiên bị đăng
- *   xuất, người dùng nhận thư mang link tự đặt mật khẩu mới. Không ai ngoài họ biết mật khẩu mới.
- * - **Đặt mật khẩu trực tiếp** (`POST /users/{id}/password`): khi tài khoản chưa có email, người quản trị tự trao
- *   mật khẩu cho người dùng.
- *
- * Tách khỏi form sửa thông tin: lưu hồ sơ và đăng xuất người khác là hai ý định khác nhau.
- * `useCustomMutation` thay cho `useUpdate` vì hai endpoint không theo dạng `update` của data provider.
+ * Thẻ đặt lại mật khẩu ở màn sửa tài khoản. Hai cách:
+ * - Gửi link qua email (`POST /users/{id}/password-reset-link`): người dùng tự đặt mật khẩu mới.
+ * - Đặt mật khẩu trực tiếp (`POST /users/{id}/password`): dùng khi tài khoản chưa có email.
+ * Cả hai đều đăng xuất mọi phiên của tài khoản.
  */
 export function ResetPasswordCard({ userId, email }: { userId: number | string; email?: string | null }) {
   const [password, setPassword] = useState("");
@@ -50,12 +45,9 @@ export function ResetPasswordCard({ userId, email }: { userId: number | string; 
         url: `${API_URL}/users/${userId}/password`,
         method: "post",
         values: { password },
-        // The rest provider serialises a custom-call body itself and sends it
-        // as a plain string, so without this the request arrives with no
-        // content type and Spring answers 415 before the handler is reached.
+        // Thiếu header này backend trả 415.
         config: { headers: { "Content-Type": "application/json" } },
-        // The provider's own success toast would say "Successfully created",
-        // which is not what happened.
+        // Tắt thông báo mặc định "Successfully created", tự báo bằng câu riêng.
         successNotification: false,
       },
       {

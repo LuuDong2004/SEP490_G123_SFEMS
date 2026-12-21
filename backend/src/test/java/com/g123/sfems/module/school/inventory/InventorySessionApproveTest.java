@@ -22,6 +22,7 @@ import com.g123.sfems.domain.school.voucher.VoucherStatus;
 import com.g123.sfems.module.school.voucher.InventoryFindings;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +31,10 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet approveSession — KK-06 Duyệt biên bản kiểm kê, cập nhật sổ: {@link InventorySessionService#approve}. */
+/**
+ * Duyệt biên bản kiểm kê và cập nhật sổ, {@link InventorySessionService#approve}.
+ * Số utcid theo sheet approveSession của bộ unit test.
+ */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class InventorySessionApproveTest {
 
@@ -197,8 +201,9 @@ class InventorySessionApproveTest {
     }
 
     @Test
-    @DisplayName("UTCID10 - A: hiệu trưởng THPT An Lạc Lê Bảo Nam duyệt biên bản của THPT An Nghĩa → MSG10")
-    void utcid10() {
+    @DisplayName("Phòng thủ ở service (phiếu lọt qua phạm vi dòng): hiệu trưởng THPT An Lạc duyệt biên bản của THPT An Nghĩa → MSG10")
+    // Mock không lọc theo trường. Ca có phạm vi dòng thật nằm ở InventorySessionScopeTest.approveSessionUtcid10.
+    void serviceGuardOtherSchoolLeader() {
         f.leaderOfSchool(InventoryFixture.OTHER_SCHOOL);
         InventorySession session = pending(projectorLine("79.D2.14.TB.0001.19", AssetStatus.IN_USE));
         assertRefused(session, NOT_MY_TIER);
@@ -213,8 +218,9 @@ class InventorySessionApproveTest {
     }
 
     @Test
-    @DisplayName("UTCID12 - A: biên bản còn Nháp → không duyệt được")
-    void utcid12() {
+    @DisplayName("Phòng thủ ở service (phiếu lọt qua phạm vi dòng): biên bản còn Nháp → không duyệt được")
+    // Ca có phạm vi dòng thật nằm ở InventorySessionScopeTest.approveSessionUtcid12.
+    void serviceGuardDraft() {
         InventorySession session = f.session(VoucherStatus.DRAFT, projectorLine("79.D2.14.TB.0001.19", AssetStatus.IN_USE));
         assertRefused(session, "Phiếu đang ở trạng thái \"nháp\", không duyệt được");
     }
@@ -232,11 +238,15 @@ class InventorySessionApproveTest {
     }
 
     @Test
-    @DisplayName("UTCID14 - A: đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" đã đóng → không duyệt được")
+    @DisplayName("UTCID14 - B: đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" đã quá hạn nộp 01/12/2026 → vẫn duyệt, ghi sổ")
     void utcid14() {
-        InventorySession session = pending(projectorLine("79.D2.14.TB.0001.19", AssetStatus.IN_USE));
-        session.setCampaign(f.campaign(20L, true));
-        assertRefused(session, "Đợt \"Kiểm kê toàn địa bàn năm học 2026-2027\" đã đóng, không duyệt biên bản của đợt"
-                + " này được nữa. Trả lại hoặc từ chối biên bản, hoặc đề nghị cơ quan phát động mở lại đợt.");
+        // Đợt không có cờ đóng, quá hạn nộp vẫn duyệt được.
+        InventorySession session = pending(InventoryFixture.counted(projectorLine("79.D2.14.TB.0001.19", AssetStatus.IN_USE), true,
+                f.room101, EquipmentCondition.TOT));
+        session.setCampaign(f.campaign(20L));
+        session.getCampaign().setDeadline(LocalDate.of(2026, 12, 1));
+        approve(session, "Đồng ý");
+        verify(f.lifecycle).event(eq(item), eq(Action.KIEM_KE), any(), eq("Kiểm kê: khớp hệ thống"));
+        verifyNoMoreInteractions(f.lifecycle);
     }
 }

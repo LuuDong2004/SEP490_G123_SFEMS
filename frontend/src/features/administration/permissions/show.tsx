@@ -27,14 +27,7 @@ export const PermissionShow = () => {
   const { result: record, query } = useShow<Permission>({});
   const { isLoading } = query;
 
-  // Which roles grant this code — the question the catalogue actually raises,
-  // and the reason this page exists rather than a tooltip on the list row.
-  //
-  // Answered client-side from the role list, because the payload already
-  // carries each role's permissions and there is no endpoint that filters
-  // roles by permission. That holds only while the role list is small enough
-  // to fetch whole; a deployment with hundreds of roles wants an endpoint
-  // instead of a wider page size here.
+  // Các vai có quyền này. Lọc ở trình duyệt từ danh sách vai vì API không có bộ lọc vai theo quyền.
   const { data: canReadRoles } = useCan({ resource: "roles", action: "list" });
   const mayReadRoles = canReadRoles?.can ?? false;
 
@@ -57,7 +50,7 @@ export const PermissionShow = () => {
 
   const { resource, action } = splitPermissionCode(record?.code ?? "");
 
-  // Mở thẳng một id không có (gõ tay, liên kết cũ, ngoài phạm vi): báo "Không tìm thấy", không vẽ trang trống.
+  // Id không có hoặc ngoài phạm vi thì báo "Không tìm thấy".
   if (isRecordMissing(query)) {
     return (
       <ShowView>
@@ -92,11 +85,8 @@ export const PermissionShow = () => {
           </FormSection>
 
           <FormSection title="Được cấp bởi" compact>
-                {/*
-                  Reading roles is a separate grant from reading the catalogue,
-                  so this section explains its absence rather than rendering an
-                  empty list that reads as "no role grants this".
-                */}
+                {/* Đọc danh sách vai là quyền riêng. Không có quyền thì nói rõ, tránh hiểu nhầm là không vai nào có
+                    mã này. */}
                 {!mayReadRoles ? (
                   <p className="text-muted-foreground text-sm">
                     Bạn chưa có quyền xem vai trò nên không xem được mục này.

@@ -11,16 +11,8 @@ import jakarta.persistence.Table;
 import java.util.Objects;
 
 /**
- * A single capability the API can be asked to authorise.
- *
- * <p>{@link #getCode()} is the whole point of the entity: it is the string
- * {@code @PreAuthorize} matches, the authority the access token carries, and
- * the value the admin UI's access control provider asks about. Everything else
- * here is a label for a human.
- *
- * <p>The catalogue is seeded by Liquibase and read-only over the API — a
- * permission that no endpoint checks would grant nothing, so inventing one at
- * runtime is not a meaningful operation.
+ * Một mã quyền. {@link #getCode()} là chuỗi {@code @PreAuthorize} so và frontend hỏi.
+ * Danh mục quyền do Liquibase nạp, API chỉ cho đọc.
  */
 @Entity
 @Table(name = "permissions")
@@ -30,7 +22,7 @@ public class Permission {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** {@code resource:action}, e.g. {@code user:write}. */
+    /** Dạng {@code resource:action}, ví dụ {@code users:write}. */
     @Column(nullable = false, length = 128, unique = true)
     private String code;
 
@@ -40,19 +32,11 @@ public class Permission {
     @Column(length = 500)
     private String description;
 
-    /**
-     * Marks a permission the application itself relies on.
-     *
-     * <p>The mirror of {@code system_role}: a code that arrived in a migration
-     * alongside the {@code @PreAuthorize} that checks it, rather than one
-     * somebody added afterwards. The catalogue is read-only over the API today,
-     * so nothing refuses an edit on the strength of this yet — it is what such
-     * a refusal would read, and what lets the admin UI tell the two apart.
-     */
+    /** Quyền có sẵn của hệ thống, nạp bằng migration cùng endpoint kiểm nó. */
     @Column(name = "system_permission", nullable = false)
     private boolean systemPermission;
 
-    /** Loại vai được mang quyền này (changelog 235). */
+    /** Phạm vi quyền, quyết định loại vai được mang quyền này. */
     @Enumerated(EnumType.STRING)
     @Column(name = "scope", nullable = false, length = 16)
     private PermissionScope scope = PermissionScope.ORGANIZATION;
@@ -92,14 +76,7 @@ public class Permission {
         return scope;
     }
 
-    /**
-     * Identity by primary key.
-     *
-     * <p>Permissions live in a {@code Set} on {@link
-     * com.g123.sfems.domain.security.role.Role}, so the collection needs these to
-     * behave. A transient instance is only ever equal to itself, which is the
-     * usual JPA compromise.
-     */
+    /** So bằng khoá chính, bản chưa lưu chỉ bằng chính nó. */
     @Override
     public boolean equals(Object other) {
         if (this == other) {

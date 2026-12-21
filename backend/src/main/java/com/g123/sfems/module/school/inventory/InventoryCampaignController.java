@@ -31,8 +31,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/inventory_campaigns} — đợt kiểm kê; thêm {@code GET /{id}/progress} tiến độ theo trường,
- * {@code GET /{id}/discrepancies} chênh lệch theo trường. */
+/** API đợt kiểm kê {@code /api/inventory_campaigns}, kèm tiến độ và chênh lệch theo trường. */
 @RestController
 @RequestMapping("/api/inventory_campaigns")
 public class InventoryCampaignController {
@@ -43,15 +42,14 @@ public class InventoryCampaignController {
             @Text(value = FieldRule.DOC_NO, label = "Số công văn") String documentNo,
             @DateValue(value = DateRule.ANY, label = "Ngày hiệu lực") LocalDate cutoffDate,
             @DateValue(value = DateRule.ANY, label = "Ngày kết thúc") LocalDate deadline,
-            @Text(value = FieldRule.LONG_TEXT, label = "Nội dung", max = 1000) String note,
-            Boolean closed) {
+            @Text(value = FieldRule.LONG_TEXT, label = "Nội dung", max = 1000) String note) {
     }
 
-    /** {@code name} lặp lại {@code title} để ô chọn tham chiếu dùng chung (hiển thị theo "name") đọc được. */
+    /** {@code name} lặp lại {@code title} để ô chọn dùng chung đọc được. */
     public record Response(Long id, RefSummary managingBody, RefSummary schoolYear, String title, String name,
             String documentNo, LocalDate cutoffDate,
             LocalDate deadline,
-            String note, boolean closed, boolean overdue, Instant createdAt,
+            String note, boolean overdue, Instant createdAt,
             String status, String approvalNote, Instant submittedAt, Instant approvedAt,
             @JsonProperty("_can") Map<String, Boolean> can) {
     }
@@ -83,7 +81,7 @@ public class InventoryCampaignController {
         return service.progress(id);
     }
 
-    /** Chênh lệch theo trường — số của biên bản người xem mở được (cần cả quyền đọc phiếu kiểm kê). */
+    /** Chênh lệch theo trường, chỉ gồm số của biên bản người xem mở được. */
     @GetMapping("/{id}/discrepancies")
     @PreAuthorize("hasAuthority('inventory_campaigns:read') and hasAuthority('inventory_sessions:read')")
     public List<InventoryDiscrepancies.SchoolRow> discrepancies(@PathVariable Long id) {
@@ -125,19 +123,6 @@ public class InventoryCampaignController {
         return respond(service.returnToDraft(id, request == null ? null : request.note()));
     }
 
-    /** Đóng đợt đã phát động: trường không lập phiếu mới theo đợt (KK-T16). */
-    @PostMapping("/{id}/close")
-    @PreAuthorize("hasAuthority('inventory_campaigns:write')")
-    public Response close(@PathVariable Long id) {
-        return respond(service.close(id));
-    }
-
-    @PostMapping("/{id}/reopen")
-    @PreAuthorize("hasAuthority('inventory_campaigns:write')")
-    public Response reopen(@PathVariable Long id) {
-        return respond(service.reopen(id));
-    }
-
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('inventory_campaigns:delete')")
     public Response delete(@PathVariable Long id) {
@@ -146,22 +131,20 @@ public class InventoryCampaignController {
 
     private static InventoryCampaignService.Input input(Request r) {
         return new InventoryCampaignService.Input(r.managingBody() == null ? null : r.managingBody().id(),
-                r.schoolYear() == null ? null : r.schoolYear().id(), r.title(), r.documentNo(), r.cutoffDate(), r.deadline(), r.note(),
-                r.closed());
+                r.schoolYear() == null ? null : r.schoolYear().id(), r.title(), r.documentNo(), r.cutoffDate(), r.deadline(), r.note());
     }
 
     private Response respond(InventoryCampaign c) {
         var body = c.getManagingBody();
-        // Nút theo trạng thái duyệt (308): nháp thì sửa / xoá / trình; chờ duyệt thì lãnh đạo duyệt / trả lại.
+        // Các nút tính theo trạng thái của đợt và quyền của người xem.
         var actions = service.actions(c);
         var year = c.getSchoolYear();
         return new Response(c.getId(), new RefSummary(body.getId(), body.getCode(), body.getName()),
                 year == null ? null : new RefSummary(year.getId(), year.getCode(), year.getName()), c.getTitle(),
-                c.getTitle(), c.getDocumentNo(), c.getCutoffDate(), c.getDeadline(), c.getNote(), c.isClosed(),
-                !c.isClosed() && c.getDeadline().isBefore(LocalDate.now()), c.getCreatedAt(),
+                c.getTitle(), c.getDocumentNo(), c.getCutoffDate(), c.getDeadline(), c.getNote(),
+                c.getDeadline().isBefore(LocalDate.now()), c.getCreatedAt(),
                 c.getStatus().name(), c.getApprovalNote(), c.getSubmittedAt(), c.getApprovedAt(),
                 Map.of("write", actions.contains("write"), "delete", actions.contains("delete"),
-                        "submit", actions.contains("submit"), "approve", actions.contains("approve"),
-                        "close", actions.contains("close"), "reopen", actions.contains("reopen")));
+                        "submit", actions.contains("submit"), "approve", actions.contains("approve")));
     }
 }

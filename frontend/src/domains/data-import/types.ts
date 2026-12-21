@@ -4,12 +4,12 @@ export type ImportSheetKey = "campus" | "staff" | "building" | "room" | "class" 
   | "equipment_outside" | "schools" | "wards";
 
 /**
- * Loại dữ liệu của một lô: dữ liệu đầu vào của MỘT trường (nhiều trang), hoặc một danh mục dùng chung (một trang,
- * không thuộc trường nào).
+ * Loại dữ liệu của một lô: dữ liệu đầu vào của một trường (nhiều trang) hoặc một danh mục dùng chung (một
+ * trang).
  */
 export type ImportKind = "school_data" | "schools" | "wards";
 
-/** Kết quả kiểm tra cả lô danh mục: số thêm / sửa / ngừng, mục sẽ ngừng, lỗi của cả lô. */
+/** Kết quả kiểm tra cả lô danh mục: số thêm, sửa, ngừng và lỗi. */
 export type ImportPreview = {
   created: number;
   updated: number;
@@ -46,27 +46,30 @@ export type ImportBatchStatus = "DRAFT" | "COMMITTED";
 export type ImportBatch = {
   id: number;
   kind: ImportKind;
-  /** "Dữ liệu đầu vào của trường", "Danh sách trường", "Phường/xã". */
+  /** Tên hiển thị của loại dữ liệu, ví dụ "Dữ liệu đầu vào của trường". */
   kindTitle: string;
-  /** Trường của lô dữ liệu đầu vào; lô danh mục: null. */
+  /** Trường của lô. Lô danh mục thì là null. */
   school: { id: number; name: string } | null;
   fileName: string;
   status: ImportBatchStatus;
   createdAt: string;
   createdBy: string | null;
-  /** Vai trò của người tải lên (Chuyên viên Sở, Cán bộ thiết bị…). */
+  /** Vai trò của người tải tệp lên. */
   createdByRole: string | null;
   committedAt: string | null;
   committedBy: string | null;
   sheets: ImportSheetCount[];
   errors: number;
-  /** Đã tạo gì khi ghi: tên bảng → số bản ghi. */
+  /** Số bản ghi đã tạo khi ghi, theo tên bảng. */
   created: Record<string, number>;
-  /** Lô danh mục: kết quả kiểm tra cả lô. */
+  /** Kết quả kiểm tra cả lô, chỉ có ở lô danh mục. */
   preview: ImportPreview | null;
 };
 
-/** OK · WARNING (có lưu ý, vẫn ghi) · ERROR (chặn ghi) · EXISTS (đã có, không tạo lại) · SKIPPED (người nhập bỏ). */
+/**
+ * OK: hợp lệ. WARNING: có lưu ý, vẫn ghi được. ERROR: chặn ghi. EXISTS: đã có, không tạo lại.
+ * SKIPPED: người nhập bỏ qua.
+ */
 export type ImportRowStatus = "OK" | "WARNING" | "ERROR" | "EXISTS" | "SKIPPED";
 
 export type ImportMessage = { level: "error" | "warning"; field: string; text: string };
@@ -78,18 +81,18 @@ export type ImportRow = {
   skipped: boolean;
   status: ImportRowStatus;
   messages: ImportMessage[];
-  /** Thứ hệ thống hiểu được: thiết bị trong danh mục đã ghép, ngày suy ra… */
+  /** Giá trị hệ thống đã hiểu được từ dòng, ví dụ thiết bị trong danh mục đã ghép, ngày suy ra. */
   resolved: Record<string, string | number | null>;
-  /** Lần sửa gần nhất của dòng là bằng cách nào; trống = chưa ai sửa. */
+  /** Cách sửa của lần sửa gần nhất. Chưa ai sửa thì trống. */
   editSource: ImportEditSource | null;
-  /** Từng ô đã sửa → cách sửa gần nhất: lưới tô đúng ô đó (nền xanh nhạt, nhãn nói sửa tay hay sửa nhanh). */
+  /** Cách sửa gần nhất của từng ô, dùng để tô màu ô trên lưới. */
   editedCells: Record<string, ImportEditSource>;
 };
 
-/** Cách một ô được sửa ở vùng chờ: tay, hay sửa nhanh theo luật. */
+/** Cách sửa một ô: sửa tay hoặc Sửa nhanh theo luật. */
 export type ImportEditSource = "manual" | "rule";
 
-/** Một lần sửa ô — tab Lịch sử của lô. `field` = `_skip` là bỏ / dùng lại dòng. */
+/** Một lần sửa ô, hiện ở tab Lịch sử của lô. `field` là `_skip` nghĩa là bỏ hoặc dùng lại dòng. */
 export type ImportEdit = {
   id: number;
   sheet: string;
@@ -103,19 +106,19 @@ export type ImportEdit = {
   editedBy: string | null;
 };
 
-/** Một gợi ý sửa nhanh (chuẩn hoá theo luật) cho một ô: giá trị cũ → mới và lý do. Nhận thì gửi qua PATCH như sửa tay. */
+/** Một gợi ý Sửa nhanh cho một ô. Người dùng nhận thì gửi PATCH như sửa tay. */
 export type ImportFixSuggestion = {
   rowId: number;
   field: string;
   from: string;
   to: string;
   reason: string;
-  /** Gợi ý sửa dòng của trang khác: tên ô và số dòng của dòng đó. */
+  /** Tên ô và số dòng, dùng khi gợi ý sửa dòng ở trang khác. */
   fieldLabel?: string | null;
   rowNo?: number | null;
-  /** Phỏng đoán: không tích sẵn, người dùng tự xem. */
+  /** Gợi ý chưa chắc chắn nên không tích sẵn. */
   review?: boolean;
-  /** Ô chỉ nhận một danh sách: cho chọn thay vì gõ. */
+  /** Các giá trị ô này nhận, có thì hiện ô chọn thay cho ô gõ. */
   options?: string[];
 };
 
@@ -132,7 +135,7 @@ export const IMPORT_BATCH_STATUS: Record<ImportBatchStatus, string> = {
   COMMITTED: "Đã ghi vào hệ thống",
 };
 
-/** Hoàn tác một lô chỉ trong ngần này giờ sau khi ghi — đi cùng `OnboardingService.UNDO_HOURS`. */
+/** Số giờ được hoàn tác sau khi ghi, phải khớp với `OnboardingService.UNDO_HOURS`. */
 export const UNDO_HOURS = 24;
 
 /** Cách hệ thống ghép một dòng thiết bị với danh mục. */
@@ -146,7 +149,7 @@ export const CATALOG_MATCH: Record<string, string> = {
   new: "ngoài danh mục — sẽ tạo mới",
 };
 
-/** Tên bảng đã tạo khi ghi → nhãn. */
+/** Nhãn của các bảng đã tạo khi ghi. */
 export const CREATED_LABELS: Record<string, string> = {
   schools: "trường mới",
   wards: "phường/xã mới",

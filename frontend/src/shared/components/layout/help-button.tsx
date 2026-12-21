@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { Button } from "@/shared/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
 
-/** Trợ giúp của một màn (`meta.help` của resource): màn để làm gì, các bước, mẹo, lối tới trang Quy trình. */
+/** Trợ giúp của một màn, khai ở `meta.help` của resource. */
 export type ScreenHelp = {
   title: string;
   summary?: string;
@@ -16,7 +16,7 @@ export type ScreenHelp = {
   processPath?: string;
 };
 
-/** Mẹo dùng chung cho mọi màn danh sách — để màn chưa có trợ giúp riêng vẫn có cái để đọc. */
+/** Mẹo chung cho mọi màn danh sách, hiện khi màn chưa có trợ giúp riêng. */
 const COMMON_TIPS = [
   "Ô tìm kiếm ở đầu bảng tìm theo mã, tên; các ô lọc bên cạnh thu hẹp danh sách, đếm và xuất Excel theo đúng bộ lọc.",
   "Nút bánh răng bên phải bảng: Làm mới, chọn cột hiển thị, Nhập / Xuất dữ liệu.",
@@ -24,11 +24,7 @@ const COMMON_TIPS = [
   "Trên form phiếu, khung \"Cần hoàn thiện\" bên phải liệt kê ô còn thiếu; bấm vào để tới đúng ô.",
 ];
 
-/**
- * Nút "?" trên thanh đầu trang: mở bảng trợ giúp của màn đang xem — đọc `meta.help` của resource hiện tại
- * (nội dung khai ở `app/resources`, các màn nghiệp vụ lấy từ chính các bước Quy trình của phân hệ). Màn chưa có trợ
- * giúp riêng thì hiện các mẹo chung.
- */
+/** Nút "?" trên thanh đầu trang, mở trợ giúp của màn đang xem. Nội dung khai ở `app/resources`. */
 export function HelpButton() {
   const { resource } = useResourceParams();
   const [open, setOpen] = useState(false);
@@ -37,7 +33,6 @@ export function HelpButton() {
 
   return (
     <>
-      {/* Nút "Trợ giúp" */}
       <Button type="button" variant="ghost" size="icon" aria-label="Trợ giúp" title="Trợ giúp cho màn này"
         onClick={() => setOpen(true)}>
         <CircleHelp />

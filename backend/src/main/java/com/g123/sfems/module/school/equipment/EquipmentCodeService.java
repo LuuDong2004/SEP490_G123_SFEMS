@@ -15,24 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Sinh mã định danh thiết bị dạy học theo chuẩn {@code TT.TR.MH.LT.ST.NC} của
- * Sở:
- *
- * <ul>
- *   <li>TT — mã tỉnh/thành ({@code qltb.equipment-code.province}, mặc định 79 = TP.HCM)</li>
- *   <li>TR — mã EMIS 2 ký tự của trường</li>
- *   <li>MH — mã môn dạy học của môn gắn với nhóm thiết bị; nhóm không gắn môn → 00</li>
- *   <li>LT — TB (vật lý), PM (thiết bị số / phần mềm), HL (hệ thống hỗ trợ học tập)</li>
- *   <li>ST — số thứ tự 0001..9999 (bốn chữ số), đếm riêng theo từng bộ TT.TR.MH.LT.NC trong trường</li>
- *   <li>NC — 2 số cuối năm cấp phát: ngày tiếp nhận, không có thì ngày mua, không có nữa thì năm nay</li>
- * </ul>
- *
- * <p>Ví dụ {@code 79.A1.08.PM.02.25}. Thiếu thành phần nào (trường chưa có mã
- * EMIS, môn chưa có mã dạy học) thì KHÔNG sinh mã — người dùng nhập tay.
- *
- * <p>Bộ đếm: một lệnh {@code INSERT ... ON CONFLICT DO UPDATE ... RETURNING}
- * trên {@code equipment_code_sequences} — database khoá dòng đếm, hai người lưu
- * cùng lúc nhận hai số khác nhau, không cần thử lại.
+ * Sinh mã thiết bị theo chuẩn {@code TT.TR.MH.LT.ST.NC} của Sở, ví dụ {@code 79.A1.08.PM.0002.25}:
+ * tỉnh, mã 2 ký tự của trường, mã môn (không gắn môn là 00), loại (TB, PM, HL), số thứ tự 4 chữ số, 2 số cuối của năm.
+ * Số thứ tự đếm riêng theo từng bộ TT.TR.MH.LT.NC, câu upsert khoá dòng đếm nên hai người lưu cùng lúc không trùng số.
  */
 @Service
 public class EquipmentCodeService {
@@ -40,7 +25,7 @@ public class EquipmentCodeService {
     private static final Pattern TWO_DIGITS = Pattern.compile("\\d{2}");
     private static final Pattern SCHOOL_CODE = Pattern.compile("[A-Z0-9]{2}");
     private static final String SHARED_SUBJECT = "00";
-    /** Bốn chữ số: 9.999 tài sản một bộ đếm một năm — trường lớn có hơn 999 bàn ghế quản lý từng cái. */
+    /** Số thứ tự lớn nhất của một bộ đếm. */
     private static final int LAST_SEQUENCE = 9999;
 
     private final JdbcTemplate jdbc;
@@ -52,7 +37,7 @@ public class EquipmentCodeService {
         this.province = province.trim();
     }
 
-    /** Các thành phần của mã; {@code counterKey} = TT.TR.MH.LT.NC. */
+    /** Các thành phần của mã. {@code counterKey} = TT.TR.MH.LT.NC. */
     public record CodeParts(String province, String school, String subject, String type, String year) {
 
         String counterKey() {
@@ -64,22 +49,20 @@ public class EquipmentCodeService {
                     + String.format("%04d", number) + "." + year;
         }
 
-        /** Bộ mã như người dùng nhìn thấy, số thứ tự để trống: {@code 79.JP.00.TB.xx.26}. */
+        /** Bộ mã với số thứ tự để trống, dùng trong câu báo lỗi. */
         String mask() {
             return province + "." + school + "." + subject + "." + type + ".xxx." + year;
         }
     }
 
-    /** Các thành phần, hoặc rỗng khi thiếu dữ liệu để sinh mã. */
+    /** Tách các thành phần của mã. Rỗng khi trường chưa có mã 2 ký tự hoặc môn chưa có mã dạy học. */
     public Optional<CodeParts> parts(
             School school, EquipmentCatalog catalog, PhysicalDigitalType type,
             LocalDate receivedDate, LocalDate purchaseDate) {
         if (school == null || catalog == null || !TWO_DIGITS.matcher(province).matches()) {
             return Optional.empty();
         }
-        // Mã hai ký tự của trường — thành phần TR. Không phải mã định danh
-        // 20 ký tự của Bộ GD&ĐT (`moetCode`), vốn dùng để liên thông CSDL
-        // ngành chứ không để dựng mã tài sản.
+        // Thành phần TR là mã hai ký tự của trường, không phải mã định danh của Bộ GD&ĐT (moetCode).
         String schoolCode = normalized(school.getShortCode());
         if (!SCHOOL_CODE.matcher(schoolCode).matches()) {
             return Optional.empty();
@@ -96,23 +79,14 @@ public class EquipmentCodeService {
                 String.format("%02d", date.getYear() % 100)));
     }
 
-    /** Mã kế tiếp, KHÔNG tăng bộ đếm. Rỗng khi thiếu dữ liệu hoặc đã hết 99 số. */
+    /** Mã kế tiếp, không tăng bộ đếm. Rỗng khi đã hết số. */
     @Transactional(readOnly = true)
     public Optional<String> peek(School school, CodeParts parts) {
         int next = used(school, parts) + 1;
         return next > LAST_SEQUENCE ? Optional.empty() : Optional.of(parts.format(next));
     }
 
-    /**
-     * Còn cấp được bao nhiêu mã cho bộ đếm này.
-     *
-     * <p>Có để hỏi TRƯỚC khi ghi tăng, chứ không để hết số rồi mới biết. Thành
-     * phần ST chỉ có hai chữ số nên mỗi bộ {@code TT.TR.MH.LT.NC} chỉ chứa 99
-     * tài sản — và vì MH lấy theo MÔN của nhóm thiết bị, mọi nhóm chưa gắn môn
-     * đều dùng chung {@code 00}, tức là chung một bộ đếm. Một phiếu nhập 100 máy
-     * phải bị từ chối lúc TRÌNH, khi người lập còn sửa được, chứ không phải lúc
-     * lãnh đạo bấm duyệt.
-     */
+    /** Số mã còn cấp được của bộ đếm, để kiểm từ lúc trình phiếu ghi tăng chứ không đợi tới lúc duyệt. */
     @Transactional(readOnly = true)
     public int remaining(School school, CodeParts parts) {
         return Math.max(0, LAST_SEQUENCE - used(school, parts));
@@ -125,7 +99,7 @@ public class EquipmentCodeService {
         return rows.isEmpty() ? 0 : rows.getFirst();
     }
 
-    /** Chốt số kế tiếp trong transaction của người gọi. Rỗng khi đã hết 99 số. */
+    /** Lấy số kế tiếp trong giao dịch của người gọi. Rỗng khi đã hết số. */
     @Transactional
     public Optional<String> reserve(School school, CodeParts parts) {
         Integer next = jdbc.queryForObject(
@@ -138,12 +112,7 @@ public class EquipmentCodeService {
         return next == null || next > LAST_SEQUENCE ? Optional.empty() : Optional.of(parts.format(next));
     }
 
-    /**
-     * Chốt {@code count} số liền nhau trong MỘT câu (cộng bộ đếm một lần, nhận số cuối) — cho một dòng
-     * phiếu nhập sinh hàng trăm tài sản cùng bộ mã. Gọi {@link #reserve} từng cái là mỗi tài sản một
-     * lượt đi về, và dòng bộ đếm bị khoá suốt cả loạt. Rỗng khi khối số vượt quá 9999 (người gọi
-     * từ chối, giao dịch lùi lại nên bộ đếm không nhảy).
-     */
+    /** Lấy {@code count} số liền nhau trong một câu SQL, cho dòng phiếu sinh nhiều thiết bị. Rỗng khi không đủ số. */
     @Transactional
     public Optional<List<String>> reserveBlock(School school, CodeParts parts, int count) {
         if (count <= 0) {

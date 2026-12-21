@@ -12,7 +12,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một phòng. */
+/** Phòng trả về giao diện. */
 public record RoomResponse(
         Long id,
         String code,
@@ -24,7 +24,7 @@ public record RoomResponse(
         RefSummary campus,
         RefSummary building,
         RefSummary roomType,
-        /** Loại CSVC ngoài danh mục của Sở (trường tự thêm). */
+        /** Loại CSVC ngoài danh mục của Sở, do trường tự thêm. */
         boolean customType,
         RefSummary subject,
         String location,

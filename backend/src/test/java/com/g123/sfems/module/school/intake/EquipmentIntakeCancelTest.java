@@ -19,7 +19,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet cancelIntake — PN-01 Huỷ phiếu ghi tăng: {@link EquipmentIntakeService#cancel}. */
+/** Huỷ phiếu ghi tăng, {@link EquipmentIntakeService#cancel}. Số utcid theo sheet cancelIntake của bộ unit test. */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class EquipmentIntakeCancelTest {
 
@@ -37,7 +37,7 @@ class EquipmentIntakeCancelTest {
         f.stored(intake);
     }
 
-    /** Phiếu đã có nhật ký duyệt (voucher_events). */
+    /** Giả lập phiếu đã có lịch sử duyệt. */
     private void hasHistory() {
         when(f.events.existsByResourceAndVoucherId(EquipmentIntakeService.RESOURCE_NAME, 311L)).thenReturn(true);
     }

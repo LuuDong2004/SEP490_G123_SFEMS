@@ -19,8 +19,8 @@ import java.util.Set;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * Bộ dữ liệu mẫu cho unit test luồng BF-01 "Nhu cầu và kế hoạch mua sắm". Cùng bộ dữ liệu này được ghi trong file
- * Unit Test (Excel) — đổi ở đây thì đổi cả bên đó.
+ * Bộ dữ liệu mẫu cho unit test mua sắm, cũng là bộ dữ liệu ghi trong file Excel của bộ unit test nên đổi ở đây thì phải
+ * đổi cả bên đó.
  *
  * <pre>
  * Sở        1   Sở GD&amp;ĐT TP.HCM            2   Sở GD&amp;ĐT Hà Nội
@@ -41,7 +41,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  *            1  Hoàng Văn Nam     – Quản trị viên hệ thống
  * </pre>
  *
- * School / DepartmentOfEducation có constructor protected nên dùng mock; các entity còn lại dựng thật.
+ * Trường và Sở có constructor protected nên dùng mock, các entity còn lại dựng thật.
  */
 public final class ProcurementFixtures {
 
@@ -56,6 +56,8 @@ public final class ProcurementFixtures {
     public static final long BANG_TUONG_TAC = 12L;
     public static final long U_HUNG = 1201L;
     public static final long U_THANH = 1302L;
+    /** Ngày hệ thống trong mọi test (ngày đề xuất / ngày lập kế hoạch do hệ thống đặt theo ngày này). */
+    public static final LocalDate HOM_NAY = LocalDate.of(2026, 11, 23);
     public static final String PLAN_TITLE = "Kế hoạch mua sắm thiết bị năm 2027";
 
     private static final Map<Long, String> BODY_NAMES = Map.of(SO_HCM, "Sở GD&ĐT TP.HCM", SO_HN, "Sở GD&ĐT Hà Nội");
@@ -79,7 +81,7 @@ public final class ProcurementFixtures {
         return body;
     }
 
-    /** Trường {@code schoolId} thuộc Sở {@code bodyId} ({@code null} = trường chưa được gán Sở). */
+    /** Trường thuộc Sở {@code bodyId}, null là trường chưa được gán Sở. */
     public static School school(Long schoolId, Long bodyId) {
         School school = mock(School.class);
         lenient().when(school.getId()).thenReturn(schoolId);
@@ -89,7 +91,6 @@ public final class ProcurementFixtures {
         return school;
     }
 
-    /** Thiết bị trong danh mục, tên theo bộ dữ liệu mẫu. */
     public static EquipmentCatalog catalog(Long id) {
         return catalog(id, CATALOG_NAMES.getOrDefault(id, "Thiết bị " + id));
     }
@@ -117,13 +118,12 @@ public final class ProcurementFixtures {
         p.setSchool(school);
         p.setStatus(status);
         p.setCode("MS-2027-" + String.format("%03d", id));
-        p.setProposalDate(LocalDate.of(2026, 11, 23));
+        p.setProposalDate(HOM_NAY);
         p.setBudgetYear(2027);
         p.replaceLines(List.of(lines));
         return p;
     }
 
-    /** Kế hoạch "Kế hoạch mua sắm thiết bị năm 2027", mã KHMS-2027-00{id}. */
     public static ProcurementPlan plan(Long id, Long bodyId, ProcurementPlan.Status status) {
         ProcurementPlan plan = withId(new ProcurementPlan(), id);
         plan.setManagingBody(body(bodyId));
@@ -134,49 +134,46 @@ public final class ProcurementFixtures {
         return plan;
     }
 
-    // ------------------------------------------------------------------ tài khoản đăng nhập
-
-    /** Nguyễn Văn Hùng – cán bộ thiết bị THPT Nguyễn Thị Minh Khai. */
+    /** Nguyễn Văn Hùng, cán bộ thiết bị THPT Nguyễn Thị Minh Khai. */
     public static RowLevelPrincipal canBoThietBi() {
         return schoolAccount(U_HUNG, NTMK, null);
     }
 
-    /** Lê Thị Mai – Hiệu trưởng THPT Nguyễn Thị Minh Khai. */
+    /** Lê Thị Mai, Hiệu trưởng THPT Nguyễn Thị Minh Khai. */
     public static RowLevelPrincipal hieuTruong() {
         return schoolAccount(1202L, NTMK, null);
     }
 
-    /** Ngô Thanh Hà – Phó hiệu trưởng THPT Nguyễn Thị Minh Khai, chỉ quản lý cơ sở Lý Chính Thắng. */
+    /** Ngô Thanh Hà, Phó hiệu trưởng THPT Nguyễn Thị Minh Khai, chỉ quản lý cơ sở Lý Chính Thắng. */
     public static RowLevelPrincipal phoHieuTruongCoSo() {
         return schoolAccount(1203L, NTMK, CS_LY_CHINH_THANG);
     }
 
-    /** Phạm Minh Tuấn – Hiệu trưởng THPT Lê Quý Đôn. */
+    /** Phạm Minh Tuấn, Hiệu trưởng THPT Lê Quý Đôn. */
     public static RowLevelPrincipal hieuTruongLeQuyDon() {
         return schoolAccount(1301L, LQD, null);
     }
 
-    /** Trần Quốc Bảo – Chuyên viên Sở GD&ĐT TP.HCM. */
+    /** Trần Quốc Bảo, Chuyên viên Sở GD&amp;ĐT TP.HCM. */
     public static RowLevelPrincipal chuyenVienSo() {
         return bodyAccount(501L, SO_HCM);
     }
 
-    /** Võ Thị Thu – Phó Giám đốc Sở GD&ĐT TP.HCM. */
+    /** Võ Thị Thu, Phó Giám đốc Sở GD&amp;ĐT TP.HCM. */
     public static RowLevelPrincipal lanhDaoSo() {
         return bodyAccount(502L, SO_HCM);
     }
 
-    /** Đỗ Hoàng Long – Chuyên viên Sở GD&ĐT Hà Nội. */
+    /** Đỗ Hoàng Long, Chuyên viên Sở GD&amp;ĐT Hà Nội. */
     public static RowLevelPrincipal chuyenVienSoHaNoi() {
         return bodyAccount(601L, SO_HN);
     }
 
-    /** Bùi Thanh Hương – Phó Giám đốc Sở GD&ĐT Hà Nội. */
+    /** Bùi Thanh Hương, Phó Giám đốc Sở GD&amp;ĐT Hà Nội. */
     public static RowLevelPrincipal lanhDaoSoHaNoi() {
         return bodyAccount(602L, SO_HN);
     }
 
-    /** Hoàng Văn Nam – Quản trị viên hệ thống. */
     public static RowLevelPrincipal quanTriVien() {
         return new RowLevelPrincipal(1L, null, null, null, Set.of("ADMIN"), Set.of());
     }

@@ -15,11 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code /api/staff_assignments} — phân công giáo viên theo năm học (277), mã quyền {@code staff_assignments:*}.
- * Danh sách lọc {@code schoolYear.id} (mặc định năm hiện tại), {@code school.id}, {@code campus.id},
- * {@code subject.id}, {@code q}; {@code GET /candidates}, {@code POST /copy} (chép từ năm học liền trước).
- */
+/** API phân công giáo viên theo năm học {@code /api/staff_assignments}. */
 @RestController
 @RequestMapping("/api/staff_assignments")
 public class StaffAssignmentController {

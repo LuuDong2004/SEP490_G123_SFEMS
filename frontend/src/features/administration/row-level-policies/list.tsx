@@ -87,7 +87,7 @@ export const RowLevelPolicyList = () => {
           row.original.role ? (
             <span className="font-mono text-xs">{row.original.role.code}</span>
           ) : (
-            // Not "missing": a filter has no role by design.
+            // Loại `FILTER` không gắn vai nào.
             <span className="text-muted-foreground text-sm">mọi người</span>
           ),
         size: 140,
@@ -112,8 +112,7 @@ export const RowLevelPolicyList = () => {
         id: "health",
         header: "",
         enableSorting: false,
-        // The quarantine note, next to the policy rather than only in a log:
-        // the person who can fix it is looking at this screen.
+        // Lý do chính sách bị vô hiệu.
         cell: ({ row }) =>
           row.original.invalidReason ? (
             <Tooltip>
@@ -127,9 +126,7 @@ export const RowLevelPolicyList = () => {
             </Tooltip>
           ) : null,
         size: 48,
-        // `RESIZABLE_COLUMN_DEFAULTS` floors every column at 80px, and
-        // `getSize()` clamps to it — so a warning-icon column has to opt out of
-        // the floor or it silently widens to 80.
+        // `RESIZABLE_COLUMN_DEFAULTS` đặt tối thiểu 80px, cột biểu tượng phải khai riêng để hẹp hơn.
         minSize: 48,
       }),
       columnHelper.display({
@@ -138,11 +135,8 @@ export const RowLevelPolicyList = () => {
         enableSorting: false,
         cell: ({ row }) => (
           <RowActions>
-            {/* Nút "Sửa" */}
             <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
-            {/* Nút "Xem chi tiết" */}
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
-            {/* Nút "Xoá" */}
             <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
           </RowActions>
         ),
@@ -153,22 +147,11 @@ export const RowLevelPolicyList = () => {
 
   const table = useTable({
     columns,
-    // Drag the divider in the header to resize; double-click it to go back to
-    // the column's default width.
-    // Resizing is opt-in per column: `RESIZABLE_COLUMN_DEFAULTS` turns it off
-    // by default and a column asks for a handle with `enableResizing: true`.
+    // Kéo vạch ở tiêu đề để đổi độ rộng cột, bấm đúp để về mặc định. Cột nào cần thì bật `enableResizing: true`.
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
-    // The row's actions are the cell somebody scrolls sideways *in order to*
-    // reach, so they are the one cell that must not be what scrolls away.
-    // `getCommonStyles` in `data-table.tsx` renders a pinned column sticky, but
-    // only ever reads pinning state and never sets it, so a column stays where
-    // it was declared until a table asks for this.
-    //
-    // Sticky positioning costs nothing while the table fits its card — the cell
-    // never leaves its static position — so this is unconditional rather than
-    // switched on once the table is measured to overflow.
+    // Ghim cột thao tác bên phải để không bị cuộn mất khi bảng rộng.
     initialState: {
       columnPinning: { right: ["actions"] },
     },
@@ -192,11 +175,7 @@ export const RowLevelPolicyList = () => {
           </>
         }
       />
-      {/*
-        Below the table rather than on a screen of its own. The gap the matrix
-        shows is a gap in the rows above it, and putting them a click apart is
-        what lets somebody read the list, see nothing wrong, and leave.
-      */}
+      {/* Bảng phủ nằm ngay dưới danh sách để thấy vai nào chưa có phạm vi. */}
       <CoverageMatrix />
     </ListView>
   );

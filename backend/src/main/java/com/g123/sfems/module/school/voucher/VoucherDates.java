@@ -5,10 +5,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
-/**
- * Ngày của phiếu kiểm kê (đề xuất, kế hoạch mua sắm, ghi tăng do hệ thống đặt ngày): không sau hôm nay (đã có {@code @DateValue}) và
- * không lùi quá xa. Lùi vài chục năm (01/01/1951) là gõ nhầm, trước đây vẫn lưu được (tester báo 29/11/2026).
- */
+/** Các hàm ngày dùng chung cho phiếu. */
 public final class VoucherDates {
 
     public static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -25,7 +22,7 @@ public final class VoucherDates {
         return value.format(DATE);
     }
 
-    /** Ngày lùi tối đa một năm so với hôm nay. */
+    /** Ngày không được lùi quá một năm so với hôm nay. */
     public static void requireRecent(String field, String label, LocalDate value) {
         LocalDate earliest = today().minusYears(1);
         if (value != null && value.isBefore(earliest)) {

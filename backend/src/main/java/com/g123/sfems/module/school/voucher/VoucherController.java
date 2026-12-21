@@ -36,19 +36,12 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Các endpoint mà MỌI loại phiếu có: năm endpoint của hợp đồng data provider
- * cộng các hành động của vòng duyệt ({@code POST /{id}/submit|approve|return|
- * reject|cancel|complete}).
- *
- * <p>Quyền được kiểm bằng code thay vì {@code @PreAuthorize}, vì chuỗi mã quyền
- * phụ thuộc tài nguyên của lớp con — {@code equipment_intakes:approve},
- * {@code inventory_sessions:write}... Kết quả giống hệt: thiếu mã quyền là 403, trước
- * khi chạm tới service. Hành động DUYỆT cần {@code :approve}, không phải
- * {@code :write}: người lập phiếu không tự duyệt phiếu của mình.
+ * Các API chung của mọi loại phiếu: danh sách, chi tiết, thêm, sửa, xoá và các bước duyệt.
+ * Quyền kiểm bằng code vì mã quyền phụ thuộc resource của lớp con. Các bước duyệt cần quyền {@code :approve}.
  *
  * @param <V> entity phiếu
- * @param <C> payload tạo
- * @param <P> payload sửa (mọi trường tuỳ chọn)
+ * @param <C> body tạo
+ * @param <P> body sửa
  */
 public abstract class VoucherController<V extends SchoolVoucher, C extends VoucherRequest, P extends VoucherRequest> {
 
@@ -58,7 +51,6 @@ public abstract class VoucherController<V extends SchoolVoucher, C extends Vouch
 
     protected final VoucherService<V, C, P> service;
     protected final RowLevelSecurity rowLevel;
-    /** Đọc một lần: mỗi lần gọi qua proxy của service là một lượt qua bộ chặn giao dịch. */
     private final String resource;
     private ObjectMapper json;
 
@@ -68,13 +60,12 @@ public abstract class VoucherController<V extends SchoolVoucher, C extends Vouch
         this.resource = service.resourceName();
     }
 
-    /** Không qua hàm dựng: mười lăm lớp con gọi {@code super(service, rowLevel)}, không cần biết tới nó. */
+    /** Tiêm qua setter để lớp con không phải truyền thêm tham số khi gọi {@code super}. */
     @Autowired
     void setJson(ObjectMapper json) {
         this.json = json;
     }
 
-    /** DTO trả về của loại phiếu. */
     protected abstract Object toResponse(V voucher, Map<String, Boolean> can, Set<String> actions);
 
     @GetMapping
@@ -90,16 +81,13 @@ public abstract class VoucherController<V extends SchoolVoucher, C extends Vouch
         return ListResponse.of(withCampuses(page.getContent(), listRows(page.getContent())), page.getTotalElements());
     }
 
-    /**
-     * Nhãn Cơ sở ({@code campuses: [{id, name, primary, branch}]}) trên từng dòng danh sách — chỉ khi người xem là
-     * tài khoản cả trường của một trường nhiều cơ sở ({@link VoucherService#campusLabels}); không thì để nguyên.
-     */
+    /** Gắn nhãn cơ sở vào từng dòng danh sách, xem {@link VoucherService#campusLabels}. */
     protected List<Object> withCampuses(List<V> vouchers, List<Object> rows) {
         return attachCampuses(json, vouchers,
                 rows, service.campusLabels(vouchers.stream().map(V::getId).toList()));
     }
 
-    /** Gắn {@code campuses} vào từng dòng (cùng thứ tự với {@code vouchers}); {@code labels} rỗng thì để nguyên. */
+    /** Gắn {@code campuses} vào từng dòng, {@code rows} phải cùng thứ tự với {@code vouchers}. */
     public static List<Object> attachCampuses(ObjectMapper json, List<? extends SchoolVoucher> vouchers,
             List<Object> rows, Map<Long, List<CampusLabel>> labels) {
         if (labels.isEmpty()) {
@@ -117,10 +105,8 @@ public abstract class VoucherController<V extends SchoolVoucher, C extends Vouch
     }
 
     /**
-     * Dòng của DANH SÁCH: như {@code GET /{id}} nhưng KHÔNG kèm mảng {@code lines} — màn danh sách chỉ đọc số
-     * tóm tắt ({@code lineCount}, tổng tiền, số đã trả…), còn một biên bản kiểm kê cả trường có hàng nghìn dòng,
-     * mỗi dòng một tài sản. {@code getMany} ({@code ?ids[0]=}) và màn chi tiết vẫn trả đủ dòng. Loại phiếu có
-     * thể rất nhiều dòng đè hàm này để khỏi nạp dòng từ CSDL ({@link VoucherService#initializeForList}).
+     * Các dòng của danh sách, bỏ mảng {@code lines} vì phiếu kiểm kê có thể có hàng nghìn dòng.
+     * Loại phiếu nhiều dòng thì ghi đè để khỏi nạp các dòng từ CSDL.
      */
     protected List<Object> listRows(List<V> vouchers) {
         return vouchers.stream().map(v -> withoutLines(respond(v))).toList();
@@ -129,8 +115,7 @@ public abstract class VoucherController<V extends SchoolVoucher, C extends Vouch
     protected Object withoutLines(Object response) {
         JsonNode tree = json.valueToTree(response);
         if (tree instanceof ObjectNode node) {
-            // Giữ lại vài tài sản đầu ({@code lineItems}: mã, tên) để danh sách nói được phiếu về CÁI GÌ — "Số tài
-            // sản: 1" không cho biết máy chiếu hay bàn ghế (E2E-13). Dòng đã nạp sẵn, không tốn thêm truy vấn.
+            // Giữ lại mã và tên của vài thiết bị đầu để danh sách cho biết phiếu về thiết bị gì.
             JsonNode lines = node.get("lines");
             if (lines != null && lines.isArray()) {
                 ArrayNode items = node.putArray("lineItems");
@@ -173,7 +158,7 @@ public abstract class VoucherController<V extends SchoolVoucher, C extends Vouch
         return respond(service.update(id, request, request.school(), seenAt(ifMatch)));
     }
 
-    /** {@code If-Match: "2026-12-10T08:00:00.123Z"} — dấu updatedAt màn hình đã đọc (BL-11). Không đọc được thì bỏ qua. */
+    /** Dấu updatedAt màn hình đã đọc, gửi qua {@code If-Match}. Không đọc được thì bỏ qua. */
     private static java.time.Instant seenAt(String ifMatch) {
         if (ifMatch == null || ifMatch.isBlank()) {
             return null;
@@ -221,7 +206,7 @@ public abstract class VoucherController<V extends SchoolVoucher, C extends Vouch
         return respond(service.complete(id, note(request)));
     }
 
-    /** Vọng lại bản ghi vừa xoá — data provider có phân tích body trả về. */
+    /** Trả lại bản ghi vừa xoá vì data provider đọc body này. */
     @DeleteMapping("/{id}")
     public Object delete(@PathVariable Long id) {
         require("delete");
@@ -232,7 +217,7 @@ public abstract class VoucherController<V extends SchoolVoucher, C extends Vouch
         return respond(voucher, this::toResponse);
     }
 
-    /** Dựng DTO bằng {@code builder}, với cờ phạm vi và các nút y như {@link #respond(SchoolVoucher)}. */
+    /** Dựng response bằng {@code builder}, kèm cờ quyền và các nút như {@link #respond(SchoolVoucher)}. */
     protected Object respond(V voucher, ResponseBuilder<V> builder) {
         Map<String, Boolean> can = permitted(rowLevel.capabilities(voucher), resource);
         return builder.build(voucher, can, service.actions(voucher, can, CurrentUser.has(code("approve"))));
@@ -243,12 +228,7 @@ public abstract class VoucherController<V extends SchoolVoucher, C extends Vouch
         Object build(V voucher, Map<String, Boolean> can, Set<String> actions);
     }
 
-    /**
-     * Cờ của PHẠM VI DÒNG giao với MÃ QUYỀN của người gọi. {@code capabilities} chỉ trả lời "dòng này có
-     * nằm trong phạm vi ghi không"; lãnh đạo trường có phạm vi ghi trên phiếu của trường mình nhưng không
-     * có mã {@code write}, nên chỉ nhìn phạm vi thì máy chủ mời "Sửa, Huỷ, Xoá" trên một phiếu mà lời
-     * gọi tương ứng sẽ bị 403. Khoá vắng mặt (cờ không tính được) vẫn vắng mặt.
-     */
+    /** Kết hợp phạm vi dòng với mã quyền của người gọi. Trong phạm vi ghi mà thiếu mã quyền thì vẫn không được sửa. */
     public static Map<String, Boolean> permitted(Map<String, Boolean> can, String resource) {
         Map<String, Boolean> result = new LinkedHashMap<>(can);
         result.computeIfPresent("write", (k, v) -> v && CurrentUser.has(resource + ":write"));
@@ -271,7 +251,6 @@ public abstract class VoucherController<V extends SchoolVoucher, C extends Vouch
         return request == null ? null : request.note();
     }
 
-    /** Để lớp con dùng khi dựng payload lồng. */
     protected static IdRef ref(Long id) {
         return new IdRef(id);
     }

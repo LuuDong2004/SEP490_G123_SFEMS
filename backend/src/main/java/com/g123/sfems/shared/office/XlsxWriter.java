@@ -23,43 +23,39 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Ghi một bảng — tiêu đề, dòng phụ, cột có kiểu, các dòng — ra tệp Excel (.xlsx).
- * Báo cáo, mẫu nhập liệu và bản xuất toàn bộ dữ liệu đều đi qua đây.
- *
- * <p>Tự viết chứ không kéo Apache POI vào: một bảng tính một trang, chữ đậm ở
- * hàng tiêu đề, số là số thật (cộng, lọc, sắp xếp được trong Excel), ngày là ngày
- * thật — chừng đó là vài trăm dòng XML, còn POI là hơn chục MB thư viện cho một
- * việc báo cáo không cần gì hơn. Chuỗi viết inline nên không cần bảng
- * sharedStrings.
- *
- * <p>Ba kiểu ô: {@code 1} tiêu đề (đậm, nền xám), {@code 2} số có phân cách hàng
- * nghìn, {@code 3} ngày dd/mm/yyyy; {@code 4} là dòng tên báo cáo (đậm, cỡ lớn).
+ * Ghi bảng ra tệp Excel (.xlsx), dùng cho báo cáo, mẫu nhập liệu và xuất toàn bộ dữ liệu.
+ * Số và ngày ghi đúng kiểu của Excel để cộng, lọc, sắp xếp được.
  */
 public final class XlsxWriter {
 
-    /** Kiểu cột: {@code text}, {@code number}, {@code money}, {@code date}, {@code id} (số không phân cách). */
+    /**
+     * {@code type}: {@code text}, {@code number}, {@code money}, {@code date}, {@code id} (số không phân cách hàng nghìn).
+     */
     public record Column(String key, String label, String type) {
     }
 
+    /** {@code total} là dòng Tổng in đậm ở cuối bảng, {@code null} thì không có. */
     public record Sheet(String title, String subtitle, List<Column> columns, List<Map<String, Object>> rows,
-            Format format) {
+            Format format, Map<String, Object> total) {
 
         public Sheet(String title, String subtitle, List<Column> columns, List<Map<String, Object>> rows) {
-            this(title, subtitle, columns, rows, Format.NONE);
+            this(title, subtitle, columns, rows, Format.NONE, null);
+        }
+
+        public Sheet(String title, String subtitle, List<Column> columns, List<Map<String, Object>> rows,
+                Format format) {
+            this(title, subtitle, columns, rows, format, null);
         }
     }
 
     /**
-     * Ô chọn của một cột: danh sách lấy ở vùng {@code range} (vd {@code 'Danh sách'!$A$2:$A$40}); {@code strict} thì
-     * Excel chặn giá trị ngoài danh sách, không thì chỉ cảnh báo (cột mã tham chiếu — mã mới khai ngay trong tệp).
+     * Ô chọn của một cột, danh sách lấy ở vùng {@code range} (ví dụ {@code 'Danh sách'!$A$2:$A$40}).
+     * {@code strict} thì Excel chặn giá trị ngoài danh sách, không thì chỉ cảnh báo.
      */
     public record Choice(String range, boolean strict) {
     }
 
-    /**
-     * Trình bày thêm của một trang (tệp mẫu nhập liệu): cột tô xám (hệ thống điền sẵn, chỉ để xem), ô chọn theo cột,
-     * trang ẩn (trang chứa danh sách cho ô chọn), cố định dòng tiêu đề khi cuộn.
-     */
+    /** Trình bày thêm của một trang trong tệp mẫu: cột tô xám, ô chọn theo cột, trang ẩn, cố định dòng tiêu đề. */
     public record Format(Set<String> shaded, Map<String, Choice> choices, boolean hidden, boolean freeze) {
         public static final Format NONE = new Format(Set.of(), Map.of(), false, false);
     }
@@ -69,7 +65,7 @@ public final class XlsxWriter {
     private XlsxWriter() {
     }
 
-    /** Một trang tính có tên — cho tệp nhiều trang (vd. mỗi trường một trang). */
+    /** Một trang tính có tên. */
     public record Tab(String name, Sheet sheet) {
     }
 
@@ -78,8 +74,8 @@ public final class XlsxWriter {
     }
 
     /**
-     * Tệp nhiều trang tính, theo đúng thứ tự truyền vào. Tên trang được làm sạch theo luật của Excel (tối đa
-     * 31 ký tự, không có {@code [ ] : * ? / \}, không trùng nhau) — tên sai luật là tệp Excel từ chối mở.
+     * Tệp nhiều trang tính theo thứ tự truyền vào. Tên trang được sửa theo quy định của Excel (tối đa 31 ký tự, không có
+     * {@code [ ] : * ? / \}, không trùng nhau), sai thì Excel không mở được tệp.
      */
     public static byte[] writeAll(List<Tab> tabs) {
         List<String> names = sheetNames(tabs);
@@ -101,7 +97,7 @@ public final class XlsxWriter {
         return bytes.toByteArray();
     }
 
-    /** Các phần chung của gói .xlsx (kiểu nội dung, sổ, quan hệ, kiểu ô) cho {@code names.size()} trang tính. */
+    /** Các phần chung của tệp .xlsx cho {@code names.size()} trang tính. */
     private static void packageParts(ZipOutputStream zip, List<String> names) throws IOException {
         packageParts(zip, names, Set.of());
     }
@@ -154,7 +150,7 @@ public final class XlsxWriter {
                 <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7E6E6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F3F3"/></patternFill></fill></fills>
                 <borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></borders>
                 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-                <cellXfs count="10">
+                <cellXfs count="13">
                 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"/>
                 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment wrapText="1" vertical="center"/></xf>
                 <xf numFmtId="3" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1"/>
@@ -165,15 +161,16 @@ public final class XlsxWriter {
                 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"/>
                 <xf numFmtId="0" fontId="0" fillId="3" borderId="1" applyFill="1" applyBorder="1"/>
                 <xf numFmtId="3" fontId="0" fillId="3" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/>
+                <xf numFmtId="0" fontId="1" fillId="0" borderId="1" applyFont="1" applyBorder="1"/>
+                <xf numFmtId="3" fontId="1" fillId="0" borderId="1" applyNumberFormat="1" applyFont="1" applyBorder="1"/>
+                <xf numFmtId="165" fontId="1" fillId="0" borderId="1" applyNumberFormat="1" applyFont="1" applyBorder="1"/>
                 </cellXfs>
                 </styleSheet>""");
     }
 
     /**
-     * Một tệp .xlsx một trang tính ghi THẲNG ra {@code out}, từng dòng một — không giữ dòng nào trong bộ nhớ, cho
-     * bảng hàng triệu dòng (xuất toàn bộ dữ liệu). Khác {@link #write}: bề rộng cột đoán theo kiểu và tiêu đề vì
-     * chưa thấy dữ liệu, và dòng phụ phải biết trước. {@link SheetStream#close} kết thúc tệp nhưng KHÔNG đóng
-     * {@code out} — nó có thể là một mục trong tệp .zip lớn hơn.
+     * Ghi tệp .xlsx một trang thẳng ra {@code out} từng dòng một, dùng cho bảng hàng triệu dòng.
+     * {@link SheetStream#close} kết thúc tệp nhưng không đóng {@code out}, vì đó có thể là một mục trong tệp .zip.
      */
     public static SheetStream stream(OutputStream out, String title, String subtitle, List<Column> columns) {
         try {
@@ -183,7 +180,7 @@ public final class XlsxWriter {
         }
     }
 
-    /** Excel nhận tối đa 1.048.576 dòng một trang; trừ bốn dòng đầu (tên, dòng phụ, dòng trống, tiêu đề cột). */
+    /** Excel nhận tối đa 1.048.576 dòng một trang, trừ bốn dòng đầu (tên, dòng phụ, dòng trống, tiêu đề cột). */
     public static final int MAX_DATA_ROWS = 1_048_576 - 4;
 
     public static final class SheetStream implements Closeable {
@@ -195,7 +192,7 @@ public final class XlsxWriter {
         private int written;
 
         private SheetStream(OutputStream out, String title, String subtitle, List<Column> columns) throws IOException {
-            // Đóng gói .xlsx không được đóng luồng bên ngoài: close() của zip gọi close() của luồng nó bọc.
+            // close() của zip sẽ đóng cả luồng nó bọc nên phải chặn lại.
             this.zip = new ZipOutputStream(new FilterOutputStream(out) {
                 @Override
                 public void write(byte[] b, int off, int len) throws IOException {
@@ -297,13 +294,16 @@ public final class XlsxWriter {
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
                 .append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
         if (format.freeze()) {
-            // Dòng tiêu đề là dòng 4: cuộn xuống vẫn thấy tên cột.
+            // Dòng tiêu đề cột là dòng 4.
             xml.append("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"4\" topLeftCell=\"A5\""
                     + " activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>");
         }
         xml.append("<cols>");
         for (int i = 0; i < columns.size(); i++) {
             int width = width(columns.get(i), report.rows());
+            if (report.total() != null) {
+                width = Math.max(width, width(columns.get(i), List.of(report.total())));
+            }
             xml.append("<col min=\"").append(i + 1).append("\" max=\"").append(i + 1).append("\" width=\"")
                     .append(width).append("\" customWidth=\"1\"/>");
         }
@@ -328,8 +328,16 @@ public final class XlsxWriter {
             }
             xml.append("</row>");
         }
+        if (report.total() != null) {
+            row++;
+            xml.append("<row r=\"").append(row).append("\">");
+            for (int i = 0; i < columns.size(); i++) {
+                xml.append(totalCell(i, row, report.total().get(columns.get(i).key())));
+            }
+            xml.append("</row>");
+        }
         xml.append("</sheetData>");
-        // Ô chọn: từ dòng dưới tiêu đề tới quá cuối dữ liệu một khoảng — trường còn thêm dòng.
+        // Ô chọn áp dụng quá cuối dữ liệu một khoảng để người dùng thêm dòng.
         List<String> validations = new ArrayList<>();
         int last = Math.max(row, 4) + 1000;
         for (int i = 0; i < columns.size(); i++) {
@@ -354,7 +362,7 @@ public final class XlsxWriter {
         return xml.toString();
     }
 
-    /** Ô tô xám — hệ thống điền sẵn, chỉ để xem (danh mục, định mức, số phải có của tệp mẫu). */
+    /** Ô tô xám, hệ thống điền sẵn, chỉ để xem. */
     private static String shaded(int col, int row, Object value) {
         if (value == null) {
             return "<c r=\"" + ref(col, row) + "\" s=\"8\"/>";
@@ -365,12 +373,9 @@ public final class XlsxWriter {
         return text(col, row, String.valueOf(value), 8);
     }
 
-    /**
-     * Bề rộng cột theo NỘI DUNG của nó: dài bằng dòng dài nhất (kể cả tiêu đề), trong khoảng 8 – 60 ký tự.
-     * Bề rộng cố định làm cột mã rộng thừa còn cột tên thiết bị bị cắt.
-     */
+    /** Bề rộng cột theo nội dung dài nhất, trong khoảng 8 – 60 ký tự. */
     private static int width(Column column, List<Map<String, Object>> rows) {
-        // Tiêu đề tự xuống dòng, nên ở cột số nó không được kéo cả cột rộng ra theo một tiêu đề dài.
+        // Tiêu đề tự xuống dòng nên không để tiêu đề dài kéo rộng cột số.
         int label = column.label() == null ? 0 : column.label().length();
         int longest = "text".equals(column.type()) ? label : Math.min(label, 14);
         for (Map<String, Object> values : rows) {
@@ -378,7 +383,7 @@ public final class XlsxWriter {
             if (v == null) {
                 continue;
             }
-            // Số: độ dài phần nguyên cộng dấu ngăn hàng nghìn và hai chữ số lẻ; ngày: dd/mm/yyyy.
+            // Số: phần nguyên cộng dấu ngăn hàng nghìn và hai chữ số lẻ. Ngày: dd/mm/yyyy.
             int length = v instanceof Number n ? String.valueOf(n.longValue()).length() * 4 / 3 + 3
                     : v instanceof LocalDate || v instanceof java.util.Date ? 10
                     : String.valueOf(v).length();
@@ -389,16 +394,14 @@ public final class XlsxWriter {
 
     private static String cell(int col, int row, String type, Object value) {
         if (value == null) {
-            // Ô trống vẫn phải có khung. Kiểu 0 là kiểu MẶC ĐỊNH của sổ: Excel không vẽ viền cho ô trống mang
-            // kiểu mặc định, nên ô trống dùng một kiểu riêng (7) giống hệt nó.
+            // Excel không vẽ viền cho ô trống dùng kiểu 0 (kiểu mặc định) nên phải dùng kiểu 7.
             return "<c r=\"" + ref(col, row) + "\" s=\"7\"/>";
         }
         if (value instanceof Number n && "id".equals(type)) {
             return "<c r=\"" + ref(col, row) + "\" s=\"0\"><v>" + n + "</v></c>";
         }
         if (value instanceof Number n && !"text".equals(type)) {
-            // Ô số là SỐ THẬT, có ngăn hàng nghìn theo máy người mở (15.750 ở máy tiếng Việt). Số có phần lẻ
-            // (kg, lít) dùng kiểu riêng — "#,##0" làm tròn mất phần lẻ.
+            // Số có phần lẻ dùng kiểu riêng vì "#,##0" làm mất phần lẻ.
             boolean fraction = new BigDecimal(n.toString()).stripTrailingZeros().scale() > 0;
             return "<c r=\"" + ref(col, row) + "\" s=\"" + (fraction ? 6 : 2) + "\"><v>" + n + "</v></c>";
         }
@@ -413,6 +416,15 @@ public final class XlsxWriter {
                     + "</v></c>";
         }
         return text(col, row, String.valueOf(value), 0);
+    }
+
+    /** Ô của dòng Tổng: chữ đậm, số vẫn là kiểu số. */
+    private static String totalCell(int col, int row, Object value) {
+        if (value instanceof Number n) {
+            boolean fraction = new BigDecimal(n.toString()).stripTrailingZeros().scale() > 0;
+            return "<c r=\"" + ref(col, row) + "\" s=\"" + (fraction ? 12 : 11) + "\"><v>" + n + "</v></c>";
+        }
+        return value == null ? "<c r=\"" + ref(col, row) + "\" s=\"10\"/>" : text(col, row, String.valueOf(value), 10);
     }
 
     private static String text(int col, int row, String value, int style) {

@@ -85,10 +85,9 @@ type StandardStatus = "DRAFT" | "ACTIVE" | "RETIRED";
 const NORMS = "equipment_norms";
 
 /**
- * Danh mục thiết bị dạy học tối thiểu — MỘT bảng gọn cho mỗi bộ (mỗi cấp học là một bộ, căn cứ TT 37 / 38 / 39 và
- * các văn bản sửa đổi). Đầu khung nói bộ nào, trạng thái, căn cứ; dưới là tìm, lọc môn / lớp và — ở bản nháp — "Thay
- * đổi" (chỉ dòng Mới / Đổi / Bỏ so với bộ đang dùng). Bảng gom theo môn, mỗi dòng một thiết bị: cần bao nhiêu, cho
- * ai, lớp nào, căn cứ văn bản nào. Bấm dòng mở ngăn bên phải; bản nháp sửa / bỏ dòng từ ngăn đó.
+ * Màn Danh mục thiết bị dạy học tối thiểu: mỗi cấp học một bộ theo thông tư và các văn bản sửa đổi.
+ * Bảng gom theo môn, mỗi dòng một thiết bị. Bấm dòng mở ngăn chi tiết bên phải.
+ * Bản nháp có thêm chế độ "Thay đổi", chỉ hiện dòng mới, đổi, bỏ so với bộ đang dùng.
  */
 export function MinimumCatalog() {
   const { result: standardsResult } = useList<any>({
@@ -97,17 +96,14 @@ export function MinimumCatalog() {
     sorters: [{ field: "sortOrder", order: "asc" }],
   });
   const standards = useMemo(() => standardsResult?.data ?? [], [standardsResult]);
-  // Thông tư Sở chọn điều chỉnh khi Lập bộ mới: bộ ĐANG ÁP DỤNG của từng cấp, gọi theo thông tư gốc (TT 37 / 38 / 39).
-  // Cấp đang có bản nháp chưa áp dụng thì không chọn được.
-  // Văn bản của MỌI bộ theo id — dòng bị bỏ thuộc bộ trước, căn cứ của nó nằm ở bộ đó.
+  // Văn bản của mọi bộ theo id. Dòng bị bỏ thuộc bộ trước nên căn cứ của nó nằm ở bộ đó.
   const docIndex = useMemo(() => {
     const map = new Map<number, StandardDoc>();
     for (const s of standards) for (const d of (s.documents ?? []) as StandardDoc[]) map.set(d.id, d);
     return map;
   }, [standards]);
-  // Căn cứ của một dòng là CHUỖI thông tư (trưởng nhóm 17/11/2026: "từ thông tư + TT bổ sung, không chỉ cái ngọn"):
-  // thông tư gốc của bộ + các thông tư sửa đổi ban hành tới văn bản của dòng. Văn bản hợp nhất (VBHN) chỉ gom nội dung,
-  // không phải căn cứ — dòng ghi theo VBHN thì căn cứ là gốc + mọi sửa đổi trước nó.
+  // Căn cứ của một dòng là thông tư gốc cùng các thông tư sửa đổi ban hành tới văn bản của dòng.
+  // Văn bản hợp nhất (VBHN) không phải căn cứ, dòng ghi theo VBHN thì lấy gốc và mọi sửa đổi trước nó.
   const chainIndex = useMemo(() => {
     const map = new Map<number, StandardDoc[]>();
     for (const s of standards) {
@@ -130,7 +126,7 @@ export function MinimumCatalog() {
   const [levelId, setLevelId] = usePersistentState<number | null>("tbdh.level", null, "local");
   const [standardId, setStandardId] = usePersistentState<number | null>("tbdh.standard", null, "local");
   const levelOf = (s: any) => s?.educationLevel?.id ?? null;
-  // Cấp học chọn ở tên bộ trên đầu bảng (LevelSwitch) (?level=TH|THCS|THPT|outside). Địa chỉ không có cấp thì mở cấp xem lần trước.
+  // Cấp học chọn ở LevelSwitch (`?level=`). Địa chỉ không có cấp thì mở cấp xem lần trước.
   const remembered = levels.find((l) => l.id === levelId) ?? levels[0];
   const { outside, level: pickedLevel } = useLevelParam(levels, remembered?.code);
   const currentLevel = pickedLevel ?? remembered;
@@ -140,8 +136,7 @@ export function MinimumCatalog() {
     levelStandards.find((s) => s.status === "ACTIVE") ??
     levelStandards[0];
   const status: StandardStatus = standard?.status ?? "ACTIVE";
-  // Danh sách phẳng (trưởng nhóm 17/11/2026): bộ đang áp dụng thêm / sửa / xoá trực tiếp, nhật ký ghi lại mọi lần.
-  // Bản nháp (Lập bộ mới theo thông tư sửa đổi / đính chính) sửa được tới khi Áp dụng.
+  // Bộ đang áp dụng thêm, sửa, xoá trực tiếp và có nhật ký. Bản nháp sửa được tới khi Áp dụng.
   const editable = status === "ACTIVE" || status === "DRAFT";
   const draftOfLevel = levelStandards.find((s) => s.status === "DRAFT");
   const level: string | undefined = standard?.educationLevel?.code;
@@ -153,17 +148,17 @@ export function MinimumCatalog() {
     return () => clearTimeout(t);
   }, [q]);
   const [grade, setGrade] = useState(ALL);
-  // Bản nháp: cả bộ, hay chỉ dòng Mới / Đổi / Bỏ so với bộ đang dùng.
+  // Bản nháp: xem cả bộ hay chỉ dòng thay đổi.
   const [view, setView] = useState<"all" | "changes">("all");
   useEffect(() => {
     setGrade(ALL);
     setView("all");
   }, [standard?.id]);
 
-  // Lọc theo căn cứ: thông tư của dòng (gốc / sửa đổi) — trưởng nhóm 17/11/2026.
+  // Lọc theo thông tư căn cứ của dòng.
   const [basisDoc, setBasisDoc] = useState<string | null>(null);
   useEffect(() => setBasisDoc(null), [standard?.id]);
-  // Điều chỉnh (được phép / không) và hiệu lực (mặc định: đang hiệu lực) — changelog 276.
+  // Lọc theo điều chỉnh và theo hiệu lực (mặc định đang hiệu lực).
   const [adjust, setAdjust] = useState<string | null>(null);
   const [validity, setValidity] = useState<NormValidity>("active");
   const filters: CrudFilter[] = useMemo(
@@ -213,7 +208,7 @@ export function MinimumCatalog() {
   }, [pickedLevel?.id]);
   const subjectFilters: CrudFilter[] = subject ? [...filters, { field: "subject.id", operator: "eq", value: subject.subjectId ?? "none" }] : filters;
 
-  // Thay đổi của bản nháp so với bộ nó thay — nhãn Mới / Đổi / Bỏ trên từng dòng.
+  // Thay đổi của bản nháp so với bộ nó thay.
   const tracksChanges = status === "DRAFT" && !!standard?.previousStandard;
   const changes = useStandardChanges(standard?.id, tracksChanges);
   const changeById = useMemo(() => {
@@ -225,12 +220,11 @@ export function MinimumCatalog() {
 
   const mayCreate = useCan({ resource: NORMS, action: "create" }).data?.can ?? false;
   const mayEditStandard = useCan({ resource: "equipment_standards", action: "edit" }).data?.can ?? false;
-  // Dòng đang mở ở ngăn bên phải (id dòng; dòng bị bỏ là id của bộ trước).
+  // Id dòng đang mở ở ngăn bên phải. Dòng bị bỏ dùng id của bộ trước.
   const [opened, setOpened] = useState<number | null>(null);
   const [viewingCatalog, setViewingCatalog] = useState<CatalogView | null>(null);
   const [form, setForm] = useState<FormDialogState>({ open: false });
-  // Bấm số hiệu ở cột Căn cứ: mở hộp XEM của danh mục Văn bản căn cứ (cùng hộp với màn Văn bản căn cứ — có tệp, nút
-  // Hết hiệu lực, Sửa).
+  // Bấm số hiệu ở cột Căn cứ thì mở hộp xem của danh mục Văn bản căn cứ.
   const { data: legalDocs } = useQuery({
     queryKey: ["legal_documents", "picker"],
     queryFn: () => kyInstance.get("legal_documents", { searchParams: { _start: "0", _end: "500" } }).json<{ id: number; code: string }[]>(),
@@ -253,7 +247,7 @@ export function MinimumCatalog() {
   const [revising, setRevising] = useState(false);
   const [confirming, setConfirming] = useState<"apply" | "discard" | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
-  // Thông tư Sở chọn điều chỉnh: bộ đang áp dụng của từng cấp; cấp đang có bản nháp thì không chọn lại được.
+  // Thông tư Sở chọn để điều chỉnh: bộ đang áp dụng của từng cấp. Cấp đang có bản nháp thì không chọn được.
   const reviseTargets: ReviseTarget[] = useMemo(
     () => standards.filter((s) => s.status === "ACTIVE").map((s) => {
       const main = ((s.documents ?? []) as StandardDoc[]).find((d) => /^main$/i.test(d.documentRole));
@@ -274,7 +268,7 @@ export function MinimumCatalog() {
     void groupsQuery.refetch();
     if (tracksChanges) void changes.refetch();
   };
-  /** Áp dụng bản nháp (bộ cũ cùng cấp hết hiệu lực) hoặc xoá bản nháp — cả hai hỏi lại trước. */
+  /** Áp dụng bản nháp (bộ cũ cùng cấp hết hiệu lực) hoặc xoá bản nháp. */
   const runConfirm = async () => {
     if (!standard || !confirming) return;
     setConfirmBusy(true);
@@ -314,7 +308,7 @@ export function MinimumCatalog() {
   };
 
 
-  /** Nhập từ Excel vào BỘ NHÁP — cùng khuôn cột với file xuất; tất cả hoặc không gì. */
+  /** Nhập từ Excel vào bộ nháp, cùng khuôn cột với tệp xuất. Có lỗi thì không nhập dòng nào. */
   const importXlsx = async (file: File) => {
     if (!standard) return;
     setTransfer("import");
@@ -372,7 +366,7 @@ export function MinimumCatalog() {
           ) : null}
           <FillBox>
             <div className="bg-card shadow-e1 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border">
-              {/* Hàng 1: bộ nào (bấm tên cấp để đổi cấp — thay cho menu xổ trên tab), trạng thái, căn cứ; việc làm với bộ. */}
+              {/* Hàng 1: tên bộ (bấm để đổi cấp), trạng thái, căn cứ, các nút thao tác với bộ. */}
               <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2">
                 {standard ? (
                   <div className="me-auto flex min-w-0 items-center gap-1 text-[0.9375rem]">
@@ -384,21 +378,18 @@ export function MinimumCatalog() {
                   <Skeleton className="me-auto h-6 w-72" />
                 )}
                 {status === "ACTIVE" && draftOfLevel ? (
-                  // Nút "Bản nháp"
                   <Button type="button" variant="outline" size="sm" onClick={() => { setStandardId(draftOfLevel.id); setSubjectKey(null); }}>
                     <FileText />
                     Bản nháp
                   </Button>
                 ) : null}
                 {status === "DRAFT" && activeOfLevel ? (
-                  // Nút "Bộ đang áp dụng"
                   <Button type="button" variant="ghost" size="sm" onClick={() => { setStandardId(activeOfLevel.id); setSubjectKey(null); }}>
                     <Undo2 />
                     Bộ đang áp dụng
                   </Button>
                 ) : null}
                 {tracksChanges ? (
-                  // Nút "Thay đổi / Thay đổi: …"
                   <Button type="button" variant={view === "changes" ? "secondary" : "outline"} size="sm" aria-pressed={view === "changes"}
                     onClick={() => setView(view === "changes" ? "all" : "changes")}>
                     <ListChecks />
@@ -406,14 +397,12 @@ export function MinimumCatalog() {
                   </Button>
                 ) : null}
                 {standard && editable && mayCreate ? (
-                  // Nút "Thêm thiết bị"
                   <Button size="sm" variant={status === "DRAFT" ? "outline" : "default"} onClick={() => setForm({ open: true })}>
                     <Plus />
                     Thêm thiết bị
                   </Button>
                 ) : null}
                 {status === "DRAFT" && mayEditStandard ? (
-                  // Nút "Áp dụng"
                   <Button type="button" size="sm" onClick={() => setConfirming("apply")}>
                     <CheckCheck />
                     Áp dụng
@@ -428,7 +417,6 @@ export function MinimumCatalog() {
                 ) : null}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    {/* Nút "Thao tác khác" */}
                     <Button type="button" variant="outline" size="icon-sm" aria-label="Thao tác khác" title="Thao tác khác" disabled={!standard}>
                       {transfer !== null ? <Loader2 className="animate-spin" /> : <Ellipsis />}
                     </Button>
@@ -468,7 +456,7 @@ export function MinimumCatalog() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
-              {/* Hàng 2: tìm, lọc môn / lớp / căn cứ. */}
+              {/* Hàng 2: tìm và lọc. */}
               <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2.5">
                 <div className="relative min-w-0 max-w-[20rem] grow basis-[12rem]">
                   <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
@@ -489,7 +477,6 @@ export function MinimumCatalog() {
                   value={validity} onChange={(v) => setValidity((v ?? "active") as NormValidity)}
                   groups={[{ items: (Object.keys(NORM_VALIDITY_LABELS) as NormValidity[]).map((k) => ({ key: k, label: NORM_VALIDITY_LABELS[k] })) }]} />
                 {[q.trim() !== "", grade !== ALL, !allSubjects, basisDoc != null, adjust != null, validity !== "active"].filter(Boolean).length >= 2 ? (
-                  // Nút "Xoá lọc"
                   <Button type="button" variant="ghost" size="icon-sm" aria-label="Xoá lọc" title="Xoá lọc"
                     className="text-muted-foreground hover:text-foreground" onClick={clearFilters}>
                     <FunnelX />
@@ -503,9 +490,9 @@ export function MinimumCatalog() {
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="w-12 text-center">STT</TableHead>
                       <TableHead className="w-32">Mã thiết bị</TableHead>
-                      {/* Tên giữ tối thiểu 18rem: màn hẹp thì bảng cuộn ngang, không bóp tên còn vài chữ một dòng. */}
+                      {/* Tên rộng tối thiểu 18rem, màn hẹp thì bảng cuộn ngang. */}
                       <TableHead className="min-w-[18rem]">Thiết bị</TableHead>
-                      {/* Định mức tách 4 cột: cần có (số + ĐVT) cho mỗi (số đối tượng + đối tượng) — "1 Bộ / 1 giáo viên". */}
+                      {/* Định mức tách 4 cột: số lượng, ĐVT, số đối tượng, đối tượng. Ví dụ "1 Bộ / 1 giáo viên". */}
                       <TableHead className="w-20 text-center">Cần có</TableHead>
                       <TableHead className="w-16">ĐVT</TableHead>
                       <TableHead className="w-28 text-center">Số đối tượng</TableHead>
@@ -600,7 +587,7 @@ export function MinimumCatalog() {
         <NormFormDialog state={form} standard={standard}
           onOpenChange={(open) => {
             setForm((f) => ({ ...f, open }));
-            // Thêm / sửa xong: nhãn Mới / Đổi và số "Thay đổi" tính lại.
+            // Thêm, sửa xong thì tính lại các dòng thay đổi.
             if (!open && tracksChanges) void changes.refetch();
           }} />
       ) : null}
@@ -627,8 +614,7 @@ type StandardDoc = {
 };
 
 
-/** "37/2021/TT-BGDĐT" → "TT 37/2021"; văn bản khác giữ nguyên số hiệu. */
-/** Thông tư căn cứ của bộ (gốc + sửa đổi, đính chính) theo ngày ban hành — không gồm văn bản hợp nhất. */
+/** Thông tư căn cứ của bộ (gốc, sửa đổi, đính chính) theo ngày ban hành, không gồm văn bản hợp nhất. */
 function basisDocs(standard: any): StandardDoc[] {
   return ((standard?.documents ?? []) as StandardDoc[])
     .filter((d) => /^(main|amendment|correction)$/i.test(d.documentRole))
@@ -637,10 +623,7 @@ function basisDocs(standard: any): StandardDoc[] {
 
 const basisLine = (standard: any) => basisDocs(standard).map((d) => docShort(d.documentNo)).join(" + ");
 
-/**
- * Tên bộ trên đầu bảng, bấm để đổi cấp (Tiểu học / THCS / THPT; "Ngoài danh mục" không nằm ở đây) — trưởng nhóm 17/11/2026: chọn
- * cấp ở đây, không ở menu xổ trên tab. Ghi `?level=` lên địa chỉ.
- */
+/** Tên bộ trên đầu bảng, bấm để đổi cấp học, ghi `?level=` lên địa chỉ. */
 function LevelSwitch({ levels, current }: { levels: any[]; current?: string }) {
   const [, setParams] = useSearchParams();
   const pick = (code: string) => setParams((p) => {
@@ -652,7 +635,6 @@ function LevelSwitch({ levels, current }: { levels: any[]; current?: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        {/* Nút "Bộ danh mục thiết bị tối thiểu cấp … / Thiết bị ngoài danh mục tối thiểu" */}
         <button type="button" className="hover:text-primary inline-flex min-w-0 items-center gap-1 font-semibold">
           <span className="truncate">{name ? `Bộ danh mục thiết bị tối thiểu cấp ${name}` : "Thiết bị ngoài danh mục tối thiểu"}</span>
           <ChevronDown className="size-4 shrink-0" />
@@ -676,10 +658,7 @@ function docShort(no: string | null | undefined): string {
   return tt ? `TT ${tt[1]}` : no;
 }
 
-/**
- * Căn cứ hiện trên một dòng: thông tư của chính dòng (gốc, sửa đổi, đính chính). Văn bản hợp nhất không phải căn cứ
- * và không có trong danh mục Văn bản căn cứ, nên dòng ghi theo VBHN hiện chuỗi gốc + sửa đổi tới nó.
- */
+/** Căn cứ của một dòng: thông tư ghi trên dòng. Dòng ghi theo văn bản hợp nhất thì hiện chuỗi gốc và sửa đổi tới nó. */
 function basisOf(doc: StandardDoc, ctx: RowContext): StandardDoc[] {
   if (/^(main|amendment|correction)$/i.test(doc.documentRole)) return [doc];
   return ctx.chainOf(doc.id);
@@ -690,7 +669,6 @@ function DocLinks({ docs, onDoc, full }: { docs: StandardDoc[]; onDoc?: (doc: St
     <span className="inline-flex flex-wrap gap-x-1.5">
       {docs.map((d, i) => (
         <span key={d.id} className="whitespace-nowrap">
-          {/* Nút "Xem văn bản" */}
           <button type="button" className="text-primary text-start hover:underline" title="Xem văn bản" onClick={() => onDoc?.(d)}>
             {full ? d.documentNo : docShort(d.documentNo)}
           </button>
@@ -702,27 +680,27 @@ function DocLinks({ docs, onDoc, full }: { docs: StandardDoc[]; onDoc?: (doc: St
 }
 
 
-/** Phần dùng chung của mọi dòng: cấp học, văn bản theo id, trạng thái bộ, thay đổi của bản nháp. */
+/** Dữ liệu dùng chung của mọi dòng. */
 type RowContext = {
   level?: string;
   docIndex: Map<number, StandardDoc>;
-  /** Chuỗi căn cứ của văn bản ghi trên dòng: thông tư gốc + các thông tư sửa đổi tới nó. */
+  /** Chuỗi căn cứ của một văn bản: thông tư gốc và các thông tư sửa đổi tới nó. */
   chainOf: (docId: number | null | undefined) => StandardDoc[];
   status: StandardStatus;
-  /** Văn bản của lần sửa (bản nháp) — dòng theo văn bản này chưa áp dụng. */
+  /** Văn bản của bản nháp, dòng theo văn bản này chưa áp dụng. */
   revisionDocId: number | null;
   changeById: Map<number, StandardChange>;
-  /** Bấm số hiệu ở cột Căn cứ: mở hộp xem văn bản (thông tin + tệp PDF). */
+  /** Bấm số hiệu ở cột Căn cứ để mở hộp xem văn bản. */
   onDoc?: (doc: StandardDoc) => void;
-  /** Xoá khỏi danh mục — chỉ dòng chưa được dùng (hỏi lại; nhật ký giữ lần xoá). */
+  /** Xoá khỏi danh mục, chỉ dòng chưa được dùng. */
   onDelete?: (row: EquipmentNorm) => void;
-  /** Ngừng áp dụng từ một năm học (hỏi lại, kèm văn bản căn cứ). */
+  /** Ngừng áp dụng từ một năm học, kèm văn bản căn cứ. */
   onStop?: (row: EquipmentNorm) => void;
-  /** "2026–2027" — năm học bắt đầu ngừng của một ngày thôi áp dụng. */
+  /** Năm học bắt đầu ngừng theo ngày thôi áp dụng, ví dụ "2026–2027". */
   stopText: (effectiveTo: string) => string;
 };
 
-/** Nhãn đỏ cạnh tên của dòng ngừng / hết hiệu lực: "Ngừng từ 2026–2027", "Hết hiệu lực". */
+/** Nhãn của dòng đã ngừng hoặc hết hiệu lực, ví dụ "Ngừng từ 2026–2027". */
 function EndTag({ row, ctx }: { row: EquipmentNorm; ctx: RowContext }) {
   if (!row.effectiveTo) return null;
   const text = row.endDocument ? `Ngừng từ ${ctx.stopText(row.effectiveTo)}` : "Hết hiệu lực";
@@ -745,13 +723,12 @@ const PER_LABEL: Record<string, string> = {
   per_room_student: "học sinh trong phòng bộ môn",
 };
 
-/** "1 lớp", "6 học sinh" — số lượng cần tính cho bao nhiêu gì. */
-/** Số đối tượng mà định mức tính cho — ít nhất 1. */
+/** Số đối tượng mà định mức tính cho, ít nhất là 1. */
 function basisCount(row: EquipmentNorm): number {
   return row.basisSize && row.basisSize > 1 ? row.basisSize : 1;
 }
 
-/** Lớp ngắn cho cột: "1–3", "1, 2", "Mọi lớp". */
+/** Lớp viết ngắn cho cột: "1–3", "1, 2", "Mọi lớp". */
 function gradesShort(row: EquipmentNorm, level?: string): string {
   return gradesLabel(row.gradeLevels, level).replace(/^Lớp /, "");
 }
@@ -773,7 +750,7 @@ const KIND_BAR: Partial<Record<StandardChange["kind"], string>> = {
   CHANGED: "shadow-[inset_3px_0_0_var(--warning)]",
 };
 
-/** Một dòng của bảng — cùng cột cho chế độ Tất cả và Thay đổi. */
+/** Một dòng của bảng, dùng chung cho chế độ Tất cả và Thay đổi. */
 function NormRow({ row, index, kind, ctx, editable, selected, onOpen, onEdit }: {
   row: EquipmentNorm;
   index: number;
@@ -785,7 +762,7 @@ function NormRow({ row, index, kind, ctx, editable, selected, onOpen, onEdit }: 
   onEdit: (id: number) => void;
 }) {
   const doc = row.sourceDocument ? ctx.docIndex.get(row.sourceDocument.id) : undefined;
-  // Dòng bị bỏ (bản nháp) hay đã thôi áp dụng (Sở ngừng / hết hiệu lực): mờ, gạch tên.
+  // Dòng bị bỏ hoặc đã thôi áp dụng thì làm mờ và gạch tên.
   const removed = kind === "REMOVED" || !effectiveNow(row);
   const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
   return (
@@ -807,7 +784,7 @@ function NormRow({ row, index, kind, ctx, editable, selected, onOpen, onEdit }: 
       </TableCell>
       <TableCell>{row.unit?.name ?? row.unitText ?? muted("Chưa khai")}</TableCell>
       <TableCell className="text-center tabular-nums">{row.minQuantity == null ? muted("Không ghi") : basisCount(row)}</TableCell>
-      {/* "học sinh trong phòng bộ môn" dài hơn cột: xuống dòng, không tràn sang cột Lớp. */}
+      {/* Đối tượng có thể dài hơn cột nên cho xuống dòng. */}
       <TableCell className="whitespace-normal">{row.minQuantity == null ? muted("Không ghi") : PER_LABEL[row.normBasis] ?? muted("Chưa khai")}</TableCell>
       <TableCell>{gradesShort(row, ctx.level)}</TableCell>
       <TableCell><AdjustableBadge row={row} /></TableCell>
@@ -820,7 +797,6 @@ function NormRow({ row, index, kind, ctx, editable, selected, onOpen, onEdit }: 
         <TableCell className="py-1" onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              {/* Nút "Thao tác" */}
               <Button type="button" variant="ghost" size="icon-sm" aria-label="Thao tác" title="Thao tác"
                 className="text-muted-foreground hover:text-primary">
                 <Ellipsis />
@@ -857,7 +833,7 @@ type RowsProps = {
   onEdit: (id: number) => void;
 };
 
-/** Nhãn môn mở đầu mỗi nhóm dòng cùng môn (viên màu chính, chữ hoa nhỏ). */
+/** Dòng tên môn mở đầu mỗi nhóm. */
 function SubjectRow({ name, cols }: { name: string; cols: number }) {
   return (
     <TableRow className="hover:bg-transparent">
@@ -884,7 +860,7 @@ function renderRows(rows: { row: EquipmentNorm; kind?: StandardChange["kind"] }[
   });
 }
 
-/** Chế độ Tất cả: các dòng của bộ, phân trang ở máy chủ; bản nháp gắn nhãn Mới / Đổi. */
+/** Chế độ Tất cả: các dòng của bộ, phân trang ở backend. */
 function PagedRows({ filters, page, pageSize, onTotal, ...p }: RowsProps & {
   filters: CrudFilter[];
   page: number;
@@ -896,7 +872,7 @@ function PagedRows({ filters, page, pageSize, onTotal, ...p }: RowsProps & {
     filters,
     sorters: [{ field: "sortOrder", order: "asc" }],
     pagination: { currentPage: page, pageSize },
-    // Giữ trang cũ trong lúc tải trang mới: bảng không co lại thành dòng "đang tải" rồi giãn ra (nhảy).
+    // Giữ trang cũ trong lúc tải trang mới để bảng không nhảy.
     queryOptions: { placeholderData: keepPreviousData },
   });
   const rows = (result?.data ?? []) as EquipmentNorm[];
@@ -908,13 +884,10 @@ function PagedRows({ filters, page, pageSize, onTotal, ...p }: RowsProps & {
   return <>{renderRows(rows.map((row) => ({ row, kind: p.ctx.changeById.get(row.id)?.kind })), (page - 1) * pageSize, p)}</>;
 }
 
-/** Số dòng tối đa đọc một lần ở chế độ Thay đổi — cả bộ THCS chưa tới 800 dòng. */
+/** Số dòng tối đa đọc một lần ở chế độ Thay đổi. Bộ lớn nhất chưa tới 800 dòng. */
 const ALL_ROWS = 3000;
 
-/**
- * Chế độ Thay đổi: chỉ dòng Mới / Đổi (của bản nháp) và Bỏ (của bộ trước), cùng bộ lọc tìm / môn / lớp — đọc cả hai bộ
- * theo bộ lọc rồi giữ dòng có trong danh sách thay đổi.
- */
+/** Chế độ Thay đổi: đọc cả hai bộ theo bộ lọc rồi giữ dòng có trong danh sách thay đổi. */
 function ChangedRows({ standard, filters, changes, loading, empty, ...p }: RowsProps & {
   standard: any;
   filters: CrudFilter[];
@@ -947,7 +920,7 @@ function ChangedRows({ standard, filters, changes, loading, empty, ...p }: RowsP
   return <>{renderRows(rows, 0, p)}</>;
 }
 
-/** Tiêu đề một khối của ngăn chi tiết. */
+/** Một khối có tiêu đề của ngăn chi tiết. */
 function DrawerSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
@@ -958,9 +931,8 @@ function DrawerSection({ title, children }: { title: string; children: ReactNode
 }
 
 /**
- * Ngăn bên phải của một dòng — bốn khối cùng khuôn nhãn – giá trị: Định mức (cần có, lớp, môn, nhóm phụ lục, mã thiết
- * bị), Căn cứ (văn bản, hiệu lực, ghi chú), Điều chỉnh, Lịch sử. Chân: Xoá (dòng chưa được dùng) hoặc Ngừng áp dụng (dòng đã dùng)
- * bên trái; Đóng · Sửa bên phải.
+ * Ngăn chi tiết của một dòng: Định mức, Căn cứ, Điều chỉnh, Lịch sử.
+ * Chân ngăn: dòng chưa dùng thì Xoá, dòng đã dùng thì Ngừng áp dụng.
  */
 function NormDrawer({ id, ctx, editable, standardId, onClose, onEdit, onOpenCatalog }: {
   id: number | null;
@@ -990,7 +962,7 @@ function NormDrawer({ id, ctx, editable, standardId, onClose, onEdit, onOpenCata
   }
   const unit = r ? (r.unit?.name ?? r.unitText ?? "") || null : null;
   const grades = r?.gradeLevels ? r.gradeLevels.split(",").join(", ") : "Mọi lớp";
-  // Nhãn hiệu lực: Sở đã ngừng (kể cả ngừng từ năm học sau) → "Ngừng từ …"; quá ngày thôi áp dụng → "Hết hiệu lực".
+  // Có văn bản ngừng là "Ngừng từ …", quá ngày thôi áp dụng là "Hết hiệu lực".
   const validity: "active" | "stopped" | "expired" | null = !r ? null
     : r.endDocument && r.effectiveTo ? "stopped" : effectiveNow(r) ? "active" : "expired";
   return (
@@ -1077,16 +1049,14 @@ function NormDrawer({ id, ctx, editable, standardId, onClose, onEdit, onOpenCata
           )}
         </div>
         <SheetFooter className="flex-row gap-2 border-t px-6 py-3">
-          {/* Dòng chưa dùng chỉ Xoá; dòng đã dùng chỉ Ngừng áp dụng (trưởng nhóm 20/11/2026). */}
+          {/* Dòng chưa dùng chỉ xoá được, dòng đã dùng chỉ ngừng áp dụng được. */}
           {canChange && r && !r.endDocument && usage?.inUse ? (
-            // Nút "Ngừng áp dụng"
             <Button type="button" variant="outline" className="text-destructive-text hover:text-destructive-text"
               onClick={() => ctx.onStop?.(r)}>
               Ngừng áp dụng
             </Button>
           ) : null}
           {canChange && r && usage && !usage.inUse ? (
-            // Nút "Xoá"
             <Button type="button" variant="outline" className="text-destructive-text hover:text-destructive-text"
               onClick={() => ctx.onDelete?.(r)}>
               Xoá
@@ -1094,11 +1064,9 @@ function NormDrawer({ id, ctx, editable, standardId, onClose, onEdit, onOpenCata
           ) : null}
           <span className="flex-1" />
           <SheetClose asChild>
-            {/* Nút "Đóng" */}
             <Button type="button" variant="outline">Đóng</Button>
           </SheetClose>
           {canChange && id != null ? (
-            // Nút "Sửa"
             <Button type="button" onClick={() => onEdit(id)}>
               <Pencil />
               Sửa
@@ -1110,13 +1078,12 @@ function NormDrawer({ id, ctx, editable, standardId, onClose, onEdit, onOpenCata
   );
 }
 
-/** Bộ đã hết hiệu lực: dải đỏ gọn, có lối về bộ đang áp dụng. */
+/** Thông báo bộ đã hết hiệu lực, có nút về bộ đang áp dụng. */
 function RetiredNotice({ onBackToActive }: { onBackToActive?: () => void }) {
   return (
     <div className="bg-destructive-subtle text-destructive-text flex w-fit max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg py-1.5 ps-4 pe-1.5 text-sm">
       <p className="min-w-0 font-medium">Bộ đã hết hiệu lực — chỉ xem lại.</p>
       {onBackToActive ? (
-        // Nút "Về bộ đang áp dụng"
         <Button type="button" variant="ghost" size="sm" className="text-destructive-text hover:bg-card hover:text-destructive-text h-7" onClick={onBackToActive}>
           <Undo2 />
           Về bộ đang áp dụng
@@ -1126,7 +1093,7 @@ function RetiredNotice({ onBackToActive }: { onBackToActive?: () => void }) {
   );
 }
 
-/** Thanh phân trang dưới bảng — cùng hình với thanh phân trang của các danh sách khác. */
+/** Thanh phân trang dưới bảng. */
 function Pager({ page, pageSize, total, onPage, onPageSize }: {
   page: number;
   pageSize: number;
@@ -1173,12 +1140,11 @@ function Pager({ page, pageSize, total, onPage, onPageSize }: {
   );
 }
 
-export type CatalogView = { id: number; /** Dòng phụ lục đã mở nó — có thì bộ nháp sửa / xoá được dòng đó. */ normId?: number };
+export type CatalogView = { id: number; /** Dòng phụ lục đã mở hồ sơ này, bộ nháp sửa, xoá được dòng đó. */ normId?: number };
 
 /**
- * Hồ sơ một thiết bị — CÙNG khuôn trang chi tiết của Danh mục thiết bị (`EquipmentCatalogDetail`: thẻ đầu, mô tả,
- * các dòng phụ lục đòi nó, thuộc tính). Mở từ một dòng phụ lục thì bộ nháp còn nút sửa / xoá dòng đó.
- * Không có nút sửa thiết bị: màn này nói thông tư ĐÒI gì; thiết lập quản lý của thiết bị làm ở Danh mục thiết bị.
+ * Hồ sơ một thiết bị, cùng khuôn `EquipmentCatalogDetail`. Mở từ một dòng phụ lục thì bộ nháp có nút sửa dòng đó.
+ * Muốn sửa thiết bị thì sang màn Danh mục thiết bị.
  */
 export function CatalogDetailDialog({ view, editableNorm, onClose, onEditNorm }: {
   view: CatalogView | null;
@@ -1198,15 +1164,12 @@ export function CatalogDetailDialog({ view, editableNorm, onClose, onEditNorm }:
         {query.isLoading || !r ? <Skeleton className="h-60 w-full" /> : <EquipmentCatalogDetail record={r} />}
         <DialogFooter>
           {editableNorm && normId != null ? (
-            // Nút "Xoá"
             <DeleteButton resource={NORMS} recordItemId={normId} variant="outline" className="sm:me-auto" onSuccess={onClose} />
           ) : null}
           <DialogClose asChild>
-            {/* Nút "Đóng" */}
             <Button type="button" variant="outline">Đóng</Button>
           </DialogClose>
           {editableNorm && mayEditNorm && normId != null ? (
-            // Nút "Sửa dòng phụ lục"
             <Button type="button" variant="outline" onClick={() => onEditNorm(normId)}>
               <Pencil />
               Sửa dòng phụ lục
@@ -1219,8 +1182,9 @@ export function CatalogDetailDialog({ view, editableNorm, onClose, onEditNorm }:
 }
 
 /**
- * Tab "Ngoài danh mục": thiết bị KHÔNG thuộc danh mục tối thiểu — Sở thêm ngoài thông tư, hoặc trường tự thêm lúc
- * ghi tăng / nhập dữ liệu (`NDM-…`, chỉ trường đó và cơ quan quản lý thấy). Bấm dòng mở hồ sơ thiết bị.
+ * Tab "Ngoài danh mục": thiết bị không thuộc danh mục tối thiểu, do Sở thêm hoặc trường thêm lúc ghi tăng, nhập dữ
+ * liệu (`NDM-…`).
+ * Thiết bị trường thêm chỉ trường đó và cơ quan quản lý thấy.
  */
 export function OutsideCatalog({ onOpen }: { onOpen: (id: number) => void }) {
   const navigate = useNavigate();
@@ -1265,7 +1229,6 @@ export function OutsideCatalog({ onOpen }: { onOpen: (id: number) => void }) {
           </SelectContent>
         </Select>
         {mayCreate ? (
-          // Nút "Thêm thiết bị"
           <Button size="sm" className="ms-auto" onClick={() => navigate("/equipment-catalogs/create")}>
             <Plus />
             Thêm thiết bị
@@ -1318,7 +1281,7 @@ export function OutsideCatalog({ onOpen }: { onOpen: (id: number) => void }) {
 
 const BASIS_OPTIONS = Object.entries(NORM_BASIS_LABELS).map(([value, label]) => ({ value, label }));
 
-/** Thêm / sửa một dòng. Mã do máy chủ cấp; bộ tiêu chuẩn là bộ đang xem. */
+/** Hộp thêm, sửa một dòng của bộ đang xem. Mã do backend cấp. */
 function NormFormDialog({ state, onOpenChange, standard }: {
   state: FormDialogState;
   onOpenChange: (open: boolean) => void;
@@ -1364,27 +1327,26 @@ function NormFields({ control, record, standard }: { control: Control<any>; reco
   const level: string | undefined = standard?.educationLevel?.code;
   const basis = useWatch({ control, name: "normBasis" });
   const legalId = useWatch({ control, name: "legalDocument.id" });
-  // Sửa: văn bản căn cứ điền sẵn theo căn cứ đang ghi trên dòng (khớp số hiệu) — đổi thì chọn lại.
+  // Khi sửa thì điền sẵn văn bản căn cứ theo số hiệu đang ghi trên dòng.
   const { setValue, getValues } = useFormContext();
   const { data: legalDocs } = useLegalDocs();
   const sourceNo: string | undefined = record?.sourceDocument?.documentNo;
   useEffect(() => {
     if (!sourceNo || getValues("legalDocument.id")) return;
     const hit = (legalDocs ?? []).find((d) => d.code.trim().toLowerCase() === sourceNo.trim().toLowerCase());
-    // Đánh dấu "đã sửa": lần nạp bản ghi (reset giữ ô đã sửa) chạy SAU hiệu ứng này, không thì nó xoá mất.
+    // Phải đánh dấu đã sửa, vì lần nạp bản ghi chạy sau hiệu ứng này và sẽ xoá giá trị.
     if (hit) setValue("legalDocument.id", hit.id, { shouldDirty: true });
   }, [sourceNo, legalDocs, getValues, setValue]);
   const appliesFrom = useLegalEffectiveFrom(legalId);
   const qty = useWatch({ control, name: "minQuantity" });
-  // Chọn trước rồi mới điền sau (trưởng nhóm 17/11/2026): chưa chọn văn bản căn cứ thì mọi ô khác khoá; chưa ghi "Cần
-  // có" thì ĐVT / Đối tượng / Số đối tượng khoá (dòng chỉ ghi chữ theo phụ lục); có số thì hai ô kia bắt buộc.
+  // Chưa chọn văn bản căn cứ thì khoá các ô khác. Chưa ghi "Cần có" thì khoá ĐVT, Đối tượng, Số đối tượng, có số thì
+  // hai ô kia bắt buộc.
   const noBasis = !legalId;
   const hasQty = qty !== null && qty !== undefined && String(qty).trim() !== "";
   const perGroup = basis === "per_student" || basis === "per_room_student" || basis === "per_class";
   return (
     <div className="space-y-4">
-      {/* Một màn, không cuộn (trưởng nhóm 17/11/2026): bỏ tiêu đề nhóm, căn cứ đứng cùng hàng với mã và môn. Thêm / sửa
-          phải có văn bản căn cứ; ngày áp dụng lấy theo hiệu lực của văn bản. */}
+      {/* Thêm, sửa phải có văn bản căn cứ. Ngày áp dụng lấy theo hiệu lực của văn bản. */}
       <div className="grid items-start gap-x-4 gap-y-4 sm:grid-cols-[minmax(0,18rem)_9rem_9rem_minmax(0,14rem)]">
         <LegalBasisField control={control} block />
         <FormItem>
@@ -1393,7 +1355,7 @@ function NormFields({ control, record, standard }: { control: Control<any>; reco
             {appliesFrom ? formatPlainDate(appliesFrom) : "Chưa chọn văn bản"}
           </div>
         </FormItem>
-        {/* Danh mục tối thiểu là cấp cao nhất: dòng tự gắn thiết bị chuẩn của nó (thêm mới thì mã tự cấp) — chỉ hiện mã. */}
+        {/* Mã thiết bị do backend cấp, chỉ hiện. */}
         <FormItem>
           <FormLabel>Mã thiết bị</FormLabel>
           <div className="bg-muted/40 text-muted-foreground flex h-9 items-center rounded-full border px-3.5 font-mono text-sm">
@@ -1416,14 +1378,14 @@ function NormFields({ control, record, standard }: { control: Control<any>; reco
             rules={{ validate: (v: any) => v === null || v === undefined || String(v).trim() === "" || Number(v) > 0 || "Phải lớn hơn 0" }} />
           <RefField control={control} name="unit" resource="units" label="ĐVT" current={record?.unit} className="w-36"
             required={hasQty} disabledHint={!hasQty ? "Ghi Cần có trước" : undefined}
-            validate={(v: any) => !hasQty || v != null || "Chọn ĐVT"} />
+            validate={(v: any) => !hasQty || v != null || "Vui lòng chọn ĐVT"} />
           <fieldset disabled={!hasQty} className="contents">
             <SelectField control={control} name="normBasis" label="Đối tượng" options={BASIS_OPTIONS} className="w-48"
-              rules={{ validate: (v: any) => !hasQty || !!v || "Chọn đối tượng" }} />
+              rules={{ validate: (v: any) => !hasQty || !!v || "Vui lòng chọn đối tượng" }} />
             {perGroup ? (
               <TextField control={control} name="basisSize" label="Số đối tượng" type="number" numberRule="COUNT" className="w-28"
                 placeholder="1"
-                // Để trống là 1 (máy chủ lưu 1 thành trống) — "01/HS" của phụ lục.
+                // Để trống là 1 (backend lưu 1 thành trống).
                 rules={{ validate: (v: any) => !hasQty || v === null || v === undefined || String(v).trim() === "" || Number(v) >= 1
                   || "Ít nhất là 1" }} />
             ) : null}
@@ -1449,7 +1411,7 @@ function NormFields({ control, record, standard }: { control: Control<any>; reco
   );
 }
 
-/** Lớp áp dụng: ô đánh dấu từng lớp của cấp học; không chọn lớp nào là mọi lớp. */
+/** Lớp áp dụng: không chọn lớp nào là mọi lớp. */
 function GradeLevelsField({ control, level }: { control: Control<any>; level?: string }) {
   const grades = level ? LEVEL_GRADES[level] ?? [] : [];
   return (
@@ -1500,7 +1462,7 @@ function AudienceField({ control }: { control: Control<any> }) {
             control={control}
             name={name}
             rules={name === "forTeacher"
-              ? { validate: (v: any, values: any) => !!v || !!values?.forStudent || "Chọn giáo viên hoặc học sinh" }
+              ? { validate: (v: any, values: any) => !!v || !!values?.forStudent || "Vui lòng chọn giáo viên hoặc học sinh" }
               : undefined}
             render={({ field }) => (
               <label className="flex items-center gap-1.5 text-sm">

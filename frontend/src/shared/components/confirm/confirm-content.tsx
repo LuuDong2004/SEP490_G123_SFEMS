@@ -22,13 +22,8 @@ const TONE: Record<ConfirmTone, { chip: string; icon: ReactNode }> = {
 };
 
 /**
- * Thân của MỌI hộp hỏi lại trong ứng dụng — xoá, bỏ thay đổi chưa lưu, trình / duyệt / huỷ phiếu —
- * để chúng đọc như một hệ: biểu tượng tròn bên trái theo mức độ, câu hỏi nêu đúng VIỆC và đúng THỨ
- * đang bị hỏi ("Xoá phòng P101?", không "Bạn chắc chắn?"), một câu hệ quả, rồi hai nút dồn phải. Nút
- * xác nhận lặp lại động từ của câu hỏi; nút kia nói điều xảy ra khi không làm ("Không xoá", "Tiếp tục
- * nhập") thay cho "Huỷ" — chữ "Huỷ" cạnh "Huỷ phiếu" là hai nghĩa trái nhau.
- *
- * Đặt bên trong một `<AlertDialog>`; ai mở / đóng là việc của nơi gọi.
+ * Nội dung chung của mọi hộp xác nhận: biểu tượng, câu hỏi nêu đúng việc, câu nói rõ hệ quả và hai nút.
+ * Nút còn lại không ghi "Huỷ" để khỏi nhầm với "Huỷ phiếu". Đặt bên trong `<AlertDialog>`.
  */
 export function ConfirmContent({
   tone = "neutral",
@@ -46,22 +41,22 @@ export function ConfirmContent({
   secondary,
 }: {
   tone?: ConfirmTone;
-  /** Thay biểu tượng mặc định của mức độ. */
+  /** Thay biểu tượng mặc định. */
   icon?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
-  /** Ô nhập thêm (lời nhắn, phiên bản…) — nằm giữa phần chữ và hàng nút. */
+  /** Ô nhập thêm, nằm giữa phần chữ và hàng nút. */
   children?: ReactNode;
   cancelLabel: ReactNode;
   confirmLabel: ReactNode;
-  /** Nút xác nhận màu đỏ dù hộp không phải mức "danger" — việc làm MẤT thứ gì đó (bỏ dữ liệu đang nhập). */
+  /** Nút xác nhận màu đỏ dù `tone` không phải "danger", dùng khi thao tác làm mất dữ liệu. */
   destructive?: boolean;
   onConfirm: () => void;
   busy?: boolean;
   confirmDisabled?: boolean;
-  /** Việc xác nhận là bất đồng bộ: giữ hộp mở tới khi nơi gọi tự đóng. */
+  /** Thao tác bất đồng bộ: giữ hộp mở tới khi nơi gọi tự đóng. */
   keepOpen?: boolean;
-  /** Lựa chọn thứ ba, đứng giữa hai nút (vd. "Thoát, không lưu" cạnh "Lưu nháp"). */
+  /** Lựa chọn thứ ba, đứng giữa hai nút, ví dụ "Thoát, không lưu". */
   secondary?: { label: ReactNode; onClick: () => void; destructive?: boolean };
 }) {
   return (

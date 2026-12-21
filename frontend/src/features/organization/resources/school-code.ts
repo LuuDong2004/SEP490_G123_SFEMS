@@ -13,16 +13,16 @@ export type SchoolCodeRule = {
   prefix: string | null;
   numberLength: number;
   startNumber: number;
-  /** `false` là cách đặt mặc định — trường chưa khai. */
+  /** `false` là đang dùng mặc định, trường chưa khai. */
   custom: boolean;
-  /** Mã sẽ cấp cho bản ghi kế tiếp, tính từ dữ liệu đang có. */
+  /** Mã sẽ cấp cho bản ghi kế tiếp. */
   next: string | null;
 };
 
 /**
- * Điền ô Mã của form THÊM MỚI bằng mã kế tiếp do máy chủ tính theo quy tắc mã của trường
- * (`/school_code_rules/next`). Lúc lưu máy chủ cấp lại từ dữ liệu, nên hai người thêm cùng lúc
- * không nhận trùng mã. Form sửa không gọi: mã đã có thì giữ.
+ * Điền ô Mã của form thêm mới bằng mã kế tiếp từ `/school_code_rules/next`. Khi lưu backend cấp lại nên hai người
+ * thêm cùng lúc không trùng mã.
+ * Form sửa thì giữ mã đã có.
  */
 export function useSchoolNextCode(
   target: SchoolCodeRule["target"],
@@ -37,7 +37,7 @@ export function useSchoolNextCode(
     url: `${API_URL}/school_code_rules/next`,
     method: "get",
     config: { query },
-    // Chưa chọn trường thì chưa có quy tắc để hỏi — gọi là 422 (quản trị / Sở lập mới chưa chọn trường).
+    // Chưa chọn trường mà gọi thì backend trả 422.
     queryOptions: { enabled: !record && !!schoolId, staleTime: 0, gcTime: 0, retry: false },
   });
   const code = customResult(result?.data, "code")?.code;

@@ -33,9 +33,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { LegalBasisPicker } from "./legal-doc-picker";
 
 /**
- * Điều chỉnh của một dòng danh mục tối thiểu (changelog 276) — Sở khai tay cho từng dòng theo câu của thông tư:
- * không được phép / giảm / thay thế / dùng chung / chọn trong nhóm. Khối ở cuối form thêm / sửa, khối xem ở ngăn chi
- * tiết, hộp Ngừng áp dụng và hộp Xoá (chỉ dòng chưa được dùng).
+ * Điều chỉnh của một dòng danh mục tối thiểu, Sở khai theo câu của thông tư: không được phép, giảm, thay thế, dùng
+ * chung, chọn trong nhóm.
+ * Gồm khối nhập ở form, khối xem ở ngăn chi tiết, hộp Ngừng áp dụng và hộp Xoá.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -52,7 +52,7 @@ const KIND_OPTIONS: { value: AdjustKind; label: string; icon?: ReactNode }[] = [
 
 const BASIS_OPTIONS = Object.entries(ADJUST_BASIS_LABELS).map(([value, label]) => ({ value, label }));
 
-/** Giá trị trống của khối điều chỉnh — form thêm mới. */
+/** Giá trị trống của khối điều chỉnh khi thêm mới. */
 export const EMPTY_ADJUSTMENT = {
   kind: "NONE",
   quantity: null,
@@ -68,11 +68,10 @@ export const EMPTY_ADJUSTMENT = {
   shared: [],
 };
 
-/** Dòng được phép điều chỉnh không. */
+/** Dòng có được phép điều chỉnh không. */
 export const adjustable = (row: Pick<EquipmentNorm, "adjustment"> | null | undefined) =>
   !!row?.adjustment && row.adjustment.kind !== "NONE";
 
-/** Nhãn "Được phép" / "Không được phép" — cột Điều chỉnh và ngăn chi tiết. */
 export function AdjustableBadge({ row }: { row: Pick<EquipmentNorm, "adjustment"> }) {
   const allowed = adjustable(row);
   return (
@@ -82,7 +81,7 @@ export function AdjustableBadge({ row }: { row: Pick<EquipmentNorm, "adjustment"
   );
 }
 
-/** Câu tóm tắt của một gợi ý: "Giảm còn 1 bộ / 2 học sinh". */
+/** Câu tóm tắt của một gợi ý, ví dụ "Giảm còn 1 bộ / 2 học sinh". */
 function suggestionText(s: AdjustmentSuggestion, unit?: string | null): string {
   switch (s.kind) {
     case "REDUCE":
@@ -99,8 +98,8 @@ function suggestionText(s: AdjustmentSuggestion, unit?: string | null): string {
 }
 
 /**
- * Khối "Điều chỉnh" ở cuối form thêm / sửa: chọn kiểu, chỉ hiện ô của kiểu đó; trừ "Không được phép", luôn bắt buộc câu
- * căn cứ (điền sẵn từ ghi chú). Ghi chú có câu điều chỉnh nhận ra được thì có gợi ý + nút "Dùng gợi ý" — không tự áp.
+ * Khối "Điều chỉnh" của form: chọn kiểu thì hiện ô của kiểu đó. Trừ "Không được phép", luôn bắt buộc câu căn cứ.
+ * Ghi chú có câu điều chỉnh nhận ra được thì hiện gợi ý và nút "Dùng gợi ý".
  */
 export function AdjustmentFields({ control, record, standard }: { control: Control<any>; record?: any; standard: any }) {
   const { setValue, getValues } = useFormContext();
@@ -155,11 +154,9 @@ export function AdjustmentFields({ control, record, standard }: { control: Contr
         <div className="bg-info-subtle text-info-text mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg py-1 ps-3 pe-1.5 text-sm">
           <Lightbulb className="size-4 shrink-0" />
           <span className="min-w-0">Ghi chú có câu điều chỉnh — gợi ý: <b>{suggestionText(hint, unit)}</b></span>
-          {/* Nút "Dùng gợi ý" */}
           <Button type="button" variant="outline" size="sm" className="ms-auto h-7" onClick={applyHint}>Dùng gợi ý</Button>
         </div>
       ) : null}
-      {/* Câu căn cứ đứng cùng hàng với kiểu điều chỉnh (màn rộng) để form vừa một màn; màn hẹp thì xuống dòng. */}
       <div className="flex flex-wrap items-start gap-x-4 gap-y-4">
         <FormField
           control={control}
@@ -184,7 +181,7 @@ export function AdjustmentFields({ control, record, standard }: { control: Contr
   );
 }
 
-/** Giảm: còn bao nhiêu / mỗi bao nhiêu đối tượng, khi nào — phải ít hơn định mức gốc (máy chủ kiểm lại đủ luật). */
+/** Giảm: số lượng còn lại trên số đối tượng, phải ít hơn định mức gốc (backend kiểm lại). */
 function ReduceFields({ control, unit }: { control: Control<any>; unit: string | null }) {
   const [q, basis, size] = useWatch({ control, name: ["adjustment.quantity", "adjustment.basis", "adjustment.basisSize"] });
   const [baseQ, baseBasis, baseSize] = useWatch({ control, name: ["minQuantity", "normBasis", "basisSize"] });
@@ -221,7 +218,10 @@ function ReduceFields({ control, unit }: { control: Control<any>; unit: string |
   );
 }
 
-/** Thay thế: một thiết bị của danh mục, hoặc hình thức khác; có / không tính thiết bị này khi trường đã có thứ thay. */
+/**
+ * Thay thế bằng một thiết bị của danh mục hoặc hình thức khác. Chọn có tính thiết bị này khi trường đã có thứ thay
+ * hay không.
+ */
 function SubstituteFields({ control, record, standard }: { control: Control<any>; record?: any; standard: any }) {
   const { setValue } = useFormContext();
   const [text, catalogId] = useWatch({ control, name: ["adjustment.substituteText", "adjustment.substituteCatalog.id"] });
@@ -265,14 +265,14 @@ function SubstituteFields({ control, record, standard }: { control: Control<any>
   );
 }
 
-/** Dùng chung: ít nhất một thiết bị của danh mục, chọn bằng hộp chọn thiết bị (cấp học của bộ). */
+/** Dùng chung với ít nhất một thiết bị của danh mục, cùng cấp học của bộ. */
 function SharedField({ control, standard, ownId }: { control: Control<any>; standard: any; ownId?: number }) {
   const levelId = standard?.educationLevel?.id;
   return (
     <FormField
       control={control}
       name="adjustment.shared"
-      rules={{ validate: (v: any) => (Array.isArray(v) && v.length > 0) || "Chọn ít nhất một thiết bị dùng chung" }}
+      rules={{ validate: (v: any) => (Array.isArray(v) && v.length > 0) || "Vui lòng chọn ít nhất một thiết bị dùng chung" }}
       render={({ field, fieldState }) => {
         const list: { id: number; code?: string | null; name: string }[] = Array.isArray(field.value) ? field.value : [];
         return (
@@ -285,14 +285,13 @@ function SharedField({ control, standard, ownId }: { control: Control<any>; stan
                     {c.code ? <span className="text-muted-foreground font-mono text-xs">{c.code} · </span> : null}
                     {c.name}
                   </span>
-                  {/* Nút "Bỏ …" */}
                   <Button type="button" variant="ghost" size="icon-sm" className="size-6" aria-label={`Bỏ ${c.name}`}
                     onClick={() => field.onChange(list.filter((x) => x.id !== c.id))}>
                     <X className="size-3.5" />
                   </Button>
                 </span>
               ))}
-              {/* Hộp chọn đứng cuối hàng chip — chọn một là thêm một. */}
+              {/* Chọn một thiết bị là thêm vào danh sách. */}
               <div className="w-[20rem] max-w-full">
                 <EquipmentCatalogPicker value={null} label="thiết bị dùng chung" invalid={!!fieldState.error} required
                   filters={levelId ? [{ field: "educationLevel.id", operator: "eq", value: levelId }] : undefined}
@@ -310,7 +309,7 @@ function SharedField({ control, standard, ownId }: { control: Control<any>; stan
   );
 }
 
-/** Chọn trong nhóm: nhóm có sẵn của môn (hoặc nhóm mới), số được chọn ít hơn số thiết bị của nhóm. */
+/** Chọn trong nhóm có sẵn của môn hoặc nhóm mới. Số được chọn phải ít hơn số thiết bị của nhóm. */
 function GroupFields({ control, record, standard }: { control: Control<any>; record?: any; standard: any }) {
   const { setValue } = useFormContext();
   const [subjectId, group, name] = useWatch({ control, name: ["subject.id", "adjustment.group", "name"] });
@@ -382,7 +381,7 @@ function GroupFields({ control, record, standard }: { control: Control<any>; rec
   );
 }
 
-/** Một hàng "nhãn — giá trị" của ngăn chi tiết (cùng khuôn cho cả bốn khối). */
+/** Một hàng nhãn và giá trị của ngăn chi tiết. */
 export function KV({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
@@ -392,7 +391,7 @@ export function KV({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
-/** Khối "Điều chỉnh" của ngăn chi tiết: nhãn Được phép / Không được phép rồi các ô của kiểu. */
+/** Khối "Điều chỉnh" của ngăn chi tiết. */
 export function AdjustmentView({ row, standardId }: { row: EquipmentNorm; standardId?: number }) {
   const a = row.adjustment;
   const { data: groups } = useQuery({
@@ -441,7 +440,7 @@ export function AdjustmentView({ row, standardId }: { row: EquipmentNorm; standa
   );
 }
 
-/** Năm học (`school_years`), theo ngày bắt đầu. */
+/** Danh sách năm học (`school_years`), theo ngày bắt đầu. */
 type SchoolYear = { id: number; code: string; name: string; startDate: string | null; current?: boolean | null };
 
 export function useSchoolYears() {
@@ -453,15 +452,15 @@ export function useSchoolYears() {
 }
 
 /**
- * Gạch nối đầu tiên cùng khoảng trắng hai bên thành một gạch ngang: "2026 - 2027" ra "2026–2027". Cắt chuỗi thay cho
- * regex `\s*[-–]\s*`, vì regex đó quay lui theo dải khoảng trắng dài.
+ * Đổi gạch nối thành gạch ngang, "2026 - 2027" ra "2026–2027".
+ * Cắt chuỗi thay cho regex `\s*[-–]\s*` vì regex đó chạy rất chậm với dải khoảng trắng dài.
  */
 function joinDash(text: string): string {
   const at = text.search(/[-–]/);
   return at < 0 ? text : `${text.slice(0, at).trimEnd()}–${text.slice(at + 1).trimStart()}`;
 }
 
-/** "2026–2027". */
+/** Năm học viết gọn, ví dụ "2026–2027". */
 export const yearText = (y: Pick<SchoolYear, "code" | "name"> | undefined) =>
   y ? joinDash(/\d{4}\D+\d{4}/.exec(y.code ?? "")?.[0] ?? /\d{4}\D+\d{4}/.exec(y.name ?? "")?.[0] ?? y.name) : "";
 
@@ -472,8 +471,9 @@ const nextDay = (iso: string) => {
 };
 
 /**
- * Năm học bắt đầu ngừng của một dòng: Sở ngừng = ngày thôi áp dụng ĐÚNG ngày bắt đầu năm học (dòng ngừng trước
- * 20/11/2026 ghi ngày hôm trước — vẫn nhận ra). Không khớp năm học đã khai thì tính theo tháng 8.
+ * Năm học bắt đầu ngừng của một dòng: ngày thôi áp dụng trùng ngày bắt đầu năm học, hoặc trước đó một ngày (dữ liệu
+ * cũ).
+ * Không khớp năm học nào thì tính theo tháng 8.
  */
 export function stopYearText(effectiveTo: string, years: SchoolYear[] | undefined): string {
   const next = nextDay(effectiveTo);
@@ -485,16 +485,16 @@ export function stopYearText(effectiveTo: string, years: SchoolYear[] | undefine
   return `${start}–${start + 1}`;
 }
 
-/** Hôm nay, `YYYY-MM-DD` theo giờ máy. */
+/** Hôm nay, dạng `YYYY-MM-DD` theo giờ máy. */
 export const todayIso = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** Dòng còn áp dụng hôm nay (ngày thôi áp dụng không tính). */
+/** Dòng còn áp dụng hôm nay, không tính ngày thôi áp dụng. */
 export const effectiveNow = (row: Pick<EquipmentNorm, "effectiveTo">) => !row.effectiveTo || row.effectiveTo > todayIso();
 
-/** Dòng đã có trường dùng (tài sản, phiếu, đề xuất…) — không xoá được, chỉ ngừng áp dụng. */
+/** Dòng đã có trường dùng chưa. Đã dùng thì không xoá được, chỉ ngừng áp dụng. */
 export function useNormUsage(id: number | null | undefined) {
   return useQuery({
     queryKey: [NORMS, id, "usage"],
@@ -503,10 +503,7 @@ export function useNormUsage(id: number | null | undefined) {
   });
 }
 
-/**
- * Hỏi lại rồi ngừng áp dụng một dòng từ một năm học (văn bản căn cứ + năm học bắt buộc). Dòng đã có trường dùng thì
- * không xoá — chỉ ngừng; báo cáo các năm trước giữ nguyên.
- */
+/** Hộp ngừng áp dụng một dòng từ một năm học, bắt buộc văn bản căn cứ và năm học. Báo cáo các năm trước giữ nguyên. */
 export function StopNormDialog({ row, onClose }: { row: EquipmentNorm | null; onClose: () => void }) {
   const { data: years } = useSchoolYears();
   const form = useForm<{ legalDocument: number | null; schoolYear: string }>({ mode: "onChange", defaultValues: { legalDocument: null, schoolYear: "" } });
@@ -531,7 +528,7 @@ export function StopNormDialog({ row, onClose }: { row: EquipmentNorm | null; on
     try {
       await kyInstance.post(`${NORMS}/${row.id}/stop`, { json: { legalDocument: { id: v.legalDocument }, schoolYear: { id: Number(v.schoolYear) } } });
       await invalidate({ resource: NORMS, invalidates: ["list", "detail"], id: row.id });
-      // Ngăn chi tiết: nhật ký và nút Xoá của dòng đọc lại.
+      // Nạp lại ngăn chi tiết.
       await queryClient.invalidateQueries({ queryKey: [NORMS, row.id] });
       notify?.({ type: "success", message: `Đã ngừng áp dụng "${row.name}" từ năm học ${yearText(picked)}.` });
       onClose();
@@ -596,7 +593,7 @@ export function StopNormDialog({ row, onClose }: { row: EquipmentNorm | null; on
   );
 }
 
-/** Hỏi lại rồi xoá một dòng CHƯA được dùng (thường là nhập nhầm). Đã có trường dùng thì máy chủ trả 409. */
+/** Hộp xoá một dòng chưa được dùng. Đã có trường dùng thì backend trả 409. */
 export function DeleteUnusedNormDialog({ row, onClose, onDeleted }: { row: EquipmentNorm | null; onClose: () => void; onDeleted?: () => void }) {
   const [busy, setBusy] = useState(false);
   const invalidate = useInvalidate();

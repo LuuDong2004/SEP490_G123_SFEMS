@@ -38,8 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.LinkedMultiValueMap;
 
 /**
- * Vai và quyền có loại (docs/kien-truc/11 §11, changelog 235): phạm vi của quyền khớp bảng cổng; vai chỉ mang quyền
- * hợp loại; tài khoản chỉ mang vai cùng loại — ở service lẫn ở CSDL. Chạy trong giao dịch, lùi hết sau mỗi test.
+ * Vai trò và quyền có loại: phạm vi của quyền khớp bảng phân cổng, vai chỉ mang quyền hợp loại, tài khoản chỉ mang vai
+ * cùng loại. Kiểm ở cả service lẫn CSDL.
  */
 @SpringBootTest
 @Transactional
@@ -62,7 +62,7 @@ class RoleTypeTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    /** Quyền SYSTEM ⟺ chỉ cổng Admin mở thao tác đó; quyền mở ở cổng nghiệp vụ nào đó thì không phải SYSTEM. */
+    /** Quyền chỉ mở ở cổng Admin thì phải có phạm vi SYSTEM, và ngược lại. */
     @Test
     void permissionScopeFollowsPortalRoutes() {
         List<String> wrong = new ArrayList<>();
@@ -96,7 +96,7 @@ class RoleTypeTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM roles WHERE code IN ('TEACHER', 'SUBJECT_HEAD')",
                 Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE username = 'viewer'", Long.class)).isZero();
-        // Quản trị viên chỉ cấu hình, hỗ trợ, quản trị hệ thống (284): dữ liệu nghiệp vụ chỉ xem, xuất.
+        // Quản trị viên chỉ cấu hình, hỗ trợ, quản trị hệ thống. Dữ liệu nghiệp vụ chỉ xem và xuất.
         assertThat(adminHas("users:write")).isTrue();
         assertThat(adminHas("roles:write")).isTrue();
         assertThat(adminHas("approval_flows:write")).isTrue();
@@ -109,7 +109,7 @@ class RoleTypeTest {
         assertThat(adminHas("procurement_plans:approve")).isFalse();
         assertThat(adminHas("inventory_sessions:write")).isFalse();
         assertThat(adminHas("school_year_profiles:confirm")).isFalse();
-        // Mọi vai chỉ mang quyền mà cổng của loại tài khoản đó mở, và không vai nào vừa lập vừa duyệt (289).
+        // Mọi vai chỉ mang quyền mà cổng của loại tài khoản đó mở, và không vai nào vừa lập vừa duyệt.
         List<String> useless = new ArrayList<>();
         roles.list(new ListParams(new LinkedMultiValueMap<>())).getContent().forEach(role -> {
             role.getPermissions().stream().filter(p -> !PermissionGrants.grantable(p, role.getRoleType()))
@@ -132,7 +132,7 @@ class RoleTypeTest {
         Long equipmentRead = permissionId("equipment:read");
         Long usersRead = permissionId("users:read");
         Long notifications = permissionId("notifications:read");
-        // Vai quản trị xem được nghiệp vụ nhưng không ghi, không duyệt (289); vai trường không mang quyền quản trị.
+        // Vai quản trị xem được nghiệp vụ nhưng không ghi, không duyệt. Vai trường không mang quyền quản trị.
         assertThat(roles.create(new RoleRequest("QT_THU", "Quản trị thử", null, UserType.SYSTEM,
                 List.of(new PermissionRef(equipmentRead), new PermissionRef(usersRead)))).getPermissions()).hasSize(2);
         for (String code : List.of("equipment:write", "equipment_intakes:approve", "school_year_profiles:confirm")) {
@@ -143,7 +143,7 @@ class RoleTypeTest {
         assertThatThrownBy(() -> roles.create(new RoleRequest("TRUONG_THU", "Trường thử", null, UserType.SCHOOL,
                 List.of(new PermissionRef(usersRead)))))
                 .isInstanceOf(FieldValidationException.class);
-        // Một vai không vừa lập vừa duyệt cùng loại phiếu (GBR-07).
+        // Một vai không được vừa lập vừa duyệt cùng loại phiếu.
         assertThatThrownBy(() -> roles.create(new RoleRequest("TRUONG_2", "Trường lập và duyệt", null, UserType.SCHOOL,
                 List.of(new PermissionRef(permissionId("equipment_intakes:write")),
                         new PermissionRef(permissionId("equipment_intakes:approve"))))))
@@ -176,7 +176,7 @@ class RoleTypeTest {
         assertRefused("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)", schoolStaff,
                 permissionId("users:read"));
         Long admin = jdbc.queryForObject("SELECT id FROM roles WHERE code = 'ADMIN'", Long.class);
-        // Vai quản trị: CSDL từ chối đúng những quyền PermissionGrants từ chối.
+        // CSDL từ chối đúng những quyền mà PermissionGrants từ chối.
         for (Permission permission : permissions.findAll()) {
             if (!PermissionGrants.grantable(permission, UserType.SYSTEM)) {
                 assertRefused("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)", admin,
@@ -187,7 +187,7 @@ class RoleTypeTest {
         assertRefused("UPDATE roles SET role_type = 'SCHOOL' WHERE id = ?", soLeader);
     }
 
-    /** Mỗi câu bị chặn trong một điểm lưu riêng — lỗi làm hỏng giao dịch, câu sau sẽ "đỏ" vì lý do khác. */
+    /** Mỗi câu bị chặn chạy trong một savepoint riêng vì lỗi SQL làm hỏng giao dịch, câu sau sẽ lỗi theo. */
     private void assertRefused(String sql, Object... args) {
         jdbc.execute("SAVEPOINT refused");
         assertThatThrownBy(() -> jdbc.update(sql, args)).isInstanceOf(DataAccessException.class)

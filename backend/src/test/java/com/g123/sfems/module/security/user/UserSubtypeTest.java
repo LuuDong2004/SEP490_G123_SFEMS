@@ -35,9 +35,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tài khoản tách theo loại thành bảng con (docs/kien-truc/11, changelog 232 / 233): mỗi loại đúng lớp, đúng bảng;
- * đơn vị công tác không đổi được; ô của loại khác bị từ chối; quản trị cấp cao mới quản lý được quản trị khác; CSDL
- * tự chặn tài khoản Sở gắn vào UBND. Chạy trong giao dịch, lùi hết sau mỗi test.
+ * Tài khoản tách theo loại thành bảng con: mỗi loại đúng lớp, đúng bảng, trường của tài khoản không đổi được, ô của
+ * loại khác bị từ chối, chỉ quản trị cấp cao quản lý được quản trị khác.
  */
 @SpringBootTest
 @Transactional
@@ -63,7 +62,6 @@ class UserSubtypeTest {
 
     @org.junit.jupiter.api.BeforeEach
     void pickAccounts() {
-        // Tài khoản chọn theo vai (TestAccounts), không gắn tên demo cũ.
         staff = TestAccounts.schoolStaff(jdbc);
         soLeader = TestAccounts.soLeader(jdbc);
     }
@@ -100,7 +98,7 @@ class UserSubtypeTest {
                 member.getSchool().getId());
         assertThatThrownBy(() -> service.update(member.getId(), patch(new SchoolRef(other), null)))
                 .isInstanceOf(FieldValidationException.class);
-        // Gửi lại đúng trường đang có thì không phải đổi.
+        // Gửi lại đúng trường đang có thì không tính là đổi.
         service.update(member.getId(), patch(new SchoolRef(member.getSchool().getId()), null));
     }
 

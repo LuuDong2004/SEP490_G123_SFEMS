@@ -9,10 +9,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Tài khoản quản trị hệ thống ({@link UserType#SYSTEM}) — bảng con {@code user_systems}. Không gắn đơn vị, không
- * thấy dữ liệu nghiệp vụ. Quản trị cấp cao ({@code is_super_admin}) mới quản lý được tài khoản quản trị khác, và luôn
- * còn ít nhất một người đang hoạt động. {@code allowed_ips} siết thêm IP được đăng nhập của RIÊNG người này, trên
- * danh sách chung {@code app.portal.admin-allowed-ips}.
+ * Tài khoản quản trị hệ thống ({@link UserType#SYSTEM}), bảng con {@code user_systems}, không gắn đơn vị.
+ * Chỉ quản trị cấp cao ({@code is_super_admin}) quản lý được tài khoản quản trị khác.
+ * {@code allowed_ips} giới hạn thêm IP của riêng người này, ngoài {@code app.portal.admin-allowed-ips}.
  */
 @Entity
 @Table(name = "user_systems")
@@ -23,7 +22,7 @@ public class SystemUser extends User {
     @Column(name = "is_super_admin", nullable = false)
     private boolean superAdmin;
 
-    /** IP / dải CIDR được đăng nhập, cách nhau bằng dấu phẩy. Rỗng = theo danh sách chung. */
+    /** IP hoặc dải CIDR được đăng nhập, cách nhau dấu phẩy. Rỗng là theo danh sách chung. */
     @Column(name = "allowed_ips", length = 1000)
     private String allowedIps;
 
@@ -46,7 +45,7 @@ public class SystemUser extends User {
         return UserType.SYSTEM;
     }
 
-    /** Danh sách IP riêng đã tách; rỗng = không siết thêm. */
+    /** Danh sách IP riêng đã tách, rỗng là không giới hạn thêm. */
     public List<String> allowedIpList() {
         if (allowedIps == null || allowedIps.isBlank()) {
             return List.of();

@@ -12,19 +12,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
- * Gives the security filter chain the same JSON error body the controllers use.
- *
- * <p>Spring Security answers a missing or invalid bearer token straight from
- * the filter chain, before any controller runs, and its default response has no
- * body at all. The data provider calls {@code response.json()} on every non-2xx
- * response, so an empty 401 surfaces in the admin UI as an unparseable-response
- * error rather than as "your session expired" — and the frontend never gets the
- * chance to refresh the token.
- *
- * <p>Rather than formatting a second error payload here, both handlers push the
- * exception back through the MVC exception resolver, so
- * {@link com.g123.sfems.shared.exception.ApiExceptionHandler} stays the one place
- * that decides what an error looks like on the wire.
+ * Trả lỗi 401 / 403 của filter bảo mật ở dạng JSON như lỗi của controller, bằng cách chuyển exception cho
+ * {@link com.g123.sfems.shared.exception.ApiExceptionHandler}.
+ * Mặc định Spring Security trả body rỗng, frontend không đọc được và sẽ không làm mới token.
  */
 @Component
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint, AccessDeniedHandler {
@@ -36,14 +26,14 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint, A
         this.resolver = resolver;
     }
 
-    /** No credentials, or credentials that did not verify. */
+    /** Chưa đăng nhập hoặc token không hợp lệ. */
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) throws IOException {
         resolver.resolveException(request, response, null, authException);
     }
 
-    /** Valid credentials that do not carry the permission this endpoint wants. */
+    /** Đã đăng nhập nhưng thiếu quyền. */
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException accessDeniedException) throws IOException {

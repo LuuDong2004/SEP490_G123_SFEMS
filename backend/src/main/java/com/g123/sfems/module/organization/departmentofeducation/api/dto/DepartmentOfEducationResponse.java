@@ -8,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một Sở/Phòng GD. */
+/** Phản hồi của một cơ quan quản lý. */
 public record DepartmentOfEducationResponse(
         Long id,
         String code,
@@ -21,7 +21,7 @@ public record DepartmentOfEducationResponse(
         Instant updatedAt,
         @JsonProperty("_can") Map<String, Boolean> can) {
 
-    /** Không kèm cờ dòng — dùng cho tiếng vọng của bản ghi vừa xoá. */
+    /** Không kèm quyền trên dòng, dùng khi trả lại bản ghi vừa xoá. */
     public static DepartmentOfEducationResponse from(DepartmentOfEducation department) {
         return from(department, null);
     }

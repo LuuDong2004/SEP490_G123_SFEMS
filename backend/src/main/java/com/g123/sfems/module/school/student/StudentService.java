@@ -34,13 +34,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Học sinh của trường (304). Quy tắc riêng: lớp phải cùng trường; mã học sinh chỉ duy nhất trong một lớp; và SĨ SỐ
- * của lớp đi theo danh sách — mỗi lần thêm, sửa (chuyển lớp, đổi cờ hoạt động), xoá, sĩ số các lớp chạm tới được đếm
- * lại bằng số học sinh đang hoạt động ({@link #recount}).
- *
- * <p>Lớp CHƯA có học sinh nào giữ sĩ số nhập tay như cũ: trường không khai danh sách học sinh vẫn tính chuẩn tối thiểu
- * theo học sinh như trước. Lớp vừa mất học sinh cuối cùng (xoá, chuyển đi) thì sĩ số về 0 — đúng với danh sách, và
- * ô Sĩ số của lớp lại sửa tay được.
+ * Nghiệp vụ học sinh. Sĩ số của lớp theo danh sách học sinh: thêm, sửa, xoá học sinh thì đếm lại ({@link #recount}).
+ * Lớp chưa khai học sinh nào vẫn giữ sĩ số nhập tay.
  */
 @Service
 public class StudentService extends SchoolOwnedService<Student, StudentRequest, StudentPatchRequest> {
@@ -62,10 +57,7 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
         this.jdbc = jdbc;
     }
 
-    /**
-     * Thêm cột sắp theo LỚP (thứ tự lớp, mã lớp): danh sách học sinh phân trang theo lớp thì học sinh một lớp nằm liền
-     * nhau, dòng tiêu đề lớp không bị rải ra nhiều trang.
-     */
+    /** Có thêm cột sắp theo lớp, để học sinh cùng lớp nằm liền nhau khi phân trang. */
     private static final Set<String> SORTABLE = Set.of("id", "code", "name", "sortOrder", "active", "createdAt",
             "updatedAt", "schoolClass.sortOrder", "schoolClass.code");
 
@@ -82,10 +74,7 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
         return saved;
     }
 
-    /**
-     * Như {@link #create} nhưng KHÔNG đếm lại sĩ số — cho lượt ghi lô nhập: thêm vài trăm học sinh rồi đếm lại các
-     * lớp một lần ({@link #recount}). Bên gọi phải tự đếm lại trong cùng giao dịch.
-     */
+    /** Như {@link #create} nhưng không đếm lại sĩ số. Nhập theo lô thì nơi gọi đếm một lần trong cùng giao dịch. */
     @Transactional
     public Student createUncounted(StudentRequest request) {
         return super.create(request);
@@ -94,7 +83,7 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
     @Override
     @Transactional
     public Student update(Long id, StudentPatchRequest request) {
-        // Lớp TRƯỚC khi sửa — chuyển lớp thì lớp vừa rời đi cũng đếm lại. Không thấy dòng thì lớp cha báo 404.
+        // Lấy lớp trước khi sửa, vì chuyển lớp thì lớp cũ cũng phải đếm lại.
         Set<Long> touched = new LinkedHashSet<>(
                 jdbc.queryForList("SELECT class_id FROM students WHERE id = ?", Long.class, id));
         Student saved = super.update(id, request);
@@ -122,7 +111,7 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
         touchYear(item);
     }
 
-    /** Tuổi học sinh phổ thông (cả học muộn, giáo dục thường xuyên) nằm trong 3–25; ngoài khoảng là gõ nhầm năm. */
+    /** Kiểm tuổi học sinh trong khoảng cho phép. Trả câu lỗi hoặc null. */
     public static String birthDateViolation(LocalDate birthDate) {
         if (birthDate == null) {
             return null;
@@ -142,10 +131,7 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
         }
     }
 
-    /**
-     * Học sinh khác cùng trường, cùng năm học (mọi lớp) đang giữ mã {@code code} — mã học sinh định danh một em trong
-     * cả năm học, không chỉ trong lớp. {@code self} bỏ qua chính dòng đang sửa.
-     */
+    /** Học sinh khác đang giữ mã này trong cùng trường, cùng năm học. Một mã chỉ của một em trong cả năm học. */
     private Optional<Object[]> sameCodeInYear(Long schoolId, Long yearId, String code, Long self) {
         return entityManager().createQuery("""
                         SELECT s.id, c.code FROM Student s JOIN s.schoolClass c
@@ -175,15 +161,14 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
         touchYear(item);
         if (request.schoolClass() != null && request.schoolClass().id() != null
                 && !request.schoolClass().id().equals(item.getSchoolClass().getId())) {
-            // Lớp cha chỉ kiểm trùng mã trong lớp CŨ. Kiểm lớp mới TRƯỚC khi gán: truy vấn kiểm trùng làm Hibernate
-            // đẩy bản ghi đang sửa xuống DB, và mã trùng sẽ vấp unique index trước khi kịp báo 409 có nghĩa.
+            // Kiểm trùng ở lớp mới trước khi gán, vì truy vấn sau khi gán làm Hibernate flush và vấp unique index.
             students.findFirstBySchoolClassIdAndCodeIgnoreCase(request.schoolClass().id(), item.getCode())
                     .filter(other -> !other.getId().equals(item.getId()))
                     .ifPresent(other -> {
                         throw new ConflictException(codeTakenMessage(item.getCode()));
                     });
             SchoolClass target = classes.get(request.schoolClass().id());
-            // Chuyển sang lớp của năm học KHÁC: mã phải còn trống trong năm đó.
+            // Chuyển sang lớp của năm học khác thì mã phải chưa ai dùng trong năm đó.
             if (item.getSchoolClass().getSchoolYear() == null || target.getSchoolYear() == null
                     || !target.getSchoolYear().getId().equals(item.getSchoolClass().getSchoolYear().getId())) {
                 requireCodeFreeInYear(item, target, item.getCode());
@@ -191,7 +176,7 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
             setClass(item, request.schoolClass().id());
             touchYear(item);
         }
-        // Chỉ kiểm khi ngày sinh đổi: dòng cũ lệch luật vẫn sửa được ô khác.
+        // Chỉ kiểm khi đổi ngày sinh, để dữ liệu cũ chưa đúng vẫn sửa được ô khác.
         if (!Objects.equals(request.birthDate(), item.getBirthDate())) {
             requireBirthDate(request.birthDate());
         }
@@ -205,7 +190,7 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
         touchYear(item);
     }
 
-    /** Lớp trong phạm vi đọc của người gọi (404 nếu không), cùng trường với học sinh. */
+    /** Gán lớp. Lớp phải trong phạm vi đọc của người gọi và cùng trường với học sinh. */
     private void setClass(Student item, Long classId) {
         SchoolClass schoolClass = classes.get(classId);
         if (!schoolClass.getSchool().getId().equals(item.getSchool().getId())) {
@@ -215,9 +200,9 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
     }
 
     /**
-     * Đếm lại sĩ số các lớp {@code classIds}: lớp có học sinh thì sĩ số = số học sinh đang hoạt động. Lớp không còn
-     * học sinh nào: {@code emptyToZero} thì về 0 (vừa xoá / chuyển học sinh cuối cùng đi), không thì giữ nguyên sĩ số
-     * đang có (hoàn tác lô nhập: lớp trở lại như trước khi có danh sách). Bên gọi đẩy thay đổi xuống DB trước.
+     * Đếm lại sĩ số theo số học sinh đang hoạt động. Nơi gọi phải flush trước.
+     *
+     * @param emptyToZero lớp không còn học sinh thì đặt về 0, {@code false} là giữ sĩ số đang có (khi hoàn tác lô nhập)
      */
     @Transactional
     public void recount(Collection<Long> classIds, boolean emptyToZero) {
@@ -234,8 +219,7 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
                   AND k.student_count IS DISTINCT FROM
                       (SELECT count(*) FROM students s WHERE s.class_id = k.id AND s.active)
                 """, ids.toArray(Long[]::new), emptyToZero);
-        // Lớp đang nằm trong phiên (vừa nạp để gán cho học sinh) mang sĩ số cũ: đọc lại, kẻo lần ghi sau của phiên đè
-        // mất số vừa đếm.
+        // Nạp lại lớp đang nằm trong phiên, nếu không lần ghi sau sẽ đè sĩ số cũ lên số vừa đếm.
         for (Long id : ids) {
             SchoolClass managed = entityManager().find(SchoolClass.class, id);
             if (managed != null) {
@@ -244,7 +228,7 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
         }
     }
 
-    /** Học sinh là dữ liệu của năm học (qua lớp): hồ sơ năm học đã xác nhận ghi lần sửa cuối, như lớp. */
+    /** Ghi lần sửa cuối vào hồ sơ năm học của lớp, nếu trường đã xác nhận năm học đó. */
     private void touchYear(Student item) {
         SchoolClass c = item.getSchoolClass();
         if (yearLock == null || c == null || c.getSchoolYear() == null) {
@@ -262,16 +246,12 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
         this.yearLock = yearLock;
     }
 
-    /** Ô tìm dò mã học sinh và họ tên. */
     @Override
     protected List<String> searchFields() {
         return List.of("code", "name");
     }
 
-    /**
-     * Lọc thêm: {@code class.id} (cũng nhận {@code schoolClass.id}), {@code schoolYear.id} và {@code grade.id} của
-     * lớp, {@code gender}.
-     */
+    /** Lọc thêm theo lớp, năm học, khối và giới tính. */
     @Override
     protected Specification<Student> ownedFilters(ListParams params) {
         List<Specification<Student>> specs = new ArrayList<>();
@@ -291,7 +271,9 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
         return Specification.allOf(specs);
     }
 
-    /** {@code schoolClass.<attr>.id = value} ({@code attr = "id"}: chính lớp). Giá trị không phải số = không dòng nào. */
+    /**
+     * Lọc theo thuộc tính của lớp. {@code attr} là "id" thì lọc chính lớp. Giá trị không phải số thì không có dòng nào.
+     */
     private static Specification<Student> classPath(String attr, String value) {
         Long id;
         try {
@@ -318,9 +300,8 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
     }
 
     /**
-     * Mã học sinh trùng trong CÙNG năm học của trường (mọi lớp) — câu mặc định của lớp nền xét cả trường, mà năm sau em
-     * vẫn giữ mã. Báo kèm lớp đang giữ mã nên ném ngay ở đây. Sửa mà mã không đổi thì không kiểm: dữ liệu cũ (luật cũ
-     * chỉ xét trong lớp) vẫn sửa được ô khác.
+     * Mã học sinh không trùng trong cùng năm học của trường, báo lỗi kèm lớp đang giữ mã.
+     * Sửa mà không đổi mã thì không kiểm cả năm, để dữ liệu cũ vẫn sửa được ô khác.
      */
     @Override
     protected Optional<Student> findSameCode(Student item, String code) {
@@ -340,7 +321,6 @@ public class StudentService extends SchoolOwnedService<Student, StudentRequest, 
 
     private CampusScope campusScope;
 
-    /** Tiêm qua setter — phạm vi cơ sở (270): học sinh theo phòng học của lớp, như chính lớp. */
     @Autowired
     void setCampusScope(CampusScope campusScope) {
         this.campusScope = campusScope;

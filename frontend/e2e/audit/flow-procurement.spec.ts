@@ -4,7 +4,8 @@ import { Recorder, shot, toastText, uiLogin, watch } from "./lib";
 import { act, bell, idFromUrl, loaded, main, mainButtons, voucherState } from "./ui";
 
 /**
- * Luồng mua sắm đầu – cuối qua giao diện, đổi vai từng bước (NC-01 → NC-07, PN-01..03). GHI dữ liệu thử "E2E-AUDIT".
+ * Luồng mua sắm từ đầu đến cuối qua giao diện, đổi vai từng bước (NC-01 đến NC-07, PN-01 đến PN-03).
+ * Có ghi dữ liệu thử "E2E-AUDIT".
  */
 test.describe.configure({ mode: "serial" });
 test.use({ viewport: { width: 1600, height: 900 } });
@@ -24,7 +25,7 @@ test("A1 cán bộ thiết bị xem mức đáp ứng và lập, trình đề xu
   await page.locator('textarea[name="reason"]').fill("E2E-AUDIT: thiếu so với định mức");
   await main(page).getByRole("button", { name: /Thêm thiết bị/ }).first().click();
   const dlg = page.locator('[role="dialog"]').last();
-  // Mở nhóm môn đầu tiên còn thiếu (môn nào hết thiếu — do các lần chạy trước đã đề xuất — thì không còn trong danh sách).
+  // Mở nhóm môn đầu tiên còn thiếu thiết bị. Môn đã đề xuất đủ thì không còn trong danh sách.
   await dlg.locator("tbody tr").filter({ hasText: /loại thiết bị/ }).first().click();
   const row = dlg.locator("tbody tr").filter({ has: page.locator('[role=checkbox],input[type=checkbox]') }).first();
   await row.locator('[role=checkbox],input[type=checkbox]').first().click();
@@ -35,7 +36,7 @@ test("A1 cán bộ thiết bị xem mức đáp ứng và lập, trình đề xu
   ctx.proposalId = await idFromUrl(page);
   const t = await toastText(page);
   const state = await voucherState(page);
-  // Số phiếu kèm mã trường MS-<mã trường>-<yy>-<4 số> (changelog 315), số cũ MS-<năm>-<số> vẫn nhận.
+  // Số phiếu dạng MS-<mã trường>-<yy>-<số>, phiếu cũ dạng MS-<năm>-<số>.
   ctx.proposalCode = ((await main(page).innerText()).match(/ĐỀ XUẤT MUA SẮM\s+(MS-[A-Z0-9]+-\d{2}-\d+|MS-\d{4}-\d+)/i) ?? [])[1];
   rec.check("A1:submit", "Luồng mua sắm", "Lập và trình đề xuất từ định mức còn thiếu", /Chờ.*trường/i.test(state), "critical", "Chờ lãnh đạo trường duyệt", `${state} · toast: ${t}`, { role: "canbo", evidence: await shot(page, "A1-submitted") });
   const btns = await mainButtons(page);
@@ -81,7 +82,7 @@ test("A4 chuyên viên Sở lập kế hoạch từ đề xuất đã duyệt v�
   await page.locator('input[name="title"]').fill(`E2E-AUDIT kế hoạch ${ctx.proposalCode}`);
   await main(page).getByRole("button", { name: /^Thêm đề xuất/ }).first().click();
   const dlg = page.locator('[role="dialog"]').last();
-  // Hộp chọn tải danh sách sau khi mở: chờ hết dòng "Đang tải…" rồi mới đọc.
+  // Hộp chọn tải danh sách sau khi mở, chờ hết dòng "Đang tải…" rồi mới đọc.
   await dlg.locator("tbody tr", { hasNotText: /Đang tải/ }).first().waitFor({ timeout: 15_000 }).catch(() => {});
   const listed = await dlg.locator("tbody tr").allInnerTexts();
   rec.check("A4:candidates", "Luồng mua sắm", "Hộp chọn chỉ liệt kê đề xuất ĐÃ DUYỆT chưa vào kế hoạch", listed.some((t) => t.includes(ctx.proposalCode!)), "high", `có ${ctx.proposalCode}`, listed.map((t) => t.replace(/\s+/g, " ")).join(" | ").slice(0, 200), { role: "soChuyenVien" });
@@ -127,7 +128,7 @@ test("A6 cán bộ lập phiếu ghi tăng từ đề xuất đã hoàn tất v�
   const pre = await m.innerText();
   ctx.qty = Number((pre.match(/loại thiết bị · số lượng (\d+)/) ?? [])[1] ?? 0);
   rec.check("A6:prefill", "Luồng mua sắm", "Phiếu ghi tăng điền sẵn thiết bị, số lượng và nguồn 'Kế hoạch mua sắm' từ đề xuất", /Kế hoạch mua sắm/.test(pre) && (ctx.qty ?? 0) > 0, "high", "điền sẵn", pre.match(/\d+ loại thiết bị · số lượng \d+/)?.[0] ?? "không thấy", { role: "canbo" });
-  // Validate: trình khi còn thiếu ô bắt buộc → danh sách "Trước khi trình" liệt kê đủ.
+  // Còn thiếu ô bắt buộc thì khối "Trước khi trình" phải liệt kê đủ.
   const missing = (pre.match(/Trước khi trình\s*\n\s*còn (\d+)/) ?? [])[1];
   rec.check("A6:checklist", "Validate", "Form ghi tăng liệt kê các ô còn thiếu trước khi trình", !!missing, "medium", "có danh sách 'còn N'", missing ? `còn ${missing} mục` : "không có", { role: "canbo" });
   await m.locator('input[name="documents.0.supplier"]').fill("Công ty E2E-AUDIT Thiết bị");
@@ -137,7 +138,7 @@ test("A6 cán bộ lập phiếu ghi tăng từ đề xuất đã hoàn tất v�
   await m.locator('input[name="details.assignmentDecisionDate"]').fill("18/11/2026");
   await m.locator('input[name="details.handoverDate"]').fill("19/11/2026");
   await page.keyboard.press("Tab");
-  // Tệp giả (HTML đổi đuôi .pdf) phải bị từ chối, rồi tải tệp PDF thật.
+  // Tệp HTML đổi đuôi .pdf phải bị từ chối, sau đó tải tệp PDF thật.
   const uploads: number[] = [];
   page.on("response", (r) => { if (/\/attachments$/.test(r.url()) && r.request().method() === "POST") uploads.push(r.status()); });
   let chooser = page.waitForEvent("filechooser");

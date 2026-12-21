@@ -1,0 +1,4 @@
+# Cấu hình và dữ liệu của máy chủ, không đưa lên git.
+.env
+backups/
+certs/

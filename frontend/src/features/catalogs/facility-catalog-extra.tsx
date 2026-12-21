@@ -26,8 +26,8 @@ import {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Cấp áp dụng: mỗi cấp học của hệ thống một ô tích. Đủ ba cấp = mọi cấp (máy chủ lưu trống). Hệ thống chỉ có MỘT cấp
- * học thì ô này ẩn và luôn là cấp đó — mặc định "cả ba cấp" của bản ghi mới không còn đúng.
+ * Cấp áp dụng: mỗi cấp học một ô tích. Đủ ba cấp là mọi cấp (backend lưu trống). Hệ thống một cấp học thì ẩn ô và
+ * luôn là cấp đó.
  */
 function LevelsField({ control }: { control: Control<any> }) {
   const shown = useFacilityLevels();
@@ -66,7 +66,7 @@ function LevelsField({ control }: { control: Control<any> }) {
   );
 }
 
-/** Các cấp của `FACILITY_LEVELS` có trong danh mục Cấp học (chưa đọc được danh mục thì đủ ba cấp). */
+/** Các cấp của `FACILITY_LEVELS` có trong danh mục Cấp học. Chưa đọc được danh mục thì trả đủ ba cấp. */
 export function useFacilityLevels() {
   const { levels } = useEducationLevels();
   return useMemo(() => {
@@ -76,7 +76,7 @@ export function useFacilityLevels() {
   }, [levels]);
 }
 
-/** Khối CSVC — ghép khối của bản ghi vào danh sách để ô chọn không trống khi danh sách về sau. */
+/** Ô chọn khối CSVC. Ghép khối của bản ghi vào danh sách để ô không trống khi danh sách về sau. */
 function GroupField({ control, current }: { control: Control<any>; current?: { id: number; name: string } | null }) {
   const mayRead = useCan({ resource: "facility_groups", action: "list" }).data?.can ?? false;
   const { options } = useSelect({
@@ -161,8 +161,8 @@ export function SwitchField({ control, name, title, description }: { control: Co
 type ParamSpec = { key?: string; label: string; unit?: string; type?: "number" | "text" };
 
 /**
- * Thông số riêng của loại: mỗi dòng một ô sẽ hiện trên form phòng thuộc loại này — tên, đơn vị, kiểu số
- * hay chữ. Khoá do máy chủ sinh từ tên lần đầu và giữ nguyên khi đổi tên, nên phòng đã khai không mất giá trị.
+ * Thông số riêng của loại phòng: mỗi dòng thành một ô trên form phòng thuộc loại này.
+ * Khoá do backend sinh từ tên lần đầu và giữ nguyên khi đổi tên, nên phòng đã khai không mất giá trị.
  */
 function ParamsField({ control }: { control: Control<any> }) {
   return (
@@ -189,7 +189,6 @@ function ParamsField({ control }: { control: Control<any> }) {
                       <SelectItem value="text">Chữ</SelectItem>
                     </SelectContent>
                   </Select>
-                  {/* Nút "Bỏ thông số" */}
                   <Button type="button" variant="ghost" size="icon-sm" aria-label="Bỏ thông số"
                     onClick={() => field.onChange(list.filter((_, j) => j !== i))}>
                     <X />
@@ -197,7 +196,6 @@ function ParamsField({ control }: { control: Control<any> }) {
                 </div>
               ))}
               <div>
-                {/* Nút "Thêm thông số" */}
                 <Button type="button" variant="outline" size="sm" disabled={list.length >= 20}
                   onClick={() => field.onChange([...list, { label: "", unit: "m²", type: "number" }])}>
                   <Plus />
@@ -217,6 +215,8 @@ const levelsColumn: ColumnDef<any, any> = {
   id: "levels",
   header: "Cấp áp dụng",
   enableSorting: false,
+  // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
+  meta: { exportValue: (r: any) => levelsText(r.levels) },
   cell: ({ row }) => <span className="text-sm whitespace-nowrap">{levelsText(row.original.levels)}</span>,
 };
 
@@ -274,12 +274,14 @@ export const ROOM_TYPE_EXTRA: CatalogExtra = {
       id: "group",
       header: "Khối",
       enableSorting: false,
+      meta: { exportValue: (r: any) => r.group?.name ?? "Chưa xếp khối" },
       cell: ({ row }) => <span className="text-sm">{row.original.group?.name ?? <span className="text-muted-foreground">Chưa xếp khối</span>}</span>,
     },
     {
       id: "kind",
       header: "Dạng",
       enableSorting: false,
+      meta: { exportValue: (r: any) => FACILITY_KIND_LABELS[r.kind as FacilityKind] ?? "Chưa khai" },
       cell: ({ row }) => <span className="text-sm whitespace-nowrap">{FACILITY_KIND_LABELS[row.original.kind as FacilityKind] ?? <span className="text-muted-foreground">Chưa khai</span>}</span>,
     },
     levelsColumn,
@@ -287,6 +289,7 @@ export const ROOM_TYPE_EXTRA: CatalogExtra = {
       id: "standard",
       header: "Danh mục",
       enableSorting: false,
+      meta: { exportValue: (r: any) => r.schoolId ? "Của trường" : r.standard ? "Chuẩn" : "Ngoài danh mục" },
       cell: ({ row }) => row.original.schoolId
         ? <Badge variant="warning">Của trường</Badge>
         : row.original.standard ? <Badge variant="success">Chuẩn</Badge> : <Badge variant="neutral">Ngoài danh mục</Badge>,

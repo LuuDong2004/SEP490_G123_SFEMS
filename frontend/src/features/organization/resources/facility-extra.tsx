@@ -74,7 +74,7 @@ function EnumSelect({
   control: Control<any>;
   name: string;
   label: string;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích ở dấu "?" cạnh nhãn. */
   hint?: string;
   options: Record<string, string>;
   required?: boolean;
@@ -83,14 +83,14 @@ function EnumSelect({
     <FormField
       control={control}
       name={name}
-      rules={required ? { required: `Chọn ${lowerLabel(label)}` } : undefined}
+      rules={required ? { required: `Vui lòng chọn ${lowerLabel(label)}` } : undefined}
       render={({ field }) => (
         <FormItem>
           <FormLabel>{label}</FormLabel>
           {hint ? <FormHint>{hint}</FormHint> : null}
           <Select
             onValueChange={(v) => {
-              // Radix bắn `""` lúc màn sửa nạp bản ghi — bỏ qua, nếu không giá trị bị xoá và lưu ra 400.
+              // Radix gửi `""` lúc màn sửa nạp bản ghi. Phải bỏ qua, nếu không giá trị bị xoá và lưu báo lỗi 400.
               if (v === "") return;
               field.onChange(v === NONE ? null : v);
             }}
@@ -132,16 +132,16 @@ export function TextField({
   control: Control<any>;
   name: string;
   label: string;
-  /** Cảnh báo mềm (không chặn lưu) theo giá trị đang nhập — vd diện tích lớn bất thường. */
+  /** Câu nhắc theo giá trị đang nhập, không chặn lưu, ví dụ diện tích lớn bất thường. */
   warn?: (value: any) => string | null;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích ở dấu "?" cạnh nhãn. */
   hint?: string;
   placeholder?: string;
   number?: boolean;
-  /** Kiểu chữ chuẩn (`shared/lib/field-rules`) — cùng trần, cùng câu báo lỗi với máy chủ. */
+  /** Kiểu chữ chuẩn (`shared/lib/field-rules`), cùng giới hạn và câu báo lỗi với backend. */
   rule?: TextRule;
   max?: number;
-  /** Kiểu số chuẩn; không khai thì ô số chỉ chặn số âm. */
+  /** Kiểu số chuẩn. Không khai thì ô số chỉ chặn số âm. */
   numberRule?: NumberRule;
   /** Luật riêng của ô, gộp với luật kiểu. */
   rules?: any;
@@ -188,9 +188,8 @@ export function TextField({
 }
 
 /**
- * Ô chọn dữ liệu CÙNG TRƯỜNG (cơ sở, khối nhà, cán bộ): lọc theo trường đang
- * chọn trên form, hoặc trường của bản ghi khi sửa. Chưa chọn trường thì không
- * lọc — với cán bộ trường, API vốn chỉ trả dữ liệu của trường họ.
+ * Ô chọn dữ liệu cùng trường (cơ sở, khối nhà, cán bộ), lọc theo trường trên form hoặc trường của bản ghi.
+ * Chưa chọn trường thì không lọc, tài khoản trường vốn chỉ nhận dữ liệu của trường mình.
  */
 export function SameSchoolRef({
   control,
@@ -211,12 +210,12 @@ export function SameSchoolRef({
   resource: string;
   label: string;
   required?: boolean;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích ở dấu "?" cạnh nhãn. */
   hint?: string;
   current?: RefValue;
   extraFilters?: CrudFilter[];
   onPicked?: (item: any) => void;
-  /** Có giá trị = ô khoá, hiện câu nhắc này ("Chọn cơ sở trước"). */
+  /** Có giá trị thì khoá ô và hiện câu này, ví dụ "Chọn cơ sở trước". */
   disabledHint?: string;
 }) {
   const chosen = useWatch({ control, name: "school.id" });
@@ -241,7 +240,7 @@ export function SameSchoolRef({
   );
 }
 
-/** Cột Cơ sở: cơ sở thực của dòng (ghi trên nó, không thì cơ sở chính) kèm loại. */
+/** Cột Cơ sở: cơ sở ghi trên dòng, không có thì cơ sở chính, kèm loại. */
 const campusColumn: ColumnDef<any, any> = {
   id: "campus",
   header: "Cơ sở",
@@ -262,7 +261,7 @@ const conditionCell: ColumnDef<any, any> = {
   enableSorting: false,
   cell: ({ row }) => {
     const v = row.original.condition;
-    // "Tốt" là chữ thường; chỉ hiện trạng cần để ý mới thành nhãn màu (như bảng phòng ở Tổng quan trường).
+    // "Tốt" là chữ thường, chỉ hiện trạng cần để ý mới thành nhãn màu.
     if (!v) return null;
     return CONDITION_VARIANT[v] === "success"
       ? <span className="text-muted-foreground">{CONDITION_LABELS[v]}</span>
@@ -270,7 +269,7 @@ const conditionCell: ColumnDef<any, any> = {
   },
 };
 
-// ---------------------------------------------------------------- Cơ sở
+// Cơ sở
 
 function CampusFields({ control, record }: { control: Control<any>; record?: any }) {
   useSchoolNextCode("campuses", control, record);
@@ -319,8 +318,8 @@ function CampusFields({ control, record }: { control: Control<any>; record?: any
 }
 
 /**
- * Ảnh hiện trạng, bản vẽ, hồ sơ pháp lý của cơ sở / khối nhà / phòng. Thêm, xoá tệp ngay
- * ở màn xem — ai sửa được bản ghi thì thêm được tệp (`_can.write`), còn lại chỉ xem.
+ * Tệp đính kèm của cơ sở, khối nhà, phòng (ảnh hiện trạng, bản vẽ, hồ sơ pháp lý).
+ * Thêm, xoá được ngay ở màn xem nếu có quyền sửa bản ghi (`_can.write`).
  */
 const facilityFiles = (resource: string, description: string) =>
   function FacilityFiles({ record }: { record: any }) {
@@ -368,16 +367,16 @@ export const CAMPUS_EXTRA = {
   ],
 };
 
-// ---------------------------------------------------------------- Khối nhà
+// Khối nhà
 
-/** Các ô của form khối nhà — khuôn chung (`BuildingFields`) và bố cục riêng (`BuildingFormBody`) dùng cùng một bộ. */
+/** Các ô của form khối nhà, dùng cho cả `BuildingFields` và `BuildingFormBody`. */
 function buildingInputs(control: Control<any>, record?: any) {
   return {
     campus: <SameSchoolRef control={control} record={record} name="campus" resource="campuses" label="Cơ sở" current={record?.campus} />,
     managingStaff: <SameSchoolRef control={control} record={record} name="managingStaff" resource="staff" label="Cán bộ phụ trách" hint="Người chịu trách nhiệm." current={record?.managingStaff} />,
     floorCount: (
       <TextField control={control} name="floorCount" label="Số tầng" hint="Tầng của phòng không được vượt số này." number numberRule="COUNT"
-        // Cùng luật máy chủ (`BuildingRequest`): 1–50 tầng.
+        // Cùng luật với `BuildingRequest` ở backend: 1–50 tầng.
         rules={{ validate: { range: (v: unknown) => v == null || v === "" || (Number(v) >= 1 && Number(v) <= 50) || "Số tầng từ 1 đến 50" } }} />
     ),
     builtYear: (
@@ -387,7 +386,7 @@ function buildingInputs(control: Control<any>, record?: any) {
           notFuture: (v: unknown) => v == null || v === "" || Number(v) <= new Date().getFullYear() || "Năm đưa vào sử dụng không được sau năm nay",
         } }} />
     ),
-    floorArea: <TextField control={control} name="floorArea" label="Diện tích sàn (m²)" number numberRule="POSITIVE_AREA"
+    floorArea: <TextField control={control} name="floorArea" label="Diện tích sàn (m²)" number numberRule="AREA"
       rules={{ validate: { positive: (v: unknown) => v == null || v === "" || Number(v) > 0 || "Diện tích sàn phải lớn hơn 0" } }} />,
     condition: <EnumSelect control={control} name="condition" label="Hiện trạng" hint="Tình trạng hiện tại. “Cần sửa chữa” và “Xuống cấp” sẽ có trong báo cáo cơ sở vật chất." options={CONDITION_LABELS} />,
     structure: <EnumSelect control={control} name="structure" label="Kết cấu" hint="Kiên cố, bán kiên cố, tạm hay nhờ, mượn, thuê — theo biểu CSVC của Sở." options={STRUCTURE_LABELS} />,
@@ -415,10 +414,7 @@ function BuildingFields({ control, record }: { control: Control<any>; record?: a
   );
 }
 
-/**
- * Form thêm / sửa khối nhà chia ba nhóm, tên nhóm bên trái (như hộp lớp học): Khối nhà · Quy mô và tình
- * trạng · Ghi chú. Cùng các ô, cùng luật, cùng mã tự cấp với khuôn chung.
- */
+/** Form thêm, sửa khối nhà chia ba nhóm: Khối nhà, Quy mô và tình trạng, Ghi chú. */
 function BuildingFormBody({ control, record, config }: { control: any; record?: any; config: CatalogConfig }) {
   useSchoolNextCode("buildings", control, record);
   const f = buildingInputs(control, record);
@@ -433,7 +429,7 @@ function BuildingFormBody({ control, record, config }: { control: any; record?: 
         <CatalogNameField control={control} config={config} />
         {f.campus}
         {f.managingStaff}
-        {/* Công tắc hoạt động chỉ ở màn sửa, như khuôn chung. */}
+        {/* Công tắc hoạt động chỉ có ở màn sửa. */}
         {record ? <CatalogActiveField control={control} className="sm:col-span-2" /> : null}
       </SideGroup>
       <SideGroup icon={Activity} title="Quy mô và tình trạng" description="Không bắt buộc, điền sau cũng được.">
@@ -501,14 +497,9 @@ export const BUILDING_EXTRA = {
   ],
 };
 
-// ---------------------------------------------------------------- Phòng
+// Phòng
 
-/**
- * Form phòng: chọn KHỐI NHÀ trước, rồi TẦNG (chỉ các tầng khối nhà có) — mã phòng
- * do máy chủ cấp theo quy tắc mã của trường (mặc định PH0001…); cơ sở theo khối
- * nhà, không hỏi.
- */
-/** Việc tự động của form phòng: cơ sở theo khối nhà, số tầng của khối nhà, mã tự cấp, tên gợi ý theo loại phòng. */
+/** Phần tự động của form phòng: cơ sở và số tầng theo khối nhà, mã tự cấp, tên gợi ý theo loại phòng. */
 function useRoomForm(control: Control<any>, record?: any) {
   const { setValue, getValues } = useFormContext();
   const buildingId = useWatch({ control, name: "building.id" });
@@ -525,15 +516,15 @@ function useRoomForm(control: Control<any>, record?: any) {
     if (building.campus?.id) setValue("campus.id", building.campus.id, { shouldDirty: true });
   }, [building, setValue]);
 
-  // Mã do máy chủ cấp theo quy tắc mã của trường (mặc định PH0001, PH0002…).
+  // Mã do backend cấp theo quy tắc mã của trường (mặc định PH0001, PH0002…).
   useSchoolNextCode("rooms", control, record);
 
   const roomTypeId = useWatch({ control, name: "roomType.id" });
   const { result: roomType } = useOne<any>({ resource: "room_types", id: roomTypeId ?? "", queryOptions: { enabled: !!roomTypeId } });
   const combinedTypeId = useWatch({ control, name: "combinedType.id" });
   const { result: combinedType } = useOne<any>({ resource: "room_types", id: combinedTypeId ?? "", queryOptions: { enabled: !!combinedTypeId } });
-  // Khu vực, công trình (sân, cổng, khu vệ sinh…) không gắn khối nhà, tầng, sức chứa, môn — máy
-  // chủ từ chối nếu còn giá trị, nên chọn loại khu vực thì bỏ trống các ô này (ô cũng bị ẩn).
+  // Khu vực, công trình (sân, cổng, khu vệ sinh…) không có khối nhà, tầng, sức chứa, môn. Backend từ chối nếu còn giá
+  // trị nên xoá các ô này.
   useEffect(() => {
     if (roomType?.kind !== "AREA") return;
     const clear = (name: string, empty: unknown, has: (v: any) => boolean) => {
@@ -548,15 +539,13 @@ function useRoomForm(control: Control<any>, record?: any) {
   const roomSchool = record?.school?.id ?? chosenSchool;
   const typeGroup = useWatch({ control, name: "typeGroup" }) as number | null | undefined;
 
-  // Điền sẵn cho phòng MỚI (trưởng nhóm chốt 12/11/2026); phòng đã có thì không đụng. Mọi ô điền sẵn vẫn sửa được.
-  // Tên: chọn loại khi ô tên còn trống thì gợi ý tên loại ("Phòng học"), người dùng gõ thêm số / tên riêng.
+  // Phòng mới mà ô tên còn trống thì gợi ý tên theo loại.
   useEffect(() => {
     if (record?.id || !roomType?.name) return;
     const name = getValues("name");
     if (name == null || String(name).trim() === "") setValue("name", roomType.name, { shouldDirty: true });
   }, [record?.id, roomType?.name, getValues, setValue]);
-  // Kết cấu: lấy theo khối nhà — xem `RoomStructureField`.
-  // Khối nhà: trường chỉ có MỘT khối nhà thì chọn sẵn khối đó.
+  // Trường chỉ có một khối nhà thì chọn sẵn khối đó cho phòng mới.
   const { result: schoolBuildings } = useList<any>({
     resource: "buildings",
     filters: [{ field: "school.id", operator: "eq", value: roomSchool }],
@@ -574,7 +563,7 @@ function useRoomForm(control: Control<any>, record?: any) {
 
 type ParamSpec = { key: string; label: string; unit?: string; type?: "number" | "text" };
 
-/** Thông số riêng theo loại CSVC (201): ô theo danh sách thông số của loại và loại dùng kết hợp. */
+/** Các thông số riêng của loại CSVC và loại dùng kết hợp. */
 function paramSpecs(...types: any[]): ParamSpec[] {
   const seen = new Set<string>();
   const out: ParamSpec[] = [];
@@ -589,7 +578,7 @@ function paramSpecs(...types: any[]): ParamSpec[] {
   return out;
 }
 
-/** Một nhóm ô tích (ngày / buổi mở cửa) ghi một mảng giá trị; không tích gì = không giới hạn. */
+/** Một nhóm ô tích (ngày, buổi mở cửa), giá trị là một mảng. Không tích gì là không giới hạn. */
 function CheckGroup<V extends string | number>({ control, name, label, options }: {
   control: Control<any>;
   name: string;
@@ -621,7 +610,7 @@ function CheckGroup<V extends string | number>({ control, name, label, options }
   );
 }
 
-/** Lịch mở cửa của phòng chức năng. Không tích = mở mọi lúc. */
+/** Ngày mở cửa của phòng chức năng. Không tích là mở mọi ngày. */
 function OpeningDays({ control }: { control: Control<any> }) {
   return <CheckGroup control={control} name="openDays" label="Ngày mở cửa" options={OPEN_DAYS.map((d) => ({ value: d.value, label: d.short }))} />;
 }
@@ -639,10 +628,10 @@ function OpeningInputs({ control }: { control: Control<any> }) {
   );
 }
 
-/** Thông số báo cáo đang dùng (biểu số liệu CSVC: số giường nội trú) — luôn hiện; còn lại gập vào "Thông số thêm". */
+/** Thông số có trong báo cáo CSVC (số giường nội trú) thì luôn hiện, còn lại nằm trong "Thông số thêm". */
 const REPORTED_PARAMS = new Set(["beds"]);
 
-/** Luật ô thông số dạng số — cùng máy chủ (`FacilityProfile.params`): không âm, ≤ 10.000, tối đa 2 số lẻ. */
+/** Luật ô thông số dạng số, cùng `FacilityProfile.params` ở backend: không âm, tối đa 10.000, tối đa 2 số lẻ. */
 const PARAM_NUMBER_RULES = {
   validate: {
     param: (v: unknown) => {
@@ -656,10 +645,7 @@ const PARAM_NUMBER_RULES = {
   },
 };
 
-/**
- * Ô thông số theo loại (201). Trưởng nhóm 12/11/2026: form quá nhiều ô — thông số chưa báo cáo nào dùng (kho sách,
- * phòng đọc, chỗ để xe…) gập vào một dòng "Thông số thêm ›", bấm mới mở; đã có số thì mở sẵn.
- */
+/** Các ô thông số theo loại CSVC. Thông số chưa báo cáo nào dùng nằm trong "Thông số thêm", đã có số thì mở sẵn. */
 function ParamInputs({ control, specs }: { control: Control<any>; specs: ParamSpec[] }) {
   const values = useWatch({ control, name: "params" }) as Record<string, unknown> | undefined;
   const extra = specs.filter((p) => !REPORTED_PARAMS.has(p.key));
@@ -674,7 +660,6 @@ function ParamInputs({ control, specs }: { control: Control<any>; specs: ParamSp
       {specs.filter((p) => REPORTED_PARAMS.has(p.key)).map(input)}
       {extra.length === 0 ? null : open || filled ? extra.map(input) : (
         <div className="col-span-full">
-          {/* Nút "Thông số thêm (" */}
           <button type="button" onClick={() => setOpen(true)} title={extra.map((p) => p.label).join(", ")}
             className="text-primary hover:text-primary/80 inline-flex items-center gap-1 text-sm font-medium">
             Thông số thêm ({extra.length}) ›
@@ -685,13 +670,12 @@ function ParamInputs({ control, specs }: { control: Control<any>; specs: ParamSp
   );
 }
 
-/** Các ô của form phòng — khuôn chung (`RoomFields`) và bố cục riêng (`RoomFormBody`) dùng cùng một bộ. */
-/** Loại phòng bắt buộc khai sức chứa (chốt 12/11/2026). */
+/** Loại phòng bắt buộc khai sức chứa. */
 const CAPACITY_REQUIRED = new Set(["PHONG_HOC", "NHA_AN", "THU_VIEN"]);
 
 function roomInputs(control: Control<any>, record: any, buildingId: unknown, floors: number, setValue: (name: string, value: unknown, opts?: any) => void, roomSchool?: number | null, typeGroup?: number | null, roomType?: any) {
   const isArea = roomType?.kind === "AREA";
-  // Thêm từ một khối (tab Cơ sở vật chất): ô loại chỉ hiện loại của khối đó.
+  // Thêm từ một khối ở tab Cơ sở vật chất thì ô loại chỉ hiện loại của khối đó.
   const typeFilter = [
     ...(roomSchool ? [{ field: "schoolId", operator: "eq" as const, value: roomSchool }] : []),
     ...(typeGroup ? [{ field: "group.id", operator: "eq" as const, value: typeGroup }] : []),
@@ -712,7 +696,7 @@ function roomInputs(control: Control<any>, record: any, buildingId: unknown, flo
         resource="buildings"
         label="Khối nhà"
         current={record?.building}
-        // Phòng phải có khối nhà + tầng (chốt 12/11/2026); khu vực / công trình ẩn hai ô này nên không bị bắt.
+        // Phòng phải có khối nhà và tầng. Khu vực, công trình ẩn hai ô này nên không bắt buộc.
         required={!isArea}
         onPicked={() => setValue("floor", "", { shouldDirty: true })}
       />
@@ -721,7 +705,7 @@ function roomInputs(control: Control<any>, record: any, buildingId: unknown, flo
       <FormField
         control={control}
         name="floor"
-        rules={{ validate: (v: unknown) => isArea || (v != null && v !== "") || "Chọn tầng" }}
+        rules={{ validate: (v: unknown) => isArea || (v != null && v !== "") || "Vui lòng chọn tầng" }}
         render={({ field }) => (
           <FormItem>
             <FormLabel required={!isArea}>Tầng</FormLabel>
@@ -744,7 +728,7 @@ function roomInputs(control: Control<any>, record: any, buildingId: unknown, flo
     ),
     roomType: (
       <div className="grid gap-1">
-        {/* Loại của Sở + loại ngoài danh mục của chính trường này. */}
+        {/* Loại của Sở và loại ngoài danh mục của trường này. */}
         <RefField control={control} name="roomType" resource="room_types" label="Loại CSVC"
           hint="Theo danh mục CSVC của Sở. Thiết bị để ở Phòng thiết bị giáo dục được tính là “trong kho”."
           current={record?.roomType} placeholder="Vui lòng chọn loại CSVC"
@@ -755,24 +739,24 @@ function roomInputs(control: Control<any>, record: any, buildingId: unknown, flo
         </div>
       </div>
     ),
-    // Phòng bộ môn / thí nghiệm / máy tính là của môn nào — định mức thiết bị "tính cho 01 phòng học
-    // bộ môn" nhân theo số phòng của môn. Phòng học thường, kho, thư viện thì để trống.
+    // Môn của phòng bộ môn, dùng để tính định mức thiết bị theo số phòng của môn. Phòng học thường, kho, thư viện thì
+    // để trống.
     subject: <RefField control={control} name="subject" resource="subjects" label="Môn (phòng bộ môn)" hint="Chỉ chọn cho phòng bộ môn. Dùng để tính định mức theo phòng bộ môn." current={record?.subject}
       required={roomType?.functional === true} />,
     condition: <EnumSelect control={control} name="condition" label="Hiện trạng" hint="Tình trạng hiện tại. “Cần sửa chữa” và “Xuống cấp” sẽ có trong báo cáo cơ sở vật chất." options={CONDITION_LABELS} />,
     usageStatus: <EnumSelect control={control} name="usageStatus" label="Tình trạng sử dụng" options={USAGE_STATUS_LABELS} />,
     location: <TextField control={control} name="location" label="Vị trí" placeholder="Dãy A, cạnh cầu thang" rule="SHORT_TEXT" max={100} />,
-    area: <TextField control={control} name="area" label="Diện tích (m²)" number numberRule="ROOM_AREA"
-      // > 0 và ≤ 10.000 m² (chốt 12/11/2026, máy chủ kiểm cùng trần); phòng > 500 m² vẫn nhắc kiểm lại.
-      rules={{ required: "Nhập diện tích", validate: {
+    area: <TextField control={control} name="area" label="Diện tích (m²)" number numberRule="AREA"
+      // Lớn hơn 0 và tối đa 10.000 m², cùng giới hạn với backend. Phòng trên 500 m² thì nhắc kiểm lại.
+      rules={{ required: "Vui lòng nhập diện tích", validate: {
         positive: (v: unknown) => v == null || v === "" || Number(v) > 0 || "Diện tích phải lớn hơn 0",
         max: (v: unknown) => v == null || v === "" || Number(v) <= 10000 || "Diện tích tối đa 10.000 m² — kiểm tra lại đơn vị",
       } }}
       warn={(v) => (!isArea && Number(v) > 500 && Number(v) <= 10000 ? "Diện tích lớn bất thường, kiểm tra lại số m²" : null)} />,
-    // Bắt buộc với phòng học, nhà ăn, thư viện (dùng để xếp lớp, cộng chỗ nhà ăn / thư viện); > 0, ≤ 2.000.
-    capacity: <TextField control={control} name="capacity" label="Sức chứa" hint="Số chỗ ngồi tối đa." number numberRule="CAPACITY"
-      // `required` (không phải validate) để nhãn tự có dấu * khi loại phòng bắt buộc sức chứa (M2-07, 13/11/2026).
-      rules={{ required: CAPACITY_REQUIRED.has(roomType?.systemKey) ? "Nhập sức chứa" : false, validate: {
+    // Lớn hơn 0, tối đa 2.000. Bắt buộc với phòng học, nhà ăn, thư viện.
+    capacity: <TextField control={control} name="capacity" label="Sức chứa" hint="Số chỗ ngồi tối đa." number numberRule="COUNT"
+      // Dùng `required` thay vì validate để nhãn tự có dấu * khi loại phòng bắt buộc sức chứa.
+      rules={{ required: CAPACITY_REQUIRED.has(roomType?.systemKey) ? "Vui lòng nhập sức chứa" : false, validate: {
         positive: (v: unknown) => v == null || v === "" || Number(v) > 0 || "Sức chứa phải lớn hơn 0",
         max: (v: unknown) => v == null || v === "" || Number(v) <= 2000 || "Sức chứa tối đa 2.000 chỗ",
       } }} />,
@@ -813,11 +797,7 @@ function RoomFields({ control, record }: { control: Control<any>; record?: any }
   );
 }
 
-/**
- * Form thêm / sửa phòng xếp dọc bốn nhóm, mỗi nhóm 3 cột: Thông tin phòng · Vị trí · Tình trạng · Quản lý
- * (kèm Ghi chú). Đủ ô trên một màn, không cuộn. Cùng các ô, cùng việc tự động với khuôn chung.
- */
-/** Ô bắt buộc (có dấu *) của form phòng còn trống — dải trên đầu hộp Thêm / Sửa ghi "Còn thiếu: …". */
+/** Các ô bắt buộc của form phòng còn trống, theo từng nhóm. */
 function useRoomMissing(control: any) {
   const [name, roomType, size, structure, building, floor, capacity] =
     useWatch({ control, name: ["name", "roomType", "area", "structure", "building", "floor", "capacity"] });
@@ -825,15 +805,15 @@ function useRoomMissing(control: any) {
   const blank = (v: unknown) => v == null || v === "" || (typeof v === "object" && (v as { id?: unknown }).id == null);
   return {
     info: [blank(name) && "Tên", blank(roomType) && "Loại CSVC"].filter(Boolean) as string[],
-    // Chỉ ô có dấu * trên form. Khối nhà, tầng bắt buộc với phòng (không phải khu vực / công trình).
+    // Khối nhà, tầng chỉ bắt buộc với phòng, không bắt buộc với khu vực, công trình.
     place: [!area && blank(building) && "Khối nhà", !area && blank(floor) && "Tầng", blank(size) && "Diện tích",
       blank(structure) && "Kết cấu"].filter(Boolean) as string[],
-    // Sức chứa bắt buộc với phòng học, nhà ăn, thư viện — cùng luật với ô (M2-07).
+    // Sức chứa bắt buộc với phòng học, nhà ăn, thư viện.
     use: [CAPACITY_REQUIRED.has(roomType?.systemKey) && blank(capacity) && "Sức chứa"].filter(Boolean) as string[],
   };
 }
 
-/** Ô bắt buộc còn trống trong hộp Thêm / Sửa phòng: chỉ viền đỏ trên chính ô nhập / ô chọn, không tô nền. */
+/** Ô bắt buộc còn trống thì viền đỏ. */
 const NEED_CLASS = cn(
   "[&_input:not([type=checkbox])]:border-destructive",
   "[&_[data-slot=select-trigger]]:border-destructive",
@@ -844,13 +824,9 @@ function Need({ on, children }: { on: boolean; children: ReactNode }) {
   return <div className={cn("min-w-0", on && NEED_CLASS)}>{children}</div>;
 }
 
-/**
- * Khung của từng phần form phòng (trưởng nhóm, 12/11/2026): cả ba phần cùng hiện trong một hộp; phần đang chọn ở cột
- * mục (`data-active` của `RoomFormNav`) có khung xanh — nền xanh nhạt, viền xanh. Ngoài hộp thoại (không có
- * `RoomFormNav`) các lớp này chỉ là lề, không tô gì.
- */
+/** Lớp CSS của từng nhóm ô trong form phòng. */
 const SEC_BASE = "scroll-mt-3 -mx-3 rounded-xl px-3 py-3 transition-[background-color,box-shadow] duration-200";
-// Khung xanh của nhóm đang chọn do `RoomFrame` vẽ: MỘT khung trượt tới nhóm đó (13/11/2026), không tô từng nhóm.
+// Khung đánh dấu nhóm đang chọn do `RoomFrame` vẽ.
 const ROOM_SEC_CLASS = {
   info: SEC_BASE,
   place: SEC_BASE,
@@ -863,26 +839,22 @@ const ROOM_SECTIONS = [
   { key: "use", title: "Sử dụng, quản lý", icon: Users },
 ] as const;
 
-/**
- * Hộp Thêm / Sửa phòng (mockup A, trưởng nhóm chốt 12/11/2026): cột mục bên trái kéo kín chiều cao, mỗi mục ghi còn
- * thiếu ô bắt buộc nào; bấm mục là cuộn tới mục đó. Thân form vẫn là các nhóm như trang sửa.
- */
-/** Hai mục dưới của cột trái (Thiết bị · Hồ sơ, bản vẽ) — mở được ở hộp Xem, mờ ở Sửa / Thêm. */
+/** Hai mục dưới của cột trái, chỉ mở được ở hộp Xem. */
 const ROOM_PANELS: RailPanel[] = [
   { key: "equipment", label: "Thiết bị", icon: Package },
   { key: "files", label: "Hồ sơ, bản vẽ", icon: FileText },
 ];
 
-/** Bấm một mục nhóm ô ở cột trái: khung xanh chuyển sang nhóm đó và cuộn tới (tìm trong chính hộp này). */
+/** Cuộn tới nhóm ô vừa chọn ở cột trái. */
 function scrollToSection(box: HTMLElement | null, key: string) {
   box?.querySelector(`#room-sec-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function RoomFormNav({ control, record, children }: { control: any; record?: any; children: ReactNode }) {
   const missing = useRoomMissing(control);
-  // Không chọn sẵn nhóm nào; bấm lại mục đang chọn / bấm chỗ trống là bỏ chọn (13/11/2026).
+  // Mở hộp thì chưa chọn nhóm nào. Bấm lại mục đang chọn hoặc chỗ trống thì bỏ chọn.
   const [active, setActive] = useState<string>("");
-  // Bấm Lưu còn lỗi: khung xanh chuyển sang phần có ô lỗi đầu tiên.
+  // Bấm Lưu còn lỗi thì chuyển sang nhóm có ô lỗi đầu tiên.
   const { submitCount } = useFormState({ control });
   const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -895,7 +867,7 @@ function RoomFormNav({ control, record, children }: { control: any; record?: any
     return () => clearTimeout(t);
   }, [submitCount]);
   return (
-    // Cùng khung, cùng cột trái với hộp Xem (`RoomShowBody`). Bấm / Tab vào một ô thì mục bên trái tự chuyển theo.
+    // Con trỏ vào ô nào thì mục bên trái chuyển theo.
     <RoomFrame active={active} boxRef={boxRef} onClear={() => setActive("")}
       onFocusCapture={(e) => {
         const key = (e.target as HTMLElement).closest?.("[id^=room-sec-]")?.id.replace("room-sec-", "");
@@ -916,7 +888,7 @@ function RoomFormNav({ control, record, children }: { control: any; record?: any
   );
 }
 
-/** Chân hộp Thêm / Sửa phòng: còn bao nhiêu ô bắt buộc chưa điền (cùng đếm với cột mục). */
+/** Chân hộp thêm, sửa phòng: số ô bắt buộc chưa điền. */
 function RoomFormFooterNote({ control }: { control: any }) {
   const missing = useRoomMissing(control);
   const n = missing.info.length + missing.place.length + missing.use.length;
@@ -924,11 +896,7 @@ function RoomFormFooterNote({ control }: { control: any }) {
 }
 
 
-/**
- * Một ô của form phòng. Thêm và Sửa hiện sẵn ô nhập (trưởng nhóm, 12/11/2026 — bỏ kiểu "bấm vào mới sửa"); màn xem
- * vẫn là nhãn / giá trị (`RoomInfo`). `locked`: ô chỉ xem, có ổ khoá (Mã sau khi tạo) — dựng bằng đúng FormItem /
- * FormLabel / Input như ô bên cạnh để nhãn và ô thẳng hàng; giá trị cũ vẫn đi theo khi Lưu.
- */
+/** Một ô của form phòng. `locked`: ô chỉ xem (mã sau khi tạo), giá trị vẫn được gửi khi lưu. */
 function Cell({ control, name, label, locked, className, children }: {
   control: any;
   name: string;
@@ -954,8 +922,8 @@ function Cell({ control, name, label, locked, className, children }: {
 }
 
 /**
- * Hỏi lại khi SỬA một phòng đang dùng (có thiết bị / lớp) mà đổi loại CSVC hoặc chuyển sang ngừng sử dụng (trưởng
- * nhóm chốt 12/11/2026): hỏi ngay lúc chọn, nói rõ số thiết bị, lớp đang ở phòng; "Giữ như cũ" trả ô về giá trị cũ.
+ * Hỏi lại khi sửa một phòng đang có thiết bị hoặc lớp mà đổi loại CSVC hay chuyển sang ngừng sử dụng. "Giữ như cũ"
+ * trả lại giá trị cũ.
  */
 function RoomChangeGuard({ control, record }: { control: any; record?: any }) {
   const { setValue } = useFormContext();
@@ -998,9 +966,8 @@ function RoomChangeGuard({ control, record }: { control: any; record?: any }) {
 
 
 /**
- * Kết cấu của phòng LẤY THEO KHỐI NHÀ (trưởng nhóm, 12/11/2026): khối nhà đã khai kết cấu thì ô chỉ hiện giá trị (không
- * phải chọn), đổi khối thì đổi theo; "Khai riêng ›" mở ô chọn cho phòng khác khối (tầng cơi nới, phần thuê, mượn…).
- * Khối chưa khai kết cấu / chưa chọn khối thì là ô chọn như thường (`fallback`). Máy chủ cùng luật (RoomService).
+ * Kết cấu của phòng lấy theo khối nhà, đổi khối thì đổi theo. "Khai riêng" cho phòng khác kết cấu với khối.
+ * Khối chưa khai kết cấu hoặc chưa chọn khối thì hiện ô chọn (`fallback`). Cùng luật với RoomService ở backend.
  */
 function RoomStructureField({ control, record, buildingId, fallback }: {
   control: Control<any>;
@@ -1012,7 +979,7 @@ function RoomStructureField({ control, record, buildingId, fallback }: {
   const value = useWatch({ control, name: "structure" });
   const { result: building } = useOne<any>({ resource: "buildings", id: (buildingId as string) ?? "", queryOptions: { enabled: !!buildingId } });
   const inherited: string | undefined = buildingId ? building?.structure ?? undefined : undefined;
-  // Khai riêng: phòng đã lưu kết cấu khác khối nhà của nó; hoặc người dùng vừa bấm "Khai riêng".
+  // Đang khai riêng khi phòng đã lưu kết cấu khác khối nhà, hoặc vừa bấm "Khai riêng".
   const [own, setOwn] = useState<boolean | null>(null);
   const savedOwn = !!record?.structure && !!inherited && record?.building?.id === building?.id && record.structure !== inherited;
   const isOwn = own ?? savedOwn;
@@ -1024,7 +991,6 @@ function RoomStructureField({ control, record, buildingId, fallback }: {
     return (
       <div className="min-w-0">
         {fallback}
-        {/* Nút "Lấy lại theo khối nhà" */}
         <button type="button" onClick={() => { setOwn(false); setValue("structure", inherited, { shouldDirty: true }); }}
           className="text-primary hover:text-primary/80 mt-1 text-xs font-medium">
           Lấy lại theo khối nhà
@@ -1037,7 +1003,6 @@ function RoomStructureField({ control, record, buildingId, fallback }: {
       <FormLabel required={false}>Kết cấu</FormLabel>
       <div className="flex h-9 items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 text-sm">
         <span className="truncate font-medium">{STRUCTURE_LABELS[inherited] ?? inherited}</span>
-        {/* Nút "Khai riêng ›" */}
         <button type="button" onClick={() => setOwn(true)} className="text-primary hover:text-primary/80 shrink-0 text-xs font-medium">
           Khai riêng ›
         </button>
@@ -1050,10 +1015,10 @@ function RoomFormBody({ control, record, config, inDialog }: { control: any; rec
   const { setValue } = useFormContext();
   const { buildingId, floors, roomSchool, roomType, combinedType, typeGroup } = useRoomForm(control, record);
   const f = roomInputs(control, record, buildingId, floors, setValue, roomSchool, typeGroup, roomType);
-  // Sân, cổng, khu vệ sinh, khu để xe… (dạng Khu vực, công trình): không có môn.
+  // Dạng khu vực, công trình (sân, cổng, khu để xe…) không có môn.
   const area = roomType?.kind === "AREA";
   const specs = paramSpecs(roomType, combinedType);
-  // Hộp Thêm / Sửa: ô bắt buộc còn trống tô cam (cùng danh sách với cột mục bên trái).
+  // Trong hộp thoại thì tô các ô bắt buộc còn trống.
   const missing = useRoomMissing(control);
   const need = (label: string) => !!inDialog && [...missing.info, ...missing.place, ...missing.use].includes(label);
   const body = (
@@ -1065,11 +1030,10 @@ function RoomFormBody({ control, record, config, inDialog }: { control: any; rec
         <div className="empty:hidden sm:col-span-2 lg:col-span-4">
           <SchoolField control={control} record={record} hideWhenFixed />
         </div>
-        {/* Mã khoá sau khi tạo: tem QR và lô nhập dò phòng theo mã (trưởng nhóm, 12/11/2026). */}
+        {/* Mã khoá sau khi tạo vì tem QR và tệp nhập dò phòng theo mã. */}
         <Cell control={control} name="code" label="Mã" locked={!!record?.id}>
           <CatalogCodeField control={control} config={config} fill />
         </Cell>
-        {/* Tên một cột như mọi ô (trưởng nhóm 12/11/2026: ô tên hai cột dài thừa) — hàng 1: Mã · Tên · Loại. */}
         <Need on={need("Tên")}>
           <CatalogNameField control={control} config={config} />
         </Need>
@@ -1110,7 +1074,7 @@ function RoomFormBody({ control, record, config, inDialog }: { control: any; rec
   return inDialog ? <RoomFormNav control={control} record={record}>{body}</RoomFormNav> : body;
 }
 
-/** Nhãn của một thông số đã khai — tên khoá là chữ không dấu; hiện tên đọc được cho các thông số có sẵn. */
+/** Tên đọc được của các thông số có sẵn. */
 const PARAM_LABELS: Record<string, string> = {
   closedStackArea: "Kho sách kín (m²)",
   openStackArea: "Kho sách mở (m²)",
@@ -1130,11 +1094,7 @@ const paramLabel = (key: string) => PARAM_LABELS[key] ?? key;
 const ROOM_FILES = facilityFiles("rooms", "Ảnh hiện trạng, sơ đồ bố trí thiết bị của phòng. Tối đa 10 MB mỗi tệp.");
 
 
-/**
- * Một ô của màn xem: nhãn nhỏ trên, giá trị dưới — cùng kiểu các khối Hồ sơ trường (trưởng nhóm, 12/11/2026: không vẽ
- * khung như ô nhập). Ô vẫn ở đúng vị trí của nó trên form Sửa. Ô bắt buộc còn trống ghi cam "Chưa khai".
- */
-/** Ô chỉ đọc của màn xem phòng. Trống: ô bắt buộc ghi "Chưa khai" (cam); ô không bắt buộc ghi `blank` (chữ nghiêng mờ). */
+/** Ô chỉ đọc của màn xem phòng. Trống thì ô bắt buộc ghi "Chưa khai", ô khác ghi `blank`. */
 function ViewField({ label, value, required, span, blank = "Chưa có" }: {
   label: string;
   value: ReactNode;
@@ -1143,8 +1103,7 @@ function ViewField({ label, value, required, span, blank = "Chưa có" }: {
   blank?: string;
 }) {
   const empty = value == null || value === "" || value === "—";
-  // Cùng khuôn với một ô của form (nhãn cỡ FormLabel, dòng giá trị cao bằng ô nhập h-9): bấm Sửa thì ô nhập hiện ra
-  // đúng chỗ dòng chữ, không ô nào xê dịch.
+  // Cùng kích thước với ô của form để bấm Sửa thì các ô không xê dịch.
   return (
     <div className={cn("grid min-w-0 gap-2", span === "2" && "sm:col-span-1 lg:col-span-2", span === "all" && "col-span-full")}>
       <div className="text-muted-foreground text-sm leading-none font-medium">{label}:</div>
@@ -1156,7 +1115,7 @@ function ViewField({ label, value, required, span, blank = "Chưa có" }: {
   );
 }
 
-/** Ô bắt buộc còn trống của một phòng ĐÃ LƯU — cùng danh sách với `useRoomMissing` của form (cột trái, chân hộp Xem). */
+/** Các ô bắt buộc còn trống của một phòng đã lưu, cùng luật với `useRoomMissing`. */
 function roomMissing(r: any) {
   const area = r?.roomType?.kind === "AREA";
   const blank = (v: unknown) => v == null || v === "";
@@ -1169,17 +1128,16 @@ function roomMissing(r: any) {
 }
 
 /**
- * Thân hộp XEM phòng (mockup "Hộp phòng", trưởng nhóm chốt 13/11/2026): cùng khung, cùng cột trái với hộp Sửa / Thêm —
- * ảnh (đổi ngay tại đây), mục lục ba nhóm ô, rồi Thiết bị · Hồ sơ, bản vẽ thay cho dải tab trên đầu.
- * Bên phải là các nhóm ô chỉ đọc ở đúng vị trí của chúng trên form — bấm Sửa thì chỉ chữ thành ô nhập.
+ * Thân hộp xem phòng: cột trái có ảnh, các nhóm ô, Thiết bị, Hồ sơ. Bên phải là các nhóm ô chỉ đọc cùng vị trí với
+ * form.
  */
 function RoomShowBody({ record: r, onTab }: { record: any; onTab?: (key: string) => void }) {
   const [panel, setPanel] = useState("info");
-  // Không chọn sẵn nhóm nào; bấm lại mục đang chọn / bấm chỗ trống là bỏ chọn (13/11/2026).
+  // Mở hộp thì chưa chọn nhóm nào. Bấm lại mục đang chọn hoặc chỗ trống thì bỏ chọn.
   const [active, setActive] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
   const missing = roomMissing(r);
-  // Thiết bị: chính các tab registry gắn vào `ShowTabs`; Hồ sơ, bản vẽ: tệp đính kèm của phòng.
+  // Thiết bị lấy từ các tab registry gắn vào `ShowTabs`, Hồ sơ là tệp đính kèm của phòng.
   const contents: Record<string, (props: { record: any }) => ReactNode> = {
     ...Object.fromEntries((ROOM_EXTRA.ShowTabs ?? []).map((t) => [t.key, t.Content])),
     files: ROOM_FILES,
@@ -1200,13 +1158,12 @@ function RoomShowBody({ record: r, onTab }: { record: any; onTab?: (key: string)
             if (panel === "info" && k === active) return setActive("");
             setActive(k);
             open("info");
-            // Đang ở Thiết bị / Hồ sơ: đợi nhóm ô hiện lại rồi mới cuộn.
+            // Đang ở Thiết bị, Hồ sơ thì chờ các nhóm ô hiện lại rồi mới cuộn.
             setTimeout(() => scrollToSection(boxRef.current, k), 0);
           }}
           panels={panels} panel={panel} onPanel={open} />
       }>
       {Content ? (
-        // Trang riêng cao kín khung; trống thì chữ đứng giữa (`FillPanelContext`, trưởng nhóm 13/11/2026).
         <div className="flex flex-1 flex-col gap-3">
           <h3 className="text-[0.9375rem] font-semibold">{panels.find((p) => p.key === panel)?.label}</h3>
           <FillPanelContext.Provider value>
@@ -1218,15 +1175,15 @@ function RoomShowBody({ record: r, onTab }: { record: any; onTab?: (key: string)
   );
 }
 
-/** "PH0009 · Thư viện · Nhà A, Tầng 3" — dòng phụ dưới tên phòng, chung cho Xem và Sửa. */
+/** Dòng phụ dưới tên phòng, ví dụ "PH0009 · Thư viện · Nhà A, Tầng 3". */
 function roomSubtitle(r: any) {
   const place = [r?.building?.name, r?.floor ? `Tầng ${r.floor}` : null].filter(Boolean).join(", ");
   return [r?.code, r?.roomType?.name, place].filter(Boolean).join(" · ");
 }
 
-/** Đầu hộp phòng — Xem: tên + trạng thái + biểu tượng QR; Sửa: tên + "Đang sửa"; Thêm: "Thêm phòng". Cùng cỡ chữ. */
+/** Đầu hộp phòng cho cả ba hộp Xem, Sửa, Thêm. */
 function RoomHeading({ record: r, editing, creating }: { record?: any; editing?: boolean; creating?: boolean }) {
-  // Thêm cũng có dòng phụ: đầu hộp cao bằng hộp Xem / Sửa, thân không nhảy lên.
+  // Hộp Thêm cũng có dòng phụ để đầu hộp cao bằng hộp Xem, Sửa.
   if (creating) {
     return (
       <div className="min-w-0 space-y-1 text-start">
@@ -1247,7 +1204,7 @@ function RoomHeading({ record: r, editing, creating }: { record?: any; editing?:
             {r?.condition ? <Badge variant={FACILITY_CONDITION_VARIANTS[r.condition] ?? "neutral"}>{CONDITION_LABELS[r.condition] ?? r.condition}</Badge> : null}
           </>
         )}
-        {/* Tem QR chỉ ở hộp Xem: ở hộp Sửa nút đầu hộp giành mất tiêu điểm của ô nhập đầu tiên. */}
+        {/* Nút QR chỉ có ở hộp Xem vì ở hộp Sửa nó giành tiêu điểm của ô nhập đầu tiên. */}
         {editing ? null : <RoomQrButton record={r} />}
       </div>
       {r ? <div className="text-muted-foreground truncate text-sm font-normal">{roomSubtitle(r)}</div> : null}
@@ -1255,7 +1212,7 @@ function RoomHeading({ record: r, editing, creating }: { record?: any; editing?:
   );
 }
 
-/** Chân hộp Xem phòng: còn ô bắt buộc nào chưa khai (cùng đếm với cột trái). */
+/** Chân hộp xem phòng: số ô bắt buộc chưa khai. */
 function RoomShowFooterNote({ record }: { record: any }) {
   const m = roomMissing(record);
   const gaps = [...m.info, ...m.place, ...m.use];
@@ -1264,13 +1221,11 @@ function RoomShowFooterNote({ record }: { record: any }) {
   ) : null;
 }
 
-/** Các nhóm ô chỉ đọc của hộp Xem phòng — cùng nhóm, cùng thứ tự, cùng độ rộng ô với `RoomFormBody`. */
+/** Các nhóm ô chỉ đọc của hộp xem phòng, cùng thứ tự với `RoomFormBody`. */
 function RoomInfo({ record: r }: { record: any }) {
   const area = r?.roomType?.kind === "AREA";
   const params = Object.entries((r?.params ?? {}) as Record<string, string>);
-  // Lớp đang học ở phòng — thay thông số "Dành cho khối lớp" gõ tay (241): khối của phòng suy từ lớp, không khai.
-  // Chỉ lớp của năm học đang làm việc (chọn trên header): lên lớp giữ phòng của lớp năm trước, không lọc thì phòng hiện
-  // cả 10A1 năm cũ lẫn 11A1 năm mới.
+  // Các lớp đang học ở phòng, chỉ của năm học trên header, vì lên lớp vẫn giữ phòng của lớp năm trước.
   const { id: yearId } = useSchoolYear();
   const { result: classResult } = useList<any>({
     resource: "school_classes",
@@ -1324,9 +1279,7 @@ function RoomInfo({ record: r }: { record: any }) {
 }
 
 export const ROOM_EXTRA: CatalogExtra = {
-  // Hộp xem, Sửa, Thêm cùng một khung (mockup "Hộp phòng", 13/11/2026): đầu hộp `RoomHeading`, cột trái `RoomRail`
-  // (ảnh, mục lục, Thiết bị · Hồ sơ), thân là các nhóm ô. `ShowTabs` (Thiết bị)
-  // không còn là dải tab — `RoomShowBody` mở chúng từ cột trái.
+  // Hộp Xem, Sửa, Thêm dùng chung khung. `RoomShowBody` mở các tab trong `ShowTabs` từ cột trái.
   ShowBody: RoomShowBody,
   ShowHeading: ({ record }: { record?: any }) => <RoomHeading record={record} />,
   FormHeading: ({ record, creating }: { record?: any; creating: boolean }) => <RoomHeading record={record} editing creating={creating} />,
@@ -1343,7 +1296,7 @@ export const ROOM_EXTRA: CatalogExtra = {
   },
   ShowTabs: [{ key: "equipment", label: "Thiết bị", Content: RoomEquipment }],
   section: { title: "Thông tin phòng" },
-  // Một trạng thái thôi: "Tình trạng sử dụng". Cờ hoạt động chung do máy chủ suy từ nó.
+  // Phòng chỉ dùng "Tình trạng sử dụng", cờ hoạt động do backend suy từ đó.
   hideActive: true,
   defaults: {
     school: { id: null },
@@ -1355,7 +1308,6 @@ export const ROOM_EXTRA: CatalogExtra = {
     floor: "",
     area: null,
     capacity: null,
-    // Phòng mới mặc định tốt và đang dùng — lập phòng là để dùng; khác thì đổi.
     condition: "TOT",
     usageStatus: "DANG_SU_DUNG",
     managingStaff: { id: null },
@@ -1368,16 +1320,12 @@ export const ROOM_EXTRA: CatalogExtra = {
   },
   Fields: RoomFields,
   FormBody: RoomFormBody,
-  // Hộp xem và hộp Thêm / Sửa cùng cỡ (64rem — nhỏ hơn `wide` 20%, trưởng nhóm 12/11/2026), cao vừa nội dung.
-  dialogSize: "wide" as const, // cột mục bên trái (RoomFormNav) cần bề rộng hộp lớn
+  dialogSize: "wide" as const, // cột mục bên trái cần hộp rộng
   FormFooterNote: RoomFormFooterNote,
-  // Không `dialogHeader` (biểu tượng + mô tả): hộp Sửa giữ đúng tiêu đề của hộp xem (tên phòng), bấm Sửa tiêu đề không
-  // đổi kiểu (trưởng nhóm, 12/11/2026) — xem `CatalogFormDialog`.
+  // Không khai `dialogHeader` để hộp Sửa giữ tiêu đề của hộp Xem (tên phòng), xem `CatalogFormDialog`.
   ListFilters: CampusTableFilter,
   columns: [
-    // Trường đứng NGAY SAU tên phòng, không ở cuối: bảng phòng có nhiều cột nhất trong các danh mục
-    // của trường, và ở màn 1280px cột cuối bị đẩy ra ngoài — với người xem nhiều trường (quản trị,
-    // Sở) thì "phòng của trường nào" là thứ phải thấy đầu tiên, không phải thứ phải cuộn ngang mới thấy.
+    // Trường đứng ngay sau tên phòng vì bảng có nhiều cột, đặt ở cuối thì màn 1280px phải cuộn ngang mới thấy.
     schoolColumn,
     campusColumn,
     refCell("building", "Khối nhà", "Chưa gắn"),
@@ -1398,8 +1346,7 @@ export const ROOM_EXTRA: CatalogExtra = {
     conditionCell,
   ] as ColumnDef<any, any>[],
   show: (r: any) => [
-    // Cùng NHÓM, cùng thứ tự với form sửa (RoomFormBody): bấm Sửa thì mỗi ô nằm nguyên chỗ. Cơ sở không có ô riêng
-    // trên form (theo khối nhà) nên đi kèm tên khối nhà.
+    // Cùng nhóm, cùng thứ tự với RoomFormBody. Cơ sở đi kèm tên khối nhà vì trên form không có ô riêng.
     { label: "Loại CSVC", value: r?.roomType?.name ?? "—", group: "Thông tin phòng", groupIcon: DoorOpen },
     { label: "Dùng kết hợp", value: r?.combinedType?.name ?? "—" },
     { label: "Môn (phòng bộ môn)", value: r?.subject?.name ?? "—" },

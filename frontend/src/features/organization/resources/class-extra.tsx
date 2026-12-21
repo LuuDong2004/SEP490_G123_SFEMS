@@ -32,15 +32,15 @@ import { ClassStudents, useClassStudentTotal } from "@/features/organization/res
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Năm học đang làm việc (ô năm học trên header) — mặc định cho lớp mới: lớp lập ra là lớp của năm đang khai. */
+/** Năm học trên header, mặc định cho lớp mới. */
 function useCurrentSchoolYear() {
   const { years, year } = useSchoolYear();
   return { years, current: year };
 }
 
 /**
- * Bộ lọc khối lớp theo CẤP HỌC của trường — THCS chỉ có lớp 6–9. Trường chưa khai cấp học thì
- * không lọc. Máy chủ cũng từ chối khối sai cấp; lọc ở đây để không ai phải chọn sai rồi mới biết.
+ * Bộ lọc khối lớp theo cấp học của trường. Trường chưa khai cấp học thì không lọc. Backend cũng từ chối khối sai
+ * cấp.
  */
 export function useGradeFilters(schoolId: number | string | null | undefined): CrudFilter[] {
   const { result } = useOne<any>({
@@ -55,8 +55,8 @@ export function useGradeFilters(schoolId: number | string | null | undefined): C
 type NameStyle = "number" | "letter";
 
 /**
- * "LOP_6" → "6A" (đặt theo số: 6A1, 6A2) hoặc "6" (đặt theo chữ: 6A, 6B): tiền tố gợi ý cho "Thêm nhanh".
- * Khối không mang số: lấy tên khối.
+ * Tiền tố tên lớp từ mã khối: "LOP_6" ra "6A" (đặt theo số) hoặc "6" (đặt theo chữ). Khối không có số thì lấy tên
+ * khối.
  */
 function prefixOf(grade: any, style: NameStyle) {
   const n = /(\d+)/.exec(String(grade?.code ?? ""))?.[1];
@@ -68,17 +68,17 @@ function prefixOf(grade: any, style: NameStyle) {
 /** Hậu tố thứ n: số (1, 2, 3) hoặc chữ (1 = A, 2 = B). */
 const suffixOf = (n: number, style: NameStyle) => (style === "letter" ? String.fromCharCode(64 + n) : String(n));
 
-/** Việc tự động của form lớp: năm học mặc định, tên hiển thị "Lớp " + tên lớp, lọc khối theo cấp học. */
+/** Phần tự động của form lớp: năm học mặc định, tên hiển thị "Lớp " cộng tên lớp, lọc khối theo cấp học. */
 function useClassForm(control: Control<any>, record?: any) {
   const { setValue, getValues } = useFormContext();
   const { current } = useCurrentSchoolYear();
-  // Lớp mới mặc định năm học hiện hành. Theo dõi chính ô năm học chứ không chỉ chạy một lần: hộp
-  // thoại nạp lại form (giá trị đặt sẵn) SAU khi ô này đã mount, và lần nạp ấy xoá mất mặc định.
+  // Phải theo dõi ô năm học chứ không chạy một lần, vì hộp thoại nạp lại form sau khi ô này đã mount và xoá mất mặc
+  // định.
   const yearId = useWatch({ control, name: "schoolYear.id" });
   useEffect(() => {
     if (!record && current && !yearId) setValue("schoolYear", { id: current.id });
   }, [record, current, yearId, setValue]);
-  // Tên hiển thị không có ô riêng: luôn là "Lớp " + tên lớp.
+  // Tên hiển thị không có ô riêng, luôn là "Lớp " cộng tên lớp.
   const code = useWatch({ control, name: "code" });
   const chosenSchool = useWatch({ control, name: "school.id" });
   const gradeFilters = useGradeFilters(record?.school?.id ?? chosenSchool);
@@ -89,7 +89,7 @@ function useClassForm(control: Control<any>, record?: any) {
   return { current, gradeFilters };
 }
 
-/* Từng ô của form lớp — khuôn chung (`ClassFields`) và bố cục riêng (`ClassFormBody`) dùng cùng một bộ. */
+/* Các ô của form lớp, dùng cho cả `ClassFields` và `ClassFormBody`. */
 type ClassFieldProps = { control: Control<any>; record?: any };
 
 function GradeField({ control, record, filters }: ClassFieldProps & { filters: CrudFilter[] }) {
@@ -107,8 +107,8 @@ function SchoolYearField({ control, record, current }: ClassFieldProps & { curre
 }
 
 /**
- * Sĩ số. Lớp đã có danh sách học sinh: sĩ số tự đếm từ danh sách (máy chủ cũng không cho sửa tay) — ô chỉ xem.
- * Lớp chưa có học sinh nào: nhập tay như cũ.
+ * Sĩ số. Lớp đã có danh sách học sinh thì sĩ số tự đếm, ô chỉ xem (backend cũng không cho sửa). Chưa có thì nhập
+ * tay.
  */
 function StudentCountField({ control, record }: ClassFieldProps) {
   const listed = useClassStudentTotal(record?.id);
@@ -139,7 +139,7 @@ function HomeroomTeacherField({ control, record }: ClassFieldProps) {
   );
 }
 
-/** Loại phòng của lớp: chỉ "Phòng học" (khoá hệ thống PHONG_HOC) — kho, thư viện, phòng bộ môn không phải phòng của một lớp. */
+/** Phòng của lớp chỉ chọn loại "Phòng học" (PHONG_HOC). */
 const CLASSROOM_TYPE = "PHONG_HOC";
 
 function RoomField({ control, record }: ClassFieldProps) {
@@ -149,7 +149,7 @@ function RoomField({ control, record }: ClassFieldProps) {
     pagination: { pageSize: 1 },
   });
   const typeId = types?.data?.[0]?.id;
-  // Phòng đã là phòng của lớp khác cùng năm học: nhắc ngay dưới ô (trường học hai ca vẫn được dùng chung).
+  // Phòng đã là phòng của lớp khác cùng năm học thì chỉ nhắc, vì trường học hai ca vẫn dùng chung.
   const roomId = useWatch({ control, name: "room.id" });
   const yearId = useWatch({ control, name: "schoolYear.id" });
   const { result: sharing } = useList<any>({
@@ -179,7 +179,7 @@ function ClassFields({ control, record }: ClassFieldProps) {
   const { current, gradeFilters } = useClassForm(control, record);
   return (
     <>
-      {/* Lớp luôn thêm từ màn của MỘT trường: ô Trường chỉ còn hiện khi thật sự phải chọn. */}
+      {/* Lớp thêm từ màn của một trường nên ô Trường chỉ hiện khi phải chọn. */}
       <SchoolField control={control} record={record} hideWhenFixed />
       <div className="contents">
         <GradeField control={control} record={record} filters={gradeFilters} />
@@ -192,16 +192,13 @@ function ClassFields({ control, record }: ClassFieldProps) {
   );
 }
 
-/**
- * Form thêm / sửa lớp chia ba nhóm, tên nhóm bên trái: Lớp học (tên, năm học, khối, sĩ số) · Phòng và chủ nhiệm · Ghi chú.
- * Cùng các ô, cùng luật với khuôn chung — chỉ khác cách xếp.
- */
+/** Form thêm, sửa lớp chia ba nhóm: Lớp học, Phòng và chủ nhiệm, Ghi chú. */
 function ClassFormBody({ control, record, config }: { control: any; record?: any; config: CatalogConfig }) {
   const { current, gradeFilters } = useClassForm(control, record);
   return (
     <div className={SIDE_GROUPS}>
       <SideGroup icon={GraduationCap} title="Lớp học" description="Tên, khối và năm học của lớp.">
-        {/* Lớp luôn thêm từ màn của MỘT trường: ô Trường chỉ còn hiện khi thật sự phải chọn. */}
+        {/* Lớp thêm từ màn của một trường nên ô Trường chỉ hiện khi phải chọn. */}
         <div className="empty:hidden sm:col-span-2">
           <SchoolField control={control} record={record} hideWhenFixed wide />
         </div>
@@ -209,7 +206,7 @@ function ClassFormBody({ control, record, config }: { control: any; record?: any
         <SchoolYearField control={control} record={record} current={current} />
         <GradeField control={control} record={record} filters={gradeFilters} />
         <StudentCountField control={control} record={record} />
-        {/* Công tắc hoạt động chỉ ở màn sửa, như khuôn chung. */}
+        {/* Công tắc hoạt động chỉ có ở màn sửa. */}
         {record ? <CatalogActiveField control={control} className="sm:col-span-2" /> : null}
       </SideGroup>
       <SideGroup icon={Users} title="Phòng và chủ nhiệm" description="Không bắt buộc, điền sau cũng được.">
@@ -225,23 +222,18 @@ function ClassFormBody({ control, record, config }: { control: any; record?: any
   );
 }
 
-/**
- * "Thêm nhanh" như MISA: một khối, N lớp, tên lớp = tiền tố + số thứ tự (6A1…6A4). Lớp đã có trong
- * năm học thì máy chủ bỏ qua, nên bấm lại lần hai không sinh lớp trùng.
- */
-/** Ô số có nút − / + hai bên: chỉnh từng đơn vị không phải gõ. */
+/** Ô số có nút trừ, cộng hai bên. */
 function Stepper({ value, min, max, onChange, format }: {
   value: number;
   min: number;
   max: number;
   onChange: (v: number) => void;
-  /** Hiện giá trị theo cách khác (A, B, C…) — khi đó ô chỉ đổi bằng nút − / +. */
+  /** Hiện giá trị theo cách khác (A, B, C…). Khi đó chỉ đổi được bằng nút. */
   format?: (v: number) => string;
 }) {
   const set = (v: number) => onChange(Math.min(max, Math.max(min, v)));
   return (
     <div className="bg-field shadow-e1 flex h-9 items-center rounded-full border">
-      {/* Nút "Giảm" */}
       <button type="button" aria-label="Giảm" onClick={() => set(value - 1)} disabled={value <= min}
         className="text-muted-foreground hover:text-foreground flex h-full w-9 items-center justify-center disabled:opacity-40">
         <Minus className="size-4" />
@@ -253,7 +245,6 @@ function Stepper({ value, min, max, onChange, format }: {
         onChange={(e) => set(Number(e.target.value.replace(/\D/g, "")) || 0)}
         className="h-full min-w-0 flex-1 bg-transparent text-center text-sm tabular-nums outline-none"
       />
-      {/* Nút "Tăng" */}
       <button type="button" aria-label="Tăng" onClick={() => set(value + 1)} disabled={value >= max}
         className="text-muted-foreground hover:text-foreground flex h-full w-9 items-center justify-center disabled:opacity-40">
         <Plus className="size-4" />
@@ -265,9 +256,9 @@ function Stepper({ value, min, max, onChange, format }: {
 export function QuickAddClasses({ schoolId: fixedSchool, label = "Thêm nhanh", linkStyle, open: openProp, onOpenChange }: {
   schoolId?: number;
   label?: string;
-  /** Hiện như một nhãn "…→" trong hàng chữ thay vì nút viền. */
+  /** Hiện như một nhãn trong hàng chữ thay vì nút viền. */
   linkStyle?: boolean;
-  /** Màn ngoài tự mở hộp (mục trong menu của nút thêm): không vẽ nút của riêng nó. */
+  /** Component ngoài tự mở hộp, khi đó không vẽ nút. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 } = {}) {
@@ -315,8 +306,7 @@ export function QuickAddClasses({ schoolId: fixedSchool, label = "Thêm nhanh", 
     if (onlySchool && !schoolId) setSchoolId(String(onlySchool.id));
   }, [onlySchool, schoolId]);
 
-  // Lớp đã có của khối này trong năm học — để "Bắt đầu từ" tự nhảy tới số kế tiếp (đã có 6A1–6A4
-  // thì bắt đầu từ 5) và để phần xem trước nói trước lớp nào sẽ bị bỏ qua.
+  // Các lớp đã có của khối trong năm học: để gợi ý số bắt đầu kế tiếp và báo trước lớp nào bị bỏ qua.
   const { result: existingResult } = useList<any>({
     resource: "school_classes",
     filters: [
@@ -331,7 +321,7 @@ export function QuickAddClasses({ schoolId: fixedSchool, label = "Thêm nhanh", 
   const [startTouched, setStartTouched] = useState(false);
   useEffect(() => {
     if (startTouched || !prefix) return;
-    // Tiền tố chỉ gồm chữ, số, . _ - (ô nhập lọc sẵn) — chỉ dấu chấm cần thoát trong biểu thức.
+    // Tiền tố chỉ có chữ, số và . _ - nên chỉ dấu chấm cần thoát trong biểu thức.
     const head = prefix.toUpperCase().replace(/\./g, "\\.");
     const re = new RegExp(style === "letter" ? `^${head}([A-Z])$` : `^${head}(\\d+)$`);
     const taken = [...existing]
@@ -342,7 +332,7 @@ export function QuickAddClasses({ schoolId: fixedSchool, label = "Thêm nhanh", 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `existing` dựng lại mỗi lần vẽ; theo dữ liệu nguồn
   }, [prefix, style, existingResult, startTouched]);
 
-  // Theo chữ thì dừng ở Z: bắt đầu từ E thì nhiều nhất 22 lớp.
+  // Đặt theo chữ thì dừng ở Z, ví dụ bắt đầu từ E thì nhiều nhất 22 lớp.
   const maxCount = style === "letter" ? Math.max(0, 27 - start) : 30;
   const shownCount = Math.min(count, maxCount);
   const names = prefix ? Array.from({ length: shownCount }, (_, i) => `${prefix}${suffixOf(start + i, style)}`) : [];
@@ -460,15 +450,12 @@ export function QuickAddClasses({ schoolId: fixedSchool, label = "Thêm nhanh", 
               <Select value={String(shownCount)} onValueChange={(v) => setCount(Number(v))}>
                 <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent className="max-h-64">
-                  {/* Theo chữ thì dừng ở Z — số lớp không vượt quá phần chữ còn lại. */}
                   {Array.from({ length: Math.min(maxCount, 30) }, (_, i) => i + 1).map((n) => (
                     <SelectItem key={n} value={String(n)}>{n} lớp</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-            {/* Không hỏi tiền tố: tên lớp luôn ghép từ số khối (6A1… / 6A, 6B…) — trường phổ thông
-                không có khối nào cần đặt tên khác. */}
             <div className="space-y-1.5">
               <Label>{style === "letter" ? "Bắt đầu từ chữ" : "Bắt đầu từ số"}</Label>
               <Stepper
@@ -520,9 +507,7 @@ export function QuickAddClasses({ schoolId: fixedSchool, label = "Thêm nhanh", 
           </div>
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
           <DialogFooter>
-            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Huỷ</Button>
-            {/* Nút "Đang thêm… / Thêm … lớp" */}
             <Button type="button" disabled={busy || !!studentsError || !gradeId || !yearId || !prefix || !schoolId || fresh.length === 0} onClick={() => void submit()}>
               {busy ? "Đang thêm…" : prefix ? `Thêm ${fresh.length} lớp` : "Thêm"}
             </Button>
@@ -534,7 +519,7 @@ export function QuickAddClasses({ schoolId: fixedSchool, label = "Thêm nhanh", 
 }
 
 export const SCHOOL_CLASS_EXTRA = {
-  // Lớp chỉ có một ô "cơ bản" (tên lớp): các ô còn lại đứng liền trong khối đó, không tách thêm một nhóm.
+  // Các ô còn lại nằm chung một khối với tên lớp.
   section: { title: "Thông tin lớp học", inline: true },
   defaults: {
     school: { id: null },
@@ -546,14 +531,14 @@ export const SCHOOL_CLASS_EXTRA = {
   },
   Fields: ClassFields,
   FormBody: ClassFormBody,
-  // Hộp xem lớp: danh sách học sinh của lớp dưới phần chi tiết — chỉ tài khoản của trường thấy.
+  // Danh sách học sinh của lớp, dưới phần chi tiết. Chỉ tài khoản của trường thấy.
   ShowBelow: ClassStudents,
   dialogSize: "form" as const,
   dialogHeader: true,
   filters: [
     { field: "grade.id", label: "Khối lớp", type: "reference" as const, referenceResource: "grades" },
   ],
-  // Danh sách lớp là lớp của năm học đang làm việc (header) — không có ô lọc năm riêng.
+  // Danh sách lớp theo năm học trên header.
   yearField: "schoolYear.id",
   ListActions: () => <QuickAddClasses />,
   columns: [
@@ -573,8 +558,7 @@ export const SCHOOL_CLASS_EXTRA = {
     },
     schoolColumn,
   ] as ColumnDef<any, any>[],
-  // Cùng thứ tự với form (ClassFields): xem rồi bấm Sửa thì ô nằm nguyên chỗ. Không có Trường —
-  // form cũng không có, lớp luôn mở từ màn của một trường (danh sách lớp có cột Trường).
+  // Cùng thứ tự với form. Không có Trường vì lớp luôn mở từ màn của một trường.
   show: (r: any) => [
     { label: "Khối lớp", value: r?.grade?.name ?? "—" },
     { label: "Năm học", value: r?.schoolYear?.name ?? "—" },

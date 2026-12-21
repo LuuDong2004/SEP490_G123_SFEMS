@@ -10,23 +10,8 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.stereotype.Service;
 
 /**
- * Turns the identity in an access token into the authorities
- * {@code @PreAuthorize} reads.
- *
- * <p>This is the half of authorisation that used to live in the token itself.
- * Moving it out is what keeps the token a constant few hundred bytes however
- * large the permission model grows; keeping the answer in
- * {@link AuthorityCache} rather than in the database is what stops that costing
- * a query per request.
- *
- * <p>The result is that neither cost is paid. Nothing is carried in the token,
- * and nothing is read per request — but because the cache is invalidated by the
- * features that change the data, rather than expiring on a timer, a permission
- * revoked is a permission gone on the very next request.
- *
- * <p>It lives in the {@code auth} slice and reaches the user feature through
- * {@code UserService}, never its repository — the same rule every other slice
- * follows.
+ * Đổi danh tính trong access token thành danh sách quyền cho {@code @PreAuthorize}.
+ * Quyền đọc từ {@link AuthorityCache}, không nằm trong token, nên thu hồi quyền có hiệu lực ngay ở yêu cầu kế tiếp.
  */
 @Service
 public class AuthorizationService {
@@ -40,43 +25,27 @@ public class AuthorizationService {
     }
 
     /**
-     * The authorities the account behind {@code subject} currently holds.
+     * Quyền hiện tại của tài khoản: mã quyền giữ nguyên, mã vai thêm tiền tố {@code ROLE_}.
      *
-     * <p>Permission codes become authorities verbatim, so a rule reads
-     * {@code hasAuthority("users:write")}. Role codes are also granted, with the
-     * {@code ROLE_} prefix Spring Security's {@code hasRole} expects — not
-     * because anything checks a role today, but because a rule that legitimately
-     * wants to (an emergency break-glass endpoint, say) should not have to
-     * invent its own convention.
-     *
-     * @param subject the token's {@code sub} claim, which this application
-     *                always writes as the user id
-     * @throws InvalidBearerTokenException when the token names an account that
-     *                                     cannot make requests any more — one
-     *                                     that was deleted or disabled while the
-     *                                     session was open. A 401 rather than a
-     *                                     403, because the right answer is for
-     *                                     the client to stop using the token,
-     *                                     not to ask for something else
+     * @param subject claim {@code sub} của token, là id người dùng
+     * @throws InvalidBearerTokenException tài khoản đã bị xoá hoặc khoá. Trả 401 để client bỏ token
      */
     public Collection<GrantedAuthority> authoritiesOf(String subject) {
         return authoritiesOf(subject, null);
     }
 
     /**
-     * Như trên, và từ chối access token phát TRƯỚC lần đổi / đặt lại mật khẩu gần nhất: đổi mật khẩu sau khi bị lộ
-     * phải cắt cả phiên kẻ kia đang cầm, không để nó dùng tiếp tới hết 15 phút. {@code iat} tính theo giây nên so
-     * với mốc đổi mật khẩu đã cắt về giây — token cấp ngay trong lần đổi mật khẩu vẫn dùng được. Mốc đọc từ bộ nhớ
-     * đệm quyền, nên trên node khác có thể chậm tới một lần hết hạn của nó (≤ 60 giây).
+     * Như trên, và từ chối access token cấp trước lần đổi mật khẩu gần nhất để cắt ngay phiên của kẻ lấy được mật khẩu.
+     * {@code iat} chỉ tới giây nên mốc đổi mật khẩu cũng cắt về giây, nhờ vậy token cấp ngay lúc đổi vẫn dùng được.
+     * Mốc đọc từ bộ nhớ đệm nên node khác có thể chậm tối đa 60 giây.
      */
     public Collection<GrantedAuthority> authoritiesOf(String subject, Instant issuedAt) {
         return authoritiesOf(subject, issuedAt, null);
     }
 
     /**
-     * Như trên, và token mang phiên ({@code sid}) mà phiên đó đã đóng — đăng xuất, bị đăng xuất từ máy khác, khoá tài
-     * khoản — thì từ chối ngay, qua sổ phiên ({@link RefreshTokenService#isSessionOpen}): Redis nếu có, không thì hỏi
-     * CSDL (nhớ "mở" 30 giây trong máy).
+     * Như trên, và từ chối token thuộc phiên ({@code sid}) đã đóng: đăng xuất, bị đăng xuất từ máy khác, tài khoản bị khoá.
+     * Xem {@link RefreshTokenService#isSessionOpen}.
      */
     public Collection<GrantedAuthority> authoritiesOf(String subject, Instant issuedAt, String sessionId) {
         if (!sessions.isSessionOpen(sessionId, Instant.now())) {
@@ -86,9 +55,7 @@ public class AuthorizationService {
                 .orElseThrow(() -> new InvalidBearerTokenException("This account no longer exists"));
 
         if (!entry.canSignIn()) {
-            // Previously this could only be caught at the next refresh, so a
-            // disabled account kept working for the rest of the access token's
-            // life. Resolving authorities per request is what closes that.
+            // Kiểm ở từng yêu cầu để tài khoản vừa bị khoá mất quyền ngay, không đợi token hết hạn.
             throw new InvalidBearerTokenException("This account is no longer active");
         }
         if (issuedAt != null && entry.passwordChangedAt() != null
@@ -99,8 +66,7 @@ public class AuthorizationService {
     }
 
     /**
-     * The stamp of the caller's current grants, for the {@code X-Auth-Version}
-     * response header.
+     * Dấu phiên bản quyền cho header {@code X-Auth-Version}.
      *
      * @see AuthorityCache#versionFor(long)
      */
@@ -108,32 +74,14 @@ public class AuthorizationService {
         return cache.versionFor(userId);
     }
 
-    /**
-     * What an account may do, in the shape the client stores.
-     *
-     * <p>Served from the cache, so {@code GET /auth/permissions} costs no
-     * database read either — it used to resolve the user a second time, once in
-     * the converter that authenticated the request and once again to build the
-     * answer.
-     */
+    /** Toàn bộ quyền của một tài khoản, lấy từ bộ nhớ đệm. */
     public Optional<AuthorityCache.Entry> entryOf(long userId) {
         return cache.get(userId);
     }
 
     /**
-     * Whether an account holds a permission right now — asked, and answered,
-     * without a request in flight.
-     *
-     * <p>This is what makes a long-lived WebSocket safe. A connection opened
-     * hours ago carries a {@code Principal} from whenever it was opened, so
-     * nothing may be delivered on the strength of that alone; every outbound
-     * message re-asks here instead. It is a memory read, which is the only
-     * reason a check per message rather than per request is affordable.
-     *
-     * <p>Returns {@code false} rather than throwing for an account that is
-     * disabled, deleted or simply unknown. The caller is a delivery path, not a
-     * request: there is nobody to return an error to, and the right behaviour is
-     * to send nothing.
+     * Tài khoản hiện có quyền này không. Dùng cho từng tin gửi qua WebSocket, vì kết nối có thể đã mở từ nhiều giờ trước.
+     * Tài khoản bị khoá, bị xoá hoặc không có thì trả {@code false}, không ném lỗi.
      */
     public boolean has(long userId, String permission) {
         return cache.get(userId)
@@ -147,9 +95,7 @@ public class AuthorizationService {
         try {
             return Long.parseLong(subject);
         } catch (NumberFormatException e) {
-            // A valid signature over a subject that is not a user id means the
-            // signing key is being used by something that is not this
-            // application. Nothing sensible can be authorised from it.
+            // Chữ ký đúng mà subject không phải id người dùng: token không do ứng dụng này cấp.
             throw new InvalidBearerTokenException("Malformed access token");
         }
     }

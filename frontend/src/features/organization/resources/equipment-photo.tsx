@@ -14,9 +14,8 @@ import { Slider } from "@/shared/ui/slider";
 import type { AttachmentInfo } from "@/domains/voucher/types";
 
 /**
- * Ảnh một tệp đính kèm, tải qua `kyInstance` (có token) rồi dựng URL tạm — thẻ `<img src>`
- * trỏ thẳng API thì trình duyệt không gắn token, và đưa token lên query string là để nó
- * nằm lại trong nhật ký máy chủ. URL tạm được thu hồi khi ảnh đổi hoặc component gỡ.
+ * Tải ảnh đính kèm qua `kyInstance` rồi tạo URL tạm, vì thẻ `<img>` trỏ thẳng API thì không gửi token.
+ * URL tạm được thu hồi khi ảnh đổi hoặc component gỡ.
  */
 export function useImageUrl(id: number | undefined) {
   const { data: blob } = useQuery({
@@ -39,17 +38,14 @@ type CropBox = { x: number; y: number; zoom: number };
 const DEFAULT_CROP: CropBox = { x: 50, y: 50, zoom: 1 };
 const FRAME = 256;
 
-/**
- * Luật ảnh — cùng số với máy chủ (`AttachmentController`: 10 MB mỗi tệp, tối đa 10 ảnh mỗi bản ghi). Chỉ nhận ảnh
- * chụp thường gặp; GIF / ảnh động không có chỗ dùng ở hồ sơ.
- */
+/** Giới hạn ảnh, cùng số với `AttachmentController` ở backend: 10 MB mỗi tệp, tối đa 10 ảnh mỗi bản ghi. */
 const PHOTO_MAX = 10;
 const PHOTO_MAX_MB = 10;
 const PHOTO_TYPES: Record<string, string> = { "image/jpeg": "JPG", "image/png": "PNG", "image/webp": "WEBP" };
 const PHOTO_ACCEPT = Object.keys(PHOTO_TYPES).join(",");
 const PHOTO_HINT = `${Object.values(PHOTO_TYPES).join(", ")} · tối đa ${PHOTO_MAX_MB} MB/ảnh`;
 
-/** Lọc tệp vừa chọn theo luật ảnh: trả tệp nhận được và câu báo cho từng nhóm bị bỏ. */
+/** Lọc tệp vừa chọn: trả tệp hợp lệ và câu báo cho các tệp bị bỏ. */
 function screenPhotos(files: File[], have: number): { ok: File[]; problems: string[] } {
   const wrongType = files.filter((f) => !PHOTO_TYPES[f.type]);
   const tooBig = files.filter((f) => PHOTO_TYPES[f.type] && f.size > PHOTO_MAX_MB * 1024 * 1024);
@@ -69,7 +65,7 @@ export function parseCrop(v: string | null | undefined): CropBox {
   return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(zoom) ? { x, y, zoom: Math.max(1, zoom) } : DEFAULT_CROP;
 }
 
-/** Đóng khung ảnh vào một ô VUÔNG theo vùng cắt: giữ ảnh gốc, chỉ đổi cách hiển thị. */
+/** Đóng khung ảnh vào ô vuông theo vùng cắt. Ảnh gốc giữ nguyên. */
 export function cropStyle(c: CropBox): CSSProperties {
   return {
     objectFit: "cover",
@@ -79,7 +75,7 @@ export function cropStyle(c: CropBox): CSSProperties {
   };
 }
 
-/** Một ảnh trong hộp chọn: ảnh đã có (tải qua API) hoặc tệp vừa chọn (URL tạm từ máy). */
+/** Một ảnh trong hộp chọn: ảnh đã có trên hệ thống hoặc tệp vừa chọn. */
 type Candidate = { key: string; name: string; existing?: AttachmentInfo; file?: File; localUrl?: string };
 
 function CandidateImg({ c, className, style }: { c: Candidate; className?: string; style?: CSSProperties }) {
@@ -111,10 +107,9 @@ function Thumb({ file, active, onClick }: { file: AttachmentInfo; active: boolea
 }
 
 /**
- * Chọn ảnh đại diện NGAY LÚC THÊM ẢNH: tệp vừa chọn và ảnh đã có hiện thành một dải, bấm ảnh
- * nào thì ảnh đó là đại diện, kéo / trượt để căn khung vuông như avatar, rồi một lần Xác nhận
- * là tải lên và đặt đại diện. Mở không kèm tệp mới (bấm vào khung ảnh) là đổi / căn lại đại diện.
- * Chỉ lưu cách đóng khung ("x,y,zoom"), ảnh gốc giữ nguyên.
+ * Hộp chọn ảnh đại diện khi thêm ảnh: bấm ảnh để chọn, kéo để căn khung vuông, Xác nhận thì tải lên và đặt đại
+ * diện.
+ * Mở không kèm tệp mới thì chỉ đổi, căn lại ảnh đại diện. Chỉ lưu vùng cắt ("x,y,zoom"), ảnh gốc giữ nguyên.
  */
 export function PhotoPickerDialog({ open, onOpenChange, resource, recordId, existing, files, onDone }: {
   open: boolean;
@@ -129,8 +124,7 @@ export function PhotoPickerDialog({ open, onOpenChange, resource, recordId, exis
   const [busy, setBusy] = useState(false);
   const drag = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
 
-  // URL tạm dựng TRONG effect: dựng trong useMemo thì StrictMode chạy dọn dẹp một lần và thu
-  // hồi đúng những URL mà memo còn giữ — ảnh xem trước vỡ.
+  // URL tạm phải tạo trong effect. Tạo trong useMemo thì StrictMode dọn dẹp một lần và thu hồi URL đang dùng.
   const [localUrls, setLocalUrls] = useState<string[]>([]);
   useEffect(() => {
     const urls = files.map((f) => URL.createObjectURL(f));
@@ -151,7 +145,7 @@ export function PhotoPickerDialog({ open, onOpenChange, resource, recordId, exis
   const [crop, setCrop] = useState<CropBox>(DEFAULT_CROP);
   useEffect(() => {
     if (!open) return;
-    // Đang có đại diện thì giữ nó (thêm ảnh không tự đổi đại diện); chưa có thì lấy ảnh mới đầu tiên.
+    // Đã có ảnh đại diện thì giữ, chưa có thì lấy ảnh đầu tiên.
     const first = currentCover ? `att-${currentCover.id}` : candidates[0]?.key;
     setSelected(first);
     setCrop(currentCover ? parseCrop(currentCover.coverCrop) : DEFAULT_CROP);
@@ -170,7 +164,7 @@ export function PhotoPickerDialog({ open, onOpenChange, resource, recordId, exis
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
-    // Kéo sang phải = thấy phần bên TRÁI ảnh (vị trí giảm). Hệ số theo cỡ khung và mức phóng.
+    // Kéo sang phải thì thấy phần bên trái ảnh nên vị trí giảm. Hệ số theo cỡ khung và mức phóng.
     const k = 100 / (FRAME * crop.zoom);
     setCrop((c) => ({
       ...c,
@@ -241,7 +235,6 @@ export function PhotoPickerDialog({ open, onOpenChange, resource, recordId, exis
           {candidates.length > 1 ? (
             <div className="scrollbar-fade flex w-full justify-center-safe gap-2 overflow-x-auto pb-1">
               {candidates.map((c) => (
-                // Nút "Mới"
                 <button
                   key={c.key}
                   type="button"
@@ -267,9 +260,7 @@ export function PhotoPickerDialog({ open, onOpenChange, resource, recordId, exis
           ) : null}
         </div>
         <DialogFooter>
-          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>Huỷ</Button>
-          {/* Nút "Xác nhận" */}
           <Button type="button" onClick={() => void confirm()} disabled={busy || !chosen}>
             {busy ? <Loader2 className="animate-spin" /> : <Check />}
             Xác nhận
@@ -297,11 +288,7 @@ function StripThumb({ file, active, onClick }: { file: AttachmentInfo; active: b
   );
 }
 
-/**
- * Xem ảnh lớn dạng THƯ VIỆN: mũi tên hai bên, phím ← →, vuốt trên màn cảm ứng, số thứ tự và
- * dải ảnh nhỏ bên dưới để nhảy thẳng tới ảnh cần xem. Ảnh hiện nguyên tỉ lệ, không đóng khung.
- */
-/** Ảnh nhỏ ở cột trái hộp phòng: bấm mở ảnh lớn (phóng, đặt đại diện, xoá ở đó). */
+/** Ảnh nhỏ ở cột trái hộp phòng, bấm để mở ảnh lớn. */
 function RailThumb({ file, onClick }: { file: AttachmentInfo; onClick: () => void }) {
   const url = useImageUrl(file.id);
   return (
@@ -326,7 +313,7 @@ function PhotoViewer({ images, index, onIndex, onClose, onCover, onDelete }: {
   index: number | null;
   onIndex: (i: number) => void;
   onClose: () => void;
-  /** Có quyền sửa: nút "Làm ảnh đại diện" (đặt thẳng, khung giữa) và "Xoá ảnh" (hỏi lại). */
+  /** Chỉ truyền khi có quyền sửa. */
   onCover?: (f: AttachmentInfo) => Promise<void>;
   onDelete?: (f: AttachmentInfo) => Promise<void>;
 }) {
@@ -335,7 +322,7 @@ function PhotoViewer({ images, index, onIndex, onClose, onCover, onDelete }: {
   const n = images.length;
   const go = (d: number) => index != null && n > 1 && onIndex((index + d + n) % n);
   const touch = useRef<number | null>(null);
-  // Phóng to / thu nhỏ: nút −/+, lăn chuột, bấm đúp; phóng rồi thì kéo để xem các góc. Đổi ảnh là về cỡ vừa khung.
+  // Phóng to, thu nhỏ bằng nút, lăn chuột hoặc bấm đúp, phóng rồi thì kéo được. Đổi ảnh thì về cỡ vừa khung.
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const drag = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
@@ -408,12 +395,10 @@ function PhotoViewer({ images, index, onIndex, onClose, onCover, onDelete }: {
           ) : <Loader2 className="size-6 animate-spin opacity-60" />}
           {n > 1 ? (
             <>
-              {/* Nút "Ảnh trước" */}
               <button type="button" onClick={() => go(-1)} aria-label="Ảnh trước"
                 className="absolute left-1 flex size-10 items-center justify-center rounded-full bg-white/10 backdrop-blur hover:bg-white/25">
                 <ChevronLeft className="size-6" />
               </button>
-              {/* Nút "Ảnh sau" */}
               <button type="button" onClick={() => go(1)} aria-label="Ảnh sau"
                 className="absolute right-1 flex size-10 items-center justify-center rounded-full bg-white/10 backdrop-blur hover:bg-white/25">
                 <ChevronRight className="size-6" />
@@ -423,18 +408,15 @@ function PhotoViewer({ images, index, onIndex, onClose, onCover, onDelete }: {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center rounded-full bg-white/10">
-            {/* Nút "Thu nhỏ" */}
             <button type="button" onClick={() => zoomTo(zoom - 0.5)} disabled={zoom <= ZOOM_MIN} aria-label="Thu nhỏ" title="Thu nhỏ (−)"
               className="flex size-8 items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-40">
               <Minus className="size-4" />
             </button>
             <span className="w-12 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
-            {/* Nút "Phóng to" */}
             <button type="button" onClick={() => zoomTo(zoom + 0.5)} disabled={zoom >= ZOOM_MAX} aria-label="Phóng to" title="Phóng to (+)"
               className="flex size-8 items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-40">
               <Plus className="size-4" />
             </button>
-            {/* Nút "Vừa khung" */}
             <button type="button" onClick={() => zoomTo(1)} disabled={zoom === 1} aria-label="Vừa khung" title="Vừa khung (0)"
               className="flex size-8 items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-40">
               <RotateCcw className="size-3.5" />
@@ -444,14 +426,12 @@ function PhotoViewer({ images, index, onIndex, onClose, onCover, onDelete }: {
           {file && (onCover || onDelete) ? (
             <div className="ms-auto flex items-center gap-2">
               {onCover && !file.cover ? (
-                // Nút "Làm ảnh đại diện"
                 <Button type="button" size="sm" variant="secondary" disabled={busy != null} onClick={() => void run("cover", onCover)}>
                   {busy === "cover" ? <Loader2 className="animate-spin" /> : <Star />}
                   Làm ảnh đại diện
                 </Button>
               ) : null}
               {onDelete ? (
-                // Nút "Xoá ảnh"
                 <Button type="button" size="sm" variant="ghost" className="text-white hover:bg-white/15 hover:text-white"
                   disabled={busy != null} onClick={() => setAsking(true)}>
                   <Trash2 />
@@ -482,24 +462,19 @@ function PhotoViewer({ images, index, onIndex, onClose, onCover, onDelete }: {
 }
 
 /**
- * Ảnh thiết bị: khung VUÔNG hiện ảnh đại diện (đóng khung theo vùng đã căn), dưới là dải ảnh
- * nhỏ. Ảnh là tệp đính kèm dạng ảnh của tài sản. Ở trang Sửa: "Thêm ảnh" chọn nhiều tệp và
- * mở hộp chọn đại diện + căn khung trước khi tải lên; bấm vào khung ảnh để đổi / căn lại đại
- * diện. Chưa đặt đại diện thì dùng ảnh đầu tiên.
+ * Khung ảnh của thiết bị: ảnh đại diện và dải ảnh nhỏ. Chưa đặt đại diện thì dùng ảnh đầu tiên.
+ * Ở trang Sửa thì thêm ảnh, đổi và căn lại ảnh đại diện được.
  */
 export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equipment", noun = "thiết bị", compact, rail }: {
-  /** Ô vuông nhỏ (đầu hồ sơ trường): chỉ khung ảnh, không chữ, không nút — trống thì bấm vào để thêm ảnh. */
+  /** Ô vuông nhỏ ở đầu hồ sơ trường: chỉ có khung ảnh, trống thì bấm vào để thêm. */
   compact?: boolean;
-  /**
-   * Cột trái hộp phòng (Xem / Sửa / Thêm dùng chung): khung ảnh đại diện, dải ảnh nhỏ + ô "+", dòng luật
-   * "3/10 ảnh · JPG, PNG, WEBP · tối đa 10 MB/ảnh". Đổi ảnh ngay ở hộp Xem, không phải vào Sửa.
-   */
+  /** Dạng cột trái của hộp phòng: ảnh đại diện, dải ảnh nhỏ và ô thêm ảnh. Đổi ảnh được ngay ở hộp Xem. */
   rail?: boolean;
-  /** Bản ghi gắn ảnh — mặc định thiết bị; hồ sơ trường dùng `schools`. */
+  /** Bản ghi gắn ảnh, mặc định là thiết bị. */
   resource?: string;
-  /** Tên vật trong câu nhắc: "Chưa có ảnh thiết bị", "Lưu thiết bị xong…". */
+  /** Tên đối tượng trong câu nhắc, ví dụ "Chưa có ảnh thiết bị". */
   noun?: string;
-  /** Chưa có (đang thêm mới): chưa có bản ghi để gắn ảnh. */
+  /** `undefined` khi đang thêm mới, chưa có bản ghi để gắn ảnh. */
   recordId: number | undefined;
   canWrite: boolean;
   /** Ở trang Sửa: thêm ảnh, chọn ảnh đại diện. */
@@ -517,7 +492,7 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
         .get("attachments", { searchParams: { resource, recordId: String(recordId) } })
         .json<AttachmentInfo[]>(),
   });
-  // Ảnh đại diện đứng đầu, còn lại theo thứ tự tải lên (cũ trước).
+  // Ảnh đại diện đứng đầu, còn lại theo thứ tự tải lên.
   const images = (Array.isArray(data) ? data : [])
     .filter((f) => f.contentType?.startsWith("image/"))
     .sort((a, b) => Number(!!b.cover) - Number(!!a.cover) || a.id - b.id);
@@ -559,7 +534,7 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
   const remove = async (f: AttachmentInfo) => {
     try {
       await kyInstance.delete(`attachments/${f.id}`);
-      // Xoá ảnh đại diện: ảnh còn lại đầu tiên tự đứng đầu (sắp theo `cover` rồi id) — không cần đặt lại.
+      // Xoá ảnh đại diện thì ảnh còn lại đầu tiên tự đứng đầu, không cần đặt lại.
       const rest = images.filter((x) => x.id !== f.id);
       setViewing(rest.length ? Math.min(viewing ?? 0, rest.length - 1) : null);
       setPickId(null);
@@ -601,7 +576,6 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
         {fileInput}
         <div className="bg-muted/60 group relative aspect-[4/3] w-full overflow-hidden rounded-xl border">
           {cover ? (
-            // Nút "Xem ảnh lớn"
             <button type="button" onClick={() => view(cover)} aria-label="Xem ảnh lớn" className="size-full cursor-zoom-in">
               {url && current?.id === cover.id ? (
                 <img src={url} alt={cover.fileName} className="size-full"
@@ -609,7 +583,6 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
               ) : null}
             </button>
           ) : (
-            // Nút "Thêm ảnh … / Chưa có ảnh …"
             <button type="button" disabled={!mayEdit} onClick={addPhotos}
               className="text-muted-foreground hover:text-primary flex size-full flex-col items-center justify-center gap-1.5 text-xs transition-colors disabled:pointer-events-none">
               {mayEdit ? <ImagePlus className="size-6" /> : <ImageOff className="size-6 opacity-60" />}
@@ -624,7 +597,6 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
                 </span>
               ) : <span />}
               {mayEdit ? (
-                // Nút "Đổi đại diện"
                 <button type="button" onClick={() => openPicker([])} title="Chọn ảnh đại diện, căn khung"
                   className="bg-background/90 text-foreground shadow-e1 pointer-events-auto hidden items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium group-hover:flex">
                   <Pencil className="size-3.5" />Đổi đại diện
@@ -637,7 +609,6 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
           <div className="flex flex-wrap gap-1.5">
             {images.map((f) => <RailThumb key={f.id} file={f} onClick={() => view(f)} />)}
             {mayEdit && !full ? (
-              // Nút "Thêm ảnh"
               <button type="button" onClick={addPhotos} aria-label="Thêm ảnh" title="Thêm ảnh"
                 className="text-muted-foreground hover:border-primary/50 hover:text-primary flex size-9 items-center justify-center rounded-md border border-dashed transition-colors">
                 <Plus className="size-4" />
@@ -646,7 +617,6 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
           </div>
         ) : null}
         {mayEdit ? (
-          // Chỉ một dòng ngắn bên phải; định dạng và cỡ tệp ở chú thích khi rê chuột (và trong câu báo lỗi khi chọn sai).
           <p title={PHOTO_HINT}
             className={cn("text-muted-foreground text-end text-xs tabular-nums", full && "text-warning-text font-medium")}>
             {images.length ? `${images.length}/${PHOTO_MAX} ảnh` : `Tối đa ${PHOTO_MAX} ảnh`}
@@ -680,7 +650,6 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
     <div className="space-y-2">
       <div className="bg-muted/60 relative mx-auto aspect-square w-full max-w-64 overflow-hidden rounded-xl border">
         {current ? (
-          // Nút "Đổi đại diện"
           <button type="button" onClick={onFrameClick} className="group size-full"
             aria-label={mayEdit ? "Đổi ảnh đại diện" : "Xem ảnh lớn"}>
             {url ? (
@@ -725,7 +694,6 @@ export function EquipmentPhoto({ recordId, canWrite, editable, resource = "equip
       {mayEdit ? (
         <div className="mx-auto max-w-64">
           {fileInput}
-          {/* Nút "Thêm ảnh" */}
           <Button type="button" variant="outline" className="w-full" onClick={() => input.current?.click()}>
             <ImagePlus />
             Thêm ảnh

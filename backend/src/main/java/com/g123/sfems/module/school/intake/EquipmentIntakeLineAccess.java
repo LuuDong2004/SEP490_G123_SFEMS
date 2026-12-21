@@ -5,12 +5,7 @@ import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Component;
 
-/**
- * Tệp đính kèm theo TỪNG DÒNG phiếu nhập ({@code resource = equipment_intake_lines}) — hoá đơn của
- * nhà cung cấp nào gắn vào đúng dòng hàng của nhà cung cấp ấy, và hồ sơ các tài sản sinh ra từ
- * dòng đó xem được chúng. Dòng không có phạm vi dữ liệu riêng: đọc / ghi được dòng là đọc / ghi
- * được phiếu chứa nó, và mã quyền là của phiếu.
- */
+/** Quyền đọc, ghi tệp đính kèm theo dòng của phiếu ghi tăng, theo quyền trên phiếu chứa dòng. */
 @Component
 public class EquipmentIntakeLineAccess implements RecordAccess {
 
@@ -41,7 +36,7 @@ public class EquipmentIntakeLineAccess implements RecordAccess {
 
     @Override
     public void checkWritable(Long id) {
-        // Theo phiếu: tệp chỉ thêm / xoá được khi phiếu còn nháp (EquipmentIntakeService.checkWritable).
+        // Chỉ thêm, xoá tệp được khi phiếu còn nháp.
         intakes.checkWritable(intakeOf(id));
     }
 

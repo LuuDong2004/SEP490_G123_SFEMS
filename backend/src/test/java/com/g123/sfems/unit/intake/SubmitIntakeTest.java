@@ -25,7 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet submitIntake — EquipmentIntakeService.submit(Long id). */
+/** Trình phiếu ghi tăng, {@code EquipmentIntakeService.submit}. Số UTCID theo sheet submitIntake của bộ unit test. */
 class SubmitIntakeTest {
 
     IntakeActionFixture f;
@@ -60,7 +60,7 @@ class SubmitIntakeTest {
         assertThat(result.getStatus()).isEqualTo(VoucherStatus.PENDING);
         assertThat(result.getCode()).isEqualTo("NK-79000786-26-0002");
         assertThat(result.getApprovalStep()).isEqualTo(ApprovalStep.SCHOOL);
-        // Báo lãnh đạo trường An Nghĩa (Trần Ngọc Tú) — sự kiện chờ duyệt bước trường của trường 786.
+        // Lãnh đạo của trường được báo có phiếu chờ duyệt.
         assertThat(f.publishedEvents()).anySatisfy(e -> assertThat(e).startsWith("VoucherAwaiting")
                 .contains("code=NK-79000786-26-0002", "step=SCHOOL", "schoolId=786"));
     }
@@ -181,21 +181,21 @@ class SubmitIntakeTest {
     void utcid15() {
         f.anNghia.setShortCode(null);
         when(f.codes.parts(any(), any(), any(), any(), any())).thenReturn(Optional.empty());
-        assertRefused("MSG36 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của nhóm thiết bị chưa có mã dạy học");
+        assertRefused("MSG36 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã hai ký tự hoặc môn của thiết bị chưa có mã dạy học");
     }
 
     @Test
     @DisplayName("submitIntake UTCID16")
     void utcid16() {
         f.codesLeft = 4;
-        assertRefused("MSG37 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): cần 5 mã thiết bị nhưng bộ mã 79.D2.00.TB.xxx.26 chỉ còn 4. Số thứ tự trong mã có bốn chữ số nên mỗi bộ chứa tối đa 9.999 thiết bị một năm. Tách bớt số lượng sang phiếu khác, hoặc khai mã dạy học của môn cho nhóm thiết bị để nhóm có bộ đếm riêng.");
+        assertRefused("MSG37 Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): cần 5 mã thiết bị nhưng bộ mã 79.D2.00.TB.xxx.26 chỉ còn 4. Số thứ tự trong mã có bốn chữ số nên mỗi bộ chứa tối đa 9.999 thiết bị một năm. Tách bớt số lượng sang phiếu khác, hoặc khai mã dạy học cho môn của thiết bị để môn đó có bộ đếm riêng.");
     }
 
     @Test
     @DisplayName("submitIntake UTCID17")
     void utcid17() {
         f.countingDraft("Kiểm kê toàn địa bàn năm học 2026-2027", null);
-        // Câu báo còn dặn tiếp cách gỡ khoá; bảng test chỉ ghi phần đầu.
+        // Câu báo còn dặn tiếp cách gỡ khoá, ở đây chỉ kiểm phần đầu.
         assertThatThrownBy(() -> f.service.submit(ID))
                 .isInstanceOf(FieldValidationException.class)
                 .hasMessageStartingWith("Đang kiểm kê cả trường theo phiếu kiểm kê nháp \"Kiểm kê toàn địa bàn năm học 2026-2027\" — số liệu đang khoá.");
@@ -215,7 +215,7 @@ class SubmitIntakeTest {
     @DisplayName("submitIntake UTCID19")
     void utcid19() {
         f.onlyLine(intake, f.line(intake, f.nacl, 500, 500, f.equipmentRoom, new BigDecimal("2000")));
-        // Không đòi hạn sử dụng của hoá chất nữa (30/11/2026).
+        // Hoá chất không bắt buộc có hạn sử dụng.
         assertThat(f.service.submit(ID).getStatus()).isEqualTo(VoucherStatus.PENDING);
     }
 }

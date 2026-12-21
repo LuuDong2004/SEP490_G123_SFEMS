@@ -26,9 +26,9 @@ type DataTablePaginationProps = {
   pageSize: number;
   setPageSize: (size: number) => void;
   total?: number;
-  /** Nhãn ô cỡ trang khi một "dòng" không phải một bản ghi — vd. "Số phòng mỗi trang". */
+  /** Nhãn của ô chọn cỡ trang khi một dòng không phải một bản ghi, ví dụ "Số phòng mỗi trang". */
   pageSizeLabel?: string;
-  /** Khung hẹp (bảng nửa hộp thoại): bỏ ô số dòng mỗi trang và nút về trang đầu / cuối — vừa một dòng. */
+  /** Dùng cho khung hẹp: bỏ ô số dòng mỗi trang và nút về trang đầu, trang cuối. */
   compact?: boolean;
 };
 
@@ -65,15 +65,7 @@ export function DataTablePagination({
         "gap-2"
       )}
     >
-      {/*
-        The range, not the count. "137 row(s)" leaves somebody on page four
-        working out which rows they are looking at; "Showing 61–80 of 137"
-        answers it, and it is the same two numbers the table already holds.
-
-        The last page is short, so the upper bound is clamped to the total
-        rather than computed from the page size — otherwise the final page of
-        137 rows claims to be showing up to 140.
-      */}
+      {/* Hiện khoảng dòng đang xem, ví dụ 61 đến 80 trên 137. Trang cuối bị chặn ở tổng số dòng. */}
       <div
         className={cn(
           "flex-1",
@@ -108,8 +100,7 @@ export function DataTablePagination({
             value={`${pageSize}`}
             onValueChange={(v) => setPageSize(Number(v))}
           >
-            {/* Ô tự rộng theo chữ (tối thiểu 4.5rem), không cắt "…": bề rộng cố định 5rem chỉ còn ~1.75rem cho chữ sau
-                viền bo và mũi tên — máy có cỡ chữ / phóng to lớn hơn thì "40" thành "4..". */}
+            {/* Ô rộng theo chữ, không đặt bề rộng cố định để máy dùng cỡ chữ lớn không bị cắt số. */}
             <SelectTrigger size="sm" className={cn("w-auto min-w-[4.5rem] shrink-0 rounded-full",
               "*:data-[slot=select-value]:overflow-visible *:data-[slot=select-value]:text-clip")}>
               <SelectValue placeholder={pageSize} />

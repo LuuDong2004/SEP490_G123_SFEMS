@@ -13,11 +13,7 @@ import {
 import { CatalogFields, type CatalogFormValues } from "@/shared/components/catalog/fields";
 import type { CatalogConfig } from "@/shared/components/catalog/types";
 
-/**
- * Payload gửi lên khi tạo/sửa — tương ứng `EducationLevelRequest` /
- * `EducationLevelPatchRequest` ở backend, KHÔNG phải hình dạng
- * `EducationLevelResponse` mà phần còn lại của resource nói.
- */
+/** Dữ liệu gửi khi tạo, sửa, khớp `EducationLevelRequest` và `EducationLevelPatchRequest` ở backend. */
 export type EducationLevelFormValues = {
   code: string;
   name: string;
@@ -36,7 +32,7 @@ export const DEFAULT_VALUES: EducationLevelFormValues = {
   note: "",
 };
 
-/** Cấp học không nằm trong registry (khai riêng trong routes.tsx) nên tự mô tả ở đây. */
+/** Cấu hình riêng vì cấp học không nằm trong registry (khai trong routes.tsx). */
 export const EDUCATION_LEVEL_CONFIG: CatalogConfig = {
   resource: "education_levels",
   path: "/education-levels",
@@ -47,7 +43,7 @@ export const EDUCATION_LEVEL_CONFIG: CatalogConfig = {
   codeExample: "THPT",
   nameExample: "Trung học phổ thông",
   codeLockedOnEdit: true,
-  // Chỉ dùng phần `show` — form của cấp học tự dựng ở EducationLevelFields.
+  // Chỉ dùng phần `show`, form nằm ở EducationLevelFields.
   extra: {
     section: { title: "Hiển thị rút gọn" },
     defaults: {},
@@ -58,10 +54,7 @@ export const EDUCATION_LEVEL_CONFIG: CatalogConfig = {
   },
 };
 
-/**
- * Các ô nhập của cấp học — cùng khuôn form với mọi danh mục (`CatalogFields`),
- * thêm một nhóm cho tên viết tắt.
- */
+/** Các ô nhập của cấp học: khuôn chung của danh mục (`CatalogFields`) thêm nhóm tên viết tắt. */
 export function EducationLevelFields({
   control,
   suggestedCode,

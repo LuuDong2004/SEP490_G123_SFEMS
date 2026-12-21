@@ -12,8 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FACILITY_KIND_LABELS, type FacilityKind, type RoomTypeRecord } from "@/domains/facility/catalog";
 
 /**
- * Trường thêm một loại CSVC NGOÀI DANH MỤC ngay trên form phòng: loại chỉ trường này dùng, không vào
- * danh mục chuẩn của Sở. Thêm xong thì chọn luôn loại đó cho phòng.
+ * Nút thêm loại CSVC ngoài danh mục ngay trên form phòng. Loại này chỉ trường dùng, không vào danh mục của Sở.
+ * Thêm xong thì chọn luôn loại đó cho phòng.
  */
 export function CustomRoomTypeButton({ schoolId, onCreated }: { schoolId?: number | null; onCreated: (t: RoomTypeRecord) => void }) {
   const invalidate = useInvalidate();
@@ -52,7 +52,6 @@ export function CustomRoomTypeButton({ schoolId, onCreated }: { schoolId?: numbe
 
   return (
     <>
-      {/* Nút "Loại ngoài danh mục" */}
       <button type="button" className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
         onClick={() => { setName(""); setGroup(""); setKind("ROOM"); setProblem(null); setOpen(true); }}>
         <Plus className="size-3.5" />
@@ -70,7 +69,6 @@ export function CustomRoomTypeButton({ schoolId, onCreated }: { schoolId?: numbe
               <Input id="custom-type-name" value={name} maxLength={255} placeholder="Phòng STEM"
                 onChange={(e) => setName(e.target.value)} />
             </div>
-            {/* Khối và Dạng cùng một hàng — ba ô ngắn xếp dọc trải hết bề ngang chỉ để lại khoảng trống. */}
             <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid min-w-0 gap-2">
               <Label>Khối</Label>
@@ -98,9 +96,7 @@ export function CustomRoomTypeButton({ schoolId, onCreated }: { schoolId?: numbe
             {problem ? <p role="alert" className="text-destructive-text text-xs">{problem}</p> : null}
           </div>
           <DialogFooter>
-            {/* Nút "Đóng" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Đóng</Button>
-            {/* Nút "Đang lưu… / Thêm" */}
             <Button type="button" disabled={busy || !name.trim() || !group} onClick={() => void save()}>
               {busy ? "Đang lưu…" : "Thêm"}
             </Button>

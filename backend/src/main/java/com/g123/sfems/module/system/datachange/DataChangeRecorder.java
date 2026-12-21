@@ -33,44 +33,35 @@ import org.hibernate.proxy.HibernateProxy;
 import org.springframework.stereotype.Component;
 
 /**
- * Ghi lịch sử thay đổi dữ liệu: mỗi lần Hibernate cập nhật một bản ghi của bảng được theo dõi, mỗi trường
- * đổi giá trị thành một dòng {@code data_changes} — giá trị trước, giá trị sau, ai, lúc nào.
+ * Ghi lịch sử thay đổi dữ liệu: mỗi cột đổi giá trị là một dòng {@code data_changes}, kèm giá trị cũ, mới, người sửa.
  *
- * <p>Nghe ở tầng ORM ({@link PostUpdateEventListener}), không ở từng service: một service quên gọi là một lỗ hổng
- * trong lịch sử, còn ở đây mọi lối sửa đi qua Hibernate đều để lại vết. Ghi bằng JDBC trên CHÍNH kết nối của phiên
- * ({@code doWork}) trong lúc flush — cùng giao dịch, nên lần sửa lùi lại thì dòng lịch sử cũng lùi theo. Không dùng
- * TransactionSynchronization: Spring gọi beforeCommit TRƯỚC khi Hibernate flush lúc commit, sự kiện đến sau thì mất.
+ * <p>Nghe ở Hibernate ({@link PostUpdateEventListener}) để không phụ thuộc service nào có nhớ gọi hay không. Ghi bằng JDBC trên
+ * chính kết nối đang flush nên cùng giao dịch với lần sửa. Không dùng TransactionSynchronization vì {@code beforeCommit} chạy
+ * trước khi Hibernate flush, sẽ sót thay đổi.
  *
- * <p>Theo dõi: danh mục dùng chung ({@link CatalogEntity}), và các bảng ở {@link #TABLES}. Không theo dõi tài sản và
- * phiếu — chúng có lịch sử riêng ({@code equipment_history}, {@code voucher_events}). Bỏ qua các trường kỹ thuật
- * ({@link #SKIP}); mật khẩu chỉ ghi "đã đổi", không ghi giá trị.
+ * <p>Theo dõi danh mục dùng chung ({@link CatalogEntity}) và các bảng ở {@link #TABLES}. Thiết bị và phiếu có lịch sử riêng
+ * ({@code equipment_history}, {@code voucher_events}).
  */
 @Component
 class DataChangeRecorder implements PostUpdateEventListener, PostInsertEventListener, PostDeleteEventListener {
 
-    /** Bảng ngoài danh mục dùng chung mà một lần sửa đáng để lại vết. */
+    /** Các bảng được theo dõi ngoài danh mục dùng chung. */
     private static final Set<String> TABLES = Set.of("schools", "departments_of_education", "staff", "rooms",
             "buildings", "campuses", "school_classes", "subject_teams", "users",
             "school_code_rules", "approval_flows");
 
-    /**
-     * Bảng ghi cả lần THÊM và XOÁ một bản ghi (không chỉ sửa) — danh mục tối thiểu là danh sách phẳng, thêm / sửa / xoá
-     * trực tiếp, nhật ký là thứ duy nhất giữ lại "ai bỏ thiết bị nào lúc nào" (trưởng nhóm 17/11/2026).
-     */
+    /** Bảng ghi cả lần thêm và xoá, không chỉ sửa. Danh mục thiết bị tối thiểu cần biết ai đã bỏ thiết bị nào. */
     private static final Set<String> WHOLE_RECORD = Set.of("equipment_norms");
 
-    /**
-     * Không ghi lịch sử dù là khuôn danh mục: học sinh (304) là dữ liệu cá nhân của trẻ vị thành niên, chỉ vai loại
-     * trường được xem — mà Lịch sử thay đổi dữ liệu là màn của quản trị viên.
-     */
+    /** Không ghi lịch sử: học sinh là dữ liệu cá nhân, chỉ tài khoản trường được xem, còn lịch sử này quản trị viên xem được. */
     private static final Set<String> PRIVATE = Set.of("students");
 
-    /** Trường kỹ thuật, tự đổi theo thao tác khác — ghi vào chỉ làm lịch sử rối. */
+    /** Cột kỹ thuật tự đổi theo thao tác khác, không ghi. */
     private static final Set<String> SKIP = Set.of("updatedAt", "updatedById", "createdAt", "createdById", "version",
             "lastLoginAt", "failedLoginCount", "loginLockedUntil", "mfaFailedAttempts", "mfaLockedUntil",
             "emailCodeHash", "emailCodeExpiresAt", "emailCodeSentAt", "passwordChangedAt");
 
-    /** Trường bí mật: chỉ ghi là đã đổi. */
+    /** Cột bí mật, chỉ ghi là đã đổi. */
     private static final Map<String, String> SECRET = Map.of("passwordHash", "password");
 
     private static final String INSERT = "INSERT INTO data_changes (created_at, actor_id, actor_name, resource,"
@@ -171,7 +162,7 @@ class DataChangeRecorder implements PostUpdateEventListener, PostInsertEventList
         whole(event.getEntity(), event.getId(), event.getSession(), "(xoá)", null, false);
     }
 
-    /** Một dòng nhật ký cho cả bản ghi: thêm (giá trị mới = nhãn) hoặc xoá (giá trị cũ = nhãn). */
+    /** Ghi một dòng cho cả bản ghi được thêm hoặc xoá. */
     private void whole(Object entity, Object rawId, SharedSessionContractImplementor session, String field,
             String unused, boolean added) {
         Table table = entity.getClass().getAnnotation(Table.class);
@@ -202,11 +193,7 @@ class DataChangeRecorder implements PostUpdateEventListener, PostInsertEventList
         });
     }
 
-    /**
-     * Tên bảng của entity nếu nó được theo dõi, không thì {@code null}. Lấy {@code @Table} của lớp GỐC có bảng: tài khoản
-     * là kế thừa JOINED — thực thể thật là SchoolUser / SoUser / SystemUser mang bảng con (user_schools...), còn bảng
-     * được theo dõi là {@code users}; đọc bảng của lớp con thì mọi lần khoá, đổi vai, đổi mật khẩu đều mất vết (PQ-23).
-     */
+    /** Tên bảng của entity nếu được theo dõi, không thì {@code null}. Lấy bảng của lớp gốc vì tài khoản kế thừa JOINED. */
     static String resourceOf(Object entity) {
         Table table = null;
         for (Class<?> type = entity.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
@@ -233,7 +220,7 @@ class DataChangeRecorder implements PostUpdateEventListener, PostInsertEventList
         return false;
     }
 
-    /** Giá trị đọc được: tham chiếu thì tên / mã của bản ghi kia, enum thì tên hằng, còn lại chuỗi. */
+    /** Giá trị dạng chữ: liên kết thì lấy tên hoặc mã của bản ghi kia, enum thì lấy tên hằng. */
     private static String text(Object value) {
         if (value == null) {
             return null;
@@ -248,7 +235,7 @@ class DataChangeRecorder implements PostUpdateEventListener, PostInsertEventList
         return s.isBlank() ? null : s;
     }
 
-    /** Nhãn của một bản ghi: tên, không có thì mã, tên đăng nhập, cuối cùng là id. Danh mục tối thiểu: "mã · tên". */
+    /** Nhãn của một bản ghi: tên, không có thì mã, tên đăng nhập, cuối cùng là id. Danh mục tối thiểu hiện "mã · tên". */
     private static String label(Object entity) {
         Table table = entity.getClass().getAnnotation(Table.class);
         if (table != null && WHOLE_RECORD.contains(table.name())) {
@@ -257,7 +244,7 @@ class DataChangeRecorder implements PostUpdateEventListener, PostInsertEventList
                 Object name = entity.getClass().getMethod("getName").invoke(entity);
                 return code + " · " + name;
             } catch (ReflectiveOperationException ignored) {
-                // rơi xuống cách chung
+                // Không được thì dùng cách chung bên dưới.
             }
         }
         for (String getter : List.of("getName", "getFullName", "getCode", "getDocumentNo", "getUsername")) {
@@ -268,7 +255,7 @@ class DataChangeRecorder implements PostUpdateEventListener, PostInsertEventList
                     return v.toString();
                 }
             } catch (ReflectiveOperationException ignored) {
-                // Không có getter đó — thử cái kế.
+                // Không có hàm này thì thử hàm kế tiếp.
             }
         }
         try {

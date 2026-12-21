@@ -15,7 +15,7 @@ const TONES = {
   },
 };
 
-/** Khung chung của khối "bị trả lại" và "bị từ chối": biểu tượng tròn, tiêu đề, ai / lúc nào, lời nhắn nguyên văn. */
+/** Khung chung của khối "bị trả lại" và "bị từ chối". */
 function DecisionNotice({ tone, icon, title, meta, note }: {
   tone: keyof typeof TONES;
   icon: ReactNode;
@@ -42,7 +42,7 @@ function DecisionNotice({ tone, icon, title, meta, note }: {
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** "Lãnh đạo Sở trả lại · 30/11/2026 09:00" — lần gần nhất trong nhật ký duyệt; chưa có nhật ký thì không hiện. */
+/** Ai quyết định và lúc nào, lấy lần gần nhất trong nhật ký duyệt. Chưa có nhật ký thì không hiện. */
 function useDecisionMeta(resource: string | undefined, id: number | undefined, action: VoucherEventAction, verb: string) {
   const { data: events } = useVoucherEvents(resource ?? "", resource ? id : undefined);
   const last = [...(events ?? [])].reverse().find((e) => e.action === action);
@@ -52,20 +52,19 @@ function useDecisionMeta(resource: string | undefined, id: number | undefined, a
 }
 
 type NoticeProps = {
-  /** Phiếu có nhật ký duyệt (`voucher_events`). Đợt kiểm kê không có: để trống, truyền `by`. */
+  /** Resource có nhật ký duyệt (`voucher_events`). Không có thì để trống và truyền `by`. */
   resource?: string;
   id?: number;
   note: string;
-  /** "Phiếu", "Biên bản"… — chữ đầu câu tiêu đề. */
+  /** Chữ đầu câu tiêu đề, ví dụ "Phiếu", "Biên bản". */
   noun?: string;
-  /** Ai trả lại / từ chối, khi không có nhật ký duyệt để đọc. */
+  /** Người trả lại hoặc từ chối, dùng khi không có nhật ký duyệt. */
   by?: string;
 };
 
 /**
- * Khối "bị trả lại, cần sửa" đầu màn xem phiếu nháp bị người duyệt trả về. Màu tím — cùng màu nhãn "Bị trả về", khác
- * cam "chờ duyệt" và đỏ "từ chối": việc nằm lại ở người lập, không phải lỗi. Nói ai trả (vai trò, không nêu tên — như
- * dòng "Người duyệt"), lúc nào, và lời nhắn nguyên văn.
+ * Khối "bị trả lại, cần sửa" ở đầu màn xem phiếu nháp. Màu tím giống nhãn "Bị trả về".
+ * Chỉ ghi vai trò của người trả, không ghi tên.
  */
 export function ReturnedNotice({ resource, id, note, noun = "Phiếu", by }: NoticeProps) {
   const meta = useDecisionMeta(resource, id, "RETURN", "trả lại");
@@ -75,7 +74,7 @@ export function ReturnedNotice({ resource, id, note, noun = "Phiếu", by }: Not
   );
 }
 
-/** Khối "bị từ chối" — cùng khuôn khối trả lại, màu đỏ: phiếu dừng hẳn, không sửa trình lại được. */
+/** Khối "bị từ chối", màu đỏ. Phiếu dừng hẳn, không sửa để trình lại được. */
 export function RejectedNotice({ resource, id, note, noun = "Phiếu", by }: NoticeProps) {
   const meta = useDecisionMeta(resource, id, "REJECT", "từ chối");
   return (

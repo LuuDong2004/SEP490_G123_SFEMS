@@ -9,6 +9,7 @@ import { IconFilter } from "@/shared/components/data-table/icon-filter";
 import { useFillHeight } from "@/shared/hooks/use-fill-height";
 import { usePersistentState } from "@/shared/hooks/use-persistent-state";
 import { errorMessage } from "@/shared/lib/api-error";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { HelpHint } from "@/shared/components/form/help-hint";
 import { Badge } from "@/shared/ui/badge";
@@ -24,7 +25,6 @@ import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { TableEmpty } from "@/shared/components/data-table/table-empty";
 
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").toLowerCase();
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
 
 const LEVELS = [
@@ -34,7 +34,7 @@ const LEVELS = [
 ];
 
 type DataState = "none" | "partial" | "ready";
-/** Trường đang ở đâu trên đường nhập liệu: chưa nhập thiết bị → thiếu dữ liệu nền → đủ dữ liệu. */
+/** Tình trạng nhập liệu của trường: chưa nhập thiết bị, thiếu dữ liệu nền, đủ dữ liệu. */
 function dataState(r: SchoolStandardRow): DataState {
   if (!r.hasEquipment) return "none";
   return r.unknown > 0 ? "partial" : "ready";
@@ -42,7 +42,7 @@ function dataState(r: SchoolStandardRow): DataState {
 const STATE_LABEL: Record<DataState, string> = { none: "Chưa nhập thiết bị", partial: "Thiếu dữ liệu nền", ready: "Đủ dữ liệu" };
 const STATE_VARIANT: Record<DataState, "neutral" | "warning" | "success"> = { none: "neutral", partial: "warning", ready: "success" };
 
-// Hai nhóm lọc, không trộn: NHẬP LIỆU (trường đã có số liệu chưa) và KẾT QUẢ (trong số đã nhập, thiếu hay đủ).
+// Hai nhóm lọc: tình trạng nhập liệu, và kết quả đối chiếu của các trường đã nhập.
 const STATUS_FILTERS = [
   { value: "entered", group: "data", label: "Đã nhập thiết bị" },
   { value: "none", group: "data", label: "Chưa nhập thiết bị" },
@@ -66,14 +66,9 @@ function matches(r: SchoolStandardRow, f: StatusFilter) {
 }
 
 /**
- * Thiết bị dạy học tối thiểu trên ĐỊA BÀN — màn của Sở / UBND / quản trị.
- *
- * <p>MỘT bảng như mọi danh sách: hàng công cụ (ô tìm, nút chọn chế độ xem, nút lọc cấp học và tình trạng — số bên cạnh mục là số
- * trường —, bánh răng có Xuất Excel) và phân trang. Bấm một trường mở chuẩn của trường đó. Không có điều chuyển thiết bị
- * giữa các trường (ngoài phạm vi, trưởng nhóm 24/11/2026).
- *
- * <p>Mọi tỷ lệ chỉ tính trên trường ĐÃ nhập thiết bị: trường chưa nhập thì "thiếu" của nó là thiếu dữ
- * liệu, tính vào là cả địa bàn về 0%. Trường chưa nhập là một mục lọc riêng.
+ * Bảng thiết bị dạy học tối thiểu của các trường, cho Sở và quản trị viên. Bấm một trường thì mở chuẩn của trường
+ * đó.
+ * Mọi tỷ lệ chỉ tính trên trường đã nhập thiết bị. Trường chưa nhập là một mục lọc riêng.
  */
 export function StandardOverview({ onOpenSchool }: { onOpenSchool: (id: number) => void }) {
   const { open: notify } = useNotification();
@@ -92,8 +87,7 @@ export function StandardOverview({ onOpenSchool }: { onOpenSchool: (id: number) 
   const s = data && "rows" in data ? data : undefined;
   const all = useMemo(() => s?.rows ?? [], [s]);
 
-  // Chỉ những cấp học CÓ trường trong phạm vi người xem: UBND phường quản lý tiểu học, THCS — một mục
-  // "Trung học phổ thông" với 0 trường chỉ làm người ta tưởng mình quản cả THPT.
+  // Chỉ hiện những cấp học có trường trong phạm vi người xem.
   const ownLevels = useMemo(() => LEVELS.filter((l) => all.some((r) => r.levelCode === l.code)), [all]);
   const level = s && !ownLevels.some((l) => l.code === chosenLevel) ? "all" : chosenLevel;
   const showLevel = ownLevels.length > 1;
@@ -147,7 +141,6 @@ export function StandardOverview({ onOpenSchool }: { onOpenSchool: (id: number) 
     <div ref={fillBox.ref} style={{ height: fillBox.height }} className="flex min-h-0 flex-col">
       <section className="bg-card shadow-e1 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3">
-          {/* Ô tìm rộng cố định, chế độ xem đứng trước các nút lọc: đổi chế độ thì nút lọc tình trạng ẩn đi mà không ô nào xê dịch. */}
           <div className="relative w-full min-w-0 sm:w-80">
             <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input value={term} onChange={(e) => setTerm(e.target.value)} className="pl-9"
@@ -158,20 +151,18 @@ export function StandardOverview({ onOpenSchool }: { onOpenSchool: (id: number) 
               value={level === "all" ? null : level} onChange={(v) => setLevel(v ?? "all")}
               groups={[{ items: ownLevels.map((l) => ({ key: l.code, label: l.label, count: levelCounts[l.code] })) }]} />
           ) : null}
-          {/* Mặc định chỉ xem trường đã nhập thiết bị, không tính là đang lọc. Số bên cạnh mục là số trường. */}
+          {/* Mặc định chỉ xem trường đã nhập thiết bị, không tính là đang lọc. Số cạnh mục là số trường. */}
           <IconFilter icon={<ClipboardCheck />} label="tình trạng" baseline="entered" value={status} onChange={(v) => v && setStatus(v as StatusFilter)}
               groups={([["data", "Nhập liệu"], ["result", "Kết quả đối chiếu"]] as const).map(([group, heading]) => ({
                 heading,
                 items: STATUS_FILTERS.filter((f) => f.group === group).map((f) => ({ key: f.value, label: f.label, count: counts[f.value] })),
               }))} />
           <div className="flex items-center gap-3 sm:ms-auto">
-            {/* Con số chung của địa bàn: một dòng chữ, không cần cả một hàng ô chỉ số. */}
             <span className="text-muted-foreground text-sm whitespace-nowrap">
               Đáp ứng <span className="text-foreground font-semibold tabular-nums">{percent}%</span> · {num.format(entered.length)}/{num.format(inLevel.length)} trường đã nhập
             </span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                {/* Nút "Thao tác khác" */}
                 <Button type="button" variant="outline" size="icon" aria-label="Thao tác khác">
                   {exporting ? <Loader2 className="animate-spin" /> : <Settings />}
                 </Button>
@@ -208,7 +199,6 @@ export function StandardOverview({ onOpenSchool }: { onOpenSchool: (id: number) 
                     <TableRow key={r.schoolId} className={cn("group/row", LIFT_ROW, "cursor-pointer")} onClick={() => onOpenSchool(r.schoolId)}>
                       <TableCell className="text-muted-foreground ps-4 tabular-nums">{from + i + 1}</TableCell>
                       <TableCell className="whitespace-normal">
-                        {/* Chỉ tên trường, nhãn trạng thái đứng cạnh — không có dòng địa bàn bên dưới (ô tìm vẫn tìm theo địa bàn). */}
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="font-medium">{r.schoolName}</span>
                           {st === "partial" ? (

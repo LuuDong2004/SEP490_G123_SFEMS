@@ -11,10 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.util.List;
 
-/**
- * Payload tạo quy tắc chuẩn CSVC. {@code code}, {@code name} bỏ qua — máy chủ sinh từ loại, cấp, mức. Các điều kiện
- * để trống là không xét.
- */
+/** Payload tạo quy tắc chuẩn CSVC. Mã, tên do máy chủ sinh nên bỏ qua. Điều kiện để trống là không xét. */
 public record FacilityStandardRuleRequest(
         String code,
         String name,
@@ -41,7 +38,7 @@ public record FacilityStandardRuleRequest(
         @Text(value = FieldRule.SHORT_TEXT, label = "Điều, khoản")
         String legalBasis) implements CatalogInput {
 
-    /** Bản sao với mã, tên, thứ tự do máy chủ sinh. */
+    /** Bản sao mang mã, tên, thứ tự do máy chủ sinh. */
     FacilityStandardRuleRequest derived(String derivedCode, String derivedName, Integer order) {
         return new FacilityStandardRuleRequest(derivedCode, derivedName, order, active, note, roomType, levelCode,
                 tier, minCount, countPerClass, minRoomArea, areaPerStudent, minTotalArea, largeClassFrom,

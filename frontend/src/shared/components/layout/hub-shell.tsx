@@ -8,7 +8,7 @@ import { useAccessibleMenuItems } from "@/shared/components/layout/sidebar";
 import { cn } from "@/shared/lib/utils";
 
 
-/** Nhóm gốc có trang lối vào (`meta.hub`) chứa resource hiện tại — vd. Danh mục dùng chung. */
+/** Nhóm gốc có trang chung (`meta.hub`) chứa resource hiện tại, ví dụ Danh mục dùng chung. */
 function findHub(items: TreeMenuItem[], name: string | undefined) {
   if (!name) return undefined;
   const has = (n: TreeMenuItem): boolean => n.name === name || (n.children ?? []).some((c) => has(c as TreeMenuItem));
@@ -16,20 +16,9 @@ function findHub(items: TreeMenuItem[], name: string | undefined) {
 }
 
 /**
- * MỘT bàn làm việc cho các nhóm có nhiều mục nhỏ cùng dạng (Danh mục dùng chung), dùng cho
- * MỌI trang của nhóm — kể cả trang lối vào: cột trái luôn cùng một cách chia nhóm, không đổi
- * bố cục khi đi từ trang tìm sang một danh mục.
- *
- * Cột trái: lối vào "Tìm trong mọi danh mục" (tìm theo NỘI DUNG — không có ô lọc tên riêng,
- * hai ô tìm cạnh nhau là thừa), rồi các nhóm;
- * mỗi dòng mang SỐ MỤC đang dùng, hoặc chấm "trống" khi chưa khai báo gì — thứ người khai
- * báo cần biết mà không phải mở từng cái. Danh mục cố định (`meta.fixed`) không đếm.
- *
- * Cột phải: màn của mục đang chọn, trên đầu là một dòng "chỉ xem" khi tài khoản không
- * thêm được — cán bộ trường tra cứu danh mục do Sở khai báo, không nên phải đi tìm nút Thêm.
- *
- * Bọc quanh nội dung ở `Layout`; màn không thuộc nhóm như vậy thì trả nguyên `children`.
- * Chỉ các mục tài khoản mở được mới hiện (cùng bộ lọc với sidebar).
+ * Khung cho nhóm có nhiều mục nhỏ cùng dạng (Danh mục dùng chung). Cột trái là các nhóm kèm số mục đang dùng,
+ * cột phải là màn đang mở, có dòng "chỉ xem" khi tài khoản không thêm được.
+ * Màn không thuộc nhóm như vậy thì trả nguyên `children`.
  */
 export function HubShell({ children }: PropsWithChildren) {
   const { menuItems } = useMenu();
@@ -58,8 +47,7 @@ export function HubShell({ children }: PropsWithChildren) {
   const entry = [...entries.values()].find((n) => n.meta?.companion);
   const groups = ((hub.children ?? []) as TreeMenuItem[])
     .filter((g) => g.meta?.module)
-    // Danh mục CỐ ĐỊNH (giá trị theo quy định, không ai sửa — loại tài sản, chức vụ…) không lên cột trái:
-    // chúng chỉ là lựa chọn trong ô chọn của form; đường dẫn vẫn còn.
+    // Danh mục cố định (`meta.fixed`) không hiện ở cột trái vì không ai sửa, đường dẫn vẫn mở được.
     .map((g) => ({ g, list: ((g.children ?? []) as TreeMenuItem[]).filter((c) => c.route && !c.meta?.fixed) }))
     .filter((x) => x.list.length);
 
@@ -125,10 +113,9 @@ function HubRow({ item, label, active, withCount }: { item: TreeMenuItem; label:
   );
 }
 
-/** Số mục ĐANG DÙNG của một danh mục; chưa có mục nào thì báo "trống". */
+/** Số mục đang dùng của một danh mục, chưa có mục nào thì ghi "trống". */
 function CountBadge({ resource, extra }: { resource: string; extra?: { field: string; value: string }[] }) {
-  // Chỉ hỏi khi CHẮC có quyền đọc: lúc quyền còn đang tải, cây menu vẽ tạm cả mục sẽ bị ẩn —
-  // không gác thì mỗi mục đó bắn một request 403.
+  // Chỉ gọi khi chắc có quyền đọc. Lúc quyền đang tải, menu vẽ tạm cả mục sẽ bị ẩn và gọi sẽ ra lỗi 403.
   const canRead = useCan({ resource, action: "list" }).data?.can ?? false;
   const { result } = useList({
     resource,

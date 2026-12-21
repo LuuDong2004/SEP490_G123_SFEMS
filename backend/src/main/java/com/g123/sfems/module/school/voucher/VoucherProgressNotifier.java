@@ -12,15 +12,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Báo tiến độ của phiếu: phiếu vừa tới một bước duyệt thì báo những người duyệt được bước đó; phiếu duyệt xong
- * thì báo người trình. Trước đây chỉ có thông báo khi bị trả lại / từ chối ({@link VoucherDecisionNotifier}), nên
- * người duyệt không biết có việc, người lập không biết phiếu đã qua (E2E-05).
- *
- * <p>"Người duyệt được" là cùng một luật với {@link VoucherWorkflow#inTier} cộng mã quyền
- * {@code <loại phiếu>:approve}: bước TRƯỜNG — tài khoản của trường đó; bước CƠ QUAN QUẢN LÝ / CƠ QUAN NHẬN —
- * tài khoản của Sở quản lý trường (hoặc trường nhận). Chỉ tài khoản đang hoạt động.
- *
- * <p>Nghe đồng bộ như {@link VoucherDecisionNotifier}: thông báo là bản ghi, đi cùng giao dịch của việc trình / duyệt.
+ * Báo tiến độ của phiếu: tới một bước duyệt thì báo người duyệt được bước đó ({@link VoucherApprovers}),
+ * duyệt xong thì báo người trình. Nghe đồng bộ để thông báo nằm cùng giao dịch.
  */
 @Component
 class VoucherProgressNotifier {
@@ -38,7 +31,7 @@ class VoucherProgressNotifier {
         if (event.step() == null) {
             return;
         }
-        // Lãnh đạo một cơ sở chỉ nhận phiếu chỉ chạm cơ sở của mình (cùng luật với VoucherWorkflow.inTier).
+        // Lãnh đạo một cơ sở chỉ nhận phiếu chỉ thuộc cơ sở của mình, cùng luật với VoucherWorkflow.inTier.
         List<Long> recipients = approvers.of(event.resource(), event.step(), event.schoolId(), event.campuses());
         Long me = CurrentUser.id().orElse(null);
         String title = kind(event.resource()) + number(event.code()) + " chờ duyệt";
@@ -82,12 +75,12 @@ class VoucherProgressNotifier {
         };
     }
 
-    /** Phiếu vừa tới bước {@code step} (sau khi trình, hoặc sau khi bước trước duyệt). */
+    /** Phiếu vừa tới bước duyệt {@code step}. */
     record VoucherAwaiting(String resource, Long voucherId, String code, ApprovalStep step, Long schoolId,
             String schoolName, java.util.Set<Long> campuses) {
     }
 
-    /** Phiếu vừa qua bước duyệt cuối. {@code recipientId}: người trình, không có thì người lập. */
+    /** Phiếu vừa duyệt xong. {@code recipientId} là người trình, không có thì người lập. */
     record VoucherApproved(String resource, Long voucherId, String code, Long recipientId) {
     }
 }

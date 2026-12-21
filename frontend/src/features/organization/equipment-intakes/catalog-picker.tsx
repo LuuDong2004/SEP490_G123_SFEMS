@@ -48,14 +48,11 @@ import { TableEmpty } from "@/shared/components/data-table/table-empty";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 const ALL = "__all__";
-/** Một trang của hộp chọn — vừa đúng chiều cao bảng, không phải cuộn trong cuộn. */
+/** Số thiết bị mỗi lần tải. */
 const PAGE_SIZE = 20;
 
 
-/**
- * Chọn NHIỀU thiết bị trong danh mục một lượt. Mọi dòng thêm vào đều nhận về kho thiết bị của trường — ghi tăng không
- * chọn nơi nhận.
- */
+/** Hộp chọn một hoặc nhiều thiết bị trong danh mục. Thiết bị ghi tăng luôn nhận về kho của trường. */
 export function CatalogPickerDialog({
   open,
   onOpenChange,
@@ -69,55 +66,46 @@ export function CatalogPickerDialog({
   body,
   size = "picker",
 }: {
-  /** Cỡ hộp: `wide` khi thân thay thế là một bảng nhiều cột (bảng định mức của đề xuất mua sắm). */
+  /** Cỡ hộp: `wide` khi phần thân thay thế là bảng nhiều cột (bảng định mức của đề xuất mua sắm). */
   size?: "picker" | "wide";
   title?: string;
   description?: string;
-  /** Dải trên đầu hộp, dưới tiêu đề (vd. tab "Theo định mức" / "Toàn bộ danh mục" của đề xuất mua sắm). */
+  /** Dải trên đầu hộp, ví dụ tab "Theo định mức", "Toàn bộ danh mục" của đề xuất mua sắm. */
   header?: ReactNode;
-  /** Có thì thay CẢ phần chọn từ danh mục (lọc, bảng, phân trang, nút) — một tab khác của cùng hộp. */
+  /** Có thì thay cả phần chọn từ danh mục. */
   body?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   schoolId: number | null;
-  /** Mặt hàng đã có dòng trong phiếu — vẫn hiện nhưng không tick lại được. */
+  /** Thiết bị đã có dòng trong phiếu, vẫn hiện nhưng không chọn lại được. */
   exclude: Set<number>;
   onPick: (rows: PickedCatalog[], roomId: number | null) => void;
-  /**
-   * `single` cho ô Thiết bị của một dòng đã có: chọn một là đóng ngay.
-   */
+  /** `single`: chọn một là đóng ngay, dùng cho ô Thiết bị của một dòng đã có. */
   mode?: "single" | "multi";
 }) {
   const single = mode === "single";
   const [term, setTerm] = useState("");
   const [applied, setApplied] = useState("");
-  // Gõ là lọc: áp từ khoá sau 300 ms ngừng gõ — khỏi bấm "Tìm", và không gửi một request mỗi phím.
+  // Lọc sau khi ngừng gõ 300 ms.
   useEffect(() => {
     const t = setTimeout(() => setApplied(term.trim()), 300);
     return () => clearTimeout(t);
   }, [term]);
   const [typeId, setTypeId] = useState<string>(ALL);
   const [subjectId, setSubjectId] = useState<string>(ALL);
-  // Cấp học: mặc định đúng cấp của trường — danh mục có 1.700 thiết bị của cả ba cấp, và một trường
-  // THCS chọn nhầm thiết bị "TH-…" thì định mức của nó không bao giờ được tính. Trường đã có cấp học
-  // thì KHÔNG đổi được (cấp của trường thắng mọi lựa chọn); chỉ trường chưa khai cấp mới được chọn.
+  // Cấp học mặc định theo trường. Trường đã có cấp học thì không đổi được, trường chưa khai cấp mới được chọn.
   const { result: school } = useOne<any>({ resource: "schools", id: schoolId ?? "", queryOptions: { enabled: open && !!schoolId } });
   const schoolLevel = school?.educationLevel?.id ? String(school.educationLevel.id) : null;
   const [levelPick, setLevelPick] = useState<string | null>(null);
   const levelId = schoolLevel ?? levelPick ?? ALL;
-  // Hàng ghi tăng luôn về KHO THIẾT BỊ của trường (mỗi trường một kho) — không có ô "Nhận vào" để chọn. Không tìm thấy kho thì để trống: máy chủ coi là trong kho.
+  // Thiết bị ghi tăng luôn về kho của trường. Không tìm thấy kho thì để trống, backend coi là trong kho.
   const [roomId, setRoomId] = useState<string>("");
   const [selected, setSelected] = useState<Map<number, PickedCatalog>>(new Map());
   const [creating, setCreating] = useState(false);
   const [addingOwn, setAddingOwn] = useState(false);
 
-  // Thêm mặt hàng mới ngay tại đây thay vì bắt rời phiếu đi mở màn danh mục:
-  // người nhận hàng phát hiện thiếu mặt hàng đúng lúc đang gõ phiếu, và bỏ
-  // phiếu đang dở để đi nơi khác là lúc dữ liệu bị nhập sai cho xong.
-  //
-  // Danh mục do SỞ sở hữu, trường chỉ đọc — nên nút này chỉ hiện với tài khoản
-  // thật sự có `equipment_catalogs:write`. Không gác thì cán bộ trường bấm vào
-  // rồi ăn 403, tệ hơn là không thấy nút.
+  // Thêm thiết bị mới ngay tại đây để không phải rời phiếu đang lập.
+  // Danh mục do Sở sở hữu nên nút này chỉ hiện khi có quyền `equipment_catalogs:write`.
   const mayCreate = useCan({ resource: "equipment_catalogs", action: "create" }).data?.can ?? false;
 
   const reset = () => {
@@ -151,12 +139,12 @@ export function CatalogPickerDialog({
   const { result: rooms } = useList<any>({
     resource: "rooms",
     pagination: { pageSize: 200 },
-    // Phòng ngừng sử dụng không nhận hàng mới.
+    // Phòng ngừng sử dụng không nhận hàng.
     filters: schoolId ? [{ field: "school.id", operator: "eq", value: schoolId }, { field: "active", operator: "eq", value: true }] : [],
     sorters: [{ field: "name", order: "asc" }],
     queryOptions: { enabled: open && !!schoolId },
   });
-  // Kho của trường: phòng loại KHO — cùng quy tắc `isStoreroom` ở máy chủ; không có mã loại thì theo tên.
+  // Kho của trường: phòng loại KHO, cùng quy tắc `isStoreroom` ở backend. Không có mã loại thì theo tên.
   useEffect(() => {
     if (!open || roomId) return;
     const list: any[] = rooms?.data ?? [];
@@ -174,17 +162,17 @@ export function CatalogPickerDialog({
       ...(applied ? [{ field: "q", operator: "eq" as const, value: applied }] : []),
       ...(typeId !== ALL ? [{ field: "equipmentType.id", operator: "eq" as const, value: typeId }] : []),
       ...(subjectId !== ALL ? [{ field: "subject.id", operator: "eq" as const, value: subjectId }] : []),
-      // Trường đã có cấp học: KHÔNG gửi lọc cấp — máy chủ tự giới hạn đúng cấp của trường (`levelScope`) mà vẫn giữ
-      // thiết bị không gắn cấp và thiết bị ngoài danh mục của trường; so bằng cấp ở đây làm mất hai loại đó (B02).
+      // Trường đã có cấp học thì không gửi lọc cấp: backend tự giới hạn theo cấp của trường (`levelScope`)
+      // và vẫn giữ thiết bị không gắn cấp, thiết bị ngoài danh mục của trường.
       ...(!schoolLevel && levelId !== ALL ? [{ field: "educationLevel.id", operator: "eq" as const, value: levelId }] : []),
     ],
     pagination: { pageSize: PAGE_SIZE },
     sorters: [{ field: "name", order: "asc" }],
-    // Giữ kết quả cũ trong lúc chờ kết quả mới: bảng không nháy trống, hộp không co giật khi gõ.
+    // Giữ kết quả cũ trong lúc chờ để bảng không nháy.
     queryOptions: { enabled: open && !body, placeholderData: keepPreviousData },
   });
 
-  // Cuộn tới cuối bảng là tải thêm — danh mục hơn 1.700 thiết bị, không bắt bấm "Sau" từng trang.
+  // Cuộn tới cuối bảng thì tải thêm.
   const rows = useMemo(() => (result.data?.pages ?? []).flatMap((p) => (p.data ?? []) as PickedCatalog[]), [result.data]);
   const total = result.data?.pages?.[0]?.total ?? 0;
   const loadMoreRef = useInfiniteScroll({
@@ -196,7 +184,7 @@ export function CatalogPickerDialog({
 
   function toggle(row: PickedCatalog) {
     if (exclude.has(row.id)) return;
-    // Chọn một: bấm vào dòng là xong, không bắt bấm thêm nút xác nhận.
+    // Chế độ chọn một: bấm dòng là xong.
     if (single) {
       onPick([row], null);
       reset();
@@ -221,18 +209,14 @@ export function CatalogPickerDialog({
       <DialogContent size={size}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          {/* Giữ cho trình đọc màn hình (Radix cần một mô tả), ẩn khỏi mắt: bốn dòng chữ giải thích
-              chiếm mất chỗ của chính cái bảng người ta mở hộp này để nhìn. */}
+          {/* Radix cần mô tả cho trình đọc màn hình, ẩn khỏi giao diện. */}
           <DialogDescription className="sr-only">{description}</DialogDescription>
         </DialogHeader>
         {header}
         {body ?? (
         <>
 
-        {/* Một hàng lọc: ô tìm (gõ là lọc), hai ô chọn loại / môn; nút thêm thiết bị đứng cuối hàng vì
-            người ta chỉ cần nó đúng lúc tìm không ra.
-            Ô tìm là <div> chứ không phải <form>: hộp này mở TRONG form phiếu
-            nhập, và một form lồng trong form thì Enter ở đây submit cả phiếu. */}
+        {/* Hàng lọc. Ô tìm là <div>, không phải <form>, vì hộp này mở bên trong form phiếu. */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-80 max-w-full">
             <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
@@ -240,7 +224,7 @@ export function CatalogPickerDialog({
               value={term}
               onChange={(e) => setTerm(e.target.value)}
               onKeyDown={(e) => {
-                // Enter ở đây không được submit form phiếu bên ngoài; áp ngay khỏi chờ.
+                // Enter áp từ khoá ngay và không submit form phiếu bên ngoài.
                 if (e.key === "Enter") {
                   e.preventDefault();
                   setApplied(term.trim());
@@ -251,12 +235,8 @@ export function CatalogPickerDialog({
               aria-label="Tìm thiết bị"
             />
           </div>
-          {/* Trường đã có cấp học thì KHÔNG có ô chọn cấp: thiết bị của cấp khác không ghi tăng được cho
-              trường này (máy chủ cũng không trả về và từ chối khi lưu). Ô chọn chỉ còn với trường chưa
-              khai cấp học. */}
-          {/* Một nút "Bộ lọc" gom cấp học, loại, môn (trưởng nhóm 13/11/2026) — ba nút biểu tượng không ai đoán ra. */}
-          {/* Hai cột thay vì ba danh sách chồng nhau (trưởng nhóm 13/11/2026: "dài ngoằng"): trái là cấp học + loại
-              thiết bị, phải là môn học — danh sách dài nhất, cao bằng cột trái và cuộn bên trong. */}
+          {/* Trường đã có cấp học thì không có ô chọn cấp, backend cũng từ chối thiết bị của cấp khác. */}
+          {/* Bộ lọc hai cột: cấp học và loại thiết bị bên trái, môn học bên phải. */}
           <FilterButton modal count={[schoolLevel ? ALL : levelId, typeId, subjectId].filter((v) => v !== ALL).length}
             contentClassName="w-[38rem]"
             onClear={() => {
@@ -273,7 +253,6 @@ export function CatalogPickerDialog({
                   </FilterField>
                 )}
                 <FilterField label="Loại thiết bị" icon={Boxes} active={typeId !== ALL}>
-                  {/* Loại thiết bị chỉ khoảng mười mục: hiện đủ, không cuộn lưng chừng. */}
                   <ChoiceList value={typeId === ALL ? null : typeId} onChange={(v) => setTypeId(v ?? ALL)} columns={1}
                     className="max-h-none"
                     options={(types?.data ?? []).map((t: any) => ({ value: String(t.id), label: t.name }))} />
@@ -287,17 +266,13 @@ export function CatalogPickerDialog({
             </div>
           </FilterButton>
           {mayCreate ? (
-            // Nút "Thêm vào danh mục"
             <Button type="button" variant="outline" className="ms-auto" onClick={() => setCreating(true)}>
               <Plus />
               Thêm vào danh mục
             </Button>
           ) : (
-            // Trường không ghi danh mục của Sở, nhưng thêm được thiết bị NGOÀI danh mục của riêng mình.
-            // Nhãn ngắn: hàng này còn ô tìm và các ô lọc. Lời giải thích nằm sau dấu "?" cạnh nút — không
-            // dùng chú thích tự bật khi rê chuột qua nút (nó che mất ô lọc bên cạnh mỗi lần lướt qua).
+            // Trường không ghi danh mục của Sở nhưng thêm được thiết bị ngoài danh mục của riêng mình.
             <span className="ms-auto flex items-center gap-1.5">
-              {/* Nút "Thêm ngoài danh mục" */}
               <Button type="button" variant="outline" onClick={() => setAddingOwn(true)}>
                 <Plus />
                 Thêm ngoài danh mục
@@ -309,16 +284,13 @@ export function CatalogPickerDialog({
           )}
         </div>
 
-        {/* Chiều cao CỐ ĐỊNH, không max-h: lọc ra ít dòng thì bảng chừa trống chứ hộp không co lại.
-            Cột cố định (`table-fixed`), tên dài thì cắt bớt — không cuộn ngang (trưởng nhóm 14/11/2026). */}
+        {/* Chiều cao cố định để hộp không co lại khi lọc ra ít dòng. */}
         <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-md border [&>[data-slot=table-container]]:overflow-visible [&_tbody_tr:last-child]:border-b">
           <Table className="table-fixed">
             <TableHeader className="bg-surface-subtle sticky top-0 z-10">
               <TableRow>
                 <TableHead className="w-10">
-                  {/* Chỉ cộng / trừ các dòng của TRANG NÀY. Thay cả Map bằng trang hiện tại thì
-                      tích ở trang 2 xoá sạch thứ đã chọn ở trang 1 — người dùng không thấy, vì
-                      những dòng ấy không nằm trên màn. */}
+                  {/* Chỉ chọn hoặc bỏ các dòng đang hiện, giữ các dòng đã chọn ngoài danh sách này. */}
                   <Checkbox
                     checked={pickable.length > 0 && pickable.every((r) => selected.has(r.id))}
                     onCheckedChange={(v) =>
@@ -333,20 +305,16 @@ export function CatalogPickerDialog({
                 </TableHead>
                 <TableHead className="w-36">Mã DM thiết bị</TableHead>
                 <TableHead>Thiết bị</TableHead>
-                {/* Không có cột Loại thiết bị và Môn học: hai ô lọc ngay trên bảng đã là hai cột đó,
-                    và chúng đẩy cột Thiết bị — thứ người ta thực sự đọc để chọn — bị cắt mất chữ. */}
                 <TableHead className="w-24">ĐVT</TableHead>
                 <TableHead className="w-28">Quản lý</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.length === 0 ? (
-                // Tìm không ra: mời thêm ngay làm thiết bị ngoài danh mục (tên điền sẵn từ khoá vừa gõ) — nút đứng giữa
-                // khung trống, chỗ mắt người dùng đang nhìn, không phải một dòng chữ nhỏ dưới bảng.
+                // Tìm không ra thì mời thêm làm thiết bị ngoài danh mục, tên điền sẵn từ khoá vừa gõ.
                 <TableEmpty colSpan={5} loading={query.isLoading} filtered={!!applied}
                   title={applied ? <>Không có “{applied}” trong danh mục</> : <>Không có thiết bị nào phù hợp.</>}
                   action={mayCreate ? undefined : (
-                    // Nút "Thêm ngoài danh mục"
                     <Button type="button" variant="outline" onClick={() => setAddingOwn(true)}>
                       <Plus />
                       Thêm ngoài danh mục
@@ -409,7 +377,6 @@ export function CatalogPickerDialog({
           ) : null}
         </div>
 
-        {/* Một thanh dưới: số đã tải bên trái; số đã chọn và hai nút bên phải. */}
         <div className="flex flex-wrap items-center gap-3 border-t pt-4">
           {total > 0 ? (
             <span className="text-muted-foreground text-sm">
@@ -422,12 +389,10 @@ export function CatalogPickerDialog({
                 Đã chọn <span className="text-foreground font-semibold tabular-nums">{selected.size}</span>
               </span>
             )}
-            {/* Nút "Huỷ" */}
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Huỷ
             </Button>
             {single ? null : (
-              // Nút "Thêm / thiết bị"
               <Button
                 type="button"
                 className="min-w-28"
@@ -449,7 +414,7 @@ export function CatalogPickerDialog({
           initialName={applied}
           onCreated={(row) => {
             setAddingOwn(false);
-            // Vừa thêm xong thì chọn luôn — không ai mở hộp này để thêm rồi thôi.
+            // Vừa thêm xong thì chọn luôn.
             if (single) { onPick([row], null); reset(); }
             else setSelected((prev) => new Map(prev).set(row.id, row));
             void query.refetch?.();
@@ -461,7 +426,7 @@ export function CatalogPickerDialog({
           types={types?.data ?? []}
           onCreated={(row) => {
             setCreating(false);
-            // Vừa tạo xong thì chọn luôn — không ai mở hộp này để tạo rồi thôi.
+            // Vừa thêm xong thì chọn luôn.
             if (single) { onPick([row], null); reset(); }
             else setSelected((prev) => new Map(prev).set(row.id, row));
             void query.refetch?.();
@@ -475,17 +440,9 @@ export function CatalogPickerDialog({
 }
 
 /**
- * Tạo nhanh một mặt hàng ngay trong lúc lập phiếu.
- *
- * <p>Chỉ hỏi những gì KHÔNG suy ra được và những gì phiếu cần ngay: mã, tên,
- * đơn vị tính, cách quản lý, loại tài sản. Phần còn lại của hồ sơ mặt hàng —
- * môn học, khối lớp, căn cứ thông tư, định mức — để màn danh mục làm cho tử
- * tế; nhét cả hai mươi ô vào đây thì người ta bấm bừa cho xong để quay lại
- * phiếu đang dở.
- *
- * <p>Ba ô có dấu sao là vì phiếu sẽ hỏi lại chúng ở bước trình: đơn vị tính
- * nằm trong {@code Equipment.missingProfile()}, và cách quản lý quyết định
- * dòng sinh ra tài sản hay cộng tồn kho.
+ * Hộp tạo nhanh một thiết bị danh mục trong lúc lập phiếu, chỉ hỏi mã, tên, đơn vị tính, cách quản lý, loại thiết
+ * bị.
+ * Đơn vị tính và cách quản lý bắt buộc vì lúc trình phiếu sẽ cần (`Equipment.missingProfile()`).
  */
 function NewCatalogDialog({
   open,
@@ -635,9 +592,7 @@ function NewCatalogDialog({
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
         <DialogFooter>
-          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
-          {/* Nút "Lưu và chọn" */}
           <Button
             type="button"
             disabled={busy || !code.trim() || !name.trim() || !unitId || !!codeError || !!nameError}

@@ -34,17 +34,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Lớp học. Quy tắc riêng: giáo viên chủ nhiệm và phòng học phải cùng trường với lớp; tên lớp chỉ
- * duy nhất trong (trường, năm học).
+ * Nghiệp vụ lớp học. Giáo viên chủ nhiệm và phòng học phải cùng trường với lớp, tên lớp không trùng trong một năm học
+ * của trường.
  */
 @Service
 public class SchoolClassService
         extends SchoolOwnedService<SchoolClass, SchoolClassRequest, SchoolClassPatchRequest> {
 
     private static final Pattern TRAILING_NUMBER = Pattern.compile("(\\d{1,6})$");
-    /** Lớp đặt theo chữ — 6A, 6B, 6C: chữ cuối ngay sau số khối là thứ tự. */
+    /** Lớp đặt tên theo chữ: 6A, 6B, 6C. */
     private static final Pattern TRAILING_LETTER = Pattern.compile("\\d([A-Za-z])$");
-    /** Số khối ở đầu tên lớp, ngay trước chữ: 6A1 → 6, 10C2 → 10. */
+    /** Số khối ở đầu tên lớp: 6A1 là 6, 10C2 là 10. */
     private static final Pattern LEADING_GRADE = Pattern.compile("^(\\d{1,2})[A-Za-z]");
     private static final Pattern GRADE_NAME_NUMBER = Pattern.compile("(\\d{1,2})$");
 
@@ -89,7 +89,7 @@ public class SchoolClassService
 
     @Override
     protected void applyUpdateOwned(SchoolClass item, SchoolClassPatchRequest request) {
-        // Ghi lần sửa cuối vào hồ sơ năm học đã xác nhận — cả năm cũ lẫn năm chuyển sang.
+        // Ghi nhận sửa cho cả năm học cũ và năm học chuyển sang.
         guardYear(item);
         if (request.grade() != null && request.grade().id() != null) {
             item.setGrade(grades.get(request.grade().id()));
@@ -99,7 +99,7 @@ public class SchoolClassService
             item.setSchoolYear(schoolYears.get(request.schoolYear().id()));
         }
         if (request.studentCount() != null && !request.studentCount().equals(item.getStudentCount())) {
-            // Lớp đã có danh sách học sinh: sĩ số tự đếm từ danh sách (304), không sửa tay.
+            // Lớp có danh sách học sinh thì sĩ số tự đếm, không sửa tay.
             if (hasStudents(item)) {
                 throw new FieldValidationException("studentCount",
                         "Lớp đã có danh sách học sinh — sĩ số tự đếm từ danh sách, không sửa tay");
@@ -115,7 +115,7 @@ public class SchoolClassService
         if (request.sortOrder() == null && (request.grade() != null || request.code() != null)) {
             item.setSortOrder(autoOrder(item));
         }
-        // Chỉ kiểm khi ô liên quan vừa gửi: lớp cũ lệch luật vẫn sửa được sĩ số, phòng…
+        // Chỉ kiểm khi ô liên quan được gửi, để lớp cũ chưa đúng quy tắc vẫn sửa được ô khác.
         if (request.code() != null || request.grade() != null) {
             requireCodeFitsGrade(item);
         }
@@ -125,7 +125,7 @@ public class SchoolClassService
         guardYear(item);
     }
 
-    /** Tên lớp mở đầu bằng số (6A1, 10C2): số đó phải là số của khối — 7A1 nằm trong Lớp 6 là gõ nhầm. */
+    /** Tên lớp bắt đầu bằng số thì số đó phải khớp khối, ví dụ 7A1 không nằm trong khối 6. */
     private static void requireCodeFitsGrade(SchoolClass item) {
         Integer gradeNo = gradeNumber(item.getGrade());
         Matcher m = item.getCode() == null ? null : LEADING_GRADE.matcher(item.getCode().trim());
@@ -138,7 +138,7 @@ public class SchoolClassService
         }
     }
 
-    /** Số của khối: mã chương trình (6) hoặc số cuối tên ("Lớp 6"); không đọc được thì không kiểm. */
+    /** Số của khối, lấy từ mã chương trình hoặc số cuối tên khối. Không đọc được thì trả null và không kiểm. */
     private static Integer gradeNumber(Grade grade) {
         if (grade == null) {
             return null;
@@ -151,7 +151,7 @@ public class SchoolClassService
         return m != null && m.find() ? Integer.parseInt(m.group(1)) : null;
     }
 
-    /** Một giáo viên chủ nhiệm nhiều nhất một lớp trong một năm học của trường. */
+    /** Một giáo viên chủ nhiệm nhiều nhất một lớp trong một năm học. */
     private void requireOneHomeroom(SchoolClass item) {
         if (item.getHomeroomTeacher() == null || item.getSchoolYear() == null
                 || Boolean.FALSE.equals(item.getActive())) {
@@ -186,7 +186,7 @@ public class SchoolClassService
         guardYear(item);
     }
 
-    /** Lớp đã có ít nhất một học sinh trong danh sách (kể cả học sinh ngừng) — sĩ số khi đó tự đếm. */
+    /** Lớp đã có học sinh trong danh sách, kể cả học sinh ngừng học. */
     private boolean hasStudents(SchoolClass item) {
         return item.getId() != null && jdbc != null && Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM students WHERE class_id = ?)", Boolean.class, item.getId()));
@@ -194,13 +194,12 @@ public class SchoolClassService
 
     private JdbcTemplate jdbc;
 
-    /** Tiêm qua setter như {@link SchoolYearLock}: hỏi danh sách học sinh của lớp mà không phụ thuộc lát học sinh. */
     @Autowired
     void setJdbc(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
-    /** Lớp là dữ liệu của năm học: không khoá, hồ sơ năm học đã xác nhận ghi lần sửa cuối. */
+    /** Ghi lần sửa cuối vào hồ sơ năm học nếu trường đã xác nhận năm học đó. Không chặn sửa. */
     private void guardYear(SchoolClass item) {
         if (yearLock == null || item.getSchool() == null || item.getSchoolYear() == null) {
             return;
@@ -218,10 +217,7 @@ public class SchoolClassService
         this.yearLock = yearLock;
     }
 
-    /**
-     * Khối phải thuộc cấp học của trường: THCS chỉ có lớp 6–9. Trường hoặc khối chưa khai cấp học
-     * thì không chặn — không có gì để đối chiếu.
-     */
+    /** Khối phải thuộc cấp học của trường. Trường hoặc khối chưa khai cấp học thì bỏ qua. */
     private static void requireGradeFitsSchool(SchoolClass item) {
         EducationLevel schoolLevel = item.getSchool().getEducationLevel();
         EducationLevel gradeLevel = item.getGrade().getEducationLevel();
@@ -232,9 +228,8 @@ public class SchoolClassService
     }
 
     /**
-     * Thứ tự mặc định = khối × 100 + số cuối tên lớp (6A1 → 601, 10C12 → 1012), để danh sách đứng
-     * theo khối rồi theo lớp mà người nhập không phải gõ thứ tự. Gom nhóm theo khối trên màn hình
-     * dựa vào chính thứ tự này — sắp theo tên thì "Lớp 10A1" đứng trước "Lớp 6A1".
+     * Thứ tự mặc định là khối nhân 100 cộng số cuối tên lớp (6A1 là 601, 10C12 là 1012).
+     * Nhờ vậy danh sách đứng theo khối, không bị "Lớp 10A1" xếp trước "Lớp 6A1".
      */
     private static Integer autoOrder(SchoolClass item) {
         Integer gradeOrder = item.getGrade() == null ? null : item.getGrade().getSortOrder();
@@ -247,7 +242,7 @@ public class SchoolClassService
         return (gradeOrder == null ? 0 : gradeOrder) * 100 + index;
     }
 
-    /** Lọc thêm: {@code grade.id}, {@code schoolYear.id}, {@code homeroomTeacher.id}, {@code room.id}. */
+    /** Lọc thêm theo khối, năm học, giáo viên chủ nhiệm và phòng. */
     @Override
     protected Specification<SchoolClass> ownedFilters(ListParams params) {
         return Specification.allOf(List.of(
@@ -257,10 +252,7 @@ public class SchoolClassService
                 CatalogSpecifications.<SchoolClass>referenceFilter(params, "room")));
     }
 
-    /**
-     * Tên lớp trùng trong CÙNG trường và CÙNG năm học — "6A1" năm nay và năm sau là hai lớp. Câu
-     * mặc định của lớp nền chỉ xét trường, và với nhiều năm học nó gặp nhiều dòng.
-     */
+    /** Chỉ trùng khi cùng trường và cùng năm học, "6A1" của năm sau là lớp khác. */
     @Override
     protected Optional<SchoolClass> findSameCode(SchoolClass item, String code) {
         if (item.getSchoolYear() == null) {
@@ -271,11 +263,9 @@ public class SchoolClassService
     }
 
     /**
-     * Thêm nhanh N lớp một khối: tiền tố + số thứ tự (6A1…6A4). Lớp đã có trong năm học thì bỏ
-     * qua. Mỗi lớp đi qua đúng {@link #create} — cùng kiểm tra, cùng phạm vi ghi — trong một giao
-     * dịch: hỏng một lớp thì không lớp nào được thêm.
+     * Thêm nhanh nhiều lớp cùng khối trong một giao dịch, lớp đã có trong năm học thì bỏ qua.
      *
-     * @return các lớp vừa thêm (không gồm lớp đã có)
+     * @return các lớp vừa thêm, không gồm lớp đã có
      */
     @Transactional
     public List<SchoolClass> createMany(SchoolClassBulkRequest request) {
@@ -295,14 +285,13 @@ public class SchoolClassService
             try {
                 created.add(create(one));
             } catch (ConflictException alreadyThere) {
-                // Lớp này đã có trong năm học: bỏ qua. Kiểm trùng chạy TRƯỚC khi lưu nên chưa
-                // có gì phải lùi lại.
+                // Lớp đã có thì bỏ qua. Kiểm trùng chạy trước khi lưu nên giao dịch chưa bị hỏng.
             }
         }
         return created;
     }
 
-    /** 1 → A, 2 → B … 26 → Z. Ngoài khoảng đó bị chặn ở {@link #createMany} trước khi tới đây. */
+    /** Đổi số thứ tự thành chữ: 1 là A, 26 là Z. {@link #createMany} đã chặn số ngoài khoảng. */
     private static String letterOf(int n) {
         return String.valueOf((char) ('A' + n - 1));
     }
@@ -314,7 +303,7 @@ public class SchoolClassService
             throw new FieldValidationException("homeroomTeacher",
                     "%s không phải giáo viên — chủ nhiệm phải là giáo viên".formatted(teacher.getName()));
         }
-        // Cán bộ đã nghỉ không nhận chủ nhiệm mới (TC-T10). Lớp đã có chủ nhiệm đó từ trước vẫn sửa được ô khác.
+        // Cán bộ đã nghỉ không nhận chủ nhiệm mới, lớp đã có chủ nhiệm đó thì vẫn sửa được ô khác.
         boolean unchanged = teacher != null && item.getHomeroomTeacher() != null
                 && teacher.getId().equals(item.getHomeroomTeacher().getId());
         if (teacher != null && !unchanged && !Boolean.TRUE.equals(teacher.getActive())) {
@@ -336,7 +325,6 @@ public class SchoolClassService
 
     private CampusScope campusScope;
 
-    /** Tiêm qua setter — phạm vi cơ sở (270), xem {@link CampusScope}. */
     @Autowired
     void setCampusScope(CampusScope campusScope) {
         this.campusScope = campusScope;

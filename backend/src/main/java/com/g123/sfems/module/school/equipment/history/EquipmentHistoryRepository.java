@@ -4,7 +4,7 @@ import com.g123.sfems.domain.school.equipment.EquipmentHistory;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-/** Không có phạm vi riêng: ai đọc được thiết bị thì đọc được lịch sử của nó — kiểm ở controller. */
+/** Không tự lọc phạm vi. Quyền xem theo thiết bị, kiểm ở {@code EquipmentHistoryController}. */
 public interface EquipmentHistoryRepository extends JpaRepository<EquipmentHistory, Long> {
 
     List<EquipmentHistory> findByEquipmentIdOrderByCreatedAtDescIdDesc(Long equipmentId);

@@ -30,20 +30,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Chuẩn tối thiểu THEO NĂM HỌC, theo TỪNG ĐIỂM TRƯỜNG (docs/du-lieu-theo-nam-hoc.md §2.B, §7, §8 bước 2–4).
- *
- * <p>Khác {@link AdequacyService} (số "dùng được" của hôm nay, cả trường) ở ba chỗ:
+ * Tính mức đáp ứng chuẩn tối thiểu theo năm học và theo từng cơ sở. Khác {@link AdequacyService} ở chỗ:
  * <ul>
- *   <li><b>Năm học:</b> lớp, sĩ số của năm đó; giáo viên theo PHÂN CÔNG của năm đó (277); thiết bị TẠI NGÀY CẮT dựng
- *       lại từ {@code equipment_history}. Năm hiện tại cắt lúc này; năm đã qua cắt ở lần hoàn tất kiểm kê cuối cùng
- *       của trường trong năm đó (số đã qua kiểm đếm), trường chưa kiểm kê năm đó thì cuối ngày kết thúc năm học
- *       (trưởng nhóm 25/11/2026, thay bản chốt). Phòng theo hiện trạng (loại B, không có lịch sử theo năm).</li>
- *   <li><b>Đang có:</b> mọi thiết bị đã ghi tăng, còn trên sổ tại ngày cắt. Mất (kiểm kê kết
- *       luận) đã ra khỏi sổ nên không tính vào số đang có, chỉ hiện ở cột riêng.</li>
- *   <li><b>Điểm trường:</b> mỗi điểm tính đủ / thiếu riêng; tổng trường là CỘNG các điểm — thừa điểm này không bù thiếu
- *       điểm kia (§7).</li>
+ *   <li>lớp, sĩ số và phân công giáo viên lấy của năm học được chọn, phòng lấy theo hiện trạng</li>
+ *   <li>thiết bị lấy tại ngày cắt của năm học, dựng lại từ {@code equipment_history} (xem {@link #equipmentAt})</li>
+ *   <li>mỗi cơ sở tính đủ, thiếu riêng, số của cả trường là tổng các cơ sở nên cơ sở này thừa không bù cơ sở kia
+ *       thiếu</li>
  * </ul>
- * Thiết bị thuộc điểm trường theo phòng hiện tại của nó (không phòng → cơ sở chính).
  */
 @Service
 @Transactional(readOnly = true)
@@ -62,11 +55,9 @@ public class YearAdequacyService {
         this.adjustmentSources = adjustmentSources;
     }
 
-    // ------------------------------------------------------------------ kiểu dữ liệu
-
     public record Year(Long id, String code, String name, LocalDate start, LocalDate end, boolean current) {
 
-        /** Ngày cắt: cuối ngày kết thúc năm học; năm hiện tại là lúc này. */
+        /** Ngày cắt số liệu: năm học hiện tại là lúc này, năm đã qua là hết ngày kết thúc năm học. */
         Instant cutoff() {
             return current ? Instant.now() : end.plusDays(1).atStartOfDay(VN).toInstant();
         }
@@ -75,18 +66,18 @@ public class YearAdequacyService {
     public record CampusRef(Long id, String name, boolean primary) {
     }
 
-    /** Điều chỉnh của trường áp lên một dòng (bước 3) — số "theo điều chỉnh" tính từ nó. */
+    /** Điều chỉnh của trường áp lên một dòng định mức. */
     public record Adjustment(Long id, String kind, String status, String reason, Boolean chosen, Integer outsideNeed,
             boolean substituteConfirmed, String expiredReason, String updatedAt, String updatedBy) {
     }
 
-    /** Nguồn điều chỉnh của trường (bảng 279 cài); không có bean nào thì không có điều chỉnh. */
+    /** Nơi cung cấp các điều chỉnh của trường. Không có bean nào thì không có điều chỉnh. */
     public interface AdjustmentSource {
-        /** (trường → (cơ sở hoặc 0 → (norm → điều chỉnh))). */
+        /** Kết quả lồng theo trường, cơ sở (0 khi không có cơ sở), dòng định mức. */
         Map<Long, Map<Long, Map<Long, Adjustment>>> load(Set<Long> schoolIds, Long yearId);
     }
 
-    /** Một thiết bị ở một điểm trường (hoặc cộng cả trường khi {@code campusId == null} và là dòng tổng). */
+    /** Một thiết bị ở một cơ sở. {@code campusId} null là dòng cộng cả trường. */
     public record Row(Long catalogId, String catalogCode, Long normId, String normCode, String name, String subjectName,
             String unitName, Long campusId, String campusName, String allowedKind, String basisText, String allowedText,
             Integer requiredTt,
@@ -99,7 +90,7 @@ public class YearAdequacyService {
             int shortageAdjusted, int adjusted, int outside, int unhandled) {
     }
 
-    /** Kết quả một trường một năm: dòng của từng điểm trường và dòng cộng cả trường. */
+    /** Kết quả của một trường trong một năm học: dòng theo từng cơ sở và dòng cộng cả trường. */
     public record SchoolYearResult(Long schoolId, String schoolCode, String schoolName, String levelCode,
             String levelName, boolean hasEquipment, Year year, List<CampusRef> campuses, List<Row> campusRows,
             List<Row> totalRows) {
@@ -116,8 +107,6 @@ public class YearAdequacyService {
         }
     }
 
-    // ------------------------------------------------------------------ đọc
-
     public Year year(Long yearId) {
         String where = yearId == null ? "is_current" : "id = ?";
         Object[] args = yearId == null ? new Object[0] : new Object[] {yearId};
@@ -128,7 +117,7 @@ public class YearAdequacyService {
                         yearId == null ? "Chưa đặt năm học hiện tại" : "Năm học không có trong danh mục"));
     }
 
-    /** Một trường — trong phạm vi người xem. */
+    /** Tính cho một trường trong phạm vi người xem. */
     public SchoolYearResult forSchool(Long schoolId, Long yearId) {
         Set<Long> visible = visibleSchools.current();
         if (visible != null && !visible.contains(schoolId)) {
@@ -142,7 +131,7 @@ public class YearAdequacyService {
         return r;
     }
 
-    /** Trường trong phạm vi người xem, không thì 404. */
+    /** Trường ngoài phạm vi người xem thì báo 404. */
     public void requireVisible(Long schoolId) {
         Set<Long> visible = visibleSchools.current();
         if (visible != null && !visible.contains(schoolId)) {
@@ -150,7 +139,7 @@ public class YearAdequacyService {
         }
     }
 
-    /** Tính cho một tập trường (không kiểm phạm vi — nơi gọi đã lọc). */
+    /** Tính cho một tập trường. Không kiểm phạm vi, nơi gọi phải lọc trước. */
     public Map<Long, SchoolYearResult> compute(Set<Long> schoolIds, Year year) {
         Map<Long, SchoolYearResult> out = new LinkedHashMap<>();
         if (schoolIds.isEmpty()) {
@@ -170,7 +159,7 @@ public class YearAdequacyService {
                 (rs, i) -> new SchoolInfo(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getString(5), rs.getString(6)));
 
-        // Điểm trường còn dùng; trường chưa khai cơ sở nào thì một "điểm" không id.
+        // Các cơ sở còn dùng. Trường chưa khai cơ sở nào thì coi như một cơ sở không có id.
         Map<Long, List<CampusRef>> campuses = new HashMap<>();
         jdbc.query("SELECT school_id, id, name, is_primary FROM campuses WHERE active AND school_id IN (" + ids
                 + ") ORDER BY is_primary DESC, sort_order NULLS LAST, name", rs -> {
@@ -193,7 +182,7 @@ public class YearAdequacyService {
             }
         }, year.id());
 
-        // Giáo viên theo môn, theo phân công của năm học (năm hiện tại: chỉ người đang làm việc).
+        // Số giáo viên theo môn lấy từ phân công của năm học. Năm hiện tại chỉ tính người đang làm việc.
         String campusOfAssignment = "(SELECT " + FacilityCounting.EFFECTIVE_CAMPUS + " FROM (SELECT 1) one"
                 + FacilityCounting.campusJoins("a.campus_id", "a.school_id") + ")";
         String activeOnly = year.current() ? " AND st.active" : "";
@@ -217,7 +206,7 @@ public class YearAdequacyService {
             allTeachers.computeIfAbsent(rs.getLong(1), k -> new HashMap<>()).put(key(rs.getObject(2)), rs.getInt(3));
         }, year.id());
 
-        // Phòng bộ môn theo môn — hiện trạng (phòng là dữ liệu liên tục).
+        // Phòng bộ môn theo môn, lấy theo hiện trạng.
         Map<Long, Map<Long, Map<Long, Integer>>> rooms = new HashMap<>();
         jdbc.query("""
                 SELECT r.school_id, rc.campus_id, r.subject_id, count(*) FROM rooms r
@@ -230,8 +219,8 @@ public class YearAdequacyService {
 
         Map<Long, Map<Long, Map<Long, int[]>>> stock = equipmentAt(ids, year, cut);
         Map<Long, Map<Long, Integer>> proposed = new HashMap<>();
-        // Số đang đề xuất: số kế hoạch khi đã vào kế hoạch được duyệt, trừ phần đã nhập về — xem ProposedQuantity.
-        jdbc.query(ProposedQuantity.sql("'DRAFT', 'PENDING', 'APPROVED', 'COMPLETED'",
+        // Số đang đề xuất, đã trừ phần nhập về (xem ProposedQuantity). Phiếu nháp chưa trình thì chưa tính.
+        jdbc.query(ProposedQuantity.sql("'PENDING', 'APPROVED', 'COMPLETED'",
                 " AND p.school_id IN (" + ids + ")"), rs -> {
             proposed.computeIfAbsent(rs.getLong(1), k -> new HashMap<>()).put(rs.getLong(2), rs.getInt(3));
         });
@@ -272,11 +261,9 @@ public class YearAdequacyService {
         return out;
     }
 
-    // ------------------------------------------------------------------ phép tính một điểm trường
-
     private List<Row> campusRows(List<Map<String, Object>> norms, Context ctx, CampusRef campus, Map<Long, int[]> have,
             Map<Long, Integer> proposed, Map<Long, Adjustment> adjustments, Map<Long, Set<Long>> shared) {
-        // Nhóm "chọn trong nhóm": dòng nào được chọn trong mỗi nhóm.
+        // Các nhóm "chọn trong nhóm" mà trường đã chọn dòng.
         Map<String, Boolean> groupHasChoice = new HashMap<>();
         for (Map<String, Object> n : norms) {
             Adjustment a = adjustments.get(AdequacyService.longOf(n.get("id")));
@@ -340,7 +327,7 @@ public class YearAdequacyService {
                 }
             } else if ("CHOOSE_IN_GROUP".equals(allowed) && n.get("adjust_group") != null
                     && groupHasChoice.containsKey(groupKey(n))) {
-                // Nhóm đã chọn nhánh khác: dòng không được chọn về 0.
+                // Nhóm đã chọn dòng khác thì dòng này không cần thiết bị nào.
                 adjusted = 0;
             }
             int[] h = catalogId == null ? new int[2] : have.getOrDefault(catalogId, new int[2]);
@@ -356,8 +343,8 @@ public class YearAdequacyService {
                     catalogId == null ? 0 : proposed.getOrDefault(catalogId, 0), warning, adj);
             String k = catalogId != null ? "c" + catalogId : "n" + normId;
             Row existing = rows.get(k);
-            // Một thiết bị nhiều dòng: dòng đòi nhiều nhất thắng — trừ khi trường đã điều chỉnh một dòng của nó thì
-            // dòng có điều chỉnh đứng (điều chỉnh làm trên dòng nào thì thấy trên dòng đó).
+            // Một thiết bị có nhiều dòng định mức thì lấy dòng cần nhiều nhất, riêng dòng trường đã điều chỉnh được ưu
+            // tiên.
             boolean adjustedRow = row.adjustment() != null;
             boolean adjustedExisting = existing != null && existing.adjustment() != null;
             if (existing == null || (adjustedRow && !adjustedExisting)
@@ -371,7 +358,7 @@ public class YearAdequacyService {
     private static final Map<String, String> BASIS = Map.of("PER_CLASS", "lớp", "PER_STUDENT", "HS",
             "PER_TEACHER", "GV", "PER_ROOM", "phòng", "PER_ROOM_STUDENT", "HS trong phòng", "PER_SCHOOL", "trường");
 
-    /** Điều chỉnh Sở cho, nói bằng một câu ngắn: "Giảm 1/2 HS", "Thay bằng …", "Dùng chung với …", "Chọn 1 trong nhóm …". */
+    /** Câu ngắn mô tả điều chỉnh Sở cho phép trên một dòng định mức. */
     static String allowedText(Map<String, Object> n) {
         String kind = (String) n.get("adjust_kind");
         if (kind == null) {
@@ -395,7 +382,7 @@ public class YearAdequacyService {
         };
     }
 
-    /** Dòng đòi nhiều hơn thắng (cùng thiết bị nhiều dòng phụ lục — lấy dòng đòi nhiều nhất, như AdequacyService). */
+    /** Trong hai dòng định mức của cùng thiết bị, dòng {@code a} có cần nhiều hơn không. */
     private static boolean stronger(Row a, Row b) {
         if (b.requiredTt() == null) {
             return a.requiredTt() != null;
@@ -407,12 +394,12 @@ public class YearAdequacyService {
         return n.get("standard_id") + "|" + n.get("subject_id") + "|" + n.get("adjust_group");
     }
 
-    /** Số đang có của một dòng tồn (mất đã ra khỏi sổ, không tính). */
+    /** Số đang có, không gồm thiết bị đã mất. */
     static int counted(int[] h) {
         return h == null ? 0 : h[0];
     }
 
-    /** Cộng cả trường = cộng từng điểm trường; thiếu / thừa cộng riêng từng điểm (không bù nhau). */
+    /** Cộng các cơ sở thành số của cả trường. Thiếu và thừa cộng riêng, không bù nhau. */
     public static List<Row> sumCampuses(List<Row> campusRows) {
         Map<String, List<Row>> byKey = new LinkedHashMap<>();
         for (Row r : campusRows) {
@@ -477,7 +464,7 @@ public class YearAdequacyService {
                     adjusted++;
                 }
             }
-            // Chưa xử lý: còn thiếu (theo điều chỉnh) mà chưa đưa vào đề xuất mua sắm nào — chỉ để biết, không chặn chốt.
+            // Còn thiếu mà chưa có trong đề xuất mua sắm nào, chỉ để thông tin.
             if (r.shortageAdjusted() != null && r.shortageAdjusted() > 0 && r.proposed() == 0) {
                 unhandled++;
             }
@@ -486,13 +473,11 @@ public class YearAdequacyService {
                 AdequacyService.percent(metAdj, counted), shTt, shAdj, adjusted, outside, unhandled);
     }
 
-    // ------------------------------------------------------------------ dữ liệu nguồn
-
     /**
-     * Thiết bị tại ngày cắt: (trường → (cơ sở → (thiết bị → [dùng được, mất]))). Ngày cắt theo từng trường: năm hiện
-     * tại là {@code cut} (lúc này); năm đã qua là lần hoàn tất biên bản kiểm kê cuối cùng của trường trong năm đó, không
-     * có thì {@code cut} (cuối năm học). Trạng thái tại ngày cắt = {@code from_value} của lần đổi trạng thái ĐẦU TIÊN
-     * sau ngày cắt (nhãn → mã), không có thì trạng thái hiện tại. Thiết bị chỉ tính khi đã ghi tăng trước ngày cắt.
+     * Số thiết bị tại ngày cắt, lồng theo trường, cơ sở, thiết bị, giá trị là [đang có, mất].
+     * Năm đã qua thì ngày cắt là lần hoàn tất kiểm kê cuối cùng của trường trong năm đó, không kiểm kê thì lấy
+     * {@code cut}. Trạng thái tại ngày cắt là giá trị cũ của lần đổi trạng thái đầu tiên sau ngày đó, không có thì
+     * trạng thái hiện tại.
      */
     private Map<Long, Map<Long, Map<Long, int[]>>> equipmentAt(String ids, Year year, Timestamp cut) {
         StringBuilder labels = new StringBuilder();
@@ -561,7 +546,7 @@ public class YearAdequacyService {
         return out;
     }
 
-    /** Dòng danh mục đang hiệu lực trong năm học, theo cấp, kèm điều chỉnh Sở cho. */
+    /** Các dòng định mức có hiệu lực trong năm học, theo mã cấp học, kèm điều chỉnh Sở cho phép. */
     private Map<String, List<Map<String, Object>>> normsFor(Year year) {
         Map<String, List<Map<String, Object>>> byLevel = new HashMap<>();
         for (Map<String, Object> n : jdbc.queryForList("""
@@ -597,7 +582,7 @@ public class YearAdequacyService {
         return out;
     }
 
-    /** Khoá cơ sở trong các bảng nhớ: id, hoặc 0 khi không có cơ sở. */
+    /** Khoá cơ sở trong các map: id, hoặc 0 khi không có cơ sở. */
     private static long key(Object campusId) {
         return campusId == null ? 0L : ((Number) campusId).longValue();
     }

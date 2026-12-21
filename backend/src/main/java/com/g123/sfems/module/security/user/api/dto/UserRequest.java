@@ -10,61 +10,41 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
-/**
- * {@code POST /users} payload.
- *
- * <p>Mật khẩu tuỳ chọn. Có thì người tạo đặt (đi qua HTTPS, băm trước khi
- * lưu — không lưu, không trả lại, không ghi log). Để trống thì hệ thống gửi thư
- * mời tới email, người dùng tự đặt mật khẩu qua link
- * ({@code PasswordResetService#invite}).
- */
+/** Body của {@code POST /users}. Bỏ trống mật khẩu thì hệ thống gửi thư mời, người dùng tự đặt mật khẩu qua link. */
 public record UserRequest(
-        @NotBlank(message = "Nhập tên đăng nhập")
+        @NotBlank(message = "Vui lòng nhập tên đăng nhập")
         @Size(min = 3, message = "Tên đăng nhập tối thiểu 3 ký tự")
         @Text(value = FieldRule.USERNAME, label = "Tên đăng nhập", max = 100)
         String username,
 
-        @NotBlank(message = "Nhập email")
+        @NotBlank(message = "Vui lòng nhập email")
         @Text(value = FieldRule.EMAIL, label = "Email")
         String email,
 
-        @NotBlank(message = "Nhập họ tên")
+        @NotBlank(message = "Vui lòng nhập họ tên")
         @Text(value = FieldRule.PERSON_NAME, label = "Họ tên", min = 2)
         String fullName,
 
-        // Length is the only rule worth enforcing here. Composition rules push
-        // people towards predictable substitutions without adding real entropy,
-        // and a longer minimum buys more than a required symbol does.
+        // Chỉ kiểm độ dài ở đây, quy tắc mật khẩu đầy đủ ở PasswordPolicy.
         @Size(max = 128, message = "Mật khẩu tối đa 128 ký tự")
         String password,
 
-        /** Optional; a user created without one starts active. */
+        /** Không gửi thì tài khoản mới ở trạng thái hoạt động. */
         UserStatus status,
 
-        /**
-         * Trường công tác, tuỳ chọn.
-         *
-         * <p>Bỏ trống nghĩa là tài khoản chưa thuộc trường nào, và dưới
-         * {@code defaultScope = NONE} thì tài khoản đó không thấy dòng dữ liệu
-         * nào. Đó là hành vi ĐÚNG — fail closed — chứ không phải một thiếu sót.
-         */
+        /** Trường công tác, chỉ điền cho tài khoản trường. */
         @Valid
         SchoolRef school,
 
-        /**
-         * Cơ quan quản lý, tuỳ chọn — dành cho tài khoản của Sở hoặc UBND.
-         *
-         * <p>Đi song song với {@code school}: người của trường điền trường,
-         * người của Sở hoặc UBND điền cơ quan, quản trị viên bỏ trống cả hai.
-         */
+        /** Cơ quan quản lý, chỉ điền cho tài khoản Sở. Tài khoản quản trị bỏ trống cả trường lẫn cơ quan. */
         @Valid
         ManagingBodyRef managingBody,
 
-        @NotEmpty(message = "Chọn ít nhất một vai trò")
+        @NotEmpty(message = "Vui lòng chọn ít nhất một vai trò")
         @Valid
         List<RoleRef> roles,
 
-        /** Phần riêng theo loại tài khoản — tuỳ chọn. */
+        /** Thông tin riêng theo loại tài khoản, không bắt buộc. */
         @Valid
         UserProfileRequest profile) {
 

@@ -65,7 +65,10 @@ const PLAN_VARIANT: Record<ProcurementPlanStatus, "neutral" | "warning" | "succe
   CANCELLED: "neutral",
 };
 
-/** Kế hoạch bị trả lại về nháp kèm lý do (`approvalNote`, trình lại thì xoá) — hiện "Bị trả về" như phiếu của trường. */
+/**
+ * Nhãn trạng thái của kế hoạch. Bị trả lại thì về nháp kèm lý do (`approvalNote`), hiện "Bị trả về". Trình lại thì
+ * lý do bị xoá.
+ */
 export function PlanStatusBadge({ plan }: { plan: Pick<ProcurementPlan, "status" | "approvalNote"> }) {
   const { status } = plan;
   if (status === "DRAFT" && plan.approvalNote) return <Badge variant="returned">{voucherStatusText("DRAFT", null, true)}</Badge>;
@@ -76,22 +79,22 @@ type Values = { title: string; schoolYear: { id: number | null }; note: string; 
 
 const today = () => todayLocal();
 
-/** Khối của thẻ bên phải nối tiếp khối trên, không kẻ ngang, sát lên. */
+/** Khối của thẻ bên phải nối liền khối trên, không kẻ ngang. */
 const FLAT = "border-t-0 pt-1";
 
-/** Lỗi do bấm mục thiếu ở "Kiểm tra trước khi trình" — tự gỡ khi ô được điền. */
+/** Lỗi đặt khi bấm mục thiếu ở "Kiểm tra trước khi trình", tự gỡ khi ô được điền. */
 const MISSING = "missing";
 
 /**
- * Màn kế hoạch mua sắm — MỘT màn cho lập, sửa và xem. Kế hoạch đi theo DÒNG THIẾT BỊ của các đề xuất đã duyệt:
- * chọn đề xuất là mọi dòng của nó vào bảng với đủ số đề nghị, rồi bớt số lượng hay bỏ dòng (0) khi ngân sách
- * không đủ. Tiền tính theo số ĐƯA VÀO KẾ HOẠCH, và phiếu ghi tăng lập từ đề xuất sau khi duyệt cũng đọc số này.
- * Không sửa được (đã trình / đã duyệt, hoặc không thuộc Sở lập) thì mọi ô bị khoá.
+ * Màn kế hoạch mua sắm, dùng cho lập, sửa và xem. Chọn đề xuất thì mọi dòng thiết bị của nó vào bảng, rồi bớt số
+ * lượng hoặc bỏ dòng (0).
+ * Tiền tính theo số đưa vào kế hoạch, phiếu ghi tăng lập từ đề xuất cũng đọc số này. Không sửa được thì mọi ô bị
+ * khoá.
  */
 export function PlanEditor({ plan, onChanged, onTimeline }: {
   plan?: ProcurementPlan;
   onChanged?: () => void;
-  /** Mở hộp "Quá trình duyệt" — không truyền (lập mới, tài khoản trường) thì không có dòng đó. */
+  /** Mở hộp "Quá trình duyệt". Không truyền thì ẩn dòng đó. */
   onTimeline?: () => void;
 }) {
   const creating = !plan;
@@ -121,7 +124,7 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
   const watchedLines = useWatch({ control, name: "lines" }) as PlanLine[] | undefined;
   const lines = useMemo(() => watchedLines ?? [], [watchedLines]);
 
-  // Kế hoạch mới: năm học đang làm việc (header) điền sẵn, vẫn đổi được.
+  // Kế hoạch mới điền sẵn năm học trên header, vẫn đổi được.
   const yearId = useWatch({ control, name: "schoolYear.id" });
   const { id: workingYear } = useSchoolYear();
   useEffect(() => {
@@ -130,15 +133,15 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
   }, [creating, yearId, workingYear, form]);
   const setLines = (next: PlanLine[]) => form.setValue("lines", next, { shouldDirty: true });
 
-  // Lập từ danh sách đề xuất (`?proposals=1,2,3` — chuyên viên tích chọn rồi bấm "Lập kế hoạch"): đưa sẵn mọi dòng của
-  // các đề xuất đó vào bảng, và chọn năm học có năm ngân sách trùng năm ngân sách của chúng (2026-2027 → 2027).
+  // Lập từ danh sách đề xuất (`?proposals=1,2,3`): đưa sẵn các dòng của đề xuất vào bảng
+  // và chọn năm học có năm ngân sách trùng với chúng (2026-2027 ứng với 2027).
   const [params] = useSearchParams();
   const preset = useMemo(() => (creating ? (params.get("proposals") ?? "") : "").split(",").map(Number).filter((n) => n > 0),
     [creating, params]);
   const { years } = useSchoolYears();
   const presetDone = useRef(false);
   const planDate = plan?.planDate ?? today();
-  // Ngày lập khoá: không hợp thì phải đổi năm học (năm đã qua, còn xa).
+  // Ngày lập cố định nên không hợp thì phải đổi năm học.
   const yearIssue = planYearIssue(planDate, years.find((y) => y.id === yearId));
   const { data: presetCandidates } = useQuery({
     queryKey: [RESOURCE, "new", "candidates", "preset", preset.join(",")],
@@ -159,20 +162,20 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
     }
   }, [presetCandidates, years, preset, form, notify]);
 
-  // Đề xuất vừa rút khỏi kế hoạch trên màn (chưa lưu) vẫn chọn lại được — máy chủ còn coi nó thuộc kế hoạch.
+  // Đề xuất vừa rút khỏi kế hoạch mà chưa lưu vẫn chọn lại được, vì backend còn coi nó thuộc kế hoạch.
   const [removed, setRemoved] = useState<PlanCandidate[]>([]);
   const [busy, setBusy] = useState<"save" | "submit" | "cancel" | null>(null);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const { perspective } = usePerspective();
   const eventCount = useVoucherEventCount(RESOURCE, onTimeline ? plan?.id : undefined);
-  // Kế hoạch mới chưa có id: tệp giữ tạm, lưu xong mới đẩy lên.
+  // Kế hoạch mới chưa có id nên giữ tạm tệp, lưu xong mới tải lên.
   const pending = usePendingAttachments(RESOURCE);
 
   const included = lines.filter((l) => l.plannedQuantity > 0);
   const totalAmount = included.reduce((s, l) => s + (l.unitPrice ?? 0) * l.plannedQuantity, 0);
   const totalQty = included.reduce((s, l) => s + l.plannedQuantity, 0);
-  // Kế hoạch là quyết định chi tiền: mọi thiết bị đưa vào phải có đơn giá mới trình được (máy chủ cũng chặn).
+  // Mọi thiết bị trong kế hoạch phải có đơn giá mới trình được, backend cũng chặn.
   const unpriced = included.filter((l) => !(Number(l.unitPrice) > 0));
   const proposals = new Set(lines.map((l) => l.proposalId));
   const schools = new Set(lines.map((l) => l.school.id));
@@ -269,14 +272,14 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
     setLines(lines.map((l) => (l.lineId === lineId ? { ...l, plannedQuantity: Math.max(0, Math.min(l.requestedQuantity, value)) } : l)));
   const setPrice = (lineId: number, value: number | null) =>
     setLines(lines.map((l) => (l.lineId === lineId ? { ...l, unitPrice: value } : l)));
-  // Kế hoạch gom nhiều trường: một thiết bị lặp ở nhiều đề xuất — gõ giá dự toán một lần, áp cho các dòng cùng thiết bị.
+  // Áp một giá dự toán cho mọi dòng cùng thiết bị, vì nhiều trường có thể xin cùng thiết bị.
   const applyPrice = (catalogId: number, value: number) =>
     setLines(lines.map((l) => (l.catalog.id === catalogId ? { ...l, unitPrice: value } : l)));
 
   const [picking, setPicking] = useState(false);
-  // Đề xuất đang thu gọn trong bảng dòng (bấm mũi tên ở dòng tiêu đề của đề xuất).
+  // Các đề xuất đang thu gọn trong bảng.
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
-  // Bảng dòng chia trang THEO ĐỀ XUẤT: một đề xuất nằm trọn một trang, không bị cắt đôi giữa hai trang.
+  // Bảng chia trang theo đề xuất để một đề xuất không bị cắt giữa hai trang.
   const groups = useMemo(() => {
     const m = new Map<number, PlanLine[]>();
     for (const l of lines) m.set(l.proposalId, [...(m.get(l.proposalId) ?? []), l]);
@@ -296,7 +299,7 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
 
       <Card className="gap-4 px-4 py-4">
         <StepTitle title="Thông tin kế hoạch" />
-        {/* Chỉ xem: chữ thường theo cặp nhãn – giá trị, không vẽ ô nhập xám với dấu * và chữ gợi ý. */}
+        {/* Chỉ xem thì hiện chữ thường, không vẽ ô nhập. */}
         {!editable && plan ? (
           <dl className="grid min-w-0 items-start gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
             <ViewFact label="Mã kế hoạch"><span className="font-mono">{plan.code}</span></ViewFact>
@@ -312,9 +315,9 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
             <Label>Mã kế hoạch</Label>
             <Input readOnly tabIndex={-1} value={plan?.code ?? "Cấp khi lưu"} className={cn("bg-muted/60", !plan && "text-muted-foreground")} />
           </div>
-          <TextField control={control} name="title" label="Tên kế hoạch" rule="NAME" rules={{ required: "Nhập tên kế hoạch" }}
+          <TextField control={control} name="title" label="Tên kế hoạch" rule="NAME" rules={{ required: "Vui lòng nhập tên kế hoạch" }}
             className="sm:col-span-2" placeholder="VD: Kế hoạch mua sắm thiết bị dạy học năm học 2026-2027" />
-          {/* Hệ thống tự đặt lúc lập và giữ nguyên, như "Ngày lập phiếu" của ghi tăng. */}
+          {/* Hệ thống tự đặt lúc lập và giữ nguyên. */}
           <LockedField label="Ngày lập" value={formatPlainDate(planDate)} />
           <RefField control={control} name="schoolYear" resource="school_years" label="Năm học" required labelField="name" current={plan?.schoolYear ?? undefined} />
           <div className="grid gap-2">
@@ -334,7 +337,6 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm sm:ms-auto">
             <span><span className="text-foreground font-semibold tabular-nums">{included.length}</span>/{lines.length} dòng</span>
             <span>SL kế hoạch <span className="text-foreground font-semibold tabular-nums">{money.format(totalQty)}</span></span>
-            {/* Nút "Thêm đề xuất" */}
             {editable && lines.length ? <AddLinesButton label="Thêm đề xuất" onClick={() => setPicking(true)} /> : null}
           </div>
         </div>
@@ -353,7 +355,8 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
         )}
       </Card>
 
-      {/* Tệp là giấy tờ chung của Sở: tài khoản trường không xem (máy chủ chặn cùng luật). Đã trình thì khoá thêm / xoá. */}
+      {/* Tệp là giấy tờ của Sở nên tài khoản trường không xem, backend chặn cùng luật. Đã trình thì không thêm, xoá
+          được. */}
       {perspective === "school" ? null : plan ? (
         <AttachmentsPanel resource={RESOURCE} recordId={plan.id} canWrite={editable} compact description={FILE_HINT} />
       ) : (
@@ -362,8 +365,8 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
     </>
   );
 
-  // "Kiểm tra trước khi trình" — cùng kiểu các phiếu (CompletionList): mục thiếu chữ vàng, đạt chữ xanh; bấm mục thiếu
-  // thì đưa tới đúng chỗ, ô viền đỏ kèm câu nhắc. Cùng luật máy chủ kiểm lúc trình (ProcurementPlanService).
+  // "Kiểm tra trước khi trình", cùng luật với ProcurementPlanService. Bấm mục thiếu thì đưa tới ô cần điền và báo lỗi
+  // tại ô.
   const values = useWatch({ control }) as Partial<Values>;
   const mark = (name: "title" | "schoolYear", message: string) => {
     form.setError(name, { type: MISSING, message });
@@ -372,10 +375,10 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
   };
   const firstUnpriced = unpriced[0];
   const checklist: ChecklistItem[] = [
-    { key: "title", label: "Tên kế hoạch", ok: !!values.title?.trim(), onClick: () => mark("title", "Nhập tên kế hoạch") },
+    { key: "title", label: "Tên kế hoạch", ok: !!values.title?.trim(), onClick: () => mark("title", "Vui lòng nhập tên kế hoạch") },
     {
       key: "schoolYear", label: "Năm học", ok: !!values.schoolYear?.id && !yearIssue, hint: yearIssue,
-      onClick: () => mark("schoolYear", yearIssue ?? "Chọn năm học"),
+      onClick: () => mark("schoolYear", yearIssue ?? "Vui lòng chọn năm học"),
     },
     {
       key: "lines", label: "Thiết bị đưa vào kế hoạch", ok: included.length > 0,
@@ -387,7 +390,7 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
       hint: unpriced.length ? `Còn ${unpriced.length} thiết bị chưa có giá` : undefined,
       onClick: () => {
         if (!firstUnpriced) return;
-        // Lật tới trang có đề xuất chứa dòng đó; đề xuất đang thu gọn thì mở ra; đợi vẽ lại rồi mới tìm ô giá.
+        // Chuyển tới trang có đề xuất chứa dòng đó và mở nhóm, chờ vẽ lại rồi mới tìm ô giá.
         paged.setPage(paged.pageOf(groups.findIndex((g) => g[0].proposalId === firstUnpriced.proposalId)));
         setCollapsed((prev) => {
           const next = new Set(prev);
@@ -403,7 +406,7 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
     },
   ];
   const missing = checklist.filter((i) => !i.ok);
-  // Ô đã điền thì gỡ viền đỏ do bấm mục thiếu.
+  // Ô đã điền thì gỡ lỗi đặt khi bấm mục thiếu.
   const filled = { title: !!values.title?.trim(), schoolYear: !!values.schoolYear?.id && !yearIssue };
   useEffect(() => {
     (Object.keys(filled) as (keyof typeof filled)[]).forEach((name) => {
@@ -421,7 +424,6 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
         {onTimeline && plan ? (
           <SideFact label="Quá trình duyệt">
             {eventCount || plan.status !== "DRAFT" || plan.approvalNote ? (
-              // Nút "Xem … bước / Xem"
               <button type="button" className="text-primary font-medium hover:underline" onClick={onTimeline}>
                 {eventCount ? `Xem ${eventCount} bước` : "Xem"}
               </button>
@@ -431,7 +433,6 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
           </SideFact>
         ) : null}
       </SideSection>
-      {/* Các khối thông tin liền nhau, không kẻ ngang — chỉ một đường ngăn trên cụm nút. */}
       <SideSection title="Tổng giá trị dự toán" className={FLAT}>
         <p className="text-2xl font-bold tabular-nums">{money.format(totalAmount)} đ</p>
         <p className="text-muted-foreground text-xs">Bằng chữ: {moneyInWords(totalAmount)}.</p>
@@ -459,12 +460,10 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
       {editable ? (
         <SideSection className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
-            {/* Nút "Lưu nháp" */}
             <Button type="button" variant="outline" className="min-w-0" disabled={busy !== null} onClick={() => void onSave()}>
               {busy === "save" ? <Loader2 className="animate-spin" /> : <Save />}
               <span className="truncate">Lưu nháp</span>
             </Button>
-            {/* Nút "Trình duyệt" */}
             <Button type="button" className="min-w-0" disabled={busy !== null || missing.length > 0}
               onClick={() => setConfirmSubmit(true)}>
               {busy === "submit" ? <Loader2 className="animate-spin" /> : <Send />}
@@ -472,14 +471,14 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
             </Button>
           </div>
           {actions.has("cancel") ? (
-            // Bị trả về: người lập chỉ còn sửa rồi trình lại, hoặc huỷ hẳn (như phiếu bị trả về).
+            // Kế hoạch bị trả về thì sửa rồi trình lại, hoặc huỷ.
             <Button type="button" variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive w-full"
               disabled={busy !== null} onClick={() => setConfirmCancel(true)}>
               <Ban />
               Huỷ kế hoạch
             </Button>
           ) : (
-            // Như nút "Quay lại" của form phiếu: về danh sách kế hoạch, có hỏi lại nếu đang sửa dở.
+            // Về danh sách kế hoạch, có hỏi lại nếu đang sửa dở.
             <Button type="button" variant="outline" className="w-full" disabled={busy !== null}
               onClick={() => confirmDiscard(() => list(RESOURCE, "replace"))}>
               <ArrowLeft />
@@ -534,23 +533,20 @@ function ViewFact({ label, wide, children }: { label: string; wide?: boolean; ch
   );
 }
 
-/** Bảng dòng thiết bị, nhóm theo đề xuất: dòng đầu mỗi nhóm là số phiếu và trường. */
+/** Bảng dòng thiết bị, nhóm theo đề xuất. Dòng đầu mỗi nhóm là số phiếu và trường. */
 function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPrice, onRemove, collapsed, onToggle }: {
-  /** Mọi dòng của kế hoạch (để gợi ý áp chung giá cho cùng thiết bị). */
+  /** Mọi dòng của kế hoạch, để gợi ý áp chung giá cho cùng thiết bị. */
   lines: PlanLine[];
-  /** Các đề xuất của TRANG đang xem, mỗi đề xuất một nhóm dòng. */
+  /** Các đề xuất của trang đang xem, mỗi đề xuất một nhóm dòng. */
   groups: PlanLine[][];
-  /** Đề xuất đang thu gọn (chỉ còn dòng tiêu đề) — giữ ở màn cha để "Kiểm tra trước khi trình" mở đúng nhóm. */
+  /** Các đề xuất đang thu gọn. Giữ ở component cha để "Kiểm tra trước khi trình" mở đúng nhóm. */
   collapsed: Set<number>;
   onToggle: (proposalId: number) => void;
   editable: boolean;
   onPlanned: (lineId: number, value: number) => void;
-  /**
-   * Sở nhập / sửa đơn giá DỰ TOÁN — trường không bắt buộc ghi giá lúc đề xuất. Giá thật (nguyên giá tài sản) do
-   * trường ghi theo chứng từ ở phiếu ghi tăng.
-   */
+  /** Sở nhập đơn giá dự toán, vì trường không bắt buộc ghi giá khi đề xuất. Giá thật ghi ở phiếu ghi tăng. */
   onPrice: (lineId: number, value: number | null) => void;
-  /** Áp một giá dự toán cho mọi dòng cùng thiết bị (nhiều trường xin cùng thiết bị). */
+  /** Áp một giá dự toán cho mọi dòng cùng thiết bị. */
   onApplyPrice: (catalogId: number, value: number) => void;
   onRemove: (proposalId: number) => void;
 }) {
@@ -578,11 +574,10 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
           const groupAmount = groupIn.reduce((s, l) => s + (Number(l.unitPrice) || 0) * l.plannedQuantity, 0);
           return [
             <TableRow key={`p${head.proposalId}`} className="bg-muted/40 hover:bg-muted/60 cursor-pointer"
-              // Bấm dòng tiêu đề của đề xuất để thu gọn / mở các dòng thiết bị bên dưới.
+              // Bấm dòng tiêu đề để thu gọn, mở các dòng thiết bị.
               onClick={() => onToggle(head.proposalId)}>
               <TableCell colSpan={cols} className="ps-2 py-2">
                 <div className="flex items-center gap-2 text-sm">
-                  {/* Nút "Mở các dòng thiết bị / Thu gọn các dòng thiết bị" */}
                   <Button type="button" variant="ghost" size="icon" className="size-7"
                     aria-expanded={!closed} aria-label={closed ? "Mở các dòng thiết bị" : "Thu gọn các dòng thiết bị"}
                     onClick={(e) => { e.stopPropagation(); onToggle(head.proposalId); }}>
@@ -594,7 +589,7 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
                   </Link>
                   <span className="font-medium">{head.school.name}</span>
                   <span className="text-muted-foreground text-xs">· {g.length} thiết bị</span>
-                  {/* Thu gọn thì tiêu đề nói đủ: đưa vào bao nhiêu dòng, còn thiếu giá không, thành tiền. */}
+                  {/* Thu gọn thì tiêu đề hiện tóm tắt: số dòng, còn thiếu giá không, thành tiền. */}
                   {closed ? (
                     <span className="text-muted-foreground text-xs tabular-nums">
                       · đưa vào {groupIn.length}/{g.length}
@@ -603,7 +598,6 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
                     </span>
                   ) : null}
                   {editable ? (
-                    // Nút "Rút khỏi kế hoạch"
                     <Button type="button" variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive-text ms-auto h-7"
                       onClick={(e) => { e.stopPropagation(); onRemove(head.proposalId); }}>
                       <X />
@@ -617,7 +611,7 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
               const off = l.plannedQuantity === 0;
               const cut = l.requestedQuantity - l.plannedQuantity;
               const price = Number(l.unitPrice) > 0 ? Number(l.unitPrice) : null;
-              // Dòng khác cùng thiết bị mà giá dự toán còn khác — gợi ý áp chung.
+              // Dòng khác cùng thiết bị có giá khác thì gợi ý áp chung.
               const sameOthers = lines.filter((x) => x.catalog.id === l.catalog.id && x.lineId !== l.lineId && Number(x.unitPrice) !== price);
               return (
                 <TableRow key={l.lineId} className={cn(off && "text-muted-foreground")}>
@@ -637,8 +631,6 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
                     {money.format(l.requestedQuantity)} <span className="text-muted-foreground text-xs">{l.unitName ?? ""}</span>
                   </TableCell>
                   <TableCell className="text-right">
-                    {/* Ô số và ghi chú bớt / bỏ cùng MỘT hàng, ghi chú có chỗ cố định bên phải: dòng có ghi chú không
-                        cao hơn dòng khác, ô số các dòng thẳng cột. */}
                     <div className="flex items-center justify-end gap-2">
                       {editable ? (
                         <Input type="number" min={0} max={l.requestedQuantity} step={1} value={l.plannedQuantity}
@@ -648,7 +640,6 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
                         <span className="font-medium tabular-nums">{money.format(l.plannedQuantity)}</span>
                       )}
                       <span className="w-11 shrink-0 text-start text-[0.6875rem] leading-tight tabular-nums">
-                        {/* Khung gợi ý của hệ thống (Tooltip), không dùng `title` mặc định của trình duyệt. */}
                         {off ? (
                           <Tooltip>
                             <TooltipTrigger asChild><span className="cursor-default">Bỏ</span></TooltipTrigger>
@@ -675,7 +666,6 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
                       <span className="text-muted-foreground mt-1 block text-[0.6875rem]">Trường tham khảo {money.format(l.proposedUnitPrice)}</span>
                     ) : null}
                     {editable && price && sameOthers.length ? (
-                      // Nút "Áp cho / dòng cùng thiết bị"
                       <button type="button" className="text-primary mt-1 block w-full text-right text-[0.6875rem] font-medium hover:underline"
                         onClick={() => onApplyPrice(l.catalog.id, price)}>
                         Áp cho {sameOthers.length} dòng cùng thiết bị
@@ -694,8 +684,8 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
 }
 
 /**
- * Chọn đề xuất đã duyệt, chưa vào kế hoạch nào, của các trường Sở lập kế hoạch quản lý — cùng năm ngân sách với
- * năm học đang chọn trên màn (máy chủ lọc, lúc lưu cũng kiểm).
+ * Hộp chọn đề xuất đã duyệt, chưa vào kế hoạch nào, cùng năm ngân sách với năm học đang chọn. Backend lọc và kiểm
+ * lại lúc lưu.
  */
 function CandidatesDialog({ planId, schoolYearId, exclude, extra, onAdd, open, onOpenChange: setOpen }: {
   planId?: number;
@@ -707,7 +697,7 @@ function CandidatesDialog({ planId, schoolYearId, exclude, extra, onAdd, open, o
   onOpenChange: (open: boolean) => void;
 }) {
   const [picked, setPicked] = useState<Set<number>>(new Set());
-  // Mở hộp là bắt đầu chọn lại từ đầu.
+  // Mở hộp thì chọn lại từ đầu.
   useEffect(() => {
     if (open) setPicked(new Set());
   }, [open]);
@@ -764,9 +754,7 @@ function CandidatesDialog({ planId, schoolYearId, exclude, extra, onAdd, open, o
           {paged.pager}
           </div>
           <DialogFooter>
-            {/* Nút "Đóng" */}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Đóng</Button>
-            {/* Nút "Thêm / đề xuất" */}
             <Button type="button" disabled={picked.size === 0}
               onClick={() => { onAdd(rows.filter((c) => picked.has(c.proposal.id))); setOpen(false); }}>
               Thêm {picked.size || ""} đề xuất
@@ -778,7 +766,7 @@ function CandidatesDialog({ planId, schoolYearId, exclude, extra, onAdd, open, o
   );
 }
 
-/** Duyệt / trả lại kế hoạch đang chờ — cùng một hộp có ô ý kiến. */
+/** Nút duyệt, trả lại kế hoạch đang chờ, kèm hộp ghi ý kiến. */
 export function PlanReviewButton({ plan, step, onDone }: { plan: ProcurementPlan; step: "approve" | "return"; onDone: () => void }) {
   const { open: notify } = useNotification();
   const [open, setOpen] = useState(false);
@@ -828,7 +816,10 @@ export function PlanReviewButton({ plan, step, onDone }: { plan: ProcurementPlan
   );
 }
 
-/** Xuất Excel: chi tiết theo dòng đề xuất và tổng hợp theo thiết bị (`GET /procurement_plans/{id}/export.xlsx`). */
+/**
+ * Nút xuất Excel kế hoạch: chi tiết theo dòng đề xuất và tổng hợp theo thiết bị (`GET
+ * /procurement_plans/{id}/export.xlsx`).
+ */
 export function ExportButton({ plan }: { plan: ProcurementPlan }) {
   const { open: notify } = useNotification();
   const menu = useRowActionsMenu();
@@ -851,7 +842,6 @@ export function ExportButton({ plan }: { plan: ProcurementPlan }) {
     }
   };
   return (
-    // Nút "Xuất Excel"
     <Button type="button" variant="ghost" size="sm" className={ROW_ACTION_ITEM} disabled={busy} onClick={() => void run()}>
       {busy ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
       Xuất Excel

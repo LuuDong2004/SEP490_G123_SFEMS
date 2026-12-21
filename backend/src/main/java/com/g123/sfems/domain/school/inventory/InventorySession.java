@@ -20,15 +20,9 @@ import java.util.List;
 import org.hibernate.annotations.BatchSize;
 
 /**
- * Phiếu kiểm kê của một trường — cũng là biên bản kiểm kê.
- *
- * <p>Lúc lập, phiếu CHỤP sổ tài sản (cả trường, hoặc một phòng): mỗi tài sản một
- * dòng, ghi sổ nói nó ở đâu và tình trạng gì. Tổ kiểm kê đi đếm và ghi cái thấy
- * thật. Chênh lệch là khoảng cách giữa hai cột đó.
- *
- * <p>Duyệt biên bản là ghi kết quả vào sổ: thiếu → Mất, tình trạng khác sổ → tình trạng thấy, sai vị trí → phòng theo
- * nơi thấy (kèm trạng thái Trong kho / Đang sử dụng theo phòng mới). Thiết bị thừa sinh phiếu ghi tăng nháp, phiếu đó
- * có người duyệt như bình thường.
+ * Phiếu kiểm kê của một trường, cũng là biên bản kiểm kê. Lúc lập, phiếu chụp sổ thiết bị thành các dòng.
+ * Duyệt thì ghi kết quả vào sổ: thiếu thành Mất, tình trạng và phòng theo thực tế.
+ * Thiết bị thừa sinh một phiếu ghi tăng nháp, phiếu đó duyệt như bình thường.
  */
 @RowLevelResource("inventory_sessions")
 @Entity
@@ -45,15 +39,12 @@ public class InventorySession extends SchoolVoucher {
     @Column(name = "inventory_date", nullable = false)
     private LocalDate inventoryDate;
 
-    /** Kiểm kê một phòng. Trống là cả trường. */
+    /** Kiểm kê một phòng, trống là cả trường hoặc cả cơ sở. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "room_id")
     private Room room;
 
-    /**
-     * Kiểm kê toàn CƠ SỞ (271): phòng trống mà người lập bị giới hạn trong một cơ sở — biên bản chỉ phủ cơ sở đó, không
-     * chặn cơ sở khác. Phòng trống và cột này trống = cả trường.
-     */
+    /** Kiểm kê toàn một cơ sở, có khi người lập bị giới hạn trong cơ sở đó. Trống cả phòng lẫn cơ sở là cả trường. */
     @Column(name = "campus_id")
     private Long campusId;
 
@@ -64,7 +55,7 @@ public class InventorySession extends SchoolVoucher {
     @Column(length = 2000)
     private String conclusion;
 
-    /** Họ tên người kết luận (thường là chủ tịch hội đồng / tổ trưởng tổ kiểm kê). */
+    /** Họ tên người kết luận, thường là chủ tịch hội đồng hoặc tổ trưởng tổ kiểm kê. */
     @Column(name = "concluded_by", length = 100)
     private String concludedBy;
 

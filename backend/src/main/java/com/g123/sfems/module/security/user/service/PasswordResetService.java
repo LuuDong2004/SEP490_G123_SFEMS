@@ -71,7 +71,7 @@ public class PasswordResetService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void request(String login) {
         if (login == null || login.isBlank()) {
-            throw new FieldValidationException("login", "Nhập tên đăng nhập hoặc email");
+            throw new FieldValidationException("login", "Vui lòng nhập tên đăng nhập hoặc email");
         }
         Optional<User> found = users.findForAuthentication(login.trim()).filter(User::canSignIn);
         if (found.isEmpty() || found.get().getEmail() == null || found.get().getEmail().isBlank()) {

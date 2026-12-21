@@ -13,18 +13,10 @@ import java.util.TreeMap;
 import org.springframework.stereotype.Component;
 
 /**
- * Which resources are under row-level management, and what a policy on each of
- * them may say.
- *
- * <p>Built once from the {@link RowLevelPolicySet} beans the features declare.
- * Nothing here reads the database and nothing changes after startup: this is the
- * source-code half of the design, and it is deliberately immutable so that the
- * runtime half — which does change — has something fixed to be checked against.
- *
- * <p>A resource has two halves that must agree: the {@link RowLevelResource}
- * annotation on the entity, and a policy set naming the same resource. Neither
- * is any use alone, and {@link RowLevelMetadataValidator} refuses to start the
- * application when one is missing.
+ * Danh sách resource chịu phạm vi dòng và những gì chính sách trên đó được khai. Dựng một lần từ các bean
+ * {@link RowLevelPolicySet}, không đọc CSDL, không đổi sau khi khởi động.
+ * Tên resource ở {@link RowLevelResource} trên entity phải khớp tên ở bộ chính sách, sai thì không khởi động được.
+ * {@link RowLevelMetadataValidator} đối chiếu tiếp các cột với mô hình JPA.
  */
 @Component
 public class RowLevelRegistry {
@@ -53,9 +45,7 @@ public class RowLevelRegistry {
         for (RowLevelContextProvider provider : contextProviders) {
             RowLevelContextProvider clash = context.putIfAbsent(provider.key(), provider);
             if (clash != null) {
-                // A duplicate key is not a merge, it is a coin toss over which
-                // bean answers -- and the two would answer differently or there
-                // would be no second bean.
+                // Trùng khoá thì không biết bean nào trả lời, nên dừng luôn.
                 throw new IllegalStateException(
                         "Two context providers both claim the key \"%s\": %s and %s".formatted(
                                 provider.key(),
@@ -70,12 +60,8 @@ public class RowLevelRegistry {
     }
 
     /**
-     * The managed resource an entity belongs to, if any.
-     *
-     * <p>Walks up the class hierarchy, because Hibernate hands out proxies that
-     * are subclasses of the entity. Looking only at {@code getClass()} would
-     * make every lazily loaded instance look unmanaged — a failure that opens
-     * rather than closes.
+     * Resource của một entity, rỗng nếu không chịu phạm vi dòng. Phải dò lên lớp cha vì Hibernate trả về proxy là lớp con,
+     * nếu không thì đối tượng nạp trễ sẽ bị coi là không giới hạn.
      */
     public Optional<Managed> byEntity(Class<?> entityClass) {
         for (Class<?> type = entityClass; type != null && type != Object.class; type = type.getSuperclass()) {
@@ -99,7 +85,7 @@ public class RowLevelRegistry {
         return context.values();
     }
 
-    /** One resource, with its fields indexed the way a policy writes them. */
+    /** Một resource, kèm các cột tra theo tên dùng trong chính sách. */
     public record Managed(
             String resource,
             Class<?> entityClass,
@@ -116,8 +102,6 @@ public class RowLevelRegistry {
                                 policySet.getClass().getName(), entityClass.getName()));
             }
             if (!annotation.value().equals(policySet.resource())) {
-                // Two names for one thing is the drift this design has no
-                // lookup table precisely in order to avoid.
                 throw new IllegalStateException(
                         "%s is annotated @RowLevelResource(\"%s\") but %s says the resource is \"%s\"".formatted(
                                 entityClass.getName(), annotation.value(),

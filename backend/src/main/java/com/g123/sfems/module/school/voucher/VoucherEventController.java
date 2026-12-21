@@ -12,11 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code GET /api/voucher_events?resource=&voucherId=} — dòng thời gian duyệt của
- * một phiếu.
- *
- * <p>Không có mã quyền riêng: ai đọc được phiếu thì đọc được nhật ký duyệt của
- * nó. Cả mã quyền đọc lẫn phạm vi dữ liệu của phiếu được hỏi qua
+ * API lịch sử duyệt của phiếu {@code /api/voucher_events}. Ai đọc được phiếu thì đọc được, kiểm qua
  * {@link RecordAccessRegistry}.
  */
 @RestController
@@ -57,11 +53,7 @@ public class VoucherEventController {
         return workflow.history(resource, voucherId).stream().map(VoucherEventResponse::from).toList();
     }
 
-    /**
-     * {@code GET /api/voucher_events/approvers?resource=&voucherId=} — người duyệt của phiếu lúc này: đang chờ thì những
-     * người duyệt được bước đó, đã quyết thì những người đã duyệt / từ chối ở lần trình gần nhất. Cùng quyền đọc với
-     * dòng thời gian.
-     */
+    /** Người duyệt của phiếu lúc này, xem {@link VoucherApprovers#current}. */
     @GetMapping("/approvers")
     public VoucherApprovers.Current approvers(@RequestParam String resource, @RequestParam Long voucherId) {
         records.checkReadable(resource, voucherId);

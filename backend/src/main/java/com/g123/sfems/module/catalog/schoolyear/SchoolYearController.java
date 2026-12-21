@@ -6,7 +6,7 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/school_years} — mã quyền {@code school_years:*} suy ra từ {@link #resource()}. */
+/** API năm học {@code /api/school_years}. */
 @RestController
 @RequestMapping("/api/school_years")
 public class SchoolYearController

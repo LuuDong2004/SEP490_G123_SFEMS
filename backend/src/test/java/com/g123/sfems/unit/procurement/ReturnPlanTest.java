@@ -19,7 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Sheet "returnPlan" — ProcurementPlanService.returnToDraft. */
+/** Trả lại kế hoạch mua sắm, {@code ProcurementPlanService.returnToDraft}. Số UTCID theo sheet returnPlan. */
 class ReturnPlanTest extends PlanUnitFixtures {
 
     ProcurementPlan plan;

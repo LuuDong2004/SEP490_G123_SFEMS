@@ -10,9 +10,9 @@ import { useYearProfile } from "./profile";
 import { yearLabel, useSchoolYear } from "@/shared/hooks/use-school-year";
 
 /**
- * Hồ sơ năm học của MỘT trường trong năm đang làm việc (năm chọn trên header) — dải nhỏ đầu trang trường khi cơ quan
- * quản lý xem: Đang khai / Đã xác nhận (ngày, người, lần sửa cuối), số điểm trường đủ dữ liệu và trường còn thiếu gì để
- * Sở biết nhắc việc gì. Khai và xác nhận là việc của trường; Sở chỉ xem, được báo khi trường xác nhận.
+ * Tình trạng hồ sơ năm học của một trường, hiện đầu trang trường khi cơ quan quản lý xem: đang khai hay đã xác
+ * nhận, điểm trường nào còn thiếu gì.
+ * Chỉ xem, khai và xác nhận là việc của trường.
  */
 export function SchoolYearStatus({ schoolId }: { schoolId: number; schoolName?: string }) {
   const { id: yearId, year } = useSchoolYear();
@@ -20,7 +20,7 @@ export function SchoolYearStatus({ schoolId }: { schoolId: number; schoolName?: 
 
   if (yearId == null) return null;
   const ready = p?.campuses.filter((c) => c.todos.length === 0).length ?? 0;
-  // Việc còn thiếu của từng điểm trường, để cơ quan quản lý nhìn là biết nhắc trường việc gì.
+  // Các điểm trường còn việc chưa khai.
   const missing = p ? p.campuses.filter((c) => c.todos.length > 0) : [];
 
   return (
@@ -39,7 +39,6 @@ export function SchoolYearStatus({ schoolId }: { schoolId: number; schoolName?: 
         </>
       ) : <span className="text-muted-foreground">Chưa có dữ liệu</span>}
       <span className="flex-1" />
-      {/* Nút "Chuẩn tối thiểu" */}
       <Button asChild type="button" variant="ghost" size="sm">
         <Link to={`/equipment-minimum?school=${schoolId}`}>
           <Gauge />

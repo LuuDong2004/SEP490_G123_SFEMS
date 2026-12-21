@@ -34,11 +34,9 @@ export const RowLevelPolicyCreate = () => {
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <PolicyForm form={form} resources={resources} />
         <div className="flex gap-2">
-          {/* Nút "Đang tạo... / Thêm mới" */}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? "Đang tạo..." : "Thêm mới"}
           </Button>
-          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => navigate(-1)}>
             Huỷ
           </Button>

@@ -6,17 +6,17 @@ import { FormHint } from "@/shared/components/form/help-hint";
 import { TextareaField, TextField } from "@/shared/components/form/simple-fields";
 import type { UserProfile } from "@/domains/user/types";
 
-/** Nhóm loại theo phần riêng (bảng con): quản trị · cơ quan (Sở, UBND) · trường. */
+/** Nhóm loại tài khoản theo phần thông tin riêng: quản trị, cơ quan, trường. */
 export type ProfileKind = "system" | "agency" | "school";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** `control` của form bất kỳ — form tạo có kiểu giá trị riêng, form sửa thì không. */
+/** `control` của form tạo hoặc form sửa. */
 export type AnyControl = Control<any>;
 
 /**
- * Ô riêng theo loại tài khoản (docs/kien-truc/11): chức danh cho mọi loại, điện thoại cơ quan cho Sở / UBND, quản trị
- * cấp cao + IP được đăng nhập + ghi chú cho quản trị. Chức vụ (lãnh đạo / chuyên viên) không gõ — suy từ vai.
+ * Ô riêng theo loại tài khoản: chức danh (mọi loại), điện thoại cơ quan (Sở), quản trị cấp cao, IP được đăng nhập,
+ * ghi chú (quản trị). Chức vụ không nhập mà suy từ vai.
  */
 export function ProfileFields({ control, kind }: { control: AnyControl; kind: ProfileKind }) {
   return (
@@ -56,12 +56,12 @@ export function ProfileFields({ control, kind }: { control: AnyControl; kind: Pr
 }
 
 const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
-// IPv6 chỉ soát ký tự và dấu ":" — cú pháp đầy đủ để máy chủ quyết (IpAddressMatcher).
+// IPv6 chỉ kiểm ký tự, cú pháp đầy đủ do backend kiểm.
 const IPV6 = /^[0-9a-f:.]+$/i;
 
 /**
- * Cùng luật với máy chủ (`UserService.checkAllowedIps`): mỗi mục là IP hoặc CIDR, dải IPv4 không rộng hơn /8, IPv6 không
- * rộng hơn /16 — "0.0.0.0/0" đúng cú pháp nhưng mở khu quản trị cho cả mạng; tối đa 50 mục.
+ * Kiểm IP được đăng nhập, cùng luật với backend `UserService.checkAllowedIps`:
+ * mỗi mục là IP hoặc dải IP, IPv4 từ /8, IPv6 từ /16, tối đa 50 mục.
  */
 function allowedIpsError(value: unknown): true | string {
   const items = String(value ?? "").split(/[,;\s]+/).filter(Boolean);
@@ -78,7 +78,7 @@ function allowedIpsError(value: unknown): true | string {
   return true;
 }
 
-/** Chỉ gửi những ô thuộc loại — máy chủ từ chối ô của loại khác. */
+/** Chỉ gửi ô thuộc loại tài khoản, backend báo lỗi ô của loại khác. */
 export function profilePayload(kind: ProfileKind, profile: Partial<UserProfile> | null | undefined) {
   const p = profile ?? {};
   const text = (v: unknown) => (v == null ? undefined : String(v));

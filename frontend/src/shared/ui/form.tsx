@@ -21,26 +21,26 @@ type FormFieldContextValue<
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>
 > = {
   name: TName;
-  /** Ô có luật `required` — nhãn tự gắn dấu *. */
+  /** Ô có luật `required`, nhãn tự gắn dấu *. */
   required?: boolean;
 };
 
 /**
- * Ô bắt buộc mà luật của chính ô không nói ra: ô chỉ bắt buộc lúc TRÌNH phiếu (lưu nháp vẫn để trống được),
- * do trang lập phiếu khai. Tên ô khớp đúng tên hoặc là tiền tố (`room` khớp ô `room.id`).
+ * Các ô chỉ bắt buộc khi trình phiếu (lưu nháp vẫn để trống được), do trang lập phiếu khai.
+ * Tên khớp đúng hoặc là tiền tố (`room` khớp ô `room.id`).
  */
 const RequiredFieldsContext = React.createContext<ReadonlySet<string>>(new Set());
 
 function RequiredFieldsProvider({ names, children }: { names: ReadonlySet<string>; children: React.ReactNode }) {
-  // Trang lập phiếu dựng tập này lại ở mỗi lần vẽ (mỗi phím gõ): giữ nguyên định danh khi NỘI DUNG không đổi,
-  // nếu không mọi nhãn trên form vẽ lại theo từng phím.
+  // Trang lập phiếu tạo lại tập này ở mỗi lần vẽ, nên chỉ đổi khi nội dung đổi để các nhãn không vẽ lại theo từng
+  // phím gõ.
   const key = [...names].sort((a, b) => a.localeCompare(b, "vi")).join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const value = React.useMemo(() => names, [key]);
   return <RequiredFieldsContext.Provider value={value}>{children}</RequiredFieldsContext.Provider>;
 }
 
-/** `rules.required` có thể là chuỗi lời nhắc, `true`, hoặc `{ value, message }`. */
+/** `rules.required` có thể là chuỗi, `true` hoặc `{ value, message }`. */
 function rulesRequire(rules: unknown): boolean {
   const required = (rules as { required?: unknown } | undefined)?.required;
   if (required && typeof required === "object" && "value" in required) {
@@ -55,7 +55,7 @@ const FormFieldContext = React.createContext<FormFieldContextValue>(
 
 type Validator = (value: unknown, values: unknown) => unknown;
 
-/** Ô trống theo đúng nghĩa `required` của react-hook-form (ô dùng Controller, không phải checkbox thật). */
+/** Ô trống theo nghĩa `required` của react-hook-form. */
 const isEmptyValue = (v: unknown) => v == null || v === "" || (Array.isArray(v) && v.length === 0);
 
 function requiredMessage(required: unknown): string {
@@ -67,17 +67,14 @@ function requiredMessage(required: unknown): string {
 }
 
 /**
- * Luật `required` / `validate` đọc theo lần vẽ MỚI NHẤT.
- *
- * react-hook-form chỉ đăng ký `rules` của Controller một lần lúc ô gắn vào form (và gộp chứ không thay), nên
- * ô bắt buộc theo điều kiện — `required={loại phòng là bộ môn}` — giữ mãi luật của lần đầu: chọn loại bộ môn
- * rồi đổi về phòng học thường, dấu * mất mà lưu vẫn báo "Chọn môn". Ở đây hai luật đó đi qua một hàm
- * `validate` cố định, hàm này đọc luật hiện tại qua ref; các luật khác (min, max, pattern…) giữ nguyên.
+ * Đọc luật `required` và `validate` theo lần vẽ mới nhất. react-hook-form chỉ đăng ký `rules` của Controller
+ * một lần, nên ô bắt buộc theo điều kiện sẽ giữ mãi luật cũ. Hai luật này đi qua một hàm `validate` cố định
+ * đọc luật hiện tại từ ref, các luật khác giữ nguyên.
  */
 function useLiveRules(rules: ControllerProps["rules"]) {
   const latest = React.useRef(rules);
   latest.current = rules;
-  // Ổn định suốt đời ô: react-hook-form chỉ đăng ký một lần, phần thay đổi đi qua ref.
+  // Giữ nguyên suốt đời ô vì react-hook-form chỉ đăng ký một lần.
   const [stable] = React.useState(() => {
     const run = (value: unknown, values: unknown): unknown => {
       const r = latest.current as { required?: unknown; validate?: Validator | Record<string, Validator> } | undefined;
@@ -88,7 +85,7 @@ function useLiveRules(rules: ControllerProps["rules"]) {
       for (let i = 0; i < fns.length; i++) {
         const res = fns[i](value, values);
         if (res instanceof Promise) {
-          // Có luật bất đồng bộ: chạy tiếp phần còn lại theo thứ tự.
+          // Có luật bất đồng bộ thì chạy tiếp phần còn lại theo thứ tự.
           return (async () => {
             const first = await res;
             if (first !== true && first !== undefined) return first;
@@ -145,14 +142,14 @@ const useFormField = () => {
     formDescriptionId: `${id}-form-item-description`,
     formMessageId: `${id}-form-item-message`,
     ...fieldState,
-    // Đang gõ trong ô thì chưa báo lỗi (chữ đỏ, viền đỏ) — rời ô mới báo (trưởng nhóm 14/11/2026).
+    // Đang gõ thì chưa báo lỗi, rời ô mới báo.
     error: typing ? undefined : fieldState.error,
   };
 };
 
 type FormItemContextValue = {
   id: string;
-  /** Người dùng đang gõ trong ô này (từ lần gõ đầu tới khi con trỏ rời ô). */
+  /** Đang gõ trong ô này, từ lần gõ đầu tới khi rời ô. */
   typing?: boolean;
 };
 
@@ -161,9 +158,8 @@ const FormItemContext = React.createContext<FormItemContextValue>(
 );
 
 /**
- * Một ô của form. Lỗi của ô KHÔNG hiện khi người dùng đang gõ trong đó — chỉ hiện khi con trỏ rời ô (trưởng nhóm
- * 14/11/2026). "Đang gõ" tính từ lần gõ đầu (`input`), không từ lúc con trỏ vào ô: lưu hỏng thì form đưa con trỏ tới ô
- * sai và lỗi vẫn phải hiện ở đó.
+ * Một ô của form. Lỗi chỉ hiện khi con trỏ rời ô, không hiện lúc đang gõ. Tính từ lần gõ đầu chứ không từ lúc focus,
+ * vì lưu hỏng thì form đưa con trỏ tới ô sai và lỗi phải hiện ngay ở đó.
  */
 function FormItem({ className, onInput, onBlur, ...props }: React.ComponentProps<"div">) {
   const id = React.useId();
@@ -189,9 +185,8 @@ function FormItem({ className, onInput, onBlur, ...props }: React.ComponentProps
 }
 
 /**
- * Nhãn ô. Ô BẮT BUỘC tự có dấu * — theo luật `required` của ô, hoặc theo danh sách ô bắt buộc lúc trình mà
- * trang lập phiếu khai (`RequiredFieldsProvider`) — nên không form nào phải tự vẽ dấu * nữa, và không ô
- * bắt buộc nào bị quên dấu. `required` ghi đè khi luật nằm ngoài ô (vd. kiểm bằng `validate`, theo cấu hình).
+ * Nhãn ô, tự thêm dấu * khi ô có luật `required` hoặc nằm trong danh sách bắt buộc khi trình
+ * (`RequiredFieldsProvider`). Truyền `required` khi luật nằm ngoài ô, ví dụ kiểm bằng `validate`.
  */
 function FormLabel({
   className,

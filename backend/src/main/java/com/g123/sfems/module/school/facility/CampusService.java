@@ -12,14 +12,11 @@ import com.g123.sfems.shared.exception.FieldValidationException;
 import jakarta.persistence.FlushModeType;
 import org.springframework.stereotype.Service;
 
-/**
- * Cơ sở. Quy tắc riêng: mỗi trường một cơ sở chính — đánh dấu cơ sở này là
- * chính thì cơ sở chính cũ tự bỏ đánh dấu.
- */
+/** Nghiệp vụ cơ sở của trường. Mỗi trường chỉ một cơ sở chính, đánh dấu cơ sở mới thì cơ sở cũ tự bỏ. */
 @Service
 public class CampusService extends SchoolOwnedService<Campus, CampusRequest, CampusPatchRequest> {
 
-    /** Id không bao giờ tồn tại — "bỏ cờ của TẤT CẢ" khi cơ sở mới chưa có id. */
+    /** Id không tồn tại, dùng khi cơ sở mới chưa có id để bỏ đánh dấu mọi cơ sở khác. */
     private static final long NO_ID = -1L;
 
     private final CampusRepository repository;
@@ -41,7 +38,7 @@ public class CampusService extends SchoolOwnedService<Campus, CampusRequest, Cam
             repository.clearPrimaryExcept(item.getSchool().getId(), NO_ID);
             item.setPrimaryCampus(true);
         } else if (countCampuses(item.getSchool().getId(), true) == 0) {
-            // Trường chưa có cơ sở chính: cơ sở đầu tiên là cơ sở chính.
+            // Cơ sở đầu tiên của trường là cơ sở chính.
             item.setPrimaryCampus(true);
         }
         item.setBranch(!Boolean.TRUE.equals(item.getPrimaryCampus()) && Boolean.TRUE.equals(request.branch()));
@@ -70,7 +67,7 @@ public class CampusService extends SchoolOwnedService<Campus, CampusRequest, Cam
             item.setBranch(request.branch());
         }
         if (Boolean.TRUE.equals(item.getPrimaryCampus())) {
-            // Trường chính không là phân hiệu / điểm trường.
+            // Cơ sở chính không phải phân hiệu hay điểm trường.
             item.setBranch(false);
         }
         if (request.name() != null || request.active() != null) {
@@ -78,14 +75,14 @@ public class CampusService extends SchoolOwnedService<Campus, CampusRequest, Cam
         }
     }
 
-    /** Hai cơ sở cùng tên trong một trường thì ô chọn cơ sở (phòng, khối nhà, cán bộ) không phân biệt được. */
+    /** Tên cơ sở không được trùng trong trường. */
     private void requireNameFree(Campus item) {
         if (SameName.taken(entityManager(), Campus.class, item, "school", item.getSchool().getId())) {
             throw new FieldValidationException("name", "Trường đã có cơ sở tên \"%s\"".formatted(item.getName().trim()));
         }
     }
 
-    /** Không xoá cơ sở chính khi trường còn cơ sở khác: đánh dấu cơ sở khác là chính trước. */
+    /** Không xoá cơ sở chính khi trường còn cơ sở khác. */
     @Override
     protected void beforeDelete(Campus item) {
         if (Boolean.TRUE.equals(item.getPrimaryCampus()) && countCampuses(item.getSchool().getId(), false) > 1) {
@@ -94,7 +91,7 @@ public class CampusService extends SchoolOwnedService<Campus, CampusRequest, Cam
         }
     }
 
-    /** Số cơ sở của trường ({@code primaryOnly}: chỉ đếm cơ sở chính). Không đẩy bản ghi đang sửa xuống DB. */
+    /** Đếm cơ sở của trường. FlushMode COMMIT để không đẩy bản ghi đang sửa xuống DB. */
     private long countCampuses(Long schoolId, boolean primaryOnly) {
         return entityManager()
                 .createQuery("SELECT count(c) FROM Campus c WHERE c.school.id = :school"
@@ -106,7 +103,6 @@ public class CampusService extends SchoolOwnedService<Campus, CampusRequest, Cam
 
     private CampusScope campusScope;
 
-    /** Tiêm qua setter — phạm vi cơ sở (270), xem {@link CampusScope}. */
     @Autowired
     void setCampusScope(CampusScope campusScope) {
         this.campusScope = campusScope;

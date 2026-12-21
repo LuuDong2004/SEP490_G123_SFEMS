@@ -14,18 +14,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { cn } from "@/shared/lib/utils";
 
 /**
- * Chọn phường/xã từ danh mục (168 phường/xã TP.HCM theo địa giới 2025), có ô
- * gõ để lọc.
- *
- * <p>Giá trị lưu là **id**, không còn là tên. Trước đây lưu tên, và đó là thứ
- * làm hỏng đúng yêu cầu 3.5.2 và 3.5.8 — tổng hợp số liệu theo địa bàn: hai
- * cách gõ cùng một phường thành hai nhóm khi gộp, nên báo cáo vẫn ra số mà ra
- * nhầm. Id cũng là thứ phân quyền so sánh được khi UBND chỉ được thấy trường
- * trên địa bàn mình.
- *
- * <p>`fallbackLabel` là chữ người dùng từng gõ tay trước khi có danh mục
- * (`wardText`). Hiện nó trên nút khi chưa ghép được, để mở form sửa không làm
- * người dùng tưởng dữ liệu đã mất.
+ * Ô chọn phường, xã từ danh mục, có ô gõ để lọc. Giá trị lưu là id để tổng hợp theo địa bàn và phân quyền so được.
+ * `fallbackLabel` là tên gõ tay từ trước khi có danh mục (`wardText`), hiện khi bản ghi chưa ghép được với phường,
+ * xã nào.
  */
 export function WardCombobox({
   value,
@@ -46,16 +37,13 @@ export function WardCombobox({
   });
   const wards = result?.data ?? [];
   const selected = wards.find((w) => w.id === value);
-  // Nhãn hiện tại: tên trong danh mục nếu ghép được, không thì chữ gõ tay cũ.
-  // Danh mục về sau lần đọc đầu, nên trong lúc chờ vẫn phải có gì đó để hiện.
+  // Lấy tên trong danh mục, không có thì lấy tên gõ tay cũ. Danh mục tải sau nên lúc chờ vẫn phải có chữ để hiện.
   const label = selected?.name ?? (value == null ? fallbackLabel : null);
 
   return (
-    // `modal`: nằm trong hộp thoại, popover phải tự giữ cuộn — không thì lớp
-    // khoá cuộn của hộp thoại nuốt mất bánh xe chuột trên danh sách.
+    // Cần `modal` vì trong hộp thoại, lớp khoá cuộn của hộp chặn bánh xe chuột trên danh sách.
     <Popover open={open} onOpenChange={setOpen} modal>
       <PopoverTrigger asChild>
-        {/* Nút "Chọn phường/xã / (chưa chuẩn hoá)" */}
         <Button
           type="button"
           variant="outline"

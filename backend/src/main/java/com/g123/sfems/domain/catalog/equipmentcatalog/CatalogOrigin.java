@@ -1,9 +1,6 @@
 package com.g123.sfems.domain.catalog.equipmentcatalog;
 
-/**
- * Nguồn gốc của một thiết bị NGOÀI danh mục của Sở — bắt buộc khi thiết bị thuộc riêng một trường.
- * Báo cáo dùng nó để tách đồ tự làm / được tài trợ / mua ngoài danh mục khỏi phần còn lại.
- */
+/** Nguồn gốc của thiết bị ngoài danh mục của Sở, bắt buộc khi thiết bị thuộc riêng một trường. */
 public enum CatalogOrigin {
     /** Giáo viên, học sinh tự làm. */
     SELF_MADE,

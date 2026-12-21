@@ -38,8 +38,7 @@ export const EducationLevelCreate = () => {
 
   return (
     <CreateView>
-      {/* Thiếu header thì màn hình không có breadcrumb và không có đường ra —
-          mà build, lint lẫn runtime đều không kêu gì. */}
+      {/* Header có breadcrumb và nút quay lại. */}
       <CreateViewHeader />
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
@@ -47,11 +46,9 @@ export const EducationLevelCreate = () => {
             <EducationLevelFields control={form.control} suggestedCode={suggestedCode} />
 
             <FormActions>
-              {/* Nút "Đang lưu… / Lưu" */}
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Đang lưu…" : "Lưu"}
               </Button>
-              {/* Nút "Huỷ" */}
               <Button
                 type="button"
                 variant="outline"

@@ -10,30 +10,26 @@ export type SegmentedOption<V extends string> = {
   value: V;
   label: ReactNode;
   icon?: ReactNode;
-  /** Một câu nói mục này cho xem gì — hiện khi rê chuột, cùng kiểu với tab phân hệ. */
+  /** Câu giải thích khi rê chuột. */
   hint?: ReactNode;
 };
 
 /**
- * Nút chọn một trong vài chế độ (Tổng hợp / Theo kho/phòng / Theo tài sản; Làm việc / Văn bản…). Nền của mục đang
- * chọn là MỘT viên trượt kiểu chất lỏng sang mục mới (`useLiquid`, cùng chuyển động với thanh tab phân hệ); bấm vào
- * nút thì nút lún nhẹ — người dùng thấy ngay lần bấm đã ăn.
- *
- * - `brand`: viên màu chính (chế độ xem của danh sách).
- * - `card`: viên trắng nổi, chữ màu chính (công tắc nhỏ trên đầu phiếu).
+ * Nút chọn một trong vài chế độ, nền của mục đang chọn trượt sang mục mới (`useLiquid`).
+ * - `brand`: nền màu chính, dùng cho chế độ xem của danh sách.
+ * - `card`: nền trắng, chữ màu chính, dùng cho công tắc nhỏ trên đầu phiếu.
  */
 export function Segmented<V extends string>({ options, value, onChange, label, variant = "brand", size = "md", className }: {
   options: SegmentedOption<V>[];
   value: V;
   onChange: (value: V) => void;
-  /** Tên của cả nhóm cho trình đọc màn hình, vd. "Chế độ xem". */
+  /** Tên của cả nhóm cho trình đọc màn hình, ví dụ "Chế độ xem". */
   label: string;
   variant?: "brand" | "card";
   size?: "sm" | "md";
   className?: string;
 }) {
-  // Đổi chế độ xem thường dựng lại cả khối chứa nút (bảng khác, thanh công cụ khác): nhớ chỗ cũ theo màn + nhóm để
-  // viên nền vẫn trượt từ mục cũ sang.
+  // Đổi chế độ xem thường dựng lại cả khối chứa nút, nên nhớ vị trí cũ theo màn và nhóm để nền vẫn trượt.
   const { pathname } = useLocation();
   const [boxRef, indRef] = useLiquid<HTMLDivElement>(value, { selector: '[aria-selected="true"]', memory: `seg:${pathname}:${label}` });
   return (
@@ -51,8 +47,7 @@ export function Segmented<V extends string>({ options, value, onChange, label, v
             onClick={() => { if (!active) onChange(o.value); }}
             className={cn(
               TAB_ITEM,
-              // Nút chọn nằm trong THANH CÔNG CỤ, cạnh ô tìm / nút lọc — cỡ gọn hơn thanh tab điều hướng (theo trưởng nhóm):
-              // `md` nút 30px, cả khung (viền + đệm) 36px bằng ô tìm và nút "Bộ lọc" (h-9); `sm` 28px cho ô lọc nhỏ.
+              // `md` cao 36px kể cả khung, bằng ô tìm và nút "Bộ lọc" cùng hàng. `sm` dùng cho ô lọc nhỏ.
               size === "md" ? "h-[1.875rem] gap-1.5 px-3.5" : "h-7 gap-1.5 px-2.5 text-xs [&_svg:not([class*='size-'])]:size-3.5",
               active
                 ? (variant === "brand" ? TAB_ACTIVE : "text-primary delay-75")

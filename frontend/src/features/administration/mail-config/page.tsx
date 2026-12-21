@@ -19,7 +19,7 @@ import { Switch } from "@/shared/ui/switch";
 
 const KEY = ["mail_config"];
 const EMAIL_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
-// Cùng biểu thức với máy chủ (`MailConfigService.HOST_PATTERN`): tên máy hoặc IPv4, không "smtp://", không cổng.
+// Cùng biểu thức với `MailConfigService.HOST_PATTERN` ở backend: tên máy hoặc IPv4, không "smtp://", không cổng.
 const HOST_RE = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
 
 function FieldError({ message }: { message?: string }) {
@@ -50,8 +50,8 @@ interface TestResult {
 type FormState = Partial<Record<string, string | number | boolean>>;
 
 /**
- * `/mail-config` — Cài đặt máy chủ thư SMTP (chỉ quản trị): host, cổng, kiểu bảo mật,
- * tên đăng nhập, mật khẩu, địa chỉ gửi, tên người gửi; bật/tắt dùng cấu hình DB; gửi thư thử.
+ * Màn cài đặt máy chủ thư SMTP (`/mail-config`), chỉ quản trị viên: bật tắt cấu hình lưu trong CSDL, sửa thông số,
+ * gửi thư thử.
  */
 export function MailConfigPage() {
   const { open: notify } = useNotification();
@@ -106,7 +106,7 @@ export function MailConfigPage() {
   const configured = !!(data?.host) && (data?.enabled ?? false);
   const dirty = Object.keys(form).length > 0;
 
-  // Form không dùng react-hook-form: tính lỗi từ giá trị hiện có, chỉ hiện khi đã sửa (cấu hình cũ không bị bôi đỏ).
+  // Form không dùng react-hook-form: tính lỗi từ giá trị hiện có và chỉ hiện khi đã sửa.
   const host = str("host").trim();
   const errors: Record<string, string | undefined> = dirty ? {
     host: host === ""
@@ -123,7 +123,6 @@ export function MailConfigPage() {
       <ListViewHeader canCreate={false} title="Cài đặt máy chủ thư" />
       {isLoading ? null : (
         <Card className="gap-5 px-5 py-4 max-w-2xl">
-          {/* Toggle bật/tắt */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <Switch
@@ -152,7 +151,6 @@ export function MailConfigPage() {
 
           <div className="h-px bg-border" />
 
-          {/* Hàng 1: host / port / bảo mật */}
           <div className="grid gap-4 sm:grid-cols-[1fr_8rem_11rem]">
             <div className="grid gap-1.5">
               <Label htmlFor="smtp-host">
@@ -202,7 +200,6 @@ export function MailConfigPage() {
             </div>
           </div>
 
-          {/* Hàng 2: tài khoản / mật khẩu */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="smtp-user">Tài khoản</Label>
@@ -244,7 +241,6 @@ export function MailConfigPage() {
             </div>
           </div>
 
-          {/* Hàng 3: địa chỉ gửi / tên người gửi */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="smtp-from">Địa chỉ gửi</Label>
@@ -265,7 +261,7 @@ export function MailConfigPage() {
               <Input
                 id="smtp-sender-name"
                 value={str("senderName")}
-                placeholder="QLTB"
+                placeholder="SFEMS"
                 maxLength={100}
                 aria-invalid={!!errors.senderName}
                 disabled={!canWrite}
@@ -278,12 +274,10 @@ export function MailConfigPage() {
           {canWrite && (
             <div className="flex justify-end gap-2">
               {dirty && (
-                // Nút "Huỷ"
                 <Button variant="ghost" onClick={() => setForm({})}>
                   Huỷ
                 </Button>
               )}
-              {/* Nút "Lưu" */}
               <Button onClick={() => void save()} disabled={!dirty || saving || invalid}>
                 {saving && <Loader2 className="size-4 animate-spin" />}
                 Lưu
@@ -297,7 +291,6 @@ export function MailConfigPage() {
 
           <div className="h-px bg-border" />
 
-          {/* Gửi thư thử */}
           <div className="grid gap-2">
             <p className="text-sm font-medium">Gửi thư thử tới</p>
             <form
@@ -316,7 +309,6 @@ export function MailConfigPage() {
                 onChange={(e) => setTestTo(e.target.value)}
                 disabled={!canWrite}
               />
-              {/* Nút "Gửi thư thử" */}
               <Button
                 type="submit"
                 variant="outline"

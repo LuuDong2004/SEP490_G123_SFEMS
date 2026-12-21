@@ -25,26 +25,17 @@ import {
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Resource chọn bằng ô có tìm kiếm tự đọc theo trang — không đổ sẵn danh sách ở đây. */
+/** Các resource chọn bằng ô có tìm kiếm, tự tải theo trang nên không tải sẵn danh sách ở đây. */
 const SEARCHED = new Set(["equipment_catalogs", "schools"]);
 
-/** Radix không cho `SelectItem` mang value rỗng, nên "chưa chọn" cần một giá trị thật. */
+/** Radix không cho `SelectItem` có value rỗng nên cần một giá trị riêng cho "chưa chọn". */
 const NONE = "__none__";
 
 export type RefValue = { id: number; code?: string; name: string } | null | undefined;
 
 /**
- * Ô chọn một mục danh mục khác, lưu vào `{name}.id` — cùng khuôn với ô chọn
- * cấp học (`EducationLevelField`), tổng quát cho mọi danh mục:
- *
- * <ul>
- *   <li>ghép mục ĐANG chọn của bản ghi vào danh sách, vì Radix `Select` không
- *       so lại khi item tới sau</li>
- *   <li>gác truy vấn bằng `useCan` — không có quyền đọc thì không hỏi</li>
- *   <li>chỉ mục ĐANG HOẠT ĐỘNG (`active=true`): mục đã tắt — phòng ngừng sử dụng, môn bỏ — không
- *       chọn mới được nữa; mục đang gắn với bản ghi vẫn hiện nhờ dòng trên. Máy chủ bỏ qua bộ lọc
- *       với resource không có cờ này</li>
- * </ul>
+ * Ô chọn một mục của danh mục khác, lưu vào `{name}.id`. Danh sách chỉ có mục đang hoạt động,
+ * mục đang gắn với bản ghi vẫn được ghép thêm vào. Không có quyền đọc thì không gọi API.
  */
 export function RefField({
   control,
@@ -71,31 +62,25 @@ export function RefField({
   label: string;
   current?: RefValue;
   required?: boolean;
-  /** Luật riêng của ô (vd. khác ô khác); trả chuỗi là câu báo lỗi. */
+  /** Luật kiểm riêng của ô, trả về chuỗi là câu báo lỗi. */
   validate?: (value: any, values: any) => true | string;
   filters?: CrudFilter[];
   className?: string;
-  /** Nhãn chỉ cho trình đọc màn hình — ô nằm trong một khung đã có tiêu đề riêng. */
+  /** Chỉ để nhãn cho trình đọc màn hình, dùng khi khung ngoài đã có tiêu đề. */
   hideLabel?: boolean;
-  /** Có giá trị = ô bị khoá, hiện câu nhắc này (ví dụ "Chọn cấp học trước"). */
+  /** Có giá trị thì khoá ô và hiện câu này, ví dụ "Chọn cấp học trước". */
   disabledHint?: string;
-  /**
-   * Câu hiện trong ô khi danh sách đã tải xong mà KHÔNG có lựa chọn nào (vd. "Cấp trên chưa mở đợt kiểm kê
-   * nào") — ô khoá lại, thay vì mở ra một danh sách rỗng trông như lỗi.
-   */
+  /** Câu hiện trong ô khi danh sách không có lựa chọn nào, khi đó ô bị khoá. */
   emptyHint?: string;
-  /** Gọi khi người dùng chọn một mục — để tự điền các ô phụ thuộc. */
+  /** Gọi khi người dùng chọn một mục, dùng để tự điền các ô phụ thuộc. */
   onPicked?: (item: any) => void;
-  /** Ô chọn cán bộ: nhóm người hay được chọn ở ô này, xếp lên đầu hộp chọn. */
+  /** Nhóm cán bộ xếp lên đầu hộp chọn. */
   staffPrefer?: StaffPrefer;
-  /** Lời giải thích — hiện thành dấu "?" cạnh nhãn. */
+  /** Lời giải thích hiện ở dấu "?" cạnh nhãn. */
   hint?: string;
-  /**
-   * Chữ trong ô khi còn trống, cho ô mà "không chọn" tự nó là một câu trả lời ("Cả trường", "Trường tự
-   * kiểm kê") — thay cho "Vui lòng chọn …", vốn nói là còn việc phải làm.
-   */
+  /** Chữ trong ô khi còn trống, dùng khi không chọn cũng có nghĩa, ví dụ "Cả trường". */
   placeholder?: string;
-  /** Trường hiện trong ô: `"code"` khi nhãn ô đã nói loại (ô "Năm học" hiện "2026-2027", không "Năm học 2026-2027"). */
+  /** Trường hiện trong ô. Dùng `"code"` khi nhãn ô đã nói loại, ví dụ ô "Năm học" hiện "2026-2027". */
   labelField?: "name" | "code";
 }) {
   const mayRead = useCan({ resource, action: "list" }).data?.can ?? false;
@@ -107,7 +92,6 @@ export function RefField({
     sorters: [{ field: "sortOrder", order: "asc" }],
     filters: [...(filters ?? []), { field: "active", operator: "eq", value: true }],
     pagination: { pageSize: resource === "staff" ? 500 : 200 },
-    // Thiết bị từ danh mục chọn bằng hộp thoại tự đọc theo trang — không đổ sẵn danh sách ở đây.
     queryOptions: { enabled: mayRead && !disabledHint && !SEARCHED.has(resource) },
   });
 
@@ -135,8 +119,7 @@ export function RefField({
             {label}
           </FormLabel>
           {hint ? <FormHint>{hint}</FormHint> : null}
-          {/* Cán bộ chọn bằng hộp thoại có ô tìm, hiện chức vụ và tổ — danh sách xổ chỉ có tên
-              không phân biệt được hai người trùng tên. */}
+          {/* Chọn cán bộ bằng hộp thoại có chức vụ và tổ để phân biệt người trùng tên. */}
           {resource === "staff" ? (
             <StaffPicker
               rows={(selectQuery?.data?.data as StaffRow[] | undefined) ?? []}
@@ -165,8 +148,7 @@ export function RefField({
               }}
             />
           ) : resource === "schools" ? (
-            // Hàng trăm trường (Sở thấy 947): ô có tìm kiếm, tải theo trang — danh sách xổ 200 dòng vừa không
-            // tìm được vừa thiếu mất các trường sau dòng 200.
+            // Sở thấy hàng trăm trường nên dùng ô có tìm kiếm, tải theo trang.
             <AsyncCombobox<{ id: number; name: string; code?: string }>
               resource="schools"
               value={field.value == null ? null : Number(field.value)}
@@ -182,7 +164,7 @@ export function RefField({
               invalid={!!fieldState.error}
             />
           ) : items.length > SEARCH_THRESHOLD ? (
-            // Danh sách dài (loại CSVC, môn…): ô chọn có ô tìm — cuộn tìm trong vài chục dòng là chậm và dễ sót.
+            // Danh sách dài thì dùng ô chọn có tìm kiếm.
             <SearchSelect
               options={items}
               value={field.value == null ? null : String(field.value)}
@@ -203,12 +185,11 @@ export function RefField({
           <Select
             disabled={!!lockedHint}
             onValueChange={(value) => {
-              // Radix bắn `""` khi giá trị tới trước danh sách lựa chọn (điền sẵn, màn sửa nạp bản ghi) — không mục
-              // nào mang value rỗng nên "" không bao giờ là lựa chọn thật; nhận vào là ghi đè giá trị bằng 0.
+              // Radix gọi với `""` khi giá trị có trước danh sách lựa chọn. Bỏ qua để không xoá mất giá trị.
               if (value === "") return;
               const id = value === NONE ? null : Number(value);
-              // Radix cũng bắn lại đúng giá trị đang có khi danh sách về — không phải người dùng chọn, không gọi onPicked
-              // (form phòng xoá tầng khi đổi khối nhà: bắn nhầm thì mở Sửa là mất tầng).
+              // Radix gọi lại với đúng giá trị đang có khi danh sách tải xong. Không phải người dùng chọn nên
+              // không gọi `onPicked`.
               const same = id != null && field.value != null && String(field.value) === String(id);
               field.onChange(id);
               if (onPicked && id != null && !same) {
@@ -223,13 +204,9 @@ export function RefField({
                 <SelectValue placeholder={lockedHint ?? placeholder ?? `Vui lòng chọn ${lowerLabel(label)}`} />
               </SelectTrigger>
             </FormControl>
-            {/* Phải chặn chiều cao bằng tay. `SelectContent` của shadcn dùng
-                `--radix-select-content-available-height`, mà popover được
-                portal ra `body` nên "chiều cao còn trống" là CẢ MÀN HÌNH —
-                danh sách 200 mục (hoặc 947 trường với tài khoản Sở) nở kín
-                trang thay vì cuộn. */}
+            {/* Phải tự giới hạn chiều cao, vì `SelectContent` mặc định cao bằng cả màn hình khi danh sách dài. */}
             <SelectContent className="max-h-64">
-              {/* Ô không bắt buộc thì phải bỏ chọn được — chọn nhầm rồi kẹt lại là lỗi của ô, không phải của người nhập. */}
+              {/* Ô không bắt buộc thì phải bỏ chọn được. */}
               {!required && field.value != null ? (
                 <SelectItem value={NONE} className="text-muted-foreground">Bỏ chọn</SelectItem>
               ) : null}

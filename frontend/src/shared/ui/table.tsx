@@ -3,28 +3,8 @@ import * as React from "react";
 import { cn } from "@/shared/lib/utils";
 
 /**
- * The data table's primitives.
- *
- * Two conventions here are the whole difference between a business table and
- * a styled `<table>`:
- *
- * **The header is a label, not a heading.** `text-overline` — 11px, uppercase,
- * semibold, tracked out — on `--surface-subtle`, one step off the card. It is
- * deliberately quieter than the data underneath it, because in a table of
- * forty rows the column names are read once and the values are read forty
- * times, and the band is what keeps the labels from being mistaken for a first
- * row of data once the table is scrolled.
- *
- * The tint belongs to the header band and to nothing else around it: the
- * filter zone above it and the pager below it sit on the card itself, so the
- * panel reads as one sheet with one strip across it rather than three stacked
- * blocks.
- *
- * **Rows have a fixed height, not a padded one.** `h-12` on the cell rather
- * than vertical padding alone means a row with a chip in it is exactly as tall
- * as a row with plain text, so the eye can track across the table without the
- * baseline moving. Both heights are `calc(var(--spacing) * n)`, so they follow
- * the density setting like everything else.
+ * Các thành phần của bảng dữ liệu. Dòng có chiều cao cố định (`h-12`) để dòng có nhãn và dòng chỉ có chữ cao
+ * bằng nhau, chiều cao co giãn theo mật độ hiển thị.
  */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
@@ -49,10 +29,7 @@ function TableHeader({
   sticky,
   ...props
 }: React.ComponentProps<"thead"> & {
-  /**
-   * Pin the header while the body scrolls. Only useful inside a container that
-   * scrolls vertically — in a page-scrolled table it pins to nothing.
-   */
+  /** Ghim tiêu đề khi cuộn, chỉ có tác dụng khi bảng nằm trong khung cuộn dọc. */
   sticky?: boolean;
 }) {
   return (
@@ -105,10 +82,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   );
 }
 
-/**
- * Column alignment. `right` also switches on tabular figures, because the only
- * reason to right-align a column is that it holds numbers meant to line up.
- */
+/** Căn lề cột. `right` dùng cho số nên kèm chữ số đều bề ngang. */
 const ALIGN: Record<"left" | "center" | "right", string> = {
   left: "text-left",
   center: "text-center",

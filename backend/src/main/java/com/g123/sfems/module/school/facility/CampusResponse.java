@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một cơ sở. */
+/** Cơ sở trả về giao diện. */
 public record CampusResponse(
         Long id,
         String code,

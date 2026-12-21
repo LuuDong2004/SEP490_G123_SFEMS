@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một cán bộ. */
+/** Cán bộ trả về giao diện. */
 public record StaffResponse(
         Long id,
         String code,
@@ -35,7 +35,7 @@ public record StaffResponse(
         Instant updatedAt,
         @JsonProperty("_can") Map<String, Boolean> can) {
 
-    /** Tài khoản đăng nhập đã cấp — tên và trạng thái, đủ cho cột "Tài khoản" của danh sách. */
+    /** Tài khoản đăng nhập đã cấp cho cán bộ. */
     public record Account(Long id, String username, String status) {
         static Account of(Staff item) {
             var user = item.getAccount();
@@ -46,8 +46,7 @@ public record StaffResponse(
     public static StaffResponse from(Staff item, RowLevelSecurity rowLevel) {
         var school = item.getSchool();
         Map<String, Boolean> can = rowLevel == null ? Map.of() : rowLevel.capabilities(item);
-        // Số điện thoại, email xem ĐỦ khi: được sửa hồ sơ này (quyền + phạm vi dòng), hoặc là hồ sơ của chính mình.
-        // Còn lại che bớt — giáo viên tra danh sách cán bộ vẫn nhận ra người, không lấy được số.
+        // Chỉ người sửa được hồ sơ hoặc chính chủ mới xem đủ số điện thoại, email. Người khác thấy bản che bớt.
         boolean own = item.getAccount() != null
                 && Objects.equals(item.getAccount().getId(), CurrentUser.id().orElse(null));
         boolean full = own || (CurrentUser.has("staff:write") && !Boolean.FALSE.equals(can.get("write")));

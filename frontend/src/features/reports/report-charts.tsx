@@ -20,31 +20,28 @@ const sum = (rows: Row[], key: string) => rows.reduce((s, r) => s + n(r[key]), 0
 const money = shortMoney;
 
 /**
- * Ô chỉ số mang nhiều con số: MỘT số lớn, các phần ghi ở dòng phụ, mỗi số kèm chữ nói nó là gì — mọi ô cùng một dáng, không ô
- * nào nhồi ba số to. `sumOf`: các phần cộng được (thiếu + thừa). `leadOf`: không cộng được (khối nhà, phòng) — số lớn là phần đầu.
+ * Ô chỉ số có nhiều con số: một số lớn, các phần ghi ở dòng phụ.
+ * `sumOf`: các phần cộng được (thiếu, thừa). `leadOf`: không cộng được (khối nhà, phòng) thì số lớn là phần đầu.
  */
 const partsHint = (items: [number, string][]) => items.map(([v, word]) => `${count.format(v)} ${word}`).join(" · ");
 const sumOf = (items: [number, string][]) => ({ value: count.format(items.reduce((t, [v]) => t + v, 0)), hint: partsHint(items) });
 const leadOf = (items: [number, string][]) => ({ value: count.format(items[0][0]), hint: partsHint(items) });
 
-/** Hai (ba) biểu đồ cạnh nhau trong một khung, ngăn bằng đường kẻ; màn hẹp thì xếp dọc. */
+/** Các biểu đồ cạnh nhau trong một khung, màn hẹp thì xếp dọc. */
 function Pair({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("grid grid-cols-[minmax(0,1fr)] divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0", className)}>{children}</div>;
 }
 
-/** Tổng từng loạt trên mọi dòng → các phần của vòng tròn cơ cấu. */
+/** Tổng từng loạt trên mọi dòng, dùng cho vòng tròn cơ cấu. */
 const seriesTotals = (rows: Row[], series: Series[]): Slice[] =>
   series.map((x) => ({ key: x.key, label: x.label, count: sum(rows, x.key) }));
 
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : null);
 
-/** Số cột tối đa của biểu đồ theo nhóm — nhiều hơn thì chữ dưới cột không đọc nổi. */
+/** Số cột tối đa của biểu đồ theo nhóm, nhiều hơn thì không đọc được chữ dưới cột. */
 const TOP = 10;
 
-/**
- * Cặp biểu đồ thường gặp: vòng tròn cơ cấu CHUNG (tổng từng loạt trên mọi nhóm) bên trái, cột chồng theo từng nhóm
- * bên phải — nhìn tổng thể trước, rồi so các nhóm với nhau.
- */
+/** Cặp biểu đồ: vòng tròn cơ cấu chung bên trái, cột chồng theo từng nhóm bên phải. */
 function Breakdown({ rows, labelKey, series, unit, donutTitle, columnsTitle, noun, onSlice, onColumn }: {
   rows: Row[];
   labelKey: string;
@@ -52,7 +49,7 @@ function Breakdown({ rows, labelKey, series, unit, donutTitle, columnsTitle, nou
   unit: string;
   donutTitle: string;
   columnsTitle: string;
-  /** Một cột là gì: "trường", "loại thiết bị" — dòng phụ nói đang vẽ mấy cột trên tổng bao nhiêu. */
+  /** Tên của một cột, ví dụ "trường", "loại thiết bị". */
   noun: string;
   onSlice?: (slice: Slice) => void;
   onColumn?: (row: Row) => void;
@@ -74,7 +71,7 @@ function Breakdown({ rows, labelKey, series, unit, donutTitle, columnsTitle, nou
 
 type Tier = { key: string; label: string; passed: number; total: number };
 
-/** Vòng đạt / chưa đạt của một trường, chọn mức ở góc thẻ. */
+/** Biểu đồ đạt, chưa đạt của một trường, chọn mức ở góc thẻ. */
 function TierDonut({ tiers, onPick }: { tiers: Tier[]; onPick?: (tier: Tier, part: "passed" | "failed") => void }) {
   const [key, setKey] = useState(tiers[0]?.key);
   const tier = tiers.find((x) => x.key === key) ?? tiers[0];
@@ -96,19 +93,14 @@ function Tiles({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * Phần hình của từng báo cáo: một hàng chỉ số và một (hai) biểu đồ, vẽ từ chính các
- * dòng mà bảng bên dưới hiện — biểu đồ và bảng không bao giờ lệch nhau. Báo cáo nào
- * không có ở đây thì chỉ có bảng.
- */
-/** Bộ lọc theo cột của trang báo cáo — để ô chỉ số bấm vào là lọc bảng. `all`: các dòng CHƯA lọc. */
+/** Bộ lọc theo cột của trang báo cáo, bấm ô chỉ số thì lọc bảng. `all` là các dòng chưa lọc. */
 export type ReportFilter = {
   active: Record<string, string>;
   set: (key: string, value: string | null) => void;
   all: Row[];
 };
 
-/** Ô chỉ số bấm được: bấm là lọc bảng theo một giá trị, bấm lại là bỏ lọc. Đang lọc thì ô có viền nhấn. */
+/** Ô chỉ số bấm được: bấm để lọc bảng, bấm lại để bỏ lọc. */
 function PickTile({ on, onPick, children }: { on: boolean; onPick: () => void; children: ReactNode }) {
   return (
     <button type="button" aria-pressed={on} onClick={onPick}
@@ -123,18 +115,18 @@ export function ReportVisual({ report, part, filter, onDrill }: {
   report: Report;
   part: "stats" | "charts";
   filter?: ReportFilter;
-  /** Bấm một mục trên biểu đồ: mở số liệu chi tiết của mục đó. Không truyền thì biểu đồ chỉ để xem. */
+  /** Bấm một mục trên biểu đồ thì mở số liệu chi tiết. Không truyền thì biểu đồ chỉ để xem. */
   onDrill?: (drill: ReportDrill) => void;
 }) {
   const rows = report.rows as Row[];
   const summaryOf = (value: unknown, unit: string) => `${count.format(n(value))} ${unit}`;
-  // Bỏ cột đang lọc theo: tiêu đề hộp đã nói, cả cột chỉ lặp một giá trị.
+  // Bỏ cột đang lọc theo vì cả cột chỉ có một giá trị.
   const without = (key?: string) => (key ? report.columns.filter((c) => c.key !== key) : undefined);
-  // Báo cáo có danh sách từng dòng: các dòng thuộc mục vừa bấm.
+  // Báo cáo có danh sách từng dòng: lấy các dòng thuộc mục vừa bấm.
   const pickList = (unit: string, match: (row: Row, slice: Slice) => boolean, opts: { source?: Row[]; hide?: string } = {}) => onDrill && ((s: Slice) =>
     onDrill({ title: s.label, summary: summaryOf(s.count, unit), columns: without(opts.hide), rows: (opts.source ?? rows).filter((r) => match(r, s)) }));
-  // Báo cáo chỉ có số đếm theo nhóm: mục vừa bấm chia theo từng nhóm. `parts`: phần của vòng cộng từ cột nào của báo
-  // cáo khi khoá của nó không phải tên cột.
+  // Báo cáo chỉ có số đếm theo nhóm: chia mục vừa bấm theo từng nhóm.
+  // `parts`: các cột cộng thành một phần của vòng, khi khoá của phần không phải tên cột.
   const pickSeries = (unit: string, source: Row[], parts: Record<string, string[]> = {}) => onDrill && ((s: Slice) => {
     const keys = parts[s.key] ?? [s.key];
     const value = (r: Row) => keys.reduce((t, k) => t + n(r[k]), 0);
@@ -148,13 +140,13 @@ export function ReportVisual({ report, part, filter, onDrill }: {
       rows: source.map((r) => ({ ...r, __value: value(r) })).filter((r) => r.__value > 0).sort((a, b) => b.__value - a.__value),
     });
   });
-  // Cột của một nhóm trong báo cáo số đếm: các con số của riêng nhóm đó.
+  // Bấm cột của một nhóm: hiện các con số của nhóm đó.
   const pickRecord = (labelKey: string) => onDrill && ((row: Row) => onDrill({ title: String(row[labelKey] ?? "Chưa phân loại"), record: row }));
-  // Biểu đồ cột vẽ từ các phần đã tính sẵn (mỗi cột là một phần của vòng): dòng của cột chính là phần đó.
+  // Biểu đồ cột vẽ từ các phần đã tính sẵn nên dòng của cột chính là phần đó.
   const asSlice = (pick?: (s: Slice) => void) => pick && ((row: Row) => pick(row as Slice));
   switch (report.name) {
     case "room-standard": {
-      // Đếm trên MỌI phòng (chưa lọc): bấm "Đạt" thì bảng còn phòng đạt, nhưng ba ô vẫn cho thấy cả bức tranh.
+      // Đếm trên mọi phòng chưa lọc, để bấm "Đạt" thì ba ô số vẫn giữ nguyên.
       const all = filter?.all ?? rows;
       const verdicts: [string, ReactNode, "success" | "destructive" | "warning", string][] = [
         ["Đạt", <ShieldCheck key="ok" />, "success", "Phòng đạt chuẩn"],
@@ -197,14 +189,14 @@ export function ReportVisual({ report, part, filter, onDrill }: {
         { key: "name", label: "Loại cơ sở vật chất", type: "text" }, { key: "group", label: "Khối", type: "text" },
         { key: "count", label: "Đang có", type: "number" }, { key: "note", label: "Còn thiếu", type: "text" },
       ];
-      // Trường chưa có loại đó trong hồ sơ: nói gọn một câu, các con số chuẩn xem ở bản đánh giá của trường.
+      // Trường chưa có loại đó trong hồ sơ thì ghi "Chưa khai báo".
       const failedOf = (r: Row, tier: string): Row[] => ((r.failed ?? []) as Row[]).filter((f) => f.tiers.includes(tier))
         .map((f) => (n(f.count) ? f : { ...f, note: "Chưa khai báo" }));
       const pickKinds = onDrill && ((title: string, list: Row[], tier = "tối thiểu") =>
         onDrill({ title, summary: `${count.format(list.length)} loại chưa đạt ${tier}`, columns: kinds, rows: list }));
       const statuses: Series[] = [{ key: "passed", label: "Đạt" }, { key: "failed", label: "Chưa đạt" }];
       const tiers = [["min", "Tối thiểu"], ["level1", "Mức độ 1"], ["level2", "Mức độ 2"]] as const;
-      // Một trường: ba mức của chính trường đó, rồi từng khối chưa đạt ở đâu.
+      // Một trường thì hiện ba mức của trường đó và các khối chưa đạt.
       if (rows.length === 1) {
         const [school] = rows;
         const groups = (school.groups ?? []) as Row[];
@@ -222,7 +214,7 @@ export function ReportVisual({ report, part, filter, onDrill }: {
             <TierDonut
               tiers={tiers.filter(([key]) => n(school[`${key}_total`]) > 0)
                 .map(([key, label]) => ({ key, label, passed: n(school[`${key}_passed`]), total: n(school[`${key}_total`]) }))}
-              // Phần chưa đạt: danh sách các loại đó. Phần đạt: bản đánh giá đủ mọi loại của trường.
+              // Bấm phần chưa đạt thì hiện các loại chưa đạt, bấm phần đạt thì mở bản đánh giá đầy đủ.
               onPick={pickKinds && onDrill && ((tier, part) => part === "failed"
                 ? pickKinds(`Chưa đạt ${tier.label.toLowerCase()}`, failedOf(school, tier.key), tier.label.toLowerCase())
                 : onDrill({ title: String(school.name ?? ""), record: school }))} />
@@ -235,7 +227,7 @@ export function ReportVisual({ report, part, filter, onDrill }: {
       }
       const levels = ["Mức độ 2", "Mức độ 1", "Tối thiểu", "Chưa đạt tối thiểu"];
       const below = rows.filter((r) => r.reached === "Chưa đạt tối thiểu").length;
-      // Trường đạt cao nhất: theo tỉ lệ vì số loại phải có của mỗi trường khác nhau, bằng nhau thì xét tới mức độ 1, 2.
+      // Xếp trường theo tỉ lệ vì số loại phải có của mỗi trường khác nhau. Bằng nhau thì xét tới mức 1, 2.
       const rate = (r: Row, tier: string) => (n(r[`${tier}_total`]) ? (n(r[`${tier}_passed`]) / n(r[`${tier}_total`])) * 100 : 0);
       const best = rows.filter((r) => n(r.min_passed) > 0).map((r): Row => ({ ...r, rate: Math.round(rate(r, "min") * 10) / 10 }))
         .sort((a, b) => rate(b, "min") - rate(a, "min") || rate(b, "level1") - rate(a, "level1") || rate(b, "level2") - rate(a, "level2"));
@@ -279,7 +271,7 @@ export function ReportVisual({ report, part, filter, onDrill }: {
     }
     case "equipment-by-school": {
       const sorted = [...rows].sort((a, b) => n(b.total) - n(a.total));
-      // Gộp theo đơn vị thì mỗi dòng là một trường; gộp theo chiều khác thì cột "Số trường" đã đếm sẵn.
+      // Gộp theo đơn vị thì mỗi dòng là một trường, gộp kiểu khác thì lấy cột "Số trường".
       const bySchool = report.columns.some((c) => c.key === "code");
       const schools = bySchool ? rows.length : Math.max(0, ...rows.map((r) => n(r.schools)));
       const dimension = report.columns.find((c) => c.key === "name")?.label ?? "Nhóm";
@@ -291,6 +283,8 @@ export function ReportVisual({ report, part, filter, onDrill }: {
             <StatTile flat icon={<Boxes />} label="Thiết bị trong hệ thống" value={count.format(sum(rows, "total"))} />
             <StatTile flat icon={<ShieldCheck />} tone="success" label="Đang dùng" value={count.format(sum(rows, "in_use"))} />
             <StatTile flat icon={<Package />} label="Trong kho" value={count.format(sum(rows, "in_stock"))} />
+            {/* Thiết bị mất đã ra khỏi sổ nên không tính vào tổng. */}
+            <StatTile flat icon={<TrendingDown />} tone="destructive" label="Mất (ra khỏi sổ)" value={count.format(sum(rows, "lost"))} />
           </Tiles>
         </>
       ) : (
@@ -330,6 +324,7 @@ export function ReportVisual({ report, part, filter, onDrill }: {
           <StatTile flat icon={<Boxes />} label="Thiết bị trong hệ thống" value={count.format(sum(rows, "total"))} />
           <StatTile flat icon={<ShieldCheck />} tone="success" label="Đang dùng" value={count.format(sum(rows, "in_use"))} />
           <StatTile flat icon={<Package />} label="Trong kho" value={count.format(sum(rows, "in_stock"))} />
+          <StatTile flat icon={<TrendingDown />} tone="destructive" label="Mất (ra khỏi sổ)" value={count.format(sum(rows, "lost"))} />
         </Tiles>
       ) : data.length ? (
         <Breakdown rows={data} labelKey="name" unit="thiết bị" donutTitle="Trạng thái sử dụng"
@@ -406,8 +401,7 @@ export function ReportVisual({ report, part, filter, onDrill }: {
       ) : null;
     }
     case "facilities": {
-      // Chi tiết từng khối nhà / từng phòng: mỗi dòng một công trình — ô số đếm từ chính danh sách,
-      // không có biểu đồ (bảng đã là thứ cần xem). `cond` là mã hiện trạng đi kèm dòng.
+      // Báo cáo chi tiết từng khối nhà, phòng: chỉ có ô số, không có biểu đồ. `cond` là mã hiện trạng của dòng.
       const good = new Set(["TOT", "BINH_THUONG"]);
       const poor = new Set(["CAN_SUA_CHUA", "XUONG_CAP", "HU_HONG_NANG"]);
       const has = (key: string) => report.columns.some((c) => c.key === key);
@@ -545,6 +539,14 @@ export function ReportVisual({ report, part, filter, onDrill }: {
       );
     }
     case "adequacy": {
+      // Cột "name" là nhóm (đơn vị, môn học, khối lớp), tên nhóm lấy từ nhãn cột.
+      const noun = (report.columns.find((c) => c.key === "name")?.label ?? "nhóm").toLowerCase();
+      // Mọi số đều là số loại thiết bị, không cộng số lượng vì khác đơn vị.
+      const items = sum(rows, "required");
+      const met = sum(rows, "met");
+      const unknown = sum(rows, "unknown");
+      // Tỷ lệ đáp ứng là số loại đủ trên số loại theo định mức, không cộng % của các dòng.
+      const rate = pct(met, items);
       const known = rows.filter((r) => r.percent != null && r.percent !== "");
       const bands: Slice[] = [
         { key: "full", label: "Đạt từ 80%", count: known.filter((r) => n(r.percent) >= 80).length },
@@ -552,43 +554,54 @@ export function ReportVisual({ report, part, filter, onDrill }: {
         { key: "low", label: "Dưới 50%", count: known.filter((r) => n(r.percent) < 50).length },
         { key: "unknown", label: "Chưa tính được", count: rows.length - known.length },
       ];
-      const avg = known.length ? Math.round(known.reduce((s, r) => s + n(r.percent), 0) / known.length) : 0;
+      const lowest = [...known].sort((a, b) => n(a.percent) - n(b.percent)).map((x) => ({ ...x, percent: n(x.percent) }));
+      const byShortage = [...rows].sort((a, b) => n(b.shortage) - n(a.shortage)).slice(0, TOP);
       return part === "stats" ? (
         <>
           <Tiles>
-            <StatTile flat icon={<School />} label="Trường" value={count.format(rows.length)} />
-            <StatTile flat icon={<Gauge />} tone={avg >= 80 ? "success" : "warning"} label="Đáp ứng trung bình" value={`${avg}%`}
-              info="Trung bình tỷ lệ đạt của các trường. Trường thiếu số lớp, số học sinh thì chưa tính." />
-            <StatTile flat icon={<CircleAlert />} tone="destructive" label="Trường còn thiếu thiết bị"
-              value={count.format(rows.filter((r) => n(r.shortage) > 0).length)} hint="Có ít nhất một loại chưa đủ số lượng" />
-            <StatTile flat icon={<ClipboardList />} label="Định mức chưa tính được" value={count.format(sum(rows, "unknown"))}
-              hint="Thiếu số lớp / số học sinh" />
+            <StatTile flat icon={<ClipboardList />} label="Số loại theo định mức" value={count.format(items)}
+              hint={`${count.format(unknown)} loại chưa tính được`}
+              info="Số loại thiết bị phải có theo danh mục tối thiểu. Chưa tính được: thiếu số lớp, sĩ số, giáo viên nên chưa biết phải có bao nhiêu. Thiết bị phòng bộ môn tính cho một phòng 45 học sinh, nhân số phòng bộ môn của môn." />
+            <StatTile flat icon={<Package />} label="Số loại hiện có" value={count.format(sum(rows, "current"))}
+              hint="Có ít nhất một thiết bị dùng được" />
+            <StatTile flat icon={<TrendingDown />} tone="destructive" label="Số loại thiếu" value={count.format(sum(rows, "shortage"))}
+              hint="Dưới số phải có" />
+            <StatTile flat icon={<TrendingUp />} tone="success" label="Số loại thừa" value={count.format(sum(rows, "surplus"))}
+              hint="Nhiều hơn số phải có" />
+            <StatTile flat icon={<Gauge />} tone={rate != null && rate >= 80 ? "success" : "warning"} label="Tỷ lệ đáp ứng"
+              value={rate == null ? "—" : `${rate}%`} hint={`${count.format(met)} / ${count.format(items)} loại đủ`}
+              info="Số loại đủ trên số loại theo định mức, cùng cách tính với tab Định mức & nhu cầu. Loại chưa tính được vẫn nằm trong số loại theo định mức." />
           </Tiles>
         </>
       ) : (
         <>
           <Pair>
-            <ChartCard bare title="Đáp ứng trung bình" description="Định mức tối thiểu đã đủ">
-              <Meter percent={known.length ? avg : null} label={`${count.format(known.length)} trường tính được`}
-                hint={`${count.format(rows.filter((r) => n(r.shortage) > 0).length)} trường còn thiếu thiết bị`} />
+            <ChartCard bare title="Tỷ lệ đáp ứng" description="Số loại đủ trên số loại theo định mức">
+              <Meter percent={rate} label={`${count.format(met)} / ${count.format(items)} loại thiết bị`}
+                hint={`${count.format(unknown)} loại chưa tính được định mức`} />
             </ChartCard>
-            <ChartCard bare title="Phân bố mức đáp ứng" description="Số trường theo tỷ lệ định mức đạt">
-              <DonutBreakdown items={bands} unit="trường" onPick={pickList("trường", (r, s) => {
+            <ChartCard bare title="Phân bố mức đáp ứng" description={`Số ${noun} theo tỷ lệ đáp ứng`}>
+              <DonutBreakdown items={bands} unit={noun} onPick={pickList(noun, (r, s) => {
                 const known2 = r.percent != null && r.percent !== "";
                 const p = n(r.percent);
                 return s.key === "unknown" ? !known2 : known2 && (s.key === "full" ? p >= 80 : s.key === "mid" ? p >= 50 && p < 80 : p < 50);
               })} />
             </ChartCard>
           </Pair>
-          {known.length > 1 ? (
-            <div className="border-t">
-              <ChartCard bare title="Trường đáp ứng thấp nhất" description="% định mức đạt">
-                <ColumnChart rows={[...known].sort((a, b) => n(a.percent) - n(b.percent)).map((x) => ({ ...x, percent: n(x.percent) }))}
-                  labelKey={report.columns.find((c) => c.type === "text" && !c.key.endsWith("code"))?.key ?? "school"}
-                  unit="%" series={[{ key: "percent", label: "Đạt" }]}
-                  onPick={pickRecord(report.columns.find((c) => c.type === "text" && !c.key.endsWith("code"))?.key ?? "school")} />
+          {rows.length > 1 ? (
+            <Pair className="border-t">
+              <ChartCard bare title={`${noun.charAt(0).toUpperCase()}${noun.slice(1)} đáp ứng thấp nhất`} description="% số loại đủ">
+                <ColumnChart rows={lowest} labelKey="name" unit="%" series={[{ key: "percent", label: "Đáp ứng" }]}
+                  onPick={pickRecord("name")} />
               </ChartCard>
-            </div>
+              <ChartCard bare title={`Thiếu, thừa theo ${noun}`}
+                description={rows.length > TOP ? `Số loại · ${TOP} ${noun} thiếu nhiều loại nhất, trên tổng ${count.format(rows.length)}` : "Số loại thiết bị"}>
+                <GroupedBars data={byShortage} xKey="name" height="h-[var(--chart-h,18rem)]" onPick={pickRecord("name")} series={[
+                  { key: "shortage", label: "Số loại thiếu" },
+                  { key: "surplus", label: "Số loại thừa" },
+                ]} />
+              </ChartCard>
+            </Pair>
           ) : null}
         </>
       );
@@ -597,7 +610,7 @@ export function ReportVisual({ report, part, filter, onDrill }: {
       const data = rows.map((r) => ({ ...r, amountM: Math.round(n(r.amount) / 1e6), approvedM: Math.round(n(r.approved_amount) / 1e6) }));
       const planned = sum(rows, "planned_quantity");
       const received = sum(rows, "received");
-      // Số đề xuất lấy số Tổng máy chủ tính: gộp theo loại, thiết bị thì một đề xuất có ở nhiều nhóm.
+      // Số đề xuất lấy tổng backend tính, vì khi gộp theo loại, thiết bị thì một đề xuất có ở nhiều nhóm.
       const proposals = (key: string) => count.format(n(report.totals?.[key] ?? sum(rows, key)));
       const dimension = (report.columns.find((c) => c.key === "name")?.label ?? "nhóm").toLowerCase();
       const byQuantity = [...rows].sort((a, b) => n(b.quantity) - n(a.quantity)).slice(0, TOP);

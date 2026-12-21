@@ -9,7 +9,7 @@ import { Segmented } from "@/shared/components/segmented";
 import { ListView, ListViewHeader } from "@/shared/components/views/list-view";
 import { usePersistentState } from "@/shared/hooks/use-persistent-state";
 import { useFacilityLevels } from "@/features/catalogs/facility-catalog-extra";
-import { fold } from "@/shared/components/data-table/icon-filter";
+import { fold } from "@/shared/lib/fold";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -31,12 +31,12 @@ const TIER_HINTS = [
   "Đạt mọi yêu cầu mức độ 1 và thêm các yêu cầu ở cột này.",
 ];
 
-/** Loại CSVC của danh mục — mỗi loại một dòng của bảng, dù chưa có quy tắc nào. */
+/** Loại CSVC của danh mục. Mỗi loại một dòng, kể cả khi chưa có quy tắc. */
 type RoomTypeRow = { id: number; code: string; name: string; sortOrder: number | null; kind: string; group: { name: string } | null };
 
 type TypeRow = { id: number; code: string; name: string; group: string; order: number; unit: string; rules: FacilityStandardRule[] };
 
-/** Điều kiện của một quy tắc: `main` là con số chính (chữ đậm), `extra` là ngưỡng đi kèm (chữ vàng). */
+/** Điều kiện của một quy tắc: `main` là con số chính, `extra` là ngưỡng đi kèm. */
 function conditions(r: FacilityStandardRule, unit: string) {
   const n = (v: number) => num.format(Number(v));
   const main = [
@@ -56,9 +56,8 @@ function conditions(r: FacilityStandardRule, unit: string) {
 const CONDITION_KEYS = ["minCount", "countPerClass", "minRoomArea", "areaPerStudent", "minTotalArea"] as const;
 
 /**
- * Ô của một loại ở một mức. Văn bản tính CỘNG DỒN (mức độ 1 = tối thiểu + thêm, mức độ 2 = mức độ 1 + thêm): mức không có
- * yêu cầu riêng ghi "Như tối thiểu" / "Như mức độ 1", chưa tới mức phải có ghi "Không yêu cầu" — ô nào cũng đọc được, không
- * ô nào trống (trưởng nhóm 24/11/2026: "1 loại phòng thì phải có 3 mức để set"). Sửa bằng nút cuối dòng.
+ * Ô của một loại ở một mức. Các mức cộng dồn: mức không có yêu cầu riêng ghi "Như tối thiểu" hoặc "Như mức độ 1",
+ * chưa có mức nào ghi "Không yêu cầu".
  */
 function TierCell({ type, tier }: { type: TypeRow; tier: StandardTier }) {
   const at = STANDARD_TIERS.findIndex((x) => x.key === tier);
@@ -68,7 +67,7 @@ function TierCell({ type, tier }: { type: TypeRow; tier: StandardTier }) {
   const lower = [...STANDARD_TIERS.slice(0, at)].reverse().map((x) => ({ key: x.key, rule: ruleOf(x.key) }))
     .find((x) => x.rule && x.rule.active !== false);
   const lowerName = lower ? STANDARD_TIER_LABELS[lower.key].toLowerCase() : "";
-  // Mức này có yêu cầu riêng nhưng vẫn còn điều kiện của mức dưới mà nó không nhắc lại.
+  // Mức này có yêu cầu riêng nhưng còn điều kiện của mức dưới chưa nhắc lại.
   const carries = !!own && !!lower && CONDITION_KEYS.some((k) => lower.rule![k] != null && own[k] == null);
   const empty = type.rules.every((r) => r.active === false);
   const body = own ? (
@@ -92,20 +91,20 @@ function TierCell({ type, tier }: { type: TypeRow; tier: StandardTier }) {
   );
 }
 
-/** Số đếm cạnh nhãn dải chọn — viên riêng, để "Mức độ 1" và "2" không đọc liền thành "Mức độ 12". */
+/** Số đếm cạnh nhãn, tách viên riêng để "Mức độ 1" và "2" không đọc thành "Mức độ 12". */
 const Count = ({ n }: { n: number }) => (
   <span className="ms-1.5 rounded-full bg-current/15 px-1.5 text-[0.6875rem] leading-[1.125rem] font-semibold tabular-nums">{n}</span>
 );
 
 /**
- * Màn Chuẩn CSVC (Danh mục chung) — mỗi loại CSVC MỘT dòng, ba cột Tối thiểu · Mức độ 1 · Mức độ 2 như Phụ lục IV của
- * thông tư (trưởng nhóm 24/11/2026), bảng chia theo khối. Sửa (hoặc xem) bằng nút cuối dòng.
+ * Màn Chuẩn CSVC: mỗi loại CSVC một dòng, ba cột Tối thiểu, Mức độ 1, Mức độ 2 như Phụ lục IV của thông tư, chia
+ * theo khối.
  */
 export function FacilityStandardRulesPage({ config }: { config: CatalogConfig }) {
   const mayCreate = useCan({ resource: config.resource, action: "create" }).data?.can ?? false;
   const mayEdit = useCan({ resource: config.resource, action: "edit" }).data?.can ?? false;
   const canSet = mayCreate && mayEdit;
-  // Cấp của hệ thống (danh mục Cấp học): một cấp thì đứng luôn ở cấp đó — không còn dải chọn cấp.
+  // Hệ thống một cấp học thì không có dải chọn cấp.
   const systemLevels = useFacilityLevels();
   const [savedLevel, setLevel] = usePersistentState<string>("facility-standard-rules.level", systemLevels[0].code);
   const level = systemLevels.some((l) => l.code === savedLevel) ? savedLevel : systemLevels[0].code;
@@ -114,13 +113,13 @@ export function FacilityStandardRulesPage({ config }: { config: CatalogConfig })
   const [cover, setCover] = useState<string>("ALL");
   const [editing, setEditing] = useState<{ type: TypeRow | null } | null>(null);
   const [legalView, setLegalView] = useState<LegalDocDialogState>(null);
-  // Cả danh mục một lần (vài trăm quy tắc): đếm theo cấp cho dải chọn, lọc / sắp / chia khối ngay trên trình duyệt.
+  // Lấy cả danh mục một lần (vài trăm quy tắc) để đếm, lọc, sắp ngay trên trình duyệt.
   const { result, query } = useList<FacilityStandardRule>({
     resource: config.resource,
     pagination: { currentPage: 1, pageSize: 1000 },
   });
   const all = useMemo(() => result?.data ?? [], [result]);
-  // Mọi loại CSVC của cấp học: loại chưa có quy tắc cũng là một dòng, để thấy còn thiếu gì và đặt ngay.
+  // Lấy cả loại CSVC chưa có quy tắc để thấy còn thiếu gì.
   const { result: typeResult, query: typeQuery } = useList<RoomTypeRow>({
     resource: "room_types",
     pagination: { currentPage: 1, pageSize: 500 },
@@ -133,7 +132,7 @@ export function FacilityStandardRulesPage({ config }: { config: CatalogConfig })
   });
   const levels = systemLevels.filter((l) => all.some((r) => r.levelCode === l.code) || l.code === level);
 
-  // Thứ tự khối → loại, cùng công thức với `sortOrder` của quy tắc ở máy chủ (khối × 10000 + loại × 10).
+  // Thứ tự khối rồi loại, cùng công thức với `sortOrder` của quy tắc ở backend (khối × 10000 + loại × 10).
   const types = useMemo(() => {
     const rules = all.filter((r) => r.levelCode === level);
     const rank = new Map((groupResult?.data ?? []).map((g) => [g.name, g.sortOrder ?? 0]));
@@ -195,7 +194,6 @@ export function FacilityStandardRulesPage({ config }: { config: CatalogConfig })
         <div className="ms-auto flex items-center gap-2">
           <span className="text-muted-foreground text-sm tabular-nums">{shown.length} loại CSVC</span>
           {canSet ? (
-            // Nút "Thêm chuẩn"
             <Button type="button" onClick={() => setEditing({ type: null })}>
               <Plus />
               Thêm chuẩn
@@ -258,7 +256,6 @@ export function FacilityStandardRulesPage({ config }: { config: CatalogConfig })
                             )) : "Chưa khai"}
                           </TableCell>
                           <TableCell className="px-1 text-center">
-                            {/* Nút "Sửa chuẩn / Xem chuẩn" */}
                             <Button type="button" variant="ghost" size="icon-sm" onClick={() => setEditing({ type: x })}
                               title={canSet ? "Sửa chuẩn" : "Xem chuẩn"} aria-label={`${canSet ? "Sửa" : "Xem"} chuẩn ${x.name}`}>
                               {canSet ? <Pencil /> : <Eye />}

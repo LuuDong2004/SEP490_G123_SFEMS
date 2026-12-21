@@ -43,8 +43,8 @@ import { usePerspective } from "@/shared/hooks/use-perspective";
 
 const RESOURCE = "purchase_proposals";
 /*
- * Đề xuất mua sắm là trường xin Sở cấp kinh phí: thiết bị nào, bao nhiêu, giá tham khảo (nếu có báo giá), vì sao cần. Nguồn kinh phí,
- * mức ưu tiên, thông số, thương hiệu, thời hạn, báo giá là việc của Sở khi lập kế hoạch mua sắm — phiếu không hỏi (301).
+ * Đề xuất mua sắm: trường xin Sở cấp kinh phí mua thiết bị nào, bao nhiêu, giá tham khảo, lý do.
+ * Nguồn kinh phí, mức ưu tiên, thông số, thời hạn do Sở quyết khi lập kế hoạch nên phiếu không hỏi.
  */
 
 const money = new Intl.NumberFormat("vi-VN");
@@ -52,7 +52,7 @@ const opts = (m: Record<string, string>) => Object.entries(m).map(([value, label
 
 const DEFAULTS = {
   school: { id: null },
-  // Getter: tính lúc form mount (khi `defaults` được trải ra), không chốt lúc tải trang.
+  // Dùng getter để tính lúc form mở, không phải lúc tải trang.
   get proposalDate() {
     return todayLocal();
   },
@@ -89,10 +89,10 @@ const toPayload = (v: any) => ({
   lines: (v.lines ?? []).map((l: any) => ({
     catalog: l.catalogId ? { id: Number(l.catalogId) } : null,
     kind: l.kind,
-    // Tên theo danh mục của thiết bị — máy chủ tự lấy khi trống.
+    // Backend tự lấy tên theo danh mục khi trống.
     name: null,
-    // Đơn vị tính theo danh mục của thiết bị — máy chủ tự lấy khi trống; gửi giá trị cũ của form thì đổi thiết bị
-    // xong vẫn mang đơn vị của thiết bị trước.
+    // Backend tự lấy đơn vị tính theo danh mục khi trống. Không gửi giá trị cũ của form vì đổi thiết bị xong nó vẫn là
+    // đơn vị của thiết bị trước.
     unitName: null,
     quantity: num(l.quantity),
     unitPrice: num(l.unitPrice),
@@ -110,16 +110,13 @@ const blankLine = (catalogId = "", quantity = "1", catalogLabel = ""): Record<st
   note: "",
 });
 
-/** Thiết bị có trong danh mục tối thiểu của trường (theo bảng định mức); `undefined` khi chưa có dữ liệu. */
+/** Các thiết bị có trong danh mục tối thiểu của trường. `undefined` khi chưa có dữ liệu. */
 function normCatalogSet(adequacy: SchoolAdequacy | undefined): Set<number> | undefined {
   if (!adequacy?.rows) return undefined;
   return new Set(adequacy.rows.map((r) => r.catalogId).filter((id): id is number => id != null));
 }
 
-/**
- * Nhãn của dòng xin thiết bị KHÔNG có trong danh mục tối thiểu (chọn ở tab "Toàn bộ danh mục": thay cái hỏng, thiết bị
- * dùng chung…) — để lãnh đạo trường và Sở thấy ngay dòng nào ngoài định mức khi xét.
- */
+/** Nhãn của dòng xin thiết bị không có trong danh mục tối thiểu, để lãnh đạo trường và Sở biết khi duyệt. */
 function OutsideNormBadge({ outside }: { outside: boolean }) {
   return outside ? <Badge variant="warning" size="sm" className="mt-1">Ngoài danh mục tối thiểu</Badge> : null;
 }
@@ -132,11 +129,7 @@ function useAdequacy(schoolId: number | null | undefined) {
   });
 }
 
-/**
- * Mức đáp ứng Danh mục thiết bị tối thiểu của một trường: mỗi THIẾT BỊ phụ lục đòi bao nhiêu, đang
- * dùng được bao nhiêu, thiếu bao nhiêu. Vài trăm dòng một trường, nên gom theo MÔN — dòng nhóm nói
- * môn đó thiếu / đủ bao nhiêu thiết bị, mở ra mới thấy từng thiết bị.
- */
+/** Ô nhập trong một dòng của bảng thiết bị. */
 function LineInput({ control, name, type = "text", placeholder, className, label, rule, max, numberRule }: {
   control: Control<any>; name: string; type?: string; placeholder?: string; className?: string;
   /** Nhãn trong câu báo lỗi (tiêu đề cột). */ label: string; rule?: TextRule; max?: number; numberRule?: NumberRule;
@@ -178,16 +171,13 @@ function LineSelect({ control, name, options, className }: { control: Control<an
   );
 }
 
-/** Dòng đầu tiên (đánh số từ 1) của phiếu mang thiết bị này. */
+/** Dòng đầu tiên (đánh số từ 1) của phiếu có thiết bị này. */
 function lineWithCatalog(lines: any[] | undefined, catalogId: string) {
   const i = (lines ?? []).findIndex((l) => l?.catalogId && String(l.catalogId) === catalogId);
   return i < 0 ? undefined : i + 1;
 }
 
-/**
- * Đơn vị tính của từng thiết bị theo danh mục (Chiếc, Tờ, Gam, Lít…) — để ô Số lượng nói rõ "50 Gam" chứ không chỉ
- * "50". Đọc từng thiết bị một lần và giữ lại (danh mục ít đổi).
- */
+/** Đơn vị tính của từng thiết bị theo danh mục. Đọc một lần rồi giữ lại. */
 function useCatalogUnits(ids: number[]) {
   const results = useQueries({
     queries: ids.map((id) => ({
@@ -204,7 +194,7 @@ function PurchaseLinesField({ control, array, schoolId, overlaps, onAdd, normCat
   array: UseFieldArrayReturn<any, "lines">;
   schoolId: number | null;
   overlaps: OverlapIndex;
-  /** Thiết bị có trong danh mục tối thiểu của trường; `undefined` khi chưa tải xong (khi đó không gắn nhãn). */
+  /** Thiết bị có trong danh mục tối thiểu của trường. `undefined` khi chưa tải xong, khi đó không gắn nhãn. */
   normCatalogs?: Set<number>;
   /** Mở hộp "Chọn thiết bị cần mua". */
   onAdd: () => void;
@@ -219,7 +209,6 @@ function PurchaseLinesField({ control, array, schoolId, overlaps, onAdd, normCat
     <div>
       <div className="flex items-center justify-between gap-3 px-4 py-3.5">
         <StepTitle title="Thiết bị đề xuất" aside={fields.length ? `${fields.length} dòng${total > 0 ? ` · tổng giá tham khảo ${money.format(total)} đ` : ""}` : undefined} />
-        {/* Nút "Thêm thiết bị" */}
         {fields.length ? <AddLinesButton label="Thêm thiết bị" onClick={onAdd} disabled={schoolId == null} /> : null}
       </div>
       {fields.length === 0 ? (
@@ -227,16 +216,10 @@ function PurchaseLinesField({ control, array, schoolId, overlaps, onAdd, normCat
           disabled={schoolId == null} disabledLabel="Chọn trường trước" />
       ) : (
         <div className="overflow-x-auto border-t">
-          {/* Cột cố định (`table-fixed`): cột Thiết bị lấy phần còn lại nhưng không dưới ~20rem — bảng giữ tối thiểu 72rem,
-              khung hẹp hơn thì CUỘN NGANG (thanh trượt dưới bảng) chứ không ép cột Thiết bị. Ô Thiết bị là CHỮ (mã + tên
-              đầy đủ, tự xuống dòng), không phải ô chọn rút gọn — ô chọn chỉ còn "THCS-16-0…" khi cột hẹp, bấm vào lại mở
-              cả danh mục mà không cho biết đang chọn gì; đổi thiết bị qua liên kết "Đổi thiết bị" (thiết bị đang chọn
-              ghim đầu danh sách). */}
+          {/* Cột Thiết bị lấy phần còn lại, khung hẹp thì cuộn ngang. Ô Thiết bị là chữ, đổi bằng liên kết "Đổi
+              thiết bị". */}
           <Table className="min-w-[60rem] table-fixed [&_td]:align-middle">
-            {/* Cột Thiết bị nhận phần còn lại; các cột khác rộng vừa ô nhập của nó — cột Mục đích đủ ô chọn "Mua mới"
-                (w-28) cộng lề ô, không thì ô chọn tràn đè lên ô Số lượng. Ô nhập có bề rộng riêng theo nội dung —
-                cột rộng ra thì ô không kéo dài theo (trưởng nhóm: ô không dài ngoằng). */}
-            {/* Hai cột tiền rộng đủ số trăm tỷ (trần MONEY) — ô tiền giãn theo cột, không chặn ở bề rộng cố định. */}
+            {/* Hai cột tiền phải đủ rộng cho số trăm tỷ. */}
             <colgroup>
               <col className="w-10" />
               <col />
@@ -263,14 +246,15 @@ function PurchaseLinesField({ control, array, schoolId, overlaps, onAdd, normCat
               {fields.map((f: any, i) => (
                 <TableRow key={f.id}>
                   <TableCell className="text-muted-foreground tabular-nums">{i + 1}</TableCell>
-                  {/* whitespace-normal: ô bảng mặc định không xuống dòng — tên dài, cảnh báo "Đã có trong …" tràn đè cột bên. */}
+                  {/* Ô bảng mặc định không xuống dòng, cần whitespace-normal để tên dài và câu cảnh báo không tràn
+                      sang cột bên. */}
                   <TableCell className="whitespace-normal">
                     {(() => {
                       const label: string = lines?.[i]?.catalogLabel || "";
                       const cut = label.indexOf(" · ");
                       const code = cut > 0 ? label.slice(0, cut) : "";
                       const name = cut > 0 ? label.slice(cut + 3) : label;
-                      // Hơn một nghìn thiết bị (danh mục tối thiểu): tìm ở máy chủ, không đổ sẵn vào ô chọn.
+                      // Danh mục có hơn một nghìn thiết bị nên tìm ở backend.
                       const picker = (trigger?: ReactNode) => (
                         <Controller control={control} name={`lines.${i}.catalogId`} render={({ field }) => (
                           <AsyncCombobox<any>
@@ -292,8 +276,6 @@ function PurchaseLinesField({ control, array, schoolId, overlaps, onAdd, normCat
                       const first = lineWithCatalog(lines, String(lines[i].catalogId));
                       return (
                         <div className="space-y-1.5">
-                          {/* "Đổi thiết bị" nối ngay sau tên (cùng dòng chữ) — đặt ở mép phải cột thì cột rộng là nó
-                              cách tên cả gang tay, khó nhận ra nó đi với thiết bị nào. */}
                           <div className="min-w-0">
                             {code ? <div className="text-muted-foreground font-mono text-xs">{code}</div> : null}
                             <div className="font-medium">
@@ -317,7 +299,6 @@ function PurchaseLinesField({ control, array, schoolId, overlaps, onAdd, normCat
                   </TableCell>
                   <TableCell><LineSelect control={control} name={`lines.${i}.kind`} options={opts(PURCHASE_LINE_KIND_LABELS)} className="w-28" /></TableCell>
                   <TableCell data-quantity-line={i}><LineInput control={control} name={`lines.${i}.quantity`} type="number" label="Số lượng" numberRule="QUANTITY" className="w-18" /></TableCell>
-                  {/* Đơn vị tính theo danh mục, không sửa: Gam (hoá chất), Chiếc (máy chiếu), Tờ (lược đồ)… */}
                   <TableCell className="text-muted-foreground">{units.get(Number(lines?.[i]?.catalogId)) ?? lines?.[i]?.unitName ?? ""}</TableCell>
                   <TableCell>
                     <FormField control={control} name={`lines.${i}.unitPrice`} rules={numberRules("UNIT_PRICE", "Đơn giá tham khảo")} render={({ field }) => (
@@ -330,14 +311,13 @@ function PurchaseLinesField({ control, array, schoolId, overlaps, onAdd, normCat
                       </>
                     )} />
                   </TableCell>
-                  {/* Thành tiền = số lượng × đơn giá tham khảo; chưa ghi giá thì để trống. */}
+                  {/* Chưa ghi giá thì để trống. */}
                   <TableCell className="text-right tabular-nums">
                     {Number(lines?.[i]?.unitPrice) > 0
                       ? money.format((Number(lines?.[i]?.quantity) || 0) * Number(lines?.[i]?.unitPrice))
                       : <span className="text-muted-foreground text-xs">Chưa có giá</span>}
                   </TableCell>
                   <TableCell>
-                    {/* Nút "Bỏ dòng" */}
                     <Button type="button" variant="ghost" size="icon" title="Bỏ dòng" onClick={() => remove(i)}>
                       <Trash2 className="text-destructive" />
                     </Button>
@@ -348,7 +328,7 @@ function PurchaseLinesField({ control, array, schoolId, overlaps, onAdd, normCat
           </Table>
         </div>
       )}
-      {/* Giá tham khảo không bắt buộc: trường đề xuất nhu cầu, Sở chốt giá khi lập kế hoạch — chỉ nhắc, không chặn trình. */}
+      {/* Giá tham khảo không bắt buộc, Sở chốt giá khi lập kế hoạch. Chỉ nhắc, không chặn trình. */}
       {unpriced > 0 ? (
         <p className="text-muted-foreground flex items-center gap-1.5 border-t px-4 py-2.5 text-xs">
           <Info className="size-3.5 shrink-0" />
@@ -367,8 +347,8 @@ function ProposalFields({ control, record, setValue }: { control: Control<any>; 
   const array = useFieldArray({ control, name: "lines" });
   const lines = useWatch({ control, name: "lines" }) as any[] | undefined;
   const chosen = new Set((lines ?? []).map((l) => Number(l?.catalogId)).filter((id) => id > 0));
-  // Mở từ màn Định mức với các thiết bị đã tích (`state.picked`): thêm sẵn thành dòng, một lần, rồi xoá state để
-  // tải lại trang không thêm lần nữa.
+  // Mở từ màn Định mức với các thiết bị đã tích (`state.picked`): thêm sẵn thành dòng rồi xoá state để tải lại trang
+  // không thêm lần nữa.
   const location = useLocation();
   const navigate = useNavigate();
   const presetDone = useRef(false);
@@ -376,25 +356,23 @@ function ProposalFields({ control, record, setValue }: { control: Control<any>; 
     const picked = (location.state as { picked?: { catalogId: number; label: string; quantity: number }[] } | null)?.picked;
     if (record || presetDone.current || !picked?.length) return;
     presetDone.current = true;
-    // Một lần `append` cả mảng: gọi từng dòng trong vòng lặp thì chỉ dòng cuối ở lại.
+    // Phải `append` cả mảng một lần, gọi trong vòng lặp thì chỉ còn dòng cuối.
     array.append(picked.map((r) => blankLine(String(r.catalogId), String(r.quantity), r.label)));
     void navigate(location.pathname + location.search, { replace: true, state: null });
   }, [record, location, navigate, array]);
 
   return (
     <div className="space-y-6">
-      {/* Ba cột: hàng 1 ba ô ngắn (ngày, năm ngân sách, số công văn trình); hàng 2 "Lý do đề xuất" hai cột (bắt buộc,
-          viết dài) + "Ghi chú" một cột. Ô ngày giãn theo cột (bỏ trần max-w-40). */}
       <div className="grid grid-cols-1 items-start gap-x-4 gap-y-5 @md:grid-cols-2 @2xl:grid-cols-3 [&_[data-date-input]]:max-w-none">
         <div className="empty:hidden @md:col-span-2 @2xl:col-span-3">
           <VoucherSchoolField control={control} record={record} setValue={setValue} />
         </div>
-        {/* Hệ thống tự đặt lúc lập và giữ nguyên, như "Ngày lập phiếu" của ghi tăng. */}
+        {/* Hệ thống tự đặt lúc lập và giữ nguyên. */}
         <LockedField label="Ngày đề xuất" value={formatPlainDate(record?.proposalDate ?? todayLocal())} />
         <TextField control={control} name="budgetYear" label="Năm ngân sách" description="Năm dự kiến mua. Sở lập kế hoạch mua sắm theo năm này." type="number"
           rules={{ required: "Vui lòng nhập năm ngân sách", validate: (v: unknown, values: any) => budgetYearIssue(v, values) ?? true }} />
-        {/* Trường chứng từ (`details`, voucher-forms/purchase_proposals.json, mục `inline`) — đặt ở đây thay vì
-            đứng riêng một khối "Thông tin bổ sung" chỉ có một ô. */}
+        {/* Ô của chứng từ (`details`, voucher-forms/purchase_proposals.json, mục `inline`), đặt ở đây thay vì khối
+            "Thông tin bổ sung". */}
         <TextField control={control} name="details.submittedDocNo" label="Số công văn trình" rule="DOC_NO" max={50}
           placeholder="VD: 125/THPT-CSVC" />
         <TextareaField control={control} name="reason" label="Lý do đề xuất" rule="REASON" max={1000} min={10} inGrid
@@ -402,8 +380,6 @@ function ProposalFields({ control, record, setValue }: { control: Control<any>; 
           description="Vì sao cần mua. Bắt buộc khi trình." />
         <TextareaField control={control} name="note" label="Ghi chú" rule="NOTE" inGrid className="@2xl:col-span-1" />
       </div>
-      {/* Bảng định mức không nằm trong form nữa: nó là hộp chọn mở từ nút "Thêm thiết bị",
-          cùng khuôn với phiếu ghi tăng — form chỉ còn các dòng đã chọn. */}
       <VoucherLinesCard>
         <PurchaseLinesField control={control} array={array} schoolId={schoolId} overlaps={overlaps} onAdd={() => setPicking(true)}
           normCatalogs={normCatalogSet(adequacy)} />
@@ -427,9 +403,9 @@ function ProposalFields({ control, record, setValue }: { control: Control<any>; 
 }
 
 /**
- * Ô "Kế hoạch" của một đề xuất: mã kế hoạch (rê chuột thấy tên), bấm mở kế hoạch. Cùng luật xem của máy chủ
- * (`ProcurementPlanService.visible`): tài khoản TRƯỜNG chỉ xem kế hoạch ĐÃ DUYỆT — chưa duyệt thì với trường đề xuất như
- * chưa có kế hoạch (cùng chữ với đề xuất chưa vào kế hoạch nào). Mọi tài khoản Sở xem mọi kế hoạch của Sở, cả bản nháp.
+ * Ô "Kế hoạch" của một đề xuất: mã kế hoạch, bấm thì mở.
+ * Cùng luật xem với `ProcurementPlanService.visible`: tài khoản trường chỉ thấy kế hoạch đã duyệt, tài khoản Sở
+ * thấy mọi kế hoạch.
  */
 function PlanCell({ proposal, small }: { proposal: PurchaseProposal; small?: boolean }) {
   const { perspective } = usePerspective();
@@ -451,8 +427,18 @@ function PlanCell({ proposal, small }: { proposal: PurchaseProposal; small?: boo
   );
 }
 
-/** Màn danh sách đề xuất mua sắm. */
+/** Chữ của ô "Kế hoạch" trong tệp Excel, cùng luật xem với {@link PlanCell}. */
+function planText(proposal: PurchaseProposal, perspective: string): string {
+  const plan = proposal.plan;
+  if (!plan || !(plan.status === "APPROVED" || perspective !== "school")) {
+    return proposal.status === "APPROVED" ? "Chờ Sở đưa vào kế hoạch" : "Chưa có kế hoạch";
+  }
+  return plan.code ?? plan.title;
+}
+
+/** Màn danh sách đề xuất mua sắm (`/purchase-proposals`). */
 export const PurchaseProposalList = () => {
+  const { perspective } = usePerspective();
   const { data: canPlan } = useCan({ resource: "procurement_plans", action: "create" });
   const navigate = useNavigate();
   const columns = useMemo(() => {
@@ -463,6 +449,8 @@ export const PurchaseProposalList = () => {
       h.display({
         id: "amount",
         header: "Tổng giá tham khảo",
+        // Trong tệp Excel số tiền xuất dạng số, chưa có giá thì ghi chữ như trên màn.
+        meta: { exportValue: (r: PurchaseProposal) => r.totalAmount > 0 ? Number(r.totalAmount) : "Chưa có giá" },
         cell: ({ row }) => row.original.totalAmount > 0
           ? <span className="tabular-nums">{money.format(row.original.totalAmount)} đ</span>
           : <span className="text-muted-foreground text-xs">Chưa có giá</span>,
@@ -470,32 +458,30 @@ export const PurchaseProposalList = () => {
       h.display({
         id: "plan",
         header: "Kế hoạch",
-        // Mã kế hoạch (gọn, không bị cắt như tên dài); tên kế hoạch hiện khi rê chuột.
+        meta: { exportValue: (r: PurchaseProposal) => planText(r, perspective) },
         cell: ({ row }) => <PlanCell proposal={row.original} small />,
       }),
     ];
-  }, []);
+  }, [perspective]);
   return (
     <VoucherList<PurchaseProposal>
       resource={RESOURCE}
       columns={columns}
-      // Luồng đề xuất cố định: lãnh đạo trường → lãnh đạo Sở.
+      // Luồng duyệt: lãnh đạo trường rồi lãnh đạo Sở.
       approvalChain={["SCHOOL", "MANAGING_BODY"]}
-      // Chuyên viên Sở chọn các đề xuất đã duyệt, chưa vào kế hoạch rồi lập kế hoạch từ chúng — màn lập kế hoạch nhận
-      // sẵn các đề xuất đó (`?proposals=`).
+      // Chuyên viên Sở chọn các đề xuất đã duyệt, chưa vào kế hoạch rồi mở màn lập kế hoạch (`?proposals=`).
       selection={{
         enabled: !!canPlan?.can,
         selectable: (r) => r.status === "APPROVED" && !r.plan,
         action: (ids) => {
           const button = (
-            // Nút "Lập kế hoạch / từ … đề xuất"
             <Button type="button" size="sm" className="h-9 rounded-full" disabled={!ids.length}
               onClick={() => navigate(`/procurement-plans/create?proposals=${ids.join(",")}`)}>
               <ClipboardCheck />
               Lập kế hoạch{ids.length ? ` từ ${ids.length} đề xuất` : ""}
             </Button>
           );
-          // Chưa chọn thì nút khoá — bọc một lớp để khung gợi ý của hệ thống vẫn hiện khi rê chuột.
+          // Chưa chọn thì nút khoá, bọc thêm một lớp để gợi ý vẫn hiện khi rê chuột.
           return ids.length ? button : (
             <Tooltip>
               <TooltipTrigger asChild><span tabIndex={0} className="inline-flex">{button}</span></TooltipTrigger>
@@ -508,7 +494,7 @@ export const PurchaseProposalList = () => {
   );
 };
 
-/** "N thiết bị đã có trong đề xuất khác" trên thẻ bên phải của form — cùng truy vấn với bảng dòng. */
+/** "N thiết bị đã có trong đề xuất khác" ở thẻ bên phải của form. */
 function ProposalOverlapNotice({ control, record }: { control: Control<any>; record?: any }) {
   const schoolId = useVoucherSchoolId(control, record);
   const overlaps = useProposalOverlaps(schoolId, record?.id, schoolId != null);
@@ -519,15 +505,7 @@ function ProposalOverlapNotice({ control, record }: { control: Control<any>; rec
 
 const overlapNotice = (p: { control: Control<any>; record?: any }) => <ProposalOverlapNotice {...p} />;
 
-/**
- * "Kiểm tra trước khi trình" — cùng luật máy chủ kiểm lúc trình (`PurchaseProposalService.validateSubmit`): có năm
- * ngân sách (kế hoạch của Sở chỉ nhận đề xuất cùng năm ngân sách), lý do đề xuất, ít nhất một dòng, từng dòng có thiết bị,
- * số lượng lớn hơn 0 và không trùng thiết bị với dòng khác.
- */
-/**
- * Năm ngân sách: từ năm của ngày đề xuất tới 5 năm sau — cùng luật `PurchaseProposalService.validate`. Không xin kinh phí
- * cho năm đã qua; xa hơn 5 năm là gõ nhầm (trưởng nhóm 27/11/2026: "110" từng được đánh dấu đủ).
- */
+/** Năm ngân sách từ năm của ngày đề xuất tới 5 năm sau, cùng luật `PurchaseProposalService.validate`. */
 export const BUDGET_YEAR_AHEAD = 5;
 export function budgetYearIssue(value: unknown, values: Record<string, unknown>): string | null {
   if (value == null || value === "") return null;
@@ -567,7 +545,7 @@ export const PurchaseProposalEdit = () => (
   </VoucherFormPage>
 );
 
-/** Hàng về: lập phiếu nhập nháp từ đề xuất rồi mở nó ra để cán bộ đếm và trình. */
+/** Nút lập phiếu ghi tăng nháp từ đề xuất khi hàng về, lập xong thì mở phiếu. */
 function CreateIntakeButton({ record }: { record: PurchaseProposal }) {
   const { open: notify } = useNotification();
   const navigate = useNavigate();
@@ -585,7 +563,6 @@ function CreateIntakeButton({ record }: { record: PurchaseProposal }) {
     }
   }
   return (
-    // Nút "Hàng về, lập phiếu ghi tăng"
     <Button type="button" onClick={() => void run()} disabled={busy}>
       <PackageCheck />
       Hàng về, lập phiếu ghi tăng
@@ -593,27 +570,25 @@ function CreateIntakeButton({ record }: { record: PurchaseProposal }) {
   );
 }
 
-/** Màn chi tiết đề xuất mua sắm: xem, trình, duyệt. */
+/** Màn chi tiết đề xuất mua sắm (`/purchase-proposals/show/:id`): xem, trình, duyệt. */
 export const PurchaseProposalShow = () => {
   const { result: record, query } = useShow<PurchaseProposal>({});
-  // Người duyệt thấy thiết bị nào đang được xin ở đề xuất khác — chỉ khi phiếu còn chờ quyết định.
+  // Cho người duyệt thấy thiết bị đang được xin ở đề xuất khác, chỉ khi phiếu chưa duyệt xong.
   const deciding = record?.status === "DRAFT" || record?.status === "PENDING";
   const overlaps = useProposalOverlaps(record?.school?.id, record?.id, !!record && deciding);
-  // Lập từ chuẩn tối thiểu của một năm học trường CHƯA XÁC NHẬN đã khai: trình vẫn được (bỏ luật chặn 20/11 — trưởng nhóm 23/11/2026),
-  // nhưng hộp trình nói trước để người trình biết số thiếu còn có thể đổi.
+  // Đề xuất lập từ chuẩn của năm học trường chưa xác nhận: vẫn trình được nhưng hộp trình nhắc số thiếu có thể còn đổi.
   const { data: traces } = useStandardTraces({ proposalId: record?.id });
   const openYear = traces?.find((t) => !t.yearConfirmed)?.schoolYearName;
   const { data: adequacy } = useAdequacy(record?.school?.id);
   const normCatalogs = normCatalogSet(adequacy);
   const outsideCount = normCatalogs ? (record?.lines ?? []).filter((l) => !normCatalogs.has(l.catalog.id)).length : 0;
   const replaceCount = (record?.lines ?? []).filter((l) => l.kind === "REPLACE").length;
-  // Cùng luật máy chủ chặn lúc trình (NC-T07): thiếu thì nút Trình mờ, lý do ghi ngay dưới nút — không để bấm, xác
-  // nhận rồi mới nhận lỗi.
+  // Thiếu điều kiện trình thì nút Trình mờ, cùng luật backend chặn lúc trình.
   const submitBlocked = record?.status !== "DRAFT" ? null
-    : !record.lineCount ? "Đề xuất chưa có dòng nào — sửa phiếu để thêm thiết bị"
-    : !record.reason?.trim() ? "Nhập lý do đề xuất trước khi trình"
-    : record.reason.trim().length < 10 ? "Lý do đề xuất cần ít nhất 10 ký tự"
-    : !record.budgetYear ? "Nhập năm ngân sách trước khi trình"
+    : !record.lineCount ? "Đề xuất chưa có dòng nào"
+    : !record.reason?.trim() ? "Vui lòng nhập lý do đề xuất trước khi trình"
+    : record.reason.trim().length < 10 ? "Lý do đề xuất tối thiểu 10 ký tự"
+    : !record.budgetYear ? "Vui lòng nhập năm ngân sách trước khi trình"
     : null;
   return (
     <VoucherShowShell
@@ -655,7 +630,6 @@ export const PurchaseProposalShow = () => {
         { label: "Ngày đề xuất", value: formatPlainDate(record?.proposalDate) },
         { label: "Năm ngân sách", value: record?.budgetYear ?? "—" },
         { label: "Số công văn trình", value: typeof record?.details?.submittedDocNo === "string" ? record.details.submittedDocNo : "—" },
-        // Tổng giá, kế hoạch, phiếu ghi tăng nằm ở thẻ tóm tắt bên phải (sideFacts) — không lặp ở đây.
         { label: "Lý do đề xuất", value: record?.reason ?? "—" },
       ]}
       actions={{
@@ -727,7 +701,7 @@ export const PurchaseProposalShow = () => {
           </TableFooter>
         </Table>
       </div>
-      {/* Đề xuất lập từ chuẩn tối thiểu theo năm học: căn cứ từng dòng (điểm trường, chuẩn TT, điều chỉnh). */}
+      {/* Căn cứ từng dòng khi đề xuất lập từ chuẩn tối thiểu: điểm trường, chuẩn, điều chỉnh. */}
       {record ? <div className="mt-4"><StandardTraceBlock proposalId={record.id} /></div> : null}
     </VoucherShowShell>
   );

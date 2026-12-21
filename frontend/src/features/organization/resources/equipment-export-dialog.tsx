@@ -13,7 +13,7 @@ import { Label } from "@/shared/ui/label";
 
 type School = { id: number; name: string };
 
-/** Tải tệp Excel của bảng tổng hợp thiết bị với một bộ tham số. */
+/** Tải tệp Excel của bảng tổng hợp thiết bị. */
 export async function downloadSummary(params: Record<string, string>, filename: string) {
   const blob = await kyInstance.get("equipment/summary.xlsx", { searchParams: params, timeout: DOWNLOAD_TIMEOUT }).blob();
   const url = URL.createObjectURL(blob);
@@ -22,19 +22,18 @@ export async function downloadSummary(params: Record<string, string>, filename: 
 }
 
 /**
- * Xuất Excel cho cơ quan quản lý: xuất cả phạm vi đang xem hoặc chỉ những trường tự chọn, và tuỳ chọn
- * MỖI TRƯỜNG MỘT TRANG TÍNH (trang đầu là tổng hợp). Tài khoản của một trường không cần hộp này — nút
- * Xuất tải thẳng.
+ * Hộp xuất Excel cho cơ quan quản lý: mọi trường hoặc chỉ các trường đã chọn, tuỳ chọn mỗi trường một trang tính.
+ * Tài khoản của một trường không dùng hộp này, nút Xuất tải thẳng.
  */
 export function EquipmentExportDialog({ open, onOpenChange, params, filename, run: runWith, perSchoolOption = true }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Bộ lọc đang xem của bảng (chế độ, cây lọc, ô tìm). */
+  /** Bộ lọc đang xem của bảng. */
   params: Record<string, string>;
   filename: string;
-  /** Cách xuất riêng (dạng Từng thiết bị): danh sách trường đã chọn (null = mọi trường đang xem), mỗi trường một trang. */
+  /** Cách xuất riêng của dạng Từng thiết bị. `schoolIds` là null thì xuất mọi trường. */
   run?: (schoolIds: number[] | null, perSchool: boolean) => Promise<void>;
-  /** Có ô "Mỗi trường một trang tính" không (bảng Từng thiết bị ghi dạng luồng một trang, xếp theo trường). */
+  /** Có ô "Mỗi trường một trang tính" hay không. Dạng Từng thiết bị chỉ ghi một trang, sắp theo trường. */
   perSchoolOption?: boolean;
 }) {
   const { open: notify } = useNotification();
@@ -49,7 +48,7 @@ export function EquipmentExportDialog({ open, onOpenChange, params, filename, ru
       if (runWith) {
         await runWith(scope === "pick" ? picked.map((s) => s.id) : null, perSchool);
       } else {
-        // "Mọi trường" là mọi trường thật (trưởng nhóm 24/11/2026), không giữ ô lọc trường của bảng.
+        // "Mọi trường" thì bỏ bộ lọc trường của bảng.
         const next: Record<string, string> = { ...params, perSchool: String(perSchool) };
         delete next["school.id"];
         delete next.schoolBody;
@@ -86,7 +85,6 @@ export function EquipmentExportDialog({ open, onOpenChange, params, filename, ru
             {option("pick", "Chọn trường")}
           </div>
 
-          {/* Khối giữa CAO CỐ ĐỊNH: đổi giữa hai lựa chọn thì hộp không co giãn, nút không nhảy chỗ. */}
           <div className="h-36">
           {scope === "pick" ? (
             <div className="space-y-2">
@@ -105,7 +103,6 @@ export function EquipmentExportDialog({ open, onOpenChange, params, filename, ru
                   {picked.map((s) => (
                     <li key={s.id} className="bg-muted flex items-center gap-1 rounded-full py-0.5 ps-2.5 pe-1 text-sm">
                       {s.name}
-                      {/* Nút "Bỏ …" */}
                       <button type="button" aria-label={`Bỏ ${s.name}`} onClick={() => setPicked((prev) => prev.filter((x) => x.id !== s.id))}
                         className="text-muted-foreground hover:text-foreground rounded-full p-0.5">
                         <X className="size-3.5" />
@@ -138,9 +135,7 @@ export function EquipmentExportDialog({ open, onOpenChange, params, filename, ru
         </div>
 
         <DialogFooter>
-          {/* Nút "Huỷ" */}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
-          {/* Nút "Xuất Excel" */}
           <Button type="button" disabled={busy || (scope === "pick" && picked.length === 0)} onClick={() => void run()}>
             {busy ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
             Xuất Excel

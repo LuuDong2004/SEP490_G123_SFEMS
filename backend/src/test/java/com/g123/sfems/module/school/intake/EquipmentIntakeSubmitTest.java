@@ -27,7 +27,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** Sheet submitIntake — PN-02 Trình phiếu ghi tăng: {@link EquipmentIntakeService#submit}. */
+/** Trình phiếu ghi tăng, {@link EquipmentIntakeService#submit}. Số utcid theo sheet submitIntake của bộ unit test. */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class EquipmentIntakeSubmitTest {
 
@@ -46,7 +46,7 @@ class EquipmentIntakeSubmitTest {
         return intake.getLines().get(0);
     }
 
-    /** Lỗi khi trình: phiếu vẫn Nháp, không cấp số, không ghi nhật ký. */
+    /** Bị chặn khi trình thì phiếu vẫn là nháp, không cấp số, không ghi lịch sử. */
     private void assertRefused(String message) {
         assertThatThrownBy(() -> f.service.submit(311L)).isInstanceOf(FieldValidationException.class)
                 .hasMessage(message);
@@ -191,9 +191,9 @@ class EquipmentIntakeSubmitTest {
     }
 
     @Test
-    @DisplayName("UTCID15 - A: trường chưa có mã EMIS → MSG36")
+    @DisplayName("UTCID15 - A: trường chưa có mã hai ký tự → MSG36")
     void utcid15() {
-        String message = "Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã EMIS hoặc môn của nhóm "
+        String message = "Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): chưa sinh được mã thiết bị — trường chưa có mã hai ký tự hoặc môn của "
                 + "thiết bị chưa có mã dạy học";
         doThrow(new FieldValidationException("lines", message)).when(f.equipment).checkCodeCapacity(intake);
         assertRefused(message);
@@ -204,7 +204,7 @@ class EquipmentIntakeSubmitTest {
     void utcid16() {
         String message = "Dòng 1 (Máy chiếu (hoặc Màn hình hiển thị)): cần 5 mã thiết bị nhưng bộ mã 79.D2.00.TB.xxxx.26 chỉ còn 4. Số thứ tự trong "
                 + "mã có bốn chữ số nên mỗi bộ chứa tối đa 9.999 thiết bị một năm. Tách bớt số lượng sang phiếu khác, "
-                + "hoặc khai mã dạy học của môn cho nhóm thiết bị để nhóm có bộ đếm riêng.";
+                + "hoặc khai mã dạy học cho môn của thiết bị để môn đó có bộ đếm riêng.";
         doThrow(new FieldValidationException("lines", message)).when(f.equipment).checkCodeCapacity(intake);
         assertRefused(message);
     }
@@ -214,13 +214,13 @@ class EquipmentIntakeSubmitTest {
     void utcid17() {
         f.frozenBy(null, "Kiểm kê toàn địa bàn năm học 2026-2027", null);
         assertThatThrownBy(() -> f.service.submit(311L)).isInstanceOf(FieldValidationException.class)
-                .hasMessageStartingWith("Đang kiểm kê cả trường theo phiếu kiểm kê nháp \"Kiểm kê toàn địa bàn năm học 2026-2027\""
+                .hasMessage("Đang kiểm kê cả trường theo phiếu kiểm kê nháp \"Kiểm kê toàn địa bàn năm học 2026-2027\""
                         + " — số liệu đang khoá.");
         assertThat(intake.getStatus()).isEqualTo(VoucherStatus.DRAFT);
         verifyNoInteractions(f.numbers, f.events);
     }
 
-    /** Phiếu nguồn Kiểm kê thừa lập từ biên bản: bỏ hoá đơn, kinh phí như hàng không mua. */
+    /** Phiếu kiểm kê thừa không có hoá đơn và nguồn kinh phí. */
     private void surplusWithoutInvoice() {
         intake.setSupplier(null);
         intake.setDocumentNo(null);

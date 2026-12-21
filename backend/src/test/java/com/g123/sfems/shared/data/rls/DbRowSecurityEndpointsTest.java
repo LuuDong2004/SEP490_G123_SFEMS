@@ -24,10 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-/**
- * RLS của PostgreSQL không làm vỡ màn nào: mọi tài nguyên đọc được ở cổng trường / UBND trả không lỗi 5xx khi kết
- * nối đã hạ vai và lọc theo trường; phiếu điều chuyển đã hoàn tất (tài sản đã sang trường kia) vẫn mở được.
- */
+/** RLS của PostgreSQL không làm hỏng màn nào: mọi danh sách đọc được ở cổng trường và cổng Sở không trả lỗi 5xx. */
 @SpringBootTest
 class DbRowSecurityEndpointsTest {
 
@@ -53,7 +50,6 @@ class DbRowSecurityEndpointsTest {
     @Test
     void schoolAndSoListsStillLoad() throws Exception {
         List<String> broken = new ArrayList<>();
-        // Cán bộ thiết bị, lãnh đạo trường và chuyên viên Sở chọn theo vai (TestAccounts).
         for (String username : List.of(TestAccounts.schoolStaff(jdbc), TestAccounts.schoolLeader(jdbc))) {
             broken.addAll(sweep(username, Portal.SCHOOL, "school"));
         }
@@ -61,7 +57,7 @@ class DbRowSecurityEndpointsTest {
         assertThat(broken).isEmpty();
     }
 
-    /** Trường NHẬN mở được phiếu chuyển đến và tài sản đã nhận về sổ của mình — qua chính sách RLS của CSDL. */
+    /** Mở mọi danh sách của một cổng bằng tài khoản này, trả về các đường dẫn bị lỗi 5xx. */
     private List<String> sweep(String username, Portal portal, String prefix) throws Exception {
         String token = token(username);
         List<String> broken = new ArrayList<>();
@@ -79,7 +75,7 @@ class DbRowSecurityEndpointsTest {
                 ok++;
             }
         }
-        // Quét thật chứ không phải toàn 403 / 404.
+        // Phải có danh sách mở được thật, không phải toàn 403 hay 404.
         assertThat(ok).as("số danh sách mở được của %s", username).isGreaterThan(10);
         return broken;
     }

@@ -41,13 +41,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Phòng. Quy tắc riêng:
- *
- * <ul>
- *   <li>khối nhà, cơ sở, cán bộ phụ trách phải cùng trường với phòng</li>
- *   <li>có khối nhà thì cơ sở LẤY THEO khối nhà (khối nhà đã thuộc một cơ sở)
- *       — chọn cơ sở khác đi là mâu thuẫn, trả 422 thay vì lưu dữ liệu sai</li>
- * </ul>
+ * Nghiệp vụ phòng. Khối nhà, cơ sở, cán bộ phụ trách phải cùng trường với phòng.
+ * Phòng có khối nhà thì cơ sở lấy theo khối nhà.
  */
 @Service
 public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatchRequest> {
@@ -89,15 +84,12 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         this.todo = todo;
     }
 
-    /** Tên phòng có chữ "kho" đứng riêng — cùng quy tắc với ô chọn kho trên form phiếu ghi tăng. */
+    /** Tên phòng có chữ "kho" đứng riêng, cùng quy tắc với ô chọn kho trên form phiếu ghi tăng. */
     private static final Pattern STOREROOM_NAME = Pattern.compile("(^|\\s)kho(\\s|$)", Pattern.CASE_INSENSITIVE);
 
     /**
-     * Kho thiết bị của một trường: phòng đang dùng mang loại {@code KHO}, không có thì phòng có tên chứa chữ
-     * "kho"; trường chưa khai kho thì {@code null}. Hàng ghi tăng luôn về kho — form chọn sẵn kho
-     * cho từng dòng, còn phiếu lập từ đề xuất mua sắm, từ kiểm kê hay qua API thì máy chủ dùng hàm này.
-     * Đọc qua phạm vi dòng như mọi lần đọc phòng. Tài khoản bị giới hạn trong một cơ sở của trường đó: kho của cơ sở
-     * mình (cơ sở chưa có kho thì {@code null}).
+     * Kho thiết bị của trường: phòng loại {@code KHO}, không có thì phòng có chữ "kho" trong tên, vẫn không có thì
+     * null. Tài khoản một cơ sở thì chỉ tìm trong cơ sở của mình.
      */
     public Room storeroomOf(Long schoolId) {
         Long campus = campusScope.pinnedCampusIn(schoolId);
@@ -138,7 +130,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
                         "managingStaff", "Cán bộ"), "managingStaff", "Cán bộ")
                 : null);
         item.setManagingUnit(blankToNull(request.managingUnit()));
-        // Kết cấu lấy theo khối nhà khi không khai riêng (chốt 12/11/2026) — cả form lẫn lô nhập thiếu cột kết cấu.
+        // Không khai kết cấu thì lấy theo khối nhà.
         item.setStructure(request.structure() != null ? request.structure()
                 : item.getBuilding() != null ? item.getBuilding().getStructure() : null);
         item.setCombinedType(present(request.combinedType())
@@ -153,7 +145,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         requireNameFree(item);
     }
 
-    /** Loại CSVC của phòng: loại của Sở, hoặc loại ngoài danh mục của CHÍNH trường đó. */
+    /** Loại CSVC của phòng phải là loại của Sở hoặc loại do chính trường đó thêm. */
     private RoomType roomType(Room item, Long id, RoomType current, String field) {
         RoomType type = roomTypes.get(id);
         if (type.getSchoolId() != null && !type.getSchoolId().equals(item.getSchool().getId())) {
@@ -166,16 +158,13 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         return type != null && RoomType.AREA.equals(type.getKind());
     }
 
-    /**
-     * Trường thêm một loại CSVC ngoài danh mục ngay từ form phòng. Quyền {@code rooms:write} kiểm ở
-     * controller; ở đây kiểm trường nằm trong phạm vi người dùng.
-     */
+    /** Thêm loại CSVC ngoài danh mục cho trường. Quyền kiểm ở controller, ở đây kiểm trường nằm trong phạm vi. */
     @Transactional
     public RoomType createCustomType(Long schoolId, String name, Long groupId, String kind) {
         Long school = schoolId != null ? schoolId
                 : principals.current().map(RowLevelPrincipal::schoolId).orElse(null);
         if (school == null) {
-            throw new FieldValidationException("school", "Chọn trường");
+            throw new FieldValidationException("school", "Vui lòng chọn trường");
         }
         Set<Long> visible = visibleSchools.current();
         if (visible != null && !visible.contains(school)) {
@@ -240,7 +229,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
             item.setStructure(request.structure());
         } else if (item.getBuilding() != null && item.getBuilding().getStructure() != null
                 && (item.getStructure() == null || item.getStructure() == oldBuildingStructure)) {
-            // Không khai riêng: kết cấu theo khối nhà (đổi khối thì đổi theo); phòng khai khác khối cũ thì giữ.
+            // Phòng chưa khai kết cấu hoặc đang trùng khối nhà cũ thì theo khối nhà mới, đã khai khác thì giữ nguyên.
             item.setStructure(item.getBuilding().getStructure());
         }
         if (request.combinedType() != null) {
@@ -253,14 +242,13 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         if (request.openSessions() != null) {
             item.setOpenSessions(OpeningHours.joinSessions(request.openSessions()));
         }
-        // Vừa đổi sang Khu vực, công trình: sức chứa không xoá được qua PATCH (null = để nguyên)
-        // nên máy chủ tự bỏ; khối nhà / tầng / môn thì người dùng phải bỏ (form tự bỏ khi chọn loại).
+        // Đổi sang loại khu vực thì tự xoá sức chứa, vì PATCH gửi null là giữ nguyên nên người dùng không xoá được.
         if (isArea(item.getRoomType()) && !isArea(old.roomType())) {
             if (request.capacity() == null) {
                 item.setCapacity(null);
             }
         }
-        // Đổi loại thì thông số của loại cũ không còn nghĩa: lọc lại theo loại mới dù không gửi thông số.
+        // Đổi loại phòng thì lọc lại thông số theo loại mới, kể cả khi không gửi thông số.
         item.setParams(FacilityProfile.params(request.params() != null ? request.params() : item.getParams(),
                 item.getRoomType(), item.getCombinedType()));
         requireArea(item, old, false);
@@ -277,7 +265,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         }
     }
 
-    /** Lọc thêm: {@code campus.id}, {@code building.id}, {@code roomType.id}, {@code subject.id}. */
+    /** Bộ lọc riêng của danh sách phòng. */
     @Override
     protected Specification<Room> ownedFilters(ListParams params) {
         return Specification.allOf(List.of(
@@ -290,10 +278,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
                 todoFilter(params)));
     }
 
-    /**
-     * {@code todo=<khoá>} + {@code school.id=n}: các hạng mục của một việc trong "Cần hoàn thiện" (chưa khai kết cấu,
-     * chưa có diện tích, trùng tên…) — cùng điều kiện với số đếm, nên bấm "Xem" ra đúng chừng ấy dòng.
-     */
+    /** Lọc theo một việc trong "Cần hoàn thiện" ({@code todo} và {@code school.id}), cùng điều kiện với số đếm ở đó. */
     private Specification<Room> todoFilter(ListParams params) {
         String key = null;
         Long schoolId = null;
@@ -319,8 +304,8 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
     }
 
     /**
-     * {@code catalog=in}: hạng mục có loại thuộc danh mục của Sở; {@code catalog=out}: loại ngoài danh mục (trường tự
-     * thêm). Hạng mục chưa có loại không thuộc bên nào.
+     * {@code catalog=in}: loại thuộc danh mục của Sở. {@code out}: loại trường tự thêm. Phòng chưa có loại không thuộc
+     * bên nào.
      */
     private static Specification<Room> catalogFilter(ListParams params) {
         List<Specification<Room>> specs = new ArrayList<>();
@@ -338,8 +323,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
     }
 
     /**
-     * Lọc theo khối CSVC của loại phòng: {@code group.id=n}; {@code none} = chưa phân loại (không loại, hoặc loại chưa
-     * thuộc khối nào). Màn khai báo CSVC chia hạng mục theo khối như phần mềm CSDL HCM.
+     * Lọc theo khối CSVC của loại phòng ({@code group.id}). {@code none} là chưa có loại hoặc loại chưa thuộc khối nào.
      */
     private static Specification<Room> groupFilter(ListParams params) {
         List<Specification<Room>> specs = new ArrayList<>();
@@ -368,9 +352,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         return Specification.allOf(specs);
     }
 
-    /**
-     * Ghi kết quả kiểm kê hạng mục CSVC vào hồ sơ: kết cấu / hiện trạng thấy thực tế (trống = giữ nguyên).
-     */
+    /** Ghi kết quả kiểm kê CSVC vào hồ sơ phòng. Ô null là giữ nguyên. */
     @Transactional
     public Room applyInventory(Long id, FacilityStructure structure, FacilityCondition condition) {
         Room item = getWritable(id);
@@ -385,7 +367,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
 
     // ---------------------------------------------------------------- luật ghi
 
-    /** Giá trị trước khi sửa của những ô mà luật ghi so sánh. */
+    /** Giá trị trước khi sửa, để biết ô nào vừa đổi. */
     private record Before(RoomType roomType, Long building, String floor, BigDecimal area, Integer capacity,
             Long subject, RoomUsageStatus usage) {
 
@@ -404,9 +386,8 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
     }
 
     /**
-     * Khu vực, công trình (sân, cổng, khu vệ sinh, khu để xe…) không nằm trong khối nhà, không có tầng, sức chứa, môn.
-     * Lúc tạo / vừa đổi sang loại khu vực thì kiểm cả bản ghi; còn lại chỉ kiểm ô vừa đổi — hạng mục cũ
-     * lỡ có giá trị vẫn sửa được ô khác.
+     * Khu vực, công trình (sân, cổng, nhà xe) không gắn khối nhà, tầng, sức chứa, môn.
+     * Khi sửa chỉ kiểm ô vừa đổi, trừ khi vừa đổi sang loại khu vực thì kiểm hết.
      */
     private static void requireArea(Room item, Before old, boolean create) {
         if (!isArea(item.getRoomType())) {
@@ -437,14 +418,14 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         }
     }
 
-    /** Tầng: số nguyên từ 1, phải có khối nhà, không vượt số tầng của khối nhà (form chọn Tầng 1…N). */
+    /** Tầng là số nguyên từ 1, phải có khối nhà và không vượt số tầng của khối nhà. */
     private static void requireFloor(Room item) {
         String floor = item.getFloor();
         if (floor == null) {
             return;
         }
         if (item.getBuilding() == null) {
-            throw new FieldValidationException("floor", "Chọn khối nhà trước khi chọn tầng");
+            throw new FieldValidationException("floor", "Vui lòng chọn khối nhà trước khi chọn tầng");
         }
         if (!floor.matches("\\d{1,4}") || Integer.parseInt(floor) < 1) {
             throw new FieldValidationException("floor", "Tầng là số nguyên từ 1");
@@ -455,16 +436,12 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         }
     }
 
-    /** Trần diện tích một phòng / hạng mục (trưởng nhóm chốt 12/11/2026) — quá thì thường là gõ nhầm đơn vị. */
+    /** Diện tích tối đa của một phòng (m²), vượt quá thường là gõ nhầm đơn vị. */
     public static final BigDecimal MAX_AREA = BigDecimal.valueOf(10_000);
-    /** Trần sức chứa một phòng (chốt 12/11/2026). */
+    /** Sức chứa tối đa của một phòng. */
     public static final int MAX_CAPACITY = 2_000;
 
-    /**
-     * Độ dài ô chữ của phòng (trưởng nhóm chốt 12/11/2026) — hẹp hơn trần chung của kiểu ô (mã 64, tên 255, ghi chú
-     * 500). Kiểm ở đây chứ không ở {@code @Text} của request: chỉ chặn khi ô VỪA ĐỔI, để phòng nhà thầu đã đổ vào với
-     * mã / tên dài vẫn sửa được ô khác (form gửi lại cả mã, tên cũ).
-     */
+    /** Độ dài tối đa các ô chữ của phòng. Chỉ kiểm khi ô vừa đổi, để phòng cũ có tên dài vẫn sửa được ô khác. */
     public static final int MAX_CODE = 20;
     public static final int MAX_NAME = 100;
     static final int MAX_LOCATION = 100;
@@ -491,7 +468,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         requireLength("managingUnit", "Đơn vị quản lý", request.managingUnit(), null, MAX_UNIT);
     }
 
-    /** {@code value} quá {@code max} ký tự và khác giá trị đang lưu → lỗi tại ô đó. */
+    /** Báo lỗi khi giá trị mới vượt độ dài tối đa. Giá trị không đổi thì bỏ qua. */
     private static void requireLength(String field, String label, String value, String current, int max) {
         if (value == null) {
             return;
@@ -502,10 +479,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         }
     }
 
-    /**
-     * Khối nhà, cơ sở, cán bộ phụ trách phải cùng trường với phòng. Tài khoản trường chỉ thấy dữ liệu trường mình nên
-     * vốn không chọn chéo được; tài khoản Sở / quản trị và lô nhập thì có thể — chặn ở đây.
-     */
+    /** Báo lỗi khi mục được chọn thuộc trường khác. Cần cho tài khoản thấy nhiều trường và khi nhập từ tệp. */
     private static <E extends SchoolOwnedEntity> E sameSchool(Room item, E ref, String field, String label) {
         if (ref != null && item.getSchool() != null && ref.getSchool() != null
                 && !Objects.equals(ref.getSchool().getId(), item.getSchool().getId())) {
@@ -514,7 +488,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         return ref;
     }
 
-    /** Diện tích, sức chứa vừa khai: lớn hơn 0 và không quá trần ({@code null} = không kiểm). */
+    /** Diện tích, sức chứa phải lớn hơn 0 và không quá mức tối đa. null là không kiểm. */
     private static void requirePositive(BigDecimal area, Integer capacity) {
         if (area != null && area.signum() <= 0) {
             throw new FieldValidationException("area", "Diện tích phải lớn hơn 0");
@@ -530,10 +504,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         }
     }
 
-    /**
-     * Tên không trùng (không phân biệt hoa thường) với hạng mục đang dùng khác trong cùng khối nhà, hoặc cùng trường
-     * khi không gắn khối nhà. Truy vấn không đẩy bản ghi đang sửa xuống DB (luật "kiểm trùng trước khi sửa").
-     */
+    /** Tên không trùng với phòng đang dùng khác trong cùng khối nhà, hoặc trong trường khi không gắn khối nhà. */
     private void requireNameFree(Room item) {
         if (!Boolean.TRUE.equals(item.getActive()) || item.getName() == null) {
             return;
@@ -558,10 +529,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         }
     }
 
-    /**
-     * Không xoá hạng mục còn thiết bị trên sổ, còn lớp năm học này (khoá ngoại sẽ lặng lẽ bỏ
-     * phòng của thiết bị / lớp); đã có trong phiếu kiểm kê thì giữ lại làm lịch sử.
-     */
+    /** Không xoá phòng còn thiết bị, còn lớp năm nay hoặc đã có trong phiếu kiểm kê. */
     @Override
     protected void beforeDelete(Room item) {
         long equipment = count("SELECT count(*) FROM equipment WHERE room_id = :id AND status NOT IN (:off)",
@@ -597,8 +565,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
     }
 
     private static void reconcile(Room item) {
-        // Phòng có trạng thái nghiệp vụ riêng (Tình trạng sử dụng); cờ hoạt động chung của danh mục
-        // không có ô trên form mà SUY từ nó: ngừng sử dụng thì không còn hiện trong các ô chọn.
+        // Cờ active suy từ tình trạng sử dụng: ngừng sử dụng thì không còn trong các ô chọn.
         item.setActive(item.getUsageStatus() != RoomUsageStatus.NGUNG_SU_DUNG);
         requireSameSchool(item, item.getCampus(), "campus");
         requireSameSchool(item, item.getBuilding(), "building");
@@ -607,8 +574,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
                 && item.getCombinedType().getId().equals(item.getRoomType().getId())) {
             throw new FieldValidationException("combinedType", "Loại dùng kết hợp phải khác loại CSVC chính");
         }
-        // Không báo lỗi khi cơ sở gửi lên khác: form sửa gửi lại cơ sở CŨ cùng
-        // khối nhà MỚI, và người dùng chỉ đổi khối nhà thì không nên vấp lỗi.
+        // Cơ sở luôn theo khối nhà. Không báo lỗi khi khác, vì form sửa gửi cơ sở cũ kèm khối nhà mới.
         if (item.getBuilding() != null && item.getBuilding().getCampus() != null) {
             item.setCampus(item.getBuilding().getCampus());
         }
@@ -620,7 +586,6 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
 
     private CampusScope campusScope;
 
-    /** Tiêm qua setter — phạm vi cơ sở (270), xem {@link CampusScope}. */
     @Autowired
     void setCampusScope(CampusScope campusScope) {
         this.campusScope = campusScope;

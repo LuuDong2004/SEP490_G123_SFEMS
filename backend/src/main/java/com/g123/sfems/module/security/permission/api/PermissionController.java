@@ -17,13 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code /api/permissions} — the permission catalogue, read-only.
- *
- * <p>The admin UI needs this for the role form's permission picker; there is no
- * write side because a permission only means something once an endpoint checks
- * for it. See {@code PermissionService} for why.
- */
+/** API danh mục mã quyền {@code /api/permissions}, chỉ đọc. Mã quyền mới đi cùng code kiểm nó nên thêm bằng changelog. */
 @RestController
 @RequestMapping("/api/permissions")
 @PreAuthorize("hasAuthority('" + Permissions.PERMISSIONS_READ + "')")
@@ -35,7 +29,7 @@ public class PermissionController {
         this.service = service;
     }
 
-    /** Serves both {@code getList} and {@code getMany}, as elsewhere. */
+    /** Danh sách có phân trang. Có tham số {@code ids} thì trả đúng các quyền đó, không phân trang. */
     @GetMapping
     public ResponseEntity<List<PermissionResponse>> list(@RequestParam MultiValueMap<String, String> query) {
         ListParams params = new ListParams(query);

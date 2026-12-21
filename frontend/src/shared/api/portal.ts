@@ -9,21 +9,21 @@ export function currentPortal(token?: string | null): Portal | null {
   return type ? PORTAL_OF[type] : null;
 }
 
-/** Gốc giao diện của cổng: `/school`, `/so`… — rỗng khi chưa đăng nhập. */
+/** Đường dẫn gốc của cổng, ví dụ `/school`. Rỗng khi chưa đăng nhập. */
 export function portalBase(token?: string | null): string {
   const portal = currentPortal(token);
   return portal ? `/${portal}` : "";
 }
 
-/** Cổng ở đầu đường dẫn giao diện (`/so/equipment` → `so`), hoặc null. */
+/** Cổng ở đầu đường dẫn (`/so/equipment` là `so`), không có thì null. */
 export function portalInPath(pathname: string): Portal | null {
   const first = pathname.split("/")[1] as Portal;
   return PORTALS.includes(first) ? first : null;
 }
 
 /**
- * Chèn cổng vào địa chỉ API: `<API_URL>/equipment` → `<API_URL>/school/equipment`. Bỏ qua địa chỉ ngoài API,
- * `auth/*` (dùng trước khi có loại tài khoản) và địa chỉ đã có cổng.
+ * Chèn cổng vào địa chỉ API: `<API_URL>/equipment` thành `<API_URL>/school/equipment`.
+ * Bỏ qua địa chỉ ngoài API, `auth/*` và địa chỉ đã có cổng.
  */
 export function withPortal(url: string, portal: Portal | null = currentPortal()): string {
   if (!portal) return url;
@@ -37,11 +37,10 @@ export function withPortal(url: string, portal: Portal | null = currentPortal())
 }
 
 /**
- * Đặt địa chỉ trình duyệt vào đúng cổng TRƯỚC khi dựng giao diện (gốc của router là cổng, docs/kien-truc/11):
- * - đã đăng nhập, địa chỉ chưa có cổng (liên kết cũ `/equipment/5`) → thêm cổng của mình;
- * - đã đăng nhập, địa chỉ ở cổng KHÁC (`/so/...` với tài khoản trường) → về trang đầu cổng của mình
- *   (máy chủ cũng chặn 403 nếu gọi thẳng API cổng khác);
- * - chưa đăng nhập, địa chỉ có cổng → bỏ cổng (`/admin/login` → `/login`): mọi loại tài khoản dùng một màn đăng nhập.
+ * Đưa địa chỉ trình duyệt về đúng cổng trước khi dựng router:
+ * - Đã đăng nhập, địa chỉ chưa có cổng: thêm cổng của mình.
+ * - Đã đăng nhập, địa chỉ ở cổng khác: về trang đầu cổng của mình.
+ * - Chưa đăng nhập, địa chỉ có cổng: bỏ cổng (`/admin/login` thành `/login`).
  */
 export function normalizePortalPath(): void {
   const { pathname, search, hash } = window.location;

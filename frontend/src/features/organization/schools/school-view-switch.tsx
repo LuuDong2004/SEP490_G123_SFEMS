@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
 export type SchoolView = "tree" | "grid" | "list";
 
-/** Khoá `usePersistentState` của Tổng quan các trường — cây / khối là sở thích, nhớ lâu dài. */
+/** Khoá `usePersistentState` của cách xem ở màn Tổng quan. */
 const EXPLORER_VIEW_KEY = "explorer.view";
 
 const ITEMS: { value: SchoolView; label: string; icon: typeof List }[] = [
@@ -15,14 +15,10 @@ const ITEMS: { value: SchoolView; label: string; icon: typeof List }[] = [
   { value: "list", label: "Danh sách trường", icon: List },
 ];
 
-/**
- * Ba cách xem trường, cùng MỘT bộ nút ở cả Tổng quan các trường (cây, khối) và Danh sách trường (`/schools`).
- * Cây và khối đổi ngay tại Tổng quan; "Danh sách" mở `/schools`. Từ `/schools` bấm cây / khối thì về Tổng quan
- * với đúng cách xem đó.
- */
+/** Nút chọn ba cách xem trường: cây, khối (ở màn Tổng quan) và danh sách (`/schools`). */
 export function SchoolViewSwitch({ current, onPick, showList = true }: {
   current: SchoolView;
-  /** Có ở Tổng quan: đổi cây / khối tại chỗ. Không có thì chuyển sang Tổng quan. */
+  /** Có ở màn Tổng quan để đổi cây, khối tại chỗ. Không có thì chuyển sang Tổng quan. */
   onPick?: (view: Exclude<SchoolView, "list">) => void;
   showList?: boolean;
 }) {
@@ -34,11 +30,11 @@ export function SchoolViewSwitch({ current, onPick, showList = true }: {
     } else if (onPick) {
       onPick(view);
     } else {
-      // Ghi ngay, không chờ effect của hook: trang này rời đi trước khi effect kịp chạy.
+      // Ghi ngay, không chờ effect, vì trang này đóng trước khi effect kịp chạy.
       try {
         window.localStorage.setItem(EXPLORER_VIEW_KEY, JSON.stringify(view));
       } catch {
-        // bộ nhớ bị chặn: Tổng quan mở ở cách xem mặc định
+        // bộ nhớ bị chặn thì Tổng quan mở ở cách xem mặc định
       }
       void navigate("/school-explorer");
     }

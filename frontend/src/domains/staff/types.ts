@@ -1,11 +1,11 @@
-/** Cán bộ, giáo viên: loại nhân sự và chức vụ (cùng danh mục cố định "Chức vụ"). */
+/** Loại nhân sự. */
 
 export const STAFF_TYPE_LABELS: Record<string, string> = {
   teacher: "Giáo viên",
   staff: "Cán bộ",
 };
 
-/** Cùng danh sách với danh mục cố định "Chức vụ" (backend `StaffPosition`). */
+/** Chức vụ, cùng danh sách với danh mục cố định "Chức vụ" (`StaffPosition` ở backend). */
 export const POSITION_LABELS: Record<string, string> = {
   HIEU_TRUONG: "Hiệu trưởng",
   PHO_HIEU_TRUONG: "Phó hiệu trưởng",
@@ -20,24 +20,16 @@ export const POSITION_LABELS: Record<string, string> = {
   KHAC: "Khác",
 };
 
-/** Chức vụ lãnh đạo: quyết định vai mặc định khi cấp tài khoản (`StaffAccountService.defaultRole`). */
+/** Chức vụ lãnh đạo, quyết định vai mặc định khi cấp tài khoản (`StaffAccountService.defaultRole`). */
 export const LEADERSHIP_POSITIONS: ReadonlySet<string> = new Set(["HIEU_TRUONG", "PHO_HIEU_TRUONG"]);
 
-/**
- * Chức vụ của người đứng lớp: giáo viên và tổ trưởng chuyên môn. Loại = Giáo viên chỉ mang chức vụ
- * ở đây; Loại = Cán bộ không mang chức vụ nào ở đây (tổ trưởng phải chọn từ danh sách giáo viên,
- * nên cán bộ mang chức vụ này không bao giờ làm được tổ trưởng).
- */
+/** Chức vụ của người đứng lớp. Giáo viên chỉ mang các chức vụ này, cán bộ thì không. */
 export const TEACHING_POSITIONS: ReadonlySet<string> = new Set(["GIAO_VIEN", "TO_TRUONG"]);
 
 /**
- * Chức vụ một người được phép đặt, theo Loại (`staffType`) và quyền của người đặt.
- *
- * - Hiệu trưởng / Phó hiệu trưởng: không ràng buộc theo Loại (vẫn có thể đứng lớp), chỉ dành cho
- *   người có quyền quản lý chức vụ lãnh đạo (`staff:assign_leadership`) — máy chủ cũng chặn.
- * - Còn lại: Giáo viên → chức vụ đứng lớp; Cán bộ → chức vụ không đứng lớp.
- *
- * `keep` là chức vụ hồ sơ ĐANG mang: luôn giữ trong danh sách, nếu không ô chọn hiện như trống.
+ * Các chức vụ được chọn theo loại nhân sự và quyền của người khai. Hiệu trưởng và phó hiệu trưởng không ràng
+ * buộc theo loại nhưng cần quyền `staff:assign_leadership`. `keep` là chức vụ hồ sơ đang có, luôn giữ lại để
+ * ô chọn không hiện trống.
  */
 export function assignablePositions(
   mayAssignLeadership: boolean,

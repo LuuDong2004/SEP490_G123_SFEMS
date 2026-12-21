@@ -19,14 +19,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /**
- * T14 and T15 — what happens to a policy that no longer compiles.
- *
- * <p>Not {@code @Transactional}, unlike the other database-backed tests here.
- * The loader quarantines in a {@code REQUIRES_NEW} transaction, because it
- * normally runs from an {@code AFTER_COMMIT} listener where the surrounding
- * transaction is already over — and a test transaction that rolled everything
- * back would never see the write it is checking for. So the rows are cleaned up
- * by hand instead.
+ * Chính sách không còn biên dịch được thì bị cách ly. Test không dùng {@code @Transactional} vì lượt nạp ghi trong giao
+ * dịch {@code REQUIRES_NEW}, test rollback sẽ không thấy phần ghi đó. Dữ liệu thử được xoá bằng tay.
  */
 @SpringBootTest
 class QuarantineTest {
@@ -57,8 +51,7 @@ class QuarantineTest {
         policyId = save(PolicyKind.SCOPE, Action.READ, """
                 {"field": "nosuchfield", "op": "eq", "value": {"lit": 1}}""");
 
-        // Reaching here at all is half the test: loading is what the node does
-        // at startup, and it must not throw.
+        // Node khởi động cũng gọi reload, gặp chính sách hỏng không được ném lỗi.
         cache.reload();
 
         RowLevelPolicy reloaded = repository.findById(policyId).orElseThrow();
@@ -68,10 +61,8 @@ class QuarantineTest {
                 "the reason must name what is wrong: " + reloaded.getInvalidReason());
 
         assertTrue(isQuarantined(policyId), "and it has to be reported as quarantined");
-        // Under DefaultScope.NONE this is fail-closed -- the scope stops widening
-        // anybody. Under FULL it is not, which is the cost of FULL and the reason
-        // the coverage grid colours those cells; disabling is still the right
-        // answer, because the alternative is refusing to start.
+        // Chính sách SCOPE hỏng chỉ bị tắt, không chặn cả tài nguyên. Với DefaultScope.FULL thì tắt đi là rộng ra, lưới
+        // độ phủ tô màu các ô đó để cảnh báo.
         assertFalse(cache.isBlocked("schools", Action.READ),
                 "a SCOPE must not close the pair -- only a FILTER does that");
     }
@@ -84,8 +75,7 @@ class QuarantineTest {
 
         cache.reload();
 
-        // A prohibition that quietly stopped applying is a data leak. Losing the
-        // screen loudly is the worse day; leaking is the worse year.
+        // Chính sách FILTER là lệnh cấm, mất hiệu lực âm thầm là lộ dữ liệu nên phải chặn luôn tài nguyên.
         assertTrue(cache.isBlocked("schools", Action.READ),
                 "a quarantined FILTER must close the pair it was protecting");
         assertFalse(cache.isBlocked("schools", Action.WRITE),
@@ -101,10 +91,7 @@ class QuarantineTest {
         cache.reload();
         assertTrue(isQuarantined(policyId));
 
-        // The second load sees a row that is already disabled. Skipping it
-        // silently would clear the health check while the policy is still not
-        // applying -- an alert that disappears at the next restart is an alert
-        // nobody ever acts on.
+        // Lần nạp thứ hai gặp dòng đã tắt. Bỏ qua thì cảnh báo mất đi trong khi chính sách vẫn chưa áp dụng.
         cache.reload();
         assertTrue(isQuarantined(policyId), "the quarantine must still be reported");
         assertTrue(cache.isBlocked("schools", Action.READ), "and the block must still be in force");
@@ -113,33 +100,20 @@ class QuarantineTest {
     @Test
     @DisplayName("A policy for a resource this node does not manage is skipped, never disabled")
     void anUnknownResourceIsNotQuarantined() {
-        // What a rolling deploy looks like from an old node: the new version has
-        // brought a resource under management and written a policy for it, and
-        // this node has never heard of it.
+        // Khi nâng cấp lần lượt từng node, node cũ gặp chính sách của tài nguyên mà nó chưa biết.
         policyId = save(PolicyKind.SCOPE, Action.READ, """
                 {"field": "id", "op": "eq", "value": {"lit": 1}}""", "not_a_managed_resource");
 
         cache.reload();
 
         RowLevelPolicy reloaded = repository.findById(policyId).orElseThrow();
-        // The row must be left exactly as it was found. Disabling it here would
-        // disable it for every node -- including the ones that understand it --
-        // and it would stay disabled long after the deploy finished. Under
-        // DefaultScope.FULL that does not even fail closed: a disabled SCOPE
-        // stops narrowing, so the safety mechanism would be the leak.
+        // Không được tắt dòng này, vì tắt ở đây là tắt với mọi node, kể cả node hiểu được nó.
         assertTrue(reloaded.isEnabled(), "an unknown resource must not disable the policy");
         assertNull(reloaded.getInvalidReason(), "and must not be recorded as broken");
         assertFalse(isQuarantined(policyId), "nor reported as quarantined");
     }
 
-    /**
-     * Whether the loader is reporting <em>this</em> policy.
-     *
-     * <p>Deliberately not a count of everything quarantined: these tests run
-     * against a shared development database, and asserting a total makes them
-     * fail for whatever somebody else left behind rather than for what they are
-     * about.
-     */
+    /** Chỉ xét đúng chính sách này, không đếm tổng, vì CSDL dùng chung có thể còn chính sách khác bị cách ly. */
     private boolean isQuarantined(Long id) {
         return cache.quarantined().stream()
                 .anyMatch(policy -> policy.policyId().equals(id));

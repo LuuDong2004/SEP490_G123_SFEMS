@@ -32,10 +32,19 @@ public class LoginGuard {
     /** Tài khoản đang bị khoá tạm thì từ chối ngay, trước khi so mật khẩu — kể cả mật khẩu đúng. */
     public void requireNotLocked(User user, Instant now) {
         if (user.getLoginLockedUntil() != null && user.getLoginLockedUntil().isAfter(now)) {
-            long minutes = Math.max(1, (Duration.between(now, user.getLoginLockedUntil()).toSeconds() + 59) / 60);
-            throw new BadCredentialsException(
-                    "Tài khoản tạm khoá do sai mật khẩu nhiều lần — thử lại sau " + minutes + " phút");
+            throw new BadCredentialsException(lockedMessage(user.getLoginLockedUntil(), now));
         }
+    }
+
+    /** MSG80. Dùng chung với bộ đếm tên không tồn tại ({@code UnknownLoginGuard}) để hai bên không lệch chữ. */
+    public static String lockedMessage(Instant lockedUntil, Instant now) {
+        long minutes = Math.max(1, (Duration.between(now, lockedUntil).toSeconds() + 59) / 60);
+        return "Tài khoản tạm khoá do sai mật khẩu nhiều lần — thử lại sau " + minutes + " phút";
+    }
+
+    /** MSG47. */
+    public static String lockMessage() {
+        return "Sai mật khẩu " + MAX_FAILURES + " lần liên tiếp — tài khoản tạm khoá " + LOCK.toMinutes() + " phút";
     }
 
     /** Ghi một lần sai mật khẩu; lần thứ {@value #MAX_FAILURES} thì khoá. Luôn ném lỗi đăng nhập. */
@@ -49,8 +58,7 @@ public class LoginGuard {
                 user.setFailedLoginCount(0);
                 user.setLoginLockedUntil(now.plus(LOCK));
                 repository.save(user);
-                throw new BadCredentialsException("Sai mật khẩu " + MAX_FAILURES
-                        + " lần liên tiếp — tài khoản tạm khoá " + LOCK.toMinutes() + " phút");
+                throw new BadCredentialsException(lockMessage());
             }
             user.setFailedLoginCount(failures);
             repository.save(user);

@@ -3,9 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { apiLogin, call, Recorder, shot, uiLogin, watch, type Role } from "./lib";
 
 /**
- * Dữ liệu theo năm học (docs/du-lieu-theo-nam-hoc.md): hồ sơ năm học theo điểm trường, phân công giáo viên, chuẩn tối
- * thiểu theo năm học (theo thông tư / theo điều chỉnh), tiến độ của Sở, điều chỉnh cho phép trên dòng danh mục. Chỉ đọc —
- * không xác nhận, chốt hay khởi tạo năm để không đổi dữ liệu demo.
+ * Các màn theo năm học: hồ sơ năm học, chuẩn tối thiểu, phân công giáo viên, tiến độ phía Sở.
+ * Không xác nhận, chốt hay khởi tạo năm học để giữ nguyên dữ liệu demo.
  */
 test.describe.configure({ mode: "serial" });
 const rec = new Recorder("flow-school-year");
@@ -29,7 +28,6 @@ test("Y1 cán bộ thiết bị: hồ sơ năm học, chuẩn theo năm học, p
   await open(page, "canbo", "/school-year-profile", "Y1:profile", "Cán bộ mở Hồ sơ năm học");
   await expect(page.getByText(/Đang khai|Đã xác nhận|Đã chốt/).first()).toBeVisible();
   await open(page, "canbo", "/equipment-minimum", "Y1:standard", "Cán bộ mở chuẩn tối thiểu theo năm học");
-  // Màn chuẩn tối thiểu theo năm học: thẻ "Thiết bị phải có" theo thông tư, "Còn thiếu", "Trường điều chỉnh".
   await expect(page.getByText(/Thiết bị phải có/).first()).toBeVisible();
   await open(page, "canbo", "/staff-assignments", "Y1:assign", "Cán bộ mở Phân công giáo viên");
 
@@ -47,7 +45,7 @@ test("Y2 hiệu trưởng: thấy nút xác nhận điểm trường, không m�
   await open(page, "hieutruong", "/school-year-profile", "Y2:profile", "Hiệu trưởng mở Hồ sơ năm học");
   await expect(page.getByRole("button", { name: /Xác nhận|Bỏ xác nhận|Chốt năm học/ }).first()).toBeVisible();
   const s = await apiLogin(request, "hieutruong");
-  // Xác nhận đã khai không khoá (298): không còn đường khoá / mở lại năm học, hồ sơ năm học đọc ở GET school_year_profiles.
+  // Năm học không có thao tác mở lại, API này phải trả 4xx.
   const profile = await call(request, s, "GET", "school_year_profiles");
   expect(profile.status).toBe(200);
   const reopen = await call(request, s, "POST", "school_year_profiles/reopen", { schoolId: s.user?.schoolId ?? 0, schoolYearId: 0, reason: "thử" });
@@ -59,7 +57,7 @@ test("Y2 hiệu trưởng: thấy nút xác nhận điểm trường, không m�
 test("Y3 Sở: năm học trên header, chuẩn theo năm học các trường, điều chỉnh trên dòng danh mục", async ({ page, request }) => {
   await uiLogin(page, "soChuyenVien");
   await open(page, "soChuyenVien", "/school-explorer", "Y3:explorer", "Sở mở Trường học (khởi tạo năm học)");
-  // Năm học đang làm việc chọn trên header — không còn màn Tiến độ hồ sơ năm học riêng.
+  // Năm học đang làm việc chọn ở đầu trang.
   await expect(page.locator("[data-slot=app-header]").getByText(/\d{4}–\d{4}/).first()).toBeVisible();
   await open(page, "soChuyenVien", "/equipment-minimum", "Y3:standard", "Sở mở chuẩn tối thiểu theo năm học");
   await open(page, "soChuyenVien", "/equipment-standards", "Y3:catalog", "Sở mở Danh mục thiết bị tối thiểu");

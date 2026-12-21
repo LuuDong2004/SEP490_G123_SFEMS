@@ -5,9 +5,8 @@ import java.util.Arrays;
 import java.util.Map;
 
 /**
- * Kiểm NỘI DUNG tệp khớp đuôi (HSDT TL4.1.11: "kiểm tra định dạng khi tải lên"). Đuôi và Content-Type đều do
- * người gửi tự khai, nên một trang HTML đặt tên "anh.png" sẽ qua mọi kiểm tra chỉ nhìn tên. Ở đây đọc vài byte
- * đầu (magic bytes) và so với đuôi; Content-Type lưu lại cũng suy từ đuôi chứ không nhận của trình duyệt.
+ * Kiểm nội dung tệp khớp với đuôi bằng vài byte đầu (magic bytes), vì đuôi và Content-Type do người gửi tự khai.
+ * Content-Type lưu lại cũng suy từ đuôi, không lấy của trình duyệt.
  */
 public final class FileSignature {
 
@@ -20,7 +19,7 @@ public final class FileSignature {
     private static final byte[] ZIP = {'P', 'K', 3, 4};
     private static final byte[] OLE = {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0};
 
-    /** Đuôi → Content-Type lưu và trả về khi tải xuống. */
+    /** Đuôi → Content-Type lưu lại và trả về khi tải xuống. */
     public static final Map<String, String> CONTENT_TYPES = Map.ofEntries(
             Map.entry("pdf", "application/pdf"),
             Map.entry("png", "image/png"),
@@ -38,15 +37,14 @@ public final class FileSignature {
             Map.entry("ods", "application/vnd.oasis.opendocument.spreadsheet"),
             Map.entry("txt", "text/plain; charset=UTF-8"),
             Map.entry("csv", "text/csv; charset=UTF-8"),
-            // Hoá đơn điện tử gốc (TT 78/2021) là tệp XML có chữ ký số; PDF chỉ là bản thể hiện. Tải xuống luôn là
-            // `attachment` nên trình duyệt không dựng nó thành trang.
+            // Hoá đơn điện tử gốc (TT 78/2021) là tệp XML. Luôn trả về dạng attachment nên trình duyệt không mở thành trang.
             Map.entry("xml", "application/xml"),
             Map.entry("zip", "application/zip"));
 
     private FileSignature() {
     }
 
-    /** {@code head}: vài KB đầu của tệp. Đuôi không có trong {@link #CONTENT_TYPES} thì luôn {@code false}. */
+    /** {@code head} là vài KB đầu của tệp. Đuôi không có trong {@link #CONTENT_TYPES} thì luôn {@code false}. */
     public static boolean matches(String extension, byte[] head) {
         return switch (extension) {
             case "pdf" -> startsWith(head, PDF);
@@ -57,14 +55,14 @@ public final class FileSignature {
                     && Arrays.equals(Arrays.copyOfRange(head, 8, 12), WEBP);
             case "docx", "xlsx", "pptx", "odt", "ods", "zip" -> startsWith(head, ZIP);
             case "doc", "xls", "ppt" -> startsWith(head, OLE);
-            // Văn bản thuần: không có byte 0 (tệp nhị phân đổi đuôi thành .txt luôn có).
+            // Văn bản thuần thì không có byte 0.
             case "txt", "csv" -> !contains(head, (byte) 0);
             case "xml" -> !contains(head, (byte) 0) && looksLikeXml(head);
             default -> false;
         };
     }
 
-    /** Bỏ BOM UTF-8 và khoảng trắng đầu tệp, ký tự đầu tiên phải là {@code <} ("<?xml …" hoặc thẻ gốc). */
+    /** Sau BOM UTF-8 và khoảng trắng, ký tự đầu tiên phải là {@code <}. */
     private static boolean looksLikeXml(byte[] head) {
         int i = head.length >= 3 && head[0] == (byte) 0xEF && head[1] == (byte) 0xBB && head[2] == (byte) 0xBF ? 3 : 0;
         while (i < head.length && Character.isWhitespace(head[i])) {
