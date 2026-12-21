@@ -47,7 +47,8 @@ export function FullPageSpinner({ label = "Đang tải" }: { label?: string }) {
   return (
     // Chờ quá 0.4 giây mới hiện logo và vòng quay, để lần chờ ngắn không bị nháy.
     <div className="bg-background flex h-screen w-full flex-col items-center justify-center gap-5 [&>*]:[animation:hello-fade_.3s_ease-out_.4s_both]">
-      <div className="relative flex size-28 items-center justify-center">
+      {/* Khung cùng cỡ px với vòng quay `2xl` (112px). Dùng rem thì khung co theo cỡ chữ, vòng tràn ra và logo lệch tâm. */}
+      <div className="relative flex size-[112px] items-center justify-center">
         <Spinner size="2xl" label={label} className="absolute inset-0" />
         <img src="/logo-so-gddt-hcm.png" alt="" className="relative size-[4.5rem] rounded-full bg-white object-contain p-1 shadow-e2" />
       </div>

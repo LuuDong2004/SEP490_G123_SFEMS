@@ -181,6 +181,14 @@ export function AdjustmentFields({ control, record, standard }: { control: Contr
   );
 }
 
+/** Thứ bậc đối tượng, khớp `NormAdjustments.RANK` ở backend: học sinh < lớp, giáo viên, phòng < trường. */
+const BASIS_RANK: Record<string, number> = {
+  per_student: 0, per_room_student: 0, per_class: 1, per_teacher: 1, per_room: 1, per_school: 2,
+};
+
+/** Đối tượng của định mức gốc; dòng không ghi thì tính theo trường như backend. */
+const baseBasisOf = (values: any): string => values?.normBasis || "per_school";
+
 /** Giảm: số lượng còn lại trên số đối tượng, phải ít hơn định mức gốc (backend kiểm lại). */
 function ReduceFields({ control, unit }: { control: Control<any>; unit: string | null }) {
   const [q, basis, size] = useWatch({ control, name: ["adjustment.quantity", "adjustment.basis", "adjustment.basisSize"] });
@@ -196,15 +204,30 @@ function ReduceFields({ control, unit }: { control: Control<any>; unit: string |
               if (empty(values?.minQuantity)) return "Dòng chưa ghi Cần có — không giảm được";
               if (Number(v) <= 0) return "Phải lớn hơn 0";
               const a = values?.adjustment ?? {};
-              if (a.basis !== values?.normBasis || empty(a.basisSize)) return true;
+              const base = Number(values.minQuantity);
+              // Đổi sang đối tượng lớn hơn: số còn lại không được nhiều hơn số gốc. Đổi ngang hoặc nhỏ hơn báo ở ô Theo.
+              if (a.basis && a.basis !== baseBasisOf(values)) {
+                return Number(v) <= base || `Phải ít hơn định mức gốc (${base})`;
+              }
+              // Cùng đối tượng: so tỉ lệ, 1 bộ / 2 HS ít hơn 1 bộ / 1 HS. Chưa có Mỗi thì so như Mỗi 1.
               const from = values?.basisSize && values.basisSize > 1 ? values.basisSize : 1;
-              return Number(v) * from < Number(values.minQuantity) * Number(a.basisSize) || "Phải ít hơn định mức gốc";
+              const size = empty(a.basisSize) ? 1 : Number(a.basisSize);
+              return Number(v) * from < base * size
+                || `Phải ít hơn định mức gốc (${base} / ${from} ${(ADJUST_BASIS_LABELS[baseBasisOf(values)] ?? "").toLowerCase()})`;
             },
           }} />
         <SelectField control={control} name="adjustment.basis" label="Theo" options={BASIS_OPTIONS} placeholder="Vui lòng chọn"
-          rules={{ required: "Vui lòng chọn đối tượng" }} />
+          rules={{
+            required: "Vui lòng chọn đối tượng",
+            deps: ["adjustment.quantity"],
+            validate: (v: any, values: any) => {
+              const from = baseBasisOf(values);
+              return !v || v === from || BASIS_RANK[v] > BASIS_RANK[from]
+                || `Chọn ${(ADJUST_BASIS_LABELS[from] ?? "đối tượng").toLowerCase()} như định mức gốc, hoặc đối tượng lớn hơn`;
+            },
+          }} />
         <TextField control={control} name="adjustment.basisSize" label="Mỗi" type="number" numberRule="COUNT"
-          rules={{ required: "Vui lòng nhập số", validate: (v: any) => Number(v) >= 1 || "Ít nhất là 1" }} />
+          rules={{ required: "Vui lòng nhập số", deps: ["adjustment.quantity"], validate: (v: any) => Number(v) >= 1 || "Ít nhất là 1" }} />
         <TextField control={control} name="adjustment.condition" label="Khi" rule="NOTE" placeholder="Nơi chưa có điều kiện"
           rules={{ required: "Vui lòng nhập khi nào được giảm" }} />
       </div>
