@@ -219,7 +219,7 @@ export const RoleEdit = () => {
               <CardContent className="flex flex-col gap-4">
                 <Field label="Loại">
                   {isSystemRole ? (
-                    <Badge variant="secondary">Hệ thống</Badge>
+                    <Badge variant="info">Hệ thống</Badge>
                   ) : (
                     <Badge variant="outline">Tuỳ biến</Badge>
                   )}
@@ -242,7 +242,7 @@ export const RoleEdit = () => {
             <TabsList>
               <TabsTrigger value="permissions">
                 Quyền
-                <Badge variant="secondary" className="ml-2 tabular-nums">
+                <Badge variant="info" className="ml-2 tabular-nums">
                   {grantedCount}
                 </Badge>
               </TabsTrigger>

@@ -44,7 +44,7 @@ export const RoleList = () => {
           <div className="flex items-center gap-2">
             <span className="font-medium">{row.original.name}</span>
             {row.original.systemRole && (
-              <Badge variant="secondary" className="text-[0.625rem]">
+              <Badge variant="info" className="text-[0.625rem]">
                 Hệ thống
               </Badge>
             )}
