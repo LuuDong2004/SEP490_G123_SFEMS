@@ -25,6 +25,7 @@ import {
 } from "@/shared/ui/select";
 import { Separator } from "@/shared/ui/separator";
 import { ACTIONS, actionLabel, type ExplainResponse } from "@/domains/row-level-policy/types";
+import { humanizeResource } from "@/domains/permission/types";
 
 type SimulateResult = {
   allowed: boolean;
@@ -88,7 +89,7 @@ export function ExplainPanel({
         <CardTitle>Vì sao một người thấy những gì họ thấy</CardTitle>
         <CardDescription>
           Chọn một tài khoản để xem họ được thấy gì trên{" "}
-          <span className="font-mono">{resource}</span>. Nhập thêm mã số để kiểm
+          <span className="font-medium">{humanizeResource(resource)}</span>. Nhập thêm mã số để kiểm
           tra một dòng dữ liệu cụ thể.
         </CardDescription>
       </CardHeader>

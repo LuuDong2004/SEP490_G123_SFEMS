@@ -23,6 +23,7 @@ import {
   SHELL_SIDEBAR_WIDTH_ICON,
 } from "@/shared/components/layout/layout";
 import { cn } from "@/shared/lib/utils";
+import { humanizeResource } from "@/domains/permission/types";
 import { PolicyForm, type PolicyFormValues } from "@/features/administration/row-level-policies/policy-form";
 import { DEFAULT_POLICY, normalize } from "@/features/administration/row-level-policies/policy-values";
 import { readCondition } from "@/domains/row-level-policy/read-condition";
@@ -138,7 +139,7 @@ export function RoleDataScopes({
         <div className="flex flex-col gap-5">
           {[...groups.entries()].map(([resource, rows]) => (
             <div key={resource} className="flex flex-col gap-2">
-              <span className="font-mono text-sm font-medium">{resource}</span>
+              <span className="text-sm font-medium" title={resource}>{humanizeResource(resource)}</span>
               <div className="divide-y rounded-md border">
                 {rows.map((policy) => (
                   <div
