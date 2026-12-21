@@ -804,6 +804,11 @@
   flex-direction: column;
   overflow-y: auto;
 }
+/* Hộp tự cuộn ở thân (`overflow-hidden` trên DialogContent) thì khung ngoài không cuộn nữa: lệch làm tròn 1px
+   khi phóng to trình duyệt sẽ hiện thêm thanh cuộn thứ hai sát mép hộp. */
+.dialog-fixed.overflow-hidden {
+  overflow: hidden;
+}
 .dialog-fixed > :not([class*="flex-1"], [class*="min-h-0"]) {
   flex-shrink: 0;
 }
