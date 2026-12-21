@@ -15,6 +15,7 @@ import { usePerspective } from "@/shared/hooks/use-perspective";
 import { errorMessage } from "@/shared/lib/api-error";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Skeleton } from "@/shared/ui/skeleton";
 import type { NormRow, SchoolAdequacy, StandardInputs } from "@/domains/procurement/types";
 
@@ -122,25 +123,45 @@ function SourcesHint({ sources }: { sources: SourceInfo[] }) {
   );
 }
 
-/** Các loại dữ liệu nền còn thiếu, mỗi loại một dòng kèm nút khai. Chỉ hiện khi có thiếu. */
+/**
+ * Các loại dữ liệu nền còn thiếu, gom vào một nút nhỏ dưới số "Phải có": bấm mới mở popup, mỗi loại một dòng kèm
+ * nút khai. Chỉ hiện khi có thiếu. Nút khai mở hộp thoại riêng, nên bấm trong hộp thoại không đóng popup (đóng popup
+ * là gỡ luôn hộp thoại đang mở).
+ */
 function SourceGaps({ sources, noEquipment }: { sources: SourceInfo[]; noEquipment?: ReactNode }) {
   const lacking = sources.filter((s) => s.gaps.length > 0);
-  if (lacking.length === 0 && !noEquipment) return null;
-  const row = (key: string, icon: ReactNode, label: string, text: ReactNode, title: string | undefined, action: ReactNode) => (
-    <li key={key} className="flex min-w-0 items-center gap-3 px-5 py-2">
+  const count = lacking.length + (noEquipment ? 1 : 0);
+  if (count === 0) return null;
+  const keepOpen = (e: Event) => {
+    if ((e.target as Element | null)?.closest?.("[role=dialog],[role=alertdialog]")) e.preventDefault();
+  };
+  const row = (key: string, icon: ReactNode, label: string, text: ReactNode, action: ReactNode) => (
+    <li key={key} className="flex min-w-0 items-start gap-3 py-2">
       <span className="text-warning-text flex w-28 shrink-0 items-center gap-2 font-medium [&_svg]:size-4">
         {icon}
         {label}
       </span>
-      <span className="text-muted-foreground min-w-0 truncate" title={title}>{text}</span>
+      <span className="text-muted-foreground min-w-0 flex-1">{text}</span>
       {action ? <span className="shrink-0">{action}</span> : null}
     </li>
   );
   return (
-    <ul className="divide-y border-t text-sm">
-      {noEquipment ? row("equipment", <PackagePlus />, "Thiết bị", "Chưa nhập thiết bị nào nên tất cả đang tính là thiếu", undefined, noEquipment) : null}
-      {lacking.map((s) => row(s.key, s.icon, s.label, s.gaps.join(" · "), s.gaps.join("\n"), s.action))}
-    </ul>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" className="text-warning-text -ms-1.5 h-6 gap-1 px-1.5 text-xs font-medium">
+          <CircleAlert className="size-3.5" />
+          Thiếu dữ liệu {count}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[min(36rem,calc(100vw-2rem))] p-3 text-sm"
+        onInteractOutside={keepOpen} onFocusOutside={keepOpen}>
+        <p className="mb-1 font-medium">Dữ liệu nền còn thiếu</p>
+        <ul className="divide-y">
+          {noEquipment ? row("equipment", <PackagePlus />, "Thiết bị", "Chưa nhập thiết bị nào nên tất cả đang tính là thiếu", noEquipment === true ? null : noEquipment) : null}
+          {lacking.map((s) => row(s.key, s.icon, s.label, s.gaps.join(" · "), s.action))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -289,15 +310,16 @@ export function SchoolStandard({ schoolId, onBack }: {
         ) : null}
         {hideStats ? null : (<>
         <div className="grid divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x">
-          <StatTile flat icon={<ListChecks />} label={<>Phải có <SourcesHint sources={sources} /></>} value={<WithUnit value={num.format(d.norms)} unit="loại thiết bị" />} />
+          <StatTile flat icon={<ListChecks />} label={<>Phải có <SourcesHint sources={sources} /></>} value={<WithUnit value={num.format(d.norms)} unit="loại thiết bị" />}
+            hint={<SourceGaps sources={sources} noEquipment={d.hasEquipment ? undefined : own
+            ? <Link to="/equipment-intakes/create" className="text-primary text-xs font-medium hover:underline">Ghi tăng →</Link>
+            : true} />} />
           <StatTile flat tone="success" icon={<CircleCheck />} label="Đã đủ" value={<WithUnit value={num.format(d.met)} unit="loại thiết bị" />} />
           <StatTile flat tone="destructive" icon={<CircleAlert />} label="Còn thiếu" value={<WithUnit value={num.format(d.shortItems)} unit="loại thiết bị" />} />
           <StatTile flat tone="warning" icon={<PackagePlus />} label="Thừa" value={<WithUnit value={num.format(d.surplusItems)} unit="loại thiết bị" />} />
           <StatTile flat tone="warning" icon={<CircleHelp />} label="Chưa tính được" value={<WithUnit value={num.format(d.unknown)} unit="loại thiết bị" />} />
         </div>
-        <SourceGaps sources={sources} noEquipment={d.hasEquipment ? undefined : own
-          ? <Link to="/equipment-intakes/create" className="text-primary text-xs font-medium hover:underline">Ghi tăng →</Link>
-          : true} />
+
         </>)}
       </Card>
       )}

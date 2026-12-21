@@ -161,52 +161,51 @@ export function FacilityAssessment({ schoolId, onTab, onTodo, onAdd }: {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <section className="bg-card shadow-e1 grid shrink-0 items-center gap-5 rounded-lg border px-5 py-4 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto]">
-        <div className="min-w-0 space-y-1">
+      {/* Một thanh mỏng: kết luận, ba mức chuẩn, việc cần hoàn thiện và hai nút, để bảng được phần lớn chiều cao. */}
+      <section className="bg-card shadow-e1 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border px-4 py-2.5">
+        <div className="min-w-0">
           {data ? (
             <>
+              <p className={cn("text-lg leading-tight font-bold", data.reached ? "text-success-text" : "text-destructive-text")}>
+                {data.reached ? `Đạt ${data.reachedLabel.toLowerCase()}` : data.reachedLabel}
+              </p>
               <p className="text-muted-foreground text-xs">
                 {data.school.classes != null ? `${data.school.classes} lớp` : "Chưa khai số lớp"} · {data.school.students != null ? `${num.format(data.school.students)} học sinh` : "chưa khai số học sinh"}
               </p>
-              <p className={cn("text-2xl leading-tight font-bold", data.reached ? "text-success-text" : "text-destructive-text")}>
-                {data.reached ? `Đạt ${data.reachedLabel.toLowerCase()}` : data.reachedLabel}
-              </p>
             </>
-          ) : <Skeleton className="h-12 w-56" />}
+          ) : <Skeleton className="h-9 w-44" />}
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="flex w-full min-w-0 flex-wrap gap-2 lg:w-auto lg:flex-1">
           {(data?.tiers ?? STANDARD_TIERS.map((t) => ({ tier: t.key, passed: 0, total: 0, reached: false }))).map((t) => {
             const on = t.tier === target;
             const pct = t.total ? Math.round((t.passed * 100) / t.total) : 0;
             return (
-              <div key={t.tier} className={cn("space-y-2 rounded-lg border px-3.5 py-3", on && "border-destructive/40 bg-destructive-subtle/40")}>
-                <p className="text-sm font-semibold">{STANDARD_TIERS.find((x) => x.key === t.tier)?.short}</p>
-                <p className="text-xl font-bold tabular-nums">
-                  {t.total ? <>{t.passed}<span className="text-muted-foreground text-sm font-medium">/{t.total} loại đạt</span></>
-                    : <span className="text-muted-foreground text-sm font-medium">Chưa có chuẩn</span>}
+              <div key={t.tier} className={cn("min-w-36 flex-1 space-y-1 rounded-md border px-3 py-1.5", on && "border-destructive/40 bg-destructive-subtle/40")}>
+                <p className="flex items-baseline justify-between gap-2 text-xs">
+                  <span className="font-semibold">{STANDARD_TIERS.find((x) => x.key === t.tier)?.short}</span>
+                  {t.total ? (
+                    <span className="tabular-nums"><span className="text-sm font-bold">{t.passed}</span><span className="text-muted-foreground">/{t.total} loại đạt</span></span>
+                  ) : <span className="text-muted-foreground">Chưa có chuẩn</span>}
                 </p>
-                <div className="bg-muted h-1.5 overflow-hidden rounded-full">
+                <div className="bg-muted h-1 overflow-hidden rounded-full">
                   <div className={cn("h-full rounded-full", t.reached ? "bg-success" : on ? "bg-destructive" : "bg-muted-foreground/40")} style={{ width: `${pct}%` }} />
                 </div>
               </div>
             );
           })}
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Button type="button" size="sm" disabled={!data || busy} onClick={() => void download()}>
-            {busy ? <Loader2 className="animate-spin" /> : <Download />}
-            Xuất đánh giá
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <FacilityTodo strip schoolId={schoolId} onNavigate={(tab, todo) => { onTodo?.(todo ?? null); goTab(tab); }} />
           <Button type="button" size="sm" variant="outline" onClick={() => setStats(true)}>
             <FileSpreadsheet />
             Biểu số liệu
           </Button>
+          <Button type="button" size="sm" disabled={!data || busy} onClick={() => void download()}>
+            {busy ? <Loader2 className="animate-spin" /> : <Download />}
+            Xuất đánh giá
+          </Button>
         </div>
       </section>
-
-      <div className="flex shrink-0 flex-wrap items-center gap-3">
-        <FacilityTodo strip schoolId={schoolId} onNavigate={(tab, todo) => { onTodo?.(todo ?? null); goTab(tab); }} />
-      </div>
 
       {/* Khung này tự cuộn và khung ngang của Table để tràn, nếu không tiêu đề cột không dính lại khi cuộn dọc. */}
       <div className="bg-card shadow-e1 no-scrollbar min-h-0 flex-1 overflow-auto rounded-lg border [&>[data-slot=table-container]]:overflow-visible">
