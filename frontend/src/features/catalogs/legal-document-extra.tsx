@@ -49,7 +49,7 @@ function LegalDocumentFiles({ record }: { record: any }) {
       canWrite={record?._can?.write === true && canWriteRecord("legal_documents", record)}
       section
       title="Bản văn bản"
-      description="PDF hoặc Word, tối đa 20 MB."
+      description="PDF hoặc Word, tối đa 10 MB."
     />
   );
 }
