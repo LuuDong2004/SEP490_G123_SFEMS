@@ -21,6 +21,7 @@ import { ReturnedNotice } from "@/shared/components/voucher/returned-notice";
 import { VoucherStatusBadge } from "@/shared/components/voucher/voucher-status";
 import { AttachmentsPanel } from "@/shared/components/voucher/attachments-panel";
 import { PendingAttachments, usePendingAttachments } from "@/shared/components/voucher/pending-attachments";
+import { fold } from "@/shared/lib/fold";
 import { formatPlainDate, DEFAULT_PAGE_SIZE, todayLocal } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Segmented } from "@/shared/components/segmented";
@@ -335,8 +336,8 @@ export const InventoryCampaignShow = () => {
     for (const s of all) c[s.stage]++;
     return c;
   }, [all]);
-  const q = term.trim().toLowerCase();
-  const rows = all.filter((s) => (stage === "all" || s.stage === stage) && (!q || s.schoolName.toLowerCase().includes(q)));
+  const q = fold(term.trim());
+  const rows = all.filter((s) => (stage === "all" || s.stage === stage) && (!q || fold(s.schoolName).includes(q)));
   const paged = usePagedRows(rows, { resetKey: `${stage}|${q}`, sizeKey: "campaignProgress", pageSizeLabel: "Số trường mỗi trang" });
   return (
     <ShowView className="flex-1">

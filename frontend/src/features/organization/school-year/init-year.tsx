@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 
 import { kyInstance } from "@/shared/api/data";
 import { errorMessage } from "@/shared/lib/api-error";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Badge } from "@/shared/ui/badge";
@@ -251,9 +252,9 @@ function StudentReview({ target, fromYear, plan, outcomes, setOutcomes, moves, s
     return o === "PROMOTE" || o === "REPEAT" ? (moves[p.studentId] ?? targetClass(p, o)) : null;
   };
   const outcomeOf = (p: StudentPlan) => outcomes[p.studentId] ?? p.outcome;
-  const q = query.trim().toLowerCase();
+  const q = fold(query.trim());
   const rows = plan.filter((p) => (klass === "all" || p.fromClass === klass)
-    && (!q || p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)));
+    && (!q || fold(p.code).includes(q) || fold(p.name).includes(q)));
   const counts = plan.reduce<Record<StudentOutcome, number>>((acc, p) => {
     acc[outcomeOf(p)] += 1;
     return acc;

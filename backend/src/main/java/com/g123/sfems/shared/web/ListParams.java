@@ -196,6 +196,14 @@ public final class ListParams {
     }
 
     /**
+     * Biểu thức SQL thuần bỏ dấu và viết thường {@code column}, so với mẫu {@code contains(fold(q))}.
+     * Chỉ truyền tên cột viết sẵn trong code, không truyền chuỗi người dùng gõ.
+     */
+    public static String foldedSql(String column) {
+        return "translate(lower(" + column + "), '" + VN_ACCENTED + "', '" + VN_PLAIN + "')";
+    }
+
+    /**
      * {@code expr} chứa {@code term}, không phân biệt hoa thường và dấu: "may chieu" khớp "Máy chiếu".
      * Dùng {@code translate()} vì extension {@code unaccent} cần quyền superuser để cài.
      */

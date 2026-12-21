@@ -58,16 +58,20 @@ public class IntakeLookups {
     /** Nhà cung cấp trường đã mua, gần nhất trước, tối đa 20. {@code q} tìm theo tên, mã số thuế hoặc liên hệ. */
     public List<SupplierHint> suppliers(Long schoolId, String q) {
         Long school = school(schoolId);
-        String like = ListParams.contains(q == null ? "" : q.trim().toLowerCase(Locale.ROOT));
+        String like = ListParams.contains(q == null ? "" : ListParams.fold(q.trim()));
         List<EquipmentIntakeDocument> rows = entityManager.createQuery("""
                         select d from EquipmentIntakeDocument d join fetch d.intake i
                         where i.school.id = :school and d.supplier is not null and i.status in :live
-                          and (lower(d.supplier) like :like or coalesce(d.taxCode, '') like :like
-                               or lower(coalesce(d.contact, '')) like :like)
+                          and (cast(function('translate', lower(d.supplier), :accented, :plain) as String) like :like
+                               or coalesce(d.taxCode, '') like :like
+                               or cast(function('translate', lower(coalesce(d.contact, '')), :accented, :plain) as String)
+                                  like :like)
                         order by i.intakeDate desc, i.id desc""", EquipmentIntakeDocument.class)
                 .setParameter("school", school)
                 .setParameter("live", LIVE)
                 .setParameter("like", like)
+                .setParameter("accented", ListParams.VN_ACCENTED)
+                .setParameter("plain", ListParams.VN_PLAIN)
                 .setMaxResults(200)
                 .getResultList();
         Map<String, SupplierHint> out = new LinkedHashMap<>();

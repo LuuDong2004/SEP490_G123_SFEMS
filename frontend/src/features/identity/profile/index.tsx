@@ -23,6 +23,7 @@ import {
   type Identity,
   type TokenPair,
 } from "@/shared/api/session";
+import { fold } from "@/shared/lib/fold";
 import { initialsOf } from "@/shared/lib/format";
 import { SYSTEM_ROLE_LABELS } from "@/domains/role/types";
 import { Button } from "@/shared/ui/button";
@@ -89,8 +90,8 @@ export const Profile = () => {
       }))
       .sort((a, b) => a.label.localeCompare(b.label, "vi"));
   }, [authorities, t]);
-  const q = permFilter.trim().toLowerCase();
-  const shownRows = q ? rows.filter((r) => r.label.toLowerCase().includes(q) || r.resource.includes(q)) : rows;
+  const q = fold(permFilter.trim());
+  const shownRows = q ? rows.filter((r) => fold(r.label).includes(q) || fold(r.resource).includes(q)) : rows;
 
   const roleNames = (authorities?.roles ?? []).map((role) => SYSTEM_ROLE_LABELS[role] ?? role);
   // Các dòng của cột "Giới thiệu".

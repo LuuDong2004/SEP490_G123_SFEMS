@@ -16,6 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/shared/ui/tooltip";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import {
   PERMISSION_ACTIONS,
@@ -155,16 +156,16 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
     };
   }, [permissions]);
 
-  const term = search.trim().toLowerCase();
+  const term = fold(search.trim());
 
   const visibleRows = useMemo(
     () =>
       term
         ? rows.filter(
             (row) =>
-              row.label.toLowerCase().includes(term) ||
-              row.resource.toLowerCase().includes(term) ||
-              row.all.some((p) => p.code.toLowerCase().includes(term))
+              fold(row.label).includes(term) ||
+              fold(row.resource).includes(term) ||
+              row.all.some((p) => fold(p.code).includes(term))
           )
         : rows,
     [rows, term]

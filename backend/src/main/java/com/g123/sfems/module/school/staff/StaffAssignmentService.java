@@ -104,8 +104,9 @@ public class StaffAssignmentService {
             args.add(subjectId);
         }
         if (q != null && !q.isBlank()) {
-            where.append(" AND (lower(st.name) LIKE ? OR lower(st.code) LIKE ?)");
-            String like = ListParams.contains(q.trim().toLowerCase());
+            where.append(" AND (" + ListParams.foldedSql("st.name") + " LIKE ? OR "
+                    + ListParams.foldedSql("st.code") + " LIKE ?)");
+            String like = ListParams.contains(ListParams.fold(q.trim()));
             args.add(like);
             args.add(like);
         }

@@ -173,8 +173,10 @@ public class ReportSnapshotService {
             args.add(reportName);
         }
         if (q != null && !q.isBlank()) {
-            parts.add("(lower(r.title) LIKE ? OR lower(coalesce(r.note, '')) LIKE ? OR lower(coalesce(r.created_by_name, '')) LIKE ?)");
-            String like = ListParams.contains(q.trim().toLowerCase());
+            parts.add("(" + ListParams.foldedSql("r.title") + " LIKE ? OR "
+                    + ListParams.foldedSql("coalesce(r.note, '')") + " LIKE ? OR "
+                    + ListParams.foldedSql("coalesce(r.created_by_name, '')") + " LIKE ?)");
+            String like = ListParams.contains(ListParams.fold(q.trim()));
             args.add(like);
             args.add(like);
             args.add(like);

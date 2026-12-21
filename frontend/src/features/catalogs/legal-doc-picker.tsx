@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 
 import { kyInstance } from "@/shared/api/data";
 import { TableEmpty } from "@/shared/components/data-table/table-empty";
+import { fold } from "@/shared/lib/fold";
 import { formatPlainDate } from "@/shared/lib/format";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
@@ -80,9 +81,9 @@ function LegalDocPickerDialog({ open, value, onClose, onPick }: {
   const config = useCan({ resource: "legal_documents", action: "edit" }).data?.can ?? false;
 
   const rows = useMemo(() => {
-    const term = q.trim().toLowerCase();
+    const term = fold(q.trim());
     const list = (data ?? []).filter((d) =>
-      !term || `${d.code} ${d.name} ${d.issuer}`.toLowerCase().includes(term));
+      !term || fold(`${d.code} ${d.name} ${d.issuer}`).includes(term));
     return [...list].sort((a, b) => {
       const x = String(a[sort.key] ?? "");
       const y = String(b[sort.key] ?? "");
