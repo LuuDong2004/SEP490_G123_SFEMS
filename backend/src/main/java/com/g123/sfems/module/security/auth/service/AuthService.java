@@ -114,35 +114,44 @@ public class AuthService {
         // coi như không tồn tại: cùng câu báo, cùng thời gian so BCrypt, không đếm vào khoá tạm của tài khoản đó.
         Optional<User> found = userService.findForAuthentication(request.username())
                 .filter(candidate -> inArea(candidate, request));
-        // Tài khoản thật đếm số lần sai ở CSDL. Tên không có, không hoạt động hoặc sai khu thì đếm ở UnknownLoginGuard
-        // để nhận đúng chuỗi câu báo như tài khoản thật.
-        Optional<User> guarded = found.filter(User::canSignIn);
+        String ip = client.ip();
+        // Quản trị đăng nhập từ IP ngoài danh sách được phép (danh sách chung hoặc user_systems.allowed_ips): kiểm TRƯỚC
+        // khoá tạm và mật khẩu. Lần sai từ máy này không đếm vào tài khoản thật, nên đoán mật khẩu từ máy lạ không khoá
+        // được quản trị viên. Lần sai vẫn đếm ở UnknownLoginGuard như một tên không có tài khoản: người ngoài nhận đúng
+        // chuỗi câu báo của một tài khoản thường, không biết tên này là quản trị hay bị giới hạn IP.
+        boolean ipBlocked = found.filter(User::canSignIn)
+                .filter(candidate -> candidate.getUserType() == UserType.SYSTEM)
+                .filter(candidate -> !adminPortal.ipAllowed(candidate, ip))
+                .isPresent();
+        // Tài khoản thật đếm theo IP và cả tài khoản (LoginGuard). Tên không có, không hoạt động, sai khu, hoặc quản trị
+        // ở IP bị chặn thì đếm ở UnknownLoginGuard để nhận đúng chuỗi câu báo như tài khoản thật.
+        Optional<User> guarded = ipBlocked ? Optional.empty() : found.filter(User::canSignIn);
         Instant now = Instant.now();
 
         // Đang khoá tạm thì từ chối trước khi so mật khẩu, kể cả mật khẩu đúng.
         if (guarded.isPresent()) {
-            loginGuard.requireNotLocked(guarded.get(), now);
+            loginGuard.requireNotLocked(guarded.get(), ip, now);
         } else {
-            unknownLogins.requireNotLocked(request.username(), now);
+            unknownLogins.requireNotLocked(request.username(), ip, now);
         }
 
         String hash = found.map(User::getPasswordHash).orElse(DUMMY_HASH);
         boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
 
         if (guarded.isPresent() && !passwordMatches) {
-            // Đếm trong giao dịch riêng. Lần thứ 5 thì khoá 15 phút và báo rõ.
-            loginGuard.recordFailure(guarded.get().getId(), INVALID_CREDENTIALS);
+            // Đếm trong giao dịch riêng. Lần thứ 5 từ IP này, hoặc lần thứ 20 của cả tài khoản, thì khoá 15 phút.
+            loginGuard.recordFailure(guarded.get().getId(), ip, INVALID_CREDENTIALS);
         }
         if (guarded.isEmpty() && (found.isEmpty() || !passwordMatches)) {
-            unknownLogins.recordFailure(request.username(), INVALID_CREDENTIALS, now);
+            unknownLogins.recordFailure(request.username(), ip, INVALID_CREDENTIALS, now);
         }
         User user = found
                 .filter(candidate -> passwordMatches)
                 .filter(User::canSignIn)
                 .orElseThrow(() -> new BadCredentialsException(INVALID_CREDENTIALS));
 
-        // IP riêng của từng quản trị (user_systems.allowed_ips), kiểm sau mật khẩu vì danh sách gắn với từng người.
-        if (!adminPortal.ipAllowed(user, client.ip()) && user.getUserType() == UserType.SYSTEM) {
+        // Đúng mật khẩu nhưng IP bị chặn: báo rõ lý do. Chỉ người đã biết mật khẩu mới thấy câu này.
+        if (ipBlocked) {
             throw AdminAccessDeniedException.ip();
         }
 
@@ -161,7 +170,7 @@ public class AuthService {
         Long userId = user.getId();
         return tx.execute(status -> {
             User fresh = userService.get(userId);
-            loginGuard.recordSuccess(fresh);
+            loginGuard.recordSuccess(fresh, ip);
             userService.recordLogin(fresh, now);
             return issue(fresh, now, Session.open(now), client);
         });
@@ -223,7 +232,7 @@ public class AuthService {
         // Lấy mốc mở phiên trước khi đổi, vì đổi xong mọi token đã bị thu hồi. Hạn phiên tối đa vẫn tính từ lúc đăng nhập.
         Instant startedAt = startOfCurrentSession(user.getId());
         User updated = userService.changeOwnPassword(
-                user.getId(), request.currentPassword(), request.newPassword());
+                user.getId(), request.currentPassword(), request.newPassword(), client.ip());
         Instant now = Instant.now();
         // Phải dùng mã phiên mới: đổi mật khẩu đóng mọi mã phiên cũ, giữ mã cũ thì access token mới bị 401 ngay.
         return issue(updated, now, new Session(Session.open(now).id(), startedAt == null ? now : startedAt), client);

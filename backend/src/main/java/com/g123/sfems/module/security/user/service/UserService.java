@@ -299,20 +299,24 @@ public class UserService {
 
     static final String WRONG_CURRENT_PASSWORD = "Mật khẩu hiện tại không đúng";
 
-    /** Người dùng tự đổi mật khẩu. Bắt nhập đúng mật khẩu hiện tại để người cầm phiên đang mở không đổi được. */
+    /**
+     * Người dùng tự đổi mật khẩu. Bắt nhập đúng mật khẩu hiện tại để người cầm phiên đang mở không đổi được.
+     *
+     * @param ip IP của máy đang đổi, để lần sai đếm chung với đăng nhập sai từ cùng máy
+     */
     @Transactional
-    public User changeOwnPassword(Long id, String currentPassword, String newPassword) {
+    public User changeOwnPassword(Long id, String currentPassword, String newPassword, String ip) {
         User user = get(id);
-        // Sai mật khẩu hiện tại đếm chung với đăng nhập sai, lỗi báo vào ô Mật khẩu hiện tại.
+        // Sai mật khẩu hiện tại đếm chung với đăng nhập sai (theo IP và cả tài khoản), lỗi báo vào ô Mật khẩu hiện tại.
         try {
-            loginGuard.requireNotLocked(user, Instant.now());
+            loginGuard.requireNotLocked(user, ip, Instant.now());
             if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
-                loginGuard.recordFailure(user.getId(), WRONG_CURRENT_PASSWORD);
+                loginGuard.recordFailure(user.getId(), ip, WRONG_CURRENT_PASSWORD);
             }
         } catch (BadCredentialsException e) {
             throw new FieldValidationException("currentPassword", e.getMessage());
         }
-        loginGuard.recordSuccess(user);
+        loginGuard.recordSuccess(user, ip);
         // Mật khẩu mới trùng mật khẩu cũ thì coi như không đổi.
         if (newPassword != null && passwordEncoder.matches(newPassword, user.getPasswordHash())) {
             throw new FieldValidationException("newPassword", "Mật khẩu mới phải khác mật khẩu hiện tại");

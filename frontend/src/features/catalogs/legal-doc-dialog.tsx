@@ -35,9 +35,10 @@ import { Skeleton } from "@/shared/ui/skeleton";
 export type LegalDocDialogState = { mode: "create" | "edit" | "view"; id?: number } | null;
 
 const RESOURCE = "legal_documents";
-const MAX_PDF = 20 * 1024 * 1024;
+/** Cùng mức chung 10 MB mỗi tệp của `AttachmentController` ở backend. */
+const MAX_PDF = 10 * 1024 * 1024;
 const PDF_TITLE = "Bản thông tư";
-const PDF_LIMIT = "PDF hoặc Word, tối đa 20 MB";
+const PDF_LIMIT = "PDF hoặc Word, tối đa 10 MB";
 /** Cùng tập đuôi tệp với `LegalDocumentAttachmentAccess` ở backend. */
 const DOC_FILE = /\.(pdf|docx?)$/i;
 
@@ -84,7 +85,7 @@ function PendingPdf({ file, onChange, missing }: { file: File | null; onChange: 
       return;
     }
     if (f.size > MAX_PDF) {
-      open?.({ type: "error", message: `${f.name} vượt quá 20 MB` });
+      open?.({ type: "error", message: `${f.name} vượt quá 10 MB` });
       return;
     }
     onChange(f);

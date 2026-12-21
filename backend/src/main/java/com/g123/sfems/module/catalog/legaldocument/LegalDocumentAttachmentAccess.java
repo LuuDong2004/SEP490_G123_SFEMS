@@ -5,12 +5,11 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
- * Tệp đính kèm của văn bản quy định ({@code resource = legal_documents}), đọc / ghi theo quyền của danh mục, tối đa 20 MB.
+ * Tệp đính kèm của văn bản quy định ({@code resource = legal_documents}), đọc / ghi theo quyền của danh mục. Dung lượng
+ * theo mức chung của {@code AttachmentController} (10 MB mỗi tệp, như mọi tệp đính kèm).
  */
 @Component
 public class LegalDocumentAttachmentAccess implements RecordAccess {
-
-    private static final long MAX_BYTES = 20L * 1024 * 1024;
 
     private final LegalDocumentService service;
 
@@ -26,11 +25,6 @@ public class LegalDocumentAttachmentAccess implements RecordAccess {
     @Override
     public Set<String> allowedExtensions() {
         return Set.of("pdf", "doc", "docx");
-    }
-
-    @Override
-    public long maxBytes() {
-        return MAX_BYTES;
     }
 
     @Override
