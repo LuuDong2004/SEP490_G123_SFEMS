@@ -119,12 +119,14 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
     [result?.data, roleType],
   );
 
-  // Đổi loại vai thì bỏ quyền đã tích không hợp loại mới.
+  // Đổi loại vai thì bỏ quyền đã tích không hợp loại mới. Chỉ lọc khi danh mục quyền đã tải xong: lúc đang tải
+  // `result.data` là mảng rỗng, lọc theo mảng đó thì bỏ sạch quyền cũ của vai và màn sửa hiện 0 quyền.
+  const listReady = query.isSuccess && !query.isPlaceholderData;
   useEffect(() => {
-    if (readOnly || !roleType || !result?.data || !value?.length) return;
+    if (readOnly || !roleType || !listReady || !value?.length) return;
     const keep = value.filter((ref) => permissions.some((p) => p.id === ref.id));
     if (keep.length !== value.length) onChange(keep);
-  }, [readOnly, roleType, result?.data, permissions, value, onChange]);
+  }, [readOnly, roleType, listReady, permissions, value, onChange]);
 
   const { rows, columns } = useMemo(() => {
     const byResource = new Map<string, MatrixRow>();

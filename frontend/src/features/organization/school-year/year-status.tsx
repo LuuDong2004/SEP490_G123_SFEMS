@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { PROFILE_STATUS_VARIANTS } from "@/shared/lib/status-variants";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { PROFILE_STATUS_LABELS } from "@/domains/school-year/types";
 
 import { useYearProfile } from "./profile";
@@ -22,6 +23,7 @@ export function SchoolYearStatus({ schoolId }: { schoolId: number; schoolName?: 
   const ready = p?.campuses.filter((c) => c.todos.length === 0).length ?? 0;
   // Các điểm trường còn việc chưa khai.
   const missing = p ? p.campuses.filter((c) => c.todos.length > 0) : [];
+  const todoCount = missing.reduce((n, c) => n + c.todos.length, 0);
 
   return (
     <div className="bg-card shadow-e1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-4 py-2.5 text-sm">
@@ -38,6 +40,28 @@ export function SchoolYearStatus({ schoolId }: { schoolId: number; schoolName?: 
           <span className="text-muted-foreground tabular-nums">{ready}/{p.campuses.length} điểm trường đủ dữ liệu</span>
         </>
       ) : <span className="text-muted-foreground">Chưa có dữ liệu</span>}
+      {/* Việc còn thiếu gom vào một nút nhỏ, bấm mới mở danh sách, không chiếm thêm một dải trên trang. */}
+      {todoCount > 0 ? (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" className="text-warning-text h-7 px-2">
+              <CircleAlert />
+              Còn thiếu {todoCount}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-auto max-w-sm p-3 text-sm">
+            <p className="mb-1.5 font-medium">Còn thiếu</p>
+            <ul className="text-muted-foreground space-y-1 text-xs">
+              {missing.map((c) => (
+                <li key={c.campusId ?? c.campusName}>
+                  {p!.campuses.length > 1 ? <span className="text-foreground font-medium">{c.campusName}: </span> : null}
+                  {c.todos.map((t) => t.text).join(" · ")}
+                </li>
+              ))}
+            </ul>
+          </PopoverContent>
+        </Popover>
+      ) : null}
       <span className="flex-1" />
       <Button asChild type="button" variant="ghost" size="sm">
         <Link to={`/equipment-minimum?school=${schoolId}`}>
@@ -45,17 +69,6 @@ export function SchoolYearStatus({ schoolId }: { schoolId: number; schoolName?: 
           Chuẩn tối thiểu
         </Link>
       </Button>
-      {missing.length > 0 ? (
-        <ul className="text-muted-foreground basis-full space-y-0.5 border-t pt-2 text-xs">
-          {missing.map((c) => (
-            <li key={c.campusId ?? c.campusName} className="flex flex-wrap items-center gap-x-1.5">
-              <CircleAlert className="text-warning-text size-3.5 shrink-0" />
-              <span className="text-foreground font-medium">{p!.campuses.length > 1 ? `${c.campusName}:` : "Còn thiếu:"}</span>
-              {c.todos.map((t) => t.text).join(" · ")}
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </div>
   );
 }
