@@ -27,8 +27,8 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Không dò được tên đăng nhập qua câu báo khoá: sai 5 lần với tên không tồn tại phải nhận đúng chuỗi phản hồi như tài
- * khoản thật, cùng mã HTTP và cùng câu.
+ * Không dò được tên đăng nhập qua câu báo khoá: sai 5 lần từ cùng một máy với tên không tồn tại phải nhận đúng chuỗi
+ * phản hồi như tài khoản thật, cùng mã HTTP và cùng câu.
  */
 @SpringBootTest
 class LoginEnumerationTest {
@@ -78,14 +78,22 @@ class LoginEnumerationTest {
     @Test
     void lockedUnknownUsernameRejectsEvenItsLookalikeCasing() throws Exception {
         String name = "khong.co." + UUID.randomUUID().toString().substring(0, 8);
-        attempts(name, 5);
-        // Tên đăng nhập không phân biệt hoa thường nên bộ đếm cũng vậy.
-        assertThat(attempts(name.toUpperCase(), 1).get(0)).startsWith("401 Tài khoản tạm khoá");
+        String ip = randomIp();
+        attempts(name, ip, 5);
+        // Tên đăng nhập không phân biệt hoa thường nên bộ đếm cũng vậy (khoá theo tên và IP, nên thử lại từ cùng máy).
+        assertThat(attempts(name.toUpperCase(), ip, 1).get(0)).startsWith("401 Tài khoản tạm khoá");
     }
 
     /** Đăng nhập sai {@code n} lần liên tiếp. Mỗi tên một IP để giới hạn theo máy không chen vào. */
     private List<String> attempts(String username, int n) throws Exception {
-        String ip = "198.18." + ThreadLocalRandom.current().nextInt(256) + "." + ThreadLocalRandom.current().nextInt(256);
+        return attempts(username, randomIp(), n);
+    }
+
+    private static String randomIp() {
+        return "198.18." + ThreadLocalRandom.current().nextInt(256) + "." + ThreadLocalRandom.current().nextInt(256);
+    }
+
+    private List<String> attempts(String username, String ip, int n) throws Exception {
         List<String> answers = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             MockHttpServletResponse response = mvc.perform(post("/api/auth/login").with(r -> {
