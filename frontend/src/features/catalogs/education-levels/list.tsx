@@ -1,5 +1,6 @@
 import { DEFAULT_PAGE_SIZE } from "@/shared/lib/format";
 import { RowActions, ROW_ACTIONS_COLUMN } from "@/shared/components/data-table/row-actions";
+import { useCan } from "@refinedev/core";
 import { useTable } from "@refinedev/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import React from "react";
@@ -30,6 +31,8 @@ import { ACTIVE_LABELS } from "@/domains/education-level/types";
 export const EducationLevelList = () => {
   const [dialog, setDialog] = React.useState<FormDialogState>({ open: false });
   const [viewing, setViewing] = React.useState<number | null>(null);
+  // Không sửa được thì menu "⋯" chỉ còn nút Xem, nên hiện thẳng nút con mắt.
+  const readOnly = !(useCan({ resource: "education_levels", action: "edit" }).data?.can ?? false);
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<EducationLevel>();
 
@@ -103,7 +106,11 @@ export const EducationLevelList = () => {
       columnHelper.display({
         id: "actions",
         header: () => <span className="sr-only">Thao tác</span>,
-        cell: ({ row }) => (
+        cell: ({ row }) => readOnly ? (
+          <div className="flex justify-center">
+            <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" onClick={() => setViewing(row.original.id)} />
+          </div>
+        ) : (
           <RowActions>
             <EditButton
               recordItemId={row.original.id}
@@ -123,7 +130,7 @@ export const EducationLevelList = () => {
         ...ROW_ACTIONS_COLUMN,
       }),
     ];
-  }, []);
+  }, [readOnly]);
 
   const table = useTable({
     columns,

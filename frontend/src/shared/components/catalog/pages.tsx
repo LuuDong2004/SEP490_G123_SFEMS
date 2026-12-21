@@ -88,6 +88,9 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
   // Danh mục chỉ có mã, tên, trạng thái thì bấm dòng mở thẳng form sửa. Không có quyền sửa mới mở hộp xem.
   const thin = isThinCatalog(config);
   const mayEditAny = useCan({ resource: config.resource, action: "edit" }).data?.can ?? false;
+  const mayDeleteAny = useCan({ resource: config.resource, action: "delete" }).data?.can ?? false;
+  // Không sửa, không xoá được thì menu "⋯" chỉ còn trống hoặc một nút Xem, nên hiện thẳng nút con mắt.
+  const readOnly = !mayEditAny && !mayDeleteAny;
   const openRow = (id: number) => (thin && mayEditAny ? setDialog({ open: true, id }) : setViewing(id));
   // Số dòng đứng trước trang đang xem, dùng cho cột STT. Để trong ref vì cột được dựng trước khi có `table`.
   const rowOffset = React.useRef(0);
@@ -166,7 +169,16 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
       helper.display({
         id: "actions",
         header: () => <span className="sr-only">Thao tác</span>,
-        cell: ({ row }) => (
+        cell: ({ row }) => readOnly ? (
+          <div className="flex justify-center">
+            <ShowButton
+              recordItemId={row.original.id}
+              iconOnly
+              size="icon-sm"
+              onClick={config.pageForm ? undefined : () => setViewing(row.original.id)}
+            />
+          </div>
+        ) : (
           <RowActions>
             <EditButton
               recordItemId={row.original.id}
@@ -192,7 +204,7 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
         ...ROW_ACTIONS_COLUMN,
       }),
     ];
-  }, [extra, config.codeLabel, config.nameLabel, config.pageForm, config.hideIndex, perspective, thin]);
+  }, [extra, config.codeLabel, config.nameLabel, config.pageForm, config.hideIndex, perspective, thin, readOnly]);
 
   // Bộ lọc của cột trái. Lần báo đầu là trạng thái khôi phục sau khi tải lại trang, nên không đưa về trang 1.
   const [asideFilters, setAsideFilters] = React.useState<CrudFilter[]>([]);
