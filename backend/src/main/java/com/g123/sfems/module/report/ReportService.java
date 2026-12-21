@@ -170,7 +170,7 @@ public class ReportService {
                     "Mỗi thiết bị trong danh mục: số lượng trong hệ thống, đang dùng, trong kho, có ở bao nhiêu trường.",
                     false, false, List.of()),
             new Definition("equipment-by-status", "Thiết bị theo trạng thái sử dụng",
-                    "Thiết bị trong hệ thống theo trạng thái: trong kho, đang sử dụng, mất (ra khỏi sổ).",
+                    "Thiết bị trong hệ thống theo trạng thái: trong kho, đang sử dụng, thiếu khi kiểm kê.",
                     false, false, List.of(BY_SCHOOL, BY_TYPE)),
             new Definition("equipment-by-condition", "Thiết bị theo tình trạng kỹ thuật",
                     "Tình trạng kỹ thuật ghi trên hồ sơ thiết bị: tốt, trung bình, kém.",
@@ -430,7 +430,7 @@ public class ReportService {
             columns.add(col("schools", "Số trường", "number"));
         }
         columns.addAll(List.of(col("total", "Tổng số", "number"), col("in_use", "Đang dùng", "number"),
-                col("in_stock", "Trong kho", "number"), col("lost", "Mất (ra khỏi sổ)", "number"),
+                col("in_stock", "Trong kho", "number"), col("lost", "Thiếu khi kiểm kê", "number"),
                 col("original_value", "Nguyên giá (đ)", "money")));
         return new Report("equipment-by-school", "Tổng hợp thiết bị " + groupTitle(group), subtitle(p, null),
                 columns, rows);
@@ -781,7 +781,7 @@ public class ReportService {
         List<Column> columns = leadColumns(d);
         schoolsColumn(d, columns);
         columns.addAll(List.of(col("total", "Tổng số", "number"), col("in_stock", "Trong kho", "number"),
-                col("in_use", "Đang sử dụng", "number"), col("lost", "Mất (ra khỏi sổ)", "number")));
+                col("in_use", "Đang sử dụng", "number"), col("lost", "Thiếu khi kiểm kê", "number")));
         return new Report("equipment-by-status", "Thiết bị theo trạng thái sử dụng " + groupTitle(group),
                 subtitle(p, null), columns, rows);
     }
