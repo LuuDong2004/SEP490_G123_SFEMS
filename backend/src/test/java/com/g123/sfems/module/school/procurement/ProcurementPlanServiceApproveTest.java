@@ -1,12 +1,12 @@
 package com.g123.sfems.module.school.procurement;
 
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.BANG_TUONG_TAC;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.LQD;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.AN_LAC;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.MAY_CHIEU;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.NTMK;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.AN_NGHIA;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.SO_HCM;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_HUNG;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_THANH;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_NGHIA;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_DANG;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.catalog;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.line;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.proposal;
@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Duyệt kế hoạch mua sắm, {@code ProcurementPlanService.approve}. Số utcid theo sheet approvePlan của bộ unit test.
- * Người duyệt là Phó Giám đốc Sở, người lập là chuyên viên Sở. Kế hoạch gồm hai đề xuất MS-2027-021 và MS-2027-022 của
+ * Người duyệt là Phó Giám đốc Sở, người lập là chuyên viên Sở. Kế hoạch gồm hai đề xuất MS-79000786-26-0021 và MS-79000805-26-0022 của
  * hai trường.
  */
 class ProcurementPlanServiceApproveTest extends ProcurementPlanServiceTestBase {
@@ -60,12 +60,12 @@ class ProcurementPlanServiceApproveTest extends ProcurementPlanServiceTestBase {
         givenPlan(plan);
         givenUnpriced(1L, List.of());
         givenAuthor(1L, TRAN_QUOC_BAO);
-        p1 = proposal(21L, school(NTMK, SO_HCM), VoucherStatus.APPROVED,
+        p1 = proposal(21L, school(AN_NGHIA, SO_HCM), VoucherStatus.APPROVED,
                 line(211L, catalog(MAY_CHIEU), 5, new BigDecimal("15500000")));
-        p1.setSubmittedById(U_HUNG);
-        p2 = proposal(22L, school(LQD, SO_HCM), VoucherStatus.APPROVED,
+        p1.setSubmittedById(U_NGHIA);
+        p2 = proposal(22L, school(AN_LAC, SO_HCM), VoucherStatus.APPROVED,
                 line(221L, catalog(BANG_TUONG_TAC), 2, new BigDecimal("42000000")));
-        p2.setSubmittedById(U_THANH);
+        p2.setSubmittedById(U_DANG);
         when(rowLevel.<List<PurchaseProposal>>asSystem(eq("procurement_plans.approve"), any(Supplier.class))).thenReturn(inPlan);
     }
 
@@ -90,10 +90,10 @@ class ProcurementPlanServiceApproveTest extends ProcurementPlanServiceTestBase {
                 VoucherStatus.APPROVED, ApprovalStep.MANAGING_BODY, "Đồng ý mua sắm");
         verify(workflow).complete(p1, PurchaseProposalService.RESOURCE, MESSAGE);
         verify(workflow).complete(p2, PurchaseProposalService.RESOURCE, MESSAGE);
-        verify(notifications).notify(NotificationType.VOUCHER_RESULT, U_HUNG, NotificationLevel.SUCCESS,
-                "Đề xuất mua sắm MS-2027-021 đã vào kế hoạch được duyệt", MESSAGE + ".", "/purchase-proposals/show/21");
-        verify(notifications).notify(NotificationType.VOUCHER_RESULT, U_THANH, NotificationLevel.SUCCESS,
-                "Đề xuất mua sắm MS-2027-022 đã vào kế hoạch được duyệt", MESSAGE + ".", "/purchase-proposals/show/22");
+        verify(notifications).notify(NotificationType.VOUCHER_RESULT, U_NGHIA, NotificationLevel.SUCCESS,
+                "Đề xuất mua sắm MS-79000786-26-0021 đã vào kế hoạch được duyệt", MESSAGE + ".", "/purchase-proposals/show/21");
+        verify(notifications).notify(NotificationType.VOUCHER_RESULT, U_DANG, NotificationLevel.SUCCESS,
+                "Đề xuất mua sắm MS-79000805-26-0022 đã vào kế hoạch được duyệt", MESSAGE + ".", "/purchase-proposals/show/22");
         verify(notifications).notify(NotificationType.VOUCHER_RESULT, TRAN_QUOC_BAO, NotificationLevel.SUCCESS,
                 "Kế hoạch mua sắm đã được duyệt: Kế hoạch mua sắm thiết bị năm 2027", "Ý kiến: Đồng ý mua sắm",
                 "/procurement-plans/show/1");
@@ -113,8 +113,8 @@ class ProcurementPlanServiceApproveTest extends ProcurementPlanServiceTestBase {
     @DisplayName("UTCID03 - A: còn dòng chưa có đơn giá (MSG50)")
     void utcid03() {
         inPlan.add(p1);
-        givenUnpriced(1L, List.of("MS-2027-021 · Máy chiếu đa năng"));
-        expectError("Nhập đơn giá cho 1 thiết bị trước khi trình / duyệt kế hoạch (MS-2027-021 · Máy chiếu đa năng)");
+        givenUnpriced(1L, List.of("MS-79000786-26-0021 · Máy chiếu đa năng"));
+        expectError("Nhập đơn giá cho 1 thiết bị trước khi trình / duyệt kế hoạch (MS-79000786-26-0021 · Máy chiếu đa năng)");
         assertThat(plan.getStatus()).isEqualTo(Status.PENDING);
     }
 
@@ -164,15 +164,16 @@ class ProcurementPlanServiceApproveTest extends ProcurementPlanServiceTestBase {
     }
 
     @Test
-    @DisplayName("UTCID10 - N: quản trị viên duyệt được")
-    void utcid10() {
+    // UTCID10 (403) kiểm ở ProcurementPlanAdminForbiddenTest, quyền chặn ở controller nên service không chặn theo vai.
+    @DisplayName("Service duyệt được khi tài khoản không gắn Sở")
+    void approveWithoutBodyAccount() {
         loginAs(ProcurementFixtures.quanTriVien());
         inPlan.add(p1);
         assertThat(service.approve(1L, null).getStatus()).isEqualTo(Status.APPROVED);
     }
 
     @Test
-    @DisplayName("UTCID11 - N: MS-2027-022 bị đưa 0 ở mọi dòng → rời kế hoạch, giữ Đã duyệt, báo THPT Lê Quý Đôn")
+    @DisplayName("UTCID11 - N: MS-79000805-26-0022 bị đưa 0 ở mọi dòng → rời kế hoạch, giữ Đã duyệt, báo THPT An Lạc")
     void utcid11() {
         p2.getLines().forEach(l -> l.setPlannedQuantity(0));
         p2.setPlan(plan);
@@ -186,7 +187,7 @@ class ProcurementPlanServiceApproveTest extends ProcurementPlanServiceTestBase {
         assertThat(p2.getPlan()).isNull();
         assertThat(p2.getLines().get(0).getPlannedQuantity()).isNull();
         verify(workflow).remark(p2, PurchaseProposalService.RESOURCE, VoucherEvent.Action.RETURN, text);
-        verify(notifications).notify(NotificationType.VOUCHER_RESULT, U_THANH, NotificationLevel.WARNING,
-                "Đề xuất mua sắm MS-2027-022 chưa được đưa vào kế hoạch", text, "/purchase-proposals/show/22");
+        verify(notifications).notify(NotificationType.VOUCHER_RESULT, U_DANG, NotificationLevel.WARNING,
+                "Đề xuất mua sắm MS-79000805-26-0022 chưa được đưa vào kế hoạch", text, "/purchase-proposals/show/22");
     }
 }

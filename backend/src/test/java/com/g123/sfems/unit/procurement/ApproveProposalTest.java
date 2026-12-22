@@ -60,7 +60,7 @@ class ApproveProposalTest extends ProposalUnitFixtures {
         assertThat(p.getApprovalStep()).isNull();
         assertThat(savedEvent().getAction()).isEqualTo(VoucherEvent.Action.APPROVE);
         Object approved = publishedEvent("VoucherApproved");
-        assertThat(field(approved, "recipientId")).isEqualTo(HUNG_ID);
+        assertThat(field(approved, "recipientId")).isEqualTo(NGHIA_ID);
     }
 
     @Test
@@ -149,7 +149,7 @@ class ApproveProposalTest extends ProposalUnitFixtures {
     @Test
     @DisplayName("approveProposal UTCID09")
     void utcid09() {
-        school = school(SCHOOL_ID, "THPT Nguyễn Thị Minh Khai", null);
+        school = school(SCHOOL_ID, "THPT An Nghĩa", null);
         loginAs(principalOfSchool());
         PurchaseProposal p = pendingAt(ApprovalStep.SCHOOL);
 
@@ -177,9 +177,9 @@ class ApproveProposalTest extends ProposalUnitFixtures {
     @Test
     @DisplayName("approveProposal UTCID11")
     void utcid11() {
-        loginAs(vicePrincipalOfCampus(LY_CHINH_THANG));
+        loginAs(vicePrincipalOfCampus(CS_1));
         PurchaseProposal p = pendingAt(ApprovalStep.SCHOOL);
-        when(campus.touchedCampuses(p)).thenReturn(Set.of(LY_CHINH_THANG));
+        when(campus.touchedCampuses(p)).thenReturn(Set.of(CS_1));
 
         boolean last = workflow.approve(p, RESOURCE, null);
 
@@ -192,9 +192,9 @@ class ApproveProposalTest extends ProposalUnitFixtures {
     @Test
     @DisplayName("approveProposal UTCID12")
     void utcid12() {
-        loginAs(vicePrincipalOfCampus(LY_CHINH_THANG));
+        loginAs(vicePrincipalOfCampus(CS_1));
         PurchaseProposal p = pendingAt(ApprovalStep.SCHOOL);
-        when(campus.touchedCampuses(p)).thenReturn(Set.of(BA_HUYEN_THANH_QUAN));
+        when(campus.touchedCampuses(p)).thenReturn(Set.of(CS_2));
 
         assertThatThrownBy(() -> workflow.approve(p, RESOURCE, null))
                 .isInstanceOf(FieldValidationException.class)

@@ -123,8 +123,9 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         item.setFloor(blankToNull(request.floor()));
         item.setArea(request.area());
         item.setCapacity(request.capacity());
-        item.setCondition(request.condition());
-        item.setUsageStatus(request.usageStatus());
+        // Bỏ trống thì hiện trạng mặc định Tốt, tình trạng sử dụng mặc định Đang sử dụng.
+        item.setCondition(request.condition() != null ? request.condition() : FacilityCondition.TOT);
+        item.setUsageStatus(request.usageStatus() != null ? request.usageStatus() : RoomUsageStatus.DANG_SU_DUNG);
         item.setManagingStaff(present(request.managingStaff())
                 ? sameSchool(item, FacilityProfile.usable(staff.get(request.managingStaff().id()), null,
                         "managingStaff", "Cán bộ"), "managingStaff", "Cán bộ")
@@ -189,6 +190,9 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
                             "building", "Khối nhà"), "building", "Khối nhà")
                     : null);
         }
+        if (request.roomType() != null && !present(request.roomType())) {
+            throw new FieldValidationException("roomType", "Vui lòng chọn loại CSVC");
+        }
         if (request.roomType() != null) {
             item.setRoomType(present(request.roomType())
                     ? roomType(item, request.roomType().id(), item.getRoomType(), "roomType") : null);
@@ -252,6 +256,7 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         item.setParams(FacilityProfile.params(request.params() != null ? request.params() : item.getParams(),
                 item.getRoomType(), item.getCombinedType()));
         requireArea(item, old, false);
+        requireOnUpdate(item, old, request);
         if (!Objects.equals(old.building(), id(item.getBuilding()))
                 || !Objects.equals(old.floor(), item.getFloor())) {
             requireFloor(item);
@@ -418,6 +423,27 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
         }
     }
 
+    /** Loại CSVC phải có sức chứa, cùng danh sách với form phòng. */
+    static final Set<String> CAPACITY_REQUIRED = Set.of("PHONG_HOC", "NHA_AN", "THU_VIEN");
+
+    /** Khi sửa không được xoá ô bắt buộc. Chỉ kiểm khi ô liên quan được gửi để phòng cũ vẫn sửa được ô khác. */
+    private static void requireOnUpdate(Room item, Before old, RoomPatchRequest request) {
+        if (isArea(item.getRoomType())) {
+            return;
+        }
+        boolean typeChanged = !Objects.equals(id(old.roomType()), id(item.getRoomType()));
+        if ((typeChanged || request.building() != null) && item.getBuilding() == null) {
+            throw new FieldValidationException("building", "Vui lòng chọn khối nhà");
+        }
+        if ((typeChanged || request.floor() != null) && item.getFloor() == null) {
+            throw new FieldValidationException("floor", "Vui lòng chọn tầng");
+        }
+        if ((typeChanged || request.capacity() != null) && item.getRoomType() != null
+                && CAPACITY_REQUIRED.contains(item.getRoomType().getSystemKey()) && item.getCapacity() == null) {
+            throw new FieldValidationException("capacity", "Vui lòng nhập sức chứa");
+        }
+    }
+
     /** Tầng là số nguyên từ 1, phải có khối nhà và không vượt số tầng của khối nhà. */
     private static void requireFloor(Room item) {
         String floor = item.getFloor();
@@ -447,6 +473,12 @@ public class RoomService extends SchoolOwnedService<Room, RoomRequest, RoomPatch
     static final int MAX_LOCATION = 100;
     static final int MAX_UNIT = 100;
     static final int MAX_NOTE = 255;
+
+    /** Mã phòng không sửa được sau khi tạo. */
+    @Override
+    protected boolean codeLocked() {
+        return true;
+    }
 
     @Override
     @Transactional

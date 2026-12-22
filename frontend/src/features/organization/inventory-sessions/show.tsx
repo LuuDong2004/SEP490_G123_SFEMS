@@ -293,6 +293,15 @@ function CountingPanel({ record, editable, filter, setFilter }: {
   const shown = visible.slice((page - 1) * pageSize, page * pageSize);
 
   async function save() {
+    // Số đếm gõ sai thì báo, không gửi trống vì máy chủ hiểu trống là đủ như hệ thống.
+    const qtyProblem = dirty
+      .filter((l) => drafts[l.id].found === "yes" && l.expectedQuantity != null)
+      .map((l) => countedQtyError(l, drafts[l.id].qty))
+      .find(Boolean);
+    if (qtyProblem) {
+      open?.({ type: "error", message: qtyProblem });
+      return;
+    }
     const payload = dirty
       .filter((l) => drafts[l.id].found !== UNSET)
       .map((l) => {
@@ -542,6 +551,19 @@ type RoomOption = { id: number; name: string };
 /** Một dòng kiểm đếm. Dùng `memo` để chỉ vẽ lại khi chính dòng này đổi, vì bảng có thể có vài nghìn thiết bị. */
 type RowProps = { l: InventoryLine; d: Draft; onSet: (id: number, patch: Partial<Draft>) => void };
 
+/** Lỗi của số đếm được, cùng luật `DECIMAL_QUANTITY` ở backend. Để trống là đủ như hệ thống. */
+function countedQtyError(l: InventoryLine, qty: string): string | undefined {
+  const text = qty.trim();
+  if (text === "") return undefined;
+  const label = `Số lượng đếm được của "${l.equipmentName ?? l.equipmentCode ?? "thiết bị"}"`;
+  if (!/^\d+(\.\d+)?$/.test(text)) return `${label} phải là số`;
+  // Cùng luật InventorySessionService.countedOverBook: đếm dư thì phần dư khai ở Thiết bị thừa.
+  if (l.expectedQuantity != null && Number(text) > Number(l.expectedQuantity)) {
+    return `${label} nhiều hơn số trên sổ ${number.format(l.expectedQuantity)}. Ghi số trên sổ ở đây, phần dư thêm vào mục Thiết bị thừa`;
+  }
+  return numberError("DECIMAL_QUANTITY", label, text);
+}
+
 /** Nút Có, Không. Thiết bị theo lô có thêm ô số đếm được, để trống là đủ như hệ thống. */
 function FoundPick({ l, d, onSet }: RowProps) {
   const lot = l.expectedQuantity != null && d.found === "yes";
@@ -554,7 +576,8 @@ function FoundPick({ l, d, onSet }: RowProps) {
           title="Thiết bị theo lô: một mã cho nhiều cái. Để trống là đủ như hệ thống ghi.">
           Đếm
           <Input className="h-7 w-13 shrink-0 px-2 text-right tabular-nums" inputMode="decimal" value={d.qty} placeholder={number.format(l.expectedQuantity!)}
-            aria-label={`Số lượng đếm được của ${l.equipmentName}`}
+            aria-label={`Số lượng đếm được của ${l.equipmentName}`} aria-invalid={!!countedQtyError(l, d.qty) || undefined}
+            title={countedQtyError(l, d.qty)}
             onChange={(e) => onSet(l.id, { qty: e.target.value.replace(/[^0-9.,]/g, "").replace(",", ".") })} />
           <span className="min-w-0 truncate tabular-nums">/ {number.format(l.expectedQuantity!)}{unit ? ` ${unit}` : ""}</span>
         </label>

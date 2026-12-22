@@ -112,7 +112,11 @@ export function PlanEditor({ plan, onChanged, onTimeline }: {
   } = useForm<Values>({
     refineCoreProps: creating
       ? { resource: RESOURCE, action: "create", redirect: false }
-      : { resource: RESOURCE, action: "edit", id: plan.id, redirect: false, queryOptions: { enabled: false } },
+      : {
+          resource: RESOURCE, action: "edit", id: plan.id, redirect: false, queryOptions: { enabled: false },
+          // Gửi dấu sửa của bản đang mở, người khác lưu trước thì máy chủ trả 409 (MSG115).
+          mutationMeta: plan.updatedAt ? { headers: { "If-Match": `"${plan.updatedAt}"` } } : undefined,
+        },
     defaultValues: {
       title: plan?.title ?? "",
       schoolYear: { id: plan?.schoolYear?.id ?? null },
@@ -660,7 +664,7 @@ function PlanLinesTable({ lines, groups, editable, onPlanned, onPrice, onApplyPr
                     {editable ? (
                       <MoneyInput value={l.unitPrice} onChange={(v) => onPrice(l.lineId, v)} placeholder="Nhập giá"
                         aria-label="Đơn giá dự toán" aria-invalid={!off && !price ? true : undefined}
-                        maxValue={numberMax("MONEY")} className="ms-auto h-8 w-full text-right" />
+                        maxValue={numberMax("UNIT_PRICE")} className="ms-auto h-8 w-full text-right" />
                     ) : l.unitPrice != null ? money.format(l.unitPrice) : <span className="text-muted-foreground text-xs">Chưa có giá</span>}
                     {editable && l.proposedUnitPrice != null && Number(l.unitPrice) !== Number(l.proposedUnitPrice) ? (
                       <span className="text-muted-foreground mt-1 block text-[0.6875rem]">Trường tham khảo {money.format(l.proposedUnitPrice)}</span>

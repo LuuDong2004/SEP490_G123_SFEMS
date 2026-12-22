@@ -8,8 +8,10 @@ import com.g123.sfems.module.school.facilitystandard.FacilityStandardService;
 import com.g123.sfems.module.school.procurement.AdequacyService;
 import com.g123.sfems.module.school.procurement.YearAdequacyService;
 import com.g123.sfems.module.school.yearprofile.YearStandardService;
+import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import com.g123.sfems.shared.office.XlsxWriter;
+import com.g123.sfems.shared.validation.DateRule;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDate;
@@ -316,6 +318,7 @@ public class ReportService {
     }
 
     public Report build(String name, Params params) {
+        requirePeriod(params);
         // Bỏ các bộ lọc báo cáo không nhận trước khi tính.
         Params only = ReportFilters.only(resolve(params), ReportFilters.of(name));
         Report report = compute(name, only.withYear(years.past(name, only.yearId())));
@@ -324,6 +327,21 @@ public class ReportService {
             row.replaceAll((k, v) -> v instanceof Date d ? d.toLocalDate() : v);
         }
         return report;
+    }
+
+    /** Kỳ báo cáo: mỗi ngày trong khoảng 1950–2100 và từ ngày không sau đến ngày. */
+    static void requirePeriod(Params params) {
+        String fromProblem = DateRule.ANY.violation(params.from());
+        if (fromProblem != null) {
+            throw new FieldValidationException("from", "Từ ngày " + fromProblem);
+        }
+        String toProblem = DateRule.ANY.violation(params.to());
+        if (toProblem != null) {
+            throw new FieldValidationException("to", "Đến ngày " + toProblem);
+        }
+        if (params.from() != null && params.to() != null && params.from().isAfter(params.to())) {
+            throw new FieldValidationException("to", "Đến ngày không được trước từ ngày");
+        }
     }
 
     /** Gắn cơ sở thực sự áp dụng: tài khoản một cơ sở luôn là cơ sở của mình, tài khoản khác là cơ sở đang chọn. */

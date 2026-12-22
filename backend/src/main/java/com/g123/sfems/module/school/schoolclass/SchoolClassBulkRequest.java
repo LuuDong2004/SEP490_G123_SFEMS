@@ -23,7 +23,7 @@ public record SchoolClassBulkRequest(
         IdRef schoolYear,
         @NotBlank(message = "Vui lòng nhập tiền tố tên lớp")
         @Text(value = FieldRule.SHORT_TEXT, label = "Tiền tố", max = 20)
-        @Pattern(regexp = "^[\\p{L}\\p{N}._-][\\p{L}\\p{N}._ /-]*$", message = "Tiền tố chỉ gồm chữ, số, khoảng trắng, dấu chấm, gạch dưới và gạch nối")
+        @Pattern(regexp = "^[\\p{L}\\p{N}._-][\\p{L}\\p{N}._ /-]*$", message = "Tiền tố chỉ gồm chữ, số, khoảng trắng, dấu chấm, gạch chéo, gạch dưới và gạch nối")
         String prefix,
         @NotNull(message = "Vui lòng nhập số bắt đầu")
         @Min(value = 0, message = "Số bắt đầu không được âm")

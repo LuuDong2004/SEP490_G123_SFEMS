@@ -58,8 +58,8 @@ import org.springframework.test.util.ReflectionTestUtils;
  * Mock chung cho unit test đề xuất mua sắm. VoucherWorkflow chạy thật, chỉ phụ thuộc của nó là mock, để trạng thái
  * phiếu và lịch sử duyệt đổi đúng như chạy thật.
  *
- * <p>Trường 101 và 102 cùng thuộc Sở GD&amp;ĐT TP.HCM (id 79), Sở GD&amp;ĐT Hà Nội có id 1. Danh mục 11 là máy chiếu
- * (đang có 3, định mức 10), 12 là bảng tương tác. Trường 101 có hai cơ sở 5 và 6.
+ * <p>Trường 1503 và 102 cùng thuộc Sở GD&amp;ĐT TP.HCM (id 79), Sở GD&amp;ĐT Hà Nội có id 1. Danh mục 11 là máy chiếu
+ * (đang có 3, định mức 10), 12 là bảng tương tác. Trường 1503 có hai cơ sở 5 và 6.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -67,13 +67,13 @@ abstract class ProposalUnitFixtures {
 
     static final String RESOURCE = "purchase_proposals";
     static final String CODE = "MS-79000786-26-0001";
-    static final long SCHOOL_ID = 101L;
+    static final long SCHOOL_ID = 1503L;
     static final long OTHER_SCHOOL_ID = 102L;
     static final long HCM_BODY_ID = 79L;
     static final long HANOI_BODY_ID = 1L;
-    static final long LY_CHINH_THANG = 5L;
-    static final long BA_HUYEN_THANH_QUAN = 6L;
-    static final long HUNG_ID = 100L;
+    static final long CS_1 = 5L;
+    static final long CS_2 = 6L;
+    static final long NGHIA_ID = 100L;
     static final String REASON = "Phòng Vật lý thiếu máy chiếu so với định mức tối thiểu";
     static final BigDecimal PROJECTOR_PRICE = new BigDecimal("15500000");
     static final BigDecimal BOARD_PRICE = new BigDecimal("42000000");
@@ -114,7 +114,7 @@ abstract class ProposalUnitFixtures {
                 forms, campus);
         service = spy(new PurchaseProposalService(deps, repository, catalogs, adequacy, intakes));
 
-        school = school(SCHOOL_ID, "THPT Nguyễn Thị Minh Khai", HCM_BODY_ID);
+        school = school(SCHOOL_ID, "THPT An Nghĩa", HCM_BODY_ID);
         when(schools.get(SCHOOL_ID)).thenReturn(school);
         projector = catalog(11L, "Máy chiếu đa năng");
         board = catalog(12L, "Bảng tương tác thông minh");
@@ -132,22 +132,22 @@ abstract class ProposalUnitFixtures {
         when(principals.current()).thenReturn(Optional.ofNullable(principal));
     }
 
-    /** Nguyễn Văn Hùng, cán bộ thiết bị quản lý cả trường. */
+    /** Nguyễn Vũ Nghĩa, cán bộ thiết bị quản lý cả trường. */
     static RowLevelPrincipal equipmentOfficer() {
-        return new RowLevelPrincipal(HUNG_ID, SCHOOL_ID, null, null, Set.of("SCHOOL_STAFF"), Set.of());
+        return new RowLevelPrincipal(NGHIA_ID, SCHOOL_ID, null, null, Set.of("SCHOOL_STAFF"), Set.of());
     }
 
     /** Cán bộ thiết bị chỉ quản lý một cơ sở. */
     static RowLevelPrincipal equipmentOfficerOfCampus(long campusId) {
-        return new RowLevelPrincipal(HUNG_ID, SCHOOL_ID, null, campusId, Set.of("SCHOOL_STAFF"), Set.of());
+        return new RowLevelPrincipal(NGHIA_ID, SCHOOL_ID, null, campusId, Set.of("SCHOOL_STAFF"), Set.of());
     }
 
-    /** Lê Thị Mai, hiệu trưởng THPT Nguyễn Thị Minh Khai. */
+    /** Trần Ngọc Tú, hiệu trưởng THPT An Nghĩa. */
     static RowLevelPrincipal principalOfSchool() {
         return new RowLevelPrincipal(110L, SCHOOL_ID, null, null, Set.of("SCHOOL_LEADER"), Set.of());
     }
 
-    /** Phạm Minh Tuấn, hiệu trưởng THPT Lê Quý Đôn. */
+    /** Lê Bảo Nam, hiệu trưởng THPT An Lạc. */
     static RowLevelPrincipal principalOfOtherSchool() {
         return new RowLevelPrincipal(120L, OTHER_SCHOOL_ID, null, null, Set.of("SCHOOL_LEADER"), Set.of());
     }
@@ -226,7 +226,7 @@ abstract class ProposalUnitFixtures {
         p.setBudgetYear(2027);
         p.setReason(REASON);
         p.replaceLines(new ArrayList<>(List.of(lines)));
-        p.setSubmittedById(HUNG_ID);
+        p.setSubmittedById(NGHIA_ID);
         return p;
     }
 

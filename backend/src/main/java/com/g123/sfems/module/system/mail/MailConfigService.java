@@ -42,9 +42,9 @@ public class MailConfigService implements MailServer {
     public record Update(
             @Size(max = 253, message = "Máy chủ SMTP tối đa 253 ký tự")
             @Pattern(regexp = HOST_PATTERN, message = "Máy chủ SMTP không hợp lệ (vd. smtp.gmail.com)") String host,
-            @Min(1) @Max(65535) Integer port,
+            @Min(value = 1, message = "Cổng phải từ 1 đến 65535") @Max(value = 65535, message = "Cổng phải từ 1 đến 65535") Integer port,
             @Text(value = FieldRule.SHORT_TEXT, label = "Tài khoản", max = 255) String username,
-            @Size(max = 500) String password,
+            @Size(max = 500, message = "Mật khẩu tối đa 500 ký tự") String password,
             Boolean clearPassword,
             @Text(value = FieldRule.EMAIL, label = "Địa chỉ gửi") String fromAddress,
             @Text(value = FieldRule.SHORT_TEXT, label = "Tên người gửi", max = 100) String senderName,

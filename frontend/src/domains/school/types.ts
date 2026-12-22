@@ -7,6 +7,8 @@ export type School = {
 
   /** Mã hai ký tự của trường, dùng khi sinh mã thiết bị. Không phải mã của Bộ. */
   shortCode: string | null;
+  /** Trường đã có thiết bị thì mã hai ký tự bị khoá, chỉ có khi mở một trường. */
+  shortCodeLocked?: boolean | null;
   name: string;
   departmentOfEducation: {
     id: number;

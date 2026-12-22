@@ -45,9 +45,9 @@ class SetPlanProposalsTest extends PlanUnitFixtures {
     void setUp() throws Exception {
         plan = plan(Status.DRAFT);
         givenPlan(plan);
-        p21 = proposal(21L, CODE_21, school(SCHOOL_NTMK, "THPT Nguyễn Thị Minh Khai"), VoucherStatus.APPROVED, 2027,
-                HUNG, line(211L, "Máy chiếu đa năng", 5, new BigDecimal("15000000"), null));
-        when(managedSchools.bodyOf(SCHOOL_NTMK)).thenReturn(HCM);
+        p21 = proposal(21L, CODE_21, school(SCHOOL_AN_NGHIA, "THPT An Nghĩa"), VoucherStatus.APPROVED, 2027,
+                NGHIA, line(211L, "Máy chiếu đa năng", 5, new BigDecimal("15000000"), null));
+        when(managedSchools.bodyOf(SCHOOL_AN_NGHIA)).thenReturn(HCM);
         when(managedSchools.bodyOf(SCHOOL_CVA)).thenReturn(HANOI);
 
         Specification<PurchaseProposal> all = (root, q, cb) -> null;

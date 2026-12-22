@@ -10,7 +10,7 @@ import { StaffListField } from "@/shared/components/catalog/staff-list-field";
 import { DateField, TextareaField, TextField } from "@/shared/components/form/simple-fields";
 import { CreateView, CreateViewHeader } from "@/shared/components/views/create-view";
 import { EditView, EditViewHeader } from "@/shared/components/views/edit-view";
-import { VoucherDetailsFields } from "@/shared/components/voucher/voucher-details";
+import { detailsError, VoucherDetailsFields } from "@/shared/components/voucher/voucher-details";
 import { SideFact, SideSection, StepTitle, VoucherTwoColumn } from "@/shared/components/voucher/voucher-layout";
 import { useVoucherForm } from "@/shared/hooks/use-voucher-form";
 import { cn } from "@/shared/lib/utils";
@@ -44,6 +44,14 @@ const DEFAULTS = {
   note: "",
   details: {},
 };
+
+/** Cột tổ kiểm kê dài tối đa 1000 ký tự, cùng luật `InventorySessionApi`. Quá thì báo dưới ô và không lưu. */
+const COUNCIL_MAX = 1000;
+function councilTooLong(form: any, council: unknown): boolean {
+  if ([...String(council ?? "")].length <= COUNCIL_MAX) return false;
+  form.setError("council", { type: "maxLength", message: `Tổ kiểm kê tối đa ${COUNCIL_MAX} ký tự` });
+  return true;
+}
 
 /** Ô chỉ xem cùng dạng với ô nhập. */
 function ReadOnlyCell({ label, value, placeholder, mono }: { label: string; value?: string | null; placeholder: string; mono?: boolean }) {
@@ -130,7 +138,7 @@ function InventoryFormBody({ control, record, setValue, creating, submitting, ca
               placeholder="VD: Kiểm kê cuối năm" className="col-span-2" />
             {/* Tổ kiểm kê chọn từ nhân sự của trường. */}
             <StaffListField control={control} name="council" label="Tổ kiểm kê" schoolId={schoolId} required
-              mustFill="Vui lòng chọn người trong tổ kiểm kê" className="col-span-2" />
+              mustFill="Vui lòng chọn người trong tổ kiểm kê" max={COUNCIL_MAX} className="col-span-2" />
             <TextareaField control={control} name="note" label="Ghi chú" rule="NOTE" inGrid />
           </div>
         </CardContent>
@@ -141,6 +149,8 @@ function InventoryFormBody({ control, record, setValue, creating, submitting, ca
           <Controller
             control={control}
             name="details"
+            // Ô của khối Hội đồng sai thì chặn lưu như form phiếu chung.
+            rules={{ validate: (v) => detailsError(config, v) ?? true }}
             render={({ field }) => (
               <VoucherDetailsFields config={config} value={field.value} onChange={field.onChange} schoolId={schoolId} />
             )}
@@ -229,8 +239,9 @@ export const InventorySessionCreate = () => {
       <CreateViewHeader />
       <Form {...form}>
         <form
-          onSubmit={form.handleSubmit((v: any) =>
-            onFinish({
+          onSubmit={form.handleSubmit((v: any) => {
+            if (councilTooLong(form, v.council)) return;
+            return onFinish({
               school: v.school?.id ? { id: v.school.id } : null,
               campaign: v.campaign?.id ? { id: v.campaign.id } : null,
               title: v.title,
@@ -239,8 +250,8 @@ export const InventorySessionCreate = () => {
               council: v.council,
               note: v.note,
               details: v.details ?? {},
-            }),
-          )}
+            });
+          })}
           className="w-full"
         >
           <InventoryFormBody control={form.control as any} setValue={form.setValue} creating submitting={form.formState.isSubmitting}
@@ -310,15 +321,16 @@ export const InventorySessionEdit = () => {
       <EditViewHeader />
       <Form {...form}>
         <form
-          onSubmit={form.handleSubmit((v: any) =>
-            onFinish({
+          onSubmit={form.handleSubmit((v: any) => {
+            if (councilTooLong(form, v.council)) return;
+            return onFinish({
               title: v.title,
               inventoryDate: v.inventoryDate,
               council: v.council,
               note: v.note,
               details: v.details ?? {},
-            }),
-          )}
+            });
+          })}
           className="w-full"
         >
           <InventoryFormBody control={form.control as any} record={record} setValue={form.setValue}

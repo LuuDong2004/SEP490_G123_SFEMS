@@ -52,8 +52,9 @@ abstract class PlanUnitFixtures {
     static final Long PLAN_ID = 1L;
     static final Long HCM = 79L;
     static final Long HANOI = 1L;
-    static final Long SCHOOL_NTMK = 786L;
-    static final Long SCHOOL_CVA = 805L;
+    static final Long SCHOOL_AN_NGHIA = 786L;
+    static final Long SCHOOL_AN_LAC = 805L;
+    static final Long SCHOOL_CVA = 201L;
 
     /** Trần Quốc Bảo, Chuyên viên Sở GD&amp;ĐT TP.HCM, người lập kế hoạch. */
     static final long BAO = 200L;
@@ -63,10 +64,10 @@ abstract class PlanUnitFixtures {
     static final long THU = 300L;
     /** Bùi Thanh Hương, Phó Giám đốc Sở GD&amp;ĐT Hà Nội. */
     static final long HUONG = 310L;
-    /** Nguyễn Văn Hùng, cán bộ thiết bị THPT Nguyễn Thị Minh Khai. */
-    static final long HUNG = 401L;
-    /** Trần Thị Thanh, người trình đề xuất thứ hai. */
-    static final long THANH = 402L;
+    /** Nguyễn Vũ Nghĩa, cán bộ thiết bị THPT An Nghĩa. */
+    static final long NGHIA = 401L;
+    /** Phan Tuấn Đăng, người trình đề xuất thứ hai. */
+    static final long DANG = 402L;
     /** Hoàng Văn Nam, quản trị viên hệ thống. */
     static final long NAM = 1L;
 

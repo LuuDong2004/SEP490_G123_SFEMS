@@ -61,7 +61,7 @@ public class SchoolController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('" + Permissions.SCHOOLS_READ + "')")
     public SchoolResponse get(@PathVariable Long id) {
-        return SchoolResponse.from(service.get(id), rowLevel);
+        return SchoolResponse.from(service.get(id), rowLevel, service.hasEquipment(id));
     }
 
     @PostMapping
@@ -77,6 +77,6 @@ public class SchoolController {
     @PreAuthorize("hasAuthority('" + Permissions.SCHOOLS_WRITE + "')")
     public SchoolResponse update(
             @PathVariable Long id, @Valid @RequestBody SchoolPatchRequest request) {
-        return SchoolResponse.from(service.update(id, request), rowLevel);
+        return SchoolResponse.from(service.update(id, request), rowLevel, service.hasEquipment(id));
     }
 }

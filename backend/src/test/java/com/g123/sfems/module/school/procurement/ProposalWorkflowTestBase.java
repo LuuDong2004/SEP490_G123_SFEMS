@@ -1,8 +1,8 @@
 package com.g123.sfems.module.school.procurement;
 
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.NTMK;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.AN_NGHIA;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.SO_HCM;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_HUNG;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_NGHIA;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -60,9 +60,9 @@ abstract class ProposalWorkflowTestBase {
     void baseSetUp() {
         workflow = new VoucherWorkflow(events, numbers, principals, managedSchools, jdbc, approvalFlows, publisher,
                 inventoryFreeze, campus);
-        school = ProcurementFixtures.school(NTMK, SO_HCM);
+        school = ProcurementFixtures.school(AN_NGHIA, SO_HCM);
         proposal = ProcurementFixtures.proposal(1L, school, VoucherStatus.PENDING);
-        proposal.setSubmittedById(U_HUNG);
+        proposal.setSubmittedById(U_NGHIA);
         when(approvalFlows.chainOf(any())).thenReturn(List.of(ApprovalStep.SCHOOL, ApprovalStep.MANAGING_BODY));
     }
 

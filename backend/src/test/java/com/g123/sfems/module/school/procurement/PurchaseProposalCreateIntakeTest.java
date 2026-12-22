@@ -287,4 +287,10 @@ class PurchaseProposalCreateIntakeTest {
         assertThatThrownBy(() -> service.createIntake(PROPOSAL, null)).isInstanceOf(ResourceNotFoundException.class);
         verify(intakes, never()).createFromPurchase(anyLong(), any(), any(), any(), any(), any(), any());
     }
+
+    @Test
+    @DisplayName("Chọn dòng 545 hai lần, 20 + 20 bộ, tổng quá số còn lại 38 → \"chỉ còn 38 chưa nhập\"")
+    void duplicatePicksAreSummed() {
+        assertRefused(List.of(pick(545L, 20), pick(545L, 20)), "\"" + STATS_NAME + "\" chỉ còn 38 chưa nhập");
+    }
 }

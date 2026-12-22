@@ -23,13 +23,10 @@ import { count } from "@/shared/lib/chart-palette";
 
 import { Badge } from "@/shared/ui/badge";
 import { VOUCHER_ROUTES } from "@/domains/equipment/types";
-import { ASSET_STATUS_GROUPS, type Dashboard as DashboardData } from "@/domains/report/types";
+import { ASSET_STATUS_GROUPS, PENDING_FILTER, type Dashboard as DashboardData } from "@/domains/report/types";
 import { WithUnit } from "@/shared/components/charts/with-unit";
 import { LoadingText } from "@/shared/components/spinner";
 import { PinnedCampusBadge } from "@/shared/components/campus/campus";
-
-/** Tham số lọc sẵn "Chờ duyệt" trên danh sách phiếu, theo dạng `syncWithLocation` của Refine. */
-const PENDING_FILTER = "filters[0][field]=status&filters[0][operator]=eq&filters[0][value]=PENDING";
 
 const PERIODS = [
   { value: "month", label: "Tháng này" },

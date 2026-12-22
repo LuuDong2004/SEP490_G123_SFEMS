@@ -45,10 +45,10 @@ const MAX_UPLOAD = 10 * 1024 * 1024;
  */
 async function fileProblem(f: File): Promise<string | null> {
   if (!f.name.toLowerCase().endsWith(".xlsx")) return "Chỉ nhận tệp Excel .xlsx.";
-  if (f.size === 0) return "Tệp trống.";
+  if (f.size === 0) return "Không đọc được tệp Excel — tệp hỏng hoặc không phải .xlsx.";
   if (f.size > MAX_UPLOAD) return `Tệp ${fileSize(f.size)}, tối đa 10 MB. Chia nhỏ tệp rồi tải lại.`;
   const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
-  if (head[0] !== 0x50 || head[1] !== 0x4b) return "Tệp không phải Excel .xlsx thật. Mở bằng Excel rồi lưu lại dạng .xlsx.";
+  if (head[0] !== 0x50 || head[1] !== 0x4b) return "Không đọc được tệp Excel — tệp hỏng hoặc không phải .xlsx.";
   return null;
 }
 

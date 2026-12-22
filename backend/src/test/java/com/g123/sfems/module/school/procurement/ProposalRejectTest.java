@@ -1,6 +1,6 @@
 package com.g123.sfems.module.school.procurement;
 
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_HUNG;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_NGHIA;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.hieuTruong;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.lanhDaoSo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,7 +41,7 @@ class ProposalRejectTest extends ProposalWorkflowTestBase {
         Object event = publishedEvent();
         assertThat(event.getClass().getSimpleName()).isEqualTo("VoucherDecided");
         assertThat(event).extracting("decision").hasToString("REJECTED");
-        assertThat(event).extracting("recipientId").isEqualTo(U_HUNG);
+        assertThat(event).extracting("recipientId").isEqualTo(U_NGHIA);
     }
 
     @Test
@@ -75,9 +75,9 @@ class ProposalRejectTest extends ProposalWorkflowTestBase {
     void utcid05() {
         atStep(ApprovalStep.MANAGING_BODY);
         loginAs(lanhDaoSo());
-        workflow.reject(proposal, RESOURCE, "Trùng với đề xuất MS-2027-005");
+        workflow.reject(proposal, RESOURCE, "Trùng với đề xuất MS-79000786-26-0005");
         assertThat(proposal.getStatus()).isEqualTo(VoucherStatus.REJECTED);
-        assertThat(proposal.getRejectReason()).isEqualTo("Trùng với đề xuất MS-2027-005");
+        assertThat(proposal.getRejectReason()).isEqualTo("Trùng với đề xuất MS-79000786-26-0005");
     }
 
     @Test

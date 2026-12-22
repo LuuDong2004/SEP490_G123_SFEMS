@@ -28,6 +28,7 @@ import { Textarea } from "@/shared/ui/textarea";
 import { maxLengthOf, mergeRules, textRules, type TextRule } from "@/shared/lib/field-rules";
 import { CATALOG_ORIGIN_LABELS, TRACKING_TYPE_LABELS } from "@/domains/equipment-catalog/types";
 import { ASSET_CATEGORY_LABELS, PHYSICAL_TYPE_LABELS } from "@/domains/equipment/types";
+import { CATEGORY_RULES, TRACKING_RULES } from "./tracking-rules";
 import { gradesLabel, quantityLabel, type EquipmentNorm } from "@/domains/equipment-standard/types";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
@@ -365,11 +366,14 @@ function TextInput({ control, name, label, placeholder, rules, className, transf
   );
 }
 
-function EnumInput({ control, name, label, options }: { control: Control<any>; name: string; label: string; options: Record<string, string> }) {
+function EnumInput({ control, name, label, options, rules }: {
+  control: Control<any>; name: string; label: string; options: Record<string, string>; rules?: any;
+}) {
   return (
     <FormField
       control={control}
       name={name}
+      rules={rules}
       render={({ field }) => (
         <FormItem>
           <FormLabel>{label}</FormLabel>
@@ -386,6 +390,7 @@ function EnumInput({ control, name, label, options }: { control: Control<any>; n
               ))}
             </SelectContent>
           </Select>
+          <FormMessage />
         </FormItem>
       )}
     />
@@ -527,8 +532,8 @@ export function EquipmentCatalogFormBody({ control, record, suggestedCode, confi
       {/* 2. Cách quản lý và hạch toán. Form thiết bị và dòng phiếu ghi tăng điền sẵn theo các ô này. */}
       <FormSection title="Quản lý và hạch toán" compact>
         <div className={GRID}>
-          <EnumInput control={control} name="trackingType" label="Cách quản lý" options={TRACKING_TYPE_LABELS} />
-          <EnumInput control={control} name="assetCategory" label="Phân loại kế toán" options={ASSET_CATEGORY_LABELS} />
+          <EnumInput control={control} name="trackingType" label="Cách quản lý" options={TRACKING_TYPE_LABELS} rules={TRACKING_RULES} />
+          <EnumInput control={control} name="assetCategory" label="Phân loại kế toán" options={ASSET_CATEGORY_LABELS} rules={CATEGORY_RULES} />
           <EnumInput control={control} name="physicalOrDigital" label="Dạng thiết bị" options={PHYSICAL_TYPE_LABELS} />
           <FormItem>
             <FormLabel>Đối tượng sử dụng</FormLabel>

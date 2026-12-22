@@ -29,13 +29,19 @@ const hasRun = (pw: string) => {
   return false;
 };
 
+/** Bỏ khoảng trắng như `PasswordPolicy.strip` ở backend (R6 1.7). */
+export const stripPassword = (pw: string) => pw.replace(/[ \t\n\v\f\r]+/g, "");
+
 export const isPrivileged = (roles: readonly string[] | undefined) =>
   !!roles?.some((r) => PASSWORD_LIMITS.privilegedRoles.includes(r));
 
+/** Độ dài tối thiểu của mật khẩu. */
+export const passwordMin = (privileged = false) => (privileged ? PASSWORD_LIMITS.privilegedMin : PASSWORD_LIMITS.min);
+
 /** `short` là chữ ngắn dưới ô mật khẩu, `label` là câu đầy đủ khi rê chuột. */
 export function passwordRules(privileged = false): { key: string; label: string; short: string; ok: (pw: string) => boolean }[] {
-  const min = privileged ? PASSWORD_LIMITS.privilegedMin : PASSWORD_LIMITS.min;
-  return [
+  const min = passwordMin(privileged);
+  const rules: { key: string; label: string; short: string; ok: (pw: string) => boolean }[] = [
     { key: "length", label: `Từ ${min} ký tự trở lên`, short: `${min}+ ký tự`, ok: (pw) => pw.length >= min && pw.length <= PASSWORD_LIMITS.max },
     { key: "upper", label: "Có chữ hoa", short: "Chữ hoa", ok: (pw) => /\p{Lu}/u.test(pw) },
     { key: "lower", label: "Có chữ thường", short: "Chữ thường", ok: (pw) => /\p{Ll}/u.test(pw) },
@@ -49,6 +55,7 @@ export function passwordRules(privileged = false): { key: string; label: string;
       ok: (pw) => pw.length > 0 && !COMMON.has(pw.toLowerCase().replace(/[^a-z]/g, "")),
     },
   ];
+  return rules.map((r) => ({ ...r, ok: (pw: string) => r.ok(stripPassword(pw)) }));
 }
 
 /** Mật khẩu đã đạt mọi luật chưa. */

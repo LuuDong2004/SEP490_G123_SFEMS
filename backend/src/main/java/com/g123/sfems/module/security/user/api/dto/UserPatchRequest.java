@@ -36,7 +36,7 @@ public record UserPatchRequest(
         ManagingBodyRef managingBody,
 
         // Không gửi: giữ vai cũ. Gửi danh sách rỗng: báo lỗi, tài khoản phải có ít nhất một vai.
-        @Size(min = 1, message = "Vui lòng chọn ít nhất một vai trò")
+        @Size(min = 1, message = "Vui lòng chọn vai trò")
         @Valid
         List<RoleRef> roles,
 

@@ -144,6 +144,17 @@ public class EquipmentNormService
     @Override
     @Transactional
     public EquipmentNorm create(EquipmentNormRequest request) {
+        // Thực thể tự điền theo trường khi trống nên phải xét đối tượng trên yêu cầu.
+        if (request.minQuantity() != null && request.normBasis() == null) {
+            throw new FieldValidationException("normBasis", "Vui lòng chọn đối tượng");
+        }
+        EquipmentNorm item = createRow(request);
+        requireFormRules(item);
+        return item;
+    }
+
+    /** Thêm một dòng không xét luật của hộp Thêm, Sửa: dùng cho nhập Excel, nhập văn bản giữ nguyên chữ thông tư. */
+    private EquipmentNorm createRow(EquipmentNormRequest request) {
         if (request.code() == null || request.code().isBlank()) {
             request = request.withCode(nextCode(standards.get(request.standard().id())));
         }
@@ -154,7 +165,7 @@ public class EquipmentNormService
     @Transactional
     public int updateAll(List<EquipmentNormBatchRequest.Item> items) {
         for (EquipmentNormBatchRequest.Item item : items) {
-            update(item.id(), item.changes());
+            updateRow(item.id(), item.changes());
         }
         return items.size();
     }
@@ -176,7 +187,7 @@ public class EquipmentNormService
         // Dòng mới có thể trùng mã dòng vừa xoá nên phải flush lệnh xoá trước khi kiểm trùng.
         entityManager().flush();
         for (EquipmentNormRequest row : rows) {
-            create(row);
+            createRow(row);
         }
         return old.size();
     }
@@ -200,7 +211,7 @@ public class EquipmentNormService
                 .getSingleResult();
         int order = max == null ? 0 : max;
         for (EquipmentNormRequest row : rows) {
-            create(row.withSortOrder(++order));
+            createRow(row.withSortOrder(++order));
         }
         return rows.size();
     }
@@ -300,6 +311,12 @@ public class EquipmentNormService
     @Override
     @Transactional
     public EquipmentNorm update(Long id, EquipmentNormPatchRequest request) {
+        EquipmentNorm item = updateRow(id, request);
+        requireFormRules(item);
+        return item;
+    }
+
+    private EquipmentNorm updateRow(Long id, EquipmentNormPatchRequest request) {
         EquipmentNorm item = super.update(id, request);
         entityManager().flush();
         publish(new EquipmentNormChanged(item.getId(), "Sở sửa dòng danh mục", false));
@@ -433,6 +450,24 @@ public class EquipmentNormService
      * Số tối thiểu phải hợp đơn vị (0,5 "cái" là nhập nhầm), lớp áp dụng phải thuộc cấp học của bộ và không lặp.
      * Phải gọi sau {@link #inheritFromCatalog} vì đơn vị có thể lấy từ thiết bị chuẩn.
      */
+    /** Luật của hộp Thêm, Sửa dòng (Báo cáo 3 mục 2.5): môn, Cần có > 0, ĐVT và đối tượng khi có số, GV hoặc HS. */
+    private static void requireFormRules(EquipmentNorm item) {
+        if (item.getSubject() == null) {
+            throw new FieldValidationException("subject", "Vui lòng chọn môn / hoạt động");
+        }
+        if (item.getMinQuantity() != null) {
+            if (item.getMinQuantity().signum() <= 0) {
+                throw new FieldValidationException("minQuantity", "Phải lớn hơn 0");
+            }
+            if (item.getUnit() == null) {
+                throw new FieldValidationException("unit", "Vui lòng chọn ĐVT");
+            }
+        }
+        if (!item.isForTeacher() && !item.isForStudent()) {
+            throw new FieldValidationException("forTeacher", "Vui lòng chọn giáo viên hoặc học sinh");
+        }
+    }
+
     private static void requireQuantityAndGrades(EquipmentNorm item) {
         if (item.getUnit() != null && !Unit.accepts(item.getUnit(), item.getMinQuantity())) {
             throw new FieldValidationException("minQuantity",

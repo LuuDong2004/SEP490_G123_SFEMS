@@ -10,7 +10,7 @@ import { Input } from "@/shared/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { count } from "@/shared/lib/chart-palette";
 import { Badge } from "@/shared/ui/badge";
-import { ASSET_STATUS_GROUPS, type Dashboard as DashboardData } from "@/domains/report/types";
+import { ASSET_STATUS_GROUPS, PENDING_FILTER, type Dashboard as DashboardData } from "@/domains/report/types";
 import { WithUnit } from "@/shared/components/charts/with-unit";
 import { LoadingText } from "@/shared/components/spinner";
 import { currentPortal } from "@/shared/api/portal";
@@ -24,7 +24,7 @@ const VOUCHER_ROUTES: Record<string, string> = {
   purchase_proposals: "/purchase-proposals",
 };
 
-/** Một loại phiếu đang có phiếu chờ duyệt. Bấm để mở danh sách nếu tài khoản xem được. */
+/** Một loại phiếu đang có phiếu chờ duyệt. Bấm để mở danh sách lọc sẵn "Chờ duyệt" nếu tài khoản xem được. */
 function PendingRow({ kind, label, pending }: { kind: string; label: string; pending: number }) {
   // Loại phiếu không có màn vẫn được đếm để tổng khớp, chỉ không mở được.
   const allowed = useCan({ resource: kind, action: "list" }).data?.can ?? false;
@@ -37,7 +37,7 @@ function PendingRow({ kind, label, pending }: { kind: string; label: string; pen
     </>
   );
   return mayOpen ? (
-    <Link to={VOUCHER_ROUTES[kind]} className="group hover:bg-muted/60 flex items-center gap-3 rounded-md px-2 py-2">{body}</Link>
+    <Link to={`${VOUCHER_ROUTES[kind]}?${PENDING_FILTER}`} className="group hover:bg-muted/60 flex items-center gap-3 rounded-md px-2 py-2">{body}</Link>
   ) : (
     <div className="flex items-center gap-3 px-2 py-2">{body}</div>
   );

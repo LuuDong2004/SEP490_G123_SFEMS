@@ -1,6 +1,6 @@
 package com.g123.sfems.module.school.procurement;
 
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_HUNG;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_NGHIA;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.hieuTruong;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.lanhDaoSo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,12 +37,12 @@ class ProposalReturnToDraftTest extends ProposalWorkflowTestBase {
         assertThat(proposal.getStatus()).isEqualTo(VoucherStatus.DRAFT);
         assertThat(proposal.getReturnNote()).isEqualTo("Bổ sung báo giá máy chiếu");
         assertThat(proposal.getApprovalStep()).isNull();
-        assertThat(proposal.getCode()).isEqualTo("MS-2027-001");
+        assertThat(proposal.getCode()).isEqualTo("MS-79000786-26-0001");
         verify(events).save(any());
         Object event = publishedEvent();
         assertThat(event.getClass().getSimpleName()).isEqualTo("VoucherDecided");
         assertThat(event).extracting("decision").hasToString("RETURNED");
-        assertThat(event).extracting("recipientId").isEqualTo(U_HUNG);
+        assertThat(event).extracting("recipientId").isEqualTo(U_NGHIA);
     }
 
     @Test

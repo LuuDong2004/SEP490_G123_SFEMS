@@ -464,7 +464,7 @@ public class OnboardingService {
 
     /** Câu báo khi ghi lô mà trường đã chốt số dư đầu kỳ, dòng Thiết bị bị bỏ qua. */
     static final String EQUIPMENT_LOCKED_COMMIT = "Trường đã chốt số dư đầu kỳ — trang Thiết bị không còn nhận: %d dòng"
-            + " Thiết bị của lô đã được bỏ qua, không vào sổ. Thiết bị mới lập phiếu ghi tăng. Bấm Ghi lại để ghi phần còn lại";
+            + " Thiết bị của lô đã được bỏ qua, không vào sổ. Thiết bị mới lập phiếu ghi tăng. Bấm Cập nhật lần nữa để ghi phần còn lại";
 
     /** Câu báo khi tệp chỉ có trang Thiết bị mà trường đã khoá khai thiết bị ban đầu. */
     static final String EQUIPMENT_LOCKED_FILE = "Trường đã khoá khai thiết bị ban đầu — trang Thiết bị không nhận nữa, "

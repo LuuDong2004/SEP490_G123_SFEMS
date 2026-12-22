@@ -191,6 +191,11 @@ public class EquipmentNormExcel {
             if (v.get("quantity") != null && v.get("quantity").strip().matches("^[-−–].*")) {
                 rowErrors.add("số lượng không được âm (\"" + v.get("quantity") + "\")");
             }
+            // Cần có phải lớn hơn 0 (Báo cáo 3 mục 2.5).
+            Quantity parsed = parseQuantity(v.get("quantity"));
+            if (parsed.min() != null && parsed.min().signum() == 0) {
+                rowErrors.add("số lượng phải lớn hơn 0 (\"" + v.get("quantity") + "\")");
+            }
             if (rowErrors.isEmpty()) {
                 String key = rowKey(subject, name, v.get("topic"), v.get("quantity"), unit, unitText, v.get("note"));
                 Integer first = seen.putIfAbsent(key, line);

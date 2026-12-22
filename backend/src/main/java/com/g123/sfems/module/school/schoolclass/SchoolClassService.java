@@ -316,6 +316,17 @@ public class SchoolClassService
     private void setRoom(SchoolClass item, IdRef ref) {
         var room = ref(ref, rooms::get);
         requireSameSchool(item, room, "room");
+        // Chỉ gán phòng học còn dùng, lớp đã gán phòng đó từ trước thì vẫn sửa được ô khác.
+        boolean unchanged = room != null && item.getRoom() != null && room.getId().equals(item.getRoom().getId());
+        if (room != null && !unchanged) {
+            if (room.getRoomType() == null || !"PHONG_HOC".equals(room.getRoomType().getSystemKey())) {
+                throw new FieldValidationException("room", "\"%s\" không phải phòng học".formatted(room.getName()));
+            }
+            if (!Boolean.TRUE.equals(room.getActive())) {
+                throw new FieldValidationException("room",
+                        "\"%s\" đã ngừng sử dụng — chọn phòng học khác".formatted(room.getName()));
+            }
+        }
         item.setRoom(room);
     }
 

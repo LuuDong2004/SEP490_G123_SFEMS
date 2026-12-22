@@ -1339,6 +1339,9 @@ function NormFields({ control, record, standard }: { control: Control<any>; reco
   }, [sourceNo, legalDocs, getValues, setValue]);
   const appliesFrom = useLegalEffectiveFrom(legalId);
   const qty = useWatch({ control, name: "minQuantity" });
+  // ĐVT đang chọn, để biết có nhận số lẻ không.
+  const unitId = useWatch({ control, name: "unit.id" });
+  const { result: unit } = useOne<any>({ resource: "units", id: unitId ?? "", queryOptions: { enabled: unitId != null } });
   // Chưa chọn văn bản căn cứ thì khoá các ô khác. Chưa ghi "Cần có" thì khoá ĐVT, Đối tượng, Số đối tượng, có số thì
   // hai ô kia bắt buộc.
   const noBasis = !legalId;
@@ -1375,7 +1378,11 @@ function NormFields({ control, record, standard }: { control: Control<any>; reco
         <div className="flex flex-wrap items-start gap-x-4 gap-y-4">
           <TextField control={control} name="minQuantity" label="Cần có" type="number" step="any" className="w-24"
             numberRule="DECIMAL_QUANTITY"
-            rules={{ validate: (v: any) => v === null || v === undefined || String(v).trim() === "" || Number(v) > 0 || "Phải lớn hơn 0" }} />
+            rules={{ validate: (v: any) => {
+              if (v === null || v === undefined || String(v).trim() === "") return true;
+              if (Number(v) <= 0) return "Phải lớn hơn 0";
+              return unit?.allowsFraction !== false || Number.isInteger(Number(v)) || `Đơn vị ${unit.name} không nhận số lẻ`;
+            } }} />
           <RefField control={control} name="unit" resource="units" label="ĐVT" current={record?.unit} className="w-36"
             required={hasQty} disabledHint={!hasQty ? "Ghi Cần có trước" : undefined}
             validate={(v: any) => !hasQty || v != null || "Vui lòng chọn ĐVT"} />

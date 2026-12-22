@@ -48,7 +48,7 @@ class SchoolYearInitTest {
 
     @Test
     void promoteMovesClassesUpAndGraduatesTheLastGrade() {
-        assertThat(SchoolYearInitService.promote("6A1")).isEqualTo("7A1");
+        assertThat(SchoolYearInitService.promote("10A1")).isEqualTo("11A1");
         assertThat(SchoolYearInitService.promote("10C12")).isEqualTo("11C12");
         assertThat(SchoolYearInitService.promote("Lop chuyen")).isEqualTo("Lop chuyen");
     }

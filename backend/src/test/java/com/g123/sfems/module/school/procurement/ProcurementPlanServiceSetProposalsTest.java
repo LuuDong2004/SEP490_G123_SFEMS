@@ -2,7 +2,7 @@ package com.g123.sfems.module.school.procurement;
 
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.CVA;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.MAY_CHIEU;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.NTMK;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.AN_NGHIA;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.SO_HCM;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.SO_HN;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.catalog;
@@ -59,9 +59,9 @@ class ProcurementPlanServiceSetProposalsTest extends ProcurementPlanServiceTestB
     void setUp() throws Exception {
         plan = plan(1L, SO_HCM, ProcurementPlan.Status.DRAFT);
         givenPlan(plan);
-        approved = proposal(21L, school(NTMK, SO_HCM), VoucherStatus.APPROVED,
+        approved = proposal(21L, school(AN_NGHIA, SO_HCM), VoucherStatus.APPROVED,
                 line(211L, catalog(MAY_CHIEU), 5, new BigDecimal("15500000")));
-        when(managedSchools.bodyOf(NTMK)).thenReturn(SO_HCM);
+        when(managedSchools.bodyOf(AN_NGHIA)).thenReturn(SO_HCM);
         when(managedSchools.bodyOf(CVA)).thenReturn(SO_HN);
 
         when(rowLevel.<List<PurchaseProposal>>asSystem(eq("procurement_plans.proposals"), any(Supplier.class)))
@@ -125,14 +125,14 @@ class ProcurementPlanServiceSetProposalsTest extends ProcurementPlanServiceTestB
     void utcid03() {
         approved.setStatus(VoucherStatus.PENDING);
         givenCandidate(approved, null);
-        expectError(List.of(21L), "Đề xuất MS-2027-021 chưa được duyệt hoặc đã nằm trong kế hoạch khác");
+        expectError(List.of(21L), "Đề xuất MS-79000786-26-0021 chưa được duyệt hoặc đã nằm trong kế hoạch khác");
     }
 
     @Test
     @DisplayName("UTCID04 - A: đề xuất đã nằm trong kế hoạch KHMS-2027-002 (MSG24)")
     void utcid04() {
         givenCandidate(approved, 2L);
-        expectError(List.of(21L), "Đề xuất MS-2027-021 chưa được duyệt hoặc đã nằm trong kế hoạch khác");
+        expectError(List.of(21L), "Đề xuất MS-79000786-26-0021 chưa được duyệt hoặc đã nằm trong kế hoạch khác");
         assertThat(approved.getPlan()).isNull();
     }
 
@@ -156,12 +156,19 @@ class ProcurementPlanServiceSetProposalsTest extends ProcurementPlanServiceTestB
     }
 
     @Test
-    @DisplayName("UTCID07 - A: đề xuất của THPT Chu Văn An (Sở GD&ĐT Hà Nội)")
+    @DisplayName("UTCID07 - A: đề xuất của THPT Chu Văn An (Sở GD&ĐT Hà Nội), chuyên viên Sở TP.HCM không xem được")
     void utcid07() {
+        lockedPlan.put(22L, null);
+        expectError(List.of(22L), "Có đề xuất không tồn tại hoặc bạn không xem được");
+    }
+
+    @Test
+    @DisplayName("Xem được nhưng trường thuộc Sở khác thì vẫn không đưa vào kế hoạch được")
+    void proposalOfAnotherBody() {
         PurchaseProposal other = proposal(22L, school(CVA, SO_HN), VoucherStatus.APPROVED,
                 line(221L, catalog(MAY_CHIEU), 4, null));
         givenCandidate(other, null);
-        expectError(List.of(22L), "Đề xuất MS-2027-022 của THPT Chu Văn An không thuộc Sở lập kế hoạch");
+        expectError(List.of(22L), "Đề xuất MS-01000201-26-0022 của THPT Chu Văn An không thuộc Sở lập kế hoạch");
     }
 
     @Test
@@ -190,7 +197,7 @@ class ProcurementPlanServiceSetProposalsTest extends ProcurementPlanServiceTestB
     void utcid11() {
         approved.setStatus(VoucherStatus.COMPLETED);
         givenCandidate(approved, null);
-        expectError(List.of(21L), "Đề xuất MS-2027-021 chưa được duyệt hoặc đã nằm trong kế hoạch khác");
+        expectError(List.of(21L), "Đề xuất MS-79000786-26-0021 chưa được duyệt hoặc đã nằm trong kế hoạch khác");
     }
 
     @Test
@@ -198,7 +205,7 @@ class ProcurementPlanServiceSetProposalsTest extends ProcurementPlanServiceTestB
     void utcid12() {
         approved.setBudgetYear(2026);
         givenCandidate(approved, null);
-        expectError(List.of(21L), "Đề xuất MS-2027-021 xin cho năm ngân sách 2026, kế hoạch lập cho năm 2027"
+        expectError(List.of(21L), "Đề xuất MS-79000786-26-0021 xin cho năm ngân sách 2026, kế hoạch lập cho năm 2027"
                 + " — chỉ đưa vào kế hoạch đề xuất cùng năm ngân sách");
         assertThat(approved.getPlan()).isNull();
     }

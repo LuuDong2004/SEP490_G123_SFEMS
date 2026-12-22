@@ -67,7 +67,7 @@ function NoteInput({ value, onSave }: { value: string | null; onSave: (v: string
   const [text, setText] = useState(value ?? "");
   useEffect(() => setText(value ?? ""), [value]);
   return (
-    <Input className="h-8" value={text} placeholder="Ghi chú" maxLength={maxLengthOf("NOTE")} aria-label="Ghi chú"
+    <Input className="h-8" value={text} placeholder="Ghi chú" maxLength={maxLengthOf("NOTE", 255)} aria-label="Ghi chú"
       onChange={(e) => setText(e.target.value)}
       onBlur={() => {
         if (text.trim() !== (value ?? "")) onSave(text);

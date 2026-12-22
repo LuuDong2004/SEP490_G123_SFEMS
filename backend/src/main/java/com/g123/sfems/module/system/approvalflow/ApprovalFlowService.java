@@ -10,11 +10,13 @@ import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.validation.Text;
 import com.g123.sfems.shared.web.portal.PortalRoutes;
+import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -64,8 +66,8 @@ public class ApprovalFlowService {
             String updatedBy) {
     }
 
-    public record FlowRequest(List<ApprovalStep> steps,
-            @Text(value = FieldRule.NOTE, label = "Ghi chú") String note) {
+    public record FlowRequest(List<@NotNull(message = "Bước duyệt không hợp lệ") ApprovalStep> steps,
+            @Text(value = FieldRule.NOTE, label = "Căn cứ / ghi chú") String note) {
     }
 
 
@@ -181,9 +183,10 @@ public class ApprovalFlowService {
     }
 
     /** Bỏ trùng và xếp theo cấp (trường rồi Sở), vì phiếu không thể lên Sở trước khi trường duyệt. */
-    private static List<ApprovalStep> normalize(List<ApprovalStep> steps) {
+    static List<ApprovalStep> normalize(List<ApprovalStep> steps) {
         return steps == null ? List.of()
-                : steps.stream().distinct().sorted(Comparator.comparingInt(Enum::ordinal)).toList();
+                // Bỏ phần tử null để gọi service trực tiếp cũng không lỗi 500.
+                : steps.stream().filter(Objects::nonNull).distinct().sorted(Comparator.comparingInt(Enum::ordinal)).toList();
     }
 
     private static String join(List<ApprovalStep> steps) {

@@ -85,8 +85,8 @@ class ProcurementPlanServiceSubmitTest extends ProcurementPlanServiceTestBase {
     void utcid04() {
         givenProposalCount(1L, 1);
         givenPlannedSum(1L, 5);
-        givenUnpriced(1L, List.of("MS-2027-021 · Máy chiếu đa năng"));
-        expectError("Nhập đơn giá cho 1 thiết bị trước khi trình / duyệt kế hoạch (MS-2027-021 · Máy chiếu đa năng)");
+        givenUnpriced(1L, List.of("MS-79000786-26-0021 · Máy chiếu đa năng"));
+        expectError("Nhập đơn giá cho 1 thiết bị trước khi trình / duyệt kế hoạch (MS-79000786-26-0021 · Máy chiếu đa năng)");
     }
 
     @Test
@@ -117,10 +117,10 @@ class ProcurementPlanServiceSubmitTest extends ProcurementPlanServiceTestBase {
     void utcid08() {
         givenProposalCount(1L, 3);
         givenPlannedSum(1L, 12);
-        givenUnpriced(1L, List.of("MS-2027-021 · Máy chiếu đa năng", "MS-2027-021 · Bảng tương tác thông minh",
-                "MS-2027-022 · Loa hội trường", "MS-2027-023 · Micro không dây"));
-        expectError("Nhập đơn giá cho 4 thiết bị trước khi trình / duyệt kế hoạch (MS-2027-021 · Máy chiếu đa năng; "
-                + "MS-2027-021 · Bảng tương tác thông minh; MS-2027-022 · Loa hội trường…)");
+        givenUnpriced(1L, List.of("MS-79000786-26-0021 · Máy chiếu đa năng", "MS-79000786-26-0021 · Bảng tương tác thông minh",
+                "MS-79000805-26-0022 · Loa hội trường", "MS-79000805-26-0023 · Micro không dây"));
+        expectError("Nhập đơn giá cho 4 thiết bị trước khi trình / duyệt kế hoạch (MS-79000786-26-0021 · Máy chiếu đa năng; "
+                + "MS-79000786-26-0021 · Bảng tương tác thông minh; MS-79000805-26-0022 · Loa hội trường…)");
     }
 
     @Test

@@ -11,6 +11,7 @@ import {
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { inputModeOf, maxLengthOf, mergeRules, textRules } from "@/shared/lib/field-rules";
+import { notBlank } from "@/features/administration/not-blank";
 import {
   Select,
   SelectContent,
@@ -118,6 +119,7 @@ export const UserEdit = () => {
                 name="username"
                 rules={mergeRules(textRules("USERNAME", "Tên đăng nhập", { max: 100 }), {
                   required: "Vui lòng nhập tên đăng nhập",
+                validate: notBlank("Vui lòng nhập tên đăng nhập"),
                   minLength: { value: 3, message: "Tên đăng nhập tối thiểu 3 ký tự" },
                 })}
                 render={({ field }) => (
@@ -134,7 +136,7 @@ export const UserEdit = () => {
               <FormField
                 control={form.control}
                 name="email"
-                rules={mergeRules(textRules("EMAIL", "Email"), { required: "Vui lòng nhập email" })}
+                rules={mergeRules(textRules("EMAIL", "Email"), { required: "Vui lòng nhập email", validate: notBlank("Vui lòng nhập email") })}
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Email</FormLabel>
@@ -149,7 +151,7 @@ export const UserEdit = () => {
               <FormField
                 control={form.control}
                 name="fullName"
-                rules={mergeRules(textRules("PERSON_NAME", "Họ tên", { min: 2 }), { required: "Vui lòng nhập họ tên" })}
+                rules={mergeRules(textRules("PERSON_NAME", "Họ tên", { min: 2 }), { required: "Vui lòng nhập họ tên", validate: notBlank("Vui lòng nhập họ tên") })}
                 render={({ field }) => (
                   <FormItem className="@3xl:col-span-2">
                     <FormLabel>Họ tên</FormLabel>
@@ -215,7 +217,7 @@ export const UserEdit = () => {
                 rules={{
                   validate: (value) =>
                     (Array.isArray(value) && value.length > 0) ||
-                    "Chọn ít nhất một vai trò",
+                    "Vui lòng chọn vai trò",
                 }}
                 render={({ field }) => (
                   <FormItem>
@@ -248,7 +250,7 @@ export const UserEdit = () => {
           </form>
         </Form>
 
-        {userId != null && <ResetPasswordCard userId={userId} email={user?.email ?? null} />}
+        {userId != null && <ResetPasswordCard userId={userId} email={user?.email ?? null} roleCodes={(user?.roles ?? []).map((r) => r.code)} />}
       </div>
     </EditView>
   );

@@ -18,9 +18,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/shared/ui/switch";
 
 const KEY = ["mail_config"];
-const EMAIL_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+// Email hợp lệ theo cùng luật EMAIL của backend.
+const emailOk = (v: string) => v.trim() !== "" && !textError("EMAIL", "Email", v.trim());
 // Cùng biểu thức với `MailConfigService.HOST_PATTERN` ở backend: tên máy hoặc IPv4, không "smtp://", không cổng.
 const HOST_RE = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
+
+/** Cổng bắt buộc, số nguyên từ 1 đến 65535 (R3 1.3.3). */
+function portError(raw: string): string | undefined {
+  if (raw.trim() === "") return "Vui lòng nhập cổng";
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 65535 ? undefined : "Cổng phải từ 1 đến 65535";
+}
 
 function FieldError({ message }: { message?: string }) {
   return message ? <p className="text-destructive text-sm">{message}</p> : null;
@@ -115,6 +123,8 @@ export function MailConfigPage() {
     username: textError("SHORT_TEXT", "Tài khoản", str("username"), 255),
     fromAddress: textError("EMAIL", "Địa chỉ gửi", str("fromAddress")),
     senderName: textError("SHORT_TEXT", "Tên người gửi", str("senderName"), 100),
+    port: portError(str("port")),
+    password: String(form["password"] ?? "").length > 500 ? "Mật khẩu tối đa 500 ký tự" : undefined,
   } : {};
   const invalid = Object.values(errors).some(Boolean);
 
@@ -178,8 +188,10 @@ export function MailConfigPage() {
                 max={65535}
                 value={String("port" in form ? form["port"] : (data?.port ?? 587))}
                 disabled={!canWrite}
-                onChange={(e) => set({ port: Number(e.target.value) })}
+                aria-invalid={!!errors.port}
+                onChange={(e) => set({ port: e.target.value === "" ? "" : Number(e.target.value) })}
               />
+              <FieldError message={errors.port} />
             </div>
             <div className="grid gap-1.5">
               <Label>Bảo mật kết nối</Label>
@@ -224,8 +236,11 @@ export function MailConfigPage() {
                   data?.hasPassword ? (data.passwordHint ? `Đã lưu — để trống là giữ` : "Đã lưu — để trống là giữ") : "Chưa đặt"
                 }
                 disabled={!canWrite}
+                maxLength={500}
+                aria-invalid={!!errors.password}
                 onChange={(e) => set({ password: e.target.value })}
               />
+              <FieldError message={errors.password} />
               {canWrite && data?.hasPassword && (
                 <div className="flex items-center gap-2">
                   <Checkbox
@@ -297,7 +312,7 @@ export function MailConfigPage() {
               className="flex items-center gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (EMAIL_RE.test(testTo.trim()) && !sending) void sendTest();
+                if (emailOk(testTo) && !sending) void sendTest();
               }}
             >
               <Input
@@ -312,7 +327,7 @@ export function MailConfigPage() {
               <Button
                 type="submit"
                 variant="outline"
-                disabled={!canWrite || !EMAIL_RE.test(testTo.trim()) || sending}
+                disabled={!canWrite || !emailOk(testTo) || sending}
               >
                 {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
                 Gửi thư thử

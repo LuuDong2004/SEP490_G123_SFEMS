@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_MOCKS;
 import static org.mockito.Mockito.mock;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Thêm, sửa trường không được bỏ trống cấp học và cơ quan quản lý, hai ô bắt buộc của màn Trường học. */
 class SchoolUpdateTest {
@@ -45,9 +47,13 @@ class SchoolUpdateTest {
     private final EducationLevel thpt = new EducationLevel("THPT", "Trung học phổ thông");
     private final School school = new School(so, "TR0001", "THPT An Nghĩa");
 
+    private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
+
     @BeforeEach
     void setUp() {
+        service.setJdbc(jdbc);
         school.setEducationLevel(thpt);
+        school.setShortCode("A1");
         when(rowLevel.byId(eq(School.class), any(Action.class), anyLong())).thenReturn(Specification.unrestricted());
         when(repository.findOne(Mockito.<Specification<School>>any())).thenReturn(Optional.of(school));
         when(repository.persist(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -83,7 +89,35 @@ class SchoolUpdateTest {
                 .isInstanceOf(FieldValidationException.class).hasMessage("Vui lòng chọn cơ quan quản lý");
     }
 
+    private void schoolHasEquipment(boolean has) {
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class), any(Object[].class))).thenReturn(has);
+    }
+
+    @Test
+    void shortCodeLockedOnceSchoolHasEquipment() {
+        schoolHasEquipment(true);
+        assertThatThrownBy(() -> service.update(1L, shortCode("B2")))
+                .isInstanceOf(FieldValidationException.class).hasMessage(SchoolService.SHORT_CODE_LOCKED);
+        assertThat(school.getShortCode()).isEqualTo("A1");
+    }
+
+    @Test
+    void sameShortCodeStillSavesWhenSchoolHasEquipment() {
+        schoolHasEquipment(true);
+        assertThat(service.update(1L, shortCode("a1")).getShortCode()).isEqualTo("A1");
+    }
+
+    @Test
+    void shortCodeChangesWhileSchoolHasNoEquipment() {
+        schoolHasEquipment(false);
+        assertThat(service.update(1L, shortCode("B2")).getShortCode()).isEqualTo("B2");
+    }
+
     private static SchoolPatchRequest patch(DepartmentOfEducationRef department, EducationLevelRef level) {
         return new SchoolPatchRequest(null, null, department, level, null, null, null, null, null, null, null, null);
+    }
+
+    private static SchoolPatchRequest shortCode(String code) {
+        return new SchoolPatchRequest(null, null, null, null, code, null, null, null, null, null, null, null);
     }
 }

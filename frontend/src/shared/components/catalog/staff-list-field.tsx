@@ -30,7 +30,7 @@ const lineOf = (r: StaffRow) => {
  * Ô chọn nhiều cán bộ của trường (tổ kiểm kê, hội đồng), hiện thành danh sách thành viên. Giá trị lưu dạng
  * chữ, mỗi người một dòng, để thành phần trên biên bản không đổi khi cán bộ đổi chức vụ hay nghỉ việc.
  */
-export function StaffListField({ control, name, label, schoolId, hint, prefer, className, required, mustFill }: {
+export function StaffListField({ control, name, label, schoolId, hint, prefer, className, required, mustFill, max }: {
   control: Control<any>;
   name: string;
   label: string;
@@ -43,6 +43,8 @@ export function StaffListField({ control, name, label, schoolId, hint, prefer, c
   required?: boolean;
   /** Câu báo khi để trống. Có giá trị thì ô bắt buộc ngay khi lưu. */
   mustFill?: string;
+  /** Số ký tự tối đa của cả danh sách (cột lưu), quá thì báo ngay dưới ô. */
+  max?: number;
 }) {
   const { result, query } = useList<StaffRow>({
     resource: "staff",
@@ -58,9 +60,15 @@ export function StaffListField({ control, name, label, schoolId, hint, prefer, c
     <FormField
       control={control}
       name={name}
-      rules={mustFill ? { validate: (v: string | null | undefined) => parse(v).length > 0 || mustFill } : undefined}
-      render={({ field }) => {
+      rules={mustFill || max ? {
+        validate: (v: string | null | undefined) => {
+          if (mustFill && parse(v).length === 0) return mustFill;
+          return !max || [...String(v ?? "")].length <= max || `${label} tối đa ${max} ký tự`;
+        },
+      } : undefined}
+      render={({ field, fieldState }) => {
         const people = parse(field.value);
+        const tooLong = !!max && [...String(field.value ?? "")].length > max;
         const write = (list: string[]) => field.onChange(list.join("\n"));
         // Người đã chọn không hiện lại trong hộp chọn.
         const left = rows.filter((r) => !people.includes(lineOf(r)));
@@ -128,6 +136,7 @@ export function StaffListField({ control, name, label, schoolId, hint, prefer, c
               ) : null}
             </div>
             <FormMessage />
+            {tooLong && !fieldState.error ? <p className="text-destructive text-sm">{label} tối đa {max} ký tự</p> : null}
           </FormItem>
         );
       }}

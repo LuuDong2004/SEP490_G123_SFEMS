@@ -189,6 +189,14 @@ export function intakeReadiness(
       key: "assignment", label: lack.length ? `Quyết định giao: thiếu ${lack.map(([, l]) => l).join(", ")}` : "Quyết định giao tài sản",
       ok: lack.length === 0, group: "handover", field: `details.${(lack[0] ?? need[0])[0]}`,
     });
+    // Ngày bàn giao không trước ngày quyết định giao, cùng luật `requireAssignment`.
+    const decided = values.details?.assignmentDecisionDate, handed = values.details?.handoverDate;
+    if (filled(decided) && filled(handed) && String(handed) < String(decided)) {
+      items.push({
+        key: "handoverOrder", label: "Ngày bàn giao không được trước ngày quyết định giao",
+        ok: false, group: "handover", field: "details.handoverDate",
+      });
+    }
   }
   /** Tên chứng từ kèm số thứ tự, ví dụ "Hoá đơn 1, 3". Chỉ có một chứng từ thì bỏ số. */
   const docTitle = (idx: number[]) => (docs.length > 1 ? `${noun} ${idx.map((i) => i + 1).join(", ")}` : noun);
@@ -203,6 +211,7 @@ export function intakeReadiness(
       if (!centralized) {
         checks.push({ label: "số", ok: filled(String(d?.documentNo ?? "").trim()), field: `documents.${i}.documentNo` });
         checks.push({ label: "ngày", ok: filled(d?.documentDate), field: `documents.${i}.documentDate` });
+        checks.push({ label: "hình thức mua sắm", ok: !!d?.acquisitionMethod?.id, field: `documents.${i}.acquisitionMethod` });
         if (opts?.hasFile) checks.push({ label: "tệp", ok: !!opts?.hasFile?.(d, i), field: `documents.${i}.files` });
       }
     }

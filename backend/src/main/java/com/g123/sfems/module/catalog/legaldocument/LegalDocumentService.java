@@ -28,6 +28,12 @@ public class LegalDocumentService
         return true;
     }
 
+    /** Trùng tên thì báo MSG106 như mọi danh mục dùng chung (Báo cáo 3 mục 2.4). */
+    @Override
+    protected boolean uniqueName() {
+        return true;
+    }
+
     /** Số hiệu văn bản: chữ (cả Đ), số và / . -, ví dụ 37/2021/TT-BGDĐT. */
     public static final String NUMBER_PATTERN = "^[0-9A-Za-zĐđ/.\\-]*$";
     public static final String NUMBER_MESSAGE = "Số hiệu chỉ gồm chữ, số và dấu / . - (vd. 37/2021/TT-BGDĐT)";

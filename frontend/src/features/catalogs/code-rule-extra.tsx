@@ -26,8 +26,8 @@ import { CATALOGS } from "@/features/catalogs/registry";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Danh mục được gắn quy tắc sinh mã, phải khớp `CodeTargets.ALL` ở backend. Cấp học khai riêng trong routes.tsx nên
- * thêm tay.
+ * Danh mục được gắn quy tắc sinh mã, phải khớp `CodeTargets.ALL` ở backend. Cấp học và trường học không nằm trong
+ * CATALOGS nên thêm tay.
  * Phường/xã dùng mã hành chính của Nhà nước nên không sinh mã.
  */
 // Tính khi dùng, không tính lúc nạp file: registry nạp file này nên đọc CATALOGS ngay sẽ thành vòng import.
@@ -35,6 +35,7 @@ let targetLabels: Record<string, string> | null = null;
 function TARGET(): Record<string, string> {
   targetLabels ??= Object.fromEntries([
     ["education_levels", "Cấp học"],
+    ["schools", "Trường học"],
     ...CATALOGS.filter((c) => c.resource !== "wards" && c.resource !== "code_rules").map(
       (c) => [c.resource, c.label],
     ),

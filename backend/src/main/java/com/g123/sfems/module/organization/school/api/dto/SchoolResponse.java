@@ -31,6 +31,8 @@ public record SchoolResponse(
         OrgStatus status,
         Instant createdAt,
         Instant updatedAt,
+        /** Trường đã có thiết bị thì mã hai ký tự bị khoá, null khi không tính (danh sách). */
+        Boolean shortCodeLocked,
         @JsonProperty("_can") Map<String, Boolean> can) {
 
     /** Cơ quan quản lý rút gọn. */
@@ -51,6 +53,10 @@ public record SchoolResponse(
     }
 
     public static SchoolResponse from(School school, RowLevelSecurity rowLevel) {
+        return from(school, rowLevel, null);
+    }
+
+    public static SchoolResponse from(School school, RowLevelSecurity rowLevel, Boolean shortCodeLocked) {
         var department = school.getDepartmentOfEducation();
         var level = school.getEducationLevel();
         var ward = school.getWard();
@@ -80,6 +86,7 @@ public record SchoolResponse(
                 school.getStatus(),
                 school.getCreatedAt(),
                 school.getUpdatedAt(),
+                shortCodeLocked,
                 rowLevel == null ? Map.of() : rowLevel.capabilities(school));
     }
 }

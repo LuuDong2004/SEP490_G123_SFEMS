@@ -2,15 +2,20 @@ package com.g123.sfems.module.school.procurement;
 
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.SO_HCM;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.g123.sfems.domain.catalog.schoolyear.SchoolYear;
-import com.g123.sfems.domain.school.procurement.ProcurementPlan;
 import com.g123.sfems.domain.school.procurement.ProcurementPlan.Status;
+import com.g123.sfems.domain.school.procurement.ProcurementPlan;
+import com.g123.sfems.shared.exception.ConflictException;
+import com.g123.sfems.shared.exception.FieldValidationException;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,5 +90,33 @@ class ProcurementPlanServiceUpdateTest extends ProcurementPlanServiceTestBase {
         service.returnToDraft(1L, "Giảm số máy chiếu");
         order.verify(repository).lockById(1L);
         order.verify(service).get(1L);
+    }
+
+    @Test
+    @DisplayName("Mở kế hoạch rồi người khác lưu trước → 409 MSG115, không lưu")
+    void staleUpdateIsConflict() {
+        plan.touch();
+        java.time.Instant seen = plan.getUpdatedAt().minusSeconds(5);
+        assertThatThrownBy(() -> service.update(1L, input(NAM_HOC_2026_2027), seen))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage(ProcurementPlanService.CONFLICT);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Gửi đúng dấu sửa của bản đang lưu → lưu được")
+    void freshUpdateIsSaved() {
+        plan.touch();
+        assertThat(service.update(1L, input(NAM_HOC_2026_2027), plan.getUpdatedAt()).getCode())
+                .isEqualTo("KHMS-2027-001");
+    }
+
+    @Test
+    @DisplayName("Thêm tệp khi kế hoạch đã trình → MSG61")
+    void filesLockedMessage() {
+        plan.setStatus(Status.PENDING);
+        assertThatThrownBy(() -> service.getWritable(1L))
+                .isInstanceOf(FieldValidationException.class)
+                .hasMessageContaining("Phiếu đã trình duyệt, không thêm hay xoá được tệp đính kèm");
     }
 }

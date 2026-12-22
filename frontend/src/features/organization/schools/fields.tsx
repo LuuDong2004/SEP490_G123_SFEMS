@@ -141,15 +141,15 @@ export function SchoolFields({
           <FormField
             control={control}
             name="code"
-            rules={textRules("CODE", "Mã trường")}
+            rules={mergeRules(textRules("CODE", "Mã trường"), record ? { required: "Vui lòng nhập mã trường" } : undefined)}
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Mã trường</FormLabel>
+                <FormLabel required={!!record}>Mã trường</FormLabel>
                 <FormControl>
                   <Input
                     {...field}
                     value={field.value ?? ""}
-                    placeholder="Để trống: tự cấp"
+                    placeholder={record ? undefined : "Để trống: tự cấp"}
                     maxLength={maxLengthOf("CODE")}
                     className="font-mono"
                   />
@@ -269,22 +269,30 @@ export function SchoolFields({
           <FormField
             control={control}
             name="shortCode"
-            rules={{ pattern: { value: /^$|^[A-Za-z0-9]{2}$/, message: "Mã hai ký tự phải đúng 2 ký tự chữ hoặc số" } }}
+            rules={{
+              // Thêm thì để trống cho hệ thống tự cấp, sửa thì phải có.
+              required: record ? "Mã hai ký tự phải đúng 2 ký tự chữ hoặc số" : false,
+              pattern: { value: /^$|^[A-Za-z0-9]{2}$/, message: "Mã hai ký tự phải đúng 2 ký tự chữ hoặc số" },
+            }}
             render={({ field }) => (
               <FormItem>
                 {/* Phần mã trường trong mã thiết bị, để trống thì hệ thống tự cấp. Đổi sau khi đã in tem thì không
                     còn khớp với mã trên tem. */}
-                <FormLabel>Mã 2 ký tự</FormLabel>
+                <FormLabel required={!!record}>Mã 2 ký tự</FormLabel>
                 <FormControl>
                   <Input
                     {...field}
                     value={field.value ?? ""}
                     maxLength={2}
-                    placeholder="Tự cấp"
+                    placeholder={record ? undefined : "Tự cấp"}
                     className="font-mono"
+                    disabled={!!record?.shortCodeLocked}
                   />
                 </FormControl>
-                <p className="text-muted-foreground text-xs">Dùng để cấp mã thiết bị.</p>
+                <p className="text-muted-foreground text-xs">
+                  {/* Cùng luật SchoolService.SHORT_CODE_LOCKED */}
+                  {record?.shortCodeLocked ? "Trường đã có thiết bị nên không đổi được mã này." : "Dùng để cấp mã thiết bị."}
+                </p>
                 <FormMessage />
               </FormItem>
             )}

@@ -10,4 +10,7 @@ public interface EducationLevelRepository extends SecuredRepository<EducationLev
      * Tìm theo mã để kiểm trùng, không phân biệt hoa thường. Không lọc phạm vi dòng vì mã là duy nhất trên toàn bảng.
      */
     Optional<EducationLevel> findByCodeIgnoreCase(String code);
+
+    /** Tìm theo tên để kiểm trùng tên, không phân biệt hoa thường. */
+    Optional<EducationLevel> findFirstByNameIgnoreCase(String name);
 }

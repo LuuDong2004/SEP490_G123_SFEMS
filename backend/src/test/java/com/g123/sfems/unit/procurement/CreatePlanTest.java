@@ -135,7 +135,7 @@ class CreatePlanTest extends PlanUnitFixtures {
     @Test
     @DisplayName("createPlan UTCID11")
     void utcid11() {
-        loginAs(schoolUser(HUNG, SCHOOL_NTMK));
+        loginAs(schoolUser(NGHIA, SCHOOL_AN_NGHIA));
         expectError(input(null, TITLE, 2027, null, null, null),
                 "Chỉ tài khoản thuộc Sở mới lập được kế hoạch mua sắm");
     }

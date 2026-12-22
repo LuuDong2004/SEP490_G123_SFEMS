@@ -215,7 +215,7 @@ public class StaffAssignmentService {
         Long year = in == null || in.schoolYear() == null || in.schoolYear().id() == null ? currentYearId()
                 : yearOf(in.schoolYear().id());
         if (in == null || in.staff() == null || in.staff().id() == null) {
-            throw new FieldValidationException("staff", "Vui lòng chọn cán bộ");
+            throw new FieldValidationException("staff", "Vui lòng chọn giáo viên");
         }
         Map<String, Object> staff = staffOf(school, in.staff().id());
         if (!"TEACHER".equals(staff.get("staff_type"))) {

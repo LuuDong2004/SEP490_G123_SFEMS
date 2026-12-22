@@ -15,7 +15,7 @@ import {
   CardTitle,
 } from "@/shared/ui/card";
 import { PasswordRules } from "@/shared/components/form/password-rules";
-import { passwordOk } from "@/shared/lib/password-policy";
+import { isPrivileged, passwordMin, passwordOk } from "@/shared/lib/password-policy";
 
 /** Đuôi email giả của tài khoản chưa có email (`PasswordResetService.PLACEHOLDER_DOMAIN`), không gửi thư tới đó. */
 const PLACEHOLDER_DOMAIN = "@qltb.local";
@@ -30,7 +30,13 @@ function hasRealEmail(email: string | null | undefined): email is string {
  * - Đặt mật khẩu trực tiếp (`POST /users/{id}/password`): dùng khi tài khoản chưa có email.
  * Cả hai đều đăng xuất mọi phiên của tài khoản.
  */
-export function ResetPasswordCard({ userId, email }: { userId: number | string; email?: string | null }) {
+export function ResetPasswordCard({ userId, email, roleCodes }: {
+  userId: number | string;
+  email?: string | null;
+  /** Mã vai đã lưu của tài khoản, quyết định độ dài mật khẩu tối thiểu. */
+  roleCodes: string[];
+}) {
+  const privileged = isPrivileged(roleCodes);
   const [password, setPassword] = useState("");
   const { open } = useNotification();
   const { mutate, mutation } = useCustomMutation();
@@ -126,20 +132,20 @@ export function ResetPasswordCard({ userId, email }: { userId: number | string; 
             <InputPassword
               id="new-password"
               autoComplete="new-password"
-              placeholder="Tối thiểu 8 ký tự"
-              minLength={8}
+              placeholder={`Tối thiểu ${passwordMin(privileged)} ký tự`}
+              minLength={passwordMin(privileged)}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <PasswordRules value={password} />
+            <PasswordRules value={password} privileged={privileged} />
           </div>
           <div>
             {/* Nút "Đang cập nhật... / Đặt mật khẩu" */}
             <Button
               type="submit"
               variant="outline"
-              disabled={mutation.isPending || !passwordOk(password)}
+              disabled={mutation.isPending || !passwordOk(password, privileged)}
             >
               {mutation.isPending ? "Đang cập nhật..." : "Đặt mật khẩu"}
             </Button>
