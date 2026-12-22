@@ -11,6 +11,8 @@ import type { School } from "@/domains/school/types";
 import { type SchoolStats } from "@/features/organization/explorer/panels";
 import { SchoolWorkspace } from "@/features/organization/explorer/school-workspace";
 import { QueryError } from "@/shared/components/query-error";
+import { currentPortal } from "@/shared/api/portal";
+import { SchoolYearStatus } from "@/features/organization/school-year/year-status";
 
 /**
  * Trang riêng của một trường (`/schools/show/:id`). Số liệu đọc từ `school_overview/{id}`, cùng nguồn với màn Tổng
@@ -56,7 +58,9 @@ export const SchoolShow = () => {
 
   return (
     <ShowView>
-      <ShowViewHeader />
+      {/* Cơ quan quản lý xem tình trạng hồ sơ năm học của trường qua nút nhỏ cạnh tiêu đề. Tài khoản trường dùng tab
+          "Năm học". */}
+      <ShowViewHeader meta={record?.id != null && currentPortal() !== "school" ? <SchoolYearStatus schoolId={Number(record.id)} /> : undefined} />
       {(query.isError || statsQuery.isError) && !stats ? (
         <QueryError
           error={query.error ?? statsQuery.error}

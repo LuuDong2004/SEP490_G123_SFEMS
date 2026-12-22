@@ -13,7 +13,6 @@ import { EquipmentPhoto } from "@/features/organization/resources/equipment-phot
 import { SchoolInfoSections, type OwnProfileField, type SchoolPerson } from "@/features/organization/schools/school-info";
 import { SchoolFacilityTabs, UncertainDepartment, type SchoolStats } from "@/features/organization/explorer/panels";
 import { FacilityInfoPanel, useFacilityInfo } from "@/features/organization/explorer/facility-info";
-import { SchoolYearStatus } from "@/features/organization/school-year/year-status";
 import { SchoolYearProfileBody } from "@/features/organization/school-year/profile";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -67,10 +66,6 @@ export function SchoolWorkspace({ stats, tab: tabProp, onTab }: {
     <div className="space-y-5">
 
       <SchoolDialog open={editOpen} id={id} onOpenChange={setEditOpen} />
-
-      {/* Cơ quan quản lý thấy trạng thái hồ sơ năm học của trường và mở lại năm đã chốt. Tài khoản trường dùng tab
-          "Năm học". */}
-      {own ? null : <SchoolYearStatus schoolId={id} schoolName={stats.name} />}
 
       <SchoolFacilityTabs
         schoolId={id}
