@@ -8,6 +8,7 @@ import { kyInstance } from "@/shared/api/data";
 import { TableEmpty } from "@/shared/components/data-table/table-empty";
 import { ListView, ListViewHeader } from "@/shared/components/views/list-view";
 import { errorMessage } from "@/shared/lib/api-error";
+import { textError } from "@/shared/lib/field-rules";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
@@ -18,7 +19,6 @@ import { Switch } from "@/shared/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 
 const KEY = ["notification_type_settings"];
-const EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 
 type TestResult = { sent: boolean; message: string };
 
@@ -69,7 +69,8 @@ export function NotificationSettingsPage() {
   };
 
   const rows = data?.items ?? [];
-  const validTo = EMAIL.test(to.trim());
+  // Cùng luật EMAIL của backend, sai định dạng thì nút Gửi thử mờ.
+  const validTo = to.trim() !== "" && !textError("EMAIL", "Email", to.trim());
 
   return (
     <ListView>

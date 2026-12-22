@@ -23,6 +23,7 @@ import com.g123.sfems.module.school.voucher.VoucherWorkflow;
 import com.g123.sfems.module.security.rowlevel.service.RowLevelPrincipalResolver;
 import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import com.g123.sfems.module.system.notification.service.NotificationService;
+import com.g123.sfems.shared.exception.ConflictException;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import com.g123.sfems.shared.security.CurrentUser;
@@ -37,6 +38,7 @@ import jakarta.persistence.criteria.Subquery;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -67,6 +69,14 @@ public class ProcurementPlanService {
     public static final String RESOURCE = "procurement_plans";
 
     private static final Set<String> SORTABLE = Set.of("id", "title", "budgetYear", "status", "createdAt");
+
+    /** MSG115: người khác vừa lưu kế hoạch sau khi mình mở. */
+    static final String CONFLICT = "Phiếu vừa được người khác sửa sau khi bạn mở. Tải lại phiếu để xem bản mới rồi sửa"
+            + " tiếp — thay đổi của bạn chưa được lưu.";
+
+    /** MSG61: kế hoạch đã trình thì không thêm, xoá tệp. */
+    static final String FILES_LOCKED = "Phiếu đã trình duyệt, không thêm hay xoá được tệp đính kèm. Cần đổi tệp thì nhờ"
+            + " người duyệt trả lại phiếu.";
 
     private final ProcurementPlanRepository repository;
     private final PurchaseProposalRepository proposals;
@@ -113,7 +123,7 @@ public class ProcurementPlanService {
     /** Số lượng (0 là bỏ dòng) và đơn giá kế hoạch của một dòng đề xuất. Đơn giá null là theo giá trường ghi. */
     public record LineQuantity(Long lineId,
             @Num(value = NumberRule.QUANTITY_OR_ZERO, label = "Số lượng đưa vào kế hoạch") Integer plannedQuantity,
-            @Num(value = NumberRule.UNIT_PRICE, label = "Đơn giá") BigDecimal unitPrice) {
+            @Num(value = NumberRule.UNIT_PRICE, label = "Đơn giá dự toán") BigDecimal unitPrice) {
     }
 
     /** Tổng theo từng thiết bị trên các đề xuất của kế hoạch. */
@@ -328,13 +338,23 @@ public class ProcurementPlanService {
 
     @Transactional
     public ProcurementPlan update(Long id, Input input) {
+        return update(id, input, null);
+    }
+
+    /** {@code seenUpdatedAt} khác bản đang lưu là người khác vừa sửa thì 409 (MSG115), vắng thì không kiểm. */
+    @Transactional
+    public ProcurementPlan update(Long id, Input input, Instant seenUpdatedAt) {
         ProcurementPlan plan = ownedDraft(locked(id));
+        if (seenUpdatedAt != null && plan.getUpdatedAt() != null && !seenUpdatedAt.truncatedTo(ChronoUnit.MILLIS)
+                .equals(plan.getUpdatedAt().truncatedTo(ChronoUnit.MILLIS))) {
+            throw new ConflictException(CONFLICT);
+        }
         Long yearBefore = plan.getSchoolYear() == null ? null : plan.getSchoolYear().getId();
         Integer budgetBefore = plan.getBudgetYear();
         apply(plan, input);
         Long yearAfter = plan.getSchoolYear() == null ? null : plan.getSchoolYear().getId();
-        // Ngày lập không đổi được nên chỉ kiểm lại khi đổi năm học.
-        if (!Objects.equals(yearBefore, yearAfter)) {
+        // Ngày lập không đổi được nên chỉ kiểm lại khi đổi năm học hoặc năm ngân sách.
+        if (!Objects.equals(yearBefore, yearAfter) || !Objects.equals(budgetBefore, plan.getBudgetYear())) {
             requirePlanDate(plan);
         }
         // Mã mang năm ngân sách nên đổi năm thì cấp lại mã theo năm mới.
@@ -344,6 +364,12 @@ public class ProcurementPlanService {
         if (input.details() != null) {
             plan.setDetails(forms.header("procurement_plans", input.details(), plan.getDetails(), null));
         }
+        // Đổi năm học mà vẫn giữ đề xuất của năm ngân sách cũ thì báo MSG88.
+        if (input.lines() != null && !Objects.equals(budgetBefore, plan.getBudgetYear())) {
+            requireLinesOfYear(input.lines(), plan.getBudgetYear());
+        }
+        // Chỉ sửa dòng đề xuất thì kế hoạch không đổi cột nào, phải tự đặt lại dấu sửa để lần lưu sau nhận ra xung đột.
+        plan.touch();
         ProcurementPlan saved = repository.save(plan);
         if (input.lines() != null) {
             applyLines(saved, input.lines());
@@ -447,7 +473,11 @@ public class ProcurementPlanService {
 
     /** Kế hoạch người gọi sửa được, dùng cho tệp đính kèm. */
     public ProcurementPlan getWritable(Long id) {
-        return ownedDraft(get(id));
+        ProcurementPlan plan = get(id);
+        if (canManage(plan) && plan.getStatus() != Status.DRAFT) {
+            throw new FieldValidationException("status", FILES_LOCKED);
+        }
+        return ownedDraft(plan);
     }
 
     /** Tài khoản trường không xem được tệp của kế hoạch. */
@@ -526,6 +556,29 @@ public class ProcurementPlanService {
         }
     }
 
+    /** Đổi năm học kèm các dòng: dòng của đề xuất khác năm ngân sách mới thì báo MSG88. */
+    private void requireLinesOfYear(List<LineQuantity> lines, Integer budgetYear) {
+        List<Long> ids = lines.stream().filter(Objects::nonNull).map(LineQuantity::lineId).filter(Objects::nonNull)
+                .distinct().toList();
+        if (ids.isEmpty()) {
+            return;
+        }
+        List<String> other = jdbc.queryForList("""
+                SELECT DISTINCT COALESCE(p.code, '#' || p.id) FROM purchase_proposals p
+                JOIN purchase_proposal_lines l ON l.proposal_id = p.id
+                WHERE l.id = ANY (?) AND p.budget_year IS DISTINCT FROM ? ORDER BY 1""", String.class,
+                ids.toArray(Long[]::new), budgetYear);
+        if (!other.isEmpty()) {
+            throw new FieldValidationException("schoolYear", otherYearMessage(other));
+        }
+    }
+
+    /** Câu MSG88, nêu tối đa ba đề xuất. */
+    private static String otherYearMessage(List<String> other) {
+        return "Kế hoạch đang có đề xuất của năm ngân sách khác (%s%s) — bỏ các đề xuất đó trước khi đổi năm học"
+                .formatted(String.join(", ", other.subList(0, Math.min(3, other.size()))), other.size() > 3 ? "…" : "");
+    }
+
     /** Đổi năm học mà không gửi lại các dòng thì các đề xuất đang có phải cùng năm ngân sách mới. */
     private void requireProposalsOfYear(ProcurementPlan plan) {
         List<String> other = jdbc.queryForList("""
@@ -533,10 +586,7 @@ public class ProcurementPlanService {
                 WHERE plan_id = ? AND budget_year IS DISTINCT FROM ? ORDER BY id""", String.class, plan.getId(),
                 plan.getBudgetYear());
         if (!other.isEmpty()) {
-            throw new FieldValidationException("schoolYear",
-                    "Kế hoạch đang có đề xuất của năm ngân sách khác (%s%s) — bỏ các đề xuất đó trước khi đổi năm học"
-                            .formatted(String.join(", ", other.subList(0, Math.min(3, other.size()))),
-                                    other.size() > 3 ? "…" : ""));
+            throw new FieldValidationException("schoolYear", otherYearMessage(other));
         }
     }
 
@@ -851,7 +901,11 @@ public class ProcurementPlanService {
     }
 
     private void apply(ProcurementPlan plan, Input input) {
-        if (input.title() != null && !input.title().isBlank()) {
+        if (input.title() != null) {
+            // Sửa mà xoá trắng tên thì báo MSG23, không giữ tên cũ im lặng.
+            if (input.title().isBlank()) {
+                throw new FieldValidationException("title", "Vui lòng nhập tên kế hoạch và chọn năm học");
+            }
             plan.setTitle(input.title().trim());
         }
         if (input.schoolYearId() != null) {
@@ -861,9 +915,9 @@ public class ProcurementPlanService {
             plan.setBudgetYear(year.getEndDate().getYear());
         } else if (input.budgetYear() != null) {
             plan.setBudgetYear(input.budgetYear());
-            // Chỉ gửi năm ngân sách thì lấy năm học kết thúc trong năm đó để luật ngày lập vẫn áp.
-            jdbc.queryForList("SELECT id FROM school_years WHERE EXTRACT(YEAR FROM end_date) = ? ORDER BY end_date DESC LIMIT 1",
-                    Long.class, input.budgetYear()).stream().findFirst().ifPresent(id -> plan.setSchoolYear(schoolYears.get(id)));
+            // Chỉ gửi năm ngân sách thì lấy năm học kết thúc trong năm đó để luật ngày lập vẫn áp, không có thì bỏ năm học cũ.
+            plan.setSchoolYear(jdbc.queryForList("SELECT id FROM school_years WHERE EXTRACT(YEAR FROM end_date) = ? ORDER BY end_date DESC LIMIT 1",
+                    Long.class, input.budgetYear()).stream().findFirst().map(schoolYears::get).orElse(null));
         }
         if (input.note() != null) {
             plan.setNote(trimToNull(input.note()));

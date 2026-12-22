@@ -131,8 +131,9 @@ class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
     }
 
     @Test
-    @DisplayName("UTCID12 - N: quản trị viên lập cho Sở GD&ĐT TP.HCM")
-    void utcid12() {
+    // UTCID12 (403) kiểm ở ProcurementPlanAdminForbiddenTest, quyền chặn ở controller nên service không chặn theo vai.
+    @DisplayName("Service lập kế hoạch cho Sở được chọn khi tài khoản không gắn Sở")
+    void createForChosenBody() {
         loginAs(ProcurementFixtures.quanTriVien());
         ProcurementPlanService.Input in = new ProcurementPlanService.Input(SO_HCM, TITLE, 2027, null, null, null,
                 null, null);
@@ -168,8 +169,8 @@ class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
     }
 
     @Test
-    @DisplayName("UTCID15 - A: chọn năm học 2024-2025 đã qua → ngày lập 23/11/2026 không hợp với năm học")
-    void utcid15() {
+    @DisplayName("Chọn năm học 2024-2025 đã qua → ngày lập 23/11/2026 không hợp với năm học")
+    void pastSchoolYearIsRejected() {
         schoolYear(5L, "Năm học 2024-2025", LocalDate.of(2024, 9, 5), LocalDate.of(2025, 5, 31));
         expectError(input("Kế hoạch mua sắm năm học 2024-2025", null, 5L),
                 "Ngày lập 23/11/2026 không hợp với năm học 2024-2025 — kế hoạch lập trong năm học đó hoặc năm học liền"
@@ -177,8 +178,8 @@ class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
     }
 
     @Test
-    @DisplayName("UTCID16 - B: chọn năm học 2027-2028 (năm học liền sau) → lập được, năm ngân sách 2028")
-    void utcid16() {
+    @DisplayName("Chọn năm học 2027-2028 (năm học liền sau) → lập được, năm ngân sách 2028")
+    void nextSchoolYearIsAccepted() {
         schoolYear(8L, "Năm học 2027-2028", LocalDate.of(2027, 9, 5), LocalDate.of(2028, 5, 31));
         ProcurementPlan plan = service.create(input("Kế hoạch mua sắm năm học 2027-2028", null, 8L));
         assertThat(plan.getBudgetYear()).isEqualTo(2028);
@@ -186,8 +187,8 @@ class ProcurementPlanServiceCreateTest extends ProcurementPlanServiceTestBase {
     }
 
     @Test
-    @DisplayName("UTCID17 - B: chọn năm học 2028-2029 (còn xa) → ngày lập 23/11/2026 không hợp với năm học")
-    void utcid17() {
+    @DisplayName("Chọn năm học 2028-2029 (còn xa) → ngày lập 23/11/2026 không hợp với năm học")
+    void farSchoolYearIsRejected() {
         schoolYear(9L, "Năm học 2028-2029", LocalDate.of(2028, 9, 5), LocalDate.of(2029, 5, 31));
         expectError(input("Kế hoạch mua sắm năm học 2028-2029", null, 9L),
                 "Ngày lập 23/11/2026 không hợp với năm học 2028-2029 — kế hoạch lập trong năm học đó hoặc năm học liền"

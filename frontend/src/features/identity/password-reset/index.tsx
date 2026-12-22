@@ -107,6 +107,8 @@ export function ResetPassword() {
   const token = params.get("token") ?? "";
   // Link trong thư mời tài khoản mới (`&invite=1`) thì ghi "đặt mật khẩu", vì người nhận chưa từng có mật khẩu.
   const invite = params.get("invite") === "1";
+  // Link của tài khoản Sở, quản trị mang `&strong=1`: mật khẩu từ 12 ký tự. Máy chủ vẫn kiểm lại.
+  const privileged = params.get("strong") === "1";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -148,7 +150,7 @@ export function ResetPassword() {
             <Label htmlFor="new-password">Mật khẩu mới</Label>
             <InputPassword id="new-password" autoFocus autoComplete="new-password" className="h-10"
               value={password} onChange={(e) => setPassword(e.target.value)} />
-            <PasswordRules value={password} />
+            <PasswordRules value={password} privileged={privileged} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="confirm-password">Nhập lại mật khẩu mới</Label>
@@ -157,7 +159,7 @@ export function ResetPassword() {
             {mismatch ? <p className="text-destructive text-xs">Hai mật khẩu không khớp</p> : null}
           </div>
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
-          <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !passwordOk(password) || password !== confirm}>
+          <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !passwordOk(password, privileged) || password !== confirm}>
             {busy ? "Đang lưu…" : invite ? "Đặt mật khẩu" : "Đặt mật khẩu mới"}
           </Button>
         </form>

@@ -1354,7 +1354,7 @@ public class EquipmentIntakeService implements RecordAccess {
             String where = "Dòng %d (%s)".formatted(line.getLineNo(), line.getName());
             if (line.effectiveSupplier() == null) {
                 throw new FieldValidationException("supplier", centralized
-                        ? "Hàng mua tập trung: nhập nhà cung cấp (nhà thầu)" : "Hàng mua sắm: nhập nhà cung cấp");
+                        ? "Cấp trên mua tập trung: nhập nhà cung cấp" : "Hàng mua sắm: nhập nhà cung cấp");
             }
             // Mua tập trung thì số và ngày hoá đơn không bắt buộc, vì hoá đơn có thể đứng tên cơ quan mua.
             if (!centralized && line.effectiveDocumentNo() == null) {

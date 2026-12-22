@@ -155,15 +155,11 @@ class SubmitProposalTest extends ProposalUnitFixtures {
     @Test
     @DisplayName("submitProposal UTCID10")
     void utcid10() {
-        school = school(SCHOOL_ID, "THPT An Nghĩa", null);
         PurchaseProposal p = draft();
+        p.setBudgetYear(2031);
         serviceFinds(p);
 
-        assertThatThrownBy(() -> service.submit(1L))
-                .isInstanceOf(FieldValidationException.class)
-                .hasMessageContaining(
-                        "Trường chưa được gán Sở quản lý, đề xuất không trình lên Sở được. Liên hệ quản trị viên.");
-        assertNotSubmitted(p);
+        assertSubmitted(service.submit(1L));
     }
 
     @Test

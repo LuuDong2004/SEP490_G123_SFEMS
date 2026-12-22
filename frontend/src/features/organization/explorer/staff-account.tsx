@@ -199,11 +199,13 @@ export function StaffAccountCell({ staff }: { staff: any }) {
             <div className="grid gap-2">
               <Label>Vai trò</Label>
               <Select value={role} onValueChange={setRole}>
-                <SelectTrigger className="w-full"><SelectValue placeholder="Vui lòng chọn vai trò" /></SelectTrigger>
+                <SelectTrigger className="w-full" aria-invalid={!role ? true : undefined}><SelectValue placeholder="Chọn vai trò" /></SelectTrigger>
                 <SelectContent>
                   {ROLES.map((r) => <SelectItem key={r.code} value={r.code}>{r.label}</SelectItem>)}
                 </SelectContent>
               </Select>
+              {/* MSG01 khi chức vụ không tự chọn được vai trò (HT-07 3a) */}
+              {!role ? <p className="text-destructive text-sm">Vui lòng chọn vai trò</p> : null}
             </div>
             <div className="grid gap-2">
               <Label htmlFor={`username-${staff.id}`}>Tên đăng nhập</Label>

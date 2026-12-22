@@ -438,6 +438,11 @@ public class OnboardingValidator {
             if (!r.skipped() && serial != null) {
                 ctx.batchSerials.computeIfAbsent(serial, k -> new ArrayList<>()).add(r.rowNo());
             }
+            // Mã cũ thành mã thiết bị nên hai dòng cùng mã cũ trong lô là trùng mã.
+            String legacy = upper(text(r.data(), "legacy"));
+            if (!r.skipped() && legacy != null) {
+                ctx.batchLegacy.computeIfAbsent(legacy, k -> new ArrayList<>()).add(r.sheet().title() + " dòng " + r.rowNo());
+            }
         }
         int campusCount = ctx.existing(OnboardingSheet.CAMPUS).size()
                 + ctx.batchCodes.getOrDefault(OnboardingSheet.CAMPUS, Map.of()).size();
@@ -636,6 +641,9 @@ public class OnboardingValidator {
         if (subject != null) {
             r.ctx.roomSubjects.put(upper(code), subject);
         }
+        if (code != null) {
+            r.ctx.batchRoomTypes.put(upper(code), roomType);
+        }
         BigDecimal area = r.number("area", "Diện tích");
         // Cùng luật với `RoomService.requirePositive`.
         if (area != null && r.numberRule("area", "Diện tích", NumberRule.AREA, area)) {
@@ -766,6 +774,11 @@ public class OnboardingValidator {
         }
         String teacher = r.reference("teacher", OnboardingSheet.STAFF, r.text("teacher", 64), "cán bộ");
         String room = r.reference("room", OnboardingSheet.ROOM, r.text("room", 64), "phòng");
+        // Cùng luật `SchoolClassService.setRoom`: phòng của lớp phải là phòng học còn dùng
+        String roomProblem = room == null ? null : r.ctx.classroomProblem(room);
+        if (roomProblem != null) {
+            r.error("room", roomProblem);
+        }
         r.existsIn(OnboardingSheet.CLASS, classKey(r.staged.data()));
         return new ClassRow(code, grade, year, students, teacher, room, r.text("note", 500));
     }
@@ -982,6 +995,20 @@ public class OnboardingValidator {
             aliasCode = cell;
             if (legacy == null) {
                 legacy = cell;
+            }
+        }
+        // Mã cũ thành mã thiết bị nên phải cùng dạng với ô mã của form sửa hồ sơ.
+        if (legacy != null && FieldRule.CODE.violation(legacy, 0) != null) {
+            if (legacyTyped) {
+                r.error("legacy", "Mã cũ " + FieldRule.CODE.violation(legacy, 0));
+            }
+            // Mã phần mềm cũ ở cột Mã DM sai dạng thì bỏ, thiết bị nhận mã chuẩn.
+            legacy = null;
+        }
+        if (legacyTyped && legacy != null) {
+            List<String> same = ctx.batchLegacy.getOrDefault(upper(legacy), List.of());
+            if (same.size() > 1) {
+                r.error("legacy", "Mã cũ \"" + legacy + "\" lặp lại ở " + String.join(", ", same) + " — mỗi thiết bị một mã");
             }
         }
         // Mã cũ đã có ở thiết bị của trường là dòng đã có. Bỏ bước này thì thiết bị không có serial bị tạo trùng khi
@@ -1715,6 +1742,12 @@ public class OnboardingValidator {
         final Map<String, Long> roomTypes = new HashMap<>();
         /** Loại CSVC là khu vực, công trình (sân, cổng, khu vệ sinh…), tức {@code room_types.kind = 'AREA'}. */
         final Set<Long> areaTypes = new HashSet<>();
+        /** Id loại phòng học ({@code system_key = 'PHONG_HOC'}). */
+        final Set<Long> classroomTypes = new HashSet<>();
+        /** Mã phòng ở trang Phòng của lô và id loại phòng. */
+        final Map<String, Long> batchRoomTypes = new HashMap<>();
+        /** Phòng trên hệ thống: mã sang [tên, có là phòng học, còn dùng]. Nạp khi cần. */
+        private Map<String, Object[]> dbRooms;
         final Map<String, Unit> units = new HashMap<>();
         final Map<Long, Unit> unitsById = new HashMap<>();
         final Map<String, Long> originIds = new HashMap<>();
@@ -1730,6 +1763,8 @@ public class OnboardingValidator {
         final Map<String, Integer> used = new HashMap<>();
         /** Số serial đã chuẩn hoá ở các trang thiết bị của lô và các dòng mang số đó. */
         final Map<String, List<Integer>> batchSerials = new HashMap<>();
+        /** Mã cũ đã viết hoa ở các trang thiết bị của lô và nơi ghi mã đó (trang, dòng). */
+        final Map<String, List<String>> batchLegacy = new HashMap<>();
         /** Khoá "khối nhà|tên phòng" ở trang Phòng của lô và các dòng mang khoá đó. */
         final Map<String, List<Integer>> batchRoomNames = new HashMap<>();
         /** Khoá "khối nhà|tên phòng" của phòng đang dùng và mã phòng. Nạp khi cần. */
@@ -1798,6 +1833,9 @@ public class OnboardingValidator {
                 }
                 if ("AREA".equals(rs.getString("kind"))) {
                     areaTypes.add(rs.getLong("id"));
+                }
+                if ("PHONG_HOC".equals(rs.getString("system_key"))) {
+                    classroomTypes.add(rs.getLong("id"));
                 }
             }, schoolId);
             jdbc.query("SELECT id, code, system_key, name, allows_fraction FROM units WHERE active", rs -> {
@@ -1912,6 +1950,34 @@ public class OnboardingValidator {
                 }, schoolId);
             }
             return serials;
+        }
+
+        /** Lý do phòng mã {@code code} không gán được cho lớp, null nếu được. */
+        String classroomProblem(String code) {
+            if (batchRoomTypes.containsKey(code)) {
+                Long type = batchRoomTypes.get(code);
+                return type == null || classroomTypes.contains(type) ? null
+                        : "Phòng \"" + code + "\" không phải phòng học";
+            }
+            if (dbRooms == null) {
+                dbRooms = new HashMap<>();
+                jdbc.query("""
+                        SELECT r.code, r.name, r.active, t.system_key FROM rooms r
+                        LEFT JOIN room_types t ON t.id = r.room_type_id WHERE r.school_id = ?
+                        """, rs -> {
+                    dbRooms.put(upper(rs.getString("code")), new Object[] {rs.getString("name"),
+                            "PHONG_HOC".equals(rs.getString("system_key")), rs.getBoolean("active")});
+                }, schoolId);
+            }
+            Object[] room = dbRooms.get(code);
+            if (room == null) {
+                return null;
+            }
+            String name = room[0] == null ? code : (String) room[0];
+            if (!(Boolean) room[1]) {
+                return "\"" + name + "\" không phải phòng học";
+            }
+            return (Boolean) room[2] ? null : "\"" + name + "\" đã ngừng sử dụng — chọn phòng học khác";
         }
 
         Map<String, String> roomNames() {

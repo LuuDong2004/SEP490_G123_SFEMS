@@ -867,7 +867,7 @@ export const EQUIPMENT_EXTRA = {
           value: (
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono">{r.legacyCode ?? r.code}</span>
-              {r?.missingProfile?.some((m: string) => m.startsWith("mã chuẩn")) && canWriteRecord("equipment", r) ? (
+              {r?.missingProfile?.some((m: string) => m.startsWith("mã chuẩn")) && r?.status !== "LOST" && canWriteRecord("equipment", r) ? (
                 <StandardCodeButton id={r.id} />
               ) : null}
             </div>

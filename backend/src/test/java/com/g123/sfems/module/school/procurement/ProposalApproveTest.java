@@ -1,11 +1,11 @@
 package com.g123.sfems.module.school.procurement;
 
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.CS_BA_HUYEN_THANH_QUAN;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.CS_LY_CHINH_THANG;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.NTMK;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_HUNG;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.CS_2;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.CS_1;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.AN_NGHIA;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.U_NGHIA;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.hieuTruong;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.hieuTruongLeQuyDon;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.hieuTruongAnLac;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.lanhDaoSo;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.lanhDaoSoHaNoi;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.phoHieuTruongCoSo;
@@ -61,14 +61,14 @@ class ProposalApproveTest extends ProposalWorkflowTestBase {
         assertThat(proposal.getApprovalStep()).isNull();
         Object event = publishedEvent();
         assertThat(event.getClass().getSimpleName()).isEqualTo("VoucherApproved");
-        assertThat(event).extracting("recipientId").isEqualTo(U_HUNG);
+        assertThat(event).extracting("recipientId").isEqualTo(U_NGHIA);
     }
 
     @Test
     @DisplayName("UTCID03 - A: Hiệu trưởng trường khác duyệt bước trường (MSG10)")
     void utcid03() {
         atStep(ApprovalStep.SCHOOL);
-        loginAs(hieuTruongLeQuyDon());
+        loginAs(hieuTruongAnLac());
         expectTierError("lãnh đạo trường");
     }
 
@@ -117,7 +117,7 @@ class ProposalApproveTest extends ProposalWorkflowTestBase {
     @Test
     @DisplayName("UTCID09 - B: trường chưa gán Sở → duyệt cấp trường là bước cuối")
     void utcid09() {
-        proposal.setSchool(ProcurementFixtures.school(NTMK, null));
+        proposal.setSchool(ProcurementFixtures.school(AN_NGHIA, null));
         atStep(ApprovalStep.SCHOOL);
         loginAs(hieuTruong());
         assertThat(workflow.approve(proposal, RESOURCE, null)).isTrue();
@@ -134,21 +134,21 @@ class ProposalApproveTest extends ProposalWorkflowTestBase {
     }
 
     @Test
-    @DisplayName("UTCID11 - N: Phó hiệu trưởng cơ sở Lý Chính Thắng duyệt đề xuất của cơ sở đó")
+    @DisplayName("UTCID11 - N: Phó hiệu trưởng cơ sở 1 duyệt đề xuất của cơ sở đó")
     void utcid11() {
         atStep(ApprovalStep.SCHOOL);
         loginAs(phoHieuTruongCoSo());
-        when(campus.touchedCampuses(proposal)).thenReturn(Set.of(CS_LY_CHINH_THANG));
+        when(campus.touchedCampuses(proposal)).thenReturn(Set.of(CS_1));
         assertThat(workflow.approve(proposal, RESOURCE, null)).isFalse();
         assertThat(proposal.getApprovalStep()).isEqualTo(ApprovalStep.MANAGING_BODY);
     }
 
     @Test
-    @DisplayName("UTCID12 - A: Phó hiệu trưởng cơ sở Lý Chính Thắng duyệt đề xuất cơ sở Bà Huyện Thanh Quan (MSG10)")
+    @DisplayName("UTCID12 - A: Phó hiệu trưởng cơ sở 1 duyệt đề xuất cơ sở 2 (MSG10)")
     void utcid12() {
         atStep(ApprovalStep.SCHOOL);
         loginAs(phoHieuTruongCoSo());
-        when(campus.touchedCampuses(proposal)).thenReturn(Set.of(CS_BA_HUYEN_THANH_QUAN));
+        when(campus.touchedCampuses(proposal)).thenReturn(Set.of(CS_2));
         expectTierError("lãnh đạo trường");
     }
 }

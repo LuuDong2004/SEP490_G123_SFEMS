@@ -321,7 +321,7 @@ export function QuickAddStaff({ schoolId, ...openProps }: { schoolId: number } &
   const people = names.split("\n").map((n) => n.trim().replace(/\s+/g, " ")).filter(Boolean).slice(0, 100);
   // Cùng luật họ tên với hồ sơ cán bộ. Số dòng báo lỗi theo đúng dòng trong ô.
   const namesError = names.split("\n").map((n, i) => {
-    const e = textError("PERSON_NAME", "Họ tên", n.trim().replace(/\s+/g, " "));
+    const e = textError("PERSON_NAME", "Họ tên", n.trim().replace(/\s+/g, " "), 50);
     return e ? `Dòng ${i + 1}: ${e}` : undefined;
   }).find(Boolean);
   const items: Item[] = people.map((name, i) => {

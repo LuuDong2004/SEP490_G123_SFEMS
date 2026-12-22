@@ -21,6 +21,7 @@ import { SelectOrText } from "@/shared/components/form/select-or-text";
 import { SelectField, TextField } from "@/shared/components/form/simple-fields";
 import { Segmented } from "@/shared/components/segmented";
 import { errorMessage } from "@/shared/lib/api-error";
+import { maxLengthOf, mergeRules, textRules } from "@/shared/lib/field-rules";
 import { NORM_ADJUSTABLE_VARIANTS } from "@/shared/lib/status-variants";
 import { cn } from "@/shared/lib/utils";
 import { AlertDialog } from "@/shared/ui/alert-dialog";
@@ -353,7 +354,7 @@ function GroupFields({ control, record, standard }: { control: Control<any>; rec
       <FormField
         control={control}
         name="adjustment.group"
-        rules={{ required: "Vui lòng chọn hoặc đặt tên nhóm" }}
+        rules={mergeRules(textRules("NAME", "Nhóm"), { required: "Vui lòng chọn hoặc đặt tên nhóm" })}
         render={({ field, fieldState }) => (
           <FormItem>
             <FormLabel>Nhóm</FormLabel>
@@ -363,7 +364,7 @@ function GroupFields({ control, record, standard }: { control: Control<any>; rec
                 const g = groups.find((x) => x.name === v);
                 if (g?.pick) setValue("adjustment.groupPick", g.pick, { shouldDirty: true });
               }}
-              onBlur={field.onBlur} invalid={!!fieldState.error} placeholder="Vui lòng chọn nhóm" maxLength={255} />
+              onBlur={field.onBlur} invalid={!!fieldState.error} placeholder="Vui lòng chọn nhóm" maxLength={maxLengthOf("NAME")} />
             <FormMessage />
           </FormItem>
         )}

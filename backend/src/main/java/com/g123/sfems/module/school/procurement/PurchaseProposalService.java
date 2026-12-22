@@ -51,6 +51,9 @@ public class PurchaseProposalService
 
     public static final String RESOURCE = "purchase_proposals";
 
+    /** Số lượng tối đa của một dòng (R3 4.2). */
+    static final int MAX_QUANTITY = 10_000;
+
     private final EquipmentCatalogService catalogs;
     private final AdequacyService adequacy;
     private final EquipmentIntakeService intakes;
@@ -79,7 +82,7 @@ public class PurchaseProposalService
                 : voucher.getProposalDate().getYear() + 1);
         voucher.setReason(trimToNull(request.reason()));
         voucher.setNote(trimToNull(request.note()));
-        voucher.replaceLines(buildLines(voucher, request.lines(), Map.of()));
+        voucher.replaceLines(buildLines(voucher, request.lines(), Map.of(), Set.of()));
         // Tài khoản một cơ sở lập thì đề xuất thuộc cơ sở đó, để trống là cơ sở chính.
         Long pinned = campus.pinnedCampus();
         if (pinned != null) {
@@ -102,12 +105,15 @@ public class PurchaseProposalService
             // Đổi thiết bị mà form gửi lại tên của thiết bị cũ thì lấy tên thiết bị mới. Tên trường tự gõ thì giữ
             // nguyên.
             Map<String, Long> defaultNames = new HashMap<>();
+            // Thiết bị đã có trên phiếu thì giữ được dù danh mục vừa ngừng dùng.
+            Set<Long> kept = new HashSet<>();
             for (PurchaseProposalLine old : voucher.getLines()) {
+                kept.add(old.getCatalog().getId());
                 if (old.getName() != null && old.getName().equals(old.getCatalog().getName())) {
                     defaultNames.put(old.getName(), old.getCatalog().getId());
                 }
             }
-            voucher.replaceLines(buildLines(voucher, request.lines(), defaultNames));
+            voucher.replaceLines(buildLines(voucher, request.lines(), defaultNames, kept));
         }
     }
 
@@ -236,15 +242,21 @@ public class PurchaseProposalService
         } else {
             Map<Long, IntakeLine> byId = new HashMap<>();
             lines.forEach(l -> byId.put(l.lineId(), l));
+            // Gộp các lần chọn cùng một dòng rồi mới so với số còn lại.
+            Map<Long, Integer> wanted = new java.util.LinkedHashMap<>();
             for (IntakePick pick : picks) {
                 IntakeLine l = pick == null ? null : byId.get(pick.lineId());
                 if (l == null) {
                     throw new FieldValidationException("lines", "Dòng không thuộc đề xuất này");
                 }
                 int qty = pick.quantity() == null ? l.remaining() : pick.quantity();
-                if (qty <= 0) {
-                    continue;
+                if (qty > 0) {
+                    wanted.merge(l.lineId(), qty, Integer::sum);
                 }
+            }
+            for (Map.Entry<Long, Integer> e : wanted.entrySet()) {
+                IntakeLine l = byId.get(e.getKey());
+                int qty = e.getValue();
                 if (qty > l.remaining()) {
                     throw new FieldValidationException("lines", "\"%s\" chỉ còn %d chưa nhập".formatted(l.name(), l.remaining()));
                 }
@@ -398,9 +410,12 @@ public class PurchaseProposalService
         return Set.of("id", "code", "status", "proposalDate", "budgetYear", "createdAt", "updatedAt");
     }
 
-    /** {@code defaultNames}: tên lấy theo danh mục của các dòng cũ và thiết bị tương ứng. */
+    /**
+     * {@code defaultNames}: tên lấy theo danh mục của các dòng cũ và thiết bị tương ứng. {@code kept}: thiết bị đã có trên
+     * phiếu, được giữ dù đã ngừng dùng.
+     */
     private List<PurchaseProposalLine> buildLines(PurchaseProposal voucher, List<PurchaseProposalApi.LineInput> inputs,
-            Map<String, Long> defaultNames) {
+            Map<String, Long> defaultNames, Set<Long> kept) {
         List<PurchaseProposalLine> result = new ArrayList<>();
         if (inputs == null) {
             return result;
@@ -413,8 +428,16 @@ public class PurchaseProposalService
             if (input.quantity() == null || input.quantity() <= 0) {
                 throw new FieldValidationException("lines", "Dòng %d: số lượng phải lớn hơn 0".formatted(lineNo));
             }
+            if (input.quantity() > MAX_QUANTITY) {
+                throw new FieldValidationException("lines", "Dòng %d: số lượng tối đa 10.000".formatted(lineNo));
+            }
             EquipmentCatalog catalog = catalogs.get(input.catalog().id());
             catalogs.requireOwnedBy(catalog, voucher.getSchool(), lineNo);
+            // Thiết bị mới đưa vào phải còn dùng trong danh mục.
+            if (Boolean.FALSE.equals(catalog.getActive()) && !kept.contains(catalog.getId())) {
+                throw new FieldValidationException("lines", "Dòng %d: thiết bị \"%s\" đã ngừng dùng trong danh mục — chọn thiết bị khác"
+                        .formatted(lineNo, catalog.getName()));
+            }
             PurchaseProposalLine line = new PurchaseProposalLine();
             line.setLineNo(lineNo);
             line.setKind(input.kind());

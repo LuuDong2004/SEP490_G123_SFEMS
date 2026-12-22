@@ -25,6 +25,7 @@ import { CATALOG_ORIGIN_LABELS, TRACKING_TYPE_LABELS } from "@/domains/equipment
 import { maxLengthOf, mergeRules, textRules, type TextRule } from "@/shared/lib/field-rules";
 import { ASSET_CATEGORY_LABELS, PHYSICAL_TYPE_LABELS } from "@/domains/equipment/types";
 import { EquipmentCatalogDetail, EquipmentCatalogFormBody } from "./equipment-catalog-profile";
+import { CATEGORY_RULES, TRACKING_RULES } from "./tracking-rules";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -86,6 +87,7 @@ function EnumSelect({
   label,
   hint,
   options,
+  rules,
 }: {
   control: Control<any>;
   name: string;
@@ -93,11 +95,13 @@ function EnumSelect({
   /** Lời giải thích hiện ở dấu "?" cạnh nhãn. */
   hint?: string;
   options: Record<string, string>;
+  rules?: any;
 }) {
   return (
     <FormField
       control={control}
       name={name}
+      rules={rules}
       render={({ field }) => (
         <FormItem>
           <FormLabel>{label}</FormLabel>
@@ -123,6 +127,7 @@ function EnumSelect({
               ))}
             </SelectContent>
           </Select>
+          <FormMessage />
         </FormItem>
       )}
     />
@@ -186,7 +191,7 @@ function CatalogTreeFields({ control, record }: { control: Control<any>; record?
         <RefField control={control} name="grade" resource="grades" label="Khối lớp" current={record?.grade} filters={byLevel} />
       </div>
       <div className="form-flow">
-        <EnumSelect control={control} name="assetCategory" label="Phân loại kế toán" hint="Tài sản cố định, công cụ dụng cụ, vật tư hay hoá chất. Áp dụng cho mọi thiết bị thuộc mục này." options={ASSET_CATEGORY_LABELS} />
+        <EnumSelect control={control} name="assetCategory" label="Phân loại kế toán" hint="Tài sản cố định, công cụ dụng cụ, vật tư hay hoá chất. Áp dụng cho mọi thiết bị thuộc mục này." options={ASSET_CATEGORY_LABELS} rules={CATEGORY_RULES} />
         <EnumSelect control={control} name="physicalOrDigital" label="Dạng thiết bị" options={PHYSICAL_TYPE_LABELS} />
       </div>
       {/* Mã thống kê tách khỏi Mã để trường đổi mã nội bộ mà số liệu gửi lên vẫn ghép được với danh mục gốc. */}
@@ -216,7 +221,7 @@ function CatalogTreeFields({ control, record }: { control: Control<any>; record?
         <CheckField control={control} name="selfMade" label="Thiết bị tự làm" />
       </div>
       <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_10rem]">
-        <EnumSelect control={control} name="trackingType" label="Cách quản lý" hint="Từng cái: mỗi cái một mã. Theo lô: cả lô chung một mã, chỉ cho vật tư, hoá chất." options={TRACKING_TYPE_LABELS} />
+        <EnumSelect control={control} name="trackingType" label="Cách quản lý" hint="Từng cái: mỗi cái một mã. Theo lô: cả lô chung một mã, chỉ cho vật tư, hoá chất." options={TRACKING_TYPE_LABELS} rules={TRACKING_RULES} />
       </div>
       <FormField
         control={control}

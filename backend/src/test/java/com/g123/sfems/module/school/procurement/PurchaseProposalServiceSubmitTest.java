@@ -2,7 +2,7 @@ package com.g123.sfems.module.school.procurement;
 
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.BANG_TUONG_TAC;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.MAY_CHIEU;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.NTMK;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.AN_NGHIA;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.catalog;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.line;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.proposal;
@@ -107,14 +107,21 @@ class PurchaseProposalServiceSubmitTest extends PurchaseProposalServiceTestBase 
     }
 
     @Test
-    @DisplayName("UTCID08 - A: kiểm tra bổ sung khi trình chặn lại (năm học chưa chốt)")
+    @DisplayName("UTCID08 - A: năm ngân sách 2025 (trước năm đề xuất)")
     void utcid08() {
+        draft.setBudgetYear(2025);
+        expectError("Năm ngân sách phải từ 2026 đến 2031");
+    }
+
+    @Test
+    @DisplayName("Kiểm tra bổ sung khi trình chặn lại (ProposalSubmitGuard)")
+    void guardStopsSubmit() {
         ProposalSubmitGuard guard = mock(ProposalSubmitGuard.class);
         doThrow(new FieldValidationException("schoolYear", "Năm học 2026-2027 chưa chốt")).when(guard)
                 .beforeSubmit(anyLong(), anyLong());
         service.setSubmitGuards(List.of(guard));
         expectError("Năm học 2026-2027 chưa chốt");
-        verify(guard).beforeSubmit(1L, NTMK);
+        verify(guard).beforeSubmit(1L, AN_NGHIA);
     }
 
     @Test
@@ -128,8 +135,17 @@ class PurchaseProposalServiceSubmitTest extends PurchaseProposalServiceTestBase 
     }
 
     @Test
-    @DisplayName("UTCID10 - N: luồng duyệt không có bước nào → trình là duyệt luôn")
+    @DisplayName("UTCID10 - B: năm ngân sách 2031 (năm đề xuất + 5)")
     void utcid10() {
+        draft.setBudgetYear(2031);
+        service.submit(1L);
+        verify(workflow).submit(draft, PurchaseProposalService.RESOURCE);
+        verify(repository).persist(draft);
+    }
+
+    @Test
+    @DisplayName("Vòng duyệt báo đã duyệt ngay khi trình thì vẫn lưu đề xuất")
+    void submitApprovedAtOnce() {
         when(workflow.submit(draft, PurchaseProposalService.RESOURCE)).thenReturn(true);
         service.submit(1L);
         verify(repository).persist(draft);
@@ -145,7 +161,7 @@ class PurchaseProposalServiceSubmitTest extends PurchaseProposalServiceTestBase 
     @Test
     @DisplayName("UTCID12 - A: trường chưa được gán Sở quản lý")
     void utcid12() {
-        draft.setSchool(ProcurementFixtures.school(NTMK, null));
+        draft.setSchool(ProcurementFixtures.school(AN_NGHIA, null));
         expectError("Trường chưa được gán Sở quản lý, đề xuất không trình lên Sở được");
     }
 }

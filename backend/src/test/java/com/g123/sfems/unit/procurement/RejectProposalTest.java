@@ -25,7 +25,7 @@ class RejectProposalTest extends ProposalUnitFixtures {
         assertThat(event.getAction()).isEqualTo(VoucherEvent.Action.REJECT);
         assertThat(event.getNote()).isEqualTo(reason);
         Object decided = publishedEvent("VoucherDecided");
-        assertThat(field(decided, "recipientId")).isEqualTo(HUNG_ID);
+        assertThat(field(decided, "recipientId")).isEqualTo(NGHIA_ID);
         assertThat(field(decided, "note")).isEqualTo(reason);
         assertThat(String.valueOf(field(decided, "decision"))).isEqualTo("REJECTED");
     }

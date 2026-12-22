@@ -34,7 +34,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/sha
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { PasswordRules } from "@/shared/components/form/password-rules";
-import { isPrivileged, passwordOk } from "@/shared/lib/password-policy";
+import { isPrivileged, passwordMin, passwordOk } from "@/shared/lib/password-policy";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
 import { TableEmpty } from "@/shared/components/data-table/table-empty";
@@ -337,8 +337,8 @@ function ChangePasswordCard() {
               <InputPassword
                 id="new-password"
                 autoComplete="new-password"
-                placeholder="Tối thiểu 8 ký tự"
-                minLength={8}
+                placeholder={`Tối thiểu ${passwordMin(privileged)} ký tự`}
+                minLength={passwordMin(privileged)}
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}

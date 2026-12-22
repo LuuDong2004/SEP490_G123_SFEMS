@@ -13,6 +13,7 @@ import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import com.g123.sfems.shared.security.rowlevel.Action;
 import com.g123.sfems.shared.web.ListParams;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
@@ -71,6 +72,7 @@ public class EducationLevelService {
     public EducationLevel create(EducationLevelRequest request) {
         String code = codeGenerator.resolveOnCreate("education_levels", request.code().trim());
         requireCodeAvailable(code, null);
+        requireNameAvailable(request.name().trim(), null);
 
         EducationLevel level = new EducationLevel(code, request.name().trim());
         level.setShortName(trimToNull(request.shortName()));
@@ -101,6 +103,9 @@ public class EducationLevelService {
             level.setCode(code);
         }
         if (request.name() != null) {
+            if (!request.name().trim().equalsIgnoreCase(level.getName())) {
+                requireNameAvailable(request.name().trim(), level.getId());
+            }
             level.setName(request.name().trim());
         }
         if (request.shortName() != null) {
@@ -133,11 +138,27 @@ public class EducationLevelService {
         return level;
     }
 
-    /** Từ chối mã trùng. */
+    /** Từ chối mã trùng, có quy tắc sinh mã thì báo kèm mã kế tiếp (MSG106). */
     private void requireCodeAvailable(String code, Long selfId) {
         repository.findByCodeIgnoreCase(code).ifPresent(existing -> {
             if (!existing.getId().equals(selfId)) {
+                Optional<String> next = codeGenerator.peek("education_levels");
+                if (next.isPresent()) {
+                    throw new FieldValidationException("code",
+                            "Cấp học có mã %s đã tồn tại — mã kế tiếp còn trống là %s".formatted(code, next.get()));
+                }
                 throw new ConflictException("Cấp học có mã %s đã tồn tại".formatted(code));
+            }
+        });
+    }
+
+    /** Từ chối tên trùng (MSG106). */
+    private void requireNameAvailable(String name, Long selfId) {
+        repository.findFirstByNameIgnoreCase(name).ifPresent(existing -> {
+            if (!existing.getId().equals(selfId)) {
+                throw new FieldValidationException("name",
+                        "Cấp học tên \"%s\" đã có (mã %s) — đặt tên khác hoặc dùng lại mục đó"
+                                .formatted(existing.getName(), existing.getCode()));
             }
         });
     }

@@ -56,18 +56,28 @@ export function placementType(mode: "school" | "body" | "none", placement: RoleP
   return placement === "so" ? "SO" : null;
 }
 
+/** Danh sách vai ngắn, tải một trang lớn để không sót vai. */
+function useRoles() {
+  return useList<Role>({
+    resource: "roles",
+    pagination: { pageSize: 100 },
+    sorters: [{ field: "code", order: "asc" }],
+  });
+}
+
+/** Mã của các vai đang chọn. */
+export function useRoleCodes(value: RoleRef[] | undefined): string[] {
+  const all = useRoles().result?.data ?? [];
+  return all.filter((r) => value?.some((ref) => Number(ref.id) === r.id)).map((r) => r.code);
+}
+
 export function RolePicker({ value, onChange, userType = null }: {
   value: RoleRef[] | undefined;
   onChange: (value: RoleRef[]) => void;
   /** Loại tài khoản: chỉ hiện và giữ vai cùng loại. null thì hiện tất cả. */
   userType?: UserType | null;
 }) {
-  // Danh sách vai ngắn, tải một trang lớn để không sót vai.
-  const { result, query } = useList<Role>({
-    resource: "roles",
-    pagination: { pageSize: 100 },
-    sorters: [{ field: "code", order: "asc" }],
-  });
+  const { result, query } = useRoles();
 
   const selected = new Set((value ?? []).map((ref) => Number(ref.id)));
   const all = result?.data;

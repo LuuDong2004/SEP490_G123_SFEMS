@@ -162,6 +162,36 @@ class StudentImportTest {
                         .anySatisfy(m -> assertThat(m.text()).contains("Ngày sinh không hợp lý")));
     }
 
+    /** Phòng của lớp phải là phòng học còn dùng, cùng luật `SchoolClassService.setRoom`, báo ngay ở bước kiểm. */
+    @Test
+    void classRoomMustBeAnActiveClassroom() {
+        long school = signIn("SCHOOL_STAFF");
+        String year = currentYearLabel();
+        List<String> grades = jdbc.queryForList("SELECT g.name FROM school_classes k JOIN grades g ON g.id = k.grade_id"
+                + " WHERE k.school_id = ? ORDER BY k.id LIMIT 1", String.class, school);
+        List<String> other = jdbc.queryForList("""
+                SELECT r.code FROM rooms r JOIN room_types t ON t.id = r.room_type_id
+                WHERE r.school_id = ? AND r.active AND t.system_key IS DISTINCT FROM 'PHONG_HOC' ORDER BY r.id LIMIT 1""",
+                String.class, school);
+        List<String> classroom = jdbc.queryForList("""
+                SELECT r.code FROM rooms r JOIN room_types t ON t.id = r.room_type_id
+                WHERE r.school_id = ? AND r.active AND t.system_key = 'PHONG_HOC' ORDER BY r.id LIMIT 1""",
+                String.class, school);
+        Assumptions.assumeTrue(!grades.isEmpty() && !other.isEmpty() && !classroom.isEmpty(),
+                "Trường mẫu cần lớp, phòng học và một phòng khác loại");
+        // Ngừng dùng một phòng học, giao dịch của test tự hoàn lại
+        jdbc.update("UPDATE rooms SET active = false WHERE school_id = ? AND code = ?", school, classroom.get(0));
+        byte[] file = XlsxWriter.writeAll(List.of(tab(OnboardingSheet.CLASS, List.of(
+                Map.of("code", "ZT-P1", "grade", grades.get(0), "year", year, "students", "30", "room", other.get(0)),
+                Map.of("code", "ZT-P2", "grade", grades.get(0), "year", year, "students", "30",
+                        "room", classroom.get(0))))));
+        OnboardingService.Batch batch = onboarding.upload(null, "lop-phong.xlsx", file);
+        Map<String, OnboardingService.StagedRow> byCode = new HashMap<>();
+        onboarding.rows(batch.id(), "class").forEach(r -> byCode.put(String.valueOf(r.data().get("code")), r));
+        assertThat(byCode.get("ZT-P1").messages()).anySatisfy(m -> assertThat(m.text()).contains("không phải phòng học"));
+        assertThat(byCode.get("ZT-P2").messages()).anySatisfy(m -> assertThat(m.text()).contains("đã ngừng sử dụng"));
+    }
+
     @Test
     void templateHasTheStudentSheetRightAfterClasses() {
         List<OnboardingSheet> order = List.of(OnboardingSheet.values());

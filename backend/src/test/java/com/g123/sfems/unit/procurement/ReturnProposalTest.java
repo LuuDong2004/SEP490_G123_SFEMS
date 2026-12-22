@@ -26,7 +26,7 @@ class ReturnProposalTest extends ProposalUnitFixtures {
         assertThat(event.getAction()).isEqualTo(VoucherEvent.Action.RETURN);
         assertThat(event.getNote()).isEqualTo(note);
         Object decided = publishedEvent("VoucherDecided");
-        assertThat(field(decided, "recipientId")).isEqualTo(HUNG_ID);
+        assertThat(field(decided, "recipientId")).isEqualTo(NGHIA_ID);
         assertThat(field(decided, "note")).isEqualTo(note);
         assertThat(String.valueOf(field(decided, "decision"))).isEqualTo("RETURNED");
     }

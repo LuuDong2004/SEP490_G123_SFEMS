@@ -28,6 +28,7 @@ import com.g123.sfems.module.school.voucher.VoucherServiceDeps;
 import com.g123.sfems.module.school.voucher.VoucherSpecs;
 import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.shared.web.ListParams;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -268,6 +269,9 @@ public class InventorySessionService
             List<InventorySurplus> items = new ArrayList<>();
             int lineNo = 1;
             for (InventorySessionApi.SurplusInput input : request.surplus()) {
+                if (input.catalog().id() == null) {
+                    throw new FieldValidationException("surplus", "Thiết bị thừa %d: vui lòng chọn thiết bị".formatted(lineNo));
+                }
                 InventorySurplus item = new InventorySurplus();
                 item.setLineNo(lineNo++);
                 item.setCatalog(catalogs.get(input.catalog().id()));
@@ -309,6 +313,10 @@ public class InventorySessionService
                     if (input.countedQuantity() != null && input.countedQuantity().signum() < 0) {
                         throw new FieldValidationException("lines", "Số lượng đếm được không được âm");
                     }
+                    // Đếm dư so với sổ thì phần dư khai ở Thiết bị thừa để duyệt xong thành phiếu ghi tăng.
+                    if (input.countedQuantity() != null && input.countedQuantity().compareTo(line.getExpectedQuantity()) > 0) {
+                        throw new FieldValidationException("lines", countedOverBook(line, input.countedQuantity()));
+                    }
                     line.setCountedQuantity(input.countedQuantity() == null ? line.getExpectedQuantity() : input.countedQuantity());
                 }
             } else {
@@ -332,6 +340,14 @@ public class InventorySessionService
             throw new FieldValidationException("council", "Vui lòng chọn người trong tổ kiểm kê");
         }
         return value;
+    }
+
+    /** Câu báo khi số đếm được lớn hơn số trên sổ của dòng vật tư. */
+    static String countedOverBook(InventoryLine line, BigDecimal counted) {
+        String name = line.getEquipmentName() != null ? line.getEquipmentName() : line.getEquipmentCode();
+        return "Dòng %d (%s): đếm được %s, nhiều hơn số trên sổ %s. Ghi số trên sổ ở đây, phần dư thêm vào mục Thiết bị thừa"
+                .formatted(line.getLineNo(), name, EquipmentLifecycle.quantityLabel(counted),
+                        EquipmentLifecycle.quantityLabel(line.getExpectedQuantity()));
     }
 
     @Override

@@ -74,6 +74,10 @@ export function NotificationPreferencesCard({ email }: { email?: string | null }
                     aria-label={`${row.label} qua email`}
                     onCheckedChange={(on) => void toggle(row, on === true)}
                   />
+                  {/* HT-06 6a: ghi thẳng dưới ô tích, không chỉ khi rê chuột. */}
+                  {!row.emailAllowed ? (
+                    <p className="text-muted-foreground mt-1 text-xs">Quản trị đã tắt email cho loại này</p>
+                  ) : null}
                 </TableCell>
               </TableRow>
             ))

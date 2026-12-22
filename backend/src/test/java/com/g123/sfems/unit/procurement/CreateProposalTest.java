@@ -202,15 +202,15 @@ class CreateProposalTest extends ProposalUnitFixtures {
     @Test
     @DisplayName("createProposal UTCID15")
     void utcid15() {
-        loginAs(equipmentOfficerOfCampus(LY_CHINH_THANG));
-        Campus lyChinhThang = mock(Campus.class);
-        when(campus.pinnedCampus()).thenReturn(LY_CHINH_THANG);
-        when(entityManager.getReference(Campus.class, LY_CHINH_THANG)).thenReturn(lyChinhThang);
+        loginAs(equipmentOfficerOfCampus(CS_1));
+        Campus coSo1 = mock(Campus.class);
+        when(campus.pinnedCampus()).thenReturn(CS_1);
+        when(entityManager.getReference(Campus.class, CS_1)).thenReturn(coSo1);
 
         PurchaseProposal p = service.create(oneLine(null, 11L, 5), SCHOOL_REF);
 
         assertThat(p.getStatus()).isEqualTo(VoucherStatus.DRAFT);
-        assertThat(p.getCampus()).isSameAs(lyChinhThang);
+        assertThat(p.getCampus()).isSameAs(coSo1);
     }
 
     @Test

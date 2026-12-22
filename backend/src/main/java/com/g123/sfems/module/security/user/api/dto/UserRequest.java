@@ -40,7 +40,7 @@ public record UserRequest(
         @Valid
         ManagingBodyRef managingBody,
 
-        @NotEmpty(message = "Vui lòng chọn ít nhất một vai trò")
+        @NotEmpty(message = "Vui lòng chọn vai trò")
         @Valid
         List<RoleRef> roles,
 

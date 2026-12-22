@@ -1,9 +1,9 @@
 package com.g123.sfems.module.school.procurement;
 
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.AN_NGHIA;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.BANG_TUONG_TAC;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.CS_LY_CHINH_THANG;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.CS_1;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.MAY_CHIEU;
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.NTMK;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,6 +12,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.g123.sfems.domain.catalog.equipmentcatalog.EquipmentCatalog;
 import com.g123.sfems.domain.school.facility.Campus;
 import com.g123.sfems.domain.school.procurement.PurchaseProposal;
 import com.g123.sfems.domain.school.procurement.PurchaseProposalLine;
@@ -51,7 +52,7 @@ class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase 
     }
 
     static PurchaseProposalApi.Request request(Integer budgetYear, String reason, PurchaseProposalApi.LineInput... lines) {
-        return new PurchaseProposalApi.Request(new IdRef(NTMK), null, budgetYear, reason, null,
+        return new PurchaseProposalApi.Request(new IdRef(AN_NGHIA), null, budgetYear, reason, null,
                 lines == null ? null : Arrays.asList(lines), null);
     }
 
@@ -60,7 +61,7 @@ class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase 
     }
 
     PurchaseProposal create(PurchaseProposalApi.Request req) {
-        return service.create(req, new IdRef(NTMK));
+        return service.create(req, new IdRef(AN_NGHIA));
     }
 
     void expectError(PurchaseProposalApi.Request req, String message) {
@@ -178,12 +179,12 @@ class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase 
     }
 
     @Test
-    @DisplayName("UTCID15 - N: tài khoản chỉ quản lý cơ sở Lý Chính Thắng → đề xuất thuộc cơ sở đó")
+    @DisplayName("UTCID15 - N: tài khoản chỉ quản lý cơ sở 1 → đề xuất thuộc cơ sở đó")
     void utcid15() {
-        Campus lyChinhThang = mock(Campus.class);
-        when(campus.pinnedCampus()).thenReturn(CS_LY_CHINH_THANG);
-        when(entityManager.getReference(Campus.class, CS_LY_CHINH_THANG)).thenReturn(lyChinhThang);
-        assertThat(create(request(null, line(MAY_CHIEU, 5))).getCampus()).isSameAs(lyChinhThang);
+        Campus coSo1 = mock(Campus.class);
+        when(campus.pinnedCampus()).thenReturn(CS_1);
+        when(entityManager.getReference(Campus.class, CS_1)).thenReturn(coSo1);
+        assertThat(create(request(null, line(MAY_CHIEU, 5))).getCampus()).isSameAs(coSo1);
     }
 
     @Test
@@ -195,12 +196,34 @@ class PurchaseProposalServiceCreateTest extends PurchaseProposalServiceTestBase 
     }
 
     @Test
-    @DisplayName("UTCID17 - A: gửi ngày đề xuất 01/01/1951 → bị bỏ qua, ngày đề xuất là ngày hệ thống 23/11/2026")
-    void utcid17() {
-        PurchaseProposalApi.Request req = new PurchaseProposalApi.Request(new IdRef(NTMK), LocalDate.of(1951, 1, 1),
+    @DisplayName("Gửi ngày đề xuất 01/01/1951 → bị bỏ qua, ngày đề xuất là ngày hệ thống 23/11/2026")
+    void clientProposalDateIsIgnored() {
+        PurchaseProposalApi.Request req = new PurchaseProposalApi.Request(new IdRef(AN_NGHIA), LocalDate.of(1951, 1, 1),
                 null, REASON, null, Arrays.asList(line(MAY_CHIEU, 5)), null);
         PurchaseProposal p = create(req);
         assertThat(p.getProposalDate()).isEqualTo(ProcurementFixtures.HOM_NAY);
         assertThat(p.getBudgetYear()).isEqualTo(2027);
+    }
+
+    @Test
+    @DisplayName("Đổi sang thiết bị đã ngừng dùng trong danh mục → báo số dòng, không lưu")
+    void inactiveCatalogIsRejected() {
+        EquipmentCatalog stopped = ProcurementFixtures.catalog(BANG_TUONG_TAC);
+        stopped.setActive(false);
+        when(catalogs.get(BANG_TUONG_TAC)).thenReturn(stopped);
+        expectError(request(2027, line(MAY_CHIEU, 5), line(BANG_TUONG_TAC, 1)),
+                "Dòng 2: thiết bị \"" + stopped.getName() + "\" đã ngừng dùng trong danh mục");
+    }
+
+    @Test
+    @DisplayName("Số lượng 10.001 → báo số dòng, tối đa 10.000")
+    void quantityOverMax() {
+        expectError(request(2027, line(MAY_CHIEU, 10_001)), "Dòng 1: số lượng tối đa 10.000");
+    }
+
+    @Test
+    @DisplayName("Số lượng 0 → MSG19 nêu số dòng")
+    void quantityZero() {
+        expectError(request(2027, line(MAY_CHIEU, 0)), "Dòng 1: số lượng phải lớn hơn 0");
     }
 }

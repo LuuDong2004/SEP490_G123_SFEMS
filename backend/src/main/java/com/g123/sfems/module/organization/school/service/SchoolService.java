@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,11 +48,28 @@ public class SchoolService {
     private final ManagedSchoolsCache managedSchools;
     private final ApplicationEventPublisher events;
     private CodeGenerator codes;
+    private JdbcTemplate jdbc;
 
     /** Tiêm qua setter, dùng để cấp mã trường. */
     @Autowired
     void setCodeGenerator(CodeGenerator codes) {
         this.codes = codes;
+    }
+
+    /** Tiêm qua setter, dùng để biết trường đã có thiết bị chưa. */
+    @Autowired
+    void setJdbc(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** MSG khi đổi mã hai ký tự của trường đã có thiết bị. */
+    public static final String SHORT_CODE_LOCKED =
+            "Trường đã có thiết bị nên không đổi được mã hai ký tự (mã này đã nằm trong mã thiết bị)";
+
+    /** Trường đã có thiết bị trên hệ thống, kể cả thiết bị đã ghi giảm. */
+    public boolean hasEquipment(Long schoolId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM equipment WHERE school_id = ?)", Boolean.class, schoolId));
     }
 
     public SchoolService(
@@ -212,9 +230,15 @@ public class SchoolService {
         }
         if (request.shortCode() != null) {
             String shortCode = SchoolShortCodes.normalize(trimToNull(request.shortCode()));
-            if (shortCode != null) {
-                requireShortCodeAvailable(shortCode, school.getId());
+            // Mã hai ký tự là phần TR của mã thiết bị nên khi sửa không được để trống (MSG109).
+            if (shortCode == null) {
+                throw new FieldValidationException("shortCode", "Mã hai ký tự phải đúng 2 ký tự chữ hoặc số");
             }
+            // Mã hai ký tự là phần TR của mã thiết bị đã cấp nên trường có thiết bị thì khoá.
+            if (!shortCode.equalsIgnoreCase(school.getShortCode()) && hasEquipment(school.getId())) {
+                throw new FieldValidationException("shortCode", SHORT_CODE_LOCKED);
+            }
+            requireShortCodeAvailable(shortCode, school.getId());
             school.setShortCode(shortCode);
         }
         if (request.moetCode() != null) {

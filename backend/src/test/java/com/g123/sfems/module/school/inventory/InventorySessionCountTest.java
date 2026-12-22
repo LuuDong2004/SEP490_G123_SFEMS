@@ -183,4 +183,26 @@ class InventorySessionCountTest {
         assertSaved();
         assertThat(projectorLine.discrepancies()).containsExactlyInAnyOrder(Discrepancy.WRONG_ROOM, Discrepancy.CONDITION);
     }
+
+    @Test
+    @DisplayName("UTCID14 - A: lô Sodium chloride (NaCl) đếm 100 / 99 g → chặn, hướng dẫn ghi phần dư vào Thiết bị thừa")
+    void utcid14() {
+        lineId = 52754L;
+        countedQuantity = new BigDecimal("100");
+        assertThatThrownBy(this::count).isInstanceOf(FieldValidationException.class)
+                .hasMessageStartingWith("Dòng 2 (")
+                .hasMessageEndingWith("): đếm được 100, nhiều hơn số trên sổ 99. Ghi số trên sổ ở đây, phần dư thêm vào mục Thiết bị thừa");
+        verify(f.sessions, never()).persist(any());
+        assertThat(naclLine.getCountedQuantity()).isNull();
+    }
+
+    @Test
+    @DisplayName("UTCID15 - B: lô Sodium chloride (NaCl) đếm đúng 99 / 99 g → khớp")
+    void utcid15() {
+        lineId = 52754L;
+        countedQuantity = new BigDecimal("99.000");
+        assertSaved();
+        assertThat(naclLine.getCountedQuantity()).isEqualByComparingTo("99");
+        assertThat(naclLine.discrepancies()).isEmpty();
+    }
 }

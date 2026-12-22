@@ -33,7 +33,7 @@ public record SchoolRequest(
          */
         @Pattern(
                 regexp = "^$|^[A-Za-z0-9]{2}$",
-                message = "Mã hai ký tự của trường phải đúng 2 ký tự chữ hoặc số")
+                message = "Mã hai ký tự phải đúng 2 ký tự chữ hoặc số")
         String shortCode,
 
         /** Mã định danh cơ sở giáo dục của Bộ GD&ĐT, để trống được vì trường mới có thể chưa có mã. */

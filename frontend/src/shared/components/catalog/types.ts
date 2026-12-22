@@ -52,6 +52,8 @@ export type CatalogConfig = {
   /** Giới hạn độ dài riêng của danh mục, hẹp hơn giới hạn chung. Phải khớp với backend. */
   codeMax?: number;
   nameMax?: number;
+  /** Số ký tự tối thiểu của ô Tên, khớp `min` ở backend (vd. họ tên học sinh 2 ký tự). */
+  nameMin?: number;
   noteMax?: number;
   /** Nhãn của ô và cột Mã nếu khác "Mã", ví dụ "Tên lớp". */
   codeLabel?: string;

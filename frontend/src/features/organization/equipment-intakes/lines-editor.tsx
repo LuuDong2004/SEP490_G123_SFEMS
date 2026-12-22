@@ -17,7 +17,7 @@ import { MoneyInput } from "@/shared/components/form/money-input";
 import { customResult } from "@/shared/hooks/use-custom-result";
 import { useOriginRules } from "@/shared/hooks/use-origin-rules";
 import { useVoucherForm } from "@/shared/hooks/use-voucher-form";
-import { maxLengthOf, mergeRules, numberMax, numberRules, textError, textRules } from "@/shared/lib/field-rules";
+import { maxLengthOf, mergeRules, numberError, numberMax, numberRules, textError, textRules } from "@/shared/lib/field-rules";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -126,6 +126,10 @@ export function lineSaveProblem(line: any): string | null {
     return "Nhận khác hoá đơn, phải ghi lý do";
   }
   if (line.receivedQuantity == null || Number(line.receivedQuantity) < 0) return "Số lượng không hợp lệ";
+  // Bảo hành riêng từng cái cùng khoảng 0 – 600 tháng như bảo hành của dòng.
+  const units = (line.units ?? []) as UnitInfo[];
+  const bad = units.findIndex((u) => numberError("WARRANTY_MONTHS", "Bảo hành (tháng)", u?.warrantyMonths));
+  if (bad >= 0) return `Thiết bị ${bad + 1}: ${numberError("WARRANTY_MONTHS", "Bảo hành (tháng)", units[bad]?.warrantyMonths)}`;
   return null;
 }
 
@@ -743,7 +747,8 @@ function UnitsPanel({ control, path, tracking, count, received, outcome, code, r
               </div>
               <div className={cn("relative min-w-0", at.warranty, wide)}>
                 <IntInput value={valueAt(i, "warrantyMonths")} aria-label={`Bảo hành thiết bị ${i + 1}`} placeholder="Số tháng"
-                  className={cn(CELL_INPUT, "pe-6 text-left text-xs", UNIT_PH)} onChange={(v) => setUnit([i], "warrantyMonths", v)} />
+                  className={cn(CELL_INPUT, "pe-6 text-left text-xs", UNIT_PH, numberError("WARRANTY_MONTHS", "Bảo hành (tháng)", units[i]?.warrantyMonths) && "border-destructive")}
+                  title={numberError("WARRANTY_MONTHS", "Bảo hành (tháng)", units[i]?.warrantyMonths)} onChange={(v) => setUnit([i], "warrantyMonths", v)} />
                 {canCopy(i, "warrantyMonths") ? copyButton(i, cellTargets(i, "warrantyMonths"), "bảo hành", [["Bảo hành (tháng)", valueAt(i, "warrantyMonths")]], (to) => setUnit(to, "warrantyMonths", valueAt(i, "warrantyMonths"))) : null}
               </div>
               <div className={cn("relative min-w-0", at.other, wide)}>

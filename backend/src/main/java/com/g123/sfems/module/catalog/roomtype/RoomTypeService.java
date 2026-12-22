@@ -72,7 +72,11 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
             item.setEducationLevel(educationLevels.get(level.id()));
         }
         IdRef group = request.group();
-        item.setGroup(group == null || group.id() == null ? null : groups.get(group.id()));
+        // Loại của Sở phải thuộc một khối CSVC, như ô Khối bắt buộc trên form.
+        if (group == null || group.id() == null) {
+            throw new FieldValidationException("group", "Vui lòng chọn khối");
+        }
+        item.setGroup(groups.get(group.id()));
         item.setKind(kind(request.kind() == null ? RoomType.ROOM : request.kind()));
         item.setLevels(FacilityGroupService.levels(request.levels()));
         item.setStandard(request.standard() == null || request.standard());
@@ -212,7 +216,8 @@ public class RoomTypeService extends CatalogService<RoomType, RoomTypeRequest, R
                 .findFirst()
                 .ifPresent(other -> {
                     throw new FieldValidationException("name",
-                            "Loại CSVC tên \"%s\" đã có (mã %s) — chọn loại đó".formatted(other.getName(), other.getCode()));
+                            "Loại CSVC tên \"%s\" đã có (mã %s) — đặt tên khác hoặc dùng lại mục đó"
+                                    .formatted(other.getName(), other.getCode()));
                 });
     }
 

@@ -11,6 +11,7 @@ import {
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { maxLengthOf, mergeRules, textRules } from "@/shared/lib/field-rules";
+import { notBlank } from "@/features/administration/not-blank";
 import { Textarea } from "@/shared/ui/textarea";
 import { Badge } from "@/shared/ui/badge";
 import {
@@ -139,7 +140,7 @@ export const RoleCreate = () => {
               <FormField
                 control={form.control}
                 name="name"
-                rules={mergeRules(textRules("NAME", "Tên"), { required: "Vui lòng nhập tên" })}
+                rules={mergeRules(textRules("NAME", "Tên"), { required: "Vui lòng nhập tên", validate: notBlank("Vui lòng nhập tên") })}
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Tên</FormLabel>

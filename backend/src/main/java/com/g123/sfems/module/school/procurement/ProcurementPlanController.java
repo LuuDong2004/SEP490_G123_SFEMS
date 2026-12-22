@@ -40,6 +40,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -59,7 +60,7 @@ public class ProcurementPlanController {
             @Max(value = 2100, message = "Năm ngân sách phải từ 2000 đến 2100") Integer budgetYear,
             IdRef schoolYear,
             LocalDate planDate,
-            @Text(value = FieldRule.LONG_TEXT, label = "Ghi chú", max = 1000) String note,
+            @Text(value = FieldRule.LONG_TEXT, label = "Mô tả", max = 1000) String note,
             @Valid List<ProcurementPlanService.LineQuantity> lines, Map<String, Object> details) {
     }
 
@@ -184,9 +185,22 @@ public class ProcurementPlanController {
 
     @RequestMapping(value = "/{id}", method = {RequestMethod.PATCH, RequestMethod.PUT})
     @PreAuthorize("hasAuthority('procurement_plans:write')")
-    public Response update(@PathVariable Long id, @Valid @RequestBody Request request) {
-        service.update(id, input(request));
+    public Response update(@PathVariable Long id, @Valid @RequestBody Request request,
+            @RequestHeader(value = "If-Match", required = false) String ifMatch) {
+        service.update(id, input(request), seenAt(ifMatch));
         return respond(service.get(id), service.detail(id));
+    }
+
+    /** Dấu updatedAt màn hình đã đọc, gửi qua {@code If-Match}. Không đọc được thì bỏ qua. */
+    static Instant seenAt(String ifMatch) {
+        if (ifMatch == null || ifMatch.isBlank()) {
+            return null;
+        }
+        try {
+            return Instant.parse(ifMatch.trim().replaceFirst("^W/", "").replace("\"", ""));
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
     }
 
     @PutMapping("/{id}/proposals")

@@ -108,6 +108,11 @@ public class PasswordResetService {
         }
     }
 
+    /** Báo cho màn đặt mật khẩu biết tài khoản cần mật khẩu dài hơn, chỉ để gợi ý đúng. */
+    private static String strongFlag(User user) {
+        return PasswordPolicy.privileged(user.roleCodes()) ? "&strong=1" : "";
+    }
+
     private void sendLink(User user, String token) {
         mail.send(user.getEmail(), "Đặt lại mật khẩu", MailContent.titled("Đặt lại mật khẩu")
                 .label("Tài khoản " + user.getUsername())
@@ -115,7 +120,7 @@ public class PasswordResetService {
                 .paragraph("Hệ thống vừa nhận yêu cầu đặt lại mật khẩu cho tài khoản " + user.getUsername()
                         + ". Bấm nút dưới đây để đặt mật khẩu mới (link có hiệu lực " + TTL.toMinutes()
                         + " phút và chỉ dùng được một lần).")
-                .action("Đặt mật khẩu mới", frontendUrl + "/reset-password?token=" + token)
+                .action("Đặt mật khẩu mới", frontendUrl + "/reset-password?token=" + token + strongFlag(user))
                 .note("Nếu không phải bạn yêu cầu, hãy bỏ qua thư này — mật khẩu hiện tại vẫn giữ nguyên."));
     }
 
@@ -136,7 +141,8 @@ public class PasswordResetService {
                         + "Tên đăng nhập: " + user.getUsername())
                 .paragraph("Bấm nút dưới đây để tự đặt mật khẩu rồi đăng nhập (link có hiệu lực " + INVITE_TTL.toDays()
                         + " ngày và chỉ dùng được một lần).")
-                .action("Đặt mật khẩu và đăng nhập", frontendUrl + "/reset-password?token=" + token + "&invite=1")
+                .action("Đặt mật khẩu và đăng nhập",
+                        frontendUrl + "/reset-password?token=" + token + "&invite=1" + strongFlag(user))
                 .note("Link hết hạn thì bấm \"Quên mật khẩu\" ở màn đăng nhập để nhận link mới."), "thư mời");
     }
 
@@ -157,7 +163,7 @@ public class PasswordResetService {
                         + ". Mật khẩu cũ không còn dùng được và tài khoản đã bị đăng xuất ở mọi thiết bị.")
                 .paragraph("Bấm nút dưới đây để tự đặt mật khẩu mới (link có hiệu lực " + INVITE_TTL.toDays()
                         + " ngày và chỉ dùng được một lần).")
-                .action("Đặt mật khẩu mới", frontendUrl + "/reset-password?token=" + token)
+                .action("Đặt mật khẩu mới", frontendUrl + "/reset-password?token=" + token + strongFlag(user))
                 .note("Nếu bạn không nhờ đặt lại mật khẩu, hãy báo ngay cho quản trị viên của trường hoặc của Sở.")
                 .tone(MailContent.Tone.WARNING), "link đặt lại mật khẩu");
     }

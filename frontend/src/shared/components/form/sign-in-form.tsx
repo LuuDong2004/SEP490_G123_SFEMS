@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { useLogin, useRefineOptions, useTranslate } from "@refinedev/core";
@@ -177,6 +177,9 @@ const DEV_CREDENTIALS = !DEMO_LOGIN
   ? { username: "", password: "" }
   : { username: "thcs.canbo", password: "Demo@123" };
 
+/** Số giây phải chờ trước khi gửi lại mã, cùng RESEND_AFTER ở backend (R3 HT-01 4a). */
+const RESEND_WAIT = 60;
+
 /**
  * Tên đăng nhập gửi lên máy chủ. Đã chọn đơn vị thì luôn ghép tiền tố của đơn vị đó, kể cả khi người dùng gõ
  * có dấu chấm, để không đăng nhập được tài khoản của trường khác. Gõ sẵn đủ `<tiền tố>.` thì không ghép lần nữa.
@@ -199,6 +202,21 @@ export const SignInForm = () => {
   const [needCode, setNeedCode] = useState(false);
   // Câu backend trả về khi cần mã xác thực.
   const [codeHint, setCodeHint] = useState<string | null>(null);
+  // Thời điểm được gửi lại mã và đồng hồ đếm ngược trên nút Gửi lại mã
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const resendLeft = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  useEffect(() => {
+    if (resendAt <= Date.now()) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [resendAt]);
+  const codeSent = (message: string | null | undefined) => {
+    setCodeHint(message ?? null);
+    const at = Date.now();
+    setNow(at);
+    setResendAt(at + RESEND_WAIT * 1000);
+  };
   // Lỗi bỏ trống từng ô (MSG01), hiện dưới ô
   const [errors, setErrors] = useState<{ username?: string; password?: string; code?: string }>({});
 
@@ -216,7 +234,13 @@ export const SignInForm = () => {
     const missing = {
       username: username.trim() ? undefined : `Vui lòng nhập ${usernameLabel}`,
       password: password ? undefined : `Vui lòng nhập ${passwordLabel}`,
-      code: needCode && !code ? "Vui lòng nhập Mã xác thực" : undefined,
+      code: !needCode
+        ? undefined
+        : !code
+          ? "Vui lòng nhập Mã xác thực"
+          : code.length < 6
+            ? "Mã xác thực không đúng"
+            : undefined,
     };
     setErrors(missing);
     if (missing.username || missing.password || missing.code) return;
@@ -226,7 +250,7 @@ export const SignInForm = () => {
         onSuccess: (data) => {
           if (!data.success && data.error?.name === "MfaRequired") {
             setNeedCode(true);
-            setCodeHint(data.error.message ?? null);
+            codeSent(data.error.message);
           }
         },
       }
@@ -241,7 +265,7 @@ export const SignInForm = () => {
       {
         onSuccess: (data) => {
           if (!data.success && data.error?.name === "MfaRequired")
-            setCodeHint(data.error.message ?? null);
+            codeSent(data.error.message);
         },
       }
     );
@@ -347,6 +371,7 @@ export const SignInForm = () => {
                     type="text"
                     autoComplete="username"
                     autoFocus
+                    maxLength={254}
                     aria-invalid={!!errors.username}
                     className={cn("h-11 rounded-full", school ? "rounded-s-none" : "pl-10")}
                     placeholder={school ? "Mã cán bộ, vd. cb0001" : undefined}
@@ -368,6 +393,7 @@ export const SignInForm = () => {
                     id="password"
                     name="password"
                     autoComplete="current-password"
+                    maxLength={128}
                     aria-invalid={!!errors.password}
                     className="h-11 rounded-full pl-10"
                     value={password}
@@ -411,10 +437,10 @@ export const SignInForm = () => {
                   <button
                     type="button"
                     onClick={resendCode}
-                    disabled={isPending}
-                    className="text-primary text-xs font-medium hover:underline"
+                    disabled={isPending || resendLeft > 0}
+                    className="text-primary text-xs font-medium hover:underline disabled:text-muted-foreground disabled:no-underline"
                   >
-                    Gửi lại mã
+                    {resendLeft > 0 ? `Gửi lại mã (còn ${resendLeft} giây)` : "Gửi lại mã"}
                   </button>
                 </div>
               ) : null}

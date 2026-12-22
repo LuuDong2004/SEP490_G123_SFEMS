@@ -150,6 +150,10 @@ public class EmailMfaService {
         if (user.getMfaLockedUntil() != null && user.getMfaLockedUntil().isAfter(now)) {
             throw new BadCredentialsException("Nhập sai mã quá nhiều lần — thử lại sau ít phút");
         }
+        // Mã không đủ 6 chữ số thì không thể đúng, báo sai nhưng không tính vào số lần sai.
+        if (!isSixDigits(code)) {
+            throw new BadCredentialsException("Mã xác thực không đúng");
+        }
         boolean live = user.getEmailCodeHash() != null && user.getEmailCodeExpiresAt() != null
                 && user.getEmailCodeExpiresAt().isAfter(now);
         if (live && MessageDigest.isEqual(user.getEmailCodeHash().getBytes(StandardCharsets.US_ASCII),
@@ -168,6 +172,10 @@ public class EmailMfaService {
         }
         repository.save(user);
         throw new BadCredentialsException(live ? "Mã xác thực không đúng" : "Mã đã hết hạn — bấm Gửi lại mã");
+    }
+
+    static boolean isSixDigits(String code) {
+        return code != null && code.trim().matches("\\d{6}");
     }
 
     private User user(Long id) {

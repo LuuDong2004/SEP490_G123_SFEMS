@@ -6,7 +6,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Card } from "@/shared/ui/card";
 import { cn } from "@/shared/lib/utils";
 import { TextareaField } from "@/shared/components/form/simple-fields";
-import { dateRules, inputModeOf, maxLengthOf, mergeRules, textRules, type TextRule } from "@/shared/lib/field-rules";
+import { dateRules, inputModeOf, maxLengthOf, mergeRules, textRules, type DateRule, type TextRule } from "@/shared/lib/field-rules";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { DateInput } from "@/shared/components/form/date-input";
@@ -43,6 +43,8 @@ function TextInput({
   className,
   rule,
   max,
+  min,
+  dateRule = "ANY",
   readOnly,
 }: {
   control: Control<any>;
@@ -55,6 +57,8 @@ function TextInput({
   /** Kiểu trường chuẩn, khớp `@Text` của DTO ở backend. Dùng `max` khi cột ngắn hơn giới hạn của kiểu. */
   rule?: TextRule;
   max?: number;
+  min?: number;
+  dateRule?: DateRule;
   /** Khoá mã của bộ đã lưu, backend cũng từ chối đổi. */
   readOnly?: boolean;
 }) {
@@ -63,7 +67,7 @@ function TextInput({
     <FormField
       control={control}
       name={name}
-      rules={type === "date" ? mergeRules(dateRules("ANY", label), own) : rule ? mergeRules(textRules(rule, label, { max }), own) : own}
+      rules={type === "date" ? mergeRules(dateRules(dateRule, label), own) : rule ? mergeRules(textRules(rule, label, { max, min }), own) : own}
       render={({ field }) => (
         <FormItem className={className}>
           <FormLabel>{label}</FormLabel>
@@ -161,11 +165,11 @@ function DocumentsField({ control, framed }: { control: Control<any>; framed?: b
                     </FormItem>
                   )}
                 />
-                <TextInput control={control} name={`documents.${i}.documentNo`} label="Số hiệu" placeholder="37/2021/TT-BGDĐT" required rule="SHORT_TEXT" max={100} />
-                <TextInput control={control} name={`documents.${i}.issueDate`} label="Ngày ban hành" type="date" />
+                <TextInput control={control} name={`documents.${i}.documentNo`} label="Số hiệu" placeholder="37/2021/TT-BGDĐT" required rule="SHORT_TEXT" max={50} min={3} />
+                <TextInput control={control} name={`documents.${i}.issueDate`} label="Ngày ban hành" type="date" dateRule="PAST_OR_TODAY" />
                 <TextInput control={control} name={`documents.${i}.effectiveDate`} label="Ngày hiệu lực" type="date" />
-                <TextInput control={control} name={`documents.${i}.documentName`} label="Trích yếu" className="col-span-full" rule="NOTE" />
-                <TextInput control={control} name={`documents.${i}.issuingAuthority`} label="Cơ quan ban hành" placeholder="Bộ Giáo dục và Đào tạo" rule="NAME" className="@2xl:col-span-2" />
+                <TextInput control={control} name={`documents.${i}.documentName`} label="Trích yếu" className="col-span-full" rule="NOTE" min={10} />
+                <TextInput control={control} name={`documents.${i}.issuingAuthority`} label="Cơ quan ban hành" placeholder="Bộ Giáo dục và Đào tạo" rule="NAME" max={200} min={2} className="@2xl:col-span-2" />
                 <TextInput control={control} name={`documents.${i}.url`} label="Đường dẫn văn bản" placeholder="https://" rule="URL" max={1000} className="@2xl:col-span-2" />
               </div>
             </div>
@@ -185,7 +189,7 @@ function StandardFormBody({ control, record, inDialog }: { control: Control<any>
       <div className="grid items-start gap-x-4 gap-y-5 @md:grid-cols-2">
         <TextInput control={control} name="code" label="Mã" placeholder="STD-TH" required rule="CODE" className="max-w-[12rem]" readOnly={!!record?.id} />
         <RefField control={control} name="educationLevel" resource="education_levels" label="Cấp học" current={record?.educationLevel} />
-        <TextInput control={control} name="name" label="Tên bộ" required className="@md:col-span-2" rule="NAME" />
+        <TextInput control={control} name="name" label="Tên bộ" required className="@md:col-span-2" rule="NAME" min={5} />
         <TextInput control={control} name="standardVersion" label="Phiên bản" placeholder="TT 37/2021 + 26/2023" rule="SHORT_TEXT" max={50} />
         <RefField control={control} name="previousStandard" resource="equipment_standards" label="Thay thế bộ" current={record?.previousStandard} />
         <RefField control={control} name="startSchoolYear" resource="school_years" label="Năm học bắt đầu" current={record?.startSchoolYear} />

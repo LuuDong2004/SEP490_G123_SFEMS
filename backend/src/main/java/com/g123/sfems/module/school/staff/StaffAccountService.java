@@ -30,8 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StaffAccountService {
 
-    /** Các vai trò được gán ở đây, không gồm vai trò của Sở và quản trị. */
-
+    /** Hai vai được cấp ở đây (R3 1.2.3): Cán bộ thiết bị (CSVC), Lãnh đạo trường. */
+    static final java.util.Set<String> GRANTABLE_ROLES = java.util.Set.of("SCHOOL_STAFF", "SCHOOL_LEADER");
 
     private final StaffService staff;
     private final UserService users;
@@ -65,7 +65,11 @@ public class StaffAccountService {
         }
         String role = requestedRole == null || requestedRole.isBlank() ? defaultRole(person) : requestedRole.trim().toUpperCase(Locale.ROOT);
         if (role == null) {
-            throw new FieldValidationException("role", "Vui lòng chọn vai cho tài khoản");
+            throw new FieldValidationException("role", "Vui lòng chọn vai trò");
+        }
+        // Chỉ nhận hai vai của docs, mã khác báo 422 chứ không 404.
+        if (!GRANTABLE_ROLES.contains(role)) {
+            throw new FieldValidationException("role", "Vai trò không hợp lệ — chọn Cán bộ thiết bị (CSVC) hoặc Lãnh đạo trường");
         }
         Long roleId = roles.getByCode(role, UserType.SCHOOL).getId();
         String username = requestedUsername == null || requestedUsername.isBlank()
@@ -97,12 +101,12 @@ public class StaffAccountService {
                 invites.sendResetLink(updated, "Lãnh đạo trường"));
     }
 
-    /** Khoá hoặc mở lại tài khoản của cán bộ. */
+    /** Khoá (Bị khoá) hoặc mở lại tài khoản của cán bộ. */
     @Transactional
     public void setActive(Long staffId, boolean active) {
         User account = accountOf(staffId);
         users.update(account.getId(), new UserPatchRequest(
-                null, null, null, active ? UserStatus.ACTIVE : UserStatus.INACTIVE, null, null, null, null));
+                null, null, null, active ? UserStatus.ACTIVE : UserStatus.LOCKED, null, null, null, null));
     }
 
     private User accountOf(Long staffId) {

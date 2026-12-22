@@ -331,6 +331,9 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
     @Transactional
     public Equipment standardizeCode(Long id) {
         Equipment item = getWritable(id);
+        requireNotLost(item);
+        inventoryFreeze.requireItemNotFrozen(item.getSchool().getId(),
+                item.getRoom() == null ? null : item.getRoom().getId(), "code");
         if (Equipment.STANDARD_CODE.matcher(item.getCode()).matches()) {
             throw new FieldValidationException("code", "Thiết bị đã mang mã chuẩn " + item.getCode());
         }
@@ -343,6 +346,13 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         history.change(item, EquipmentHistory.Action.CAP_NHAT, "code", old, item.getCode(), null,
                 "Cấp mã chuẩn thay mã cũ " + old);
         return repository.persist(item);
+    }
+
+    /** Thiết bị đã ghi Mất chỉ xoá được, không sửa hồ sơ hay cấp mã. */
+    private static void requireNotLost(Equipment item) {
+        if (OFF_BOOK.contains(item.getStatus())) {
+            throw new FieldValidationException("status", "Thiết bị đã ghi Mất: không sửa được, chỉ xoá được.");
+        }
     }
 
     /**
@@ -406,6 +416,7 @@ public class EquipmentService extends SchoolOwnedService<Equipment, EquipmentReq
         Equipment item = getWritable(id);
         // Khoá và đọc lại bản mới nhất rồi mới so, để form mở từ trước không ghi đè kết quả kiểm kê vừa duyệt.
         em.refresh(item, LockModeType.PESSIMISTIC_WRITE);
+        requireNotLost(item);
         // Thiết bị ở phòng đang kiểm kê thì không sửa hồ sơ giữa chừng.
         inventoryFreeze.requireItemNotFrozen(item.getSchool().getId(),
                 item.getRoom() == null ? null : item.getRoom().getId(), "room");

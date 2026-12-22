@@ -604,3 +604,5 @@ databaseChangeLog:
       file: db/changelog/changes/322-quyen-phieu-ghi-tang.sql
   - include:
       file: db/changelog/changes/323-dieu-chinh-chuan-theo-truong.sql
+  - include:
+      file: db/changelog/changes/324-ly-do-huy-phieu-ghi-tang-500.sql

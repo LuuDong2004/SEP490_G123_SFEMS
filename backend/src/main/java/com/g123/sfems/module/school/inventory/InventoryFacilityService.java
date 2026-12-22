@@ -111,8 +111,8 @@ public class InventoryFacilityService {
                             .formatted(line.name()));
         }
         String note = request.note() == null || request.note().isBlank() ? null : request.note().trim();
-        if (note != null && note.length() > 255) {
-            throw new FieldValidationException("note", "Ghi chú dài quá 255 ký tự");
+        if (note != null && note.codePointCount(0, note.length()) > 255) {
+            throw new FieldValidationException("note", "Ghi chú tối đa 255 ký tự");
         }
         // Bỏ tích "Đã kiểm" thì xoá luôn kết quả đã ghi.
         jdbc.update("""

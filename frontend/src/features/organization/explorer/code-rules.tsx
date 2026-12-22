@@ -70,13 +70,14 @@ function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | nu
 
   async function run(action: "save" | "reset") {
     if (!rule) return;
+    if (action === "save" && start === "") return;
     setBusy(true);
     try {
       const opts = { searchParams: { "school.id": String(schoolId) } };
       if (action === "save") {
         await kyInstance.put(`school_code_rules/${rule.target}`, {
           ...opts,
-          json: { prefix, numberLength: len, startNumber: Number(start) || 0 },
+          json: { prefix, numberLength: len, startNumber: Number(start) },
         });
       } else {
         await kyInstance.delete(`school_code_rules/${rule.target}`, opts);
@@ -92,7 +93,7 @@ function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | nu
   }
 
   const n = Number(start) || 0;
-  const problem = rule ? ruleError(rule.target, rule.label, prefix, len, n) : undefined;
+  const problem = !rule ? undefined : start === "" ? "Vui lòng nhập số bắt đầu" : ruleError(rule.target, rule.label, prefix, len, n);
   return (
     <Dialog open={!!rule} onOpenChange={(o) => !o && onClose()}>
       <DialogContent size="sm">
@@ -117,7 +118,7 @@ function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | nu
           </div>
           <div className="grid gap-2">
             <Label htmlFor="rule-start">Bắt đầu từ số</Label>
-            <Input id="rule-start" inputMode="numeric" value={start} onChange={(e) => setStart(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+            <Input id="rule-start" inputMode="numeric" value={start} aria-invalid={start === ""} onChange={(e) => setStart(e.target.value.replace(/\D/g, "").slice(0, 6))} />
           </div>
         </div>
         <div className="bg-surface-subtle rounded-lg border px-3 py-2.5 text-sm">

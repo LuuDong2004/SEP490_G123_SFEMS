@@ -53,6 +53,9 @@ export type Dashboard = {
   waitingAt: { key: string; label: string; count: number }[];
 };
 
+/** Tham số lọc sẵn "Chờ duyệt" trên danh sách phiếu, theo dạng `syncWithLocation` của Refine. */
+export const PENDING_FILTER = "filters[0][field]=status&filters[0][operator]=eq&filters[0][value]=PENDING";
+
 /** Các nhóm của biểu đồ cơ cấu thiết bị. */
 export const ASSET_STATUS_GROUPS: { key: string; label: string; statuses: string[] }[] = [
   { key: "use", label: "Đang sử dụng", statuses: ["IN_USE"] },

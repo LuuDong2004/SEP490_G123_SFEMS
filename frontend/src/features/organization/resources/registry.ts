@@ -117,6 +117,8 @@ export const ORG_RESOURCES: CatalogConfig[] = [
     nameLabel: "Họ và tên",
     nameExample: "Nguyễn Văn An",
     nameRule: "PERSON_NAME",
+    // Cùng luật `StudentRequest`: họ và tên tối thiểu 2 ký tự
+    nameMin: 2,
     hideSortOrder: true,
   },
   {

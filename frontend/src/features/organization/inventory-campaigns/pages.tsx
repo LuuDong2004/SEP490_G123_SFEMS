@@ -183,8 +183,14 @@ function CampaignStepButton({ campaign, step }: { campaign: InventoryCampaign; s
           cancelLabel="Chưa, để sau" confirmLabel={text.label} busy={busy} keepOpen
           confirmDisabled={step === "return" && !!textError("REASON", "Lý do", note.trim() || "", 500, 5) || (step === "return" && !note.trim())} onConfirm={() => void run()}>
           {step === "submit" ? null : (
-            <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={maxLengthOf("NOTE")}
-              placeholder={step === "return" ? "Lý do trả lại (bắt buộc)" : "Ý kiến (không bắt buộc)"} />
+            <div className="space-y-1.5">
+              <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={maxLengthOf("NOTE")}
+                placeholder={step === "return" ? "Lý do trả lại (bắt buộc)" : "Ý kiến (không bắt buộc)"} />
+              {/* Đã gõ mà chưa đạt thì nói vì sao nút Trả lại còn mờ. */}
+              {step === "return" && note.trim() && textError("REASON", "Lý do trả lại", note.trim(), 500, 5) ? (
+                <p className="text-destructive text-sm">{textError("REASON", "Lý do trả lại", note.trim(), 500, 5)}</p>
+              ) : null}
+            </div>
           )}
         </ConfirmContent>
       </AlertDialog>

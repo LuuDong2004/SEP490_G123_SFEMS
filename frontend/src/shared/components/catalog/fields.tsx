@@ -115,11 +115,10 @@ export function CatalogCodeField({ control, config, suggestedCode, fill }: {
         // Danh mục có khuôn mã riêng (`codePattern`) thì chỉ thêm giới hạn độ dài.
         config.codePattern ? undefined : textRules("CODE", config.codeLabel ?? "Mã", { max: config.codeMax }),
         {
+          // Bỏ trống báo MSG01, kể cả ô mã tự cấp
           required: readOnly
             ? "Chưa cấp được mã, xem gợi ý bên dưới"
-            : config.codeAuto
-              ? "Chọn đủ thông tin để được cấp mã"
-              : `Vui lòng nhập ${lowerLabel(config.codeLabel ?? "Mã")}`,
+            : `Vui lòng nhập ${lowerLabel(config.codeLabel ?? "Mã")}`,
           // Chỉ gõ dấu cách cũng tính là trống.
           validate: { blank: (v: unknown) => String(v ?? "").trim() !== "" || `Vui lòng nhập ${lowerLabel(config.codeLabel ?? "Mã")}` },
           ...(config.codePattern
@@ -172,7 +171,7 @@ export function CatalogNameField({ control, config, className }: {
     <FormField
       control={control}
       name="name"
-      rules={mergeRules(textRules(config.nameRule ?? "NAME", config.nameLabel ?? "Tên", { max: config.nameMax }), {
+      rules={mergeRules(textRules(config.nameRule ?? "NAME", config.nameLabel ?? "Tên", { max: config.nameMax, min: config.nameMin }), {
         required: `Vui lòng nhập ${lowerLabel(config.nameLabel ?? "Tên")}`,
         validate: {
           blank: (v: unknown) => String(v ?? "").trim() !== "" || `Vui lòng nhập ${lowerLabel(config.nameLabel ?? "Tên")}`,

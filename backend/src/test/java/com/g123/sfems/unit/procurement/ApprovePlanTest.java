@@ -46,10 +46,10 @@ class ApprovePlanTest extends PlanUnitFixtures {
         givenPlan(plan);
         givenUnpriced(List.of());
         givenAuthor(BAO);
-        p21 = proposal(21L, CODE_21, school(SCHOOL_NTMK, "THPT An Nghĩa"), VoucherStatus.APPROVED, 2027,
-                HUNG, line(211L, "Máy chiếu đa năng", 5, new BigDecimal("15000000"), 5));
-        p22 = proposal(22L, CODE_22, school(SCHOOL_CVA, "THPT An Lạc"), VoucherStatus.APPROVED, 2027,
-                THANH, line(221L, "Bảng tương tác", 2, new BigDecimal("30000000"), 2));
+        p21 = proposal(21L, CODE_21, school(SCHOOL_AN_NGHIA, "THPT An Nghĩa"), VoucherStatus.APPROVED, 2027,
+                NGHIA, line(211L, "Máy chiếu đa năng", 5, new BigDecimal("15000000"), 5));
+        p22 = proposal(22L, CODE_22, school(SCHOOL_AN_LAC, "THPT An Lạc"), VoucherStatus.APPROVED, 2027,
+                DANG, line(221L, "Bảng tương tác", 2, new BigDecimal("30000000"), 2));
         p21.setPlan(plan);
         p22.setPlan(plan);
         // Workflow là mock nên phải tự chuyển phiếu sang Hoàn tất như VoucherWorkflow.complete.
@@ -86,9 +86,9 @@ class ApprovePlanTest extends PlanUnitFixtures {
         verify(workflow).complete(p22, PurchaseProposalService.RESOURCE, MESSAGE);
         assertThat(p21.getStatus()).isEqualTo(VoucherStatus.COMPLETED);
         assertThat(p22.getStatus()).isEqualTo(VoucherStatus.COMPLETED);
-        verify(notifications).notify(eq(NotificationType.VOUCHER_RESULT), eq(HUNG), eq(NotificationLevel.SUCCESS),
+        verify(notifications).notify(eq(NotificationType.VOUCHER_RESULT), eq(NGHIA), eq(NotificationLevel.SUCCESS),
                 contains("đã vào kế hoạch được duyệt"), anyString(), anyString());
-        verify(notifications).notify(eq(NotificationType.VOUCHER_RESULT), eq(THANH), eq(NotificationLevel.SUCCESS),
+        verify(notifications).notify(eq(NotificationType.VOUCHER_RESULT), eq(DANG), eq(NotificationLevel.SUCCESS),
                 contains("đã vào kế hoạch được duyệt"), anyString(), anyString());
         verifyAuthorNotified("Ý kiến: Đồng ý mua sắm");
     }
@@ -142,7 +142,7 @@ class ApprovePlanTest extends PlanUnitFixtures {
     @Test
     @DisplayName("approvePlan UTCID07")
     void utcid07() {
-        loginAs(schoolUser(HUNG, SCHOOL_NTMK));
+        loginAs(schoolUser(NGHIA, SCHOOL_AN_NGHIA));
         inPlan.add(p21);
         expectError(null, "Chỉ lãnh đạo Sở lập kế hoạch mới duyệt được kế hoạch này");
         assertThat(plan.getStatus()).isEqualTo(Status.PENDING);
@@ -194,7 +194,7 @@ class ApprovePlanTest extends PlanUnitFixtures {
         assertThat(p22.getLines().get(0).getPlannedQuantity()).isNull();
         verify(workflow).remark(eq(p22), eq(PurchaseProposalService.RESOURCE), eq(VoucherEvent.Action.RETURN),
                 contains("Không đưa vào kế hoạch"));
-        verify(notifications).notify(eq(NotificationType.VOUCHER_RESULT), eq(THANH), eq(NotificationLevel.WARNING),
+        verify(notifications).notify(eq(NotificationType.VOUCHER_RESULT), eq(DANG), eq(NotificationLevel.WARNING),
                 contains("chưa được đưa vào kế hoạch"), anyString(), anyString());
     }
 }

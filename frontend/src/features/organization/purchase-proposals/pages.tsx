@@ -266,6 +266,7 @@ function PurchaseLinesField({ control, array, schoolId, overlaps, onAdd, normCat
                             fallbackLabel={label || null}
                             placeholder="Vui lòng chọn thiết bị"
                             searchPlaceholder="Tìm theo tên hoặc mã DM thiết bị…"
+                            filters={[{ field: "active", operator: "eq", value: true }]}
                             trigger={trigger}
                             pinCurrent={!!trigger}
                             clearable={!trigger}
@@ -528,7 +529,11 @@ function proposalLineIssue(line: any, index: number, lines: any[]): string | nul
   if (!Number.isInteger(quantity) || quantity <= 0) return "số lượng phải lớn hơn 0";
   if (quantity > numberMax("QUANTITY")) return `số lượng tối đa ${numberMax("QUANTITY").toLocaleString("vi-VN")}`;
   const first = lines.findIndex((l) => l?.catalogId && String(l.catalogId) === String(line.catalogId));
-  return first >= 0 && first < index ? `trùng thiết bị với dòng ${first + 1}, gộp thành một dòng` : null;
+  // MSG18, nêu thêm dòng đầu tiên có thiết bị này.
+  const name = String(line.catalogLabel ?? "").split(" · ").slice(1).join(" · ") || "này";
+  return first >= 0 && first < index
+    ? `thiết bị ${name} xuất hiện hai lần (trùng dòng ${first + 1}) — gộp thành một dòng`
+    : null;
 }
 
 /** Màn lập đề xuất mua sắm. */

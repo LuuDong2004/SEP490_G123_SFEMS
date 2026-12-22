@@ -39,7 +39,7 @@ public final class InventoryFacilityApi {
 
     /** Kết quả kiểm một hạng mục. Không gửi {@code checked} là đã kiểm. */
     public record LineUpdate(FacilityStructure structureFound, FacilityCondition conditionFound, Boolean checked,
-            @Text(value = FieldRule.NOTE, label = "Ghi chú") String note) {
+            @Text(value = FieldRule.NOTE, label = "Ghi chú", max = 255) String note) {
     }
 
     /** Số hạng mục đã ghi vào hồ sơ. */

@@ -54,7 +54,7 @@ public final class InventorySessionApi {
             @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày kiểm kê") LocalDate inventoryDate,
             @Text(value = FieldRule.LONG_TEXT, label = "Tổ kiểm kê", max = 1000) String council,
             @Text(value = FieldRule.LONG_TEXT, label = "Kết luận", max = 2000) String conclusion,
-            @Text(value = FieldRule.PERSON_NAME, label = "Người kết luận", max = 100) String concludedBy,
+            @Text(value = FieldRule.PERSON_NAME, label = "Người kết luận", max = 100, min = 2) String concludedBy,
             @Text(value = FieldRule.NOTE, label = "Ghi chú") String note,
             @Size(max = VoucherLimits.MAX_LINES, message = VoucherLimits.TOO_MANY_LINES) List<@Valid SurplusInput> surplus,
             Map<String, Object> details) implements VoucherRequest {

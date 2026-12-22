@@ -1,6 +1,6 @@
 package com.g123.sfems.module.school.procurement;
 
-import static com.g123.sfems.module.school.procurement.ProcurementFixtures.NTMK;
+import static com.g123.sfems.module.school.procurement.ProcurementFixtures.AN_NGHIA;
 import static com.g123.sfems.module.school.procurement.ProcurementFixtures.SO_HCM;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -60,8 +60,8 @@ abstract class PurchaseProposalServiceTestBase {
         VoucherServiceDeps deps = new VoucherServiceDeps(rowLevel, workflow, schools, principals, entityManager,
                 forms, campus);
         service = spy(new PurchaseProposalService(deps, repository, catalogs, adequacy, intakes));
-        school = ProcurementFixtures.school(NTMK, SO_HCM);
-        when(schools.get(NTMK)).thenReturn(school);
+        school = ProcurementFixtures.school(AN_NGHIA, SO_HCM);
+        when(schools.get(AN_NGHIA)).thenReturn(school);
         when(repository.persist(any())).thenAnswer(inv -> inv.getArgument(0));
         when(adequacy.snapshot(anyLong(), anyLong())).thenReturn(new AdequacyService.Snapshot(3, 10));
     }

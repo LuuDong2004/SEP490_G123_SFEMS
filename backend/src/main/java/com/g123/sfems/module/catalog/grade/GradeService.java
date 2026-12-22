@@ -72,11 +72,16 @@ public class GradeService extends CatalogService<Grade, GradeRequest, GradePatch
         if (item.getEducationLevel() == null || item.getName() == null) {
             return;
         }
-        if (grades.existsByEducationLevelIdAndNameIgnoreCaseAndIdNot(
-                item.getEducationLevel().getId(), item.getName(), selfId == null ? -1L : selfId)) {
-            throw new FieldValidationException("name",
-                    "Khối lớp \"%s\" đã có trong cấp học này".formatted(item.getName()));
-        }
+        // Câu báo theo MSG106, kèm mã của khối đã có.
+        entityManager().createQuery("SELECT g.code FROM Grade g WHERE g.educationLevel.id = :lv"
+                        + " AND lower(g.name) = lower(:name) AND g.id <> :self", String.class)
+                .setParameter("lv", item.getEducationLevel().getId()).setParameter("name", item.getName())
+                .setParameter("self", selfId == null ? -1L : selfId).setMaxResults(1).getResultList().stream()
+                .findFirst().ifPresent(code -> {
+                    throw new FieldValidationException("name",
+                            "Khối lớp tên \"%s\" đã có (mã %s) — đặt tên khác hoặc dùng lại mục đó"
+                                    .formatted(item.getName(), code));
+                });
     }
 
     @Override

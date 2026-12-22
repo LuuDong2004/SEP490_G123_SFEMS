@@ -14,8 +14,6 @@ import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -42,8 +40,8 @@ public final class PurchaseProposalApi {
             IdRef school,
             // Ngày đề xuất do hệ thống đặt, giá trị gửi lên bị bỏ qua.
             LocalDate proposalDate,
-            @Min(value = 2000, message = "Năm ngân sách phải từ 2000 đến 2100")
-            @Max(value = 2100, message = "Năm ngân sách phải từ 2000 đến 2100") Integer budgetYear,
+            // Khoảng năm (MSG54) kiểm ở PurchaseProposalService.validate theo năm của ngày đề xuất.
+            Integer budgetYear,
             @Text(value = FieldRule.REASON, label = "Lý do đề xuất", max = 1000, min = 10) String reason,
             @Text(value = FieldRule.NOTE, label = "Ghi chú") String note,
             @Size(max = VoucherLimits.MAX_LINES, message = VoucherLimits.TOO_MANY_LINES) List<@Valid LineInput> lines,
@@ -54,8 +52,8 @@ public final class PurchaseProposalApi {
             IdRef school,
             // Ngày đề xuất không sửa được, giá trị gửi lên bị bỏ qua.
             LocalDate proposalDate,
-            @Min(value = 2000, message = "Năm ngân sách phải từ 2000 đến 2100")
-            @Max(value = 2100, message = "Năm ngân sách phải từ 2000 đến 2100") Integer budgetYear,
+            // Khoảng năm (MSG54) kiểm ở PurchaseProposalService.validate theo năm của ngày đề xuất.
+            Integer budgetYear,
             @Text(value = FieldRule.REASON, label = "Lý do đề xuất", max = 1000, min = 10) String reason,
             @Text(value = FieldRule.NOTE, label = "Ghi chú") String note,
             @Size(max = VoucherLimits.MAX_LINES, message = VoucherLimits.TOO_MANY_LINES) List<@Valid LineInput> lines,

@@ -34,14 +34,15 @@ import {
   FormMessage,
 } from "@/shared/ui/form";
 import { PlacementField, placementProblem, type PlacementMode } from "@/features/administration/users/placement-field";
-import { placementType, RolePicker, useRolePlacement, type RoleRef } from "@/features/administration/users/role-picker";
+import { placementType, RolePicker, useRoleCodes, useRolePlacement, type RoleRef } from "@/features/administration/users/role-picker";
 import type { ManagingBodyRef } from "@/features/administration/users/managing-body-picker";
 import type { SchoolRef } from "@/features/administration/users/school-picker";
 import { STATUS_OPTIONS, type UserProfile, type UserStatus } from "@/domains/user/types";
 import { StepTitle } from "@/shared/components/voucher/voucher-layout";
 import { PasswordRules } from "@/shared/components/form/password-rules";
-import { passwordOk } from "@/shared/lib/password-policy";
+import { isPrivileged, passwordOk } from "@/shared/lib/password-policy";
 import { inputModeOf, maxLengthOf, mergeRules, textRules } from "@/shared/lib/field-rules";
+import { notBlank } from "@/features/administration/not-blank";
 
 /** Dữ liệu gửi khi tạo tài khoản, khớp `UserRequest` ở backend. */
 type UserFormValues = {
@@ -107,6 +108,9 @@ export const UserCreate = () => {
 
   const placement = useRolePlacement(form.watch("school"), form.watch("managingBody"));
   const [placementMode, setPlacementMode] = useState<PlacementMode>("school");
+  // Vai quyết định độ dài mật khẩu. Chưa chọn vai thì tài khoản Sở, quản trị tính theo mức 12 ký tự.
+  const roleCodes = useRoleCodes(form.watch("roles"));
+  const privileged = roleCodes.length ? isPrivileged(roleCodes) : placementMode !== "school";
   const [placementError, setPlacementError] = useState<string | null>(null);
   const profileKind: ProfileKind = placementMode === "school" ? "school" : placementMode === "body" ? "agency" : "system";
   // Tài khoản trường có tên <mã trường>.<tên>. Ô tên đăng nhập hiện sẵn tiền tố.
@@ -117,6 +121,8 @@ export const UserCreate = () => {
     queryOptions: { enabled: placementMode === "school" && schoolId != null },
   });
   const prefix = placementMode === "school" && schoolId != null && pickedSchool?.code ? loginPrefix(pickedSchool.code) : null;
+  // Tối đa 100 ký tự kể cả tiền tố mã trường (R3 1.2.1).
+  const usernameMax = prefix ? Math.max(1, 100 - prefix.length - 1) : 100;
 
   function onSubmit(values: UserFormValues) {
     const problem = placementProblem(placementMode, values.school, values.managingBody);
@@ -133,7 +139,7 @@ export const UserCreate = () => {
           <FormField
             control={form.control}
             name="fullName"
-            rules={mergeRules(textRules("PERSON_NAME", "Họ tên", { min: 2 }), { required: "Vui lòng nhập họ tên" })}
+            rules={mergeRules(textRules("PERSON_NAME", "Họ tên", { min: 2 }), { required: "Vui lòng nhập họ tên", validate: notBlank("Vui lòng nhập họ tên") })}
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Họ tên</FormLabel>
@@ -148,8 +154,9 @@ export const UserCreate = () => {
           <FormField
             control={form.control}
             name="username"
-            rules={mergeRules(textRules("USERNAME", "Tên đăng nhập", { max: 100 }), {
+            rules={mergeRules(textRules("USERNAME", "Tên đăng nhập", { max: usernameMax }), {
               required: "Vui lòng nhập tên đăng nhập",
+                validate: notBlank("Vui lòng nhập tên đăng nhập"),
               minLength: { value: 3, message: "Tên đăng nhập tối thiểu 3 ký tự" },
             })}
             render={({ field }) => (
@@ -163,7 +170,7 @@ export const UserCreate = () => {
                     </span>
                   ) : null}
                   <FormControl>
-                    <Input {...field} value={field.value ?? ""} placeholder="nguyenvana" autoComplete="off" maxLength={maxLengthOf("USERNAME", 100)}
+                    <Input {...field} value={field.value ?? ""} placeholder="nguyenvana" autoComplete="off" maxLength={usernameMax}
                       className={prefix ? "rounded-s-none" : undefined} />
                   </FormControl>
                 </div>
@@ -180,7 +187,7 @@ export const UserCreate = () => {
           <FormField
             control={form.control}
             name="email"
-            rules={mergeRules(textRules("EMAIL", "Email"), { required: "Vui lòng nhập email" })}
+            rules={mergeRules(textRules("EMAIL", "Email"), { required: "Vui lòng nhập email", validate: notBlank("Vui lòng nhập email") })}
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Email</FormLabel>
@@ -204,7 +211,7 @@ export const UserCreate = () => {
             control={form.control}
             name="password"
             rules={{
-              validate: (v: string) => !v || passwordOk(v) || "Mật khẩu chưa đủ các yêu cầu bên dưới",
+              validate: (v: string) => !v || passwordOk(v, privileged) || "Mật khẩu chưa đủ các yêu cầu bên dưới",
             }}
             render={({ field }) => (
               <FormItem>
@@ -222,7 +229,7 @@ export const UserCreate = () => {
                   thì bạn tự giao cho họ — lưu xong không xem lại được.
                 </FormHint>
                 <FormMessage />
-                {field.value ? <PasswordRules value={field.value} className="pt-1" /> : null}
+                {field.value ? <PasswordRules value={field.value} privileged={privileged} className="pt-1" /> : null}
               </FormItem>
             )}
           />
@@ -278,7 +285,7 @@ export const UserCreate = () => {
           rules={{
             validate: (value) =>
               (Array.isArray(value) && value.length > 0) ||
-              "Chọn ít nhất một vai trò",
+              "Vui lòng chọn vai trò",
           }}
           render={({ field }) => (
             <FormItem className="gap-4">

@@ -24,16 +24,16 @@ import org.springframework.test.util.ReflectionTestUtils;
  *
  * <pre>
  * Sở        1   Sở GD&amp;ĐT TP.HCM            2   Sở GD&amp;ĐT Hà Nội
- * Trường  101   THPT Nguyễn Thị Minh Khai (Sở 1)
- *         102   THPT Lê Quý Đôn (Sở 1)
+ * Trường 1503   THPT An Nghĩa (Sở 1)
+ *         102   THPT An Lạc (Sở 1)
  *         201   THPT Chu Văn An (Sở 2)
- * Cơ sở     5   Cơ sở Lý Chính Thắng        6   Cơ sở Bà Huyện Thanh Quan   (của trường 101)
+ * Cơ sở     5   Cơ sở 1        6   Cơ sở 2   (của trường 1503)
  * Thiết bị 11   Máy chiếu đa năng          12   Bảng tương tác thông minh
- * Người   1201  Nguyễn Văn Hùng   – cán bộ thiết bị THPT Nguyễn Thị Minh Khai (người lập đề xuất)
- *         1202  Lê Thị Mai        – Hiệu trưởng THPT Nguyễn Thị Minh Khai
- *         1203  Ngô Thanh Hà      – Phó hiệu trưởng, cơ sở Lý Chính Thắng
- *         1301  Phạm Minh Tuấn    – Hiệu trưởng THPT Lê Quý Đôn
- *         1302  Trần Thị Thanh    – cán bộ thiết bị THPT Lê Quý Đôn
+ * Người   1201  Nguyễn Vũ Nghĩa   – cán bộ thiết bị THPT An Nghĩa (người lập đề xuất)
+ *         1202  Trần Ngọc Tú        – Hiệu trưởng THPT An Nghĩa
+ *         1203  Ngô Thanh Hà      – Phó hiệu trưởng, cơ sở 1
+ *         1301  Lê Bảo Nam    – Hiệu trưởng THPT An Lạc
+ *         1302  Phan Tuấn Đăng    – cán bộ thiết bị THPT An Lạc
  *          501  Trần Quốc Bảo     – Chuyên viên Sở GD&amp;ĐT TP.HCM
  *          502  Võ Thị Thu        – Phó Giám đốc Sở GD&amp;ĐT TP.HCM
  *          601  Đỗ Hoàng Long     – Chuyên viên Sở GD&amp;ĐT Hà Nội
@@ -47,22 +47,23 @@ public final class ProcurementFixtures {
 
     public static final long SO_HCM = 1L;
     public static final long SO_HN = 2L;
-    public static final long NTMK = 101L;
-    public static final long LQD = 102L;
+    public static final long AN_NGHIA = 1503L;
+    public static final long AN_LAC = 102L;
     public static final long CVA = 201L;
-    public static final long CS_LY_CHINH_THANG = 5L;
-    public static final long CS_BA_HUYEN_THANH_QUAN = 6L;
+    public static final long CS_1 = 5L;
+    public static final long CS_2 = 6L;
     public static final long MAY_CHIEU = 11L;
     public static final long BANG_TUONG_TAC = 12L;
-    public static final long U_HUNG = 1201L;
-    public static final long U_THANH = 1302L;
+    public static final long U_NGHIA = 1201L;
+    public static final long U_DANG = 1302L;
     /** Ngày hệ thống trong mọi test (ngày đề xuất / ngày lập kế hoạch do hệ thống đặt theo ngày này). */
     public static final LocalDate HOM_NAY = LocalDate.of(2026, 11, 23);
     public static final String PLAN_TITLE = "Kế hoạch mua sắm thiết bị năm 2027";
 
     private static final Map<Long, String> BODY_NAMES = Map.of(SO_HCM, "Sở GD&ĐT TP.HCM", SO_HN, "Sở GD&ĐT Hà Nội");
-    private static final Map<Long, String> SCHOOL_NAMES = Map.of(NTMK, "THPT Nguyễn Thị Minh Khai",
-            LQD, "THPT Lê Quý Đôn", CVA, "THPT Chu Văn An");
+    private static final Map<Long, String> SCHOOL_NAMES = Map.of(AN_NGHIA, "THPT An Nghĩa",
+            AN_LAC, "THPT An Lạc", CVA, "THPT Chu Văn An");
+    private static final Map<Long, String> SCHOOL_CODES = Map.of(AN_NGHIA, "79000786", AN_LAC, "79000805", CVA, "01000201");
     private static final Map<Long, String> CATALOG_NAMES = Map.of(MAY_CHIEU, "Máy chiếu đa năng",
             BANG_TUONG_TAC, "Bảng tương tác thông minh");
 
@@ -86,6 +87,7 @@ public final class ProcurementFixtures {
         School school = mock(School.class);
         lenient().when(school.getId()).thenReturn(schoolId);
         lenient().when(school.getName()).thenReturn(SCHOOL_NAMES.getOrDefault(schoolId, "THPT " + schoolId));
+        lenient().when(school.getCode()).thenReturn(SCHOOL_CODES.get(schoolId));
         DepartmentOfEducation body = bodyId == null ? null : body(bodyId);
         lenient().when(school.getDepartmentOfEducation()).thenReturn(body);
         return school;
@@ -117,7 +119,7 @@ public final class ProcurementFixtures {
         PurchaseProposal p = withId(new PurchaseProposal(), id);
         p.setSchool(school);
         p.setStatus(status);
-        p.setCode("MS-2027-" + String.format("%03d", id));
+        p.setCode("MS-" + SCHOOL_CODES.getOrDefault(school.getId(), "79000000") + "-26-" + String.format("%04d", id));
         p.setProposalDate(HOM_NAY);
         p.setBudgetYear(2027);
         p.replaceLines(List.of(lines));
@@ -134,24 +136,24 @@ public final class ProcurementFixtures {
         return plan;
     }
 
-    /** Nguyễn Văn Hùng, cán bộ thiết bị THPT Nguyễn Thị Minh Khai. */
+    /** Nguyễn Vũ Nghĩa, cán bộ thiết bị THPT An Nghĩa. */
     public static RowLevelPrincipal canBoThietBi() {
-        return schoolAccount(U_HUNG, NTMK, null);
+        return schoolAccount(U_NGHIA, AN_NGHIA, null);
     }
 
-    /** Lê Thị Mai, Hiệu trưởng THPT Nguyễn Thị Minh Khai. */
+    /** Trần Ngọc Tú, Hiệu trưởng THPT An Nghĩa. */
     public static RowLevelPrincipal hieuTruong() {
-        return schoolAccount(1202L, NTMK, null);
+        return schoolAccount(1202L, AN_NGHIA, null);
     }
 
-    /** Ngô Thanh Hà, Phó hiệu trưởng THPT Nguyễn Thị Minh Khai, chỉ quản lý cơ sở Lý Chính Thắng. */
+    /** Ngô Thanh Hà, Phó hiệu trưởng THPT An Nghĩa, chỉ quản lý cơ sở 1. */
     public static RowLevelPrincipal phoHieuTruongCoSo() {
-        return schoolAccount(1203L, NTMK, CS_LY_CHINH_THANG);
+        return schoolAccount(1203L, AN_NGHIA, CS_1);
     }
 
-    /** Phạm Minh Tuấn, Hiệu trưởng THPT Lê Quý Đôn. */
-    public static RowLevelPrincipal hieuTruongLeQuyDon() {
-        return schoolAccount(1301L, LQD, null);
+    /** Lê Bảo Nam, Hiệu trưởng THPT An Lạc. */
+    public static RowLevelPrincipal hieuTruongAnLac() {
+        return schoolAccount(1301L, AN_LAC, null);
     }
 
     /** Trần Quốc Bảo, Chuyên viên Sở GD&amp;ĐT TP.HCM. */
