@@ -58,9 +58,10 @@ export const SchoolShow = () => {
 
   return (
     <ShowView>
-      {/* Cơ quan quản lý xem tình trạng hồ sơ năm học của trường qua nút nhỏ cạnh tiêu đề. Tài khoản trường dùng tab
-          "Năm học". */}
-      <ShowViewHeader meta={record?.id != null && currentPortal() !== "school" ? <SchoolYearStatus schoolId={Number(record.id)} /> : undefined} />
+      <ShowViewHeader />
+      {/* Cơ quan quản lý thấy tình trạng hồ sơ năm học của trường ở popup góc dưới, đóng được. Tài khoản trường dùng
+          tab "Năm học". */}
+      {record?.id != null && currentPortal() !== "school" ? <SchoolYearStatus schoolId={Number(record.id)} /> : null}
       {(query.isError || statsQuery.isError) && !stats ? (
         <QueryError
           error={query.error ?? statsQuery.error}
