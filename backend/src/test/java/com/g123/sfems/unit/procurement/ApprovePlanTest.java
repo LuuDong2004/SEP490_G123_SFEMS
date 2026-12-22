@@ -46,9 +46,9 @@ class ApprovePlanTest extends PlanUnitFixtures {
         givenPlan(plan);
         givenUnpriced(List.of());
         givenAuthor(BAO);
-        p21 = proposal(21L, CODE_21, school(SCHOOL_NTMK, "THPT Nguyễn Thị Minh Khai"), VoucherStatus.APPROVED, 2027,
+        p21 = proposal(21L, CODE_21, school(SCHOOL_NTMK, "THPT An Nghĩa"), VoucherStatus.APPROVED, 2027,
                 HUNG, line(211L, "Máy chiếu đa năng", 5, new BigDecimal("15000000"), 5));
-        p22 = proposal(22L, CODE_22, school(SCHOOL_CVA, "THPT Chu Văn An"), VoucherStatus.APPROVED, 2027,
+        p22 = proposal(22L, CODE_22, school(SCHOOL_CVA, "THPT An Lạc"), VoucherStatus.APPROVED, 2027,
                 THANH, line(221L, "Bảng tương tác", 2, new BigDecimal("30000000"), 2));
         p21.setPlan(plan);
         p22.setPlan(plan);

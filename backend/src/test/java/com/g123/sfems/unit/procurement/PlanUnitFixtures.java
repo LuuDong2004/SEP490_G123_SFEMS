@@ -63,9 +63,9 @@ abstract class PlanUnitFixtures {
     static final long THU = 300L;
     /** Bùi Thanh Hương, Phó Giám đốc Sở GD&amp;ĐT Hà Nội. */
     static final long HUONG = 310L;
-    /** Nguyễn Văn Hùng, cán bộ thiết bị THPT Nguyễn Thị Minh Khai. */
+    /** Nguyễn Vũ Nghĩa, cán bộ thiết bị THPT An Nghĩa. */
     static final long HUNG = 401L;
-    /** Trần Thị Thanh, người trình đề xuất thứ hai. */
+    /** Phan Tuấn Đăng, cán bộ thiết bị THPT An Lạc (người trình đề xuất thứ hai). */
     static final long THANH = 402L;
     /** Hoàng Văn Nam, quản trị viên hệ thống. */
     static final long NAM = 1L;

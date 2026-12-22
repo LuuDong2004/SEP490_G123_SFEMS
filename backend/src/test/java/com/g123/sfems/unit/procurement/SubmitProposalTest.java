@@ -155,7 +155,7 @@ class SubmitProposalTest extends ProposalUnitFixtures {
     @Test
     @DisplayName("submitProposal UTCID10")
     void utcid10() {
-        school = school(SCHOOL_ID, "THPT Nguyễn Thị Minh Khai", null);
+        school = school(SCHOOL_ID, "THPT An Nghĩa", null);
         PurchaseProposal p = draft();
         serviceFinds(p);
 
@@ -182,7 +182,7 @@ class SubmitProposalTest extends ProposalUnitFixtures {
     @Test
     @DisplayName("submitProposal UTCID12")
     void utcid12() {
-        school = school(SCHOOL_ID, "THPT Nguyễn Thị Minh Khai", null);
+        school = school(SCHOOL_ID, "THPT An Nghĩa", null);
         PurchaseProposal p = draft();
         serviceFinds(p);
 

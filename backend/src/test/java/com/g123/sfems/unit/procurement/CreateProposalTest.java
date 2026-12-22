@@ -178,7 +178,7 @@ class CreateProposalTest extends ProposalUnitFixtures {
 
         assertThat(p.getStatus()).isEqualTo(VoucherStatus.DRAFT);
         assertThat(p.getSchool()).isSameAs(school);
-        assertThat(p.getSchool().getName()).isEqualTo("THPT Nguyễn Thị Minh Khai");
+        assertThat(p.getSchool().getName()).isEqualTo("THPT An Nghĩa");
         assertThat(p.getLines()).isEmpty();
     }
 

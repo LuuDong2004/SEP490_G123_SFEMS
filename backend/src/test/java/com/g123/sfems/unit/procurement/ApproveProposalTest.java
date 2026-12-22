@@ -149,7 +149,7 @@ class ApproveProposalTest extends ProposalUnitFixtures {
     @Test
     @DisplayName("approveProposal UTCID09")
     void utcid09() {
-        school = school(SCHOOL_ID, "THPT Nguyễn Thị Minh Khai", null);
+        school = school(SCHOOL_ID, "THPT An Nghĩa", null);
         loginAs(principalOfSchool());
         PurchaseProposal p = pendingAt(ApprovalStep.SCHOOL);
 
