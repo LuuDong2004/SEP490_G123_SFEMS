@@ -11,8 +11,8 @@ import { useYearProfile } from "./profile";
 import { yearLabel, useSchoolYear } from "@/shared/hooks/use-school-year";
 
 /**
- * Tình trạng hồ sơ năm học của một trường, hiện đầu trang trường khi cơ quan quản lý xem: đang khai hay đã xác
- * nhận, điểm trường nào còn thiếu gì.
+ * Tình trạng hồ sơ năm học của một trường, là nút nhỏ cạnh tiêu đề trang trường khi cơ quan quản lý xem. Bấm mở popup:
+ * đang khai hay đã xác nhận, bao nhiêu điểm trường đủ dữ liệu, điểm trường nào còn thiếu gì.
  * Chỉ xem, khai và xác nhận là việc của trường.
  */
 export function SchoolYearStatus({ schoolId }: { schoolId: number; schoolName?: string }) {
@@ -26,49 +26,57 @@ export function SchoolYearStatus({ schoolId }: { schoolId: number; schoolName?: 
   const todoCount = missing.reduce((n, c) => n + c.todos.length, 0);
 
   return (
-    <div className="bg-card shadow-e1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-4 py-2.5 text-sm">
-      <CalendarCheck className="text-muted-foreground size-4" />
-      <span className="font-medium">Hồ sơ năm học {yearLabel(year)}</span>
-      {isLoading ? <Loader2 className="text-muted-foreground size-4 animate-spin" /> : p ? (
-        <>
-          <Badge variant={PROFILE_STATUS_VARIANTS[p.status]}>{PROFILE_STATUS_LABELS[p.status]}</Badge>
-          {p.status === "CONFIRMED" ? (
-            <span className="text-muted-foreground tabular-nums">
-              {p.confirmedAt}{p.confirmedBy ? ` · ${p.confirmedBy}` : ""}{p.editedAt ? ` · sửa lần cuối ${p.editedAt}` : ""}
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" size="sm" className="h-8 gap-2 font-normal">
+          <CalendarCheck className="text-muted-foreground" />
+          Năm học {yearLabel(year)}
+          {isLoading ? <Loader2 className="text-muted-foreground animate-spin" /> : p ? (
+            <Badge variant={PROFILE_STATUS_VARIANTS[p.status]}>{PROFILE_STATUS_LABELS[p.status]}</Badge>
+          ) : null}
+          {todoCount > 0 ? (
+            <span className="text-warning-text inline-flex items-center gap-1">
+              <CircleAlert className="size-3.5" />
+              Thiếu {todoCount}
             </span>
           ) : null}
-          <span className="text-muted-foreground tabular-nums">{ready}/{p.campuses.length} điểm trường đủ dữ liệu</span>
-        </>
-      ) : <span className="text-muted-foreground">Chưa có dữ liệu</span>}
-      {/* Việc còn thiếu gom vào một nút nhỏ, bấm mới mở danh sách, không chiếm thêm một dải trên trang. */}
-      {todoCount > 0 ? (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="text-warning-text h-7 px-2">
-              <CircleAlert />
-              Còn thiếu {todoCount}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-auto max-w-sm p-3 text-sm">
-            <p className="mb-1.5 font-medium">Còn thiếu</p>
-            <ul className="text-muted-foreground space-y-1 text-xs">
-              {missing.map((c) => (
-                <li key={c.campusId ?? c.campusName}>
-                  {p!.campuses.length > 1 ? <span className="text-foreground font-medium">{c.campusName}: </span> : null}
-                  {c.todos.map((t) => t.text).join(" · ")}
-                </li>
-              ))}
-            </ul>
-          </PopoverContent>
-        </Popover>
-      ) : null}
-      <span className="flex-1" />
-      <Button asChild type="button" variant="ghost" size="sm">
-        <Link to={`/equipment-minimum?school=${schoolId}`}>
-          <Gauge />
-          Chuẩn tối thiểu
-        </Link>
-      </Button>
-    </div>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto max-w-sm space-y-2 p-3 text-sm">
+        <p className="font-medium">Hồ sơ năm học {yearLabel(year)}</p>
+        {p ? (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={PROFILE_STATUS_VARIANTS[p.status]}>{PROFILE_STATUS_LABELS[p.status]}</Badge>
+              <span className="text-muted-foreground tabular-nums">{ready}/{p.campuses.length} điểm trường đủ dữ liệu</span>
+            </div>
+            {p.status === "CONFIRMED" ? (
+              <p className="text-muted-foreground text-xs tabular-nums">
+                {p.confirmedAt}{p.confirmedBy ? ` · ${p.confirmedBy}` : ""}{p.editedAt ? ` · sửa lần cuối ${p.editedAt}` : ""}
+              </p>
+            ) : null}
+            {todoCount > 0 ? (
+              <div>
+                <p className="text-warning-text mb-1 font-medium">Còn thiếu {todoCount}</p>
+                <ul className="text-muted-foreground space-y-1 text-xs">
+                  {missing.map((c) => (
+                    <li key={c.campusId ?? c.campusName}>
+                      {p.campuses.length > 1 ? <span className="text-foreground font-medium">{c.campusName}: </span> : null}
+                      {c.todos.map((t) => t.text).join(" · ")}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </>
+        ) : isLoading ? null : <p className="text-muted-foreground">Chưa có dữ liệu</p>}
+        <Button asChild type="button" variant="ghost" size="sm" className="-ml-2">
+          <Link to={`/equipment-minimum?school=${schoolId}`}>
+            <Gauge />
+            Chuẩn tối thiểu
+          </Link>
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 }
