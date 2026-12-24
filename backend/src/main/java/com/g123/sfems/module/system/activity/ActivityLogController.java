@@ -22,11 +22,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code GET /api/activity_logs} — lịch sử đăng nhập, đăng xuất của tài khoản, mới nhất trước (HT-04). Chỉ đọc.
- * Nhật ký hoạt động nói chung ngoài phạm vi (Báo cáo 1, LI-08): máy chủ chỉ trả dòng của {@code auth}.
- *
- * <p>Lọc được theo người ({@code actorName}), tài nguyên, thao tác, mã trạng
- * thái và khoảng ngày; {@code q} tìm trong đường dẫn và tên người.
+ * Lịch sử đăng nhập, đăng xuất của tài khoản ({@code GET /api/activity_logs}), mới nhất trước, chỉ đọc.
+ * Luôn chỉ trả các dòng có {@code resource = auth}, các dòng khác nằm ngoài phạm vi màn hình.
  */
 @RestController
 @RequestMapping("/api/activity_logs")
@@ -70,7 +67,7 @@ public class ActivityLogController {
                 case "actorName" -> (root, q, cb) ->
                         ListParams.foldedLike(cb, root.get("actorName"), c.value());
                 case "resource", "action", "method" -> (root, q, cb) -> cb.equal(root.get(c.field()), c.value());
-                // Lịch sử đăng nhập của MỘT tài khoản — lần đăng nhập thành công mang id người làm.
+                // Lịch sử đăng nhập của một tài khoản.
                 case "actorId" -> actorIdSpec(c.value());
                 case "statusCode" -> statusSpec(c);
                 case "createdAt" -> dateSpec(c);
@@ -99,7 +96,7 @@ public class ActivityLogController {
         }
     }
 
-    /** Ngày theo giờ Việt Nam: "hôm nay" của người đọc nhật ký, không phải của máy chủ. */
+    /** Lọc theo ngày giờ Việt Nam, không theo múi giờ của máy chủ. */
     private static Specification<ActivityLog> dateSpec(ListParams.Criterion c) {
         LocalDate day;
         try {

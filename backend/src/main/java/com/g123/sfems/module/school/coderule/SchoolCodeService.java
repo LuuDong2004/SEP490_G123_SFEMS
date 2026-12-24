@@ -5,6 +5,7 @@ import com.g123.sfems.domain.school.base.SchoolOwnedEntity;
 import com.g123.sfems.domain.school.coderule.SchoolCodeRule;
 import com.g123.sfems.module.organization.school.service.SchoolService;
 import com.g123.sfems.shared.exception.FieldValidationException;
+import com.g123.sfems.shared.validation.FieldRule;
 import jakarta.persistence.Table;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,22 +18,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Mã tự sinh cho dữ liệu trường tự lập — phòng, khối nhà, cơ sở, cán bộ — theo quy tắc của TỪNG
- * trường ({@link SchoolCodeRule}), không có thì theo mặc định.
- *
- * <p><b>Không có bộ đếm.</b> Số kế tiếp = số lớn nhất đang có cùng ký hiệu đầu + 1, không nhỏ hơn
- * số bắt đầu. Xem trước ({@link #next}) và lúc lưu ({@link #resolveOnCreate}) đều tính lại từ dữ
- * liệu, nên mã gõ tay, mã nhập từ tệp hay một dòng bị xoá không làm lệch gì. Hai người lưu cùng lúc
- * ra cùng một số thì unique {@code (school_id, code)} của bảng chặn người sau (409) — hiếm, và bấm
- * lưu lại là ra số mới.
- *
- * <p>Mặc định theo "Tùy chỉnh mã danh mục tự động" của bản Jmix: phòng PH0001, cán bộ CB0001 —
- * ký hiệu + số thứ tự liên tục; khối nhà NHA-01, cơ sở CS01 (Jmix không có hai loại này).
+ * Sinh mã cho phòng, khối nhà, cơ sở, cán bộ, tổ bộ môn theo quy tắc của từng trường ({@link SchoolCodeRule}) hoặc mặc
+ * định. Không có bộ đếm: số kế tiếp = số lớn nhất đang có cùng ký hiệu đầu + 1, không nhỏ hơn số bắt đầu.
  */
 @Service
 public class SchoolCodeService {
 
-    /** Bảng của từng loại — tên bảng cũng là tên resource. Danh sách đóng: tên đi thẳng vào SQL. */
+    /** Các loại được sinh mã. Khoá là tên bảng, được ghép thẳng vào SQL nên phải là danh sách cố định. */
     public static final Map<String, String> TARGETS = new LinkedHashMap<>();
 
     static {
@@ -55,11 +47,11 @@ public class SchoolCodeService {
         this.jdbc = jdbc;
     }
 
-    /** Quy tắc đang áp cho một loại: của trường, hoặc mặc định ({@code custom = false}). */
+    /** Quy tắc đang áp cho một loại. {@code custom = false} là quy tắc mặc định. */
     public record Effective(String target, String label, String prefix, int numberLength, int startNumber, boolean custom) {
     }
 
-    /** Quy tắc kèm mã kế tiếp của trường lúc này — cho màn quản lý quy tắc. */
+    /** Quy tắc kèm mã kế tiếp, cho màn quản lý quy tắc. */
     public record RuleView(
             String target, String label, String prefix, int numberLength, int startNumber, boolean custom, String next) {
     }
@@ -95,6 +87,19 @@ public class SchoolCodeService {
         if (start < 0) {
             throw new FieldValidationException("startNumber", "Số bắt đầu không được âm");
         }
+        // Số bắt đầu không được dài hơn phần số, vd. phần số 2 chữ số mà bắt đầu từ 100.
+        int top = (int) Math.pow(10, length) - 1;
+        if (start > top) {
+            throw new FieldValidationException("startNumber",
+                    "Số bắt đầu tối đa %d với phần số %d chữ số".formatted(top, length));
+        }
+        // Mã sinh ra phải vừa độ dài ô mã của loại đó, không thì bị chặn lúc lưu bản ghi.
+        int max = codeMax(target);
+        int used = (cleaned == null ? 0 : cleaned.length()) + length;
+        if (used > max) {
+            throw new FieldValidationException("prefix", "Ký hiệu cộng phần số dài %d ký tự — mã %s tối đa %d ký tự"
+                    .formatted(used, TARGETS.get(target).toLowerCase(Locale.ROOT), max));
+        }
         SchoolCodeRule rule = rules.findBySchoolIdAndTarget(schoolId, target).orElseGet(SchoolCodeRule::new);
         rule.setSchool(school);
         rule.setTarget(target);
@@ -105,7 +110,7 @@ public class SchoolCodeService {
         return view(schoolId, effective(target, rule));
     }
 
-    /** Bỏ quy tắc riêng — trường quay về cách đặt mặc định. */
+    /** Xoá quy tắc riêng, trường quay về quy tắc mặc định. */
     @Transactional
     public RuleView reset(Long schoolId, String target) {
         requireTarget(target);
@@ -117,7 +122,7 @@ public class SchoolCodeService {
 
     // ------------------------------------------------------------------ cấp mã
 
-    /** Mã kế tiếp để điền sẵn form — không giữ chỗ gì. */
+    /** Mã kế tiếp để điền sẵn form, không giữ chỗ. */
     @Transactional(readOnly = true)
     public String next(Long schoolId, String target) {
         requireTarget(target);
@@ -126,9 +131,8 @@ public class SchoolCodeService {
     }
 
     /**
-     * Mã sẽ lưu cho bản ghi mới: để trống thì cấp mã kế tiếp; có mã thì giữ đúng mã đó — và mã đã có
-     * trong trường thì BÁO TRÙNG ngay ở ô Mã, kèm mã kế tiếp còn trống. Không lặng lẽ đổi sang số khác:
-     * người dùng phải thấy mã mình lưu ra sao (trước đây mã trùng được tự nhảy số, không một lời báo).
+     * Mã sẽ lưu cho bản ghi mới. Để trống thì cấp mã kế tiếp, nhập mã đã có trong trường thì báo trùng kèm mã còn
+     * trống.
      */
     public String resolveOnCreate(SchoolOwnedEntity item, String requested) {
         String target = targetOf(item);
@@ -136,9 +140,7 @@ public class SchoolCodeService {
             return requested;
         }
         Long schoolId = item.getSchool().getId();
-        // Không có bộ đếm, nên hai lần tạo song song cùng đọc một "số lớn nhất" và cùng ra PH0013 — người sau vấp
-        // unique và nhận 409 chung chung. Khoá tư vấn theo (loại, trường) tới hết giao dịch: lần sau chờ lần trước
-        // commit rồi mới tính, nên thấy mã vừa cấp. Chỉ khoá một loại của một trường, không chặn gì khác.
+        // Khoá theo (loại, trường) tới hết giao dịch, để hai lần tạo song song không cùng tính ra một số.
         jdbc.queryForList("SELECT 1 FROM pg_advisory_xact_lock(hashtext(?), ?)", Integer.class,
                 "school_code:" + target, Math.toIntExact(schoolId));
         String fresh = compute(schoolId, target);
@@ -177,7 +179,7 @@ public class SchoolCodeService {
     }
 
     private List<String> codesStartingWith(Long schoolId, String target, String prefix) {
-        // `target` đã qua requireTarget / targetOf — chỉ là một trong các tên bảng cố định của TARGETS.
+        // target chỉ là một trong các tên bảng cố định của TARGETS nên ghép thẳng vào SQL được.
         return jdbc.queryForList(
                 "SELECT upper(code) FROM " + target + " WHERE school_id = ? AND upper(code) LIKE ? ESCAPE '\\'",
                 String.class,
@@ -205,6 +207,14 @@ public class SchoolCodeService {
         Table table = item.getClass().getAnnotation(Table.class);
         String name = table == null ? null : table.name();
         return name != null && TARGETS.containsKey(name) ? name : null;
+    }
+
+    /** Độ dài tối đa của mã theo từng loại, phải khớp form và service của loại đó. */
+    public static int codeMax(String target) {
+        return switch (target) {
+            case "rooms", "staff" -> 20;
+            default -> FieldRule.CODE.max();
+        };
     }
 
     private static void requireTarget(String target) {

@@ -22,18 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/**
- * {@code /api/data_transfer} — nhập dữ liệu hàng loạt và xuất toàn bộ dữ liệu.
- *
- * <ul>
- *   <li>{@code GET /targets} — các loại dữ liệu nhập được, kèm cột;</li>
- *   <li>{@code GET /templates/{target}} — tệp mẫu .xlsx;</li>
- *   <li>{@code POST /imports/{target}/preview} — đọc và kiểm tra, không ghi;</li>
- *   <li>{@code POST /imports/{target}} — nhập thật, tất cả hoặc không gì;</li>
- *   <li>{@code GET /export} — toàn bộ dữ liệu trong phạm vi, một tệp .zip. Nhật ký
- *       hoạt động ghi lại mỗi lần xuất.</li>
- * </ul>
- */
+/** API nhập dữ liệu hàng loạt từ tệp và xuất toàn bộ dữ liệu {@code /api/data_transfer}. */
 @RestController
 @RequestMapping("/api/data_transfer")
 public class DataTransferController {
@@ -82,9 +71,8 @@ public class DataTransferController {
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('data_transfer:export')")
     public void export(HttpServletResponse response) throws IOException {
-        // Ghi thẳng ra response, không dựng cả tệp trong bộ nhớ trước (DataExportService). Chạy trên luồng của
-        // request chứ không StreamingResponseBody: luồng async bị cắt ở hạn async-timeout của Tomcat (30 giây),
-        // còn xuất toàn ngành có thể lâu hơn nhiều.
+        // Ghi thẳng ra response trên luồng của request. Không dùng StreamingResponseBody vì nó bị cắt ở hạn async-timeout
+        // của Tomcat (30 giây), trong khi xuất toàn ngành có thể lâu hơn.
         response.setContentType("application/zip");
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                 .filename("Dữ liệu thiết bị - " + LocalDate.now() + ".zip", StandardCharsets.UTF_8).build().toString());
@@ -93,10 +81,10 @@ public class DataTransferController {
 
     private static byte[] bytes(MultipartFile file) {
         if (file.isEmpty()) {
-            throw new FieldValidationException("file", "Chọn tệp để nhập");
+            throw new FieldValidationException("file", "Vui lòng chọn tệp để nhập");
         }
         if (file.getSize() > MAX_UPLOAD) {
-            throw new FieldValidationException("file", "Tệp lớn hơn 10 MB — chia nhỏ ra");
+            throw new FieldValidationException("file", "Tệp tối đa 10 MB");
         }
         try {
             return file.getBytes();

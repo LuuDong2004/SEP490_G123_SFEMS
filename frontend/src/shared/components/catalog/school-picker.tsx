@@ -17,9 +17,8 @@ type Level = { id: number; name: string };
 const ALL = "__all";
 
 /**
- * Chọn MỘT trường bằng hộp thoại có ô tìm, lọc cấp học và bảng phân trang — thay cho danh sách xổ xuống chỉ có
- * tên: với hơn nghìn trường, danh sách xổ xuống chỉ hiện vài chục trường đầu và không phân biệt được hai trường
- * trùng tên. Mỗi dòng hiện mã, cấp học và cơ quan quản lý. Tìm ở máy chủ, trong phạm vi người xem thấy.
+ * Ô chọn một trường bằng hộp thoại có tìm kiếm, lọc cấp học và phân trang. Tìm ở backend, trong phạm vi
+ * người dùng được xem.
  */
 export function SchoolPickerField({ value, onChange, placeholder = "Vui lòng chọn trường", invalid }: {
   value: { id: number; name: string } | null;
@@ -54,7 +53,7 @@ function SchoolPickerDialog({ selectedId, onPick, onClose }: {
   const [level, setLevel] = useState(ALL);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  // Gõ xong mới tìm — không hỏi máy chủ theo từng phím.
+  // Chờ ngừng gõ 300ms rồi mới tìm.
   useEffect(() => {
     const timer = setTimeout(() => { setSearch(term.trim()); setPage(1); }, 300);
     return () => clearTimeout(timer);
@@ -68,7 +67,7 @@ function SchoolPickerDialog({ selectedId, onPick, onClose }: {
   });
   const { result, query } = useList<School>({
     resource: "schools",
-    // Trường đã ngưng (ngoài danh sách Sở) không chọn được nữa.
+    // Trường đã ngưng thì không chọn được.
     filters: [
       { field: "status", operator: "eq" as const, value: "active" },
       ...(search ? [{ field: "q", operator: "contains" as const, value: search }] : []),
@@ -76,7 +75,7 @@ function SchoolPickerDialog({ selectedId, onPick, onClose }: {
     ],
     pagination: { currentPage: page, pageSize },
     sorters: [{ field: "name", order: "asc" }],
-    // Giữ kết quả cũ trên màn trong lúc chờ kết quả mới — bảng không trống rồi nhảy lại mỗi lần gõ / lọc.
+    // Giữ kết quả cũ trong lúc chờ để bảng không nháy.
     queryOptions: { placeholderData: keepPreviousData },
   });
   const rows = result?.data ?? [];
@@ -84,7 +83,7 @@ function SchoolPickerDialog({ selectedId, onPick, onClose }: {
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      {/* Cao CỐ ĐỊNH: tìm / lọc ra ít dòng thì hộp không co lại, ô tìm và thanh trang đứng yên một chỗ. */}
+      {/* Hộp cao cố định để không co giãn theo số dòng. */}
       <DialogContent size="picker">
         <DialogHeader>
           <DialogTitle>Chọn trường</DialogTitle>
@@ -100,7 +99,6 @@ function SchoolPickerDialog({ selectedId, onPick, onClose }: {
             groups={[{ items: (levels?.data ?? []).map((l) => ({ key: String(l.id), label: l.name })) }]} />
         </div>
         <div className="min-h-0 flex-1 overflow-auto rounded-md border [&>[data-slot=table-container]]:overflow-visible [&_tbody_tr:last-child]:border-b">
-          {/* Cột rộng cố định — đổi kết quả không làm cột xô lệch. */}
           <Table className={cn("table-fixed", query.isFetching && "opacity-60 transition-opacity")}>
             <TableHeader sticky>
               <TableRow>
@@ -116,8 +114,8 @@ function SchoolPickerDialog({ selectedId, onPick, onClose }: {
                   onClick={() => onPick({ id: s.id, name: s.name })}>
                   <TableCell className="text-muted-foreground truncate font-mono text-xs" title={s.code}>{s.code}</TableCell>
                   <TableCell className="truncate font-medium" title={s.name}>{s.name}</TableCell>
-                  <TableCell className="truncate">{s.educationLevel?.name ?? "—"}</TableCell>
-                  <TableCell className="text-muted-foreground truncate" title={s.departmentOfEducation?.name}>{s.departmentOfEducation?.name ?? "—"}</TableCell>
+                  <TableCell className="truncate">{s.educationLevel?.name ?? <span className="text-muted-foreground">Chưa khai</span>}</TableCell>
+                  <TableCell className="text-muted-foreground truncate" title={s.departmentOfEducation?.name}>{s.departmentOfEducation?.name ?? "Chưa gán"}</TableCell>
                 </TableRow>
               ))}
               {!rows.length ? (

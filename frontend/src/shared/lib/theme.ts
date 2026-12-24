@@ -1,20 +1,12 @@
 /**
- * Theme state for the DTH shell.
- *
- * Five orthogonal settings live as state on `<html>`; `src/styles/theme.css`
- * derives every semantic colour and spacing token from them:
- *
- *   mode         -> `.dark` class          light | dark | system
- *   colorPreset  -> `data-color-preset`    navy | blue | …
- *   radius       -> `data-radius`          none | sm | md | lg | xl
- *   sidebarTone  -> `data-sidebar-tone`    dark | light
- *   density      -> `data-density`         compact | comfortable | spacious
- *
- * The same values are written to localStorage and replayed by the inline
- * bootstrap script in `index.html`, which runs before first paint so the shell
- * never flashes the wrong theme.
- *
- * Keep the storage keys and the preset key list in sync with that script.
+ * Trạng thái giao diện, đặt thành thuộc tính trên `<html>` để `src/styles/theme.css` tính ra màu và khoảng cách:
+ * mode         -> `.dark`                light | dark | system
+ * colorPreset  -> `data-color-preset`    navy | ocean | …
+ * radius       -> `data-radius`          none | sm | md | lg | xl
+ * sidebarTone  -> `data-sidebar-tone`    dark | light
+ * density      -> `data-density`         compact | comfortable | spacious
+ * Các giá trị lưu vào localStorage và được script trong `index.html` áp lại trước khi vẽ, để không nháy sai màu.
+ * Đổi khoá lưu hoặc danh sách bộ màu thì sửa cả script đó.
  */
 
 export type ThemeMode = "light" | "dark" | "system";
@@ -31,9 +23,8 @@ export type Radius = "none" | "sm" | "md" | "lg" | "xl";
 export type SidebarTone = "dark" | "light";
 export type Density = "compact" | "comfortable" | "spacious";
 /**
- * Hiệu ứng chuyển động: theo máy (Windows tắt "Animation effects" thì giảm), luôn bật, hay tắt. Kết quả đặt lên
- * `<html data-reduce-motion>` — CSS và JS chỉ đọc cờ này, không tự hỏi `prefers-reduced-motion`. Vòng quay / khung
- * chờ khi đang tải vẫn chạy cả lúc giảm (đó là báo trạng thái, không phải trang trí).
+ * Hiệu ứng chuyển động: theo máy, luôn bật hoặc tắt. Kết quả ghi lên `<html data-reduce-motion>`, CSS và JS
+ * chỉ đọc cờ này. Vòng quay và khung chờ vẫn chạy khi giảm chuyển động vì chúng báo đang tải.
  */
 export type Motion = "system" | "on" | "off";
 
@@ -47,12 +38,7 @@ export const STORAGE_KEYS = {
 } as const;
 
 export const DEFAULTS = {
-  // Sáng, không phải "system". Phần mềm này chạy ở phòng thiết bị và phòng
-  // hành chính, nơi máy thường để nguyên thiết lập của Windows — và một máy
-  // bật chế độ tối của hệ điều hành sẽ mở ứng dụng ra nền tối, khác hẳn cái
-  // người bên cạnh đang nhìn. Bản in và ảnh chụp màn hình gửi lên Sở cũng
-  // phải giống nhau giữa các trường. Ai muốn tối vẫn đổi được ở Tuỳ chỉnh,
-  // và lựa chọn đó được nhớ lại.
+  // Mặc định nền sáng, không theo hệ điều hành, để các máy trong trường hiện giống nhau.
   mode: "light" as ThemeMode,
   colorPreset: "ocean" as ColorPreset,
   radius: "md" as Radius,
@@ -68,18 +54,15 @@ export const MOTION_OPTIONS: Array<{ key: Motion; label: string; hint: string }>
 ];
 
 /**
- * Swatch metadata for the customizer.
- *
- * `light`/`dark` mirror the `--preset-l|c|h` triplets declared in
- * `styles/theme.css`, so a swatch always shows the colour the preset will
- * actually produce. Change one, change the other.
+ * Ô màu trong phần Tuỳ chỉnh. `light`, `dark` phải khớp với `--preset-l|c|h` trong `styles/theme.css`,
+ * đổi một bên thì đổi cả bên kia.
  */
 export const COLOR_PRESETS: Array<{
   key: ColorPreset;
   label: string;
   light: string;
   dark: string;
-  /** Đầu kia của dải gradient — vắng là bộ màu phẳng (sắc liền kề +40°). */
+  /** Màu thứ hai của dải gradient, không có thì là bộ màu đơn. */
   light2?: string;
   dark2?: string;
   gradient?: boolean;
@@ -95,15 +78,8 @@ export const COLOR_PRESETS: Array<{
 ];
 
 /**
- * Density presets for the customizer.
- *
- * Density is a single number: `--density-spacing`, wired to Tailwind's base
- * spacing unit in `App.css`. Every `p-*`, `gap-*`, `h-*` and `size-*` utility
- * compiles to `calc(var(--spacing) * n)`, so rescaling that one unit tightens
- * or loosens the whole shell — control heights, table rows, card padding,
- * header height, nav rows — without a single per-component override.
- *
- * `hint` is what the customizer shows underneath the label.
+ * Các mức mật độ trong phần Tuỳ chỉnh. Mật độ chỉ là `--density-spacing`, gắn vào đơn vị khoảng cách của Tailwind
+ * nên mọi `p-*`, `gap-*`, `h-*`, `size-*` co giãn theo. `hint` là dòng chữ dưới nhãn.
  */
 export const DENSITY_OPTIONS: Array<{
   key: Density;
@@ -132,7 +108,7 @@ function readStored<T extends string>(key: string, allowed: readonly T[], fallba
     const value = window.localStorage.getItem(key);
     return allowed.includes(value as T) ? (value as T) : fallback;
   } catch {
-    // Private mode / disabled storage — fall back rather than break the app.
+    // trình duyệt chặn lưu thì dùng giá trị mặc định
     return fallback;
   }
 }
@@ -141,7 +117,7 @@ function writeStored(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
   } catch {
-    /* ignore */
+    /* bỏ qua */
   }
 }
 
@@ -183,10 +159,7 @@ export function resolveMode(mode: ThemeMode): ResolvedMode {
   return mode;
 }
 
-/**
- * Suppress transitions for one frame so flipping the mode repaints instantly
- * instead of cross-fading every element on the page.
- */
+/** Tắt hiệu ứng trong một khung hình để đổi sáng tối là đổi ngay, không mờ dần cả trang. */
 function withoutTransitions(apply: () => void) {
   const root = document.documentElement;
   root.classList.add("theme-transition-suppressed");
@@ -236,7 +209,7 @@ function systemReducesMotion(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** Đặt lựa chọn lên `<html data-motion>` và kết quả lên `data-reduce-motion` (có / không). */
+/** Ghi lựa chọn lên `<html data-motion>` và kết quả lên `data-reduce-motion`. */
 export function applyMotion(motion: Motion) {
   const root = document.documentElement;
   const reduce = motion === "off" || (motion === "system" && systemReducesMotion());
@@ -245,7 +218,7 @@ export function applyMotion(motion: Motion) {
   writeStored(STORAGE_KEYS.motion, motion);
 }
 
-/** Đang giảm chuyển động không — theo lựa chọn trong Tuỳ chỉnh, không hỏi thẳng hệ điều hành. */
+/** Có đang giảm chuyển động không, theo lựa chọn trong Tuỳ chỉnh. */
 export function isMotionReduced(): boolean {
   return typeof document !== "undefined" && document.documentElement.hasAttribute("data-reduce-motion");
 }

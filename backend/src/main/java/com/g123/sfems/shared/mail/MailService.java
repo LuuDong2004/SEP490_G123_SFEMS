@@ -1,6 +1,5 @@
 package com.g123.sfems.shared.mail;
 
-import com.g123.sfems.module.system.mail.MailConfigService;
 import com.g123.sfems.shared.security.DeployStack;
 import com.g123.sfems.shared.security.PersonalData;
 import jakarta.mail.MessagingException;
@@ -8,7 +7,6 @@ import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -16,74 +14,55 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 /**
- * Cổng gửi thư duy nhất của hệ thống: link đặt lại mật khẩu, thư mời tài khoản, mã đăng nhập, thông báo. Mọi thư dựng
- * từ {@link MailContent} theo khung chung {@link MailTemplate} và đi dưới dạng HTML kèm bản chữ thuần.
- *
- * <p>Máy chủ thư khai bằng {@code spring.mail.*} trong {@code application-local.properties} hoặc biến môi trường — máy
- * dev dùng Mailpit ({@code compose.yaml}, xem thư ở http://localhost:8025), khi demo dùng Gmail SMTP (xem
- * {@code application-local.properties.example}). CHƯA khai {@code spring.mail.host} thì Spring không dựng
- * {@link JavaMailSender}: bản dev ghi thư ra log ở mức WARN thay vì gửi (thử được luồng đăng nhập không cần SMTP);
- * bản chính thức KHÔNG ghi nội dung — thư mang link đặt lại mật khẩu và mã đăng nhập, ai đọc được log là chiếm được
- * tài khoản.
+ * Nơi gửi mọi thư của hệ thống, gồm bản HTML và bản chữ thuần dựng từ {@link MailContent}.
+ * Máy chủ thư lấy từ màn Cài đặt máy chủ thư ({@link MailServer}), không đọc {@code spring.mail.*}.
+ * Chưa bật gửi thư thì bản dev ghi nội dung ra log. Bản chính thức không ghi nội dung, vì thư chứa link đặt lại mật khẩu
+ * và mã đăng nhập.
  */
 @Service
 public class MailService {
 
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
 
-    private final ObjectProvider<JavaMailSender> sender;
-    private final MailConfigService dbConfig;
-    private final String from;
+    /** Địa chỉ gửi dự phòng khi chưa khai địa chỉ gửi lẫn tài khoản SMTP. */
+    private static final String FALLBACK_FROM = "no-reply@sfems.local";
+
+    private final MailServer dbConfig;
     private final String subjectPrefix;
     private final DeployStack stack;
 
-    public MailService(ObjectProvider<JavaMailSender> sender,
-                       MailConfigService dbConfig,
-                       @Value("${app.mail.from:SFEMS <no-reply@sfems.local>}") String from,
-                       @Value("${app.mail.subject-prefix:[SFEMS] }") String subjectPrefix,
+    public MailService(MailServer dbConfig,
+                       @Value("${app.mail.subject-prefix:[SFEMS] }")
+                       String subjectPrefix,
                        DeployStack stack) {
-        this.sender = sender;
         this.dbConfig = dbConfig;
-        this.from = from;
         this.subjectPrefix = subjectPrefix;
         this.stack = stack;
     }
 
-    /** Đã khai máy chủ thư chưa (DB hoặc {@code spring.mail.host}). */
+    /** Đã bật gửi thư và khai máy chủ SMTP. */
     public boolean configured() {
-        return dbConfig.hasDbConfig() || sender.getIfAvailable() != null;
-    }
-
-    private JavaMailSender activeSender() {
-        if (dbConfig.hasDbConfig()) {
-            JavaMailSender s = dbConfig.buildSender();
-            if (s != null) return s;
-        }
-        return sender.getIfAvailable();
+        return dbConfig.hasDbConfig();
     }
 
     /**
-     * Gửi một thư cho người dùng đang chờ nó (link đặt lại mật khẩu, mã đăng nhập). Chưa khai máy chủ thư thì chỉ ghi
-     * log; gửi hỏng thì ném lỗi lên trên — người dùng phải biết thư không đi.
+     * Gửi thư mà người dùng đang chờ (link đặt lại mật khẩu, mã đăng nhập). Gửi lỗi thì ném exception để người dùng biết.
      */
     public void send(String to, String subject, MailContent content) {
         if (!deliver(to, subject, content) && stack.production()) {
-            log.error("Chưa cấu hình máy chủ thư (spring.mail.host) — thư \"{}\" tới {} KHÔNG được gửi", subject,
+            log.error("Gửi thư đang tắt hoặc chưa khai máy chủ thư (màn Cài đặt máy chủ thư) — thư \"{}\" tới {} KHÔNG được gửi", subject,
                     PersonalData.email(to));
         }
     }
 
-    /**
-     * Gửi một thư; trả {@code false} (không gửi, không lỗi) khi chưa khai máy chủ thư — người gọi tự ghi lại là bỏ
-     * qua. Gửi hỏng thì ném {@link IllegalStateException}.
-     */
+    /** Gửi một thư, trả {@code false} khi chưa khai máy chủ thư. Gửi lỗi thì ném {@link IllegalStateException}. */
     public boolean deliver(String to, String subject, MailContent content) {
         String fullSubject = subjectPrefix + subject.replaceAll("[\\r\\n]+", " ");
         String text = MailTemplate.text(content);
-        JavaMailSender mail = activeSender();
+        JavaMailSender mail = dbConfig.buildSender();
         if (mail == null) {
             if (!stack.production()) {
-                log.warn("Chưa cấu hình máy chủ thư (spring.mail.host) — thư KHÔNG được gửi.\nTới: {}\nTiêu đề: {}\n{}",
+                log.warn("Gửi thư đang tắt hoặc chưa khai máy chủ thư (màn Cài đặt máy chủ thư) — thư KHÔNG được gửi.\nTới: {}\nTiêu đề: {}\n{}",
                         to, fullSubject, text);
             }
             return false;
@@ -91,19 +70,26 @@ public class MailService {
         try {
             MimeMessage message = mail.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
-            helper.setFrom(from);
+            MailServer.Sender sender = dbConfig.sender();
+            if (sender == null) {
+                helper.setFrom(FALLBACK_FROM);
+            } else if (sender.name() == null) {
+                helper.setFrom(sender.address());
+            } else {
+                helper.setFrom(sender.address(), sender.name());
+            }
             helper.setTo(to);
             helper.setSubject(fullSubject);
             helper.setText(text, MailTemplate.html(content));
             mail.send(message);
             return true;
-        } catch (MailException | MessagingException e) {
+        } catch (MailException | MessagingException | java.io.UnsupportedEncodingException e) {
             log.error("Gửi thư tới {} không được: {}", PersonalData.email(to), e.getMessage());
             throw new IllegalStateException("Không gửi được thư — thử lại sau hoặc liên hệ quản trị viên", e);
         }
     }
 
-    /** {@code nguyenvana@truong.edu.vn} → {@code n*******a@truong.edu.vn}: đủ để người dùng nhận ra hộp thư của mình. */
+    /** Che email để người dùng vẫn nhận ra: {@code nguyenvana@truong.edu.vn} → {@code n*******a@truong.edu.vn}. */
     public static String mask(String email) {
         return email == null || !email.contains("@") ? "email của tài khoản" : PersonalData.email(email);
     }

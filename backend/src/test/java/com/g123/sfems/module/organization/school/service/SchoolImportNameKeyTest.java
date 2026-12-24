@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import org.junit.jupiter.api.Test;
 
-/** Ghép trường theo tên khi nhập danh sách trường: cùng một trường viết nhiều kiểu thì ra cùng một khoá. */
+/** Nhập danh sách trường: tên cùng một trường viết nhiều kiểu phải ra cùng một khoá. */
 class SchoolImportNameKeyTest {
 
     private static String key(String name) {

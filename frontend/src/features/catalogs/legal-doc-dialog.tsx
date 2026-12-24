@@ -28,18 +28,18 @@ import { Skeleton } from "@/shared/ui/skeleton";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Hộp thoại Văn bản căn cứ (thông tư của Bộ về thiết bị và cơ sở vật chất) — Thêm, Xem và Sửa dùng CHUNG một bố cục
- * (trưởng nhóm 17/11/2026); Xem là chính form đó ở chế độ chỉ đọc, bấm Sửa thì mở khoá tại chỗ. Tệp thông tư (PDF hoặc Word) bắt buộc:
- * thêm mới thì chọn tệp trước, tải lên ngay sau khi lưu.
+ * Hộp thoại Văn bản căn cứ. Thêm, xem, sửa dùng chung một bố cục, đang xem bấm Sửa thì mở khoá tại chỗ.
+ * Bắt buộc có tệp thông tư (PDF hoặc Word). Khi thêm mới thì chọn tệp trước, tải lên ngay sau khi lưu.
  */
 
 export type LegalDocDialogState = { mode: "create" | "edit" | "view"; id?: number } | null;
 
 const RESOURCE = "legal_documents";
-const MAX_PDF = 20 * 1024 * 1024;
+/** Cùng mức chung 10 MB mỗi tệp của `AttachmentController` ở backend. */
+const MAX_PDF = 10 * 1024 * 1024;
 const PDF_TITLE = "Bản thông tư";
-const PDF_LIMIT = "PDF hoặc Word, tối đa 20 MB";
-/** Cùng tập đuôi với `LegalDocumentAttachmentAccess`. */
+const PDF_LIMIT = "PDF hoặc Word, tối đa 10 MB";
+/** Cùng tập đuôi tệp với `LegalDocumentAttachmentAccess` ở backend. */
 const DOC_FILE = /\.(pdf|docx?)$/i;
 
 const EMPTY = { code: "", name: "", issuedOn: null, effectiveFrom: null, effectiveTo: null, replaces: { id: null }, note: "" };
@@ -73,7 +73,7 @@ function DateBox({ control, name, label, required, rule = "ANY", validate, disab
   );
 }
 
-/** Ô PDF lúc THÊM: giữ tệp trong bộ nhớ, tải lên sau khi văn bản được lưu. */
+/** Ô tệp lúc thêm: giữ tệp trong bộ nhớ, tải lên sau khi văn bản được lưu. */
 function PendingPdf({ file, onChange, missing }: { file: File | null; onChange: (f: File | null) => void; missing: boolean }) {
   const { open } = useNotification();
   const [preview, setPreview] = useState<PreviewSource | null>(null);
@@ -85,7 +85,7 @@ function PendingPdf({ file, onChange, missing }: { file: File | null; onChange: 
       return;
     }
     if (f.size > MAX_PDF) {
-      open?.({ type: "error", message: `${f.name} vượt quá 20 MB` });
+      open?.({ type: "error", message: `${f.name} vượt quá 10 MB` });
       return;
     }
     onChange(f);
@@ -112,8 +112,8 @@ function PendingPdf({ file, onChange, missing }: { file: File | null; onChange: 
 }
 
 /**
- * Đổi hiệu lực của văn bản (trưởng nhóm 17/11/2026, cách A): "Hết hiệu lực" hỏi ngày rồi ghi; ghi nhầm thì "Còn hiệu lực
- * lại". Văn bản bị thay thế thì máy chủ tự ghi ngày — nút này cho văn bản bị bãi bỏ không có văn bản thay.
+ * Đổi hiệu lực của văn bản: "Hết hiệu lực" hỏi ngày rồi ghi, ghi nhầm thì "Còn hiệu lực lại".
+ * Văn bản bị thay thế thì backend tự ghi ngày, nút này dùng cho văn bản bị bãi bỏ mà không có văn bản thay.
  */
 function EffectAction({ record }: { record: any }) {
   const [asking, setAsking] = useState(false);
@@ -126,7 +126,12 @@ function EffectAction({ record }: { record: any }) {
   const ended = !!record.effectiveTo;
   const run = async () => {
     if (!ended && !date) {
-      setError("Chọn ngày hết hiệu lực");
+      setError("Vui lòng chọn ngày hết hiệu lực");
+      return;
+    }
+    // Cùng luật `LegalDocumentService.end`: ngày hết hiệu lực phải sau ngày có hiệu lực.
+    if (!ended && record.effectiveFrom && String(date) <= String(record.effectiveFrom).slice(0, 10)) {
+      setError("Ngày hết hiệu lực phải sau ngày có hiệu lực");
       return;
     }
     setBusy(true);
@@ -189,7 +194,7 @@ function Info({ label, children, className }: { label: string; children: ReactNo
   );
 }
 
-/** Màn XEM: cùng bố cục với form (cùng hàng, cùng thứ tự ô) nhưng là chữ, không phải ô nhập khoá. */
+/** Phần xem: cùng bố cục với form nhưng hiện chữ thường. */
 function ViewFields({ record }: { record: any }) {
   return (
     <div className="grid min-w-0 items-start gap-x-4 gap-y-5">
@@ -212,7 +217,7 @@ function ViewFields({ record }: { record: any }) {
   );
 }
 
-/** Tệp của màn XEM: xếp ngay dưới nhãn, bấm là xem trước trong ứng dụng. */
+/** Danh sách tệp ở màn xem, bấm để xem trước. */
 function ViewFiles({ id }: { id: number }) {
   const { open } = useNotification();
   const [preview, setPreview] = useState<PreviewSource | null>(null);
@@ -222,10 +227,13 @@ function ViewFiles({ id }: { id: number }) {
   });
   const files = Array.isArray(data) ? data : [];
   const view = async (f: AttachmentInfo) => {
+    setPreview({ name: f.fileName, type: f.contentType, blob: null });
     try {
       const blob = await kyInstance.get(`attachments/${f.id}/content`).blob();
-      setPreview({ name: f.fileName, type: f.contentType, blob });
+      // Người dùng đã đóng hộp trong lúc tải thì không mở lại.
+      setPreview((cur) => (cur?.name === f.fileName && !cur.blob ? { ...cur, blob } : cur));
     } catch (error) {
+      setPreview(null);
       open?.({ type: "error", message: await errorMessage(error) });
     }
   };
@@ -253,7 +261,7 @@ function ViewFiles({ id }: { id: number }) {
 export function LegalDocDialog({ state, onClose, onSaved }: {
   state: LegalDocDialogState;
   onClose: () => void;
-  /** Sau khi lưu, kèm bản ghi vừa lưu (popup chọn văn bản chọn sẵn nó). */
+  /** Gọi sau khi lưu, kèm bản ghi vừa lưu để hộp chọn văn bản chọn sẵn nó. */
   onSaved?: (record: { id: number }) => void;
 }) {
   const [mode, setMode] = useState<"create" | "edit" | "view">("view");
@@ -280,7 +288,7 @@ export function LegalDocDialog({ state, onClose, onSaved }: {
   const invalidate = useInvalidate();
   const queryClient = useQueryClient();
 
-  // Mở hộp: thêm mới thì form trống; xem / sửa thì nạp bản ghi.
+  // Mở hộp: thêm mới thì form trống, xem hoặc sửa thì nạp bản ghi.
   useEffect(() => {
     if (!state) return;
     setPdf(null);
@@ -318,7 +326,7 @@ export function LegalDocDialog({ state, onClose, onSaved }: {
       issuer: record?.issuer ?? "Bộ Giáo dục và Đào tạo",
       issuedOn: v.issuedOn,
       effectiveFrom: v.effectiveFrom,
-      // Không còn ô Hết hiệu lực: văn bản hết hiệu lực khi có thông tư mới thay thế (máy chủ tự ghi) — giữ nguyên giá trị cũ.
+      // Không có ô Hết hiệu lực trên form nên gửi lại giá trị cũ. Backend tự ghi khi có thông tư thay thế.
       effectiveTo: record?.effectiveTo ?? null,
       replaces: { id: v.replaces?.id ?? null },
       active: true,
@@ -375,7 +383,7 @@ export function LegalDocDialog({ state, onClose, onSaved }: {
                   <div className="grid min-w-0 items-start gap-x-4 gap-y-5">
                     <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-[14rem_minmax(0,1fr)]">
                       <TextField control={form.control} name="code" label="Số hiệu" rule="SHORT_TEXT" max={50}
-                        placeholder="37/2021/TT-BGDĐT"
+                        placeholder="37/2021/TT-BGDĐT" readOnly={id != null}
                         rules={{ required: "Vui lòng nhập số hiệu", pattern: { value: LEGAL_DOC_NUMBER, message: "Số hiệu chỉ gồm chữ, số và dấu / . -" } }} />
                       <TextField control={form.control} name="name" label="Tên văn bản" rule="NAME" rules={{ required: "Vui lòng nhập tên văn bản" }}
                         placeholder="Ban hành Danh mục thiết bị dạy học tối thiểu cấp Tiểu học" />

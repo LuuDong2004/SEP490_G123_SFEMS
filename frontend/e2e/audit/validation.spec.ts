@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- phản hồi API trong kiểm thử là JSON tuỳ ý */
 import { test } from "@playwright/test";
 
-import { Recorder, apiLogin, call, shot, uiLogin, type Session } from "./lib";
+import { ACCOUNTS, Recorder, apiLogin, call, shot, uiLogin, type Session } from "./lib";
 import { loaded, main } from "./ui";
 
 /**
- * Validate dữ liệu đầu vào: gửi thẳng API (đúng cái máy chủ phải chặn dù giao diện có chặn hay không) và vài ca trên
- * giao diện (XSS hiển thị, đổi mật khẩu, đăng nhập). Phiếu thử là nháp "E2E-AUDIT", xoá ngay sau khi kiểm.
+ * Kiểm tra dữ liệu đầu vào: gọi thẳng API với dữ liệu sai, thêm vài ca trên giao diện (XSS, đổi mật khẩu,
+ * đăng nhập). Phiếu thử là bản nháp "E2E-AUDIT", xoá ngay sau khi kiểm.
  */
 test.describe.configure({ mode: "serial" });
 const rec = new Recorder("validation");
@@ -24,8 +24,8 @@ test.beforeAll(async ({ request }) => {
 });
 test.afterAll(() => rec.flush());
 
-const base = () => ({ proposalDate: "2026-11-20", budgetYear: 2027, fundingSource: "STATE_BUDGET", reason: "E2E-AUDIT validate", note: null });
-const line = (over: Record<string, unknown>) => ({ catalog: { id: catalogId }, kind: "NEW", quantity: 2, unitPrice: 100000, priority: 2, ...over });
+const base = () => ({ proposalDate: "2026-11-20", budgetYear: 2027, reason: "E2E-AUDIT validate", note: null });
+const line = (over: Record<string, unknown>) => ({ catalog: { id: catalogId }, kind: "NEW", quantity: 2, unitPrice: 100000, ...over });
 
 test("V1 đề xuất mua sắm: số lượng, đơn giá, năm, độ dài", async ({ request }) => {
   test.skip(!catalogId, "không lấy được mã thiết bị mẫu");
@@ -36,10 +36,10 @@ test("V1 đề xuất mua sắm: số lượng, đơn giá, năm, độ dài", a
     ["số lượng thập phân 1.5", { ...base(), lines: [line({ quantity: 1.5 })] }, false],
     ["đơn giá âm", { ...base(), lines: [line({ unitPrice: -1000 })] }, false],
     ["đơn giá 10^16", { ...base(), lines: [line({ unitPrice: 1e16 })] }, false],
-    ["mức ưu tiên 9", { ...base(), lines: [line({ priority: 9 })] }, false],
     ["năm ngân sách 1900", { ...base(), budgetYear: 1900, lines: [line({})] }, false],
     ["lý do 5000 ký tự", { ...base(), reason: "x".repeat(5000), lines: [line({})] }, false],
-    ["thiếu ngày đề xuất", { ...base(), proposalDate: null, lines: [line({})] }, false],
+    // Backend tự đặt ngày đề xuất nên không gửi vẫn lập được.
+    ["thiếu ngày đề xuất", { ...base(), proposalDate: null, lines: [line({})] }, true],
     ["thiết bị không tồn tại", { ...base(), lines: [line({ catalog: { id: 999999999 } })] }, false],
     ["hợp lệ (đối chứng)", { ...base(), lines: [line({})] }, true],
   ];
@@ -51,7 +51,7 @@ test("V1 đề xuất mua sắm: số lượng, đơn giá, năm, độ dài", a
     rec.check(`V1:${name}`, "Validate", `Đề xuất mua sắm — ${name}`, accepted === valid && r.status < 500, r.status >= 500 ? "high" : "medium",
       valid ? "nhận (2xx)" : "từ chối 4xx kèm câu báo lỗi", `${r.status} ${String(msg ?? "").slice(0, 140)}`, { role: "canbo" });
   }
-  // Trình phiếu không có dòng / không lý do.
+  // Trình phiếu không có dòng và không có lý do.
   const empty = await call(request, S.canbo, "POST", "purchase_proposals", { ...base(), reason: null, lines: [] });
   if (empty.status < 300 && empty.body?.id) {
     const s = await call(request, S.canbo, "POST", `purchase_proposals/${empty.body.id}/submit`, {});
@@ -65,12 +65,12 @@ test("V2 tài khoản người dùng (quản trị viên)", async ({ request }) 
   const schoolRole = Array.isArray(roles.body) ? roles.body.find((r: any) => /SCHOOL|TRUONG|EQUIPMENT/i.test(r.code ?? "") && (r.roleType ?? r.type ?? "SCHOOL") === "SCHOOL") ?? roles.body[0] : null;
   const me = await call(request, S.canbo, "GET", "auth/me", undefined, "");
   const schoolId = me.body?.school?.id ?? me.body?.schoolId;
-  const u = (over: Record<string, unknown>) => ({ username: `e2e.audit.${Date.now() % 100000}`, email: `e2e.${Date.now() % 100000}@example.com`, fullName: "E2E Audit", password: "Kiem-Thu#2611x", userType: "SCHOOL", school: schoolId ? { id: schoolId } : null, roles: schoolRole ? [{ id: schoolRole.id }] : [], ...over });
+  const u = (over: Record<string, unknown>) => ({ username: `e2e.audit.${Date.now() % 100000}`, email: `e2e.${Date.now() % 100000}@example.com`, fullName: "Kiểm Thử Tự Động", password: "Kiem-Thu#2611x", userType: "SCHOOL", school: schoolId ? { id: schoolId } : null, roles: schoolRole ? [{ id: schoolRole.id }] : [], ...over });
   const cases: [string, any][] = [
     ["email sai định dạng", u({ email: "khong-phai-email" })],
     ["tên đăng nhập 2 ký tự", u({ username: "ab" })],
     ["tên đăng nhập có dấu cách / tiếng Việt", u({ username: "nguyễn văn a" })],
-    ["trùng tên đăng nhập có sẵn", u({ username: "thcs.canbo" })],
+    ["trùng tên đăng nhập có sẵn", u({ username: ACCOUNTS.canbo.username })],
     ["mật khẩu yếu '123456'", u({ password: "123456" })],
     ["không chọn vai trò", u({ roles: [] })],
     ["họ tên rỗng", u({ fullName: "   " })],
@@ -113,7 +113,7 @@ test("V4 đăng nhập và đổi mật khẩu trên giao diện", async ({ page
   const stay = page.url().includes("/login");
   const msgs = await page.locator("[data-slot=form-message], [role=alert]").allInnerTexts();
   rec.check("V4:login-empty", "Validate", "Bấm Đăng nhập khi để trống", stay, "medium", "ở lại, báo thiếu", `${stay ? "ở lại" : "chuyển trang"} · ${msgs.join(" / ") || "(không có câu báo dưới ô)"}`);
-  await page.fill("#username", "thpt.hieutruong");
+  await page.fill("#username", ACCOUNTS.thptHieuTruong.username);
   await page.fill("#password", "sai-mat-khau-e2e");
   await page.click('button[type="submit"]');
   await page.waitForTimeout(1500);

@@ -8,8 +8,8 @@ import { FormField, FormItem, FormLabel, FormMessage } from "@/shared/ui/form";
 import { LegalBasisPicker } from "./legal-doc-picker";
 
 /**
- * Danh mục tối thiểu là danh sách PHẲNG (trưởng nhóm 17/11/2026): thêm / sửa / xoá trực tiếp, không phiên bản, không
- * ngày áp dụng; mọi thay đổi ghi vào nhật ký (`data_changes`: thêm, từng trường sửa, xoá — ai, lúc nào, cũ → mới).
+ * Nhật ký thay đổi của danh mục tối thiểu (`data_changes`: thêm, từng trường sửa, xoá) và ô Văn bản căn cứ của
+ * form.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -27,7 +27,7 @@ type Change = {
   newValue: string | null;
 };
 
-/** Tên trường trên nhật ký, theo chữ của màn hình. */
+/** Tên trường trên nhật ký. */
 const FIELD_LABEL: Record<string, string> = {
   "(thêm)": "Thêm vào danh mục",
   "(xoá)": "Xoá khỏi danh mục",
@@ -69,10 +69,10 @@ const FIELD_LABEL: Record<string, string> = {
 
 const fieldLabel = (f: string) => FIELD_LABEL[f] ?? f;
 
-/** Trường nội bộ — không hiện riêng. Căn cứ và ngày thôi áp dụng thì hiện: đó là lần "Ngừng áp dụng". */
+/** Trường nội bộ, không hiện. */
 const HIDDEN_FIELDS = new Set(["replaces"]);
 
-/** Giá trị trên nhật ký đọc như chữ trên màn: ngày dd/mm/yyyy, có / không, mã nội bộ qua `format` của màn gọi. */
+/** Giá trị trên nhật ký viết như trên màn hình: ngày dd/mm/yyyy, có hoặc không, mã nội bộ đổi qua `format`. */
 function valueText(field: string, v: string | null, format?: (field: string, v: string) => string | undefined): string {
   if (v === null || v === "") return "trống";
   const custom = format?.(field, v);
@@ -88,10 +88,7 @@ const changeText = (c: Change, format?: (field: string, v: string) => string | u
   c.field === "(thêm)" || c.field === "(xoá)" ? ""
     : `${valueText(c.field, c.oldValue, format)} → ${valueText(c.field, c.newValue, format)}`;
 
-/**
- * Nhật ký một dòng — đặt trong ngăn chi tiết, cùng kiểu mốc (chấm + chữ + dòng phụ) với "Có từ TT …". Các trường sửa
- * trong CÙNG một lần lưu gộp thành một mốc: "Sửa Cần có, ĐVT" rồi từng dòng cũ → mới.
- */
+/** Nhật ký một dòng trong ngăn chi tiết. Các trường sửa trong cùng một lần lưu gộp thành một mốc. */
 export function NormChangeLog({ id, format }: { id: number; format?: (field: string, v: string) => string | undefined }) {
   const { data, isLoading } = useQuery({
     queryKey: [NORMS, id, "changes"],
@@ -103,7 +100,7 @@ export function NormChangeLog({ id, format }: { id: number; format?: (field: str
     const key = `${c.createdAt.slice(0, 19)}|${c.actorName ?? ""}`;
     const last = groups[groups.length - 1];
     if (last?.key === key) last.items.push(c);
-    else groups.push({ key, at: c.createdAt, who: c.actorName ?? "—", items: [c] });
+    else groups.push({ key, at: c.createdAt, who: c.actorName ?? "không rõ người sửa", items: [c] });
   }
   return (
     <>
@@ -136,7 +133,7 @@ export function NormChangeLog({ id, format }: { id: number; format?: (field: str
   );
 }
 
-/** Ô "Văn bản căn cứ" của form thêm / sửa (khoá `legalDocument`). */
+/** Ô "Văn bản căn cứ" của form thêm, sửa (trường `legalDocument`). */
 export function LegalBasisField({ control, block }: { control: Control<any>; block?: boolean }) {
   return (
     <FormField

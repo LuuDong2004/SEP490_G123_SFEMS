@@ -5,11 +5,9 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Loại thông báo: thông báo nói về việc GÌ — khác {@link NotificationLevel} (mức độ). Loại quyết định thông báo có
- * được gửi email không: quản trị bật / tắt từng loại toàn hệ thống ({@code notification_type_settings}), người dùng
- * bật / tắt email cho loại của mình ({@code notification_preferences}).
- *
- * <p>Thêm loại mới: thêm hằng ở đây + một dòng {@code notification_type_settings} bằng changelog.
+ * Loại thông báo, quyết định có gửi email không. Quản trị viên bật / tắt từng loại ({@code notification_type_settings}),
+ * người dùng bật / tắt email cho mình ({@code notification_preferences}).
+ * Thêm loại mới thì thêm hằng ở đây và một dòng {@code notification_type_settings} bằng changelog.
  */
 public enum NotificationType {
     /** Phiếu (đề xuất, kế hoạch, ghi tăng, kiểm kê) tới lượt người nhận duyệt. */
@@ -18,11 +16,13 @@ public enum NotificationType {
     VOUCHER_RESULT("Kết quả duyệt phiếu", true, true, EnumSet.of(UserType.SCHOOL, UserType.SO)),
     /** Sở phát động đợt kiểm kê. */
     INVENTORY_CAMPAIGN("Đợt kiểm kê", true, true, EnumSet.of(UserType.SCHOOL)),
-    /** Hồ sơ năm học được mở lại, điều chỉnh chuẩn tối thiểu hết hiệu lực. */
-    YEAR_PROFILE("Hồ sơ năm học, chuẩn tối thiểu", true, true, EnumSet.of(UserType.SCHOOL)),
-    /** Cảnh báo vận hành (thư thông báo gửi lỗi…) — không tắt được trên hệ thống. */
+    /**
+     * Năm học mới thành hiện hành, trường xác nhận đã khai dữ liệu đầu năm, điều chỉnh chuẩn tối thiểu hết hiệu lực.
+     */
+    YEAR_PROFILE("Hồ sơ năm học, chuẩn tối thiểu", true, true, EnumSet.of(UserType.SCHOOL, UserType.SO)),
+    /** Cảnh báo vận hành, ví dụ gửi thư lỗi. Không tắt được trên hệ thống. */
     SYSTEM_ALERT("Cảnh báo vận hành", true, false, EnumSet.of(UserType.SYSTEM)),
-    /** Quản trị gửi tay — luôn tới nơi. */
+    /** Quản trị viên gửi tay, không tắt được trên hệ thống. */
     ADMIN_MESSAGE("Thông báo của quản trị", false, false, EnumSet.allOf(UserType.class));
 
     private final String label;
@@ -41,17 +41,17 @@ public enum NotificationType {
         return label;
     }
 
-    /** Email bật sẵn cho loại này khi quản trị chưa đổi. */
+    /** Có gửi email theo mặc định khi quản trị viên chưa đổi. */
     public boolean emailByDefault() {
         return emailByDefault;
     }
 
-    /** Quản trị được tắt thông báo trên hệ thống của loại này không. */
+    /** Quản trị viên có được tắt thông báo trên hệ thống của loại này không. */
     public boolean inAppOptional() {
         return inAppOptional;
     }
 
-    /** Loại tài khoản nhận loại thông báo này — người dùng chỉ thấy các loại của mình ở màn cài đặt. */
+    /** Loại tài khoản này có nhận loại thông báo này không. */
     public boolean reaches(UserType type) {
         return audience.contains(type);
     }

@@ -10,22 +10,23 @@ import { Input } from "@/shared/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { count } from "@/shared/lib/chart-palette";
 import { Badge } from "@/shared/ui/badge";
-import { ASSET_STATUS_GROUPS, type Dashboard as DashboardData } from "@/domains/report/types";
+import { ASSET_STATUS_GROUPS, PENDING_FILTER, type Dashboard as DashboardData } from "@/domains/report/types";
 import { WithUnit } from "@/shared/components/charts/with-unit";
 import { LoadingText } from "@/shared/components/spinner";
 import { currentPortal } from "@/shared/api/portal";
 import { useSchoolYear } from "@/shared/hooks/use-school-year";
+import { fold } from "@/shared/lib/fold";
 
-/** Loại phiếu → màn danh sách của nó. */
+/** Màn danh sách của từng loại phiếu. */
 const VOUCHER_ROUTES: Record<string, string> = {
   equipment_intakes: "/equipment-intakes",
   inventory_sessions: "/inventory-sessions",
   purchase_proposals: "/purchase-proposals",
 };
 
-/** Một loại phiếu đang có phiếu chờ duyệt: bấm mở danh sách nếu tài khoản xem được loại phiếu đó. */
+/** Một loại phiếu đang có phiếu chờ duyệt. Bấm để mở danh sách lọc sẵn "Chờ duyệt" nếu tài khoản xem được. */
 function PendingRow({ kind, label, pending }: { kind: string; label: string; pending: number }) {
-  // Loại phiếu không có màn vẫn được đếm để tổng khớp với bảng bên cạnh, chỉ không mở được.
+  // Loại phiếu không có màn vẫn được đếm để tổng khớp, chỉ không mở được.
   const allowed = useCan({ resource: kind, action: "list" }).data?.can ?? false;
   const mayOpen = allowed && !!VOUCHER_ROUTES[kind];
   const body = (
@@ -36,23 +37,21 @@ function PendingRow({ kind, label, pending }: { kind: string; label: string; pen
     </>
   );
   return mayOpen ? (
-    <Link to={VOUCHER_ROUTES[kind]} className="group hover:bg-muted/60 flex items-center gap-3 rounded-md px-2 py-2">{body}</Link>
+    <Link to={`${VOUCHER_ROUTES[kind]}?${PENDING_FILTER}`} className="group hover:bg-muted/60 flex items-center gap-3 rounded-md px-2 py-2">{body}</Link>
   ) : (
     <div className="flex items-center gap-3 px-2 py-2">{body}</div>
   );
 }
 
 /**
- * Tổng quan của góc nhìn QUẢN LÝ (Sở, UBND): cùng số liệu với bảng điều khiển của
- * trường (`/reports/dashboard`, gộp trên phạm vi của người xem) nhưng đặt câu hỏi của
- * người quản lý địa bàn — trường nào cần chú ý, đáp ứng định mức tới đâu, việc gì đang
- * chờ cơ quan mình — thay vì luồng phiếu hằng ngày của một trường.
+ * Tổng quan cho cơ quan quản lý: cùng số liệu `/reports/dashboard` với màn của trường nhưng tập trung vào trường
+ * cần chú ý, mức đáp ứng định mức và phiếu đang chờ duyệt.
  */
 export function ManagementOverview({ d, tools }: { d: DashboardData | undefined; tools?: ReactNode }) {
   const k = d?.kpis;
   const admin = currentPortal() === "admin";
   const thisYear = d?.yearCurrent ?? true;
-  // Năm học trên đầu trang chỉ đổi biểu đồ ghi tăng; các số khác là số liệu hiện tại.
+  // Năm học trên header chỉ đổi biểu đồ ghi tăng, các số khác là số liệu hiện tại.
   const yearName = useSchoolYear().year?.name;
   const [gap, setGap] = useState<string | null>(null);
   const [span, setSpan] = useState(12);
@@ -70,10 +69,9 @@ export function ManagementOverview({ d, tools }: { d: DashboardData | undefined;
   const waiting = (d?.pending ?? []).filter((p) => p.count > 0);
   const waitingTotal = waiting.reduce((n, p) => n + p.count, 0);
 
-  // Cả trang vừa đúng một màn hình (như một trang trình chiếu): hàng biểu đồ cuối giãn lấp phần còn lại.
+  // Cả trang cao vừa một màn hình, hàng biểu đồ cuối lấp phần còn lại.
   return (
     <div className="flex min-h-[calc(100dvh-6rem)] flex-col gap-4">
-      {/* Cùng đầu trang với màn của trường: "Tổng hợp" + phạm vi, ngày và nút bên phải. */}
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">
           Tổng hợp
@@ -88,7 +86,6 @@ export function ManagementOverview({ d, tools }: { d: DashboardData | undefined;
         </div>
       </div>
 
-      {/* Bốn thẻ số như màn của trường: số to, biểu tượng theo tình trạng, bấm mở màn của con số. */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi to="/schools" icon={<School />} label="Trường trong phạm vi"
           value={k ? <WithUnit value={count.format(k.schools)} unit="trường" /> : "…"} />
@@ -118,12 +115,11 @@ export function ManagementOverview({ d, tools }: { d: DashboardData | undefined;
           )}
         </ChartCard>
 
-        {/* Quản trị viên không thuộc cấp duyệt nào (GBR-07) nên không có khung phiếu chờ duyệt. */}
+        {/* Quản trị viên không duyệt phiếu nên không có khung này. */}
         {admin ? null : (
         <ChartCard title={waitingTotal ? `Phiếu đang chờ duyệt (${count.format(waitingTotal)})` : "Phiếu đang chờ duyệt"}
           description={
-            // Chờ AI duyệt: Sở chỉ duyệt trường Sở quản lý, UBND chỉ duyệt trường trên địa bàn — một con số
-            // chung làm người xem tưởng cả chừng ấy phiếu đang chờ mình.
+            // Chia số phiếu theo cấp đang giữ phiếu, vì không phải phiếu nào cũng chờ người xem duyệt.
             waitingTotal && d?.waitingAt
               ? d.waitingAt.filter((w) => w.count > 0).map((w) => `${w.label} ${count.format(w.count)}`).join(" · ")
               : undefined
@@ -153,7 +149,7 @@ export function ManagementOverview({ d, tools }: { d: DashboardData | undefined;
         </ChartCard>
         <ChartCard title={thisYear ? `Thiết bị ghi tăng ${span} tháng` : `Thiết bị ghi tăng năm học ${yearName ?? ""}`}
           action={<RangeSelect value={String(span)} onChange={(v) => setSpan(Number(v))} options={SPANS} />}>
-          {/* Khung cao theo chỗ còn lại của trang; biểu đồ nằm tuyệt đối bên trong nên không tự đẩy khung giãn ra. */}
+          {/* Biểu đồ đặt tuyệt đối bên trong để không đẩy khung giãn ra. */}
           <div className="relative min-h-44 flex-1">
             <div className="absolute inset-0">
               <GroupedBars height="aspect-auto h-full" data={(d?.months ?? []).slice(-span)} xKey="month" xFormatter={(m) => m.slice(0, 2) + "/" + m.slice(5)} series={[
@@ -170,8 +166,8 @@ export function ManagementOverview({ d, tools }: { d: DashboardData | undefined;
 type GapSchool = DashboardData["attention"][number];
 
 /**
- * Ba việc Sở đôn đốc trường, mỗi việc một cột xếp chồng: phần dưới là trường chưa khai (chưa nộp), phần trên là trường
- * đã khai mà chưa đáp ứng. Trường khai dần thì cột chuyển màu từ "chưa khai" sang "chưa đáp ứng".
+ * Các việc Sở đôn đốc trường, mỗi việc một cột chồng: trường chưa khai (chưa nộp) và trường đã khai mà chưa đáp
+ * ứng.
  */
 const GAPS: { key: string; label: string; missing: string; state: (s: GapSchool) => string | null }[] = [
   { key: "equipment", label: "Thiết bị tối thiểu", missing: "Chưa khai thiết bị",
@@ -182,17 +178,14 @@ const GAPS: { key: string; label: string; missing: string; state: (s: GapSchool)
     state: (s) => (s.inventoryDue ? "Chưa nộp biên bản" : null) },
 ];
 
-/** Danh sách trường của một cột — bấm tên trường mở hồ sơ trường. */
-/** Khoảng thời gian của biểu đồ ghi tăng — máy chủ trả 12 tháng gần nhất, màn hình cắt theo lựa chọn. */
+/** Khoảng thời gian của biểu đồ ghi tăng. Backend trả 12 tháng, màn hình cắt theo lựa chọn. */
 const SPANS = [3, 6, 12].map((n) => ({ value: String(n), label: `${n} tháng gần nhất` }));
 
-/** Đáp ứng tối thiểu, chuẩn CSVC tính theo lớp, học sinh, phòng của từng năm học — hiện mới tính cho năm hiện tại. */
+/** Thiết bị tối thiểu và chuẩn CSVC hiện chỉ tính cho năm học hiện tại. */
 const NOT_YET = "Chưa tính theo năm học này. Chọn năm học hiện tại để xem.";
 const NO_DATA = <span className="text-muted-foreground text-base font-medium">Không có dữ liệu</span>;
 
 const PAGE = 10;
-/** Bỏ dấu để tìm "le hong phong" ra "Lê Hồng Phong". */
-const fold = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
 function GapDialog({ gap, schools, onClose }: { gap: (typeof GAPS)[number] | null; schools: GapSchool[]; onClose: () => void }) {
   const [q, setQ] = useState("");
@@ -218,7 +211,7 @@ function GapDialog({ gap, schools, onClose }: { gap: (typeof GAPS)[number] | nul
           <Input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="Tìm trường…" className="pl-9" autoFocus />
         </div>
         {rows.length === 0 ? <p className="text-muted-foreground py-4 text-center text-sm">Không có trường nào khớp.</p> : null}
-        {/* Đủ chỗ cho 10 dòng: trang cuối ít dòng thì hộp không co lại, thanh phân trang đứng yên ở đáy. */}
+        {/* Chiều cao đủ 10 dòng để hộp không co lại ở trang cuối. */}
         <ul className="-mx-2 min-h-[23rem] flex-1">
           {rows.slice(at * PAGE, (at + 1) * PAGE).map((s) => (
             <li key={s.id}>

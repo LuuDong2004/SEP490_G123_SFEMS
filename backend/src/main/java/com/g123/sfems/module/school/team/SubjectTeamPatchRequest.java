@@ -10,14 +10,14 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * Payload sửa tổ bộ môn, ngữ nghĩa patch: vắng là để nguyên. Tổ trưởng xoá được bằng
- * {@code {"id": null}}; {@code subjects} / {@code members} gửi lên là danh sách ĐẦY ĐỦ mới.
+ * Body sửa tổ bộ môn. Ô null là giữ nguyên, bỏ tổ trưởng thì gửi {@code {"id": null}}.
+ * {@code subjects} và {@code members} có gửi thì thay toàn bộ danh sách.
  */
 public record SubjectTeamPatchRequest(
-        @Size(min = 1, message = "Mã tổ không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã tổ")
         @Text(value = FieldRule.CODE, label = "Mã tổ")
         String code,
-        @Size(min = 1, message = "Tên tổ không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên tổ")
         @Text(value = FieldRule.NAME, label = "Tên tổ")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

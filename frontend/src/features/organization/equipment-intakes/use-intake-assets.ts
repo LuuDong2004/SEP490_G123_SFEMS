@@ -1,14 +1,11 @@
 import { useCan, useList } from "@refinedev/core";
 
-/** Một tài sản sinh ra từ phiếu ghi tăng — đủ để hiện mã và mở hồ sơ của nó. */
+/** Một thiết bị sinh ra từ phiếu ghi tăng, đủ để hiện mã và mở hồ sơ. */
 export type IntakeAsset = { id: number; code: string; serialNumber?: string | null; room?: string | null; status?: string | null };
 
 /**
- * Tài sản đã ghi tăng của một phiếu, gom theo DÒNG phiếu (`intakeDocument.lineId` trên mỗi tài sản). Đọc qua
- * cùng bộ lọc `intake.id` mà nút "Xem tài sản" dùng, một lần cho cả phiếu, xếp theo mã — mã trong một dòng
- * được cấp liên tiếp lúc duyệt, nên xếp theo mã là xếp theo thứ tự cấp.
- *
- * Chỉ hỏi khi phiếu đã ghi tăng (trước đó chưa có tài sản nào) và người xem đọc được thiết bị.
+ * Thiết bị đã ghi tăng của một phiếu, gom theo dòng phiếu (`intakeDocument.lineId`), sắp theo mã.
+ * Chỉ gọi khi phiếu đã ghi tăng và người xem đọc được thiết bị.
  */
 export function useIntakeAssets(intakeId: number | undefined, completed: boolean) {
   const canRead = useCan({ resource: "equipment", action: "list" }).data?.can ?? false;
@@ -16,7 +13,7 @@ export function useIntakeAssets(intakeId: number | undefined, completed: boolean
     resource: "equipment",
     filters: [{ field: "intake.id", operator: "eq", value: intakeId }],
     sorters: [{ field: "code", order: "asc" }],
-    // Một phiếu ghi tăng hiếm khi quá vài trăm tài sản; 1.000 là trần của máy chủ cho một trang.
+    // 1.000 là số dòng tối đa backend cho một trang.
     pagination: { currentPage: 1, pageSize: 1000 },
     queryOptions: { enabled: completed && canRead && intakeId != null },
   });

@@ -9,98 +9,53 @@ import java.util.function.Supplier;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * The one thing a feature calls. Everything else in this slice is behind it.
- *
- * <p>A feature reaches it the way it reaches any other feature — through a
- * {@code service}, never a {@code repo} — exactly as {@code TaskService}
- * already reaches {@code UserService} and {@code NotificationService}.
- *
- * <p>Every read method hands back a {@link Specification} rather than running
- * anything, so the scope becomes part of the query the feature was going to run
- * anyway. That is what keeps the cost of this whole layer at <b>zero extra SQL
- * statements</b>.
+ * Cửa duy nhất để các phân hệ khác dùng phạm vi dòng.
+ * Các hàm đọc trả về {@link Specification} để ghép vào câu truy vấn sẵn có, không phát sinh câu SQL nào.
  */
 public interface RowLevelSecurity {
 
     /**
-     * The scope for one entity and action.
-     *
-     * <p>Always {@code .and(...)}ed <em>before</em> the caller's own filters.
-     * {@code Specification.and} has no subtraction, so nothing a query string
-     * can say will widen what comes back.
-     *
-     * <p>Unrestricted when there is no authenticated caller, when the entity is
-     * not under management, or inside {@link #asSystem}.
+     * Điều kiện phạm vi cho một entity và thao tác, ghép bằng {@code and} với bộ lọc của người dùng nên bộ lọc không mở rộng
+     * được phạm vi. Không giới hạn khi chưa đăng nhập, entity không chịu phạm vi dòng hoặc đang ở trong {@link #asSystem}.
      */
     <T> Specification<T> scope(Class<T> entityClass, Action action);
 
-    /** {@link #scope} and {@code id = ?} — for get, update and delete. */
+    /** {@link #scope} và {@code id = ?}, cho xem, sửa, xoá một dòng. */
     <T> Specification<T> byId(Class<T> entityClass, Action action, Object id);
 
-    /**
-     * {@link #scope} and {@code id IN (?)} — for {@code getMany}.
-     *
-     * <p>Returns fewer rows than ids were asked for when some are out of scope.
-     * That is the correct answer, not a defect: Refine uses {@code getMany} to
-     * resolve foreign-key labels, so an absent row shows as a dash rather than
-     * as somebody else's data.
-     */
+    /** {@link #scope} và {@code id IN (?)}. Id ngoài phạm vi thì không có trong kết quả, không báo lỗi. */
     <T> Specification<T> byIds(Class<T> entityClass, Action action, Collection<?> ids);
 
     /**
-     * The {@code WITH CHECK} half: is the state this write would leave behind
-     * still inside the caller's write scope?
+     * Kiểm trạng thái sắp lưu có còn trong phạm vi ghi của người gọi không. Thiếu bước này thì người dùng có thể đẩy một dòng
+     * sang trường khác ngoài phạm vi của mình. Tính trên đối tượng đã nạp, không tốn câu SQL.
      *
-     * <p>This is what stops a row being pushed <em>out of</em> its own scope —
-     * moving a task to another department to hide it from your own. Without it,
-     * {@code USING} alone is a privilege escalation by laundering.
-     *
-     * <p>Evaluated in memory on an entity already loaded, so it costs nothing.
-     *
-     * @throws RowLevelViolationException answered {@code 422}, naming the field
+     * @throws RowLevelViolationException trả 422, nêu tên cột
      */
     void checkWritable(Object entity);
 
     /**
-     * The {@code _can} flags for one row: {@code USING} and {@code WITH CHECK}
-     * together, against the state the row is in now.
-     *
-     * <p>"You may open the edit form for this, as long as you do not push it out
-     * of scope" is the precise answer a button needs. Reporting {@code USING}
-     * alone would show an Edit button that always ends in a 422 — the flag
-     * saying one thing while the system does another.
-     *
-     * <p>Empty when the entity is unmanaged, or when an association a policy
-     * needs was not fetched: better no flag than an N+1 nobody notices.
+     * Cờ {@code _can} của một dòng: có được sửa, xoá không. Quyền sửa xét cả điều kiện đọc lẫn điều kiện sau khi ghi, để không
+     * hiện nút Sửa mà bấm lưu luôn bị 422.
+     * Trả rỗng khi entity không chịu phạm vi dòng hoặc liên kết cần dùng chưa được nạp.
      */
     Map<String, Boolean> capabilities(Object entity);
 
-    /** Whether the caller may read this row — for masking an embedded summary. */
+    /** Người gọi có được xem dòng này không, dùng để che dữ liệu lồng trong phản hồi. */
     boolean canRead(Object entity);
 
-    /** The associations a managed entity must have loaded before flags can be computed. */
+    /** Các liên kết phải nạp sẵn trước khi tính cờ {@code _can}. */
     List<String> fetchHints(Class<?> entityClass);
 
-    /** Resources whose rows are actually narrowed for the current caller, for the empty-state message. */
+    /** Các resource mà người gọi chỉ thấy một phần dòng, để màn danh sách trống nói rõ lý do. */
     List<String> scopedResourcesForCurrentUser();
 
-    /**
-     * The same, for a named account.
-     *
-     * <p>Needed because the live channel pushes an account its grants when there
-     * is no request in flight and therefore no security context to read.
-     */
+    /** Như trên cho một tài khoản cụ thể, vì kênh đẩy quyền chạy khi không có yêu cầu nào. */
     List<String> scopedResourcesFor(long userId);
 
     /**
-     * Runs something with row-level filtering off, on purpose and on the record.
-     *
-     * <p>Scheduled work, migrations and the sign-in path have no caller to be
-     * scoped to. Those get the full scope automatically, because there is no
-     * principal. This is for the other case: a deliberate bypass while somebody
-     * <em>is</em> signed in, which has to be a statement a reviewer can read and
-     * has to leave a trace. Logged at {@code INFO} with the task's name and
-     * counted, because in production a debug line is the same as nothing.
+     * Chạy một việc không giới hạn dòng trong khi đang có người đăng nhập. Mỗi lần dùng đều ghi log {@code INFO} kèm tên việc và
+     * đếm số lần. Việc chạy theo lịch không cần hàm này vì không có người gọi thì đã không giới hạn.
      */
     <R> R asSystem(String taskName, Supplier<R> work);
 

@@ -6,12 +6,8 @@ import { Button } from "@/shared/ui/button";
 type RecordQuery = { error?: unknown; failureReason?: unknown } | undefined;
 
 /**
- * Bản ghi của trang sửa / chi tiết KHÔNG CÓ: id trên đường dẫn không tồn tại, đã bị xoá, hoặc nằm
- * ngoài phạm vi dữ liệu của người xem (máy chủ trả 404 cho cả ba — id không được phép đọc không nên
- * phân biệt được với id chưa từng có).
- *
- * Đọc cả `failureReason`, không chỉ `error`: react-query thử lại ba lần (chừng tám giây) rồi mới
- * đặt `isError`, mà một 404 thì thử lại cũng vẫn 404 — chờ hết là tám giây nhìn một form trống.
+ * Bản ghi không có: id không tồn tại, đã bị xoá hoặc ngoài phạm vi dữ liệu (backend trả 404 cho cả ba).
+ * Đọc cả `failureReason` vì react-query thử lại ba lần rồi mới đặt `isError`.
  */
 export function isRecordMissing(query: RecordQuery) {
   const error = (query?.error ?? query?.failureReason) as
@@ -22,11 +18,8 @@ export function isRecordMissing(query: RecordQuery) {
 }
 
 /**
- * Thay cho thân trang khi {@link isRecordMissing}: một form trống trông như bản ghi có thật mà chưa
- * điền gì, và bấm Lưu trên nó chỉ nhận về một lỗi khó hiểu. Trang vẫn tự vẽ header của nó (breadcrumb,
- * nút quay lại); đây chỉ là phần thân.
- *
- * @param what tên loại bản ghi, viết thường — "vai trò", "người dùng"
+ * Thay cho thân trang khi {@link isRecordMissing}. Trang vẫn tự vẽ phần tiêu đề.
+ * @param what tên loại bản ghi viết thường, ví dụ "vai trò", "người dùng"
  */
 export function RecordNotFound({ what }: { what: string }) {
   const { list } = useNavigation();

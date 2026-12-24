@@ -18,9 +18,8 @@ function size(bytes: number) {
 }
 
 /**
- * Tệp chọn trên form LẬP phiếu, khi phiếu chưa có id để gắn tệp vào: giữ trong bộ nhớ, và
- * `uploadTo(id)` đẩy lên ngay sau khi phiếu được lưu. Người lập chọn tệp lúc đang điền, không phải
- * lưu nháp rồi quay lại mới đính kèm được.
+ * Tệp chọn trên form lập phiếu khi phiếu chưa có id: giữ trong bộ nhớ, `uploadTo(id)` tải lên ngay sau khi
+ * lưu phiếu.
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function usePendingAttachments(resource: string) {
@@ -48,23 +47,21 @@ export function usePendingAttachments(resource: string) {
   return { files, setFiles, uploadTo };
 }
 
-/** Khung "Tệp đính kèm" của form lập phiếu: nút Thêm tệp và danh sách tệp đang chờ lưu. */
-export function PendingAttachments({ files, onChange, onAdded, className, title = "Tệp đính kèm", required, field, hint, compact }: {
-  /** Gọi với các tệp vừa nhận (sau khi lọc trùng, quá cỡ) — vd. tệp XML hoá đơn điện tử thì đọc luôn. */
-  onAdded?: (files: File[]) => void;
+/** Khung "Tệp đính kèm" của form lập phiếu. */
+export function PendingAttachments({ files, onChange, className, title = "Tệp đính kèm", required, field, hint, compact }: {
   files: File[];
   onChange: (files: File[]) => void;
-  /** Vẽ như một trường form (nhãn + vùng kéo thả, `FileDrop`) thay cho thẻ có tiêu đề. */
+  /** Vẽ như một trường của form (`FileDrop`) thay cho thẻ có tiêu đề. */
   field?: boolean;
-  /** Dòng phụ trong vùng kéo thả khi chưa có tệp (chỉ khi `field`). */
+  /** Dòng phụ trong vùng kéo thả khi chưa có tệp, chỉ dùng khi có `field`. */
   hint?: string;
-  /** Vùng kéo thả một dòng (chỉ khi `field`). */
+  /** Vùng kéo thả một dòng, chỉ dùng khi có `field`. */
   compact?: boolean;
-  /** Tiêu đề khung, vd. "Tệp quyết định" khi loại phiếu cần đúng một loại giấy tờ. */
+  /** Tiêu đề khung, ví dụ "Tệp quyết định". */
   title?: string;
-  /** Bắt buộc có ít nhất một tệp lúc trình — tiêu đề có dấu * như ô bắt buộc. */
+  /** Phải có ít nhất một tệp khi trình, tiêu đề có dấu *. */
   required?: boolean;
-  /** Lớp thêm cho khung — form trong hộp thoại bỏ viền thẻ. */
+  /** Class thêm cho khung, ví dụ bỏ viền khi nằm trong hộp thoại. */
   className?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -75,10 +72,7 @@ export function PendingAttachments({ files, onChange, onAdded, className, title 
     const tooBig = list.filter((f) => f.size > MAX_BYTES);
     if (tooBig.length) open?.({ type: "error", message: `${tooBig.map((f) => f.name).join(", ")} vượt quá 10 MB`, description: "Không thêm được tệp" });
     const ok = list.filter((f) => f.size <= MAX_BYTES && !files.some((x) => x.name === f.name && x.size === f.size));
-    if (ok.length) {
-      onChange([...files, ...ok]);
-      onAdded?.(ok);
-    }
+    if (ok.length) onChange([...files, ...ok]);
   };
 
   if (field) {
@@ -90,7 +84,7 @@ export function PendingAttachments({ files, onChange, onAdded, className, title 
             name: file.name,
             meta: `${size(file.size)} · tải lên khi lưu`,
             icon: <FileTypeIcon name={file.name} type={file.type} />,
-            // Bấm vào tệp là xem trước ngay, không phải lưu phiếu rồi mới xem được.
+            // Bấm vào tệp là xem trước, không cần lưu phiếu.
             onOpen: () => setPreview({ name: file.name, type: file.type, blob: file }),
             actions: (
               <Button type="button" variant="ghost" size="icon" className="size-8" title="Bỏ tệp này" onClick={() => onChange(files.filter((f) => f !== file))}>
@@ -116,7 +110,7 @@ export function PendingAttachments({ files, onChange, onAdded, className, title 
         </CardTitle>
         <input ref={input} type="file" multiple className="hidden" onChange={(e) => { if (e.target.files?.length) add(Array.from(e.target.files)); }} />
         <Button type="button" variant="outline" size="sm" onClick={() => {
-          // Xoá giá trị cũ TRƯỚC khi mở, để chọn lại đúng tệp vừa bỏ vẫn nhận.
+          // Xoá giá trị cũ trước khi mở để chọn lại đúng tệp vừa bỏ vẫn nhận.
           if (input.current) input.current.value = "";
           input.current?.click();
         }}>
@@ -134,7 +128,6 @@ export function PendingAttachments({ files, onChange, onAdded, className, title 
                 <span className="bg-card flex size-9 shrink-0 items-center justify-center rounded-md border">
                   <FileText className="text-muted-foreground size-5" />
                 </span>
-                {/* Bấm vào tệp là xem trước ngay, không phải lưu phiếu rồi mới xem được. */}
                 <button type="button" className="min-w-0 flex-1 text-left" title={`Xem ${file.name}`} onClick={() => setPreview({ name: file.name, type: file.type, blob: file })}>
                   <span className="hover:text-primary block truncate text-sm font-medium">{file.name}</span>
                   <span className="text-muted-foreground block text-xs">{size(file.size)} · tải lên khi lưu</span>

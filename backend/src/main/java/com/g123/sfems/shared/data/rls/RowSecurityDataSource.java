@@ -13,28 +13,23 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 
 /**
- * Bọc DataSource của ứng dụng: MỖI lần mượn kết nối từ pool thì ghi phạm vi trường của người đang gọi vào phiên
- * PostgreSQL, để chính sách Row-Level Security (changelog 230–231) chặn cả SQL thuần quên lọc trường.
+ * Bọc DataSource của ứng dụng: mỗi lần mượn kết nối thì ghi phạm vi trường của người gọi vào session PostgreSQL, để
+ * policy row-level security chặn cả câu SQL thuần quên lọc trường.
  *
- * <p>Ba khoá, ghi ĐỦ cả ba ở mọi lần mượn — kể cả khi không có người dùng — nên trạng thái của yêu cầu trước không
- * bao giờ sót sang yêu cầu sau dù kết nối được pool dùng lại:
+ * <p>Luôn ghi đủ cả ba khoá để giá trị của yêu cầu trước không sót lại trên kết nối dùng lại:
  * <ul>
- * <li>{@code role} — {@value #APP_ROLE} khi bị giới hạn (vai thường, không vượt được RLS), {@code none} còn lại.
- * Tài khoản đăng nhập CSDL là superuser thì RLS không áp, nên phải hạ vai.</li>
- * <li>{@code app.rls_mode} — {@code bypass} / {@code all} / {@code school}.</li>
- * <li>{@code app.rls_school_ids} — mảng id trường, ví dụ {@code {12,15}}.</li>
+ * <li>{@code role}: {@value #APP_ROLE} khi bị giới hạn, còn lại là {@code none}. Phải hạ role vì RLS không áp cho
+ * superuser.</li>
+ * <li>{@code app.rls_mode}: {@code bypass} / {@code all} / {@code school}.</li>
+ * <li>{@code app.rls_school_ids}: mảng id trường.</li>
  * </ul>
  *
- * <p>Ghi mức phiên ({@code set_config(.., false)}) chứ không {@code SET LOCAL}: lúc mượn, kết nối còn ở autocommit
- * (giao dịch Spring mở SAU đó), và JdbcTemplate ngoài giao dịch thì không có giao dịch nào để {@code LOCAL} bám vào.
- * Ghi đè toàn bộ ở mỗi lần mượn thay cho dọn lúc trả.
- *
- * <p>Phạm vi được tính TRƯỚC khi mượn kết nối (không giữ một kết nối trong lúc chờ kết nối thứ hai); bộ nhớ đệm phải
- * nạp từ CSDL trong lúc tính thì lần mượn lồng đó nhận {@link DbRowScope#bypass()}.
+ * <p>Ghi ở mức session chứ không dùng {@code SET LOCAL}, vì lúc mượn kết nối transaction chưa mở.
+ * Phạm vi được tính trước khi mượn kết nối để không giữ một kết nối trong lúc chờ kết nối thứ hai.
  */
 public class RowSecurityDataSource extends DelegatingDataSource {
 
-    /** Vai PostgreSQL không vượt RLS, do changelog 230 tạo. */
+    /** Role PostgreSQL không vượt được RLS. */
     public static final String APP_ROLE = "qltb_app";
 
     private static final Logger log = LoggerFactory.getLogger(RowSecurityDataSource.class);
@@ -69,10 +64,8 @@ public class RowSecurityDataSource extends DelegatingDataSource {
     }
 
     /**
-     * Chạy {@code work} với kết nối KHÔNG gắn phạm vi trường. Dành cho việc mà chính việc dò phạm vi phụ thuộc vào —
-     * nạp quyền của người đang gọi ({@code AuthorityCache}): dò phạm vi cần quyền, nạp quyền cần kết nối, mở kết nối lại
-     * dò phạm vi → luồng tự chờ lần nạp của chính nó (khoá chết, người đó treo tới khi khởi động lại). Bảng tài khoản /
-     * vai / quyền không nằm dưới RLS nên không mở rộng thứ gì người gọi thấy được.
+     * Chạy {@code work} với kết nối không gắn phạm vi trường. Dùng khi nạp quyền của người gọi ({@code AuthorityCache}):
+     * tính phạm vi cần quyền, nạp quyền lại cần kết nối, nếu không tách ra sẽ deadlock.
      */
     public static <T> T unscoped(Supplier<T> work) {
         Boolean previous = RESOLVING.get();
@@ -89,8 +82,7 @@ public class RowSecurityDataSource extends DelegatingDataSource {
     }
 
     private DbRowScope scope() {
-        // Không người dùng thì khỏi hỏi nguồn phạm vi — cũng là thứ cắt vòng lúc khởi động (Liquibase mượn kết nối
-        // khi chuỗi bean của nguồn phạm vi còn đang dựng).
+        // Không có người dùng thì không hỏi nguồn phạm vi. Nhờ vậy Liquibase mượn kết nối lúc khởi động không bị gọi vòng.
         if (RESOLVING.get() != null || CurrentUser.id().isEmpty()) {
             return DbRowScope.bypass();
         }
@@ -112,16 +104,15 @@ public class RowSecurityDataSource extends DelegatingDataSource {
             }
             return connection;
         } catch (SQLException | RuntimeException e) {
-            // Không ghi được phạm vi thì không đưa kết nối ra — đóng hẳn, báo lỗi (chặn chứ không thả).
+            // Không ghi được phạm vi thì đóng kết nối và báo lỗi, không đưa kết nối chưa lọc ra ngoài.
             connection.close();
             throw e;
         }
     }
 
     /**
-     * Tài khoản đăng nhập có hạ được xuống {@value #APP_ROLE} không — kiểm một lần. Không được (CSDL chưa chạy
-     * changelog 230, hoặc tài khoản không phải thành viên) thì vẫn ghi phạm vi nhưng không đổi vai: RLS chỉ còn áp
-     * khi tài khoản đăng nhập không phải superuser / BYPASSRLS.
+     * Tài khoản database có chuyển được sang {@value #APP_ROLE} không, chỉ kiểm một lần. Không được thì vẫn ghi phạm vi,
+     * nhưng RLS chỉ có tác dụng khi tài khoản đó không phải superuser / BYPASSRLS.
      */
     private boolean roleUsable(Connection connection) throws SQLException {
         Boolean known = roleUsable;

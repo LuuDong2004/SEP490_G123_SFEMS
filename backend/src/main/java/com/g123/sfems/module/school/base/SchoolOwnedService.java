@@ -18,22 +18,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Logic chung của dữ liệu thuộc trường, dựng trên {@link CatalogService}.
- *
- * <p>Thêm ba việc so với danh mục:
- *
- * <ul>
- *   <li><b>Trường sở hữu</b> lấy từ payload ({@code school.id}); vắng thì lấy
- *       trường của TÀI KHOẢN đang đăng nhập — cán bộ trường không phải chọn
- *       trường của chính mình. Không có cả hai (Sở tạo mà quên chọn) là 422.</li>
- *   <li><b>Không đổi trường</b> sau khi tạo: chuyển dữ liệu sang trường khác không phải
- *       là một lần sửa form.</li>
- *   <li><b>Mã duy nhất trong trường</b>, không phải trong cả bảng.</li>
- * </ul>
- *
- * <p>Việc "chỉ thấy/sửa trường mình" KHÔNG nằm ở đây mà ở phân quyền dòng: một
- * cán bộ trường gửi {@code school.id} của trường khác sẽ bị vế WITH CHECK chặn
- * ở {@code checkWritable}, và đọc thì chỉ thấy dòng trong phạm vi.
+ * Logic chung của dữ liệu thuộc trường. Trường lấy từ {@code school.id}, không gửi thì lấy trường của tài khoản.
+ * Không đổi trường sau khi tạo. Mã duy nhất trong trường, không phải cả bảng.
+ * Việc chỉ thấy và sửa dữ liệu trường mình do phân quyền dòng chặn, không nằm ở đây.
  */
 public abstract class SchoolOwnedService<
                 T extends SchoolOwnedEntity, C extends SchoolOwnedInput, P extends SchoolOwnedInput>
@@ -58,16 +45,13 @@ public abstract class SchoolOwnedService<
         this.principals = principals;
     }
 
-    /** Dữ liệu thuộc trường không dùng quy tắc sinh mã dùng chung của Sở. */
+    /** Dữ liệu thuộc trường không dùng quy tắc sinh mã của danh mục chung. */
     @Override
     protected String codeTarget() {
         return null;
     }
 
-    /**
-     * Tiêm qua setter như {@code CodeGenerator} của lớp cha — mọi loại dữ liệu trường có quy tắc mã
-     * đều được cấp mã ở đây, không lớp con nào phải nhớ nối.
-     */
+    /** Tiêm qua setter để lớp con không phải khai thêm tham số constructor. */
     @Autowired
     void setSchoolCodes(SchoolCodeService schoolCodes) {
         this.schoolCodes = schoolCodes;
@@ -77,8 +61,7 @@ public abstract class SchoolOwnedService<
     protected final void applyCreate(T item, C request) {
         item.setSchool(resolveSchool(request.school()));
         applyCreateOwned(item, request);
-        // Sau móc tạo: mã phòng cần khối nhà + tầng, mã cán bộ cần loại — lớp con vừa gán chúng.
-        // Trước kiểm trùng của lớp cha, nên mã cấp lại vẫn được kiểm như mã gõ tay.
+        // Cấp mã sau khi lớp con gán dữ liệu vì mã có thể phụ thuộc vào chúng, và trước bước kiểm trùng mã của lớp cha.
         item.setCode(schoolCodes.resolveOnCreate(item, item.getCode()));
     }
 
@@ -91,7 +74,7 @@ public abstract class SchoolOwnedService<
         applyUpdateOwned(item, request);
     }
 
-    /** Lọc {@code school.id=n} + bộ lọc riêng của lớp con. */
+    /** Lọc theo {@code school.id} và bộ lọc riêng của lớp con. */
     @Override
     protected final Specification<T> extraFilters(ListParams params) {
         return CatalogSpecifications.<T>referenceFilter(params, "school").and(ownedFilters(params));
@@ -102,11 +85,11 @@ public abstract class SchoolOwnedService<
         return repository.findBySchoolIdAndCodeIgnoreCase(item.getSchool().getId(), code);
     }
 
-    /** Móc tạo cho trường riêng; trường sở hữu đã được gán. */
+    /** Gán các ô riêng của lớp con khi tạo. Lúc này trường sở hữu đã được gán. */
     protected void applyCreateOwned(T item, C request) {
     }
 
-    /** Móc sửa cho trường riêng, ngữ nghĩa patch. */
+    /** Gán các ô riêng của lớp con khi sửa. Ô null là giữ nguyên. */
     protected void applyUpdateOwned(T item, P request) {
     }
 
@@ -114,7 +97,7 @@ public abstract class SchoolOwnedService<
         return Specification.unrestricted();
     }
 
-    /** Trường của một bản ghi khác mà lớp con tham chiếu tới (phòng -> khối nhà...). */
+    /** Báo lỗi nếu bản ghi được tham chiếu không cùng trường. */
     protected static void requireSameSchool(SchoolOwnedEntity item, SchoolOwnedEntity other, String field) {
         if (other != null && !other.getSchool().getId().equals(item.getSchool().getId())) {
             throw new FieldValidationException(field, "Phải thuộc cùng trường");
@@ -127,7 +110,7 @@ public abstract class SchoolOwnedService<
         }
         Long own = principals.current().map(RowLevelPrincipal::schoolId).orElse(null);
         if (own == null) {
-            throw new FieldValidationException("school", "Chọn trường");
+            throw new FieldValidationException("school", "Vui lòng chọn trường");
         }
         return schools.get(own);
     }

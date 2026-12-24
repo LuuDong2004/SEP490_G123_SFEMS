@@ -6,15 +6,15 @@ import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.security.web.util.matcher.IpAddressMatcher;
 
-/** Danh sách IP / dải CIDR của khu quản trị: kiểm cú pháp lúc lưu, so khớp lúc đăng nhập. */
+/** Danh sách IP / dải CIDR của khu quản trị: kiểm cú pháp khi lưu, so khớp khi đăng nhập. */
 public final class AdminIps {
 
     private AdminIps() {
     }
 
     /**
-     * Chuẩn hoá chữ người gõ ("10.0.0.1, 10.1.0.0/16") thành danh sách cách nhau ", "; rỗng thành null. Một mục sai cú
-     * pháp là lỗi — danh sách IP gõ hỏng mà bị bỏ qua lặng lẽ là khu quản trị mở toang.
+     * Chuẩn hoá danh sách IP người dùng nhập, rỗng thành {@code null}. Mục sai cú pháp phải báo lỗi, vì bỏ qua thì danh sách
+     * có thể thành rỗng, tức không giới hạn IP.
      */
     public static String normalize(String raw) {
         List<String> items = split(raw);
@@ -29,7 +29,7 @@ public final class AdminIps {
         return items.isEmpty() ? null : String.join(", ", items);
     }
 
-    /** {@code ip} có khớp một mục của {@code list} không. Danh sách rỗng = không giới hạn. */
+    /** {@code ip} có khớp một mục của {@code list} không. Danh sách rỗng là không giới hạn. */
     public static boolean matches(List<String> list, String ip) {
         if (list.isEmpty()) {
             return true;

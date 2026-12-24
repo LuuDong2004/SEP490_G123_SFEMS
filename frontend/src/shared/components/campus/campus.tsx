@@ -1,6 +1,7 @@
 import type { BaseRecord, HttpError } from "@refinedev/core";
 import type { UseTableReturnType } from "@refinedev/react-table";
 import type { ColumnFiltersState } from "@tanstack/react-table";
+import { useEffect } from "react";
 import { MapPin } from "lucide-react";
 
 import { campusKindLabel } from "@/domains/facility/types";
@@ -14,9 +15,9 @@ import { usePerspective } from "@/shared/hooks/use-perspective";
 
 const ALL = "all";
 
-/** Tên cơ sở + nhãn loại nhỏ (Trường chính / Phân hiệu / Điểm trường). */
+/** Tên cơ sở kèm nhãn loại (Trường chính, Phân hiệu, Điểm trường). */
 export function CampusName({ campus, className }: { campus: CampusLike | null | undefined; className?: string }) {
-  if (!campus) return <span className="text-muted-foreground">—</span>;
+  if (!campus) return <span className="text-muted-foreground">Chưa gắn cơ sở</span>;
   const kind = kindOf(campus);
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5", className)}>
@@ -28,24 +29,21 @@ export function CampusName({ campus, className }: { campus: CampusLike | null | 
   );
 }
 
-/** Ô Cơ sở của danh sách phiếu: một cơ sở thì tên + loại; nhiều cơ sở (phiếu chạm cả hai) thì nối tên. */
+/** Ô Cơ sở của danh sách phiếu. Phiếu thuộc nhiều cơ sở thì nối các tên lại. */
 export function CampusesCell({ campuses }: { campuses: CampusLike[] | null | undefined }) {
-  if (!campuses?.length) return <span className="text-muted-foreground">—</span>;
+  if (!campuses?.length) return <span className="text-muted-foreground">Chưa gắn cơ sở</span>;
   if (campuses.length === 1) return <CampusName campus={campuses[0]} />;
   const names = campuses.map((c) => c.name ?? String(c.id)).join(", ");
   return <span className="block min-w-0 truncate" title={names}>{names}</span>;
 }
 
-/** Ô Cơ sở của bảng CSVC: cơ sở thực của dòng, kèm loại. */
+/** Ô Cơ sở của bảng cơ sở vật chất: cơ sở thực tế của dòng, kèm loại. */
 export function CampusCell({ campus }: { campus: CampusLike | null | undefined }) {
   const { campuses } = useCampusScope();
   return <CampusName campus={effectiveCampus(campus, campuses)} />;
 }
 
-/**
- * Nút lọc Cơ sở trên hàng công cụ (một nút một điều kiện). Ghi qua `columnFilters` như mọi ô lọc của bảng; ẩn khi
- * tài khoản đã bị giới hạn trong một cơ sở hoặc trường chỉ có một cơ sở.
- */
+/** Nút lọc Cơ sở của bảng. Ẩn khi tài khoản chỉ thuộc một cơ sở hoặc trường chỉ có một cơ sở. */
 export function CampusTableFilter<T extends BaseRecord>({ table }: { table: UseTableReturnType<T, HttpError> }) {
   const { show, campuses } = useCampusScope();
   if (!show) return null;
@@ -70,8 +68,8 @@ export function CampusTableFilter<T extends BaseRecord>({ table }: { table: UseT
 }
 
 /**
- * Ô chọn "Phạm vi" của tài khoản trường: "Cả trường" hoặc một cơ sở còn dùng. `value` = id cơ sở hoặc `null`.
- * `current` là phạm vi đang lưu — vẫn hiện được khi cơ sở đó không còn trong danh sách.
+ * Ô chọn phạm vi của tài khoản trường: "Cả trường" (`null`) hoặc một cơ sở.
+ * `current` là phạm vi đang lưu, vẫn hiện được khi cơ sở đó không còn trong danh sách.
  */
 export function CampusScopeSelect({ value, onChange, schoolId, current, disabled, id }: {
   value: number | null;
@@ -83,12 +81,17 @@ export function CampusScopeSelect({ value, onChange, schoolId, current, disabled
 }) {
   const campuses = useCampusOptions(schoolId);
   const options = current && !campuses.some((c) => c.id === current.id) ? [...campuses, current] : campuses;
+  // Người cấp tài khoản chỉ quản lý một cơ sở thì chỉ cấp được cho cơ sở đó, backend cũng kiểm tra.
+  const pinned = usePinnedCampusId();
+  useEffect(() => {
+    if (pinned != null && value !== pinned) onChange(pinned);
+  }, [pinned, value, onChange]);
   return (
-    <Select value={value == null ? ALL : String(value)} onValueChange={(v) => onChange(v === ALL ? null : Number(v))}
-      disabled={disabled}>
+    <Select value={pinned != null ? String(pinned) : value == null ? ALL : String(value)}
+      onValueChange={(v) => onChange(v === ALL ? null : Number(v))} disabled={disabled || pinned != null}>
       <SelectTrigger id={id} className="w-full max-w-[20rem]"><SelectValue /></SelectTrigger>
       <SelectContent>
-        <SelectItem value={ALL}>Cả trường</SelectItem>
+        {pinned == null ? <SelectItem value={ALL}>Cả trường</SelectItem> : null}
         {options.map((c) => (
           <SelectItem key={c.id} value={String(c.id)}>
             {c.name}{kindOf(c) === "main" ? " (trường chính)" : ""}
@@ -99,15 +102,14 @@ export function CampusScopeSelect({ value, onChange, schoolId, current, disabled
   );
 }
 
-/** Nhãn phạm vi trên danh sách tài khoản: "Cả trường" (trung tính) hoặc tên cơ sở. */
+/** Nhãn phạm vi trên danh sách tài khoản: "Cả trường" hoặc tên cơ sở. */
 export function CampusScopeBadge({ campus }: { campus: { name?: string | null } | null | undefined }) {
   return campus ? <Badge variant="info">{campus.name}</Badge> : <Badge variant="neutral">Cả trường</Badge>;
 }
 
 /**
- * Nút lọc Cơ sở của báo cáo / tổng hợp (`campusId` gửi lên máy chủ). Chỉ hiện với tài khoản KHÔNG bị giới hạn khi phạm
- * vi là MỘT trường có từ hai cơ sở: tài khoản trường (trường mình) hoặc Sở / UBND đang chọn một trường (`schoolId`).
- * Tài khoản một cơ sở không có nút — máy chủ luôn tính trên cơ sở của họ. Không chọn = cả trường (số nộp Sở).
+ * Nút lọc Cơ sở của báo cáo (`campusId` gửi lên backend). Chỉ hiện khi đang xem một trường có từ hai cơ sở
+ * và tài khoản không bị giới hạn trong một cơ sở. Không chọn là cả trường.
  */
 export function CampusFilterButton({ schoolId, value, onChange, labeled }: {
   schoolId?: number | null;
@@ -135,7 +137,7 @@ export function CampusFilterButton({ schoolId, value, onChange, labeled }: {
   );
 }
 
-/** Nhãn "Cơ sở: <tên>" ở đầu màn số liệu cho tài khoản bị giới hạn trong một cơ sở; không giới hạn thì không vẽ gì. */
+/** Nhãn "Cơ sở: <tên>" ở đầu màn số liệu, chỉ hiện với tài khoản bị giới hạn trong một cơ sở. */
 export function PinnedCampusBadge({ className }: { className?: string }) {
   const pinned = usePinnedCampusId();
   const { perspective } = usePerspective();

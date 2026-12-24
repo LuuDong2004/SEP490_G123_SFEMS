@@ -31,8 +31,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Cài đặt thông báo: của chính người gọi ({@code /api/notification_preferences} — mọi tài khoản), và toàn
- * hệ thống ({@code /api/notification_type_settings} — quản trị).
+ * Cài đặt nhận thông báo của chính người gọi ({@code /api/notification_preferences}) và của toàn hệ thống
+ * ({@code /api/notification_type_settings}, cần quyền quản trị).
  */
 @RestController
 public class NotificationSettingsController {
@@ -53,7 +53,7 @@ public class NotificationSettingsController {
     public record TestMailRequest(@NotBlank @Text(value = FieldRule.EMAIL, label = "Thư điện tử") String email) {
     }
 
-    /** Thư thử: tối đa 5 lần / phút / quản trị. */
+    /** Số thư thử tối đa mỗi phút của một quản trị viên. */
     private static final int TEST_MAILS_PER_MINUTE = 5;
 
     private final NotificationSettingsService settings;
@@ -78,7 +78,7 @@ public class NotificationSettingsController {
                 .map(i -> new PreferenceChange(i.type(), i.emailEnabled())).toList());
     }
 
-    /** Cài đặt từng loại + máy chủ thư đã khai chưa. */
+    /** Cài đặt từng loại, kèm máy chủ thư đã khai chưa. */
     public record TypeSettingsResponse(List<TypeSetting> items, boolean mailConfigured) {
     }
 
@@ -114,7 +114,7 @@ public class NotificationSettingsController {
                     .tone(MailContent.Tone.SUCCESS));
             return new TestMailResponse(true, "Đã gửi thư thử");
         } catch (IllegalStateException e) {
-            // Lỗi gốc của máy chủ thư (sai mật khẩu ứng dụng, sai cổng…) giúp quản trị sửa cấu hình.
+            // Trả lỗi gốc của máy chủ thư (sai mật khẩu ứng dụng, sai cổng…) để quản trị viên sửa cấu hình.
             Throwable cause = e.getCause() != null ? e.getCause() : e;
             return new TestMailResponse(false, "Không gửi được thư thử: " + cause.getMessage());
         }

@@ -16,25 +16,9 @@ import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Biểu số liệu cơ sở vật chất — đúng các dòng của mẫu Sở GDĐT TP.HCM
- * ({@code FileMau_BaoCaoSoLieu.xlsx}): phần A thông tin chung (học sinh, đất, điểm trường, lớp, nhân sự, chỗ ăn /
- * ở / đọc), phần B hiện trạng CSVC theo khối — mỗi loại CSVC một dòng, số lượng và diện tích chia theo kết cấu
- * (kiên cố, bán kiên cố, tạm, nhờ / mượn / thuê).
- *
- * <p>Số tính từ dữ liệu đã có, không nhập riêng, theo {@link FacilityCounting}: hạng mục CSVC được tính (còn dùng,
- * không ngừng sử dụng), loại CSVC ({@code room_types} —
- * dòng của mẫu nối theo MÃ loại ở {@link #BLOCKS}; một hạng mục tính MỘT lần theo loại chính, không thêm ở loại dùng
- * kết hợp), cơ sở ({@code campuses}: trường chính / phân hiệu / điểm trường), hồ sơ trường (diện tích), lớp năm học
- * hiện hành (học sinh, lớp — chia theo cơ sở của phòng học của lớp) và cán bộ. Một trường thì là biểu của
- * trường đó; không chọn trường thì cộng mọi trường trong phạm vi ({@link VisibleSchools} qua
- * {@link ReportService#scope}).
- *
- * <p>Hạng mục không có chỗ trên mẫu (loại riêng của trường ngoài khối "Phòng khác", phòng bộ môn THPT, loại cũ)
- * KHÔNG thành dòng mới của mẫu — chúng đứng ở dòng ghi chú dưới bảng ({@code kind = note}), cùng số hạng mục chưa
- * khai kết cấu (có trong Tổng số, không ở cột kết cấu nào).
- *
- * <p>Mỗi dòng mang {@code kind}: {@code section} (A, B), {@code group} (khối), {@code item}, {@code info} (dòng
- * phần A — các cột kết cấu là "x" trên mẫu), {@code note}.
+ * Biểu số liệu cơ sở vật chất theo mẫu của Sở GDĐT TP.HCM: phần A thông tin chung, phần B hiện trạng từng loại CSVC.
+ * Mỗi hạng mục tính một lần theo loại chính. Hạng mục không có dòng trên mẫu nằm ở ghi chú dưới bảng.
+ * Mỗi dòng mang {@code kind}: section, group, item, info (dòng phần A) hoặc note.
  */
 final class CsvcStatisticsReport {
 
@@ -45,17 +29,17 @@ final class CsvcStatisticsReport {
                     + "diện tích theo kết cấu kiên cố, bán kiên cố, tạm, nhờ / mượn / thuê.",
             false, false, List.of());
 
-    /** Kết cấu theo mẫu CSDL HCM ({@code rooms.structure}) và tiền tố cột tương ứng. */
+    /** Kết cấu của phòng ({@code rooms.structure}) theo thứ tự cột của mẫu. */
     static final List<String> STRUCTURES = List.of("KIEN_CO", "BAN_KIEN_CO", "TAM", "NHO_MUON_THUE");
     static final List<String> PREFIXES = List.of("kc", "bkc", "tam", "nmt");
 
     private static final List<String> MANAGERS = List.of("HIEU_TRUONG", "PHO_HIEU_TRUONG");
 
-    /** Một dòng loại CSVC của mẫu: các mã loại cộng vào nó. */
+    /** Một dòng loại CSVC của mẫu và các mã loại cộng vào nó. */
     record Item(String stt, String text, String unit, List<String> codes) {
     }
 
-    /** Một khối của mẫu (2.1 … 2.7) — {@code group} là mã khối CSVC ({@code facility_groups.code}). */
+    /** Một khối của mẫu (2.1 đến 2.7). {@code group} là mã khối CSVC ({@code facility_groups.code}). */
     record Block(String stt, String text, String unit, String group, List<Item> items) {
     }
 
@@ -64,16 +48,21 @@ final class CsvcStatisticsReport {
     }
 
     /**
-     * Phần B theo đúng thứ tự, chữ và đơn vị của mẫu. Mẫu là của THCS: phòng Đội Thiếu niên (TH) và Đoàn Thanh niên
-     * (THPT) vào dòng "Phòng Đoàn, Đội", hai loại phòng kết hợp tương ứng vào dòng kết hợp — cùng một thứ ở cấp khác.
+     * Các dòng phần B theo đúng thứ tự, chữ và đơn vị của mẫu.
+     * Mẫu viết cho THCS nên loại phòng của TH, THPT được cộng vào dòng tương ứng, vd. phòng Vật lý vào "Khoa học tự
+     * nhiên".
      */
     static final List<Block> BLOCKS = List.of(
             new Block("2.1", "1. Khối phòng học tập", "phòng", "05", List.of(
                     item("2.1.1", "- Phòng học", "phòng", "PHONG_HOC"),
                     item("2.1.2", "- Phòng học bộ môn Âm nhạc", "phòng", "PHONG_HOC_BO_MON_AM_NHAC"),
-                    item("2.1.3", "- Phòng học bộ môn Mỹ thuật", "phòng", "PHONG_HOC_BO_MON_MY_THUAT"),
+                    // Danh mục dùng mã "MI_THUAT", giữ "MY_THUAT" cho dữ liệu cũ.
+                    item("2.1.3", "- Phòng học bộ môn Mỹ thuật", "phòng", "PHONG_HOC_BO_MON_MY_THUAT",
+                            "PHONG_HOC_BO_MON_MI_THUAT"),
                     item("2.1.4", "- Phòng học bộ môn Công nghệ", "phòng", "PHONG_HOC_BO_MON_CONG_NGHE"),
-                    item("2.1.5", "- Phòng học bộ môn Khoa học tự nhiên", "phòng", "PHONG_HOC_BO_MON_KHOA_HOC_TU_NHIEN"),
+                    item("2.1.5", "- Phòng học bộ môn Khoa học tự nhiên (THPT: Vật lý, Hóa học, Sinh học)", "phòng",
+                            "PHONG_HOC_BO_MON_KHOA_HOC_TU_NHIEN", "PHONG_BO_MON_VAT_LY", "PHONG_BO_MON_HOA_HOC",
+                            "PHONG_BO_MON_SINH_HOC"),
                     item("2.1.6", "- Phòng học bộ môn Khoa học xã hội", "phòng", "PHONG_HOC_BO_MON_KHOA_HOC_XA_HOI"),
                     item("2.1.7", "- Phòng học bộ môn Tin học", "phòng", "PHONG_MAY"),
                     item("2.1.8", "- Phòng học bộ môn Ngoại ngữ", "phòng", "PHONG_HOC_BO_MON_NGOAI_NGU"),
@@ -128,9 +117,84 @@ final class CsvcStatisticsReport {
                     item("2.7.1", "- Nhà Công vụ (phòng)", "phòng", "NHA_CONG_VU"),
                     item("2.7.2", "- Bể bơi", "bể", "BE_BOI"),
                     item("2.7.3", "- Hội trường", "phòng", "HOI_TRUONG"),
-                    item("2.7.4", "- Phòng khác", "phòng", "KHAC"))));
+                    item("2.7.4", "- Phòng khác", "phòng", "KHAC", "PHONG_THI_NGHIEM"))));
 
-    /** Dòng "Phòng khác" — nhận cả loại riêng của trường xếp vào khối 09. */
+    private static final Map<String, String> STRUCTURE_LABELS = Map.of("KIEN_CO", "Kiên cố", "BAN_KIEN_CO",
+            "Bán kiên cố", "TAM", "Tạm", "NHO_MUON_THUE", "Nhờ, mượn, thuê");
+
+    /**
+     * Biểu số liệu chi tiết tới từng phòng, dưới mỗi dòng loại là các phòng của loại đó.
+     * Loại không có dòng trên mẫu vào "Phòng khác". {@code kind} là group, item hoặc room.
+     */
+    List<Map<String, Object>> rooms(Params p) {
+        List<Map<String, Object>> found = jdbc.queryForList("SELECT r.code, r.name, COALESCE(rt.system_key, rt.code) AS type_code,"
+                + " rt.name AS type_name, r.structure, r.area, b.name AS building, c.name AS campus"
+                + " FROM rooms r LEFT JOIN room_types rt ON rt.id = r.room_type_id"
+                + " LEFT JOIN buildings b ON b.id = r.building_id"
+                + " LEFT JOIN campuses c ON c.id = COALESCE(r.campus_id, b.campus_id)"
+                + " WHERE" + FacilityCounting.COUNTED_ROOM + reports.scope("r.school_id", p)
+                + reports.campusRoom("r.id", "r.school_id", p)
+                + " ORDER BY r.sort_order NULLS LAST, r.code");
+        Map<String, String> itemOf = new HashMap<>();
+        for (Block block : BLOCKS) {
+            for (Item it : block.items()) {
+                it.codes().forEach(code -> itemOf.put(code, it.stt()));
+            }
+        }
+        Map<String, List<Map<String, Object>>> byItem = new HashMap<>();
+        for (Map<String, Object> room : found) {
+            String stt = itemOf.getOrDefault((String) room.get("type_code"), OTHER_ITEM);
+            byItem.computeIfAbsent(stt, k -> new ArrayList<>()).add(room);
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Block block : BLOCKS) {
+            List<Map<String, Object>> groupRows = new ArrayList<>();
+            int groupCount = 0;
+            BigDecimal groupArea = BigDecimal.ZERO;
+            for (Item it : block.items()) {
+                List<Map<String, Object>> list = byItem.getOrDefault(it.stt(), List.of());
+                if (list.isEmpty()) {
+                    continue;
+                }
+                BigDecimal area = list.stream().map(x -> (BigDecimal) x.get("area")).filter(java.util.Objects::nonNull)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("kind", "item");
+                item.put("stt", it.stt());
+                item.put("text", it.text().replaceFirst("^-\\s*", ""));
+                item.put("unit", it.unit());
+                item.put("count", list.size());
+                item.put("area", area);
+                groupRows.add(item);
+                groupCount += list.size();
+                groupArea = groupArea.add(area);
+                for (Map<String, Object> room : list) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("kind", "room");
+                    row.put("code", room.get("code"));
+                    row.put("text", room.get("name"));
+                    row.put("type", room.get("type_name"));
+                    String structure = (String) room.get("structure");
+                    row.put("structure", structure == null ? null : STRUCTURE_LABELS.getOrDefault(structure, structure));
+                    row.put("area", room.get("area"));
+                    row.put("building", room.get("building"));
+                    row.put("campus", room.get("campus"));
+                    groupRows.add(row);
+                }
+            }
+            Map<String, Object> group = new LinkedHashMap<>();
+            group.put("kind", "group");
+            group.put("stt", block.stt());
+            group.put("text", block.text());
+            group.put("count", groupCount);
+            group.put("area", groupArea);
+            out.add(group);
+            out.addAll(groupRows);
+        }
+        return out;
+    }
+
+    /** Dòng "Phòng khác", nhận cả loại riêng của trường. */
     private static final String OTHER_ITEM = "2.7.4";
 
     /** Ba dòng chia phòng học theo cơ sở (2.1.1.1 … 2.1.1.3). */
@@ -151,11 +215,10 @@ final class CsvcStatisticsReport {
         }
     }
 
-    /** Phần đầu của biểu: cơ quan chủ quản, đơn vị, năm học. */
     record Header(String body, String unit, String schoolYear) {
     }
 
-    /** Cộng dồn của một dòng phần B: tổng số, và số lượng / diện tích theo từng kết cấu. */
+    /** Cộng dồn một dòng phần B: tổng số, số lượng và diện tích theo từng kết cấu. */
     private static final class Tally {
         long total;
         final long[] count = new long[STRUCTURES.size()];
@@ -183,7 +246,7 @@ final class CsvcStatisticsReport {
             }
         }
 
-        /** Ghi vào dòng; số 0 để trống như mẫu (ô trống = không có). */
+        /** Ghi số vào dòng. Số 0 để trống như mẫu. */
         void into(Map<String, Object> row) {
             row.put("total", total == 0 ? null : total);
             for (int i = 0; i < count.length; i++) {
@@ -226,7 +289,7 @@ final class CsvcStatisticsReport {
 
     private void general(Params p, List<Map<String, Object>> rows) {
         String sc = "SELECT s.id FROM schools s WHERE TRUE" + reports.scope("s.id", p);
-        // Diện tích, số cơ sở: từ hồ sơ trường và danh sách cơ sở. Chưa khai cơ sở nào thì trường là một điểm.
+        // Trường chưa khai cơ sở nào thì tính là một điểm.
         Map<String, Object> a = jdbc.queryForMap("""
                 WITH sc AS (SELECT s.id, s.land_area, s.construction_area FROM schools s WHERE s.id IN (%s)),
                 cp AS (SELECT c.school_id, COUNT(*) AS campuses,
@@ -236,11 +299,10 @@ final class CsvcStatisticsReport {
                        SUM(GREATEST(COALESCE(cp.campuses, 0), 1)) AS sites, SUM(COALESCE(cp.branches, 0)) AS branches
                 FROM sc LEFT JOIN cp ON cp.school_id = sc.id
                 """.formatted(sc, p.campusId() == null ? " " : " AND c.id = " + p.campusId().longValue() + " ",
-                // Diện tích đất / xây dựng chỉ khai cho cả trường — lọc một cơ sở thì để trống, không chia.
+                // Diện tích đất, xây dựng chỉ khai cho cả trường nên lọc theo một cơ sở thì để trống.
                 p.campusId() == null ? "SUM(sc.land_area) AS land_area, SUM(sc.construction_area) AS construction_area,"
                         : "NULL::numeric AS land_area, NULL::numeric AS construction_area,"));
-        // Học sinh, lớp: CHỈ lớp năm học hiện hành, chia theo cơ sở của phòng học của lớp (FacilityCounting).
-        // Trường chưa có lớp năm nay không vào số — báo ở ghi chú, không mượn số khác.
+        // Chỉ tính lớp của năm học hiện hành. Trường chưa có lớp năm nay không vào số mà báo ở ghi chú.
         Map<String, Object> k = jdbc.queryForMap("""
                 WITH kc AS (SELECT x.school_id, x.classes, x.students, x.missing_size,
                                   CASE WHEN c.id IS NULL OR c.is_primary THEN 'MAIN'
@@ -267,13 +329,13 @@ final class CsvcStatisticsReport {
                 + "  AND t.position IS DISTINCT FROM 'PHO_HIEU_TRUONG' AND t.staff_type <> 'TEACHER') AS employees"
                 + " FROM staff t WHERE t.active" + reports.scope("t.school_id", p)
                 + reports.campusOwn("t.campus_id", "t.school_id", p));
-        // Chỗ ngủ nội trú: thông số "beds" của hạng mục; chưa khai thì lấy sức chứa.
+        // Chỗ ngủ nội trú lấy thông số "beds", chưa khai thì lấy sức chứa.
         Map<String, Object> seats = jdbc.queryForMap("SELECT"
-                + " COALESCE(SUM(r.capacity) FILTER (WHERE rt.code = 'NHA_AN'), 0) AS dining,"
+                + " COALESCE(SUM(r.capacity) FILTER (WHERE rt.system_key = 'NHA_AN'), 0) AS dining,"
                 + " COALESCE(SUM(CASE WHEN r.params ->> 'beds' ~ '^[0-9]+([.][0-9]+)?$'"
-                + "   THEN (r.params ->> 'beds')::numeric ELSE r.capacity END) FILTER (WHERE rt.code = 'NHA_O_NOI_TRU'), 0)"
+                + "   THEN (r.params ->> 'beds')::numeric ELSE r.capacity END) FILTER (WHERE rt.system_key = 'NHA_O_NOI_TRU'), 0)"
                 + "   AS boarding,"
-                + " COALESCE(SUM(r.capacity) FILTER (WHERE rt.code = 'THU_VIEN'), 0) AS library"
+                + " COALESCE(SUM(r.capacity) FILTER (WHERE rt.system_key = 'THU_VIEN'), 0) AS library"
                 + " FROM rooms r JOIN room_types rt ON rt.id = r.room_type_id"
                 + " WHERE" + FacilityCounting.COUNTED_ROOM + reports.scope("r.school_id", p)
                 + reports.campusRoom("r.id", "r.school_id", p));
@@ -316,8 +378,8 @@ final class CsvcStatisticsReport {
     // ------------------------------------------------------------------ phần B
 
     private void facilities(Params p, List<Map<String, Object>> rows) {
-        // Cơ sở của hạng mục: cơ sở ghi trên hạng mục, không thì cơ sở của khối nhà; không có = trường chính.
-        List<Map<String, Object>> found = jdbc.queryForList("SELECT rt.code, rt.name, g.code AS grp,"
+        // Cơ sở của hạng mục: lấy trên hạng mục, không có thì theo khối nhà, vẫn không có thì là trường chính.
+        List<Map<String, Object>> found = jdbc.queryForList("SELECT COALESCE(rt.system_key, rt.code) AS code, rt.name, g.code AS grp,"
                 + " CASE WHEN c.id IS NULL OR c.is_primary THEN 'MAIN' WHEN c.branch THEN 'BRANCH' ELSE 'SITE' END AS campus,"
                 + " r.structure, COUNT(*) AS n, SUM(r.area) AS area"
                 + " FROM rooms r LEFT JOIN room_types rt ON rt.id = r.room_type_id"
@@ -326,7 +388,7 @@ final class CsvcStatisticsReport {
                 + " LEFT JOIN campuses c ON c.id = COALESCE(r.campus_id, b.campus_id)"
                 + " WHERE" + FacilityCounting.COUNTED_ROOM + reports.scope("r.school_id", p)
                 + reports.campusRoom("r.id", "r.school_id", p)
-                + " GROUP BY rt.code, rt.name, g.code, 4, r.structure");
+                + " GROUP BY COALESCE(rt.system_key, rt.code), rt.name, g.code, 4, r.structure");
         Map<String, Tally> byItem = new HashMap<>();
         Map<String, Tally> classrooms = new HashMap<>();
         Map<String, Tally> outside = new LinkedHashMap<>();
@@ -388,17 +450,14 @@ final class CsvcStatisticsReport {
 
     // ------------------------------------------------------------------ đầu biểu
 
-    /**
-     * Một trường: cơ quan chủ quản và tên trường. Nhiều trường: cơ quan quản lý chung (một địa bàn) hoặc Sở, và
-     * "Tổng hợp n trường". Năm học = năm học hiện tại.
-     */
+    /** Một trường: cơ quan chủ quản và tên trường. Nhiều trường: cơ quan quản lý chung và "Tổng hợp n trường". */
     Header header(Params p) {
         List<Map<String, Object>> schools = jdbc.queryForList("SELECT s.name, d.name AS body"
                 + " FROM schools s LEFT JOIN departments_of_education d ON d.id = s.department_of_education_id"
                 + " WHERE TRUE" + reports.scope("s.id", p) + " LIMIT 2");
         List<String> years = jdbc.queryForList(
                 "SELECT name FROM school_years WHERE is_current ORDER BY start_date DESC LIMIT 1", String.class);
-        String year = years.isEmpty() ? "" : years.getFirst().replaceFirst("(?i)^\\s*năm học\\s*:?\\s*", "");
+        String year = years.isEmpty() ? "" : years.getFirst().replaceFirst("(?iu)^\\s*năm học\\s*:?\\s*", "");
         if (schools.size() == 1) {
             Map<String, Object> s = schools.getFirst();
             return new Header(upper((String) s.get("body")), upper((String) s.get("name")), year);
@@ -448,7 +507,7 @@ final class CsvcStatisticsReport {
         };
     }
 
-    /** Bỏ số 0 thừa sau dấu phẩy mà không ra dạng mũ (2.16E+3). */
+    /** Bỏ số 0 thừa sau dấu phẩy, không ra dạng mũ (2.16E+3). */
     static BigDecimal plain(BigDecimal v) {
         return v == null ? null : new BigDecimal(v.stripTrailingZeros().toPlainString());
     }

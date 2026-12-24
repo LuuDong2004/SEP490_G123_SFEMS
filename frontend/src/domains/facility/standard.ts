@@ -1,4 +1,4 @@
-/** Chuẩn CSVC (203): quy tắc theo loại × cấp × mức, và kết quả chấm một trường. */
+/** Chuẩn cơ sở vật chất: quy tắc theo loại, cấp, mức và kết quả đánh giá một trường. */
 
 export type StandardTier = "MIN" | "LEVEL1" | "LEVEL2";
 
@@ -14,16 +14,16 @@ export const STANDARD_TIER_LABELS: Record<StandardTier, string> = {
   LEVEL2: "Mức độ 2",
 };
 
-/** PASS đạt · FAIL chưa đạt · NONE chưa có quy tắc. */
+/** PASS: đạt. FAIL: chưa đạt. NONE: chưa có quy tắc. */
 export type StandardStatus = "PASS" | "FAIL" | "NONE";
 
 export const STANDARD_STATUS_LABELS: Record<StandardStatus, string> = {
   PASS: "Đạt",
   FAIL: "Chưa đạt",
-  NONE: "—",
+  NONE: "Chưa có chuẩn",
 };
 
-/** Một quy tắc như API `/api/facility_standard_rules` trả. */
+/** Một quy tắc, theo API `/api/facility_standard_rules`. */
 export type FacilityStandardRule = {
   id: number;
   code: string;
@@ -38,10 +38,10 @@ export type FacilityStandardRule = {
   minRoomArea: number | null;
   areaPerStudent: number | null;
   minTotalArea: number | null;
-  /** Trường lớn hơn N lớp thì tối thiểu `largeMinCount` phòng (291). */
+  /** Trường có hơn `largeClassFrom` lớp thì cần ít nhất `largeMinCount` phòng. */
   largeClassFrom: number | null;
   largeMinCount: number | null;
-  /** Diện tích theo học sinh chỉ tính trên bao nhiêu % học sinh (thư viện: 30%). Trống = mọi học sinh. */
+  /** Diện tích theo học sinh chỉ tính trên bao nhiêu phần trăm học sinh (thư viện: 30%). Trống là mọi học sinh. */
   studentPercent: number | null;
   /** Chỉ xét khi trường có loại phòng này. */
   onlyIfPresent: boolean;
@@ -57,8 +57,8 @@ export type FacilityStandardRule = {
 const num = (v: number | string) => String(Number(v)).replace(".", ",");
 
 /**
- * Tỉ lệ phòng theo lớp viết như thông tư: 0,1 → "1 phòng/10 lớp", 0,6 → "3 phòng/5 lớp", 1 → "1 phòng/lớp".
- * Cùng cách ghi với `FacilityStandardService.perClassText` ở máy chủ.
+ * Viết tỉ lệ phòng theo lớp như thông tư: 0,1 là "1 phòng/10 lớp", 0,6 là "3 phòng/5 lớp".
+ * Cùng cách viết với `FacilityStandardService.perClassText` ở backend.
  */
 export function perClassText(ratio: number | string): string {
   const v = Number(ratio);
@@ -69,10 +69,13 @@ export function perClassText(ratio: number | string): string {
   return `${num(v)} phòng/lớp`;
 }
 
-/** Số phòng trên số lớp → tỉ lệ lưu 3 số lẻ, CẮT BỚT (1 phòng/3 lớp → 0,333) để làm tròn lên không đòi dư một phòng. */
+/**
+ * Đổi số phòng trên số lớp thành tỉ lệ 3 số lẻ. Cắt bớt thay vì làm tròn để 1 phòng/3 lớp không đòi dư một
+ * phòng.
+ */
 export const joinPerClass = (rooms: number, classes: number) => Math.floor((rooms / classes) * 1000 + 1e-6) / 1000;
 
-/** Ngược của {@link joinPerClass}: phân số có mẫu nhỏ nhất cho ra đúng tỉ lệ đang lưu. */
+/** Ngược lại với {@link joinPerClass}: tìm phân số có mẫu nhỏ nhất cho ra đúng tỉ lệ đang lưu. */
 export function splitPerClass(ratio: number | string): { rooms: number; classes: number } {
   const v = Number(ratio);
   for (let classes = 1; classes <= 100; classes++) {
@@ -82,7 +85,7 @@ export function splitPerClass(ratio: number | string): { rooms: number; classes:
   return { rooms: v, classes: 1 };
 }
 
-/** "≥ 1 phòng; 1 phòng/10 lớp; ≥ 45 m²/phòng; 0,6 m²/học sinh; tổng ≥ 60 m²" — cùng cách ghi với máy chủ. */
+/** Viết tóm tắt một quy tắc, ví dụ "≥ 1 phòng, 1 phòng/10 lớp". Cùng cách viết với backend. */
 export function ruleSummary(r: Partial<Pick<FacilityStandardRule,
   "minCount" | "countPerClass" | "minRoomArea" | "areaPerStudent" | "minTotalArea" | "largeClassFrom" | "largeMinCount"
   | "studentPercent" | "onlyIfPresent">> | null | undefined): string {
@@ -109,7 +112,13 @@ export type StandardItem = {
   shortfalls: string[];
   requirements: string[];
   hasRules: boolean;
+  /** Phần còn thiếu của riêng từng mức (`FacilityStandardService.Gap`). Mức chỉ hỏng vì mức dưới thì không có. */
+  gaps: Partial<Record<StandardTier, StandardGap>>;
+  /** Dữ liệu còn thiếu để đánh giá. */
+  missing: ("classes" | "students" | "area")[];
 };
+
+export type StandardGap = { needCount: number | null; needRoomArea: number | null; needTotalArea: number | null };
 
 export type StandardGroup = {
   code: string | null;

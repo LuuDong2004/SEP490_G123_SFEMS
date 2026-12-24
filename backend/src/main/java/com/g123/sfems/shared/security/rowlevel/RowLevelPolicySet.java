@@ -5,98 +5,51 @@ import java.util.Set;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * What a feature declares about its own row-level security.
+ * Khai báo phân quyền dòng của một feature, mỗi {@link RowLevelResource} có đúng một bean.
  *
- * <p>One bean per {@link RowLevelResource}, living in that feature's own slice —
- * {@code module/bpm/task/security/TaskRowLevelPolicies} for {@code tasks}. It
- * implements an interface from {@code shared/}, so the feature slice never has
- * to know the policy engine exists; the engine collects the beans and the
- * dependency runs one way.
+ * <p>Có hai loại chính sách. Loại khai ở đây là code, không sửa hay tắt được từ màn quản trị, viết được mọi điều kiện của
+ * {@code Specification}. Loại lưu ở {@code row_level_policy} là dữ liệu dạng {@link ScopeTree}, quản trị viên sửa được.
  *
- * <h2>Design-time and runtime</h2>
- *
- * <p>Two layers, and the split is what resolves "policies must be expressive"
- * against "policies must not be an execution surface".
- *
- * <p>What is declared <em>here</em> is source code: reviewed, tested, deployed
- * with whatever depends on it, and able to say anything a
- * {@code Specification} can say — a subquery, a join, a call into another bean.
- * It cannot be edited or switched off from the admin screen, which is the point
- * for a business invariant.
- *
- * <p>What is stored in {@code row_level_policy} is data: a {@link ScopeTree}
- * over a closed vocabulary, editable at runtime by somebody with the right
- * permission, audited, and disablable. It can express far less, and it needs no
- * sandbox because there is nothing to sandbox.
- *
- * @param <T> the entity this set is about
+ * @param <T> entity áp dụng
  */
 public interface RowLevelPolicySet<T> {
 
-    /** The resource name, matching this feature's {@link RowLevelResource} value exactly. */
+    /** Tên resource, phải trùng giá trị của {@link RowLevelResource}. */
     String resource();
 
-    /** The entity class the policies apply to. */
+    /** Entity mà chính sách áp dụng. */
     Class<T> entityClass();
 
-    /**
-     * What a role with no {@code SCOPE} of its own may reach.
-     *
-     * <p>Mandatory, with no implicit default: it is a decision to be made when a
-     * resource is brought under management, not something to inherit by
-     * accident. See {@link DefaultScope} for which to pick.
-     */
+    /** Phạm vi của vai trò chưa có chính sách {@code SCOPE}, xem {@link DefaultScope}. */
     DefaultScope defaultScope();
 
-    /**
-     * Every field a runtime policy may mention. Closed — anything else is
-     * refused when the policy is saved.
-     */
+    /** Các trường được dùng trong chính sách lưu ở database. Trường khác bị từ chối khi lưu. */
     List<FieldDescriptor> fields();
 
     /**
-     * Fields a {@code write} policy must not mention, because their value only
-     * exists after the row has been flushed.
-     *
-     * <p>Refused at the moment a policy naming one is <em>saved</em>, with the
-     * reason spelled out — rather than left to be discovered later as a create
-     * that is rejected for no visible cause. A policy such as
-     * {@code createdAt >= today} would turn down every new record, because at
-     * the time the check runs on a create there is no {@code createdAt} yet.
+     * Các trường không dùng được trong chính sách {@code write}, vì chỉ có giá trị sau khi lưu. Ví dụ
+     * {@code createdAt >= today} sẽ từ chối mọi bản ghi mới.
      */
     default Set<String> notCheckSafe() {
         return Set.of();
     }
 
-    /**
-     * Filters declared in source: conditions nobody may escape, whatever roles
-     * they hold.
-     *
-     * <p>Shown on the admin screen read-only and labelled as coming from the
-     * code, so that an administrator sees the <em>whole</em> policy in force
-     * rather than only the half they can edit.
-     */
+    /** Bộ lọc khai trong code, áp cho mọi vai trò. Màn quản trị chỉ hiện để xem. */
     default List<DesignTimeFilter<T>> filters() {
         return List.of();
     }
 
-    /** Scopes declared in source, for a rule that should not be switchable from a screen. */
+    /** Phạm vi khai trong code, không tắt được từ màn quản trị. */
     default List<DesignTimeScope<T>> scopes() {
         return List.of();
     }
 
     /**
-     * A source-declared scope, attached to one role.
+     * Một phạm vi khai trong code, gắn với một vai trò. Vai trò đó được tính là đã có phạm vi.
      *
-     * <p>Counts as that role having a scope, so a resource covered entirely by
-     * design-time policies shows no red cells on the coverage matrix and can be
-     * moved to {@link DefaultScope#NONE}.
-     *
-     * @param roleCode the role this widens, by code rather than by id — source
-     *                 code cannot reference a database identity
-     * @param using    the {@code WHERE} half
-     * @param check    the same condition in memory, for {@code WITH CHECK} and
-     *                 the row flags. Written by hand; see {@link TriPredicate}
+     * @param roleCode mã vai trò
+     * @param using    điều kiện của câu truy vấn
+     * @param check    cùng điều kiện đó kiểm trong bộ nhớ, xem {@link TriPredicate}
      */
     record DesignTimeScope<T>(
             String roleCode,
@@ -106,13 +59,7 @@ public interface RowLevelPolicySet<T> {
             TriPredicate<T> check) {
     }
 
-    /**
-     * A source-declared filter, attached to no role and therefore inescapable.
-     *
-     * <p>Attaching a prohibition to a role would let somebody step around it by
-     * simply not holding that role — and a role created tomorrow would not have
-     * it at all.
-     */
+    /** Một bộ lọc khai trong code, áp cho mọi vai trò kể cả vai trò tạo sau này. */
     record DesignTimeFilter<T>(
             Action action,
             String name,

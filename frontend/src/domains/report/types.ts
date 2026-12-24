@@ -1,4 +1,4 @@
-/** Bảng điều khiển và báo cáo (`/api/reports`). */
+/** Trang chủ và báo cáo (`/api/reports`). */
 
 export type DashboardLevel = "CITY" | "BODY" | "SCHOOL" | "NONE";
 
@@ -12,39 +12,51 @@ export type Dashboard = {
     inUse: number;
     missing: number;
     pendingVouchers: number;
-    /** Tính trên các trường đã nhập thiết bị (`adequacySchools`), không phải mọi trường trong phạm vi. */
+    /** Chỉ tính trên các trường đã nhập thiết bị (`adequacySchools`). */
     adequacyPercent: number;
     adequacySchools: number;
-    /** % trường đạt chuẩn CSVC từ mức tối thiểu trở lên, trên số trường đã khai phòng (`facilitySchools`). */
+    /**
+     * Phần trăm trường đạt chuẩn cơ sở vật chất tối thiểu, tính trên số trường đã khai phòng
+     * (`facilitySchools`).
+     */
     facilityPercent: number;
     facilitySchools: number;
   };
   statuses: { key: string; label: string; count: number }[];
   pending: { key: string; label: string; count: number }[];
   months: { month: string; intake: number }[];
-  /** Trường cần đôn đốc (10 trường đầu): chưa nhập thiết bị, chưa khai phòng, chưa có biên bản kiểm kê của đợt đang mở. */
+  /**
+   * 10 trường đầu cần đôn đốc: chưa nhập thiết bị, chưa khai phòng hoặc chưa có biên bản của đợt kiểm kê
+   * đang mở.
+   */
   attention: { id: number; name: string; equipment: number; rooms: number; inventoryDue: boolean;
-    /** Đã khai thiết bị mà chưa đáp ứng danh mục tối thiểu. */
+    /** Đã khai thiết bị nhưng chưa đáp ứng danh mục tối thiểu. */
     equipmentShort: boolean;
-    /** Đã khai phòng mà chưa đạt chuẩn CSVC mức tối thiểu. */
+    /** Đã khai phòng nhưng chưa đạt chuẩn cơ sở vật chất tối thiểu. */
     facilityShort: boolean }[];
   attentionTotal: number;
-  /** Năm học đang xem là năm hiện tại — biểu đồ ghi tăng là 12 tháng gần nhất thay vì 12 tháng của năm học. */
+  /**
+   * Đang xem năm học hiện tại. Khi đó biểu đồ ghi tăng lấy 12 tháng gần nhất, không thì lấy 12 tháng của năm
+   * học.
+   */
   yearCurrent: boolean;
-  /** Kỳ của ô "tình trạng xử lý phiếu": month | quarter | year | all. */
+  /** Kỳ của khối tình trạng xử lý phiếu: month, quarter, year, all. */
   period: string;
-  /** Số phiếu lập trong kỳ, theo trạng thái. */
+  /** Số phiếu lập trong kỳ theo trạng thái. */
   vouchers: { key: string; label: string; count: number }[];
   days: number;
-  /** Phiếu lập ra / hoàn tất theo ngày. */
+  /** Số phiếu lập và số phiếu hoàn tất theo ngày. */
   daily: { date: string; created: number; completed: number }[];
-  /** Tình trạng kỹ thuật của tài sản còn trên sổ. */
+  /** Tình trạng kỹ thuật của thiết bị còn trên sổ. */
   conditions: { key: string; label: string; count: number }[];
-  /** Phiếu chờ duyệt theo nơi đang phải duyệt: SCHOOL (lãnh đạo trường), UBND, SO. */
+  /** Số phiếu chờ duyệt theo cấp đang phải duyệt. */
   waitingAt: { key: string; label: string; count: number }[];
 };
 
-/** Các phần của biểu đồ cơ cấu thiết bị. */
+/** Tham số lọc sẵn "Chờ duyệt" trên danh sách phiếu, theo dạng `syncWithLocation` của Refine. */
+export const PENDING_FILTER = "filters[0][field]=status&filters[0][operator]=eq&filters[0][value]=PENDING";
+
+/** Các nhóm của biểu đồ cơ cấu thiết bị. */
 export const ASSET_STATUS_GROUPS: { key: string; label: string; statuses: string[] }[] = [
   { key: "use", label: "Đang sử dụng", statuses: ["IN_USE"] },
   { key: "stock", label: "Trong kho", statuses: ["IN_STOCK"] },
@@ -54,20 +66,17 @@ export type ReportDefinition = {
   name: string;
   title: string;
   description: string;
-  /** Báo cáo theo kỳ: nhận `from`, `to`. */
+  /** Báo cáo theo kỳ, nhận tham số `from`, `to`. */
   period: boolean;
-  /** Báo cáo theo năm ngân sách: nhận `year`. */
+  /** Báo cáo theo năm ngân sách, nhận tham số `year`. */
   year: boolean;
-  /** Báo cáo xem được số liệu cuối một năm học đã qua: nhận `yearId`. */
+  /** Xem được số liệu cuối năm học đã qua, nhận tham số `yearId`. */
   byYear: boolean;
-  /** Các chiều tổng hợp chọn được (tham số `group`); rỗng là báo cáo có một hình cố định. Phần tử đầu là mặc định. */
+  /** Các cách tổng hợp (tham số `group`), phần tử đầu là mặc định. Rỗng là không có lựa chọn. */
   groups: { key: string; label: string }[];
-  /** Ô chọn riêng của báo cáo (tham số `choice`) — vd. trạng thái ở danh sách thiết bị; rỗng là không có. */
+  /** Ô chọn riêng của báo cáo (tham số `choice`), ví dụ trạng thái ở danh sách thiết bị. Rỗng là không có. */
   choices: { key: string; label: string }[];
-  /**
-   * Bộ lọc theo tài sản báo cáo nhận: `type` (tham số `typeId`, chọn từ danh mục loại thiết bị), `status`,
-   * `condition` (danh sách cố định ở `options`). Rỗng là báo cáo không lọc theo tài sản.
-   */
+  /** Các bộ lọc theo thiết bị mà báo cáo nhận. `type` gửi qua tham số `typeId`. Rỗng là không lọc được. */
   filters: ReportAssetFilter[];
 };
 
@@ -85,13 +94,12 @@ export type Report = {
   subtitle: string;
   columns: { key: string; label: string; type: ReportColumnType }[];
   rows: Record<string, string | number | null>[];
-  /** Số của dòng "Tổng" cho cột không cộng dồn được (vd. số người khác nhau); cột vắng ở đây thì cộng các dòng. */
+  /** Giá trị dòng "Tổng" của các cột không cộng được. Cột không có ở đây thì cộng các dòng. */
   totals?: Record<string, number>;
 };
 
 /**
- * Báo cáo trên menu — mỗi báo cáo một mục, đường dẫn `/reports/<name>`, resource
- * `report_<name>` (dùng quyền `reports:read`, xem `shared/lib/permissions.ts`).
+ * Các báo cáo trên menu, đường dẫn `/reports/<name>`, resource `report_<name>`, dùng chung quyền `reports:read`.
  * `name` phải khớp tên báo cáo của `/api/reports`.
  */
 export const REPORT_MENU: { name: string; resource: string; label: string; title: string }[] = [
@@ -99,17 +107,15 @@ export const REPORT_MENU: { name: string; resource: string; label: string; title
   { name: "equipment-by-catalog", resource: "report_equipment_by_catalog", label: "Thiết bị theo danh mục", title: "Tổng hợp thiết bị theo danh mục" },
   { name: "equipment-by-status", resource: "report_equipment_by_status", label: "Theo trạng thái sử dụng", title: "Thiết bị theo trạng thái sử dụng" },
   { name: "equipment-by-condition", resource: "report_equipment_by_condition", label: "Theo tình trạng kỹ thuật", title: "Thiết bị theo tình trạng kỹ thuật" },
-  { name: "equipment-list", resource: "report_equipment_list", label: "Danh sách theo trạng thái", title: "Danh sách thiết bị theo trạng thái" },
   { name: "facilities", resource: "report_facilities", label: "Cơ sở vật chất", title: "Tổng hợp cơ sở vật chất" },
   { name: "csvc-statistics", resource: "report_csvc_statistics", label: "Biểu số liệu CSVC", title: "Biểu số liệu cơ sở vật chất" },
   { name: "equipment-ledger", resource: "report_equipment_ledger", label: "Bảng theo dõi thiết bị", title: "Bảng theo dõi thiết bị" },
   { name: "facility-standard", resource: "report_facility_standard", label: "Mức độ chuẩn CSVC", title: "Đánh giá mức độ chuẩn CSVC" },
   { name: "room-standard", resource: "report_room_standard", label: "Chuẩn phòng bộ môn", title: "Đánh giá chuẩn phòng bộ môn" },
-  { name: "supply-expiry", resource: "report_supply_expiry", label: "Hoá chất, vật tư hết hạn", title: "Hoá chất, vật tư hết hạn" },
   { name: "idle-equipment", resource: "report_idle_equipment", label: "Nằm kho kéo dài", title: "Thiết bị nằm kho kéo dài" },
   { name: "inventory", resource: "report_inventory", label: "Kết quả kiểm kê", title: "Kết quả kiểm kê" },
   { name: "movements", resource: "report_movements", label: "Tăng, giảm thiết bị", title: "Tăng, giảm thiết bị" },
-  { name: "purchase", resource: "report_purchase", label: "Nhu cầu mua sắm", title: "Tổng hợp nhu cầu mua sắm" },
+  { name: "purchase", resource: "report_purchase", label: "Nhu cầu và kế hoạch mua sắm", title: "Nhu cầu và kế hoạch mua sắm" },
   { name: "adequacy", resource: "report_adequacy", label: "Đáp ứng danh mục tối thiểu", title: "Mức đáp ứng danh mục thiết bị tối thiểu" },
   { name: "data-quality", resource: "report_data_quality", label: "Chất lượng dữ liệu", title: "Chất lượng dữ liệu theo trường" },
   { name: "data-anomalies", resource: "report_data_anomalies", label: "Dữ liệu bất thường", title: "Thiết bị có dữ liệu bất thường" },

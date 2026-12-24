@@ -18,72 +18,50 @@ import { Spinner } from "@/shared/components/spinner";
 import { useInfiniteScroll } from "@/shared/hooks/use-infinite-scroll";
 
 /**
- * Ô chọn một bản ghi từ một resource, **tìm kiếm ở server và tải thêm theo
- * trang**.
- *
- * <p>Thứ nó thay thế là mẫu `useList({ pagination: { pageSize: 200 } })` rồi
- * lọc trong trình duyệt. Mẫu đó đúng khi danh mục có vài chục dòng và hỏng khi
- * có vài nghìn — hỏng trong im lặng, vì ô chọn vẫn hiện ra bình thường, chỉ là
- * thiếu dòng thứ 201 trở đi và không có gì nói cho người dùng biết. Với 1.162
- * trường thì gần 83% danh sách biến mất.
- *
- * <p>Ba điều làm nên sự khác biệt:
- *
- * <ul>
- *   <li><b>Tìm ở server.</b> Chữ gõ vào đi thành tham số {@code q} của API, nên
- *       tìm được cả những dòng chưa tải về. Lọc phía trình duyệt chỉ tìm được
- *       trong phần đã tải — tức là tìm trong đúng cái tập đang thiếu.</li>
- *   <li><b>Tải theo trang.</b> Mỗi lần 25 dòng, có nút tải thêm. Mở ô chọn
- *       không còn kéo về cả nghìn bản ghi.</li>
- *   <li><b>Giá trị hiện tại luôn hiển thị.</b> Bản ghi đang chọn được đọc
- *       riêng bằng {@code useOne}, nên nó hiện đúng tên ngay cả khi không nằm
- *       trong trang đầu, và cả khi tài khoản không có quyền đọc danh sách.</li>
- * </ul>
- *
- * <p>Quyền đọc danh sách là quyền RIÊNG so với quyền sửa bản ghi đang mở. Không
- * có quyền thì không gọi — hỏi bừa là tiêu một request cho một cái 403 chắc
- * chắn và dựng một toast lỗi đè lên form.
+ * Ô chọn một bản ghi từ một resource, tìm ở backend (tham số `q`) và tải thêm theo trang nên không sót dòng
+ * khi danh mục dài. Bản ghi đang chọn được đọc riêng bằng `useOne` để hiện đúng tên dù chưa nằm trong trang đã tải.
+ * Tài khoản không có quyền đọc danh sách thì không gọi API, tên lấy từ `fallbackLabel`.
  */
 
 type AsyncComboboxProps<T> = {
   resource: string;
   value: number | null | undefined;
   onChange: (value: number | null) => void;
-  /** Nhãn hiển thị của một bản ghi. */
   labelOf: (item: T) => string;
-  /** Nhãn dự phòng khi chưa đọc được bản ghi đang chọn (ví dụ tên đã có sẵn trên form). */
+  /** Nhãn dùng khi chưa đọc được bản ghi đang chọn, ví dụ tên đã có sẵn trên form. */
   fallbackLabel?: string | null;
   placeholder?: string;
   searchPlaceholder?: string;
-  /** Sắp xếp trang đầu. Mặc định theo tên. */
+  /** Trường dùng để sắp xếp, mặc định theo tên. */
   sortField?: string;
   /** Cho phép bỏ chọn. */
   clearable?: boolean;
   clearLabel?: string;
   disabled?: boolean;
-  /** Ô đang lỗi (form báo thiếu / sai): viền đỏ như ô nhập khác — `aria-invalid` trên nút. */
+  /** Form báo lỗi ở ô này: viền đỏ qua `aria-invalid`. */
   invalid?: boolean;
   /** Số dòng mỗi lần tải. */
   pageSize?: number;
-  /** Nhận cả bản ghi vừa chọn — cho ô dùng để THÊM vào một danh sách (vd. chọn nhiều trường), không giữ giá trị. */
+  /** Nhận cả bản ghi vừa chọn, dùng khi ô để thêm vào một danh sách và không giữ giá trị. */
   onPick?: (item: T) => void;
-  /**
-   * Nút chỉ có biểu tượng (hàng công cụ chật): tên đang chọn / chữ gợi ý hiện khi rê chuột; đã chọn thì nút viền màu
-   * chính và có chấm ở góc.
-   */
+  /** Nút chỉ có biểu tượng: tên đang chọn hiện khi rê chuột, đã chọn thì nút đổi viền và có chấm ở góc. */
   icon?: ReactNode;
-  /** Lọc sẵn danh sách, vd. chỉ mục còn dùng (`active = true`). */
-  filters?: CrudFilter[];
+  /** Đi cùng `icon`: hiện thêm chữ cạnh biểu tượng, như `IconFilter labeled`. */
+  labeled?: boolean;
   /**
-   * Nút mở tự vẽ thay cho ô chọn (vd. liên kết "Đổi thiết bị" khi giá trị đã hiện ở chỗ khác bằng chữ đầy đủ). Phải là
-   * MỘT phần tử nhận ref (button) — nó được bọc `PopoverTrigger asChild`.
+   * Mặc định khoá phần bên ngoài khi đang mở, cần khi nằm trong hộp thoại. Hàng công cụ của trang thì để `false`
+   * để bấm sang nút khác có tác dụng ngay.
    */
+  modal?: boolean;
+  /** Lọc sẵn danh sách, ví dụ chỉ mục còn dùng (`active = true`). */
+  filters?: CrudFilter[];
+  /** Nút mở tự vẽ thay cho ô chọn. Phải là một phần tử nhận ref vì được bọc trong `PopoverTrigger asChild`. */
   trigger?: ReactNode;
-  /** Ghim bản ghi đang chọn lên đầu danh sách ("Đang chọn" ✓), các mục còn lại dưới "Đổi sang" — mở ra là biết đang đổi từ cái gì. */
+  /** Ghim bản ghi đang chọn lên đầu danh sách, các mục còn lại nằm dưới "Đổi sang". */
   pinCurrent?: boolean;
 };
 
-/** Từ bao nhiêu mục trở lên thì danh sách có ô tìm. */
+/** Từ số mục này trở lên thì danh sách có ô tìm. */
 const SEARCH_FROM = 10;
 
 export function AsyncCombobox<T extends { id: number }>({
@@ -102,6 +80,8 @@ export function AsyncCombobox<T extends { id: number }>({
   pageSize = 25,
   onPick,
   icon,
+  labeled,
+  modal = true,
   filters: baseFilters,
   trigger,
   pinCurrent,
@@ -110,8 +90,7 @@ export function AsyncCombobox<T extends { id: number }>({
   const [term, setTerm] = useState("");
   const [search, setSearch] = useState("");
 
-  // Gõ tới đâu gọi tới đó sẽ bắn một request mỗi phím. 300ms là đủ để một
-  // người gõ xong một từ, và đủ ngắn để không thấy trễ.
+  // Chờ 300ms sau khi gõ để không gọi API theo từng phím.
   useEffect(() => {
     const id = setTimeout(() => setSearch(term.trim()), 300);
     return () => clearTimeout(id);
@@ -120,15 +99,14 @@ export function AsyncCombobox<T extends { id: number }>({
   const access = useCan({ resource, action: "list" });
   const mayRead = access.data?.can ?? false;
 
-  // Bản Refine này trả về { query, result }: dữ liệu và cờ phân trang nằm ở
-  // `result`, còn các thao tác của react-query nằm ở `query`.
+  // Bản Refine này trả về { query, result }: dữ liệu và `hasNextPage` ở `result`, thao tác của react-query ở
+  // `query`.
   const { query, result } = useInfiniteList<T>({
       resource,
       pagination: { pageSize },
       sorters: [{ field: sortField, order: "asc" }],
       filters: [...(baseFilters ?? []), ...(search ? [{ field: "q", operator: "eq" as const, value: search }] : [])],
-      // Chỉ gọi khi ô chọn đang mở: một form có năm ô chọn thì mở form không
-      // nên là năm request cho dữ liệu chưa ai nhìn tới.
+      // Chỉ gọi khi ô đang mở, để form có nhiều ô chọn không gọi API cho mọi ô lúc mở.
       queryOptions: { enabled: mayRead && open },
     });
 
@@ -141,12 +119,11 @@ export function AsyncCombobox<T extends { id: number }>({
     [result.data]
   );
 
-  // Dưới 10 mục (cấp học, loại hình…) nhìn là thấy hết: không cần ô tìm. Đang gõ thì giữ ô, không ô biến mất dưới tay.
+  // Dưới 10 mục thì không cần ô tìm. Đang gõ thì vẫn giữ ô.
   const fewItems = !term && !search && !hasNextPage && items.length < SEARCH_FROM;
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // Bản ghi đang chọn, đọc riêng. Chỉ gọi khi nó KHÔNG nằm trong danh sách đã
-  // tải — không thì đây là một request thừa cho dữ liệu đã có trong tay.
+  // Đọc riêng bản ghi đang chọn, chỉ khi chưa có trong danh sách đã tải.
   const inList = items.some((item: T) => item.id === value);
   const { result: currentRecord } = useOne<T>({
     resource,
@@ -167,25 +144,33 @@ export function AsyncCombobox<T extends { id: number }>({
     return currentRecord ? labelOf(currentRecord as T) : fallbackLabel;
   }, [value, items, currentRecord, labelOf, fallbackLabel]);
 
-  // Nút lọc biểu tượng mà tài khoản không được đọc danh sách (vd. UBND với danh sách địa bàn): không vẽ — bấm vào chỉ ra menu trống.
+  // Không có quyền đọc danh sách thì không vẽ nút lọc, vì menu sẽ trống.
   if (icon && access.data?.can === false) return null;
 
   return (
-    // `modal`: nằm trong hộp thoại thì popover phải tự giữ cuộn, không thì lớp
-    // khoá cuộn của hộp thoại nuốt mất bánh xe chuột trên danh sách.
-    <Popover open={open} onOpenChange={setOpen} modal>
+    // Nằm trong hộp thoại thì cần `modal`, nếu không hộp thoại chặn cuộn chuột trong danh sách.
+    <Popover open={open} onOpenChange={setOpen} modal={modal}>
       {trigger ? (
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       ) : icon ? (
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <PopoverTrigger asChild>
-              <Button type="button" variant="outline" size="icon" role="combobox" aria-expanded={open} disabled={disabled}
-                aria-label={label ?? placeholder}
-                className={cn("relative shrink-0", value != null && "border-primary/50 text-primary bg-primary/5")}>
-                {icon}
-                {value != null ? <span aria-hidden className="bg-primary ring-background absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2" /> : null}
-              </Button>
+              {labeled ? (
+                <Button type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={placeholder} disabled={disabled}
+                  className={cn("max-w-56 min-w-0 shrink-0 justify-start font-normal", value != null && "border-primary/50 text-primary bg-primary/5")}>
+                  {icon}
+                  <span className="min-w-0 truncate">{label ?? placeholder}</span>
+                  <ChevronDown className="ms-auto size-4 opacity-60" />
+                </Button>
+              ) : (
+                <Button type="button" variant="outline" size="icon" role="combobox" aria-expanded={open} disabled={disabled}
+                  aria-label={label ?? placeholder}
+                  className={cn("relative shrink-0", value != null && "border-primary/50 text-primary bg-primary/5")}>
+                  {icon}
+                  {value != null ? <span aria-hidden className="bg-primary ring-background absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2" /> : null}
+                </Button>
+              )}
             </PopoverTrigger>
           </TooltipTrigger>
           {open ? null : (
@@ -196,7 +181,7 @@ export function AsyncCombobox<T extends { id: number }>({
         </Tooltip>
       ) : (
       <PopoverTrigger asChild>
-          {/* Cùng dáng với ô chọn của form (`SelectTrigger`): nền ô nhập, viền mảnh, đỏ khi lỗi. */}
+          {/* Cùng dáng với `SelectTrigger` của form. */}
           <button
             type="button"
             role="combobox"
@@ -216,25 +201,22 @@ export function AsyncCombobox<T extends { id: number }>({
       </PopoverTrigger>
       )}
       <PopoverContent
-        // Có ô tìm: rộng đủ cho tên dài (tên trường). Danh sách ngắn (cấp học…): vừa chữ, không kéo dài theo ô tìm không có;
-        // nút chỉ biểu tượng hẹp nên hộp tự lấy bề rộng theo nội dung.
+        // Có ô tìm thì rộng đủ cho tên trường. Danh sách ngắn thì vừa theo nội dung hoặc theo nút.
         className={cn(
           "max-w-[calc(100vw-2rem)] p-0",
-          // Nút mở tự vẽ thường nhỏ (một liên kết): hộp có bề rộng riêng, không theo nút.
+          // Nút mở tự vẽ thường nhỏ nên hộp có bề rộng riêng.
           trigger ? "w-[28rem]"
             : !fewItems ? "w-(--radix-popover-trigger-width) min-w-96" : icon ? "w-max min-w-44" : "w-(--radix-popover-trigger-width)"
         )}
         align="start"
-        // Có ô tìm thì con trỏ vào ô tìm; không có thì vào danh sách, để phím mũi tên / Enter vẫn chọn được.
+        // Có ô tìm thì đặt con trỏ vào đó, không có thì vào danh sách để dùng được phím mũi tên và Enter.
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           const root = rootRef.current;
           (root?.querySelector<HTMLElement>("[cmdk-input]") ?? root)?.focus();
         }}
       >
-        {/* `shouldFilter={false}`: lọc là việc của server. Để Command tự lọc
-            thì nó sẽ lọc LẠI kết quả server vừa trả về, và những dòng khớp
-            theo cách khác (mã, không dấu) sẽ bị chính nó loại đi. */}
+        {/* Backend đã lọc. Để Command lọc lại thì các dòng khớp theo mã hoặc không dấu sẽ bị loại. */}
         <Command ref={rootRef} tabIndex={-1} shouldFilter={false} className="outline-none">
           {fewItems ? null : (
             <CommandInput
@@ -287,7 +269,7 @@ export function AsyncCombobox<T extends { id: number }>({
                   setOpen(false);
                 }}
               >
-                {/* Nút lọc biểu tượng: không cột dấu tích, mục đang chọn đổi màu chữ như `IconFilter`. */}
+                {/* Nút lọc biểu tượng không có dấu tích, mục đang chọn đổi màu chữ như `IconFilter`. */}
                 {icon ? null : (
                   <Check
                     className={cn(
@@ -300,9 +282,8 @@ export function AsyncCombobox<T extends { id: number }>({
               </CommandItem>
             ))}
 
-            {/* Thẻ canh thay cho nút "Tải thêm": cuộn tới đáy là tải trang
-                sau. Một nút trong CommandList còn phải chặn sự kiện chọn của
-                Command, nếu không popover đóng ngay lúc vừa tải xong. */}
+            {/* Cuộn tới đáy thì tải trang sau. Không dùng nút "Tải thêm" vì Command coi bấm nút là chọn một
+                mục và đóng hộp. */}
             {hasNextPage ? (
               <div
                 ref={loadMoreRef}

@@ -20,37 +20,23 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Raising notifications, and reading your own.
+ * Tạo thông báo và đọc thông báo của chính mình.
  *
- * <p>Two audiences, and they are worth telling apart. {@link #notify} is the
- * API the rest of the application calls — an order arrives, a job finishes, a
- * task is assigned — and it is the only way a notification comes into
- * existence. Everything else here serves the bell in the admin UI, and every
- * one of those methods is scoped to the caller.
- *
- * <h2>Scoping is an invariant, not a filter</h2>
- *
- * <p>Every read takes the recipient's id as an argument and applies it itself,
- * rather than trusting a {@code recipient} filter in the query string.
- * {@link #get} and {@link #delete} answer 404 rather than 403 for somebody
- * else's row, which is the same answer they give for a row that does not exist
- * — the id of a notification you are not allowed to see should not be
- * distinguishable from an id that was never issued.
+ * <p>Mọi hàm đọc tự giới hạn theo id người nhận, không dựa vào bộ lọc trên URL. Thông báo của người khác trả 404 như không tồn
+ * tại, để không lộ id nào có thật.
  */
 @Service
 @Transactional(readOnly = true)
 public class NotificationService {
 
-    /** Sort properties the list endpoint accepts; anything else is ignored. */
+    /** Các cột danh sách cho phép sắp xếp. */
     private static final Set<String> SORTABLE = Set.of("id", "level", "title", "createdAt", "readAt");
 
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
     private final NotificationRepository repository;
 
-    // Recipients are resolved through the user feature's own service rather
-    // than its repository, so an unknown id produces the same 404 that
-    // resource's endpoints would.
+    // Tìm người nhận qua UserService để id không tồn tại trả 404 như API tài khoản.
     private final UserService userService;
 
     private final ApplicationEventPublisher events;
@@ -68,16 +54,9 @@ public class NotificationService {
     }
 
     /**
-     * Raises a notification and delivers it.
+     * Gửi thông báo loại {@code ADMIN_MESSAGE}.
      *
-     * <p>The call any feature makes. It writes the row first and announces it
-     * only after the transaction commits, so a caller whose own work rolls back
-     * has not told anybody about something that did not happen.
-     *
-     * @param link a frontend route to open, or null when there is nothing to
-     *             open. A path such as {@code /blog_posts/show/3} rather than a
-     *             URL: the notification does not know which host is serving the
-     *             admin UI
+     * @param link đường dẫn màn hình cần mở, không kèm địa chỉ máy chủ, có thể null
      */
     @Transactional
     public Notification notify(Long recipientId, NotificationLevel level, String title, String body, String link) {
@@ -85,8 +64,8 @@ public class NotificationService {
     }
 
     /**
-     * Như trên, có loại. Loại bị quản trị tắt trên hệ thống thì không ghi gì và trả {@code null}; email (nếu
-     * loại và người nhận cùng bật) do {@code NotificationMailer} gửi sau commit.
+     * Gửi thông báo theo loại. Loại bị quản trị viên tắt trên hệ thống thì không ghi gì và trả {@code null}. Email do
+     * {@code NotificationMailer} gửi sau commit.
      */
     @Transactional
     public Notification notify(NotificationType type, Long recipientId, NotificationLevel level, String title,
@@ -95,8 +74,7 @@ public class NotificationService {
     }
 
     /**
-     * Như trên; {@code email = false} thì lần này chỉ báo trên hệ thống, không gửi thư dù cài đặt cho phép — dùng
-     * cho lời nhắc lặp hằng ngày mà thư chỉ nên đi theo nhịp thưa hơn.
+     * {@code email = false} thì lần này chỉ báo trên hệ thống, không gửi thư dù cài đặt cho phép. Dùng cho lời nhắc lặp hằng ngày.
      */
     @Transactional
     public Notification notify(NotificationType type, Long recipientId, NotificationLevel level, String title,
@@ -123,7 +101,7 @@ public class NotificationService {
                 mine(recipientId).and((root, query, cb) -> root.get("id").in(ids)));
     }
 
-    /** The newest few, for the bell's dropdown. */
+    /** Các thông báo mới nhất cho chuông. */
     public List<Notification> recent(Long recipientId) {
         return repository.findTop20ByRecipientIdOrderByCreatedAtDescIdDesc(recipientId);
     }
@@ -144,7 +122,7 @@ public class NotificationService {
         return repository.save(notification);
     }
 
-    /** @return how many were still unread */
+    /** @return số thông báo vừa được đánh dấu */
     @Transactional
     public int markAllRead(Long recipientId) {
         return repository.markAllRead(recipientId, Instant.now());
@@ -154,17 +132,11 @@ public class NotificationService {
     public Notification delete(Long recipientId, Long id) {
         Notification notification = get(recipientId, id);
         repository.delete(notification);
-        // Returned so the controller can echo the deleted row: the data
-        // provider parses the DELETE response body.
+        // Trả lại dòng vừa xoá vì giao diện đọc nội dung phản hồi của lệnh DELETE.
         return notification;
     }
 
-    /**
-     * The invariant every read is built on.
-     *
-     * <p>Composed with whatever the query string asked for rather than being
-     * one of the things it can ask for, so no filter can widen it.
-     */
+    /** Điều kiện "thông báo của tôi", luôn được ghép thêm nên bộ lọc trên URL không mở rộng được phạm vi. */
     private static Specification<Notification> mine(Long recipientId) {
         return (root, query, cb) -> cb.equal(root.get("recipient").get("id"), recipientId);
     }

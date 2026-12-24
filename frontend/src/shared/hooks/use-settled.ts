@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 /**
- * Giá trị chỉ "chốt" khi đứng yên `ms` mili giây. Dùng làm cửa cho truy vấn nặng: bấm lướt qua nhiều tab báo cáo
- * thì chỉ tab dừng lại cuối cùng mới gọi máy chủ, các tab lướt qua không bắn truy vấn nào.
+ * Chỉ đổi giá trị khi đứng yên `ms` mili giây. Dùng cho truy vấn nặng: bấm lướt qua nhiều tab thì chỉ tab
+ * cuối gọi API.
  */
 export function useSettled(value: string, ms = 250): string {
   const [settled, setSettled] = useState(value);

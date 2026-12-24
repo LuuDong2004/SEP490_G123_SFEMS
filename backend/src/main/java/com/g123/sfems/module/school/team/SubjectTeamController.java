@@ -6,7 +6,7 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/subject_teams} — mã quyền {@code subject_teams:*}. */
+/** API tổ bộ môn {@code /api/subject_teams}. */
 @RestController
 @RequestMapping("/api/subject_teams")
 public class SubjectTeamController

@@ -1,4 +1,4 @@
-/** Phiếu nhập thiết bị — ghi tăng tài sản. */
+/** Phiếu ghi tăng thiết bị. */
 export { EquipmentIntakeList } from "./list";
 export { EquipmentIntakeCreate } from "./create";
 export { EquipmentIntakeEdit } from "./edit";

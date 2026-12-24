@@ -31,21 +31,13 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
 /**
- * Phạm vi CƠ SỞ (270): tài khoản trường có {@code user_schools.campus_id} chỉ thấy, chỉ sửa dữ liệu CSVC / thiết bị
- * của cơ sở đó; trống = cả trường. Áp SAU phạm vi dòng (trường), qua {@link CampusRule} mà {@code CatalogService}
- * gọi ở mọi đường đọc / ghi.
- *
- * <p><b>Cơ sở thực</b> theo đúng luật của {@link FacilityCounting#campusJoins}: phòng → cơ sở ghi trên phòng, không thì
- * của khối nhà; cơ sở đó đã xoá / khác trường → cơ sở chính. Bản ghi gắn phòng (lớp, thiết bị, tồn kho) theo phòng;
- * không có phòng → cơ sở chính. Trường chưa có cơ sở chính thì dòng "không cơ sở" không thuộc cơ sở nào được giao.
- *
- * <p>Lọc bằng {@code IN (id phòng / khối nhà)}: tập id của một cơ sở tính MỘT lần mỗi yêu cầu (vài trăm phòng một
- * trường), ghi nhớ trong thuộc tính của request. Kiểm ghi chạy trên thực thể trong bộ nhớ (chưa flush vẫn đúng).
+ * Phạm vi cơ sở: tài khoản trường gắn một cơ sở ({@code user_schools.campus_id}) chỉ thấy và sửa dữ liệu của cơ sở đó.
+ * Áp sau phạm vi trường, qua {@link CampusRule}. Cơ sở của bản ghi suy theo {@link FacilityCounting#campusJoins}:
+ * theo phòng, rồi khối nhà, không có thì cơ sở chính. Tập id theo cơ sở chỉ tính một lần mỗi request.
  */
 @Component
 public class CampusScope {
 
-    /** Lời từ chối ghi ngoài cơ sở. */
     static final String OUTSIDE = "Không thuộc cơ sở của tài khoản";
 
     private static final String MEMO = CampusScope.class.getName() + ".";
@@ -58,21 +50,18 @@ public class CampusScope {
         this.principals = principals;
     }
 
-    /** Cơ sở mà người gọi bị giới hạn trong, hoặc {@code null} — không giới hạn (cả trường, Sở, việc nền). */
+    /** Cơ sở mà tài khoản bị giới hạn. null là không giới hạn. */
     public Long pinnedCampusId() {
         return principals.current().map(RowLevelPrincipal::campusId).orElse(null);
     }
 
-    /**
-     * Cơ sở cần lọc cho một màn: người gọi bị giới hạn thì luôn là cơ sở của họ (bộ lọc gửi lên không nới được);
-     * không thì cơ sở đang chọn trên bộ lọc, hoặc {@code null}.
-     */
+    /** Cơ sở cần lọc: tài khoản một cơ sở luôn là cơ sở của mình, tài khoản khác là cơ sở đang chọn. */
     public Long effectiveFilter(Long requested) {
         Long pinned = pinnedCampusId();
         return pinned != null ? pinned : requested;
     }
 
-    // ------------------------------------------------------------------ rule theo loại
+    // ------------------------------------------------------------------ luật theo loại dữ liệu
 
     public CampusRule<Campus> campuses() {
         return new Rule<>("campus", self(Kind.CAMPUS_SELF), null, c -> c.getId(), null);
@@ -86,13 +75,13 @@ public class CampusScope {
         return new Rule<>("campus", self(Kind.ROOM), null, this::campusOf, null);
     }
 
-    /** Cán bộ (271): cơ sở làm việc ghi trên hồ sơ; trống / đã ngừng → cơ sở chính. */
+    /** Cán bộ theo cơ sở làm việc, trống hoặc cơ sở đã ngừng thì tính ở cơ sở chính. */
     public CampusRule<Staff> staff() {
         return new Rule<>("campus", List.of(new Step("campus", Kind.CAMPUS)), null,
                 s -> effective(s.getCampus(), s.getSchool()), null);
     }
 
-    /** Tổ chuyên môn: theo cơ sở của tổ trưởng; chưa có tổ trưởng → cơ sở chính. */
+    /** Tổ bộ môn theo cơ sở của tổ trưởng, chưa có tổ trưởng thì tính ở cơ sở chính. */
     public CampusRule<SubjectTeam> subjectTeams() {
         return new Rule<>("leader", List.of(new Step("leader.campus", Kind.CAMPUS)), null,
                 t -> t.getLeader() == null ? mainCampusId(t.getSchool())
@@ -100,7 +89,7 @@ public class CampusScope {
                 null);
     }
 
-    /** Bản ghi gắn MỘT phòng ({@code room}): lớp, thiết bị, tồn kho. Không phòng → cơ sở chính. */
+    /** Bản ghi gắn một phòng (lớp, thiết bị). Không có phòng thì tính ở cơ sở chính. */
     public <T> CampusRule<T> byRoom(Function<T, Room> room, Function<T, School> school) {
         return new Rule<>("room", List.of(new Step("room", Kind.ROOM)), null,
                 item -> room.apply(item) != null ? campusOf(room.apply(item), school.apply(item))
@@ -108,18 +97,29 @@ public class CampusScope {
                 null);
     }
 
-    // ------------------------------------------------------------------ cho phiếu (VoucherCampus)
+    /**
+     * Như {@link #byRoom} nhưng phòng nằm ở liên kết {@code path}, vd. học sinh theo {@code schoolClass.room}.
+     * {@code field} là ô báo lỗi khi ghi ngoài cơ sở.
+     */
+    public <T> CampusRule<T> byRoomAt(String field, String path, Function<T, Room> room, Function<T, School> school) {
+        return new Rule<>(field, List.of(new Step(path, Kind.ROOM)), null,
+                item -> room.apply(item) != null ? campusOf(room.apply(item), school.apply(item))
+                        : mainCampusId(school.apply(item)),
+                null);
+    }
 
-    /** Một cơ sở còn dùng của trường — nhãn Cơ sở trên danh sách phiếu. */
+    // ------------------------------------------------------------------ dùng cho phiếu (VoucherCampus)
+
+    /** Một cơ sở còn dùng của trường, cho nhãn Cơ sở trên danh sách phiếu. */
     public record CampusLabel(Long id, String name, boolean primary, boolean branch) {
     }
 
-    /** Id các phòng có cơ sở thực là {@code campusId} (tính một lần mỗi yêu cầu). */
+    /** Id các phòng thuộc cơ sở. */
     public Set<Long> roomIdsOf(long campusId) {
         return ids(Kind.ROOM, campusId);
     }
 
-    /** Cơ sở {@code campusId} là cơ sở chính còn dùng — nhận các bản ghi không suy ra được cơ sở. */
+    /** Có phải cơ sở chính còn dùng không. Bản ghi không suy ra được cơ sở thì tính ở cơ sở chính. */
     public boolean isMainCampus(long campusId) {
         return isMain(campusId);
     }
@@ -131,12 +131,12 @@ public class CampusScope {
                 .orElse(null);
     }
 
-    /** Cơ sở thực của một phòng (theo trường của phòng). */
+    /** Cơ sở của một phòng. */
     public Long campusOfRoom(Room room) {
         return room == null ? null : campusOf(room, room.getSchool());
     }
 
-    /** Cơ sở thực của một thiết bị: theo phòng, không phòng → cơ sở chính của trường. */
+    /** Cơ sở của một thiết bị theo phòng, chưa xếp phòng thì là cơ sở chính. */
     public Long campusOfEquipment(Equipment item) {
         if (item == null) {
             return null;
@@ -144,13 +144,23 @@ public class CampusScope {
         return item.getRoom() != null ? campusOf(item.getRoom(), item.getSchool()) : mainCampusId(item.getSchool());
     }
 
-    /** Cơ sở mà người gọi bị giới hạn trong, nếu cơ sở đó thuộc trường {@code schoolId}; không thì {@code null}. */
+    /** Cơ sở chính của trường, null khi chưa có. */
+    public Long mainCampusOf(School school) {
+        return mainCampusId(school);
+    }
+
+    /** Cơ sở ghi trên bản ghi nếu còn dùng và cùng trường, không thì cơ sở chính. */
+    public Long effectiveCampus(Campus own, School school) {
+        return effective(own, school);
+    }
+
+    /** Cơ sở mà tài khoản bị giới hạn nếu thuộc trường này, không thì null. */
     public Long pinnedCampusIn(Long schoolId) {
         Long pinned = pinnedCampusId();
         return pinned != null && Objects.equals(schoolOfCampus(pinned), schoolId) ? pinned : null;
     }
 
-    /** Các cơ sở còn dùng của trường, cơ sở chính trước. */
+    /** Các cơ sở còn dùng của trường, cơ sở chính đứng trước. */
     public List<CampusLabel> activeCampuses(Long schoolId) {
         if (schoolId == null) {
             return List.of();
@@ -164,10 +174,7 @@ public class CampusScope {
 
     // ------------------------------------------------------------------ SQL thuần
 
-    /**
-     * Vế {@code AND …} cho SQL thuần trên bản ghi có phòng {@code roomIdExpr} và trường {@code schoolIdExpr}: thuộc
-     * cơ sở {@code campusId}; {@code null} thì chuỗi rỗng. Đẩy tham số vào {@code args}.
-     */
+    /** Điều kiện SQL lọc theo cơ sở của phòng, đẩy tham số vào {@code args}. {@code campusId} null thì không lọc. */
     public String sqlFilter(String roomIdExpr, String schoolIdExpr, Long campusId, List<Object> args) {
         if (campusId == null) {
             return " ";
@@ -176,7 +183,7 @@ public class CampusScope {
         return FacilityCounting.roomInCampusSql(roomIdExpr, schoolIdExpr, "?");
     }
 
-    // ------------------------------------------------------------------ tính cơ sở trong bộ nhớ
+    // ------------------------------------------------------------------ tính cơ sở từ thực thể
 
     private Long campusOf(Room room) {
         return campusOf(room, room.getSchool());
@@ -196,7 +203,6 @@ public class CampusScope {
         return effective(building.getCampus(), school);
     }
 
-    /** Cơ sở còn dùng, cùng trường → chính nó; không thì cơ sở chính của trường (có thể null). */
     private Long effective(Campus own, School school) {
         if (own != null && Boolean.TRUE.equals(own.getActive()) && school != null
                 && own.getSchool().getId().equals(school.getId())) {
@@ -218,7 +224,7 @@ public class CampusScope {
 
     private enum Kind { ROOM, BUILDING, CAMPUS, CAMPUS_SELF }
 
-    /** Một liên kết mà cơ sở của bản ghi suy ra từ đó; {@code attr == null} = chính bản ghi. */
+    /** Liên kết dùng để suy ra cơ sở của bản ghi. {@code attr} null là chính bản ghi. */
     private record Step(String attr, Kind kind) {
     }
 
@@ -242,7 +248,6 @@ public class CampusScope {
         return Set.copyOf(new HashSet<>(jdbc.queryForList(sql, Long.class, campusId, campusId)));
     }
 
-    /** Cơ sở {@code campusId} là cơ sở chính (còn dùng) — bản ghi không suy ra được cơ sở thuộc về nó. */
     private boolean isMain(long campusId) {
         return memo("isMain." + campusId, () -> Boolean.TRUE.equals(jdbc.query(
                 "SELECT is_primary AND active FROM campuses WHERE id = ?",
@@ -266,20 +271,20 @@ public class CampusScope {
 
     // ------------------------------------------------------------------ dựng predicate
 
-    /** Vế dự phòng khi mọi liên kết của chuỗi đều trống — mặc định: thuộc cơ sở chính. */
+    /** Điều kiện dùng khi mọi liên kết đều trống. Mặc định là thuộc cơ sở chính. */
     @FunctionalInterface
     private interface Fallback {
         Predicate build(Root<?> root, CriteriaQuery<?> query, CriteriaBuilder cb,
                 long campusId);
     }
 
-    /** Cơ sở trong bộ nhớ khi sửa có luật riêng (kế hoạch nhiều thiết bị). */
+    /** Cách kiểm cơ sở khi ghi, cho loại dữ liệu có luật riêng. */
     @FunctionalInterface
     private interface Writable<T> {
         boolean test(T item, long pinned);
     }
 
-    /** {@code ref} (một phòng, có thể trống) thuộc cơ sở; {@code nullIsMain}: phòng trống tính cơ sở chính. */
+    /** Phòng {@code ref} thuộc cơ sở. {@code nullIsMain} thì phòng trống tính ở cơ sở chính. */
     private Predicate roomPredicate(Path<?> ref, CriteriaBuilder cb, long campusId, boolean nullIsMain) {
         Set<Long> rooms = ids(Kind.ROOM, campusId);
         Predicate hit = rooms.isEmpty() ? cb.disjunction() : ref.get("id").in(rooms);
@@ -289,7 +294,7 @@ public class CampusScope {
         return cb.and(cb.isNotNull(ref), hit);
     }
 
-    /** {@code a.b}: đi qua liên kết {@code a} bằng LEFT JOIN — {@code a} trống thì {@code b} trống (không mất dòng). */
+    /** Đọc thuộc tính dạng {@code a.b} bằng LEFT JOIN để không mất dòng khi {@code a} trống. */
     private static Path<?> path(Root<?> root, String attr) {
         int dot = attr.indexOf('.');
         return dot < 0 ? root.get(attr) : root.join(attr.substring(0, dot), JoinType.LEFT).get(attr.substring(dot + 1));

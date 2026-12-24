@@ -8,32 +8,16 @@ import { AsyncCombobox } from "@/shared/components/form/async-combobox";
 import type { School } from "@/domains/school/types";
 import type { SchoolSummary } from "@/domains/user/types";
 
-/**
- * Trường mà tài khoản thuộc về.
- *
- * <p>Trước đây đây là hai ô chọn — tổ chức và phòng ban bên trong nó — vì
- * schema của nền cũ có bất biến "phòng ban phải thuộc đúng tổ chức của người
- * đó". Trục tổ chức của dự án này chỉ có MỘT cấp gắn với tài khoản, nên bất
- * biến ấy không còn và ô chọn thứ hai cũng vậy.
- *
- * <p>Từng là một {@code Select} nạp sẵn 200 trường. Với 1.162 trường thì gần
- * 83% danh sách biến mất mà không có dấu hiệu nào — ô chọn vẫn hiện ra bình
- * thường, chỉ là không có trường mình cần và người dùng không hiểu vì sao. Giờ
- * dùng {@link AsyncCombobox}: tìm ở server, tải theo trang.
- */
+/** Ô chọn trường của tài khoản. Tìm ở backend và tải theo trang vì có hơn 1.000 trường. */
 
 export type SchoolRef = { id: number | null };
 
 type SchoolPickerProps = {
   school: SchoolRef | null | undefined;
   onSchoolChange: (value: SchoolRef) => void;
-  /**
-   * Trường của chính bản ghi, trên form sửa. Dùng làm nhãn dự phòng để ô chọn
-   * hiện đúng tên NGAY CẢ KHI chưa đọc được bản ghi — và cả khi không bao giờ
-   * đọc được, vì đọc danh sách trường là một quyền riêng.
-   */
+  /** Trường của bản ghi đang sửa, dùng làm nhãn khi chưa tải hoặc không có quyền đọc danh sách trường. */
   currentSchool?: SchoolSummary | null;
-  /** Bắt buộc chọn: dấu *, không có dòng "Không thuộc trường nào". */
+  /** Bắt buộc chọn: có dấu *, không có dòng "Không thuộc trường nào". */
   required?: boolean;
   error?: string | null;
 };
@@ -53,7 +37,7 @@ export function SchoolPicker({
           resource="schools"
           value={school?.id ?? null}
           onChange={(id) => onSchoolChange({ id })}
-          // Kèm mã: có trường trùng tên (hai "THCS Bình An"), chỉ tên thì không biết chọn cái nào (E2E-35).
+          // Kèm mã trường vì có trường trùng tên.
           labelOf={(s) => s.name}
           fallbackLabel={currentSchool?.name ?? null}
           placeholder="Vui lòng chọn trường"

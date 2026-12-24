@@ -1,96 +1,81 @@
-import { useNotification } from "@refinedev/core";
-import { useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, Gauge, Loader2, LockOpen } from "lucide-react";
+import { CircleAlert, Gauge } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { kyInstance } from "@/shared/api/data";
-import { ConfirmContent } from "@/shared/components/confirm/confirm-content";
-import { errorMessage } from "@/shared/lib/api-error";
 import { PROFILE_STATUS_VARIANTS } from "@/shared/lib/status-variants";
-import { AlertDialog } from "@/shared/ui/alert-dialog";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Label } from "@/shared/ui/label";
-import { Textarea } from "@/shared/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { PROFILE_STATUS_LABELS } from "@/domains/school-year/types";
 
 import { useYearProfile } from "./profile";
 import { yearLabel, useSchoolYear } from "@/shared/hooks/use-school-year";
 
+/** Khoá ghi nhớ trong phiên: đã đóng popup hồ sơ năm học của trường nào, năm nào. */
+const closedKey = (schoolId: number, yearId: number) => `yearStatus.closed.${schoolId}.${yearId}`;
+
 /**
- * Hồ sơ năm học của MỘT trường trong năm đang làm việc (năm chọn trên header) — dải nhỏ đầu trang trường khi cơ quan
- * quản lý xem: trạng thái, số điểm trường đã xác nhận, ngày chốt; mở lại năm đã chốt (có lý do). Khởi tạo năm kế tiếp là
- * việc của trường (Hồ sơ năm học), Sở không làm thay. Thay cho màn "Tiến độ hồ sơ năm học" đã bỏ.
+ * Tình trạng hồ sơ năm học của một trường, hiện thành hộp nhỏ giữa màn hình khi cơ quan quản lý mở trang trường:
+ * đang khai hay đã xác nhận, bao nhiêu điểm trường đủ dữ liệu, điểm trường nào còn thiếu gì. Đóng thì không hiện lại
+ * cho trường đó trong phiên làm việc.
+ * Chỉ xem, khai và xác nhận là việc của trường.
  */
-export function SchoolYearStatus({ schoolId, schoolName }: { schoolId: number; schoolName?: string }) {
-  const { open: notify } = useNotification();
-  const qc = useQueryClient();
+export function SchoolYearStatus({ schoolId }: { schoolId: number; schoolName?: string }) {
   const { id: yearId, year } = useSchoolYear();
-  const { data: p, isLoading } = useYearProfile(schoolId, yearId);
-  const [reopening, setReopening] = useState(false);
-  const [reason, setReason] = useState("");
-  const [reasonError, setReasonError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { data: p } = useYearProfile(schoolId, yearId);
+  const [closed, setClosed] = useState<string | null>(null);
 
-  if (yearId == null) return null;
-  const ready = p?.campuses.filter((c) => c.todos.length === 0).length ?? 0;
-
-  const reopen = async () => {
-    if (!reason.trim()) {
-      setReasonError("Vui lòng nhập lý do mở lại");
-      return;
-    }
-    setBusy(true);
-    try {
-      await kyInstance.post("school_year_profiles/reopen", { json: { schoolId, schoolYearId: yearId, reason: reason.trim() } }).json();
-      notify?.({ type: "success", message: `Đã mở lại năm học ${yearLabel(year)}${schoolName ? ` của ${schoolName}` : ""}` });
-      setReopening(false);
-      await qc.invalidateQueries({ queryKey: ["school_year_profiles"] });
-    } catch (e) {
-      setReasonError(await errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+  if (yearId == null || !p) return null;
+  const key = closedKey(schoolId, yearId);
+  if (closed === key || sessionStorage.getItem(key)) return null;
+  const close = () => {
+    sessionStorage.setItem(key, "1");
+    setClosed(key);
   };
+  const ready = p.campuses.filter((c) => c.todos.length === 0).length;
+  // Các điểm trường còn việc chưa khai.
+  const missing = p.campuses.filter((c) => c.todos.length > 0);
+  const todoCount = missing.reduce((n, c) => n + c.todos.length, 0);
 
   return (
-    <div className="bg-card shadow-e1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-4 py-2.5 text-sm">
-      <CalendarCheck className="text-muted-foreground size-4" />
-      <span className="font-medium">Hồ sơ năm học {yearLabel(year)}</span>
-      {isLoading ? <Loader2 className="text-muted-foreground size-4 animate-spin" /> : p ? (
-        <>
+    <Dialog open onOpenChange={(open) => (open ? null : close())}>
+      <DialogContent size="sm" className="space-y-1 text-sm">
+        <DialogHeader>
+          <DialogTitle>Hồ sơ năm học {yearLabel(year)}</DialogTitle>
+          <DialogDescription>Tình trạng khai dữ liệu năm học của trường. Khai và xác nhận là việc của trường.</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant={PROFILE_STATUS_VARIANTS[p.status]}>{PROFILE_STATUS_LABELS[p.status]}</Badge>
           <span className="text-muted-foreground tabular-nums">{ready}/{p.campuses.length} điểm trường đủ dữ liệu</span>
-          {p.closing?.status === "CLOSED" ? <span className="text-muted-foreground tabular-nums">· Chốt {p.closing.closedAt}</span> : null}
-        </>
-      ) : <span className="text-muted-foreground">Chưa có dữ liệu</span>}
-      <span className="flex-1" />
-      <Button asChild type="button" variant="ghost" size="sm">
-        <Link to={`/equipment-minimum?school=${schoolId}`}>
-          <Gauge />
-          Chuẩn tối thiểu
-        </Link>
-      </Button>
-      {p?.canReopen ? (
-        <Button type="button" variant="outline" size="sm" onClick={() => { setReason(""); setReasonError(null); setReopening(true); }}>
-          <LockOpen />
-          Mở lại năm học
-        </Button>
-      ) : null}
-      <AlertDialog open={reopening} onOpenChange={(o) => !o && setReopening(false)}>
-        <ConfirmContent tone="warning" title={`Mở lại năm học ${yearLabel(year)}${schoolName ? ` của ${schoolName}` : ""}?`}
-          description="Trường sửa được dữ liệu năm này và phải chốt lại; bản chốt cũ giữ làm lịch sử."
-          cancelLabel="Không mở" confirmLabel="Mở lại" busy={busy} keepOpen onConfirm={() => void reopen()}>
-          <div className="space-y-1.5">
-            <Label htmlFor="reopen-reason">Lý do<span className="text-destructive"> *</span></Label>
-            <Textarea id="reopen-reason" rows={2} value={reason} maxLength={1000} aria-invalid={!!reasonError || undefined}
-              onChange={(e) => { setReason(e.target.value); setReasonError(null); }} placeholder="Vd. trường khai thiếu sĩ số lớp 9" />
-            {reasonError ? <p className="text-destructive-text text-xs">{reasonError}</p> : null}
+        </div>
+        {p.status === "CONFIRMED" ? (
+          <p className="text-muted-foreground text-xs tabular-nums">
+            {p.confirmedAt}{p.confirmedBy ? ` · ${p.confirmedBy}` : ""}{p.editedAt ? ` · sửa lần cuối ${p.editedAt}` : ""}
+          </p>
+        ) : null}
+        {todoCount > 0 ? (
+          <div>
+            <p className="text-warning-text mb-1 inline-flex items-center gap-1 font-medium">
+              <CircleAlert className="size-3.5" />
+              Còn thiếu {todoCount}
+            </p>
+            <ul className="text-muted-foreground space-y-1 text-xs">
+              {missing.map((c) => (
+                <li key={c.campusId ?? c.campusName}>
+                  {p.campuses.length > 1 ? <span className="text-foreground font-medium">{c.campusName}: </span> : null}
+                  {c.todos.map((t) => t.text).join(" · ")}
+                </li>
+              ))}
+            </ul>
           </div>
-        </ConfirmContent>
-      </AlertDialog>
-    </div>
+        ) : null}
+        <Button asChild type="button" variant="ghost" size="sm" className="-ml-2">
+          <Link to={`/equipment-minimum?school=${schoolId}`}>
+            <Gauge />
+            Chuẩn tối thiểu
+          </Link>
+        </Button>
+        </DialogContent>
+    </Dialog>
   );
 }
-

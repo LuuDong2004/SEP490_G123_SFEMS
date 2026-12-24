@@ -58,7 +58,7 @@ import { usePersistentState } from "@/shared/hooks/use-persistent-state";
 import { useFillHeight } from "@/shared/hooks/use-fill-height";
 import { useSchoolYear } from "@/shared/hooks/use-school-year";
 import { cn } from "@/shared/lib/utils";
-import { CatalogFields, DEFAULT_VALUES, type CatalogFormValues } from "@/shared/components/catalog/fields";
+import { CatalogEditingContext, CatalogFields, DEFAULT_VALUES, type CatalogFormValues } from "@/shared/components/catalog/fields";
 import { SuggestCode, useSuggestedCode } from "@/shared/components/catalog/use-suggested-code";
 import { VoucherTwoColumn } from "@/shared/components/voucher/voucher-layout";
 import { AssetCode } from "@/shared/components/asset-code";
@@ -71,11 +71,8 @@ import {
 } from "@/shared/components/catalog/types";
 
 /**
- * Bốn màn của một danh mục dùng chung, viết một lần.
- *
- * <p>Mỗi màn nhận `config` để lấy nhãn và ví dụ; còn LÀM VIỆC với resource
- * nào thì Refine tự suy ra từ URL, như mọi màn khác trong nền — nên các hook
- * ở đây không cần được bảo resource là gì.
+ * Các màn danh sách, thêm, sửa, xem của một danh mục, dùng chung cho mọi danh mục.
+ * Nhãn lấy từ `config`, còn resource thì Refine tự suy ra từ URL.
  */
 
 export function CatalogList({ config }: { config: CatalogConfig }) {
@@ -88,37 +85,33 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
   const extra = config.extra;
   const [dialog, setDialog] = React.useState<FormDialogState>({ open: false });
   const [viewing, setViewing] = React.useState<number | null>(null);
-  // Danh mục mỏng (chỉ mã, tên, trạng thái): không có màn xem — mọi thứ đã nằm trên dòng của bảng. Bấm dòng mở thẳng
-  // form sửa; không có quyền sửa thì mới mở hộp xem (cỡ nhỏ).
+  // Danh mục chỉ có mã, tên, trạng thái thì bấm dòng mở thẳng form sửa. Không có quyền sửa mới mở hộp xem.
   const thin = isThinCatalog(config);
   const mayEditAny = useCan({ resource: config.resource, action: "edit" }).data?.can ?? false;
+  const mayDeleteAny = useCan({ resource: config.resource, action: "delete" }).data?.can ?? false;
+  // Không sửa, không xoá được thì menu "⋯" chỉ còn trống hoặc một nút Xem, nên hiện thẳng nút con mắt.
+  const readOnly = !mayEditAny && !mayDeleteAny;
   const openRow = (id: number) => (thin && mayEditAny ? setDialog({ open: true, id }) : setViewing(id));
-  // Số hàng đứng trước trang đang xem, cho cột STT. Ref vì cột được dựng một lần
-  // trước khi có `table`; ô đọc giá trị lúc vẽ nên luôn đúng trang.
+  // Số dòng đứng trước trang đang xem, dùng cho cột STT. Để trong ref vì cột được dựng trước khi có `table`.
   const rowOffset = React.useRef(0);
   const { perspective } = usePerspective();
   const columns = React.useMemo(() => {
     const helper = createColumnHelper<CatalogItem>();
     return [
-      // Cột thứ tự đứng đầu vì đó là thứ tự danh sách đang được sắp: không
-      // thấy nó thì dãy mã trông như sắp ngẫu nhiên. Danh mục có mã là số
-      // (môn học) bỏ nó qua `hideIndex`: hai cột số cạnh nhau dễ đọc nhầm.
+      // Danh mục có mã là số (môn học) ẩn cột STT bằng `hideIndex` để không có hai cột số cạnh nhau.
       ...(config.hideIndex ? [] : [helper.accessor("sortOrder", {
         id: "sortOrder",
         header: "STT",
-        // Không sắp xếp: danh sách mặc định đã theo thứ tự này, và mũi tên sắp
-        // xếp làm tiêu đề bị cắt còn "S..".
+        // Không cho sắp xếp vì tiêu đề hẹp, thêm mũi tên sẽ bị cắt chữ.
         enableSorting: false,
-        // Chỉ chứa số 1-3 chữ số: cố định hẹp, không cho kéo giãn.
         size: 64,
         minSize: 64,
         maxSize: 64,
         enableResizing: false,
-        // Số thứ tự của hàng trong danh sách (nối tiếp qua các trang), không phải
-        // trường `sortOrder`: nhiều danh mục — thiết bị trước hết — không đặt thứ
-        // tự, và một cột toàn "—" chẳng nói gì. Danh sách vẫn SẮP theo `sortOrder`.
-        // Trang hiện tại lấy từ Refine (`refineCore`), không từ trạng thái phân trang
-        // của TanStack — Refine phân trang ở server và không đồng bộ số trang vào đó.
+        // Không xuất cột STT ra Excel.
+        meta: { export: false },
+        // Hiện số thứ tự của dòng qua các trang, không hiện `sortOrder` vì nhiều danh mục không đặt giá trị này.
+        // Số trang lấy từ Refine vì phân trang ở backend, TanStack không biết trang hiện tại.
         cell: ({ row }) => (
           <span className="text-muted-foreground block text-center text-sm tabular-nums">
             {rowOffset.current + row.index + 1}
@@ -154,16 +147,16 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
           </div>
         ),
       }),
-      // Cột riêng của danh mục (nếu có), ngay sau cột Tên. Cột "Trường" chỉ có nghĩa với người xem nhiều
-      // trường: ở góc nhìn của một trường mọi dòng đều ghi cùng một tên — bỏ, như danh sách phiếu.
+      // Cột riêng của danh mục, đặt sau cột Tên. Phía trường thì bỏ cột "Trường" vì mọi dòng đều cùng một trường.
       ...((extra?.columns ?? []) as ReturnType<typeof helper.display>[])
         .filter((c) => !(perspective === "school" && c.id === "school")),
       ...(extra?.hideActiveColumn || extra?.hideActive ? [] : [helper.accessor("active", {
         id: "active",
-        // Chỉ chứa một nhãn ngắn: rộng cố định, phần dư của bảng để cho các cột chữ (mã, tên, cột riêng).
         size: 160,
         header: "Trạng thái",
         enableSorting: true,
+        // Tệp Excel ghi nhãn trạng thái như trên màn thay vì "Có" hoặc "Không".
+        meta: { exportValue: (r: CatalogItem) => ACTIVE_LABELS[r.active ? "true" : "false"] },
         cell: ({ getValue }) => {
           const active = getValue();
           return (
@@ -176,7 +169,16 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
       helper.display({
         id: "actions",
         header: () => <span className="sr-only">Thao tác</span>,
-        cell: ({ row }) => (
+        cell: ({ row }) => readOnly ? (
+          <div className="flex justify-center">
+            <ShowButton
+              recordItemId={row.original.id}
+              iconOnly
+              size="icon-sm"
+              onClick={config.pageForm ? undefined : () => setViewing(row.original.id)}
+            />
+          </div>
+        ) : (
           <RowActions>
             <EditButton
               recordItemId={row.original.id}
@@ -192,7 +194,7 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
                 onClick={config.pageForm ? undefined : () => setViewing(row.original.id)}
               />
             )}
-            {/* Cùng luật với màn chi tiết: bản ghi feature nói là không xoá được thì menu dòng cũng không có Xoá. */}
+            {/* Bản ghi không xoá được (`extra.canDelete`) thì không hiện nút Xoá. */}
             {config.extra?.canDelete && !config.extra.canDelete(row.original) ? null : (
               <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
             )}
@@ -202,21 +204,19 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
         ...ROW_ACTIONS_COLUMN,
       }),
     ];
-  }, [extra, config.codeLabel, config.nameLabel, config.pageForm, config.hideIndex, perspective, thin]);
+  }, [extra, config.codeLabel, config.nameLabel, config.pageForm, config.hideIndex, perspective, thin, readOnly]);
 
-  // Bộ lọc của cột trái (nếu danh mục có). Lần báo đầu tiên là trạng thái được
-  // khôi phục sau F5 — không đưa về trang 1, kẻo mất trang vừa khôi phục.
+  // Bộ lọc của cột trái. Lần báo đầu là trạng thái khôi phục sau khi tải lại trang, nên không đưa về trang 1.
   const [asideFilters, setAsideFilters] = React.useState<CrudFilter[]>([]);
   const asideReported = React.useRef(false);
 
-  // Chế độ xem (tổng hợp / từng bản ghi) — nhớ lâu dài, là sở thích của người dùng.
+  // Chế độ xem (tổng hợp hoặc từng bản ghi), lưu lại cho lần sau.
   const views = extra?.ListViews ?? [];
   const [viewKey, setViewKey] = usePersistentState(`list.view.${config.resource}`, views[0]?.key ?? "items", "local");
   const view = views.find((v) => v.key === viewKey);
-  // Bấm một dòng tổng hợp: mở bảng từng bản ghi với bộ lọc thêm, hiện thành một chip gỡ được.
-  // Màn khác cũng mở được thẳng bảng từng bản ghi đã lọc sẵn: `?drill=<trường>:<giá trị>&drillLabel=<chữ>`
-  // (vd. phiếu ghi tăng → "Xem tài sản" của đúng phiếu đó). Đọc MỘT lần lúc mở màn — `syncWithLocation`
-  // của bảng viết lại địa chỉ ngay sau đó.
+  // Bấm một dòng tổng hợp thì mở bảng từng bản ghi với bộ lọc thêm, hiện thành một chip gỡ được.
+  // Màn khác cũng mở được qua `?drill=<trường>:<giá trị>&drillLabel=<chữ>`. Chỉ đọc một lần lúc mở màn
+  // vì `syncWithLocation` viết lại địa chỉ ngay sau đó.
   const [drill, setDrill] = React.useState<{ filters: CrudFilter[]; label: string } | null>(() => {
     const query = new URLSearchParams(window.location.search);
     const [field, value] = (query.get("drill") ?? "").split(":");
@@ -225,15 +225,15 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
   });
   const drilledFromUrl = React.useRef(drill !== null);
   React.useEffect(() => {
-    // Màn mở mặc định ở dạng tổng hợp; đã có bộ lọc từ địa chỉ thì phải sang bảng từng bản ghi mới thấy.
+    // Có bộ lọc từ địa chỉ thì phải chuyển sang bảng từng bản ghi mới thấy kết quả.
     if (drilledFromUrl.current && views.length) setViewKey("items");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ lúc mở màn
   }, []);
-  // Có cột trái: hai cột cao bằng nhau, lấp phần còn lại của cửa sổ; bảng cuộn bên trong.
+  // Có cột trái thì hai cột cao bằng nhau và bảng cuộn bên trong.
   const fillBox = useFillHeight();
   const fill = !!extra?.ListAside;
 
-  // Danh mục gắn với năm học (lớp): chỉ bản ghi của năm đang làm việc (ô năm học trên header).
+  // Danh mục gắn với năm học chỉ hiện bản ghi của năm học chọn ở đầu trang.
   const { id: workingYear } = useSchoolYear();
   const yearFilters: CrudFilter[] = extra?.yearField && workingYear != null
     ? [{ field: extra.yearField, operator: "eq", value: workingYear }] : [];
@@ -247,10 +247,10 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
     refineCoreProps: {
       syncWithLocation: true,
       pagination: { pageSize: DEFAULT_PAGE_SIZE },
-      // Không khai thì không gửi `_sort`, máy chủ xếp theo thứ tự hiển thị rồi tên.
+      // Không có `defaultSort` thì backend tự xếp theo thứ tự hiển thị rồi theo tên.
       ...(config.defaultSort ? { sorters: { initial: [config.defaultSort] } } : {}),
       filters: { permanent: [...yearFilters, ...asideFilters, ...(drill?.filters ?? [])] },
-      // Đang ở chế độ tổng hợp — hoặc feature thay bảng này bằng bảng riêng — thì không tải nó.
+      // Đang xem dạng tổng hợp hoặc có bảng riêng (`ItemsView`) thì không tải bảng này.
       queryOptions: { enabled: !view && !extra?.ItemsView },
     },
   });
@@ -267,7 +267,7 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
         { value: "items", label: extra?.itemsLabel ?? "Danh sách", hint: extra?.itemsHint ?? "Bảng từng bản ghi" }]}
       onChange={(key) => {
         setViewKey(key);
-        // Bấm một chế độ xem (kể cả "Theo tài sản") là xem lại toàn bộ — bỏ lọc mở từ dòng tổng hợp.
+        // Đổi chế độ xem thì bỏ bộ lọc mở từ dòng tổng hợp.
         setDrill(null);
       }} />
   ) : null;
@@ -285,22 +285,19 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
       fill={fill || undefined}
       onRowDoubleClick={config.pageForm ? undefined : (r) => openRow(r.id)}
       toolbar={
-        // Không có lọc nâng cao: ô tìm (mã, tên — không phân biệt dấu) và cột trái đã đủ cho danh mục.
         <ListToolbar table={table} search={<DataTableQuickFilter table={table} />}
           filters={extra?.ListFilters ? <extra.ListFilters table={table} /> : undefined} />
       }
     />
   );
-  // Nút của màn (Tra cứu, In tem, Thêm mới...). Có chế độ xem thì chúng đứng CÙNG HÀNG với
-  // nút chọn chế độ, mép phải — không chiếm riêng một hàng phía trên.
+  // Các nút của màn. Có chế độ xem thì đứng cùng hàng với nút chọn chế độ.
   const headerActions = (
     <>
       {extra?.ListActions ? <extra.ListActions /> : null}
       {extra?.hideCreate ? null : config.pageForm && !config.formDialog ? <CreateButton /> : <CreateButton onClick={() => setDialog({ open: true })} />}
     </>
   );
-  // Nút chọn chế độ xem và nút của màn nằm NGAY TRONG hàng công cụ của bảng
-  // (cùng hàng với ô tìm) — một hàng riêng phía trên chỉ đẩy bảng xuống.
+  // Đặt nút chọn chế độ xem và các nút của màn vào thanh công cụ của bảng.
   const dataTable = views.length ? (
     <ToolbarExtrasProvider
       lead={viewSwitch}
@@ -357,8 +354,7 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
         <div
           ref={fillBox.ref}
           style={{ height: fillBox.height }}
-          // Cột trái có thể tự ẩn (vd. Thiết bị: phạm vi chưa có thiết bị nào thì không có gì để lọc) — khi đó bảng
-          // chiếm cả bề ngang thay vì đứng trong cột thứ hai bên một khoảng trống.
+          // Cột trái có thể tự ẩn, khi đó bảng chiếm cả bề ngang.
           className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:[&:not(:has(>aside))]:grid-cols-[minmax(0,1fr)]"
         >
           <extra.ListAside onFiltersChange={onAsideFilters} />
@@ -371,10 +367,7 @@ function CatalogTable({ config }: { config: CatalogConfig }) {
   );
 }
 
-/**
- * Giá trị điền sẵn từ query string dạng `?school.id=3&room.id=7` — màn Tổng
- * quan mở form thêm mới cho ĐÚNG trường/phòng đang xem, người dùng khỏi chọn lại.
- */
+/** Giá trị điền sẵn từ địa chỉ dạng `?school.id=3&room.id=7`. */
 function presetsFrom(params: URLSearchParams): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   params.forEach((value, key) => {
@@ -386,10 +379,8 @@ function presetsFrom(params: URLSearchParams): Record<string, unknown> {
 }
 
 /**
- * Danh mục thêm / sửa bằng HỘP THOẠI (mặc định, và `formDialog`): đường dẫn `/x/create`, `/x/edit/:id` — mở từ liên
- * kết, thanh tìm kiếm, nút "Thêm" ở nơi khác — hiện danh sách kèm hộp thoại đang mở, cùng một form với nút Thêm trên
- * danh sách. Không còn một trang form riêng kiểu cũ. Đóng / lưu xong: quay về chỗ vừa đi (vd. Tổng quan trường), không
- * có lịch sử thì về danh sách.
+ * Mở `/x/create`, `/x/edit/:id` thì hiện danh sách kèm hộp thoại thêm, sửa.
+ * Đóng hộp thì quay lại trang trước, không có trang trước thì về danh sách.
  */
 function CatalogRouteDialog({ config, editing }: { config: CatalogConfig; editing?: boolean }) {
   const navigate = useNavigate();
@@ -398,8 +389,8 @@ function CatalogRouteDialog({ config, editing }: { config: CatalogConfig; editin
   const [open, setOpen] = React.useState(true);
   const leave = () => {
     setOpen(false);
-    if (window.history.length > 1) navigate(-1);
-    else navigate(config.path);
+    if (window.history.length > 1) void navigate(-1);
+    else void navigate(config.path);
   };
   const RecordDialog = config.extra?.RecordDialog;
   if (RecordDialog) {
@@ -427,7 +418,7 @@ function CatalogRouteDialog({ config, editing }: { config: CatalogConfig; editin
   );
 }
 
-/** Form thêm / sửa mở bằng hộp thoại, hay còn là trang riêng (`pageForm` không kèm `formDialog`, vd. hồ sơ thiết bị). */
+/** Form mở bằng hộp thoại, trừ danh mục có `pageForm` mà không có `formDialog`. */
 const usesDialog = (config: CatalogConfig) => !config.pageForm || !!config.formDialog;
 
 export function CatalogCreate({ config }: { config: CatalogConfig }) {
@@ -442,9 +433,8 @@ function CatalogCreatePage({ config }: { config: CatalogConfig }) {
     refineCore: { onFinish },
     ...form
   } = useForm({
-    // Dữ liệu trường (ẩn khỏi menu) vào từ màn Tổng quan: lưu xong quay lại
-    // đúng chỗ đó thay vì rơi vào màn danh sách rời. Danh mục có màn hồ sơ riêng
-    // (`extra.Detail`, vd. thiết bị): lưu xong ở lại hồ sơ vừa lưu, không ra danh sách.
+    // Lưu xong thì đi đâu: dữ liệu của trường (`hidden`) quay lại trang trước,
+    // danh mục có màn hồ sơ (`extra.Detail`) thì sang hồ sơ vừa lưu.
     refineCoreProps: config.hidden
       ? { redirect: false, onMutationSuccess: () => navigate(-1) }
       : extra?.Detail
@@ -475,7 +465,6 @@ function CatalogCreatePage({ config }: { config: CatalogConfig }) {
           ) : extra?.FormBody ? (
             <div className="grid gap-4">
               <extra.FormBody control={form.control} config={config} suggestedCode={suggestedCode} />
-              {/* Thanh lưu dính đáy: form dài nhiều thẻ, nút Lưu luôn trong tầm tay. */}
               <div className="bg-card shadow-e2 sticky bottom-3 z-10 flex flex-row-reverse flex-wrap items-center gap-2 rounded-lg border px-4 py-3">
                 <Button type="submit" disabled={form.formState.isSubmitting}>
                   {form.formState.isSubmitting ? "Đang lưu…" : "Lưu"}
@@ -517,10 +506,14 @@ function CatalogCreatePage({ config }: { config: CatalogConfig }) {
 }
 
 export function CatalogEdit({ config }: { config: CatalogConfig }) {
-  return usesDialog(config) ? <CatalogRouteDialog config={config} editing /> : <CatalogEditPage config={config} />;
+  return (
+    <CatalogEditingContext.Provider value>
+      {usesDialog(config) ? <CatalogRouteDialog config={config} editing /> : <CatalogEditPage config={config} />}
+    </CatalogEditingContext.Provider>
+  );
 }
 
-/** Id của form sửa — nút Lưu trên đầu trang (ngoài `<form>`) nộp form qua thuộc tính `form`. */
+/** Id của form sửa, để nút Lưu ở đầu trang (nằm ngoài `<form>`) gửi được form. */
 const EDIT_FORM_ID = "catalog-edit-form";
 
 function CatalogEditPage({ config }: { config: CatalogConfig }) {
@@ -530,9 +523,7 @@ function CatalogEditPage({ config }: { config: CatalogConfig }) {
     refineCore: { onFinish, query },
     ...form
   } = useForm({
-    // Dữ liệu trường (ẩn khỏi menu) vào từ màn Tổng quan: lưu xong quay lại
-    // đúng chỗ đó thay vì rơi vào màn danh sách rời. Danh mục có màn hồ sơ riêng
-    // (`extra.Detail`, vd. thiết bị): lưu xong ở lại hồ sơ vừa lưu, không ra danh sách.
+    // Lưu xong thì chuyển trang giống `CatalogCreatePage`.
     refineCoreProps: config.hidden
       ? { redirect: false, onMutationSuccess: () => navigate(-1) }
       : extra?.Detail
@@ -543,10 +534,8 @@ function CatalogEditPage({ config }: { config: CatalogConfig }) {
   const record = query?.data?.data;
 
   /**
-   * Nạp form bằng `reset` chứ không dựa vào lần nạp một-lần của Refine: trường
-   * riêng (ô chọn cấp học...) nằm trong component con và có thể chưa mount
-   * đúng khoảnh khắc Refine nạp — bị bỏ sót thì không có gì quay lại lấy.
-   * `keepDirtyValues` ngăn lần refetch nền ném đi những gì vừa gõ.
+   * Nạp form bằng `reset` để cả những ô mount muộn cũng nhận được giá trị.
+   * `keepDirtyValues` giữ lại ô người dùng đã sửa khi dữ liệu tải lại.
    */
   const { reset } = form;
   useEffect(() => {
@@ -563,8 +552,7 @@ function CatalogEditPage({ config }: { config: CatalogConfig }) {
     );
   }
 
-  // Danh mục có màn hồ sơ riêng (`extra.Detail`, vd. thiết bị): màn sửa là chính màn hồ sơ chuyển sang ô nhập, nên
-  // Huỷ / Lưu đứng ở đầu trang — đúng chỗ nút "Sửa" của màn xem — thay cho thanh lưu dính đáy kéo hết bề ngang.
+  // Danh mục có màn hồ sơ (`extra.Detail`) thì nút Huỷ và Lưu đặt ở đầu trang, cùng chỗ với nút Sửa của màn xem.
   const saveInHeader = !!(extra?.FormBody && !extra.FormSide && (extra.Detail || extra.saveInHeader));
   const saveButtons = (
     <>
@@ -595,7 +583,6 @@ function CatalogEditPage({ config }: { config: CatalogConfig }) {
           ) : extra?.FormBody ? (
             <div className="grid gap-4">
               <extra.FormBody control={form.control} config={config} record={record} />
-              {/* Thanh lưu dính đáy: form dài nhiều thẻ, nút Lưu luôn trong tầm tay. */}
               {saveInHeader ? null : (
                 <div className="bg-card shadow-e2 sticky bottom-3 z-10 flex flex-row-reverse flex-wrap items-center gap-2 rounded-lg border px-4 py-3">
                   <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -632,7 +619,7 @@ function CatalogEditPage({ config }: { config: CatalogConfig }) {
           )}
         </form>
       </Form>
-      {/* Ngoài <form>: nút trong khối này không được nộp form sửa. */}
+      {/* Đặt ngoài `<form>` để nút trong khối này không gửi form sửa. */}
       {extra?.EditBelow && record ? <extra.EditBelow record={record} /> : null}
     </EditView>
   );
@@ -655,9 +642,8 @@ export function CatalogShow({ config }: { config: CatalogConfig }) {
 }
 
 /**
- * Thân màn chi tiết của một mục danh mục ở TRANG chi tiết: cùng đầu hồ sơ và cùng thân với hộp thoại xem
- * (`CatalogDetailHeading`, `CatalogDetailSections`), trong một thẻ. Danh mục có hồ sơ riêng
- * (`extra.Detail`, vd. danh mục thiết bị) thì vẽ hồ sơ đó.
+ * Nội dung trang chi tiết của một mục danh mục, giống hộp thoại xem.
+ * Danh mục có `extra.Detail` thì dùng màn hồ sơ riêng đó.
  */
 export function CatalogDetail({
   config,
@@ -682,17 +668,16 @@ export function CatalogDetail({
   );
 }
 
-/** Ô chưa khai: trống, hoặc hàm `show` của danh mục đã tự đổi thành dấu gạch. */
+/** Ô chưa khai: trống, hoặc đã được hàm `show` đổi thành dấu gạch. */
 const blank = (v: React.ReactNode) => v === null || v === undefined || v === "" || v === "—" || v === "-";
 
-/** Đầu hồ sơ một mục danh mục: tên, rồi trạng thái — dùng ở tiêu đề hộp thoại xem và đầu thẻ trang chi tiết. */
+/** Tên và trạng thái của mục, dùng ở tiêu đề hộp xem và đầu trang chi tiết. */
 function CatalogDetailHeading({ config, record }: { config: CatalogConfig; record: CatalogItem | undefined }) {
-  // Danh mục không có ô Tên (lớp học): mã chính là tên, không lặp lại thành nhãn bên dưới.
+  // Danh mục không có ô Tên (lớp học) thì dùng mã làm tên.
   const title = config.hideName ? record?.code : record?.name;
   return (
     <div className="min-w-0 space-y-2 text-start">
       <div className="text-xl leading-snug font-semibold tracking-tight break-words">{title ?? "…"}</div>
-      {/* Mã không lặp ở đây — đã có ở phần Thông tin cơ bản ngay bên dưới. */}
       {config.extra?.hideActive || !record ? null : (
         <Badge variant={record.active ? "success" : "neutral"}>{ACTIVE_LABELS[record.active ? "true" : "false"]}</Badge>
       )}
@@ -701,13 +686,12 @@ function CatalogDetailHeading({ config, record }: { config: CatalogConfig; recor
 }
 
 /**
- * Thân màn XEM một mục danh mục — chữ thường, không phải form bị khoá: các ô riêng của danh mục
- * (`extra.show`) thành lưới "nhãn nhỏ — giá trị", ô chưa khai KHÔNG hiện; rồi ghi chú (nếu có) và dòng
- * tạo lúc / sửa lần cuối. Tên, mã, trạng thái nằm ở `CatalogDetailHeading`.
+ * Phần thân của màn xem: các ô riêng của danh mục (`extra.show`), ghi chú, lúc tạo và lần sửa cuối.
+ * Ô chưa khai thì ẩn.
  */
 function CatalogDetailSections({ config, record }: { config: CatalogConfig; record: CatalogItem | undefined }) {
   const all = config.extra?.show(record) ?? [];
-  // Danh mục có form chia nhóm: trang chi tiết cũng chia đúng các nhóm đó, như hộp xem.
+  // Form chia nhóm thì trang chi tiết cũng chia theo các nhóm đó.
   if (all.some((f) => f.group)) return <GroupedInfo config={config} record={record} fields={all} />;
   const shown = all.filter((f) => !blank(f.value));
   return (
@@ -729,14 +713,14 @@ function CatalogDetailSections({ config, record }: { config: CatalogConfig; reco
         </div>
       ) : null}
       <p className={cn("text-muted-foreground flex flex-wrap gap-x-6 text-xs", shown.length || record?.note ? "border-t pt-3" : undefined)}>
-        <span>Tạo lúc <span className="text-foreground">{record?.createdAt ? formatDateTime(record.createdAt) : "—"}</span></span>
+        <span>Tạo lúc <span className="text-foreground">{record?.createdAt ? formatDateTime(record.createdAt) : "không rõ"}</span></span>
         <span>Sửa lần cuối <span className="text-foreground">{formatEditedAt(record)}</span></span>
       </p>
     </div>
   );
 }
 
-/** Một ô "nhãn nhỏ — giá trị" của hộp xem; ô chưa khai vẫn giữ chỗ (chữ mờ "Chưa khai"). */
+/** Một ô của hộp xem. Chưa khai thì hiện chữ mờ "Chưa khai". */
 function InfoCell({ f }: { f: CatalogShowField }) {
   return (
     <div className={cn("min-w-0", f.span && f.span >= 3 ? "sm:col-span-3" : f.span === 2 ? "sm:col-span-2" : undefined, f.newRow && "sm:col-start-1")}>
@@ -748,10 +732,7 @@ function InfoCell({ f }: { f: CatalogShowField }) {
   );
 }
 
-/**
- * Hộp xem chia nhóm Y NHƯ form sửa (danh mục khai `group` cho từng ô): cùng tiêu đề nhóm có biểu tượng, cùng lưới ba
- * cột, cùng thứ tự — Mã, Tên mở đầu nhóm đầu, Ghi chú cuối nhóm cuối. Bấm Sửa thì mỗi ô nằm nguyên chỗ.
- */
+/** Hộp xem chia nhóm, cùng tiêu đề, thứ tự và lưới ba cột với form sửa. */
 function GroupedInfo({ config, record, fields }: { config: CatalogConfig; record: CatalogItem | undefined; fields: CatalogShowField[] }) {
   const groups: { title: string; icon?: CatalogShowField["groupIcon"]; items: CatalogShowField[] }[] = [];
   for (const f of fields) {
@@ -782,17 +763,14 @@ function GroupedInfo({ config, record, fields }: { config: CatalogConfig; record
         </section>
       ))}
       <p className="text-muted-foreground flex flex-wrap gap-x-6 text-xs">
-        <span>Tạo lúc <span className="text-foreground">{record?.createdAt ? formatDateTime(record.createdAt) : "—"}</span></span>
+        <span>Tạo lúc <span className="text-foreground">{record?.createdAt ? formatDateTime(record.createdAt) : "không rõ"}</span></span>
         <span>Sửa lần cuối <span className="text-foreground">{formatEditedAt(record)}</span></span>
       </p>
     </div>
   );
 }
 
-/**
- * Tab "Thông tin" của hộp xem: cùng nhóm, cùng thứ tự, cùng lưới ba cột với form sửa trong hộp thoại — bấm Sửa
- * thì mỗi ô nằm nguyên chỗ. Ô chưa khai vẫn có chỗ (chữ mờ "Chưa khai"), không biến mất làm xô lệch lưới.
- */
+/** Tab "Thông tin" của hộp xem, cùng thứ tự ô và lưới ba cột với form sửa. */
 function CatalogInfoTab({ config, record }: { config: CatalogConfig; record: CatalogItem | undefined }) {
   const fields = config.extra?.show(record) ?? [];
   if (fields.some((f) => f.group)) return <GroupedInfo config={config} record={record} fields={fields} />;
@@ -804,13 +782,13 @@ function CatalogInfoTab({ config, record }: { config: CatalogConfig; record: Cat
           {config.hideCode ? null : (
             <div className="min-w-0">
               <dt className="text-muted-foreground text-xs">Mã</dt>
-              <dd className="mt-0.5 text-sm font-medium break-words">{record?.code ?? "—"}</dd>
+              <dd className="mt-0.5 text-sm font-medium break-words">{record?.code ?? <span className="text-muted-foreground/70 font-normal italic">Chưa có mã</span>}</dd>
             </div>
           )}
           {config.hideName ? null : (
             <div className="min-w-0">
               <dt className="text-muted-foreground text-xs">Tên</dt>
-              <dd className="mt-0.5 text-sm font-medium break-words">{record?.name ?? "—"}</dd>
+              <dd className="mt-0.5 text-sm font-medium break-words">{record?.name ?? <span className="text-muted-foreground/70 font-normal italic">Chưa khai</span>}</dd>
             </div>
           )}
         </dl>
@@ -835,18 +813,14 @@ function CatalogInfoTab({ config, record }: { config: CatalogConfig; record: Cat
         </p>
       </section>
       <p className="text-muted-foreground flex flex-wrap gap-x-6 border-t pt-3 text-xs">
-        <span>Tạo lúc <span className="text-foreground">{record?.createdAt ? formatDateTime(record.createdAt) : "—"}</span></span>
+        <span>Tạo lúc <span className="text-foreground">{record?.createdAt ? formatDateTime(record.createdAt) : "không rõ"}</span></span>
         <span>Sửa lần cuối <span className="text-foreground">{formatEditedAt(record)}</span></span>
       </p>
     </div>
   );
 }
 
-/**
- * Xem chi tiết trong HỘP THOẠI — cho danh mục ít trường. Có nút "Sửa" mở tiếp
- * hộp thoại sửa (do màn danh sách truyền vào).
- */
-/** Danh mục chỉ có mã, tên, trạng thái (không ô riêng, không tab, không khối dưới) — vd. Phường/xã. */
+/** Danh mục chỉ có mã, tên, trạng thái, ví dụ Phường/xã. */
 function isThinCatalog(config: CatalogConfig): boolean {
   const extra = config.extra;
   if (!extra) return true;
@@ -877,21 +851,16 @@ export function CatalogShowDialog({
   const mayEdit = useCan({ resource: config.resource, action: "edit" }).data?.can ?? false;
   const tabs = config.extra?.ShowTabs;
   const Summary = config.extra?.ShowSummary;
-  // Tab đang mở của hộp xem có "Thông tin": mở bản ghi khác thì về lại Thông tin. Nút Sửa chỉ ở tab Thông tin — tab
-  // Thiết bị / Lịch sử không có gì để "sửa" (trưởng nhóm, 12/11/2026).
+  // Tab đang mở của hộp xem. Mở bản ghi khác thì về tab Thông tin, nút Sửa chỉ hiện ở tab này.
   const [tab, setTab] = React.useState("info");
   React.useEffect(() => setTab("info"), [id]);
   const onInfo = Summary || !tabs?.length || tab === "info";
   return (
     <Dialog open={id != null} onOpenChange={onOpenChange}>
-      {/* Cùng bề rộng và cùng khung (đầu, thân cuộn, chân) với hộp Sửa: bấm Sửa thì hộp không đổi cỡ. Danh mục mỏng
-          (không có ô riêng) thì hộp nhỏ, cao vừa nội dung — không để một khoảng trống lớn. */}
-      {/* Có tab: cỡ cố định (chuyển tab hộp không nhảy). Không tab: cao vừa nội dung (`formFit`, cùng bề rộng hộp Sửa) —
-          danh mục ít ô không còn một khoảng trắng lớn dưới thân hộp. */}
-      {/* Có thân Thông tin riêng (`ShowInfo`, phòng): rộng như hộp Sửa, CAO CỐ ĐỊNH — chuyển tab hộp không co lại. */}
+      {/* Cùng cỡ với hộp sửa. Danh mục mỏng thì hộp nhỏ. Có tab thì cỡ cố định để đổi tab hộp không co giãn,
+          không có tab thì cao vừa nội dung. */}
       <DialogContent size={config.extra?.ShowBody ? config.extra.dialogSize ?? "formFit" : isThinCatalog(config) ? "sm" : config.extra?.ShowInfo ? "formWideFixed" : Summary ? "formWide" : tabs?.length ? undefined : "formFit"} className="gap-0 p-0">
         <DialogHeader className="border-b px-6 pt-6 pb-4 pr-12">
-          {/* Tiêu đề là chính mục đang xem (tên, mã, trạng thái), không phải chữ "Chi tiết …" lặp lại tên màn. */}
           <DialogTitle asChild>
             <div>
               {config.extra?.ShowHeading ? (
@@ -909,7 +878,7 @@ export function CatalogShowDialog({
           ) : config.extra?.ShowBody && record ? (
             <config.extra.ShowBody record={record} onTab={setTab} />
           ) : Summary && record ? (
-            // Thẻ tóm tắt ở trên, tab (thiết bị, QR, tệp…) ở dưới — không còn tab "Thông tin".
+            // Thẻ tóm tắt ở trên, các tab ở dưới.
             <div className="space-y-5">
               <Summary record={record} />
               {tabs?.length ? (
@@ -922,7 +891,6 @@ export function CatalogShowDialog({
               ) : null}
             </div>
           ) : tabs?.length && record ? (
-            // Hồ sơ nhiều khối: tab thay cho một cột dài.
             <Tabs value={tab} onValueChange={setTab} className="gap-4">
               <TabsList>
                 <TabsTrigger value="info">Thông tin</TabsTrigger>
@@ -936,8 +904,7 @@ export function CatalogShowDialog({
           ) : (
             <div className="space-y-6">
               <CatalogDetailSections config={config} record={record} />
-              {/* Khối dưới thẻ chi tiết (tệp đính kèm…) có cả trong hộp thoại: bản ghi chỉ xem qua hộp thoại
-                  (phòng, khối nhà, cơ sở ở Tổng quan trường) không có trang chi tiết nào khác để đặt nó. */}
+              {/* Phòng, khối nhà, cơ sở chỉ xem qua hộp thoại nên khối bổ sung (tệp đính kèm) phải có ở đây. */}
               {config.extra?.ShowBelow && record ? <config.extra.ShowBelow record={record} /> : null}
             </div>
           )}
@@ -963,10 +930,7 @@ export function CatalogShowDialog({
   );
 }
 
-/**
- * Hộp thoại thêm/sửa của một danh mục ÍT trường — cùng các ô với trang thêm/sửa,
- * bố cục gọn. Mở từ màn danh sách và từ màn Tổng quan.
- */
+/** Hộp thoại thêm, sửa của một danh mục, mở từ màn danh sách và từ màn của trường. */
 export function CatalogFormDialog({
   config,
   state,
@@ -979,24 +943,21 @@ export function CatalogFormDialog({
   onOpenChange: (open: boolean) => void;
   /** Giá trị điền sẵn khi thêm, ví dụ `{ school: { id: 3 } }`. */
   presets?: Record<string, unknown>;
-  /** Gọi sau khi lưu, kèm bản ghi vừa lưu (để màn gọi chọn luôn nó). */
+  /** Gọi sau khi lưu, kèm bản ghi vừa lưu. */
   onSaved?: (record?: { id?: number }) => void;
 }) {
   const extra = config.extra;
-  // Tiêu đề lấy cùng nguồn với tiêu đề trang (`<resource>.titles.create|edit` trong vi.json) khi có —
-  // "Thêm thiết bị vào danh mục" thay cho "Thêm danh mục thiết bị".
+  // Lấy tiêu đề từ `<resource>.titles.create|edit` trong vi.json nếu có.
   const translate = useTranslate();
   const titleKey = `${config.resource}.titles.${state.id ? "edit" : "create"}`;
   const translated = translate(titleKey, "");
-  // Danh mục có hộp xem riêng (`ShowInfo`, phòng): bấm Sửa từ hộp xem thì đầu hộp GIỮ NGUYÊN — tên phòng, cùng cỡ chữ
-  // — chỉ thêm nhãn "Đang sửa" (trưởng nhóm, 12/11/2026: tiêu đề đổi kiểu khi bấm Sửa trông như mở màn khác).
+  // Danh mục có hộp xem riêng (`ShowInfo`) thì hộp sửa giữ cùng cỡ chữ tiêu đề.
   const sameHeading = !!extra?.ShowInfo;
   const { result: editing } = useOne<CatalogItem>({
     resource: config.resource,
     id: state.id ?? "",
     queryOptions: { enabled: (sameHeading || !!extra?.FormHeading) && !!state.id },
   });
-  // Phòng (mockup A, 12/11/2026): "Sửa phòng" + dòng phụ "mã · tên" của bản ghi đang sửa; thêm mới chỉ "Thêm phòng".
   const heading = extra?.FormHeading ? (
     <extra.FormHeading record={state.id ? editing : undefined} creating={!state.id} />
   ) : sameHeading ? (
@@ -1017,8 +978,7 @@ export function CatalogFormDialog({
       heading={heading}
       footerNote={extra?.FormFooterNote ? (control) => extra.FormFooterNote ? <extra.FormFooterNote control={control} /> : null : undefined}
       fullTitle={translated && translated !== titleKey ? translated : undefined}
-      // Cùng bề rộng hộp xem, vừa ba ô chuẩn của `form-flow` trên một hàng; cao VỪA NỘI DUNG (`formFit`) — danh mục ít ô
-      // không có khoảng trắng dưới form, form dài thì cuộn bên trong. Form có bố cục riêng (`FormBody`) theo `dialogSize`.
+      // Cao vừa nội dung (`formFit`), form dài thì cuộn bên trong. Form có `FormBody` thì theo `dialogSize`.
       size={extra?.FormBody ? extra.dialogSize ?? "wide" : "formFit"}
       icon={extra?.dialogHeader ? config.icon : undefined}
       description={extra?.dialogHeader ? config.description : undefined}
@@ -1029,10 +989,10 @@ export function CatalogFormDialog({
       onSaved={onSaved}
     >
       {(control, record) => (
-        <>
+        <CatalogEditingContext.Provider value={!!state.id}>
           {state.id || config.hideCode ? null : <SuggestCode target={config.resource} />}
-          {/* Sửa mà bản ghi chưa về: chưa vẽ form. Vẽ sớm thì `useSchoolNextCode` (record còn trống) hỏi mã kế tiếp,
-              ghi vào ô Mã và đánh dấu "đã gõ" — bản ghi về sau bị `keepDirtyValues` bỏ qua, CB0001 thành CB0007. */}
+          {/* Đang sửa mà bản ghi chưa tải xong thì chưa vẽ form. Vẽ sớm thì `useSchoolNextCode` ghi mã mới vào ô Mã
+              và `keepDirtyValues` sẽ giữ mã đó, làm sai mã của bản ghi. */}
           {extra?.FormBody && state.id && !record ? (
             <LoadingText className="py-10" />
           ) : extra?.FormBody ? (
@@ -1051,7 +1011,7 @@ export function CatalogFormDialog({
             }
           />
           )}
-        </>
+        </CatalogEditingContext.Provider>
       )}
     </FormDialog>
   );

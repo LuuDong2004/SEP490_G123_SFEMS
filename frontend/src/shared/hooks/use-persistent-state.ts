@@ -1,17 +1,8 @@
 import { useCallback, useEffect, useState, type SetStateAction } from "react";
 
 /**
- * `useState` nhớ qua tải lại trang và qua lần chuyển menu.
- *
- * - `local`: sở thích của người dùng (dạng xem cây / khối) — giữ lâu dài.
- * - `session`: chỗ đang đứng (tầng đang mở, trang, ô tìm) — giữ trong tab này,
- *   mất khi đóng tab, để lần mở sau bắt đầu từ đầu thay vì từ một chỗ đã quên.
- *
- * Bộ nhớ trình duyệt có thể bị chặn (trình duyệt riêng tư, chính sách máy) — lúc
- * đó hook chạy như `useState` thường, không bao giờ làm vỡ màn hình.
- *
- * Khoá đổi (cùng một instance chuyển từ danh mục này sang danh mục khác) thì giá
- * trị được đọc lại từ khoá MỚI — giữ giá trị cũ là ghi đè nó sang khoá mới.
+ * `useState` có lưu vào trình duyệt. `local` cho lựa chọn giữ lâu dài, `session` chỉ giữ trong tab này.
+ * Trình duyệt chặn lưu thì chạy như `useState` thường. Khoá đổi thì đọc lại giá trị từ khoá mới.
  */
 export function usePersistentState<T>(key: string, initial: T, where: "local" | "session" = "session") {
   const storage = () => (where === "local" ? window.localStorage : window.sessionStorage);
@@ -26,7 +17,7 @@ export function usePersistentState<T>(key: string, initial: T, where: "local" | 
   const [state, setState] = useState<{ key: string; value: T }>(() => ({ key, value: read(key) }));
   let current = state;
   if (state.key !== key) {
-    // Cập nhật ngay trong lúc vẽ (mẫu "trạng thái suy từ prop" của React): lần vẽ này đã dùng giá trị đúng.
+    // Cập nhật ngay khi vẽ để lần vẽ này đã dùng giá trị của khoá mới.
     current = { key, value: read(key) };
     setState(current);
   }
@@ -39,7 +30,7 @@ export function usePersistentState<T>(key: string, initial: T, where: "local" | 
     try {
       storage().setItem(current.key, JSON.stringify(current.value));
     } catch {
-      // bộ nhớ bị chặn hoặc đầy — giữ trong bộ nhớ React là đủ
+      // trình duyệt chặn lưu hoặc hết chỗ thì chỉ giữ trong state
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current.key, current.value]);

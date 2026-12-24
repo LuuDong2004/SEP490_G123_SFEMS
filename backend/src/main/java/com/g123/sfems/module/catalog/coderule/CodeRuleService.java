@@ -5,20 +5,23 @@ import com.g123.sfems.module.catalog.base.CatalogService;
 import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import com.g123.sfems.shared.exception.FieldValidationException;
 
-/**
- * Quy tắc sinh mã. Phần chung ở {@link CatalogService}; lớp này giữ hai quy tắc:
- * danh mục đích phải là một danh mục được sinh mã ({@link CodeTargets}), và mỗi
- * danh mục chỉ có một quy tắc.
- */
+/** Quy tắc sinh mã. Danh mục đích phải nằm trong {@link CodeTargets} và mỗi danh mục chỉ có một quy tắc. */
 @org.springframework.stereotype.Service
 public class CodeRuleService
         extends CatalogService<CodeRule, CodeRuleRequest, CodeRulePatchRequest> {
 
-    private final CodeRuleRepository repository;
+    @Override
+    protected boolean codeLocked() {
+        return true;
+    }
 
-    public CodeRuleService(CodeRuleRepository repository, RowLevelSecurity rowLevel) {
+    private final CodeRuleRepository repository;
+    private final CodeGenerator generator;
+
+    public CodeRuleService(CodeRuleRepository repository, RowLevelSecurity rowLevel, CodeGenerator generator) {
         super(repository, rowLevel, CodeRule.class, CodeRule::new, "Quy tắc sinh mã");
         this.repository = repository;
+        this.generator = generator;
     }
 
     @Override
@@ -28,14 +31,18 @@ public class CodeRuleService
         item.setSuffix(blankToNull(request.suffix()));
         item.setNumberLength(request.numberLength());
         item.setCurrentNumber(request.currentNumber() == null ? 0L : request.currentNumber());
+        requireNumberFits(item);
     }
 
     @Override
     protected void applyUpdate(CodeRule item, CodeRulePatchRequest request) {
+        // So với số form nhận được ở CodeRuleResponse, không so với bộ đếm thô, vì form gửi lại nguyên số đó.
+        long shown = shownNumber(item);
+        String before = shape(item, shown);
         if (request.target() != null) {
             item.setTarget(requireTarget(request.target(), item.getId()));
         }
-        // Tiền tố/hậu tố: "" là xoá (khác null là để nguyên) — form gửi "" khi ô trống.
+        // Chuỗi rỗng là xoá, null là để nguyên.
         if (request.prefix() != null) {
             item.setPrefix(blankToNull(request.prefix()));
         }
@@ -48,11 +55,44 @@ public class CodeRuleService
         if (request.currentNumber() != null) {
             item.setCurrentNumber(request.currentNumber());
         }
+        // Chỉ kiểm khi khuôn hoặc số thật sự đổi, để quy tắc cũ vẫn sửa được tên, ghi chú.
+        Long after = request.currentNumber() != null ? item.getCurrentNumber() : Long.valueOf(shown);
+        if (!before.equals(shape(item, after))) {
+            requireNumberFits(item);
+        }
+    }
+
+    private static String shape(CodeRule r, Long current) {
+        return r.getTarget() + "|" + r.getPrefix() + "|" + r.getSuffix() + "|" + r.getNumberLength() + "|" + current;
+    }
+
+    /** Số "Đã cấp đến số" mà màn quy tắc hiện, xem {@link CodeRuleResponse#from}. */
+    private long shownNumber(CodeRule r) {
+        long current = r.getCurrentNumber() == null ? 0L : r.getCurrentNumber();
+        return generator.nextFree(r.getTarget(), r.getPrefix(), r.getSuffix(), r.getNumberLength(), current).number()
+                - 1;
+    }
+
+    /** Số đã cấp phải vừa độ dài phần số và không nhỏ hơn số lớn nhất đã cấp, nếu không mã sinh ra sẽ trùng mã cũ. */
+    private void requireNumberFits(CodeRule rule) {
+        int length = rule.getNumberLength() == null ? 0 : rule.getNumberLength();
+        long current = rule.getCurrentNumber() == null ? 0L : rule.getCurrentNumber();
+        long ceiling = (long) Math.pow(10, length);
+        if (length > 0 && current >= ceiling) {
+            throw new FieldValidationException("currentNumber",
+                    "Đã cấp đến số phải nhỏ hơn %d (phần số dài %d chữ số)".formatted(ceiling, length));
+        }
+        generator.largestIssued(rule.getTarget(), rule.getPrefix(), rule.getSuffix())
+                .filter(issued -> issued.number() > current)
+                .ifPresent(issued -> {
+                    throw new FieldValidationException("currentNumber",
+                            "Đã cấp đến số không được nhỏ hơn %d — mã %s đã cấp".formatted(issued.number(), issued.code()));
+                });
     }
 
     @Override
     protected String codeTarget() {
-        // Chính quy tắc sinh mã không tự sinh mã cho mình.
+        // Bản thân quy tắc sinh mã không sinh mã cho mình.
         return null;
     }
 

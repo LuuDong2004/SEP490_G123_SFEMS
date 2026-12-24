@@ -27,6 +27,7 @@ import {
 } from "@/domains/department-of-education/types";
 import { ORG_STATUS_VARIANTS as STATUS_VARIANTS } from "@/shared/lib/status-variants";
 
+/** Màn danh sách cơ quan quản lý (`/departments-of-education`). */
 export const DepartmentOfEducationList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<DepartmentOfEducation>();
@@ -60,8 +61,9 @@ export const DepartmentOfEducationList = () => {
         id: "type",
         header: "Loại",
         enableSorting: true,
-        // Nhãn ngắn: "UBND" đứng cạnh "Sở" trong một cột hẹp, và loại là thứ
-        // người đọc quét mắt để biết cơ quan này quản trường cấp nào.
+        // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
+        meta: { exportValue: (r: DepartmentOfEducation) => MANAGING_BODY_TYPE_SHORT_LABELS[r.type] ?? r.type },
+        // Cột hẹp nên dùng nhãn ngắn.
         cell: ({ getValue }) => (
           <Badge variant="neutral">
             {MANAGING_BODY_TYPE_SHORT_LABELS[getValue()] ?? getValue()}
@@ -72,12 +74,14 @@ export const DepartmentOfEducationList = () => {
         id: "province",
         header: "Tỉnh/Thành phố",
         enableSorting: true,
-        cell: ({ getValue }) => <span className="text-sm">{getValue() ?? "—"}</span>,
+        meta: { exportValue: (r: DepartmentOfEducation) => r.province ?? "Chưa khai" },
+        cell: ({ getValue }) => <span className="text-sm">{getValue() ?? <span className="text-muted-foreground">Chưa khai</span>}</span>,
       }),
       columnHelper.accessor("status", {
         id: "status",
         header: "Trạng thái",
         enableSorting: true,
+        meta: { exportValue: (r: DepartmentOfEducation) => STATUS_LABELS[r.status] ?? r.status },
         cell: ({ getValue }) => {
           const status = getValue();
           return (
@@ -126,9 +130,7 @@ export const DepartmentOfEducationList = () => {
           </>
         }
       />
-      {/* Chỗ hộp thoại Thêm / Sửa mở ra. Danh sách ở lại phía sau lớp phủ, nên
-          đóng hộp thoại là về đúng bộ lọc và trang đang xem. */}
-      {/* Hộp thoại lập / sửa là chunk tải sau: chờ tại chỗ, không che cả danh sách. */}
+      {/* Hộp thoại thêm, sửa mở trên danh sách. */}
       <Suspense fallback={null}>
         <Outlet />
       </Suspense>

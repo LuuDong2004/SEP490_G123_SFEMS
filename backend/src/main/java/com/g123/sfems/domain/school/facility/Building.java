@@ -13,7 +13,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
-/** Khối nhà — tầng giữa Cơ sở và Phòng. Cơ sở để trống được (trường chưa tách cơ sở). */
+/** Khối nhà, tầng giữa Cơ sở và Phòng. Cơ sở có thể trống khi trường chưa tách cơ sở. */
 @RowLevelResource("buildings")
 @Entity
 @Table(name = "buildings")
@@ -41,7 +41,7 @@ public class Building extends SchoolOwnedEntity {
     @JoinColumn(name = "managing_staff_id")
     private Staff managingStaff;
 
-    /** Kết cấu (Kiên cố / Bán kiên cố / Tạm / Nhờ, mượn, thuê) — 201. */
+    /** Kết cấu: kiên cố, bán kiên cố, tạm, hoặc nhờ / mượn / thuê. */
     @Enumerated(EnumType.STRING)
     @Column(name = "structure", length = 20)
     private FacilityStructure structure;

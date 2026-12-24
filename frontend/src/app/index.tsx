@@ -5,12 +5,12 @@ import App from "@/app/App";
 import { reloadForStaleChunk } from "@/shared/lib/stale-chunk";
 import { normalizePortalPath } from "@/shared/api/portal";
 
-// Vite báo khi tải trước một chunk lỗi (tab cũ sau một lần triển khai): tải lại trang thay vì trắng.
+// Tab cũ sau khi triển khai bản mới không tải được chunk thì tải lại trang.
 window.addEventListener("vite:preloadError", (event) => {
   if (reloadForStaleChunk()) event.preventDefault();
 });
 
-// Địa chỉ vào đúng cổng của tài khoản trước khi dựng router (gốc router = cổng, docs/kien-truc/11).
+// Đưa địa chỉ về đúng cổng của tài khoản trước khi dựng router.
 normalizePortalPath();
 
 const container = document.getElementById("root") as HTMLElement;

@@ -16,28 +16,22 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import type { EquipmentIntake } from "@/domains/equipment-intake/types";
 import { INTAKE_DEFAULT_VALUES, toFormValues, type IntakeFormValues } from "./fields";
 
-/**
- * Sửa một phiếu NHÁP.
- *
- * <p>Phiếu đã xác nhận thì màn này không hiện form: nó nói ra lý do và dẫn về
- * chi tiết. API cũng từ chối, nhưng để người dùng gõ xong cả phiếu rồi mới bị
- * từ chối là bắt họ làm một việc mà kết quả đã biết trước.
- */
+/** Màn sửa phiếu ghi tăng. Phiếu không còn là nháp thì không hiện form, chỉ nói lý do và dẫn về trang chi tiết. */
 export const EquipmentIntakeEdit = () => {
   const navigate = useNavigate();
-  // Quay lại: về danh sách (trưởng nhóm 14/11/2026), không lùi lịch sử.
+  // Nút Quay lại về danh sách, không lùi lịch sử trình duyệt.
   const { list, showUrl } = useNavigation();
-  // Hỏi TRƯỚC rồi mới đi (lưu nháp / bỏ) — lệnh đi của Refine không chặn được giữa chừng.
+  // Phải hỏi trước khi chuyển trang (lưu nháp hay bỏ) vì lệnh chuyển trang của Refine không chặn được giữa chừng.
   const confirmLeave = useConfirmDiscard();
   const {
     refineCore: { onFinish, query },
     ...form
   } = useForm({
     defaultValues: INTAKE_DEFAULT_VALUES as unknown as IntakeFormValues,
-    // Báo lỗi khi rời ô (mẫu chốt: gõ sai là thấy ngay), không đợi bấm Lưu.
+    // Báo lỗi khi rời ô, không đợi bấm Lưu.
     mode: "onTouched",
-    // Đưa chứng từ LÊN đầu phiếu NGAY TRONG dữ liệu truy vấn (`toFormValues`): Refine tự `reset` form bằng dữ liệu
-    // này, nên làm ở một effect riêng thì bị lần reset của Refine ghi đè.
+    // Đưa chứng từ lên đầu phiếu ngay trong dữ liệu truy vấn (`toFormValues`), vì Refine tự `reset` form bằng dữ liệu
+    // này và sẽ ghi đè nếu làm ở effect riêng.
     refineCoreProps: {
       redirect: false,
       queryOptions: { select: (res: any) => ({ ...res, data: toFormValues(res.data) }) },
@@ -48,9 +42,8 @@ export const EquipmentIntakeEdit = () => {
   const { reset } = form;
 
   /**
-   * Nạp form bằng `reset` sau khi bản ghi về, như màn sửa danh mục: các ô chọn
-   * nằm trong component con và có thể chưa mount lúc Refine nạp lần đầu.
-   * `keepDirtyValues` giữ lại thứ vừa gõ khi có một lần refetch nền.
+   * Nạp form bằng `reset` khi bản ghi về vì các ô chọn có thể gắn sau lần nạp đầu của Refine.
+   * `keepDirtyValues` giữ lại thứ vừa gõ khi dữ liệu tải lại ngầm.
    */
   useEffect(() => {
     if (!record) return;
@@ -96,7 +89,7 @@ export const EquipmentIntakeEdit = () => {
     );
   }
 
-  // Phiếu nháp của người khác (ngoài phạm vi ghi): không mở form có nút Lưu bấm vào là lỗi — xem ở trang chi tiết.
+  // Phiếu nháp của người khác thì chuyển sang trang chi tiết.
   if (record?._actions && !record._actions.includes("edit")) {
     return <Navigate to={showUrl("equipment_intakes", record.id)} replace />;
   }

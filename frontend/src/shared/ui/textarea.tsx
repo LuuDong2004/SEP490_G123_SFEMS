@@ -2,11 +2,7 @@ import * as React from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-/**
- * Ô nhiều dòng tự cao theo nội dung (`field-sizing-content`) nhưng có TRẦN `max-h-40` (~6 dòng), quá thì cuộn trong ô —
- * không có trần thì một ghi chú 500 ký tự kéo cả hàng form cao vống, để trống một khoảng lớn bên cạnh (13/11/2026).
- * Chỗ cần ô cao hơn thì truyền `className` (tailwind-merge ghi đè `max-h`).
- */
+/** Ô nhiều dòng tự cao theo nội dung, tối đa `max-h-40` rồi cuộn trong ô. Cần cao hơn thì truyền `className`. */
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea

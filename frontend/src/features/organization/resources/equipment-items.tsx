@@ -18,8 +18,8 @@ import { ROW_ACTIONS_COLUMN, RowActions } from "@/shared/components/data-table/r
 import { ListToolbar, ToolbarExtrasProvider, useToolbarExtras } from "@/shared/components/views/list-view";
 import { DOWNLOAD_TIMEOUT, kyInstance } from "@/shared/api/data";
 import { EquipmentExportDialog } from "./equipment-export-dialog";
-import { DEFAULT_PAGE_SIZE, formatPlainDate, quantityFormat, readableUnit } from "@/shared/lib/format";
-import { ExpiryBadge, daysToExpiry } from "./expiry";
+import { cropStyle, parseCrop, useImageUrl } from "./equipment-photo";
+import { DEFAULT_PAGE_SIZE, quantityFormat, readableUnit } from "@/shared/lib/format";
 import { usePerspective } from "@/shared/hooks/use-perspective";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
@@ -28,7 +28,9 @@ import { autoVisible, useColumnsKey } from "@/shared/components/data-table/colum
 
 type ItemRow = {
   id: number;
-  /** Cách quản lý của mặt hàng: từng cái (mỗi bản ghi một cái) hay theo số lượng (một bản ghi một lô vật tư). */
+  /** Ảnh đại diện: id tệp và khung cắt "x,y,zoom", chưa đặt thì `null`. */
+  cover?: { id: number; crop: string | null } | null;
+  /** Cách quản lý: từng cái (mỗi bản ghi một cái) hoặc theo số lượng (mỗi bản ghi một lô vật tư). */
   kind: "serial" | "bulk";
   equipmentId: number;
   code: string | null;
@@ -36,7 +38,7 @@ type ItemRow = {
   catalog: { id: number; code: string; name: string };
   room: { id: number; name: string } | null;
   school: { id: number; name: string };
-  /** Cơ sở thực (phòng → khối nhà → cơ sở chính). */
+  /** Cơ sở của thiết bị, suy từ phòng, khối nhà, không có thì cơ sở chính. */
   campus: { id: number; name: string; primary?: boolean; branch?: boolean } | null;
   quantity: number;
   unit: string | null;
@@ -45,10 +47,8 @@ type ItemRow = {
   legacyCode: string | null;
   serialNumber: string | null;
   originSource: { id: number; name: string } | null;
-  /** Năm đưa vào sử dụng — trên hồ sơ, không có thì năm tiếp nhận. */
+  /** Năm đưa vào sử dụng, không có trên hồ sơ thì lấy năm tiếp nhận. */
   inUseYear: number | null;
-  /** Hạn sử dụng của lô vật tư, hoá chất. */
-  expiryDate: string | null;
   intake: { id: number; code?: string } | null;
   profileComplete?: boolean;
   missingProfile?: string[];
@@ -58,16 +58,10 @@ type ItemRow = {
 
 
 /**
- * Bảng CHI TIẾT của màn Thiết bị: mọi bản ghi thiết bị — thiết bị mỗi bản ghi một cái, vật tư tiêu hao
- * mỗi bản ghi một lô có số lượng; cùng mã chuẩn, cùng hồ sơ, cùng menu Xem / Sửa
- * trong một danh sách (`/api/equipment_items`), để "trường có những gì, ở đâu" đọc ở một chỗ
- * thay vì hai tab. Tài sản mang mã, trạng thái, hồ sơ, phiếu nhập và nút Xem / Sửa / Xoá của
- * `equipment`; lô mang số lượng và tình trạng theo chỗ để (kho → trong kho, phòng → đang
- * dùng), không có nút sửa — con số lô là hệ quả của phiếu.
- *
- * Liệt kê CẢ hồ sơ đã ra khỏi sổ (Mất) — xếp cuối, mang đúng trạng
- * thái — vì lịch sử và phiếu còn trỏ tới chúng; chỉ phép ĐẾM (cột trái, bảng tổng hợp) bỏ chúng. Mục
- * "Chỉ xem thiết bị đã ra khỏi sổ" trong menu lọc riêng các hồ sơ đó.
+ * Bảng chi tiết của màn Thiết bị (`/api/equipment_items`): thiết bị mỗi bản ghi một cái, vật tư mỗi bản ghi một lô
+ * có số lượng.
+ * Có cả hồ sơ đã ra khỏi sổ, xếp cuối, vì lịch sử và phiếu còn trỏ tới. Các phép đếm ở cột trái và bảng tổng hợp
+ * thì không tính chúng.
  */
 export function EquipmentItems({ filters, fill, externallyFiltered }: {
   filters: CrudFilter[];
@@ -86,14 +80,18 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
         cell: ({ row }) => <span className="text-muted-foreground tabular-nums">{offset.current + row.index + 1}</span>,
       }),
       h.accessor("code", {
-        // Dấu "?" đặt qua `meta.hint` (ngoài phần chữ tiêu đề): đặt trong tiêu đề thì ô chữ bị coi là tràn và bật thêm
-        // một tooltip nhắc lại tên cột.
+        // Dấu "?" đặt qua `meta.hint`. Đặt trong tiêu đề thì ô bị coi là tràn chữ và hiện thêm một tooltip.
         id: "code", header: "Mã thiết bị", size: 150, enableSorting: false, meta: { hint: <EquipmentCodeExplain /> },
         cell: ({ row }) => <AssetCode code={row.original.code} />,
       }),
       h.accessor("name", {
         id: "name", header: "Thiết bị", size: 200, enableSorting: false, meta: { fill: true },
-        cell: ({ row }) => <span className="block truncate font-medium">{row.original.name}</span>,
+        cell: ({ row }) => (
+          <span className="flex min-w-0 items-center gap-2">
+            {row.original.cover ? <CoverThumb cover={row.original.cover} /> : null}
+            <span className="block truncate font-medium">{row.original.name}</span>
+          </span>
+        ),
       }),
       h.accessor("serialNumber", {
         id: "serialNumber", header: "Số serial", size: 120, enableSorting: false,
@@ -104,7 +102,7 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
         id: "room", header: "Vị trí", size: 110, enableSorting: false,
         cell: ({ row }) => row.original.room?.name
           ?? (row.original.kind === "bulk" ? <span className="text-muted-foreground">Kho</span> : (
-            // Xếp chỗ LẦN ĐẦU làm được ngay trên form Sửa của tài sản — đã có chỗ rồi mới phải qua phiếu.
+            // Xếp chỗ lần đầu làm được ngay ở form Sửa.
             <CrossLink to={`/equipment/edit/${row.original.equipmentId}`} resource="equipment" title="Mở hồ sơ để xếp phòng" className="text-warning-text">
               Chưa xếp phòng
             </CrossLink>
@@ -116,11 +114,11 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
         cell: ({ row }) => <CampusName campus={row.original.campus} />,
       }),
       h.accessor("quantity", {
-        // Đủ chỗ cho "1.500 Gam", "9,75 kg" — 72px cắt mất đơn vị thành "200 G..." (trưởng nhóm 15/11/2026).
+        // Độ rộng đủ cho "1.500 Gam", hẹp hơn thì bị cắt mất đơn vị.
         id: "quantity", header: "SL", size: 108, minSize: 96, enableSorting: false,
         cell: ({ row }) => (
           <span className={cn("tabular-nums", row.original.kind === "bulk" && "font-semibold")}>
-            {/* 9.750 gam hiện 9,75 kg — chỉ cách hiện, số lưu vẫn theo gam. */}
+            {/* Đổi đơn vị khi hiện (9.750 gam thành 9,75 kg), số lưu không đổi. */}
             {quantityFormat.format(row.original.quantity / readableUnit(row.original.quantity, row.original.unit).factor)}
             {row.original.unit ? <span className="text-muted-foreground font-normal"> {readableUnit(row.original.quantity, row.original.unit).unit}</span> : null}
           </span>
@@ -135,19 +133,6 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
           </Badge>
         ),
       }),
-      // Hạn sử dụng: chỉ lô vật tư, hoá chất có.
-      h.accessor((r) => r.expiryDate ?? "", {
-        id: "expiryDate", header: "Hạn sử dụng", size: 120, enableSorting: false,
-        // Quá hạn: chỉ nhãn "Hết hạn" (ngày xem khi rê chuột) — đọc lướt cả cột là thấy lô nào phải huỷ.
-        cell: ({ row }) => !row.original.expiryDate ? null : (daysToExpiry(row.original.expiryDate) ?? 0) < 0 ? (
-          <Badge variant="destructive" title={`Hết hạn ngày ${formatPlainDate(row.original.expiryDate)}`}>Hết hạn</Badge>
-        ) : (
-          <span className="flex flex-col items-start gap-0.5">
-            <span className="tabular-nums">{formatPlainDate(row.original.expiryDate)}</span>
-            <ExpiryBadge date={row.original.expiryDate} />
-          </span>
-        ),
-      }),
       h.accessor((r) => r.intake?.code ?? "", {
         id: "intake", header: "Phiếu ghi tăng", size: 140, enableSorting: false,
         cell: ({ row }) =>
@@ -156,10 +141,11 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
               {row.original.intake.code ?? "Phiếu nháp"}
             </CrossLink>
           )
-            : <span className="text-muted-foreground text-xs">khai đầu kỳ</span>,
+            : <span className="text-muted-foreground text-xs">Nhập ban đầu</span>,
       }),
       h.display({
-        id: "profileComplete", header: "Hồ sơ", size: 100,
+        // Đủ rộng cho nhãn "Chưa chuẩn".
+        id: "profileComplete", header: "Hồ sơ", size: 124,
         meta: { exportValue: (r: ItemRow) => (r.profileComplete === false ? "Chưa chuẩn" : "Chuẩn") },
         cell: ({ row }) =>
           row.original.profileComplete === false ? (
@@ -180,7 +166,7 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
       h.display({
         id: "school", header: "Trường", size: 150,
         meta: { exportValue: (r: ItemRow) => r.school?.name },
-        cell: ({ row }) => row.original.school?.name ?? "—",
+        cell: ({ row }) => row.original.school?.name ?? <span className="text-muted-foreground">Chưa gắn trường</span>,
       }),
       h.display({
         id: "actions",
@@ -191,7 +177,7 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
           <RowActions>
             <ShowButton resource="equipment" recordItemId={row.original.equipmentId} iconOnly size="icon-sm" />
             <EditButton resource="equipment" recordItemId={row.original.equipmentId} iconOnly size="icon-sm" />
-            {/* Xoá chỉ có với hồ sơ đã ra khỏi sổ (kiểm kê xác nhận mất). */}
+            {/* Chỉ xoá được hồ sơ đã ra khỏi sổ. */}
             {OFF_BOOK.includes(row.original.status) ? (
               <DeleteButton resource="equipment" recordItemId={row.original.equipmentId} record={row.original} iconOnly size="icon-sm" />
             ) : null}
@@ -201,8 +187,7 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
     ];
   }, []);
 
-  // Cơ quan quản lý: Xuất Excel mở cùng hộp với Tổng hợp / Theo kho-phòng (mọi trường hay chọn trường, mỗi trường một
-  // trang tính). Tài khoản của một trường thì tải thẳng.
+  // Cơ quan quản lý xuất Excel qua hộp chọn trường, tài khoản của một trường thì tải thẳng.
   const [exportOpen, setExportOpen] = useState(false);
   const wide = usePerspective().perspective !== "school";
   const table = useTable<ItemRow>({
@@ -210,16 +195,15 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
-    // Hạn sử dụng chỉ lô vật tư, hoá chất có — mặc định ẩn, bật lại ở "Cột hiển thị" (lựa chọn được nhớ).
     getRowId: (r: ItemRow) => String(r.id),
     initialState: {
       columnPinning: { right: ["actions"] },
-      columnVisibility: { expiryDate: false, serialNumber: false, originSource: false, inUseYear: false },
+      columnVisibility: { serialNumber: false, originSource: false, inUseYear: false },
     },
     meta: { exportResource: "equipment_items", ...(wide ? { openExport: () => setExportOpen(true) } : {}) },
     refineCoreProps: {
       resource: "equipment_items",
-      // Trang cha (bảng `equipment`, đang tắt) đã giữ URL; bảng này không ghi đè lên nó.
+      // Bảng của trang cha đã dùng URL nên bảng này không ghi vào URL.
       syncWithLocation: false,
       pagination: { pageSize: DEFAULT_PAGE_SIZE },
       filters: { permanent },
@@ -227,7 +211,7 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
   });
   offset.current = (table.refineCore.currentPage - 1) * table.refineCore.pageSize;
 
-  // Đổi bộ lọc bên trái / chip "Đang xem" thì về trang 1.
+  // Đổi bộ lọc bên trái thì về trang 1.
   const key = JSON.stringify(permanent);
   const first = useRef(true);
   useEffect(() => {
@@ -239,24 +223,23 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  // Cột Trường chỉ có nghĩa khi tài khoản thấy nhiều trường.
-  // Theo TÀI KHOẢN, không theo các dòng đang hiện: Sở / UBND lọc còn một trường thì cột Trường vẫn ở đó.
+  // Cột Trường chỉ hiện khi tài khoản thấy nhiều trường. Xét theo tài khoản, vì lọc còn một trường vẫn phải có cột.
   const { perspective } = usePerspective();
   const many = perspective !== "school";
-  // Trừ khi người dùng đã tự tắt cột ở "Cột hiển thị" — lựa chọn đó được nhớ, màn không bật đè lại.
+  // Không bật lại nếu người dùng đã tự tắt cột ở "Cột hiển thị".
   const columnsKey = useColumnsKey(table);
   useEffect(() => {
     table.reactTable.getColumn("school")?.toggleVisibility(autoVisible(columnsKey, "school", many));
   }, [many, table.reactTable, columnsKey]);
-  // Cột Cơ sở: chỉ khi trường có nhiều cơ sở và tài khoản chưa bị giới hạn trong một cơ sở.
+  // Cột Cơ sở chỉ hiện khi trường có nhiều cơ sở và tài khoản không bị giới hạn trong một cơ sở.
   const campusScope = useCampusScope();
   useEffect(() => {
     table.reactTable.getColumn("campus")?.toggleVisibility(autoVisible(columnsKey, "campus", campusScope.show));
   }, [campusScope.show, table.reactTable, columnsKey]);
 
   /**
-   * Tra cứu theo mã (TS-02) gộp vào ô tìm: gõ xong bấm Enter, khớp ĐÚNG một mã thiết bị (mã chuẩn hoặc mã cũ của
-   * trường) thì mở thẳng hồ sơ; không khớp thì ô tìm vẫn lọc danh sách như thường.
+   * Gõ mã ở ô tìm rồi bấm Enter: khớp đúng một mã thiết bị (mã chuẩn hoặc mã cũ) thì mở thẳng hồ sơ, không thì lọc
+   * danh sách như thường.
    */
   async function openByCode(code: string) {
     type Hit = { id: number; code: string | null; legacyCode?: string | null };
@@ -272,8 +255,8 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
   }
 
   /**
-   * Xuất Excel dạng LUỒNG (máy chủ đọc và ghi từng khúc, trình duyệt không gom dữ liệu): cùng bộ lọc của bảng trừ lọc trường
-   * (mọi trường, hoặc các trường đã chọn), đúng các cột đang hiện.
+   * Xuất Excel dạng luồng: backend đọc và ghi từng phần. Cùng bộ lọc của bảng trừ lọc trường, đúng các cột đang
+   * hiện.
    */
   const exportStream = async (schoolIds: number[] | null) => {
     const searchParams: Record<string, string> = {};
@@ -314,10 +297,7 @@ export function EquipmentItems({ filters, fill, externallyFiltered }: {
   );
 }
 
-/**
- * Câu báo khi bảng trống vì đang lọc: nói đúng điều kiện đang bật (từ khoá, trạng thái, tình trạng, danh mục, mục ở
- * cột trái) thay cho câu chung "không khớp bộ lọc".
- */
+/** Câu báo khi bảng trống vì đang lọc, nêu đúng điều kiện đang bật. */
 function emptyWhenFiltered(permanent: CrudFilter[], tableFilters: CrudFilter[] | undefined) {
   const value = (field: string) => {
     const f = [...permanent, ...(tableFilters ?? [])].find((x) => "field" in x && x.field === field);
@@ -341,4 +321,14 @@ function emptyWhenFiltered(permanent: CrudFilter[], tableFilters: CrudFilter[] |
     filteredTitle: `Không có thiết bị nào ${parts.join(", ")}`,
     filteredDescription: "Bỏ bớt điều kiện ở ô tìm, Bộ lọc hoặc cột trái để xem thêm.",
   };
+}
+
+/** Ảnh đại diện nhỏ đầu dòng, cắt theo vùng đã đặt ở hồ sơ thiết bị. */
+function CoverThumb({ cover }: { cover: { id: number; crop: string | null } }) {
+  const url = useImageUrl(cover.id);
+  return (
+    <span className="bg-muted size-7 shrink-0 overflow-hidden rounded">
+      {url ? <img src={url} alt="" loading="lazy" className="size-full" style={cropStyle(parseCrop(cover.crop))} /> : null}
+    </span>
+  );
 }

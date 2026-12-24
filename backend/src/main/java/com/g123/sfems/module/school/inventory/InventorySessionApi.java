@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Payload và DTO của phiếu kiểm kê. */
+/** Body và DTO của phiếu kiểm kê. */
 public final class InventorySessionApi {
 
     private InventorySessionApi() {
@@ -37,23 +37,24 @@ public final class InventorySessionApi {
     public record Request(
             IdRef school,
             IdRef campaign,
-            @NotBlank(message = "Nhập tên đợt kiểm kê")
-            @Text(value = FieldRule.NAME, label = "Tên đợt kiểm kê") String title,
-            @NotNull(message = "Chọn ngày kiểm kê")
-            @DateValue(value = DateRule.ANY, label = "Ngày kiểm kê") LocalDate inventoryDate,
+            @NotBlank(message = "Vui lòng nhập tên phiếu kiểm kê")
+            @Text(value = FieldRule.NAME, label = "Tên phiếu kiểm kê") String title,
+            @NotNull(message = "Vui lòng chọn ngày kiểm kê")
+            @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày kiểm kê") LocalDate inventoryDate,
             IdRef room,
             @Text(value = FieldRule.LONG_TEXT, label = "Tổ kiểm kê", max = 1000) String council,
             @Text(value = FieldRule.NOTE, label = "Ghi chú") String note,
             Map<String, Object> details) implements VoucherRequest {
     }
 
-    /** Sửa đầu phiếu và danh sách tài sản thừa. Danh sách tài sản trên sổ không sửa ở đây. */
+    /** Sửa đầu phiếu và danh sách thiết bị thừa. Danh sách thiết bị trên sổ không sửa ở đây. */
     public record Patch(
             IdRef school,
-            @Text(value = FieldRule.NAME, label = "Tên đợt kiểm kê") String title,
-            @DateValue(value = DateRule.ANY, label = "Ngày kiểm kê") LocalDate inventoryDate,
+            @Text(value = FieldRule.NAME, label = "Tên phiếu kiểm kê") String title,
+            @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày kiểm kê") LocalDate inventoryDate,
             @Text(value = FieldRule.LONG_TEXT, label = "Tổ kiểm kê", max = 1000) String council,
             @Text(value = FieldRule.LONG_TEXT, label = "Kết luận", max = 2000) String conclusion,
+            @Text(value = FieldRule.PERSON_NAME, label = "Người kết luận", max = 100, min = 2) String concludedBy,
             @Text(value = FieldRule.NOTE, label = "Ghi chú") String note,
             @Size(max = VoucherLimits.MAX_LINES, message = VoucherLimits.TOO_MANY_LINES) List<@Valid SurplusInput> surplus,
             Map<String, Object> details) implements VoucherRequest {
@@ -61,12 +62,13 @@ public final class InventorySessionApi {
 
     public record SurplusInput(@NotNull IdRef catalog,
             @Text(value = FieldRule.NAME, label = "Tên thiết bị thừa") String name,
+            @NotNull(message = "Vui lòng nhập số lượng thừa")
             @Num(value = NumberRule.QUANTITY, label = "Số lượng") Integer quantity,
             IdRef room,
             @Text(value = FieldRule.NOTE, label = "Ghi chú", max = 255) String note) {
     }
 
-    /** Ghi kết quả kiểm đếm cho một hoặc nhiều dòng. */
+    /** Kết quả kiểm đếm của một hoặc nhiều dòng. */
     public record Count(@Size(max = VoucherLimits.MAX_COUNT_LINES, message = VoucherLimits.TOO_MANY_COUNT_LINES) @NotNull List<@Valid CountLine> lines) {
     }
 
@@ -75,7 +77,9 @@ public final class InventorySessionApi {
             @Text(value = FieldRule.NOTE, label = "Ghi chú", max = 255) String note, Map<String, Object> details) {
     }
 
-    public record Summary(int total, int checked, int matched, int missing, int wrongRoom, int surplus) {
+    /** {@code wrongCondition} là số thiết bị thấy nhưng tình trạng khác sổ. */
+    public record Summary(int total, int checked, int matched, int missing, int wrongRoom, int wrongCondition,
+            int surplus) {
     }
 
     public record Response(
@@ -86,18 +90,23 @@ public final class InventorySessionApi {
             RefSummary room,
             String council,
             String conclusion,
+            String concludedBy,
             Summary summary,
             List<Line> lines,
             List<Surplus> surplus,
             int lineCount) {
 
-        public record Line(Long id, Integer lineNo, EquipmentSummary equipment, RefSummary expectedRoom,
+        /** {@code equipment} null khi hồ sơ đã bị xoá sau kiểm kê, lúc đó đọc mã và tên đã lưu ở dòng. */
+        public record Line(Long id, Integer lineNo, EquipmentSummary equipment, String equipmentCode,
+                String equipmentName, RefSummary expectedRoom,
                 EquipmentCondition expectedCondition, Boolean found, RefSummary foundRoom,
                 EquipmentCondition foundCondition, Set<Discrepancy> discrepancies, String note,
                 java.util.Map<String, Object> details, BigDecimal expectedQuantity, BigDecimal countedQuantity) {
 
             static Line from(InventoryLine l) {
-                return new Line(l.getId(), l.getLineNo(), EquipmentSummary.of(l.getEquipment()),
+                return new Line(l.getId(), l.getLineNo(),
+                        l.getEquipment() == null ? null : EquipmentSummary.of(l.getEquipment()),
+                        l.getEquipmentCode(), l.getEquipmentName(),
                         RefSummary.of(l.getExpectedRoom()), l.getExpectedCondition(), l.getFound(),
                         RefSummary.of(l.getFoundRoom()), l.getFoundCondition(), l.discrepancies(), l.getNote(),
                     com.g123.sfems.module.school.voucher.VoucherForms.read(l.getDetails()), l.getExpectedQuantity(),
@@ -115,15 +124,15 @@ public final class InventorySessionApi {
         }
 
         /**
-         * Dòng của danh sách: số tóm tắt đếm sẵn bằng SQL ({@code InventorySessionService.summaries}), không nạp
-         * dòng nào — một biên bản kiểm kê cả trường có một dòng cho mỗi tài sản.
+         * Dòng của danh sách phiếu. Số tóm tắt đếm sẵn bằng SQL ({@code InventorySessionService.summaries}), không nạp
+         * các dòng.
          */
         public static Response listRow(InventorySession s, Map<String, Boolean> can, Set<String> actions,
                 Summary summary) {
             var campaign = s.getCampaign();
             return new Response(VoucherHeader.of(s, can, actions),
                     campaign == null ? null : new RefSummary(campaign.getId(), null, campaign.getTitle()),
-                    s.getTitle(), s.getInventoryDate(), RefSummary.of(s.getRoom()), s.getCouncil(), s.getConclusion(),
+                    s.getTitle(), s.getInventoryDate(), RefSummary.of(s.getRoom()), s.getCouncil(), s.getConclusion(), s.getConcludedBy(),
                     summary, List.of(), List.of(), summary.total());
         }
 
@@ -132,13 +141,14 @@ public final class InventorySessionApi {
             int checked = (int) lines.stream().filter(l -> l.found() != null).count();
             int missing = (int) lines.stream().filter(l -> l.discrepancies().contains(Discrepancy.MISSING)).count();
             int wrong = (int) lines.stream().filter(l -> l.discrepancies().contains(Discrepancy.WRONG_ROOM)).count();
+            int condition = (int) lines.stream().filter(l -> l.discrepancies().contains(Discrepancy.CONDITION)).count();
             int matched = (int) lines.stream().filter(l -> l.found() != null && l.discrepancies().isEmpty()).count();
             int surplus = s.getSurplus().stream().mapToInt(InventorySurplus::getQuantity).sum();
             var campaign = s.getCampaign();
             return new Response(VoucherHeader.of(s, can, actions),
                     campaign == null ? null : new RefSummary(campaign.getId(), null, campaign.getTitle()),
-                    s.getTitle(), s.getInventoryDate(), RefSummary.of(s.getRoom()), s.getCouncil(), s.getConclusion(),
-                    new Summary(lines.size(), checked, matched, missing, wrong, surplus), lines,
+                    s.getTitle(), s.getInventoryDate(), RefSummary.of(s.getRoom()), s.getCouncil(), s.getConclusion(), s.getConcludedBy(),
+                    new Summary(lines.size(), checked, matched, missing, wrong, condition, surplus), lines,
                     s.getSurplus().stream().map(Surplus::from).toList(), lines.size());
         }
     }

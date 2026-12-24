@@ -1,4 +1,4 @@
-import { CheckCircle2, CircleDot, CornerUpLeft, Ban, History, Send, XCircle, PackageCheck, PackageX } from "lucide-react";
+import { CheckCircle2, CircleDot, CornerUpLeft, Ban, History, Send, XCircle, PackageCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useVoucherEvents } from "@/shared/hooks/use-voucher-events";
@@ -20,7 +20,6 @@ const ICON: Record<VoucherEventAction, ReactNode> = {
   REJECT: <XCircle />,
   CANCEL: <Ban />,
   COMPLETE: <PackageCheck />,
-  DISPUTE: <PackageX />,
 };
 
 const TONE: Record<VoucherEventAction, TimelineTone> = {
@@ -30,27 +29,18 @@ const TONE: Record<VoucherEventAction, TimelineTone> = {
   REJECT: "destructive",
   CANCEL: "neutral",
   COMPLETE: "success",
-  DISPUTE: "warning",
 };
 
-/**
- * Ai trình, ai duyệt, ai trả lại, nói gì — theo thứ tự thời gian.
- *
- * <p>Đây là câu trả lời cho "phiếu này đang ở đâu và vì sao", và là vết mà HSMT
- * đòi cho thao tác phê duyệt. Lời nhắn khi trả lại được hiện nguyên văn, vì đó
- * là thứ người lập cần đọc để sửa.
- */
-/**
- * Chữ riêng của một loại phiếu cho phần quá trình — phiếu không qua duyệt không gọi là
- * "Quá trình duyệt". Thiếu ô nào thì dùng chữ mặc định.
- */
+/** Chữ riêng của một loại phiếu cho phần quá trình. Ô không khai thì dùng chữ mặc định. */
 export type TimelineWording = {
-  /** Tên phần: mặc định "Quá trình duyệt". */
+  /** Tên phần, mặc định "Quá trình duyệt". */
   title?: string;
-  /** Nhãn mốc gửi trên thẻ tóm tắt: mặc định "Trình lúc". */
+  /** Nhãn mốc gửi trên thẻ tóm tắt, mặc định "Trình lúc". */
   submittedAt?: string;
-  /** Khi chưa có bước nào: mặc định "Chưa trình lần nào". */
+  /** Chữ khi chưa có bước nào, mặc định "Chưa trình lần nào". */
   notSubmitted?: string;
+  /** Cả câu khi chưa có bước nào. */
+  empty?: string;
   /** Tên từng việc trên dòng thời gian, đè lên `VOUCHER_EVENT_LABELS`. */
   events?: Partial<Record<VoucherEventAction, string>>;
 };
@@ -61,7 +51,7 @@ export const DEFAULT_TIMELINE_WORDING = {
   notSubmitted: "Chưa trình lần nào",
 } as const;
 
-/** Danh sách sự kiện — dùng trong thẻ, hoặc thẳng trong hộp thoại. */
+/** Danh sách sự kiện của phiếu theo thứ tự thời gian. */
 function TimelineBody({ resource, id, wording }: { resource: string; id: number | undefined; wording?: TimelineWording }) {
   const { data, isLoading } = useVoucherEvents(resource, id);
   const events = Array.isArray(data) ? data : [];
@@ -72,7 +62,7 @@ function TimelineBody({ resource, id, wording }: { resource: string; id: number 
     ) : events.length === 0 ? (
       <p className="text-muted-foreground flex items-center gap-2 text-sm">
         <CircleDot className="size-4" />
-        Phiếu còn là nháp, {(wording?.notSubmitted ?? DEFAULT_TIMELINE_WORDING.notSubmitted).toLowerCase()}.
+        {wording?.empty ?? `Phiếu còn là nháp, ${(wording?.notSubmitted ?? DEFAULT_TIMELINE_WORDING.notSubmitted).toLowerCase()}.`}
       </p>
     ) : (
       <Timeline>
@@ -84,15 +74,13 @@ function TimelineBody({ resource, id, wording }: { resource: string; id: number 
             title={
               <>
                 {wording?.events?.[event.action] ?? VOUCHER_EVENT_LABELS[event.action]}
-                {/* Bước duyệt là nhãn nhỏ cạnh việc, không phải một cụm chữ trong ngoặc lẫn vào tên người. */}
                 {event.step ? <Badge variant="neutral">{APPROVAL_STEP_LABELS[event.step]}</Badge> : null}
               </>
             }
             time={formatDateTime(event.createdAt)}
             by={event.actorName ?? "Hệ thống"}
           >
-            {/* Lời nhắn khi trả lại / từ chối hiện nguyên văn: đó là thứ người lập cần đọc để sửa. */}
-            {/* Lời nhắn là chữ thường dưới tên người làm — đóng khung thì trông như một ô nhập. */}
+            {/* Hiện nguyên văn lời nhắn để người lập đọc và sửa. */}
             {event.note ? <p className="mt-1 text-sm whitespace-pre-line">{event.note}</p> : null}
           </TimelineItem>
         ))}
@@ -102,10 +90,7 @@ function TimelineBody({ resource, id, wording }: { resource: string; id: number 
   );
 }
 
-/**
- * Quá trình duyệt trong HỘP THOẠI — cho màn không muốn dành một thẻ cố định cho nó (phiếu nhập:
- * mở từ nút cạnh trạng thái hoặc từ menu ⚙, như "Lịch sử tài sản" của hồ sơ thiết bị).
- */
+/** Quá trình duyệt trong hộp thoại. */
 export function VoucherTimelineDialog({ resource, id, open, onOpenChange, wording }: {
   resource: string;
   id: number | undefined;
@@ -129,7 +114,7 @@ export function VoucherTimelineDialog({ resource, id, open, onOpenChange, wordin
   );
 }
 
-/** Số lần phiếu đổi trạng thái — cho nhãn nút mở hộp thoại. Cùng khoá truy vấn với danh sách, không tốn thêm request. */
+/** Số lần phiếu đổi trạng thái. Cùng khoá truy vấn với danh sách nên không gọi API thêm. */
 export function useVoucherEventCount(resource: string, id: number | undefined): number | undefined {
   const { data } = useVoucherEvents(resource, id);
   return Array.isArray(data) ? data.length : undefined;

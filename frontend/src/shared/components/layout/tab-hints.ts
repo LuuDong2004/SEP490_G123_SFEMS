@@ -1,7 +1,6 @@
 /**
- * Câu giải thích hiện khi rê chuột lên một tab (`module-tabs.tsx`). Một câu ngắn, nói tab đó chứa gì.
- * Cặp `[trường, quản lý]` khi hai góc nhìn thấy phạm vi khác nhau (một trường / cả địa bàn).
- * Tab không có ở đây thì tooltip hiện tên đầy đủ của tab.
+ * Câu giải thích khi rê chuột lên một tab (`module-tabs.tsx`). Dùng cặp `[trường, quản lý]` khi hai góc nhìn thấy
+ * phạm vi khác nhau. Tab không có ở đây thì hiện tên đầy đủ.
  */
 export const TAB_HINTS: Record<string, string | [school: string, management: string]> = {
   // Quy trình của mỗi phân hệ
@@ -11,7 +10,7 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   // Thiết bị
   equipment: ["Danh sách các thiết bị toàn trường", "Thiết bị hiện có của các trường trong địa bàn"],
   equipment_minimum: ["Thiết bị của trường so với danh mục tối thiểu", "Mức đáp ứng danh mục tối thiểu của từng trường"],
-  equipment_intakes: "Phiếu nhập thiết bị mới vào hệ thống, cấp mã thiết bị",
+  equipment_intakes: "Phiếu ghi tăng đưa thiết bị mới vào hệ thống, cấp mã thiết bị",
   inventory_campaigns: "Đợt kiểm kê giao cho các trường, có hạn nộp",
   inventory_sessions: ["Biên bản kiểm kê thiết bị của trường", "Biên bản kiểm kê các trường đã nộp"],
 
@@ -25,7 +24,7 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   departments_of_education: "Sở GD&ĐT quản lý trường",
   schools: "Danh sách trường trong địa bàn",
 
-  // Danh mục chung — tổ chức
+  // Danh mục chung: tổ chức
   education_levels: "Tiểu học, THCS, THPT",
   wards: "Phường, xã nơi trường đặt",
   room_types: "Phòng học, phòng bộ môn, sân, cổng…",
@@ -34,20 +33,17 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   // Năm học và môn học
   school_years: "Các năm học, ngày bắt đầu và kết thúc",
   grades: "Khối lớp 1 đến 12",
-  subject_groups: "Tổ chuyên môn theo nhóm môn",
   subjects: "Môn học dùng cho thiết bị và tổ bộ môn",
   // Thiết bị
   equipment_catalogs: "Tất cả thiết bị trong danh mục chung",
-  equipment_types: "Nhóm thiết bị: dùng chung, vật tư, hoá chất…",
+  equipment_types: "Loại thiết bị: dùng chung, vật tư, hoá chất…",
   units: "Cái, bộ, chiếc, lít…",
-  equipment_configs: "Thông số kỹ thuật theo từng thiết bị",
   equipment_standards: "Danh mục thiết bị tối thiểu theo thông tư",
   equipment_norms: "Số lượng tối thiểu từng thiết bị theo cấp, khối",
   // Tài chính, nghiệp vụ
   origin_sources: "Thiết bị từ đâu ra: kế hoạch mua sắm, được cấp phát, được tặng…",
   funding_sources: "Tiền từ đâu: ngân sách, học phí, tài trợ…",
   acquisition_methods: "Mua mới, tài trợ…",
-  movement_reasons: "Lý do ghi tăng thiết bị",
 
   // Tổ chức của trường
   staff: "Cán bộ, giáo viên của trường",
@@ -56,13 +52,13 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   rooms: "Phòng học, phòng bộ môn, kho của trường",
   subject_teams: "Tổ bộ môn và thành viên",
   school_classes: "Lớp học theo năm học",
+  students: "Học sinh theo lớp — sĩ số lớp tự đếm",
 
-  // Báo cáo — tài sản
+  // Báo cáo thiết bị
   report_equipment_by_school: "Số thiết bị theo từng trường",
   report_equipment_by_catalog: "Số lượng theo từng thiết bị trong danh mục",
   report_equipment_by_status: "Đang dùng, trong kho",
   report_equipment_by_condition: "Tốt, trung bình, kém",
-  report_equipment_list: "Danh sách thiết bị lọc theo trạng thái",
   report_equipment_ledger: "Bảng theo dõi thiết bị để in",
   report_inventory: "Kết quả các đợt kiểm kê",
   // Cơ sở vật chất
@@ -74,9 +70,8 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   // Biến động, chứng từ
   report_movements: "Thiết bị tăng, giảm trong kỳ",
   report_vouchers: "Phiếu đang chờ duyệt, đã duyệt, bị trả lại",
-  report_supply_expiry: "Vật tư, hoá chất sắp và đã hết hạn",
   // Mua sắm & định mức
-  report_purchase: "Thiết bị cần mua theo đề xuất",
+  report_purchase: "Đề xuất, đã vào kế hoạch, đã nhập về",
   report_adequacy: "Mức đáp ứng danh mục tối thiểu",
   // Dữ liệu & lưu trữ
   report_data_quality: "Thiết bị thiếu thông tin hồ sơ",
@@ -85,7 +80,7 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   report_stale_schools: "Trường lâu chưa cập nhật dữ liệu",
   report_snapshots: "Báo cáo đã lưu lại để xem sau",
 
-  // Quản trị — tài khoản & phân quyền
+  // Quản trị: tài khoản và phân quyền
   users: "Tài khoản đăng nhập hệ thống",
   roles: "Vai trò và quyền của từng vai trò",
   permissions: "Danh sách quyền trên từng màn hình",
@@ -96,7 +91,6 @@ export const TAB_HINTS: Record<string, string | [school: string, management: str
   code_rules: "Cách sinh mã tự động cho danh mục chung",
   school_code_rules: "Cách sinh mã phòng, khối nhà, cán bộ của trường",
   approval_flows: "Ai duyệt từng loại phiếu, theo thứ tự nào",
-  ai_settings: "Kết nối AI dùng khi nhập dữ liệu",
   // Dữ liệu
   data_transfer: "Nhập, xuất dữ liệu bằng tệp",
   // Giám sát

@@ -26,25 +26,9 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Trường chứng từ của phiếu — cột {@code details} — theo cấu hình
- * {@code resources/voucher-forms/<resource>.json}, sinh từ app Jmix cũ bằng
- * {@code backend/tools/jmix_voucher_forms.py}.
- *
- * <p>Cấu hình là một danh sách ĐÓNG: khoá không có trong cấu hình bị từ chối
- * (422) chứ không lặng lẽ lưu, để một lỗi chính tả ở client không thành một
- * trường ma ai cũng tưởng đã được ghi. Mỗi giá trị được đưa về đúng kiểu — ngày
- * ISO, số, enum trong danh sách — và tham chiếu (cán bộ, phòng, trường) được tra
- * lại tên từ id, trong đúng trường của phiếu: client gửi {@code {"id": 12}}, cột
- * lưu {@code {"id": 12, "name": "Nguyễn Văn A"}} để màn chi tiết và bản in đọc
- * được mà không phải tra thêm.
- *
- * <p>Trường bắt buộc chỉ bị đòi khi TRÌNH phiếu, không khi lưu nháp: phiếu nháp là
- * chỗ để điền dần.
- *
- * <p>Ngoại lệ duy nhất của danh sách đóng là {@code retired}: khoá đã từng có trong
- * cấu hình rồi bị gỡ. Phiếu cũ còn mang chúng, và màn sửa gửi lại nguyên
- * {@code details} của bản ghi — từ chối thì không ai sửa được phiếu nháp cũ nữa.
- * Chúng bị gạt đi (không lưu), không báo lỗi.
+ * Đọc, kiểm và chuẩn hoá các ô chứng từ của phiếu (cột {@code details}) theo cấu hình
+ * {@code resources/voucher-forms/<resource>.json}. Khoá không có trong cấu hình bị từ chối, riêng khoá trong
+ * {@code retired} (ô đã bỏ, phiếu cũ còn gửi lại) thì bỏ qua. Ô bắt buộc chỉ kiểm khi trình.
  */
 @Component
 public class VoucherForms {
@@ -67,14 +51,10 @@ public class VoucherForms {
         }
     }
 
-    /**
-     * Ô chọn KHÔNG gõ tay được: tình trạng thiết bị — là mã máy so sánh.
-     * Mọi ô chọn khác của phần chứng từ đều chỉ để ghi lại, nên có mục "Khác" để gõ tay (cờ {@code other} gửi cho
-     * màn hình qua {@code GET /api/voucher_forms}).
-     */
+    /** Các enum không cho gõ tay vì giá trị được dùng để so sánh. Ô chọn khác có mục "Khác" để gõ tay. */
     private static final Set<String> CLOSED_ENUMS = Set.of("EquipmentCondition");
 
-    /** Chữ gõ tay ở mục "Khác" của một ô chọn — giới hạn như một ô chữ ngắn. */
+    /** Độ dài tối đa của chữ gõ tay ở mục "Khác". */
     private static final int OTHER_MAX = 255;
 
     @SuppressWarnings("unchecked")
@@ -95,8 +75,6 @@ public class VoucherForms {
             }
         }
     }
-
-    // ------------------------------------------------------------------ đọc / ghi JSON
 
     public static Map<String, Object> read(String json) {
         if (json == null || json.isBlank()) {
@@ -126,9 +104,7 @@ public class VoucherForms {
         return forms.containsKey(resource);
     }
 
-    // ------------------------------------------------------------------ đầu phiếu
-
-    /** Chuẩn hoá phần đầu phiếu. */
+    /** Kiểm và chuẩn hoá các ô ở đầu phiếu. */
     public String header(String resource, Map<String, Object> input, String existing, Long schoolId) {
         if (!has(resource)) {
             return existing == null ? "{}" : existing;
@@ -192,7 +168,7 @@ public class VoucherForms {
         return write(result);
     }
 
-    /** Khi trình: mọi trường bắt buộc phải có. */
+    /** Khi trình, mọi ô bắt buộc ở đầu phiếu phải có giá trị. */
     public void requireComplete(String resource, String json) {
         if (!has(resource)) {
             return;
@@ -200,7 +176,7 @@ public class VoucherForms {
         Map<String, Object> values = read(json);
         List<String> missing = new ArrayList<>();
         for (Map<String, Object> section : list(form(resource).get("sections"))) {
-            // Mục có điều kiện (phiếu ghi tăng: cấp trên mua tập trung): dịch vụ của loại phiếu tự kiểm.
+            // Mục có điều kiện thì service của loại phiếu tự kiểm.
             if (section.get("when") != null) {
                 continue;
             }
@@ -216,8 +192,6 @@ public class VoucherForms {
         }
     }
 
-    // ------------------------------------------------------------------ nội bộ
-
     private Map<String, Map<String, Object>> headerFields(String resource) {
         Map<String, Map<String, Object>> fields = new LinkedHashMap<>();
         for (Map<String, Object> section : list(form(resource).get("sections"))) {
@@ -228,15 +202,7 @@ public class VoucherForms {
         return fields;
     }
 
-    /**
-     * Như {@link #requireComplete} nhưng cho các trường của MỘT DÒNG.
-     *
-     * <p>Phải là một lời gọi riêng vì cấu hình có hai danh sách trường tách rời —
-     * {@code sections} của đầu phiếu và {@code line} của từng dòng — và
-     * {@code requireComplete} chỉ đi qua danh sách thứ nhất. Thiếu lời gọi này
-     * thì cờ {@code required} ở cấp dòng chỉ vẽ ra dấu sao trên màn hình mà
-     * không chặn gì: người dùng thấy một cái khoá không có lưỡi.
-     */
+    /** Như {@link #requireComplete} nhưng cho các ô của một dòng, vì cấu hình khai ô của dòng ở danh sách riêng. */
     public void requireLineComplete(String resource, String json, int lineNo) {
         if (!has(resource)) {
             return;
@@ -289,13 +255,12 @@ public class VoucherForms {
         try {
             return switch (kind) {
                 case "text", "textarea" -> {
-                    // Cùng bộ quy tắc với ô của DTO: ký tự cho phép theo kiểu (cấu hình khai "rule", vd. PHONE;
-                    // mặc định ô một dòng là SHORT_TEXT, ô nhiều dòng là LONG_TEXT), trần theo "max" của cấu hình.
+                    // Ô một dòng mặc định theo SHORT_TEXT, ô nhiều dòng theo LONG_TEXT, cấu hình có "rule" thì theo đó.
                     String s = TextNormalizer.normalize(String.valueOf(value));
                     FieldRule rule = field.get("rule") instanceof String r ? FieldRule.valueOf(r)
                             : "textarea".equals(kind) ? FieldRule.LONG_TEXT : FieldRule.SHORT_TEXT;
                     int max = field.get("max") instanceof Number n ? n.intValue() : 4000;
-                    // "min": độ dài tối thiểu khi có khai (vd. họ tên người giao 2–100).
+                    // Độ dài tối thiểu, nếu cấu hình có khai.
                     int min = field.get("min") instanceof Number m ? m.intValue() : 0;
                     String problem = rule.violation(s, max, min);
                     if (problem != null) {
@@ -315,8 +280,7 @@ public class VoucherForms {
                 case "time" -> LocalTime.parse(String.valueOf(value)).toString();
                 case "integer" -> {
                     BigDecimal n = new BigDecimal(String.valueOf(value));
-                    // Mọi trường số nguyên của chứng từ là một phép ĐẾM (số lượng, số tháng, tiết học, năm) —
-                    // không có trường nào mang nghĩa khi âm. Kiểu tiền bên dưới đã kiểm; kiểu này từng không.
+                    // Ô số nguyên đều là số đếm nên không nhận số âm.
                     String problem = NumberRule.COUNT.violation(n);
                     if (problem != null) {
                         throw bad(where, label + " " + problem);
@@ -337,7 +301,7 @@ public class VoucherForms {
                     Map<String, Object> enums = (Map<String, Object>) form(resource).get("enums");
                     List<Map<String, Object>> options = list(enums.get(field.get("enum")));
                     if (options.stream().noneMatch(o -> v.equals(o.get("value")))) {
-                        // Mục "Khác": chữ gõ tay, nhận như một ô chữ ngắn.
+                        // Mục "Khác": nhận chữ gõ tay.
                         String typed = Boolean.TRUE.equals(field.get("other")) ? v.strip() : null;
                         if (typed == null) {
                             throw bad(where, label + " không hợp lệ: " + v);
@@ -349,7 +313,7 @@ public class VoucherForms {
                     }
                     yield v;
                 }
-                case "staff", "room", "school", "ref" -> reference(field, value, schoolId, where);
+                case "staff", "room", "school" -> reference(field, value, schoolId, where);
                 default -> throw bad(where, "Kiểu trường chưa hỗ trợ: " + kind);
             };
         } catch (NumberFormatException | ArithmeticException | DateTimeParseException e) {
@@ -357,9 +321,28 @@ public class VoucherForms {
         }
     }
 
-    /** Tham chiếu: nhận {@code {"id": n}} hoặc số; tra tên trong đúng phạm vi; lưu {id, name}. */
+    /** Ô tham chiếu: nhận {@code {"id": n}} hoặc số, tra tên trong trường của phiếu rồi lưu {id, name}. */
     private Map<String, Object> reference(Map<String, Object> field, Object value, Long schoolId, String where) {
         Object raw = value instanceof Map<?, ?> m ? m.get("id") : value;
+        // Ô cán bộ cho phép "Người khác": chỉ có họ tên gõ tay, không có id. Giá trị cũ dạng chuỗi cũng đi lối này.
+        if ("staff".equals(field.get("kind")) && Boolean.TRUE.equals(field.get("other"))) {
+            Object typed = value instanceof Map<?, ?> m ? (raw == null || "".equals(raw) ? m.get("name") : null)
+                    : (value instanceof String sv && !sv.isBlank() && !sv.strip().matches("\\d+") ? sv : null);
+            if (typed != null) {
+                String name = String.valueOf(typed).strip().replaceAll("\\s+", " ");
+                if (name.isEmpty()) {
+                    return null;
+                }
+                String problem = FieldRule.PERSON_NAME.violation(name, 100, 2);
+                if (problem != null) {
+                    throw bad(where, field.get("label") + " " + problem);
+                }
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("name", name);
+                out.put("other", true);
+                return out;
+            }
+        }
         if (raw == null || "".equals(raw)) {
             return null;
         }
@@ -371,9 +354,7 @@ public class VoucherForms {
                     id, schoolId);
             case "room" -> jdbc.queryForList("SELECT name FROM rooms WHERE id = ? AND school_id = ?", String.class, id,
                     schoolId);
-            case "school" -> jdbc.queryForList("SELECT name FROM schools WHERE id = ?", String.class, id);
-            default -> jdbc.queryForList("SELECT name FROM " + safeTable((String) field.get("resource"))
-                    + " WHERE id = ?", String.class, id);
+            default -> jdbc.queryForList("SELECT name FROM schools WHERE id = ?", String.class, id);
         };
         if (names.isEmpty()) {
             throw bad(where, label + ": không tìm thấy (id " + id + ") trong trường của phiếu");
@@ -382,14 +363,6 @@ public class VoucherForms {
         out.put("id", id);
         out.put("name", names.get(0));
         return out;
-    }
-
-    /** Bảng tham chiếu danh mục — chỉ những tên có trong cấu hình, không bao giờ chữ người dùng gửi. */
-    private static String safeTable(String resource) {
-        if (!"movement_reasons".equals(resource)) {
-            throw new IllegalStateException("Bảng tham chiếu không được phép: " + resource);
-        }
-        return resource;
     }
 
     private static FieldValidationException bad(String where, String message) {

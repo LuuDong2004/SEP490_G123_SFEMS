@@ -4,8 +4,8 @@ import { DOWNLOAD_TIMEOUT, kyInstance } from "@/shared/api/data";
 export type XlsxColumn = { key: string; label: string; type?: "text" | "number" };
 
 /**
- * Xuất ĐÚNG bảng đang hiện ra tệp Excel thật (.xlsx): màn hình gửi các cột và các dòng đang lọc, máy chủ dựng tệp
- * (`POST /activity_logs/exports/xlsx`) và ghi lần xuất vào nhật ký. Chỉ xuất những cột có trên màn — không xuất thừa.
+ * Xuất đúng bảng đang hiện ra tệp .xlsx. Giao diện gửi các cột và dòng đang lọc, backend dựng tệp
+ * (`POST /activity_logs/exports/xlsx`) và ghi nhật ký.
  */
 export async function downloadXlsx(o: {
   resource: string;
@@ -14,7 +14,7 @@ export async function downloadXlsx(o: {
   subtitle?: string;
   columns: XlsxColumn[];
   rows: Record<string, unknown>[];
-  /** Trang tính thêm sau trang đầu, cùng cột (vd. mỗi trường một trang). */
+  /** Các trang tính thêm sau trang đầu, cùng cột, ví dụ mỗi trường một trang. */
   parts?: { name: string; title?: string; rows: Record<string, unknown>[] }[];
   detail?: string;
 }) {

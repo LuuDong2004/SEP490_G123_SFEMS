@@ -21,8 +21,8 @@ const COLUMNS: DetailColumn[] = [
 ];
 
 /**
- * Dải trên trang lô danh mục: thêm / cập nhật / ngừng bao nhiêu, tuỳ chọn ngừng mục không có trong tệp, danh sách sẽ
- * ngừng và lỗi của cả lô (không thuộc dòng nào — vd ngừng quá nhiều một lúc).
+ * Dải tóm tắt của lô danh mục: số mục thêm, cập nhật, ngừng, tuỳ chọn ngừng mục không có trong tệp
+ * và lỗi của cả lô (không thuộc dòng nào, ví dụ ngừng quá nhiều một lúc).
  */
 export function CatalogPreviewBar({ kind, preview, editable, busy, onToggle }: {
   batchId: string;
@@ -41,7 +41,6 @@ export function CatalogPreviewBar({ kind, preview, editable, busy, onToggle }: {
   const n = (v: number) => v.toLocaleString("vi-VN", { useGrouping: false });
   return (
     <div className="grid gap-2">
-      {/* Một hàng chip gọn, không thẻ kéo ngang màn; rê chuột vào chip để biết con số đó là gì. */}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Chip tone="text-success-text" label="Thêm" value={n(preview.created)}
           hint={`${n(preview.created)} ${what} trong tệp chưa có trên hệ thống. Bấm Cập nhật sẽ thêm mới.`} />
@@ -105,11 +104,12 @@ function Chip({ label, value, hint, tone }: { label: string; value: string; hint
   return (
     <Tooltip delayDuration={150}>
       <TooltipTrigger asChild>
-        <span tabIndex={0} className={cn("bg-card inline-flex h-8 cursor-default items-center gap-1.5 rounded-full border px-3 outline-none",
+        {/* Dùng thẻ button thay vì span để bàn phím Tab tới được và mở gợi ý. */}
+        <button type="button" className={cn("bg-card inline-flex h-8 cursor-default items-center gap-1.5 rounded-full border px-3 outline-none",
           "focus-visible:ring-ring/50 focus-visible:ring-[3px]", tone)}>
           {label}
           <span className="font-semibold tabular-nums">{value}</span>
-        </span>
+        </button>
       </TooltipTrigger>
       <TooltipContent side="bottom" tone="light" className="max-w-sm text-pretty">{hint}</TooltipContent>
     </Tooltip>

@@ -8,7 +8,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Ngày theo {@link DateRule}. */
+/** Kiểm ngày theo {@link DateRule}. */
 @Documented
 @Constraint(validatedBy = DateValueValidator.class)
 @Target({ElementType.FIELD, ElementType.RECORD_COMPONENT, ElementType.PARAMETER, ElementType.METHOD,

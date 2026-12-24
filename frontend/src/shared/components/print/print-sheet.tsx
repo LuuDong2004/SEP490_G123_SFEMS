@@ -1,27 +1,18 @@
 import { useResourceParams } from "@refinedev/core";
-import { Printer } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import {  } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { logExport } from "@/shared/api/export-log";
-import { Button } from "@/shared/ui/button";
 
 export type PrintTable = { headers: string[]; rows: ReactNode[][]; alignRight?: number[] };
 
 /**
- * Bản in của một chứng từ hoặc báo cáo: quốc hiệu, tên đơn vị, tên chứng từ,
- * các thông tin, bảng, và khối chữ ký.
- *
- * <p>Chỉ hiện khi in (`hidden print:block`); phần màn hình tương ứng mang
- * `print:hidden`. Tách hẳn hai bố cục thay vì in chính màn hình, vì thứ người ta
- * ký và đóng dấu có hình dạng riêng — quốc hiệu, "Người lập phiếu" / "Thủ trưởng
- * đơn vị" ở cuối trang — mà màn hình làm việc không có và không nên có.
- *
- * <p>"Lưu thành PDF" của hộp thoại in là đường xuất PDF: trình duyệt nhúng đúng
- * phông tiếng Việt đang hiển thị, thứ một bộ sinh PDF phía máy chủ phải tự lo.
- *
- * <p>Mỗi lần mở hộp thoại in (nút In, menu, hay Ctrl+P) khi bản in đang có trên trang thì ghi một dòng
- * nhật ký hoạt động "xuất PDF" — tên bản in, phụ đề (phạm vi, bộ lọc), số dòng bảng. Trình duyệt không cho biết
- * người dùng in thật hay bấm Huỷ, nên dòng nhật ký là "đã mở bản in".
+ * Bản in của một chứng từ hoặc báo cáo: quốc hiệu, tên đơn vị, tên chứng từ, thông tin, bảng và khối chữ ký.
+ * Chỉ hiện khi in, phần màn hình tương ứng phải có `print:hidden`. Lưu PDF cũng qua hộp thoại in của trình
+ * duyệt. Thân bản in chỉ dựng khi trình duyệt bắt đầu in (`beforeprint`), vì dựng sẵn một biên bản vài nghìn
+ * dòng làm chậm màn. `flushSync` để bản in kịp có trên trang trước khi trình duyệt chụp. Mỗi lần mở hộp
+ * thoại in thì ghi một dòng nhật ký "xuất PDF", vì trình duyệt không báo người dùng in thật hay huỷ.
  */
 export type PrintSheetProps = {
   unit?: string | null;
@@ -32,7 +23,7 @@ export type PrintSheetProps = {
   table?: PrintTable;
   signers?: string[];
   children?: ReactNode;
-  /** Tài nguyên ghi vào nhật ký khi in; mặc định là resource của trang. */
+  /** Resource ghi vào nhật ký khi in, mặc định là resource của trang. */
   logResource?: string;
 };
 
@@ -45,22 +36,28 @@ export function PrintSheet(props: PrintSheetProps) {
     detail: [title, typeof subtitle === "string" ? subtitle : null].filter(Boolean).join(" · "),
     rows: table?.rows.length,
   };
+  const [printing, setPrinting] = useState(false);
   useEffect(() => {
-    const onPrint = () => logExport({ ...latest.current, format: "PDF" });
+    const onPrint = () => {
+      flushSync(() => setPrinting(true));
+      logExport({ ...latest.current, format: "PDF" });
+    };
+    const onDone = () => setPrinting(false);
     window.addEventListener("beforeprint", onPrint);
-    return () => window.removeEventListener("beforeprint", onPrint);
+    window.addEventListener("afterprint", onDone);
+    return () => {
+      window.removeEventListener("beforeprint", onPrint);
+      window.removeEventListener("afterprint", onDone);
+    };
   }, []);
   return (
-    <div className="hidden print:block">
-      <PrintSheetBody {...props} />
+    <div data-print-doc className="hidden print:block">
+      {printing ? <PrintSheetBody {...props} /> : null}
     </div>
   );
 }
 
-/**
- * Thân bản in (quốc hiệu, tên, bảng, chữ ký) — dùng cho {@link PrintSheet} khi in và cho hộp "Xem báo cáo"
- * ({@link ReportPreviewDialog}) trên màn hình: người xem thấy đúng tờ sẽ in / tải, không phải tải về mới biết.
- */
+/** Thân bản in, dùng cho {@link PrintSheet} khi in và cho hộp "Xem báo cáo" trên màn hình. */
 export function PrintSheetBody({ unit, parentUnit, title, subtitle, facts = [], table, signers = [], children }: PrintSheetProps) {
   const today = new Date();
   return (
@@ -130,15 +127,5 @@ export function PrintSheetBody({ unit, parentUnit, title, subtitle, facts = [], 
         </div>
       ) : null}
     </div>
-  );
-}
-
-/** Nút in — mở hộp thoại in của trình duyệt (in giấy hoặc lưu PDF). */
-export function PrintButton({ label = "In / Xuất PDF" }: { label?: string }) {
-  return (
-    <Button type="button" variant="outline" onClick={() => window.print()}>
-      <Printer />
-      {label}
-    </Button>
   );
 }

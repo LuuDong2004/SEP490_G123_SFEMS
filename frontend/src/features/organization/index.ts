@@ -1,9 +1,12 @@
-/** Trục tổ chức và dữ liệu của từng trường: Sở, trường, màn Tổng quan, cán bộ/cơ sở vật chất/thiết bị. */
+/**
+ * Tổ chức và dữ liệu của từng trường: cơ quan quản lý, trường, cán bộ, cơ sở vật chất, thiết bị, phiếu ghi tăng,
+ * kiểm kê, mua sắm, năm học.
+ */
 import { lazyNamed } from "@/shared/lib/lazy-named";
 
 export { ORG_RESOURCES } from "./resources/registry";
 
-// Màn hình: tải khi mở tới (mỗi thư mục một chunk) — xem `lazyNamed`.
+// Màn hình tải khi mở tới, mỗi thư mục một chunk (xem `lazyNamed`).
 export const FacilityLookup = lazyNamed(() => import("./resources/facility-qr"), "FacilityLookup");
 export const EquipmentAdequacy = lazyNamed(() => import("./purchase-proposals/adequacy"), "EquipmentAdequacy");
 export const EquipmentMinimum = lazyNamed(() => import("./minimum-standard/page"), "EquipmentMinimum");
@@ -28,6 +31,7 @@ export const InventorySessionList = lazyNamed(() => import("./inventory-sessions
 export const InventorySessionCreate = lazyNamed(() => import("./inventory-sessions"), "InventorySessionCreate");
 export const InventorySessionEdit = lazyNamed(() => import("./inventory-sessions"), "InventorySessionEdit");
 export const InventorySessionShow = lazyNamed(() => import("./inventory-sessions"), "InventorySessionShow");
+export const MobilePreview = lazyNamed(() => import("./inventory-sessions"), "MobilePreview");
 export const DepartmentOfEducationList = lazyNamed(() => import("./departments-of-education/list"), "DepartmentOfEducationList");
 export const DepartmentOfEducationCreate = lazyNamed(() => import("./departments-of-education/create"), "DepartmentOfEducationCreate");
 export const DepartmentOfEducationEdit = lazyNamed(() => import("./departments-of-education/edit"), "DepartmentOfEducationEdit");

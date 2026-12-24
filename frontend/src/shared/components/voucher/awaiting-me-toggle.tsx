@@ -8,15 +8,9 @@ import { Toggle } from "@/shared/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
 /**
- * "Chờ tôi duyệt" — lọc danh sách phiếu còn đúng những phiếu đang đợi chính
- * người đang xem duyệt, ở đúng cấp của họ.
- *
- * <p>Bộ lọc là {@code awaiting=me}, và server tự tính "tôi" là ai (trường nào,
- * cơ quan nào) — màn hình không gửi trường hay cơ quan lên, nên không ai chỉnh
- * query string để xem hàng đợi của người khác.
- *
- * <p>Nút mang SỐ phiếu đang chờ: một nút "Chờ tôi duyệt" trơn không nói có việc hay không, phải bấm
- * mới biết. Chỉ hiện với người có quyền duyệt loại phiếu này.
+ * Nút lọc các phiếu đang chờ người đang xem duyệt, kèm số phiếu đang chờ. Bộ lọc là `awaiting=me`, backend
+ * tự xác định người dùng nên không xem được hàng đợi của người khác. Chỉ hiện với người có quyền duyệt loại
+ * phiếu này.
  */
 export function AwaitingMeToggle<T extends BaseRecord>({
   table,
@@ -26,7 +20,7 @@ export function AwaitingMeToggle<T extends BaseRecord>({
   resource: string;
 }) {
   const { data: can } = useCan({ resource, action: "approve" });
-  // Ghi qua `columnFilters` như ô tìm nhanh: `useTable` dựng lại bộ lọc lõi từ đó mỗi lần đổi.
+  // Ghi qua `columnFilters` vì `useTable` dựng lại bộ lọc từ đó mỗi lần đổi.
   const { setColumnFilters, getState } = table.reactTable;
   const on = (getState().columnFilters as unknown as { id: string }[]).some((f) => f.id === "awaiting");
   const { result } = useList({
@@ -39,7 +33,6 @@ export function AwaitingMeToggle<T extends BaseRecord>({
 
   if (!can?.can) return null;
 
-  // Nút biểu tượng tròn như hàng công cụ màn Thiết bị: số phiếu đang chờ thành chấm số ở góc.
   return (
     <Tooltip delayDuration={200}>
     <TooltipTrigger asChild>

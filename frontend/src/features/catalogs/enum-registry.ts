@@ -1,11 +1,8 @@
 import { Award, Banknote, Tags } from "lucide-react";
 
 /**
- * Danh mục CỐ ĐỊNH, chỉ đọc — giá trị nằm trong code backend
- * (`domain/catalog/enums`) vì nghiệp vụ rẽ nhánh theo từng giá trị. Bản Jmix
- * gom chúng vào một màn `EnumCatalogView` dùng chung; ở đây cũng vậy.
- *
- * <p>`resource` trùng đoạn đường dẫn `/api/enum_catalogs/{resource}`.
+ * Danh mục cố định, chỉ đọc. Giá trị nằm trong code backend (`domain/catalog/enums`).
+ * `resource` trùng đoạn đường dẫn `/api/enum_catalogs/{resource}`.
  */
 export type EnumCatalogConfig = {
   resource: string;
@@ -13,7 +10,7 @@ export type EnumCatalogConfig = {
   group: string;
   icon: import("lucide-react").LucideIcon;
   label: string;
-  /** Hiện thành tab trong nhóm của nó (vd. Tài chính: Nguồn hình thành · Nguồn kinh phí · Hình thức mua). */
+  /** Hiện thành tab trong nhóm của nó. */
   visible?: boolean;
 };
 
@@ -31,7 +28,6 @@ export const ENUM_CATALOGS: EnumCatalogConfig[] = [
     group: "catalog_finance",
     icon: Banknote,
     label: "Nguồn kinh phí",
-    // Tài chính có đủ Nguồn hình thành, Nguồn kinh phí, Hình thức mua.
     visible: true,
   },
   {

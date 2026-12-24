@@ -40,7 +40,7 @@ function DateBox({ control, name, label, required, rule = "ANY", validate }: {
   );
 }
 
-/** Bản PDF của văn bản: ai sửa được văn bản thì thêm / xoá tệp ngay ở màn xem. */
+/** Tệp của văn bản. Ai sửa được văn bản thì thêm, xoá tệp ngay ở màn xem. */
 function LegalDocumentFiles({ record }: { record: any }) {
   return (
     <AttachmentsPanel
@@ -49,7 +49,7 @@ function LegalDocumentFiles({ record }: { record: any }) {
       canWrite={record?._can?.write === true && canWriteRecord("legal_documents", record)}
       section
       title="Bản văn bản"
-      description="PDF hoặc Word, tối đa 20 MB."
+      description="PDF hoặc Word, tối đa 10 MB."
     />
   );
 }
@@ -59,7 +59,7 @@ const effectiveBadge = (r: any) =>
 
 export const LEGAL_DOCUMENT_EXTRA: CatalogExtra = {
   section: { title: "Ban hành và hiệu lực" },
-  // Chỉ thông tư của Bộ về thiết bị và cơ sở vật chất (trưởng nhóm 17/11/2026): loại và cơ quan ban hành cố định, không hỏi.
+  // Chỉ nhận thông tư của Bộ nên loại và cơ quan ban hành cố định.
   defaults: { docType: "THONG_TU", issuer: "Bộ Giáo dục và Đào tạo", issuedOn: null, effectiveFrom: null, effectiveTo: null, replaces: { id: null } },
   Fields: ({ control, record }) => (
     <div className="grid items-start gap-x-4 gap-y-5">
@@ -80,11 +80,12 @@ export const LEGAL_DOCUMENT_EXTRA: CatalogExtra = {
       accessorKey: "issuedOn",
       header: "Ngày ban hành",
       size: 175,
-      meta: { fixed: true },
+      // Tệp Excel ghi ngày dd/mm/yyyy và hiệu lực bằng chữ như màn hình.
+      meta: { fixed: true, exportValue: (r: any) => formatPlainDate(r.issuedOn) },
       enableSorting: true,
       cell: ({ getValue }) => formatPlainDate(getValue() as string),
     },
-    { id: "effective", header: "Hiệu lực", size: 150, meta: { fixed: true }, enableSorting: false, cell: ({ row }) => effectiveBadge(row.original) },
+    { id: "effective", header: "Hiệu lực", size: 150, meta: { fixed: true, exportValue: (r: any) => r.effective ? "Đang hiệu lực" : "Hết hiệu lực" }, enableSorting: false, cell: ({ row }) => effectiveBadge(row.original) },
   ],
   show: (r) => [
     { label: "Ngày ban hành", value: formatPlainDate(r?.issuedOn) },
@@ -92,11 +93,11 @@ export const LEGAL_DOCUMENT_EXTRA: CatalogExtra = {
     { label: "Thay thế thông tư", value: r?.replaces?.code ?? "—" },
     { label: "Hiệu lực", value: effectiveBadge(r) },
   ],
-  // Thêm / Xem / Sửa cùng một hộp, tệp thông tư bắt buộc (trưởng nhóm 17/11/2026).
+  // Thêm, xem, sửa cùng một hộp.
   RecordDialog: LegalDocDialog,
-  // Chỉ cần cột Hiệu lực — cờ Đang hoạt động không có nghĩa với văn bản (trưởng nhóm 17/11/2026).
+  // Văn bản chỉ dùng cột Hiệu lực.
   hideActive: true,
-  // Giãn cách: số hiệu, ngày, hiệu lực rộng vừa chữ; phần dư cho trích yếu.
+  // Số hiệu, ngày, hiệu lực rộng vừa chữ, phần còn lại cho trích yếu.
   codeSize: 190,
   codeFixed: true,
   ShowBelow: LegalDocumentFiles,

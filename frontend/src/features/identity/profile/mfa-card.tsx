@@ -17,10 +17,9 @@ type MfaStatus = { email: boolean; emailAddress: string | null };
 const KEY = ["auth", "mfa"];
 
 /**
- * Xác thực qua email của chính người đang đăng nhập: bật thì mỗi lần đăng nhập phải nhập thêm mã 6 số gửi tới email.
- * Bật / tắt phải nhập lại mật khẩu, hỏi trong hộp thoại.
- *
- * @param onChange gọi sau mỗi lần bật / tắt thành công, với "đang bật không" (màn bắt buộc bật của cổng Admin).
+ * Thẻ bật, tắt xác thực qua email. Bật thì mỗi lần đăng nhập phải nhập thêm mã 6 số gửi tới email. Bật, tắt phải
+ * nhập lại mật khẩu.
+ * @param onChange gọi sau mỗi lần bật, tắt thành công, kèm trạng thái mới
  */
 export function EmailMfaCard({ onChange }: { onChange?: (on: boolean) => void } = {}) {
   const { open: notify } = useNotification();

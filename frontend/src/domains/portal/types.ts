@@ -1,7 +1,7 @@
 /**
- * Cổng theo loại tài khoản: Quản trị · Sở · Trường (đồ án không có cấp UBND). BẢN SAO của bảng phân cổng phía máy chủ
- * (`backend/.../shared/web/portal/PortalRoutes.java`) — giao diện dùng để ẩn menu / nút mà cổng hiện tại không mở;
- * máy chủ mới là nơi chặn thật (403). Đổi bên kia thì đổi bên này (`npm run verify:portal` so hai bản).
+ * Cổng theo loại tài khoản: quản trị, Sở, trường. Bảng `PORTAL_ROUTES` sinh từ PortalRoutes.java của backend
+ * bằng `npm run gen:portal`, kiểm lại bằng `npm run verify:portal`. Giao diện chỉ dùng để ẩn menu và nút,
+ * backend mới chặn thật.
  */
 export type UserType = "SYSTEM" | "SO" | "SCHOOL";
 export type Portal = "admin" | "so" | "school";
@@ -15,18 +15,17 @@ export const PORTAL_LABELS: Record<Portal, string> = {
   school: "Trường học",
 };
 
-/** Không qua cổng — dùng trước khi biết loại tài khoản. */
+/** Các đường dẫn không qua cổng, dùng khi chưa biết loại tài khoản. */
 export const UNGATED = ["auth"];
 
 export type PortalRule = { read: Portal[]; write: Portal[] };
 
-/** Tài nguyên (đoạn đầu sau `/api/`) → cổng đọc / ghi. */
+/** Cổng được đọc và cổng được ghi của từng tài nguyên (đoạn đầu sau `/api/`). */
 export const PORTAL_ROUTES: Record<string, PortalRule> = {
   "users": { read: ["admin"], write: ["admin"] },
   "roles": { read: ["admin"], write: ["admin"] },
   "permissions": { read: ["admin"], write: ["admin"] },
   "row_level_policies": { read: ["admin"], write: ["admin"] },
-  "ai_settings": { read: ["admin"], write: ["admin"] },
   "data_changes": { read: ["admin"], write: ["admin"] },
   "notification_type_settings": { read: ["admin"], write: ["admin"] },
   "mail_config": { read: ["admin"], write: ["admin"] },
@@ -43,7 +42,6 @@ export const PORTAL_ROUTES: Record<string, PortalRule> = {
   "education_levels": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "acquisition_methods": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "equipment_catalogs": { read: ["admin", "so", "school"], write: ["admin", "so"] },
-  "equipment_configs": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "equipment_norms": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "equipment_standards": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "equipment_types": { read: ["admin", "so", "school"], write: ["admin", "so"] },
@@ -51,10 +49,8 @@ export const PORTAL_ROUTES: Record<string, PortalRule> = {
   "facility_standard_rules": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "grades": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "legal_documents": { read: ["admin", "so", "school"], write: ["admin", "so"] },
-  "movement_reasons": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "room_types": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "school_years": { read: ["admin", "so", "school"], write: ["admin", "so"] },
-  "subject_groups": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "subjects": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "units": { read: ["admin", "so", "school"], write: ["admin", "so"] },
   "origin_sources": { read: ["admin", "so", "school"], write: [] },
@@ -88,12 +84,13 @@ export const PORTAL_ROUTES: Record<string, PortalRule> = {
   "voucher_links": { read: ["admin", "so", "school"], write: [] },
   "school_code_rules": { read: ["school"], write: ["school"] },
   "school_profile": { read: ["school"], write: ["school"] },
+  "students": { read: ["school"], write: ["school"] },
   "data_imports": { read: ["admin", "so", "school"], write: ["so", "school"] },
 };
 
 const READ_ACTIONS = new Set(["read", "list", "show", "export"]);
 
-/** Cổng `portal` có mở mã quyền `resource:action` không. Tài nguyên ngoài bảng (màn chỉ có ở giao diện) thì mở. */
+/** Cổng `portal` có mở quyền `resource:action` không. Tài nguyên không có trong bảng thì cho qua. */
 export function portalAllows(portal: Portal | null, permission: string): boolean {
   if (!portal) return true;
   const [resource, action = "read"] = permission.split(":");
@@ -102,17 +99,17 @@ export function portalAllows(portal: Portal | null, permission: string): boolean
   return (READ_ACTIONS.has(action) ? rule.read : rule.write).includes(portal);
 }
 
-/** Màn chỉ có ở giao diện (không có mã quyền riêng) → cổng hiện nó. Ngoài danh sách thì theo mã quyền. */
+/** Các màn không có mã quyền riêng và cổng được hiện màn đó. Màn khác thì xét theo mã quyền. */
 const UI_ONLY: Record<string, Portal[]> = {
   dashboard: ["admin", "so", "school"],
-  // Tài khoản trường: ngoài 42 UC, không lên menu ở cổng nào (trưởng nhóm chốt 20/11/2026).
+  // Màn Tài khoản của trường không hiện trên menu ở cổng nào.
   school_users: [],
   school_explorer: ["admin", "so", "school"],
 };
 
 /**
- * Mục menu `name` (mã quyền `required`, null nếu không có) có hiện ở cổng `portal` không: cổng nào cũng hiện thứ cổng
- * đó ĐỌC được. Quản trị viên đi được toàn bộ luồng (trưởng nhóm 20/11/2026, changelog 281) nên thấy mọi phân hệ.
+ * Mục menu `name` có hiện ở cổng `portal` không. Cổng đọc được dữ liệu thì hiện.
+ * `required` là mã quyền của mục, có thể null.
  */
 export function menuAllows(portal: Portal | null, name: string, required: string | null): boolean {
   if (!portal) return true;

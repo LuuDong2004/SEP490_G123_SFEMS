@@ -7,7 +7,6 @@ import { useFormContext, useWatch, type Control } from "react-hook-form";
 import { API_URL } from "@/shared/api/constants";
 import { AttachmentsPanel } from "@/shared/components/voucher/attachments-panel";
 import { PendingAttachments } from "@/shared/components/voucher/pending-attachments";
-import { isXmlFile } from "./invoice-xml";
 import { ChoiceWithNote } from "@/shared/components/form/choice-with-note";
 import { HelpHint } from "@/shared/components/form/help-hint";
 import { DateInput } from "@/shared/components/form/date-input";
@@ -19,9 +18,9 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/shar
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Popover, PopoverAnchor, PopoverContent } from "@/shared/ui/popover";
-import { FUNDING_LABELS, FUNDING_OPTIONS, OTHER_ACQUISITION_CODE } from "@/domains/equipment/types";
-import { AcquisitionChoice } from "./acquisition-choice";
-import { CENTRALIZED_METHOD_CODE, documentDateRules, documentNoRules, headFieldsOf, isCentralized } from "./head-fields";
+import { FUNDING_LABELS, FUNDING_OPTIONS, OTHER_ACQUISITION_KEY } from "@/domains/equipment/types";
+import { AcquisitionChoice, useAcquisitionMethods } from "./acquisition-choice";
+import { CENTRALIZED_METHOD_KEY, documentDateRules, documentNoRules, headFieldsOf, isCentralized } from "./head-fields";
 import { isPurchaseCode } from "./readiness";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -29,7 +28,7 @@ import { isPurchaseCode } from "./readiness";
 type SupplierHint = { name: string; taxCode: string | null; contact: string | null; fundingSource: string | null; acquisitionMethod: { id: number; code?: string; name?: string } | null; lastDate: string | null };
 type Duplicate = { intakeId: number; code: string | null; status: string; intakeDate: string; docNo: number };
 
-/** Giá trị trễ `ms` sau lần gõ cuối — gợi ý không hỏi máy chủ theo từng phím. */
+/** Trả giá trị sau khi ngừng gõ `ms`, để không gọi API theo từng phím. */
 function useDebounced<T>(value: T, ms = 350): T {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -42,8 +41,8 @@ function useDebounced<T>(value: T, ms = 350): T {
 const listOf = <T,>(data: unknown): T[] => (Array.isArray(data) ? (data as T[]) : []);
 
 /**
- * Ô nhà cung cấp có DANH BẠ (254): gõ tên hoặc mã số thuế, hiện các nhà cung cấp trường đã mua (lần gần nhất trước);
- * chọn một là điền tên, mã số thuế, và — nếu hoá đơn chưa chọn — nguồn kinh phí, hình thức mua sắm của lần mua đó.
+ * Ô nhà cung cấp có gợi ý: gõ tên hoặc mã số thuế, hiện các nhà cung cấp trường đã mua, lần gần nhất đứng trước.
+ * Chọn một thì điền tên, mã số thuế, liên hệ và, nếu còn trống, nguồn kinh phí, hình thức mua sắm của lần mua đó.
  */
 function SupplierInput({ value, onChange, onBlur, name, inputRef, schoolId, onPick, placeholder, invalid }: {
   value: string;
@@ -110,8 +109,8 @@ function SupplierInput({ value, onChange, onBlur, name, inputRef, schoolId, onPi
 }
 
 /**
- * Liên hệ: có "@" thì kiểm như email, không thì như số điện thoại — cùng bộ quy tắc chuẩn và cùng cách máy chủ
- * (`EquipmentIntakeService.contactProblem`).
+ * Liên hệ: có "@" thì kiểm như email, không thì như số điện thoại, cùng cách với
+ * `EquipmentIntakeService.contactProblem` ở backend.
  */
 const contactRule = (v: unknown) => {
   const s = String(v ?? "").trim();
@@ -120,23 +119,18 @@ const contactRule = (v: unknown) => {
   return bad ? "Điện thoại / Email không hợp lệ (vd. 0912 345 678 hoặc ten@congty.vn)" : true;
 };
 
-/**
- * Ô trong hàng hoá đơn: co được dưới bề rộng nội dung khi xếp thành một hàng, và MỖI Ô CÓ TRẦN `max-w` — nguồn chỉ có
- * một hai ô (Đơn vị tự làm → chỉ Nguồn kinh phí) thì ô không kéo hết hàng (trưởng nhóm 14/11/2026, CLAUDE.md).
- */
+/** Ô trong hàng hoá đơn co được dưới bề rộng nội dung. */
 const CELL = "min-w-0";
 
 /**
- * Các ô của MỘT hoá đơn (chứng từ) trên form (254): bên giao (nhà cung cấp có danh bạ / đơn vị tặng…), mã số thuế,
- * số, ngày, nguồn kinh phí, hình thức mua sắm — MỘT HÀNG khi khối đủ rộng, mỗi ô rộng theo nội dung (trưởng nhóm
- * 14/11/2026: ô dài ngoằng). Tệp của hoá đơn là `DocumentFiles`, đặt dưới bảng thiết bị. Ô nào có tuỳ nguồn hình
- * thành (`headFieldsOf`); nguồn chỉ cho một nguồn kinh phí (tặng → tài trợ) thì ô khoá và tự điền.
+ * Các ô của một hoá đơn (chứng từ): bên giao, liên hệ, số, ngày, nguồn kinh phí, hình thức mua sắm.
+ * Ô nào hiện tuỳ nguồn hình thành (`headFieldsOf`). Tệp của hoá đơn nằm ở `DocumentFiles`.
  */
 export function DocumentFields({ control, index, schoolId, intakeId }: {
   control: Control<any>;
   index: number;
   schoolId: number | null;
-  /** Phiếu đang sửa — kiểm trùng hoá đơn bỏ qua chính nó. */
+  /** Id phiếu đang sửa, để kiểm trùng hoá đơn bỏ qua chính nó. */
   intakeId?: number | null;
 }) {
   const path = `documents.${index}`;
@@ -144,24 +138,24 @@ export function DocumentFields({ control, index, schoolId, intakeId }: {
   const { origins, ruleOf } = useOriginRules();
   const originId = useWatch({ control, name: "originSource.id" });
   const rule = ruleOf(originId);
-  const code = origins.find((o) => String(o.id) === String(originId ?? ""))?.code;
+  const code = origins.find((o) => String(o.id) === String(originId ?? ""))?.systemKey;
   const head = headFieldsOf(code);
   const purchase = isPurchaseCode(code);
   const doc = useWatch({ control, name: path }) as any;
   const name = (k: string) => `${path}.${k}`;
-  // Cấp trên mua tập trung: số / ngày hoá đơn có thì ghi; hình thức khoá "Mua sắm tập trung" (tự điền).
+  // Cấp trên mua tập trung: số, ngày hoá đơn không bắt buộc, hình thức tự điền "Mua sắm tập trung" và khoá.
   const centralized = isCentralized(code, useWatch({ control, name: "details.centralized" }));
   const invoiceRequired = purchase && !centralized;
   const { result: centralMethods } = useList<any>({
     resource: "acquisition_methods",
-    filters: [{ field: "code", operator: "eq", value: CENTRALIZED_METHOD_CODE }],
+    filters: [{ field: "systemKey", operator: "eq", value: CENTRALIZED_METHOD_KEY }],
     pagination: { pageSize: 5 },
     queryOptions: { enabled: centralized },
   });
-  const centralMethod = (centralMethods?.data ?? []).find((m: any) => m.code === CENTRALIZED_METHOD_CODE);
+  const centralMethod = (centralMethods?.data ?? []).find((m: any) => m.systemKey === CENTRALIZED_METHOD_KEY);
   useEffect(() => {
     if (centralized && centralMethod && doc?.acquisitionMethod?.id !== centralMethod.id) {
-      setValue(name("acquisitionMethod"), { id: centralMethod.id, code: centralMethod.code, name: centralMethod.name }, { shouldDirty: true });
+      setValue(name("acquisitionMethod"), { id: centralMethod.id, code: centralMethod.code, name: centralMethod.name, systemKey: centralMethod.systemKey }, { shouldDirty: true });
       setValue(name("acquisitionNote"), "", { shouldDirty: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -169,7 +163,18 @@ export function DocumentFields({ control, index, schoolId, intakeId }: {
 
   const allowed = rule?.fundingSources ?? FUNDING_OPTIONS;
 
-  // Hoá đơn trùng: cùng số của cùng nhà cung cấp đã ghi tăng ở phiếu khác — cảnh báo, không chặn.
+  // Bản ghi đã lưu và gợi ý nhà cung cấp chỉ có id và mã hiển thị, nên điền `systemKey` từ danh mục để các luật đọc
+  // được. Không tính là sửa phiếu.
+  const methods = useAcquisitionMethods();
+  const methodId = doc?.acquisitionMethod?.id ?? null;
+  const methodKey = methods.find((m) => m.id === methodId)?.systemKey ?? null;
+  const knownKey = doc?.acquisitionMethod?.systemKey ?? null;
+  useEffect(() => {
+    if (methodId != null && methodKey && methodKey !== knownKey) setValue(name("acquisitionMethod.systemKey"), methodKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [methodId, methodKey, knownKey]);
+
+  // Trùng số hoá đơn của cùng nhà cung cấp ở phiếu khác: cảnh báo, không chặn.
   const dupNo = useDebounced(String(doc?.documentNo ?? "").trim(), 500);
   const dupTax = useDebounced(String(doc?.taxCode ?? "").trim(), 500);
   const dupSupplier = useDebounced(String(doc?.supplier ?? "").trim(), 500);
@@ -186,7 +191,10 @@ export function DocumentFields({ control, index, schoolId, intakeId }: {
     if (h.taxCode) setValue(name("taxCode"), h.taxCode, { shouldDirty: true });
     if (h.contact && !doc?.contact) setValue(name("contact"), h.contact, { shouldDirty: true, shouldValidate: true });
     if (!doc?.fundingSource && h.fundingSource && allowed.includes(h.fundingSource)) setValue(name("fundingSource"), h.fundingSource, { shouldDirty: true });
-    if (rule?.acquisitionMethod && !doc?.acquisitionMethod?.id && h.acquisitionMethod?.id) setValue(name("acquisitionMethod"), h.acquisitionMethod, { shouldDirty: true });
+    // Hình thức của lần mua trước không hợp nguồn hình thành của phiếu này thì không điền.
+    const hintKey = methods.find((m) => m.id === h.acquisitionMethod?.id)?.systemKey;
+    if (rule?.acquisitionMethod && !doc?.acquisitionMethod?.id && h.acquisitionMethod?.id
+      && !(hintKey && rule.excludedAcquisitionMethods?.includes(hintKey))) setValue(name("acquisitionMethod"), h.acquisitionMethod, { shouldDirty: true });
   };
 
   return (
@@ -196,7 +204,7 @@ export function DocumentFields({ control, index, schoolId, intakeId }: {
           <FormField
             control={control}
             name={name("supplier")}
-            rules={textRules("SHORT_TEXT", head.supplier, { max: 200, min: 2 })}
+            rules={textRules("NAME", head.supplier, { max: 200, min: 2 })}
             render={({ field, fieldState }) => (
               <FormItem data-field={name("supplier")} className={cn(CELL, "@5xl:max-w-[28rem] @5xl:flex-[1.6_1_0%]")}>
                 <FormLabel required={purchase || undefined}>{centralized ? "Nhà cung cấp (nhà thầu)" : head.supplier}</FormLabel>
@@ -220,7 +228,7 @@ export function DocumentFields({ control, index, schoolId, intakeId }: {
             name={name("contact")}
             rules={{ validate: { contact: contactRule } }}
             render={({ field }) => (
-              // Liên hệ nhà cung cấp — số điện thoại HOẶC email (trưởng nhóm 14/11/2026), thay cho mã số thuế.
+              // Liên hệ nhà cung cấp: số điện thoại hoặc email.
               <FormItem data-field={name("contact")} className={cn(CELL, "@5xl:max-w-[16rem] @5xl:flex-[1.1_1_0%]")}>
                 <FormLabel>Điện thoại / Email</FormLabel>
                 <FormControl>
@@ -280,14 +288,14 @@ export function DocumentFields({ control, index, schoolId, intakeId }: {
             <FormField
               control={control}
               name={name("acquisitionNote")}
-              rules={doc?.acquisitionMethod?.code === OTHER_ACQUISITION_CODE ? textRules("SHORT_TEXT", "Ghi rõ hình thức mua sắm", { max: 200, min: 5 }) : undefined}
+              rules={methodKey === OTHER_ACQUISITION_KEY ? textRules("SHORT_TEXT", "Ghi rõ hình thức mua sắm", { max: 200, min: 5 }) : undefined}
               render={({ fieldState }) => (
                 <>
-                  <AcquisitionChoice label="Hình thức mua sắm" clearable exclude={rule?.excludedAcquisitionMethods}
+                  <AcquisitionChoice label="Hình thức mua sắm" required exclude={rule?.excludedAcquisitionMethods}
                     value={doc?.acquisitionMethod?.id ? doc.acquisitionMethod : null}
                     onChange={(m) => {
-                      setValue(name("acquisitionMethod"), m ? { id: m.id, code: m.code, name: m.name } : { id: null }, { shouldDirty: true });
-                      if (m?.code !== OTHER_ACQUISITION_CODE) setValue(name("acquisitionNote"), "", { shouldDirty: true });
+                      setValue(name("acquisitionMethod"), m ? { id: m.id, code: m.code, name: m.name, systemKey: m.systemKey } : { id: null }, { shouldDirty: true });
+                      if (m?.systemKey !== OTHER_ACQUISITION_KEY) setValue(name("acquisitionNote"), "", { shouldDirty: true });
                     }}
                     note={doc?.acquisitionNote} onNoteChange={(n) => setValue(name("acquisitionNote"), n, { shouldDirty: true, shouldValidate: true })} />
                   {fieldState.error ? <p className="text-destructive mt-2 text-sm">{fieldState.error.message}</p> : null}
@@ -321,23 +329,22 @@ export function DocumentFields({ control, index, schoolId, intakeId }: {
   );
 }
 
-/** Vì sao nguồn kinh phí tự điền và khoá, theo nguồn hình thành. */
+/** Lý do nguồn kinh phí tự điền và khoá, theo nguồn hình thành. */
 const FIXED_FUNDING_WHY: Record<string, string> = {
   PHAN_BO: "Tài sản cấp trên giao, bàn giao về thuộc ngân sách nhà nước.",
   TANG_TAI_TRO: "Tài sản được tặng, tài trợ ghi nguồn tài trợ.",
 };
 
-/** Nguồn hình thành không có chứng từ (đơn vị tự làm, kiểm kê thừa…): không có ô nào của hoá đơn ngoài nguồn kinh phí. */
+/** Nguồn hình thành có chứng từ không. Đơn vị tự làm, kiểm kê thừa… chỉ có ô nguồn kinh phí. */
 export function hasDocumentHead(code: string | undefined) {
   const head = headFieldsOf(code);
   return !!(head.documentNo || head.supplier || head.documentDate);
 }
 
 /**
- * Ô "Nguồn kinh phí" của MỘT chứng từ. Đứng trong hàng ô của hoá đơn; nguồn hình thành không có chứng từ (đơn vị tự làm…)
- * thì đứng ngay hàng "Thông tin phiếu" cạnh nguồn hình thành (15/11/2026) — một khối riêng chỉ chứa một ô thì thừa.
- * Nguồn chỉ cho MỘT nguồn kinh phí (được cấp phát, bàn giao → ngân sách, tặng → tài trợ): ô khoá, tự điền; đổi sang nguồn
- * không khoá mà ô vẫn là giá trị máy điền thì gỡ.
+ * Ô "Nguồn kinh phí" của một chứng từ. Nguồn hình thành không có chứng từ thì ô này đứng ở hàng "Thông tin phiếu".
+ * Nguồn hình thành chỉ cho một nguồn kinh phí thì ô khoá và tự điền. Đổi sang nguồn không khoá thì gỡ giá trị tự
+ * điền.
  */
 export function DocumentFunding({ control, index, className }: { control: Control<any>; index: number; className?: string }) {
   const name = (k: string) => `documents.${index}.${k}`;
@@ -364,7 +371,7 @@ export function DocumentFunding({ control, index, className }: { control: Contro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fixedFunding, funding]);
 
-  // Nguồn hình thành chỉ cho MỘT nguồn kinh phí: không có gì để chọn — ô chỉ xem có khoá và lý do, không dấu *.
+  // Chỉ có một nguồn kinh phí thì hiện ô chỉ xem kèm lý do.
   if (fixedFunding) {
     return (
       <div data-field={name("fundingSource")} className={cn("grid content-start gap-2", className)}>
@@ -406,23 +413,18 @@ export function DocumentFunding({ control, index, className }: { control: Contro
 }
 
 /**
- * Tệp của MỘT hoá đơn (chứng từ): vùng thả một dòng, đặt cuối khối hoá đơn — sau bảng thiết bị. Hoá đơn đã lưu thì
- * lưu ngay khi chọn; chưa lưu thì giữ trên form (`pendingFiles`), đẩy lên sau khi lưu phiếu. Nguồn không có chứng từ
- * (không có bên giao, không có số) thì không có ô này.
- *
- * <p>`onInvoiceXml`: hoá đơn mua sắm — chọn tệp XML hoá đơn điện tử ở đây thì đọc luôn (điền nhà cung cấp, số, ngày,
- * ghép thiết bị). Không có nút "Đọc hoá đơn điện tử" riêng: đằng nào cũng phải đính tệp hoá đơn.
+ * Tệp của một hoá đơn. Hoá đơn đã lưu thì lưu tệp ngay khi chọn, chưa lưu thì giữ trên form (`pendingFiles`) rồi
+ * tải lên sau khi lưu phiếu.
  */
-export function DocumentFiles({ control, index, onInvoiceXml }: {
+export function DocumentFiles({ control, index }: {
   control: Control<any>;
   index: number;
-  onInvoiceXml?: (file: File) => void;
 }) {
   const path = `documents.${index}`;
   const { setValue } = useFormContext();
   const { origins } = useOriginRules();
   const originId = useWatch({ control, name: "originSource.id" });
-  const code = origins.find((o) => String(o.id) === String(originId ?? ""))?.code;
+  const code = origins.find((o) => String(o.id) === String(originId ?? ""))?.systemKey;
   const head = headFieldsOf(code);
   const purchase = isPurchaseCode(code);
   const doc = useWatch({ control, name: path }) as any;
@@ -430,15 +432,14 @@ export function DocumentFiles({ control, index, onInvoiceXml }: {
   if (!head.documentNo && !head.supplier) return null;
   const files = (doc?.pendingFiles ?? []) as File[];
   const title = purchase ? (centralized ? "Tệp hoá đơn (nếu có)" : "Tệp hoá đơn") : head.documentNo ? `Tệp ${head.documentNo.label.replace(/^Số /, "")}` : "Tệp chứng từ";
-  const onAdded = onInvoiceXml ? (list: File[]) => { const xml = list.find(isXmlFile); if (xml) onInvoiceXml(xml); } : undefined;
   return (
     <div data-field={`${path}.files`}>
       {doc?.id ? (
         <AttachmentsPanel field compact resource="equipment_intake_documents" recordId={doc.id} canWrite required={purchase && !centralized} title={title}
-          hint="Bản scan hoặc tệp hoá đơn điện tử · lưu ngay khi chọn" onAdded={onAdded} />
+          hint="Bản scan hoặc tệp hoá đơn điện tử · lưu ngay khi chọn" />
       ) : (
         <PendingAttachments field compact files={files} onChange={(f) => setValue(`${path}.pendingFiles`, f, { shouldDirty: true })}
-          required={purchase && !centralized} title={title} hint="Tải lên khi lưu phiếu" onAdded={onAdded} />
+          required={purchase && !centralized} title={title} hint="Tải lên khi lưu phiếu" />
       )}
     </div>
   );

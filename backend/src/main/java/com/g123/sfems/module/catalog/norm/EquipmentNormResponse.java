@@ -15,7 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một dòng danh mục tối thiểu. */
+/** Phản hồi của một dòng danh mục tối thiểu. */
 public record EquipmentNormResponse(
         Long id,
         String code,
@@ -63,7 +63,7 @@ public record EquipmentNormResponse(
         }
     }
 
-    /** Điều chỉnh của dòng (changelog 276). */
+    /** Điều chỉnh của dòng. */
     public record Adjustment(AdjustKind kind, BigDecimal quantity, NormBasis basis, Integer basisSize, String condition,
             RefSummary substituteCatalog, String substituteText, boolean substituteRequired, String group,
             Integer groupPick, String basisText, List<RefSummary> shared) {

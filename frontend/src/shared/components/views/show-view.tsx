@@ -27,9 +27,8 @@ export function ShowView({ children, className }: ShowViewProps) {
       className={cn(
         "flex flex-col",
         "gap-4",
-        // Screen entrance. Lives here rather than on a route wrapper so
-        // it fires when a screen actually mounts — opening a route dialog
-        // over a list leaves the list, and its animation, alone.
+        // Hiệu ứng vào màn đặt ở đây để chỉ chạy khi màn được mount, mở hộp thoại trên danh sách thì danh sách
+        // không chạy lại.
         "screen-enter screen-enter-stagger",
         className
       )}
@@ -42,29 +41,18 @@ export function ShowView({ children, className }: ShowViewProps) {
 type ShowViewHeaderProps = PropsWithChildren<{
   resource?: string;
   title?: string;
-  /** Cạnh tiêu đề: trạng thái, bước của phiếu… — nhỏ, cùng hàng. */
+  /** Nội dung nhỏ cạnh tiêu đề: trạng thái, bước của phiếu. */
   meta?: ReactNode;
   /**
-   * Thay cụm Sửa/Xoá mặc định bằng cụm nút của riêng màn hình. Refresh vẫn giữ.
-   *
-   * <p>Có mặt vì một lý do cụ thể: với bản ghi có VÒNG ĐỜI, quyền không phải
-   * là thứ duy nhất quyết định nút nào có nghĩa. Một phiếu nhập đã xác nhận thì
-   * ai cũng không sửa được — kể cả người có `equipment_intakes:write` — nên
-   * một nút Sửa luôn kết thúc bằng 422 là nút nói dối. Cụm mặc định vẫn đúng
-   * cho phần lớn màn chi tiết, nên nó vẫn là mặc định.
+   * Cụm nút riêng của màn, thay cho nút Sửa, Xoá mặc định. Dùng cho bản ghi có trạng thái nghiệp vụ,
+   * ví dụ phiếu ghi tăng đã hoàn tất thì không ai sửa được dù có quyền.
    */
   actions?: ReactNode;
-  /**
-   * Nút "⋯" của màn (thao tác phụ: tải lại, lịch sử...). Có nó thì Tải lại không đứng riêng
-   * nữa — màn tự đưa vào menu — và hàng nút chỉ còn Sửa · Xoá · ⋯.
-   */
+  /** Menu thao tác riêng của màn, thay cho menu bánh răng mặc định. Màn tự đưa mục Tải lại vào. */
   more?: ReactNode;
-  /**
-   * `false` ẩn nút Xoá mặc định cho BẢN GHI NÀY (vd. thiết bị còn trên sổ — ra khỏi sổ phải
-   * qua phiếu). Quyền vẫn do `hideIfUnauthorized` quyết như cũ; đây là luật nghiệp vụ theo trạng thái.
-   */
+  /** `false` ẩn nút Xoá mặc định của bản ghi này theo trạng thái. Quyền vẫn xét ở `hideIfUnauthorized`. */
   canDelete?: boolean;
-  /** `false` ẩn nút Sửa cho BẢN GHI NÀY — hồ sơ đã khoá theo nghiệp vụ (tài sản đã ra khỏi sổ). */
+  /** `false` ẩn nút Sửa của bản ghi này, ví dụ thiết bị đã ra khỏi sổ. */
   canEdit?: boolean;
   wrapperClassName?: string;
   headerClassName?: string;
@@ -107,9 +95,10 @@ export const ShowViewHeader = ({
   return (
     <div className={cn("flex flex-col", "gap-4", wrapperClassName)}>
       <div
+        data-slot="show-header"
         className={cn(
           "flex",
-          // Không đủ chỗ cho cả tiêu đề lẫn nút thì nút xuống hàng dưới, không bóp tiêu đề.
+          // Không đủ chỗ thì nút xuống hàng dưới.
           "flex-wrap",
           "gap-x-1 gap-y-2",
           "items-center",
@@ -128,39 +117,15 @@ export const ShowViewHeader = ({
           </div>
         </div>
 
-        {/*
-          Every button here hides itself when the account lacks the permission
-          behind it, through `options.buttons.hideIfUnauthorized`. That is the
-          same mechanism the list's action column relies on, and it is why this
-          header needs no per-resource configuration: a read-only resource such
-          as `permissions` seeds no `permissions:write` or `permissions:delete`
-          code, so Edit and Delete simply do not appear on it.
-
-          `meta.canDelete` in `routes.tsx` is deliberately *not* consulted. It
-          is a Refine type with no runtime consumer in this UI layer, and the
-          list views already ignore it — honouring it only here would give the
-          same resource a Delete on its table and none on its detail page.
-        */}
+        {/* Các nút tự ẩn khi tài khoản không có quyền (`options.buttons.hideIfUnauthorized`).
+            `meta.canDelete` trong `routes.tsx` không được dùng. */}
         <div data-print="hide" className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-          {/*
-            Edit is the page's primary action and carries the only solid fill
-            in the cluster. Before this, Refresh and Edit were both outlines
-            and Delete was a solid red — which made the loudest control on a
-            detail screen the one that destroys the record being read.
-          */}
           {actions ?? (
             <>
               {canEdit ? <EditButton recordItemId={recordItemId} resource={resourceName} /> : null}
-              {/*
-                Unlike the one in a list row, this delete has to navigate. The
-                screen it sits on is *about* the record it just removed, so
-                staying put would leave the detail of a row that no longer
-                exists — and the refetch that follows the invalidation would
-                turn it into a 404.
-              */}
             </>
           )}
-          {/* Hàng nút chỉ giữ việc chính (Sửa / nút của màn); Tải lại và Xoá gập sau ⚙ — như hồ sơ thiết bị. */}
+          {/* Hàng nút chỉ giữ việc chính, Tải lại và Xoá nằm trong menu bánh răng. Xoá xong thì về danh sách. */}
           {more ?? (
             <RowActions gear label="Thao tác khác">
               <RefreshItem resource={resourceName} id={recordItemId} />
@@ -181,8 +146,8 @@ export const ShowViewHeader = ({
   );
 };
 
-/** Dòng "Tải lại" trong menu ⚙: đọc lại bản ghi đang xem, quay biểu tượng tới khi xong rồi đóng menu. */
-function RefreshItem({ resource, id }: { resource?: string; id?: string | number }) {
+/** Mục "Tải lại" trong menu: đọc lại bản ghi đang xem rồi đóng menu. */
+export function RefreshItem({ resource, id }: { resource?: string; id?: string | number }) {
   const invalidate = useInvalidate();
   const menu = useRowActionsMenu();
   const [busy, setBusy] = useState(false);

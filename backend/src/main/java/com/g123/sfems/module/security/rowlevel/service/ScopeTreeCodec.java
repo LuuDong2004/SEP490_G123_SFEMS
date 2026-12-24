@@ -14,16 +14,8 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
- * Reads and writes the JSON a policy is stored as.
- *
- * <p>Hand-rolled against {@link JsonNode} rather than left to Jackson's
- * polymorphic deserialisation, for one reason: the errors. A policy is written
- * by a person in an admin screen, and "unknown operator \"contains\"" pointing
- * at {@code any[1]} is worth a great deal more than a stack trace about a type
- * id. The grammar is four node shapes; a parser for it is short.
- *
- * <p>Every failure carries a pointer to the offending node, built as the parser
- * descends, so nothing has to be reconstructed afterwards.
+ * Đọc và ghi JSON của cây điều kiện. Tự phân tích thay vì để Jackson ánh xạ, để lỗi chỉ đúng nút sai (ví dụ {@code any[1]})
+ * cho người lập chính sách.
  */
 @Component
 public class ScopeTreeCodec {
@@ -34,7 +26,7 @@ public class ScopeTreeCodec {
         this.mapper = mapper;
     }
 
-    /** Parses the stored JSON. Never returns null: an absent or blank tree is the full scope. */
+    /** Đọc JSON đã lưu. Trống thì coi là thấy hết, không bao giờ trả null. */
     public ScopeTree parse(String json) {
         if (json == null || json.isBlank()) {
             return ScopeTree.unrestricted();
@@ -48,12 +40,12 @@ public class ScopeTreeCodec {
         return node(root, "scope");
     }
 
-    /** Parses a tree that arrived as part of a request body rather than out of a column. */
+    /** Đọc cây điều kiện gửi lên trong body. */
     public ScopeTree parse(JsonNode json) {
         return node(json, "scope");
     }
 
-    /** The stored JSON as a node, so a response carries the tree rather than a string of it. */
+    /** JSON đã lưu dưới dạng node, để phản hồi chứa cả cây thay vì một chuỗi. */
     public JsonNode read(String json) {
         if (json == null || json.isBlank()) {
             return mapper.createObjectNode().set("all", mapper.createArrayNode());
@@ -61,20 +53,17 @@ public class ScopeTreeCodec {
         try {
             return mapper.readTree(json);
         } catch (JacksonException e) {
-            // A row whose JSON will not parse has already been quarantined; the
-            // response still has to say something, and an empty object is
-            // honest about there being nothing readable there.
+            // JSON hỏng thì chính sách đã bị tắt, trả đối tượng rỗng để màn quản trị vẫn mở được.
             return mapper.createObjectNode();
         }
     }
 
-    /** Serialises a tree back to the form it is stored in. */
+    /** Ghi cây điều kiện về dạng lưu trong CSDL. */
     public String write(ScopeTree tree) {
         try {
             return mapper.writeValueAsString(toJson(tree));
         } catch (JacksonException e) {
-            // Only reachable if a literal held something Jackson cannot write,
-            // and every literal came out of Jackson in the first place.
+            // Không xảy ra, vì mọi giá trị trong cây đều do Jackson đọc ra.
             throw new IllegalStateException("Could not serialise a scope tree", e);
         }
     }
@@ -142,10 +131,7 @@ public class ScopeTreeCodec {
 
         JsonNode value = json.get("value");
 
-        // The two nullary operators must not be given an operand. The grammar
-        // could have made `value` optional and left it at that, but silently
-        // ignoring one written by mistake would leave somebody convinced their
-        // condition said something it does not.
+        // Phép không có vế phải mà lại kèm giá trị thì báo lỗi, không bỏ qua để người viết khỏi hiểu nhầm.
         if (op.isNullary()) {
             if (value != null && !value.isNull()) {
                 throw new PolicyValidationException(
@@ -179,11 +165,7 @@ public class ScopeTreeCodec {
         return new ScopeTree.Value.Lit(plain(json.get("lit")));
     }
 
-    /**
-     * Jackson's node types flattened to plain Java, so that coercion later has
-     * one small set of inputs to reason about rather than the whole
-     * {@code JsonNode} hierarchy.
-     */
+    /** Đổi node của Jackson về kiểu Java thường để bước đổi kiểu sau đó đơn giản hơn. */
     private Object plain(JsonNode json) {
         if (json == null || json.isNull()) {
             return null;
@@ -239,7 +221,6 @@ public class ScopeTreeCodec {
         return array;
     }
 
-    /** Keeps a {@link BigDecimal} out of the JSON as a bare number rather than a string. */
     private Object literal(Object value) {
         return value instanceof BigDecimal decimal ? decimal : value;
     }

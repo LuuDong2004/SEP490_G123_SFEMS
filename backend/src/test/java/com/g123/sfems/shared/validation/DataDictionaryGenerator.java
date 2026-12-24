@@ -1,5 +1,7 @@
 package com.g123.sfems.shared.validation;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.g123.sfems.shared.office.XlsxWriter;
 import com.g123.sfems.shared.security.PasswordPolicy;
 import jakarta.validation.constraints.DecimalMax;
@@ -37,6 +39,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
@@ -51,17 +54,17 @@ import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Sinh TỪ ĐIỂN DỮ LIỆU (HSDT TL4.1.2, TL4.1.14 mục 21 — sản phẩm bàn giao): mỗi bảng, mỗi cột của CSDL kèm kiểu,
- * độ dài, bắt buộc, khoá, và QUY TẮC KIỂM TRA mà API áp khi ghi cột đó (đọc từ annotation trên DTO). Hai dạng:
- * {@code docs/tu-dien-du-lieu/tu-dien-du-lieu.xlsx} (đọc) và {@code .json} (tệp có cấu trúc, cho kết nối / đối soát).
+ * Sinh từ điển dữ liệu: mỗi bảng, mỗi cột của CSDL kèm kiểu, độ dài, bắt buộc, khoá và luật kiểm tra API áp khi ghi cột
+ * đó (đọc từ annotation trên DTO). Ghi ra {@code docs/tu-dien-du-lieu/tu-dien-du-lieu.xlsx} và {@code .json}.
  *
- * <p>Không chạy trong bộ test thường. Chạy khi schema hoặc luật đổi, với CSDL đã migrate:
+ * <p>Không chạy trong bộ test thường. Khi schema hoặc luật đổi thì chạy với CSDL đã migrate:
  * {@code GENERATE_DICTIONARY=1 ./gradlew test --tests '*DataDictionaryGenerator'}
- * (CSDL lấy từ {@code SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD}, mặc định như application.properties).
+ * (CSDL lấy từ {@code SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD}).
  *
- * <p>Ghép DTO với bảng theo tên: thành phần {@code fullName} ↔ cột {@code full_name}, record ↔ bảng có nhiều cột
- * trùng tên nhất (ưu tiên bảng mang tên tài nguyên của controller). Cột không có DTO nào ghi là cột máy tự điền.
+ * <p>Ghép DTO với bảng theo tên: {@code fullName} ứng với cột {@code full_name}, record ứng với bảng có nhiều cột trùng
+ * tên nhất. Cột không có DTO nào ghi là cột máy tự điền.
  */
+@Tag("tool")
 class DataDictionaryGenerator {
 
     private static final Path OUT = Path.of("..", "docs", "tu-dien-du-lieu");
@@ -75,11 +78,12 @@ class DataDictionaryGenerator {
     void generate() throws Exception {
         Assumptions.assumeTrue(System.getenv("GENERATE_DICTIONARY") != null, "đặt GENERATE_DICTIONARY=1 để sinh");
         Map<String, List<Col>> tables = readSchema();
+        assertThat(tables).as("CSDL chưa migrate: không đọc được bảng nào").isNotEmpty();
         Map<String, Map<String, Rule>> rules = readRules(tables);
         write(tables, rules);
+        assertThat(OUT.resolve("tu-dien-du-lieu.xlsx")).isNotEmptyFile();
+        assertThat(OUT.resolve("tu-dien-du-lieu.json")).isNotEmptyFile();
     }
-
-    // ------------------------------------------------------------------ CSDL
 
     private static Map<String, List<Col>> readSchema() throws SQLException {
         String url = env("SPRING_DATASOURCE_URL", "jdbc:postgresql://localhost:5432/sfems");
@@ -143,8 +147,6 @@ class DataDictionaryGenerator {
         return tables;
     }
 
-    // ------------------------------------------------------------------ luật từ DTO
-
     record Rule(String label, String rule, Set<String> sources) {
     }
 
@@ -205,7 +207,7 @@ class DataDictionaryGenerator {
                     new Rule(label, rule, new LinkedHashSet<>(List.of(source))),
                     (a, b) -> {
                         a.sources().addAll(b.sources());
-                        // Bản tạo (có "Bắt buộc") nói đủ hơn bản sửa.
+                        // Bản tạo có thêm "Bắt buộc" nên nói đủ hơn bản sửa.
                         return b.rule().length() > a.rule().length() ? new Rule(a.label().isEmpty() ? b.label() : a.label(), b.rule(), a.sources()) : a;
                     });
         }
@@ -281,8 +283,6 @@ class DataDictionaryGenerator {
     private static String snake(String camel) {
         return camel.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
     }
-
-    // ------------------------------------------------------------------ xuất
 
     private static void write(Map<String, List<Col>> tables, Map<String, Map<String, Rule>> rules) throws IOException {
         Files.createDirectories(OUT);

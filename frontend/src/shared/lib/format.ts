@@ -1,19 +1,5 @@
-/**
- * How a date is written, everywhere.
- *
- * There were two shapes on screen at once and both were right on their own:
- * `toLocaleDateString(…, { month: "short" })` gave "Aug 23, 2026" and a bare
- * `toLocaleString()` gave "8/31/2026, 4:00:24 PM". A detail card showing both,
- * two rows apart, makes the reader work out that they are the same kind of
- * value — and the seconds are noise on a record nobody is timing.
- *
- * Both formatters pin `vi-VN` rather than the browser's locale: the whole UI
- * is Vietnamese, so a date that renders "Aug 23, 2026" on an en-US browser
- * would be the one English string left on the screen. The *shape* is the
- * application's decision; the language is fixed with it.
- */
 
-// Ngày số "20/09/2026" (không "20 thg 9, 2026"), giờ đứng SAU ngày: "20/09/2026 08:45".
+// Ngày dạng "20/09/2026", có giờ thì "20/09/2026 08:45". Luôn dùng `vi-VN`, không theo ngôn ngữ của trình duyệt.
 const DATE: Intl.DateTimeFormatOptions = {
   year: "numeric",
   month: "2-digit",
@@ -26,7 +12,7 @@ const TIME: Intl.DateTimeFormatOptions = {
   hour12: false,
 };
 
-/** The em dash, not an empty cell — a blank reads as a rendering failure. */
+/** Hiện dấu gạch thay cho ô trống. */
 export const EMPTY = "—";
 
 export function formatDate(value?: string | null): string {
@@ -45,14 +31,14 @@ export function formatDateTime(value?: string | null): string {
     : `${date.toLocaleDateString("vi-VN", DATE)} ${date.toLocaleTimeString("vi-VN", TIME)}`;
 }
 
-/** Ngày lịch thuần ("2025-09-05") -> "05/09/2025", không qua `new Date` (múi giờ). */
+/** Đổi "2025-09-05" thành "05/09/2025", không qua `new Date` để tránh lệch múi giờ. */
 export function formatPlainDate(value?: string | null): string {
   if (!value) return "—";
   const [y, m, d] = value.split("-");
   return y && m && d ? `${d}/${m}/${y}` : value;
 }
 
-/** Ngày lịch của một thời điểm theo giờ MÁY người dùng, dạng "YYYY-MM-DD". */
+/** Ngày của một thời điểm theo giờ máy người dùng, dạng "YYYY-MM-DD". */
 export function localIsoDate(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -61,11 +47,9 @@ export function localIsoDate(date: Date): string {
 }
 
 /**
- * Hôm nay (cộng `offsetDays` ngày), dạng "YYYY-MM-DD", theo giờ địa phương.
- *
- * Không dùng `new Date().toISOString().slice(0, 10)`: đó là ngày theo UTC, nên ở
- * Việt Nam từ 0 giờ tới 7 giờ sáng nó ra ngày HÔM QUA. Gọi lúc cần (lúc form
- * mount), không chốt vào hằng cấp module — tab mở từ hôm qua sẽ giữ ngày hôm qua.
+ * Hôm nay (cộng `offsetDays` ngày) theo giờ địa phương, dạng "YYYY-MM-DD". `toISOString()` trả ngày theo UTC
+ * nên ở Việt Nam từ 0 giờ tới 7 giờ sáng sẽ ra ngày hôm qua. Gọi lúc cần, không lưu vào hằng vì tab có thể
+ * mở qua ngày.
  */
 export function todayLocal(offsetDays = 0): string {
   const date = new Date();
@@ -73,18 +57,12 @@ export function todayLocal(offsetDays = 0): string {
   return localIsoDate(date);
 }
 
-/**
- * Số dòng mỗi trang mặc định của các màn nghiệp vụ (thiết bị, danh mục, phiếu). 20 chứ không
- * phải 10 của Refine: bảng cuộn trong khung nên nhiều dòng hơn không làm trang dài ra.
- */
+/** Số dòng mỗi trang mặc định của các màn nghiệp vụ. */
 export const DEFAULT_PAGE_SIZE = 20;
 
 /**
- * Lúc bản ghi được SỬA lần cuối — `undefined` khi nó chưa từng được sửa.
- *
- * Máy chủ đóng `updatedAt` ngay lúc tạo (bằng `createdAt`, lệch nhau vài mili giây), nên chỉ kiểm
- * "có `updatedAt` không" thì bản ghi nào cũng mang dòng "Sửa lần cuối" trùng giờ tạo — đọc như đã có
- * người sửa. Lệch dưới hai giây thì coi là cùng một lần ghi.
+ * Lúc bản ghi được sửa lần cuối, `undefined` khi chưa từng sửa. Backend ghi `updatedAt` ngay lúc tạo,
+ * nên lệch `createdAt` dưới hai giây thì coi là chưa sửa.
  */
 export function editedAt(record: { createdAt?: string | null; updatedAt?: string | null } | null | undefined) {
   if (!record?.updatedAt) return undefined;
@@ -93,43 +71,52 @@ export function editedAt(record: { createdAt?: string | null; updatedAt?: string
   return Number.isFinite(gap) && Math.abs(gap) < 2000 ? undefined : record.updatedAt;
 }
 
-/** Chữ cho dòng "Sửa lần cuối": giờ sửa, hoặc "chưa sửa". */
+/** Chữ cho dòng "Sửa lần cuối": giờ sửa hoặc "chưa sửa". */
 export function formatEditedAt(record: Parameters<typeof editedAt>[0]) {
   const at = editedAt(record);
   return at ? formatDateTime(at) : "chưa sửa";
 }
 
 /**
- * Hai chữ cái đầu của một tên người, cho ô ảnh tài khoản: chữ đầu của từ đầu và từ cuối. Bỏ phần trong ngoặc
- * và các từ không bắt đầu bằng chữ — "Cán bộ thiết bị THCS Bình An (demo)" ra "CA", không phải "C(".
+ * Chữ đầu của từ đầu và từ cuối trong tên, cho ô ảnh tài khoản. Bỏ phần trong ngoặc và từ không bắt đầu bằng
+ * chữ.
  */
 export function initialsOf(name = ""): string {
-  const parts = name.replace(/\([^)]*\)/g, " ").trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
+  const parts = name.replace(/\([^()]*\)/g, " ").trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
   if (parts.length === 0) return "?";
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-/** Đơn vị nhỏ → đơn vị lớn gấp nghìn lần. Khoá là tên đơn vị viết thường, như danh mục Đơn vị tính. */
+/**
+ * Bỏ đuôi "(demo)" của tài khoản thử. Cắt chuỗi thay cho regex để không bị quay lui khi có dải khoảng trắng
+ * dài.
+ */
+export function withoutDemoTag(name: string): string {
+  const trimmed = name.trimEnd();
+  if (trimmed.slice(-6).toLowerCase() !== "(demo)") return name;
+  return trimmed.slice(0, -6).trimEnd();
+}
+
+/** Đơn vị nhỏ và đơn vị lớn gấp nghìn lần. Khoá là tên đơn vị viết thường trong danh mục Đơn vị tính. */
 const THOUSANDFOLD: Record<string, string> = { gam: "Kg", g: "Kg", "mililít": "Lít", ml: "Lít" };
 
 /**
- * Hệ số đọc một lượng cho dễ: hoá chất ghi theo gam / mililít (đúng đơn vị của phụ lục thông tư) mà từ
- * 1.000 trở lên thì đọc theo kg / lít — 15.750 gam là 15,75 kg. Chỉ đổi cách HIỆN; số lưu và phép so với
- * định mức vẫn theo gam. `basis` là con số quyết định (vd. cột Tổng), để mọi cột của một dòng cùng một đơn vị.
+ * Đổi gam, mililít sang kg, lít khi từ 1.000 trở lên. Chỉ đổi cách hiện, số lưu và phép so với định mức vẫn
+ * theo đơn vị gốc. `basis` là con số quyết định (ví dụ cột Tổng) để mọi cột của một dòng cùng đơn vị.
  */
 export function readableUnit(basis: number, unit: string | null | undefined): { factor: number; unit: string | null } {
   const big = unit ? THOUSANDFOLD[unit.trim().toLowerCase()] : undefined;
   return big && Math.abs(basis) >= 1000 ? { factor: 1000, unit: big } : { factor: 1, unit: unit ?? null };
 }
 
-/** Số lượng để hiện: ngăn hàng nghìn, phần lẻ tối đa hai chữ số. */
+/** Số lượng để hiện: viết liền, phần lẻ tối đa hai chữ số. */
 export const quantityFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2, useGrouping: false });
 
 
 const DIGITS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
 const GROUPS = ["", "nghìn", "triệu", "tỷ", "nghìn tỷ", "triệu tỷ"];
 
-/** Đọc một nhóm ba chữ số; `full` = không phải nhóm cao nhất, nên "0 trăm" vẫn phải đọc ("một triệu không trăm năm"). */
+/** Đọc một nhóm ba chữ số. `full` là không phải nhóm cao nhất nên vẫn đọc "không trăm". */
 function readTriple(n: number, full: boolean): string {
   const hundred = Math.floor(n / 100);
   const ten = Math.floor((n % 100) / 10);
@@ -154,8 +141,8 @@ function readTriple(n: number, full: boolean): string {
 }
 
 /**
- * Số tiền bằng chữ cho chứng từ: 297000000 → "Hai trăm chín mươi bảy triệu đồng chẵn". Chỉ phần nguyên; số âm
- * hay không phải số thì trả chuỗi rỗng.
+ * Số tiền bằng chữ cho chứng từ: 297000000 thành "Hai trăm chín mươi bảy triệu đồng chẵn". Số âm hoặc không
+ * phải số thì trả chuỗi rỗng.
  */
 export function moneyInWords(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value) || value < 0) return "";

@@ -1,5 +1,6 @@
 package com.g123.sfems.module.school.procurement;
 
+import com.g123.sfems.domain.catalog.standard.NormBasis;
 import com.g123.sfems.module.organization.school.service.VisibleSchools;
 import com.g123.sfems.module.school.facility.CampusScope;
 import com.g123.sfems.module.school.facility.FacilityCounting;
@@ -29,58 +30,37 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Mức độ đáp ứng Danh mục thiết bị dạy học tối thiểu: với mỗi THIẾT BỊ trong danh mục tối thiểu
- * của cấp học của trường, phụ lục đòi bao nhiêu, trường đang có bao nhiêu cái DÙNG ĐƯỢC, thiếu bao
- * nhiêu.
+ * Tính mức đáp ứng danh mục thiết bị tối thiểu của trường: mỗi thiết bị cần bao nhiêu, đang có bao nhiêu, thiếu hay
+ * thừa. Đang có chỉ tính thiết bị trong kho hoặc đang sử dụng. Một thiết bị có nhiều dòng định mức thì lấy dòng cần
+ * nhiều nhất.
  *
- * <p>"Dùng được" là trong kho hoặc đang dùng — hỏng hay
- * mất đều không tính, vì định mức hỏi lớp học có thiết bị để dạy hay không, không hỏi sổ còn ghi
- * bao nhiêu dòng. Vật tư tiêu hao cộng theo số lượng.
- *
- * <p>Đối chiếu theo THIẾT BỊ ({@code equipment_norms.catalog_id}, 095), không theo loại: bộ thí
- * nghiệm Hoá không đáp ứng định mức Vật lý. Một thiết bị có nhiều dòng định mức (cùng thiết bị cho
- * nhiều chủ đề / nhiều lớp) thì lấy dòng đòi NHIỀU NHẤT — thiết bị dùng chung giữa các chủ đề, cộng
- * dồn là bắt trường mua trùng. Dòng định mức cũ chưa gắn thiết bị thì còn đối chiếu theo loại.
- *
- * <p>Số yêu cầu tính theo căn cứ, chỉ trên các lớp áp dụng ({@code grade_levels}; trống là mọi
- * lớp), từ lớp học của năm học hiện hành:
+ * <p>Số cần tính theo căn cứ của định mức, trên các lớp áp dụng của năm học hiện hành:
  * <ul>
- *   <li>theo lớp: số lớp ÷ cỡ (01 bộ/5 lớp), làm tròn lên, × số lượng;</li>
- *   <li>theo học sinh: từng lớp ⌈sĩ số ÷ cỡ nhóm⌉ cộng lại × số lượng (01/6HS là nhóm 6 em);</li>
- *   <li>theo giáo viên: số giáo viên dạy môn × số lượng; chưa khai giáo viên môn thì KHÔNG đoán —
- *       trừ môn tiểu học do giáo viên chủ nhiệm dạy, ở đó số giáo viên chính là số lớp;</li>
- *   <li>theo phòng bộ môn: số lượng × số phòng bộ môn của môn đó ({@code rooms.subject_id}, 100);
- *       trường chưa khai phòng của môn thì tính MỘT phòng — danh mục "tính cho 01 phòng học bộ môn"
- *       là thứ trường phải có, không khai phòng không làm định mức biến mất;</li>
- *   <li>theo trường: đúng số lượng.</li>
+ *   <li>theo lớp: số lớp chia cỡ nhóm, làm tròn lên, nhân số lượng</li>
+ *   <li>theo học sinh: chia nhóm trong từng lớp rồi cộng lại, nhân số lượng</li>
+ *   <li>theo giáo viên: số giáo viên dạy môn, riêng môn tiểu học do giáo viên chủ nhiệm dạy thì lấy số lớp</li>
+ *   <li>theo phòng bộ môn: số phòng của môn, chưa khai phòng thì tính một phòng</li>
+ *   <li>theo trường: đúng số lượng của định mức</li>
  * </ul>
- * Có nhiều hơn số phải có thì phần dư là THỪA ({@code surplus}) — cùng một con số, nhìn từ phía kia;
- * cơ quan quản lý dùng nó để cân đối: thiết bị trường này thừa là thứ trường khác đang thiếu.
- * Số lớp / học sinh CHỈ lấy từ lớp năm học hiện hành ({@code FacilityCounting}); trường chưa có lớp
- * năm nay thì định mức theo lớp / học sinh không tính được. Không tính được thì trả
- * {@code required = null} kèm lý do, không đoán 0.
+ * Thiếu dữ liệu để tính thì {@code required} là null kèm lý do.
  *
- * <p>Hai bộ nhớ đệm 60 giây, vì ứng dụng phục vụ vài nghìn người cùng lúc và trang tổng quan nào
- * cũng hỏi tỷ lệ đáp ứng: danh mục định mức (gần 1.800 dòng, ít khi đổi) đọc một lần cho mọi yêu
- * cầu, và bản tổng hợp theo tập trường người xem thấy (toàn ngành ~1 giây) dùng chung giữa những
- * người cùng phạm vi. Sửa định mức hay ghi tăng thiết bị thì chậm nhất một phút sau mới thấy trên
- * tổng hợp — chấp nhận được với một con số tổng quan; màn chi tiết một trường không đệm.
+ * <p>Định mức và bản tổng hợp nhiều trường được cache 60 giây. Màn chi tiết một trường luôn tính lại.
  */
 @Service
 @Transactional(readOnly = true)
 public class AdequacyService {
 
     private static final String USABLE = "('IN_STOCK', 'IN_USE')";
-    static final Map<String, int[]> LEVEL_GRADES = Map.of(
+    /** Các khối lớp của từng cấp học, theo mã cấp. */
+    public static final Map<String, int[]> LEVEL_GRADES = Map.of(
             "TH", new int[] {1, 2, 3, 4, 5},
             "THCS", new int[] {6, 7, 8, 9},
             "THPT", new int[] {10, 11, 12});
 
     /**
-     * Môn tiểu học do giáo viên chủ nhiệm dạy — Âm nhạc, Mĩ thuật, Ngoại ngữ, Tin, GDTC có giáo viên riêng.
-     * Là MÃ MÔN (từ `113` mã môn chính là mã môn dạy học hai chữ số): Toán 01, Công nghệ 11, Tiếng Việt 15,
-     * Đạo đức 16, Lịch sử và Địa lí 17, Hoạt động trải nghiệm 22, Khoa học 24, Tự nhiên và Xã hội 25.
-     * Đổi mã một môn trong danh mục thì phải đổi ở đây.
+     * Mã các môn tiểu học do giáo viên chủ nhiệm dạy: Toán 01, Công nghệ 11, Tiếng Việt 15, Đạo đức 16,
+     * Lịch sử và Địa lí 17, Hoạt động trải nghiệm 22, Khoa học 24, Tự nhiên và Xã hội 25.
+     * Đổi mã môn trong danh mục thì phải sửa ở đây.
      */
     private static final Set<String> HOMEROOM_SUBJECTS = Set.of("01", "11", "15", "16", "17", "22", "24", "25");
 
@@ -99,7 +79,7 @@ public class AdequacyService {
     private volatile Cached<Map<String, List<Map<String, Object>>>> normsCache;
     private final Map<String, Cached<SummaryEntry>> summaryCache = new ConcurrentHashMap<>();
     private final Map<String, CompletableFuture<SummaryEntry>> computing = new ConcurrentHashMap<>();
-    /** Tăng mỗi lần bỏ đệm: một phép tính bắt đầu trước đó không được ghi kết quả cũ vào lại. */
+    /** Tăng mỗi lần xoá cache, để phép tính bắt đầu từ trước không ghi kết quả cũ vào lại. */
     private final AtomicLong summaryGeneration = new AtomicLong();
     private static final int MAX_SUMMARIES = 500;
 
@@ -111,45 +91,40 @@ public class AdequacyService {
         this.campuses = campuses;
     }
 
-    /** Một thiết bị của danh mục tối thiểu, ở một trường. */
+    /** Mức đáp ứng của một thiết bị ở một trường. */
     public record NormRow(Long normId, String normCode, String normName, Long catalogId, String catalogCode,
             Long subjectId, String subjectName, Long typeId, String typeName, String basis,
             BigDecimal minQuantity, Integer basisSize, String quantityText, String gradeLevels, boolean optional,
             Integer required, int current, int proposed, Integer shortage, Integer surplus, String warning,
-            Integer baseRequired, int baseCurrent, boolean adjustable, Adjustment adjustment) {
+            Integer baseRequired, int baseCurrent, boolean adjustable, Adjustment adjustment, String unit) {
 
-        /** Có vào thống kê đủ / thiếu không: dòng không ghi số hoặc dòng tự chọn thì không. */
+        /** Dòng không ghi số hoặc dòng tự chọn thì không tính vào thống kê đủ, thiếu. */
         boolean counted() {
             return minQuantity != null && !optional;
         }
     }
 
     /**
-     * Điều chỉnh ĐÃ DUYỆT đang có hiệu lực cho một thiết bị ở một trường (154). {@code required} / {@code current}
-     * của dòng đã tính theo nó; {@code baseRequired} / {@code baseCurrent} là số theo chuẩn Bộ.
+     * Điều chỉnh định mức của một thiết bị ở một trường. {@code baseRequired} và {@code baseCurrent} của dòng là số
+     * theo chuẩn gốc, trước điều chỉnh.
      *
-     * @param method {@code QUANTITY} (đổi số phải có), {@code SUBSTITUTE} (thiết bị khác trong danh mục, Sở cho),
-     *     {@code CUSTOM} (thiết bị ngoài danh mục của trường)
+     * @param method {@code QUANTITY} đổi số lượng, {@code SUBSTITUTE} và {@code CUSTOM} dùng thiết bị khác thay
      * @param substituteCount số thiết bị thay thế đang dùng được, trước khi quy đổi
      */
     public record Adjustment(Long lineId, String method, Integer quantity, Long substituteId, String substituteCode,
             String substituteName, BigDecimal ratio, int substituteCount, String reason, String approvedAt) {
     }
 
-    /** Một khối lớp của trường trong năm học hiện hành. */
+    /** Số lớp và học sinh của một khối trong năm học hiện hành. */
     public record GradeInput(int grade, int classes, int students, int missingStudents) {
     }
 
-    /**
-     * Một môn của danh mục tối thiểu, nhìn từ phía dữ liệu nền: trường có mấy giáo viên dạy, mấy phòng
-     * bộ môn, và có bao nhiêu thiết bị của môn tính theo giáo viên / theo phòng (để biết thiếu khai
-     * thì ảnh hưởng tới đâu).
-     */
+    /** Số giáo viên, số phòng bộ môn của một môn và số dòng định mức tính theo giáo viên, theo phòng. */
     public record SubjectInput(Long subjectId, String subjectName, int teachers, int rooms, int perTeacher,
             int perRoom) {
     }
 
-    /** Dữ liệu nền mà chuẩn của trường được tính từ đó. */
+    /** Dữ liệu của trường dùng để tính định mức. */
     public record Inputs(boolean classesDeclared, List<GradeInput> grades, int teachers,
             List<SubjectInput> subjects) {
     }
@@ -160,14 +135,14 @@ public class AdequacyService {
             boolean hasEquipment, Inputs inputs, List<NormRow> rows, int baseMet, int adjusted) {
     }
 
-    /** Một dòng của bảng tổng hợp: một trường, không kèm từng định mức. */
+    /** Số tổng hợp của một trường, không kèm từng định mức. */
     public record SchoolSummary(Long schoolId, String schoolCode, String schoolName, String level,
             String levelCode, String district, int norms, int met, int unknown, int shortItems,
             int shortageTotal, int surplusItems, int surplusTotal, boolean hasEquipment, int percent,
             int baseMet, int basePercent, int adjusted) {
     }
 
-    /** Một cấp học trên địa bàn. */
+    /** Số tổng hợp của một cấp học. */
     public record LevelSummary(String levelCode, String level, int schools, int withData, int fullyMet,
             int norms, int met, int percent, int shortageTotal, int surplusTotal) {
     }
@@ -184,19 +159,16 @@ public class AdequacyService {
             List<Band> bands, List<SubjectShortage> subjects, List<SchoolSummary> rows) {
     }
 
-    /** Ảnh chụp cho một dòng đề xuất: số đang dùng được của thiết bị, và định mức của nó. */
+    /** Số đang có và số cần của một thiết bị, lưu vào dòng đề xuất. */
     public record Snapshot(int current, Integer required) {
     }
 
-    /** Cả trường — số nộp Sở; điều chỉnh chuẩn (154) đọc đúng số này, không theo cơ sở. */
+    /** Tính cho cả trường, không lọc theo cơ sở. */
     public SchoolAdequacy forSchool(Long schoolId) {
         return forSchool(schoolId, null, false);
     }
 
-    /**
-     * Một trường, theo cơ sở: tài khoản bị giới hạn luôn là cơ sở của mình; tài khoản cả trường chọn được một cơ sở
-     * của trường ({@code campusId}), không chọn = cả trường.
-     */
+    /** Tính cho một cơ sở. Tài khoản một cơ sở luôn xem cơ sở của mình, không chọn cơ sở thì tính cả trường. */
     public SchoolAdequacy forSchool(Long schoolId, Long campusId) {
         return forSchool(schoolId, campusId, true);
     }
@@ -213,7 +185,7 @@ public class AdequacyService {
         return result.get(0);
     }
 
-    /** Cơ sở áp cho một trường: cơ sở của tài khoản bị giới hạn, không thì cơ sở chọn nếu thuộc trường đó. */
+    /** Cơ sở cần lọc: cơ sở của tài khoản, không có thì cơ sở được chọn nếu thuộc trường đó. */
     private Long campusIn(Long schoolId, Long requested) {
         Long pinned = campuses.pinnedCampusId();
         if (pinned != null) {
@@ -222,39 +194,45 @@ public class AdequacyService {
         return requested != null && Objects.equals(campuses.schoolOfCampus(requested), schoolId) ? requested : null;
     }
 
-    /** Tổng hợp cả trường cho mọi trường người xem được thấy (điều chỉnh chuẩn đọc số này). */
+    /**
+     * Tính từng trường trong {@code schoolIds} mà người xem thấy và giao lần lượt cho {@code sink}, không giữ cả tập
+     * trong bộ nhớ. Không dùng cache.
+     */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public void eachSchool(Set<Long> schoolIds, Long campusId, Consumer<SchoolAdequacy> sink) {
+        Set<Long> ids = new HashSet<>(schoolIds);
+        Set<Long> visible = visibleSchools();
+        if (visible != null) {
+            ids.retainAll(visible);
+        }
+        computeEach(ids, campuses.effectiveFilter(campusId), sink);
+    }
+
+    /** Tổng hợp mọi trường người xem thấy, không lọc theo cơ sở. */
     @Transactional(propagation = Propagation.SUPPORTS)
     public Summary summary() {
         return summaryEntry(null).summary();
     }
 
-    /**
-     * Tổng hợp theo cơ sở: tài khoản bị giới hạn LUÔN chỉ cơ sở của mình; tài khoản khác chọn một cơ sở
-     * ({@code campusId}) thì chỉ trường của cơ sở đó, đếm trong cơ sở đó; không chọn = cả trường.
-     */
+    /** Tổng hợp theo cơ sở. Tài khoản một cơ sở luôn xem cơ sở của mình, không chọn cơ sở thì tính cả trường. */
     @Transactional(propagation = Propagation.SUPPORTS)
     public Summary summary(Long campusId) {
         return summaryEntry(campuses.effectiveFilter(campusId)).summary();
     }
 
     /**
-     * Bản tổng hợp đã đệm của phạm vi người xem, tính lại khi hết hạn.
-     *
-     * <p>Một lần tính cho mỗi phạm vi tại một thời điểm (single-flight): lúc bản đệm hết hạn, người
-     * tới đầu tính lại, người tới sau DÙNG BẢN CŨ nếu có (chậm thêm vài giây là chấp nhận được với một
-     * con số tổng quan), chưa có bản nào thì chờ chung lần tính đó — không ai tự tính lần thứ hai.
-     * Không có cơ chế này, toàn ngành (~1.670 trường) bị N người quản lý tính lại N lần cùng lúc, mỗi
-     * lần giữ một kết nối. {@code SUPPORTS}: không tự mở giao dịch, nên người đang chờ không giữ kết
-     * nối nào; các câu của phép tính mỗi câu mượn rồi trả kết nối.
+     * Bản tổng hợp trong cache của phạm vi người xem, hết hạn thì tính lại.
+     * Mỗi phạm vi chỉ một luồng tính tại một thời điểm, luồng khác dùng bản cũ, chưa có bản cũ thì chờ kết quả chung.
+     * Dùng {@code SUPPORTS} để luồng đang chờ không giữ kết nối CSDL.
      */
     private SummaryEntry summaryEntry(Long campusId) {
         Set<Long> visible = visibleSchools();
         if (campusId != null) {
-            // Một cơ sở: chỉ trường của nó, trong phạm vi người xem (không nới).
+            // Lọc một cơ sở thì chỉ còn trường của cơ sở đó, nếu người xem thấy được.
             Long school = campuses.schoolOfCampus(campusId);
             visible = school == null || (visible != null && !visible.contains(school)) ? Set.of() : Set.of(school);
         }
-        // Khoá đệm mang cơ sở: cùng tập trường mà khác cơ sở là con số khác.
+        // Khoá cache kèm cơ sở, vì cùng tập trường mà khác cơ sở thì số khác nhau.
         String key = (visible == null ? "*" : new TreeSet<>(visible).toString())
                 + (campusId == null ? "" : "@" + campusId);
         Cached<SummaryEntry> hit = summaryCache.get(key);
@@ -296,26 +274,21 @@ public class AdequacyService {
         }
     }
 
-    /** Bỏ phạm vi cũ nhất thay vì xoá sạch: xoá sạch khi đầy là mọi phạm vi cùng trượt một lúc. */
+    /** Cache đầy thì chỉ bỏ bản cũ nhất, tránh mọi phạm vi phải tính lại cùng lúc. */
     private void evictOldestSummary() {
         summaryCache.entrySet().stream()
                 .min((x, y) -> Long.compare(x.getValue().at(), y.getValue().at()))
                 .ifPresent(oldest -> summaryCache.remove(oldest.getKey(), oldest.getValue()));
     }
 
-    /**
-     * Bản tổng hợp kèm, cho từng thiết bị, số phải có và số thiếu của từng trường — cho cột Chuẩn tối thiểu của màn
-     * Thiết bị ({@link #catalogTotals}), không tính lại định mức của mọi trường. Lưu gọn: mỗi thiết bị một mảng số
-     * {@code [chỉ số trường, phải có, thiếu] × n}; thông tin trường lấy từ {@code schools} theo chỉ số.
-     */
+    /** Bản tổng hợp kèm số liệu theo từng thiết bị, dùng cho {@link #catalogTotals}. */
     private record SummaryEntry(Summary summary, List<SchoolSummary> schools,
-            /* Mỗi thiết bị: {@code [chỉ số trường, phải có, thiếu] × n} trên MỌI trường có thiết bị (kể cả trường đủ). */
+            /* Mỗi thiết bị một mảng gọn {@code [chỉ số trường trong schools, phải có, thiếu] × n}. */
             Map<Long, int[]> catalogRequired) {
     }
 
     private SummaryEntry computeSummary(Set<Long> visible, Long campusId) {
-        // Duyệt TỪNG TRƯỜNG rồi bỏ: chỉ giữ dòng tóm tắt và các bộ đếm, không giữ ~700 dòng định mức của
-        // mọi trường cùng lúc (toàn ngành là hơn một triệu đối tượng NormRow sống tới cuối phép tính).
+        // Tính từng trường rồi chỉ giữ số tóm tắt, vì giữ dòng định mức của mọi trường sẽ tốn nhiều bộ nhớ.
         List<SchoolSummary> unsorted = new ArrayList<>();
         Map<Long, int[]> perCatalog = new HashMap<>();
         Map<String, int[]> perSubject = new LinkedHashMap<>();
@@ -326,8 +299,7 @@ public class AdequacyService {
                     a.district(), a.norms(), a.met(), a.unknown(), a.shortItems(), a.shortageTotal(),
                     a.surplusItems(), a.surplusTotal(), a.hasEquipment(), percent(a.met(), a.norms()),
                     a.baseMet(), percent(a.baseMet(), a.norms()), a.adjusted()));
-            // Cân đối theo thiết bị và theo môn — chỉ trên các trường ĐÃ có thiết bị: trường chưa nhập gì
-            // thì "thiếu" của nó là thiếu dữ liệu, cộng vào là mọi thiết bị đều thiếu vài trăm nghìn cái.
+            // Trường chưa nhập thiết bị nào thì không cộng vào số thiếu theo thiết bị và theo môn.
             if (!a.hasEquipment()) {
                 return;
             }
@@ -358,8 +330,7 @@ public class AdequacyService {
         });
         List<SchoolSummary> schoolsInOrder = List.copyOf(unsorted);
         List<SchoolSummary> rows = unsorted.stream()
-                // Trường đã có thiết bị lên trước (thiếu nhiều nhất trước), trường chưa nhập gì xuống cuối:
-                // 900 trường 0% chưa nhập liệu không được che ba trường thật sự đang thiếu.
+                // Trường đã có thiết bị xếp trước, tỷ lệ đáp ứng thấp lên đầu.
                 .sorted((x, y) -> x.hasEquipment() != y.hasEquipment() ? (x.hasEquipment() ? -1 : 1)
                         : Integer.compare(x.percent(), y.percent()))
                 .toList();
@@ -424,7 +395,7 @@ public class AdequacyService {
                 shortageTotal, surplusTotal, levels, bands, subjects, rows), schoolsInOrder, catalogRequired);
     }
 
-    /** Mảng số nguyên tự giãn — năm số một trường, không một đối tượng mỗi trường. */
+    /** Mảng số nguyên tự giãn, đỡ tốn bộ nhớ hơn danh sách đối tượng. */
     private static final class IntList {
         private int[] values = new int[20];
         private int size;
@@ -443,10 +414,8 @@ public class AdequacyService {
     }
 
     /**
-     * Đối chiếu chuẩn tối thiểu cho bảng tổng hợp của màn Thiết bị: mỗi thiết bị một mảng {@code [phải có, thiếu,
-     * số trường thiếu]}, cộng trên các trường {@code schoolIds} ({@code null} = mọi trường người xem thấy). Chỉ
-     * tính trường ĐÃ có thiết bị trên sổ (cùng quy ước với bản tổng hợp: trường chưa nhập gì thì "thiếu" của nó là
-     * thiếu dữ liệu). Đọc từ bản tổng hợp đã đệm, không tính lại định mức.
+     * Số phải có, số thiếu và số trường thiếu của từng thiết bị, cộng trên {@code schoolIds} (null là mọi trường người
+     * xem thấy). Chỉ tính trường đã có thiết bị trên sổ. Đọc từ bản tổng hợp trong cache.
      */
     @Transactional(propagation = Propagation.SUPPORTS)
     public Map<Long, int[]> catalogTotals(Set<Long> schoolIds, Long campusId) {
@@ -471,23 +440,21 @@ public class AdequacyService {
         return out;
     }
 
-    /** Một dòng phụ lục đòi thiết bị này: cấp, nhóm, chủ đề, lớp, số lượng nguyên văn. */
+    /** Một dòng định mức của thiết bị, số lượng giữ nguyên văn theo phụ lục. */
     public record NormLine(String code, String levelCode, String levelName, String itemNo, String section,
             String topic, String gradeLevels, String quantityText, boolean forTeacher, boolean forStudent,
             boolean optional) {
     }
 
     /**
-     * Thiết bị này đứng đâu so với chuẩn, ĐỐI VỚI một trường — cho hồ sơ tài sản.
-     *
-     * <p>{@code status}: {@code MINIMUM} (thuộc danh mục tối thiểu của cấp học của trường),
-     * {@code OTHER_LEVEL} (thuộc danh mục tối thiểu, nhưng của cấp khác), {@code NOT_MINIMUM} (danh mục
-     * của Sở, ngoài thông tư), {@code SCHOOL_ITEM} (thiết bị ngoài danh mục trường tự thêm).
-     * {@code adequacy} chỉ có với {@code MINIMUM}: định mức tính cho trường, đang có, còn thiếu.
+     * Thiết bị thuộc danh mục tối thiểu hay không, xét với một trường.
+     * {@code status}: {@code MINIMUM} thuộc danh mục của cấp học của trường, {@code OTHER_LEVEL} thuộc cấp khác,
+     * {@code NOT_MINIMUM} ngoài danh mục tối thiểu, {@code SCHOOL_ITEM} thiết bị trường tự thêm.
+     * {@code adequacy} chỉ có khi là {@code MINIMUM}.
      */
     public record CatalogStandard(String status, String catalogCode, String catalogName, String typeName,
             String subjectName, String legalBasis, String schoolLevel, List<NormLine> norms, NormRow adequacy,
-            // Đơn vị tính của thiết bị — số cần có / đang có đọc kèm đơn vị ("100 Gam", không phải "100").
+            // Đơn vị tính của thiết bị.
             String unitName) {
     }
 
@@ -535,7 +502,7 @@ public class AdequacyService {
     }
 
     public Snapshot snapshot(Long schoolId, Long catalogId) {
-        // Tài khoản một cơ sở: số đang có và định mức của cơ sở đó; còn lại cả trường.
+        // Tài khoản một cơ sở thì tính theo cơ sở đó.
         Long campus = campusIn(schoolId, null);
         Integer current = jdbc.queryForObject("""
                 SELECT COALESCE(SUM(COALESCE(e.quantity, 1)), 0)::int FROM equipment e
@@ -554,9 +521,7 @@ public class AdequacyService {
         return new Snapshot(current == null ? 0 : current, required);
     }
 
-    // ------------------------------------------------------------------ nội bộ
-
-    /** Lớp học năm hiện hành của một trường: khối (số) và sĩ số. */
+    /** Một lớp học của năm học hiện hành: số khối và sĩ số. */
     record SchoolClass(int grade, Integer students) {
     }
 
@@ -564,31 +529,26 @@ public class AdequacyService {
             Integer classCount, Integer studentCount) {
     }
 
-    /** {@code schoolIds == null} là mọi trường; {@code campusId}: chỉ một cơ sở (null = cả trường). */
+    /** {@code schoolIds} null là mọi trường, {@code campusId} null là cả trường. */
     private List<SchoolAdequacy> compute(Set<Long> schoolIds, Long campusId) {
         List<SchoolAdequacy> result = new ArrayList<>();
         computeEach(schoolIds, campusId, result::add);
         return result;
     }
 
-    /** Vế lọc cơ sở trên phòng {@code roomIdExpr} (trống = cơ sở chính); rỗng khi không lọc. */
+    /** Vế SQL lọc theo cơ sở của phòng, rỗng khi không lọc. Không có phòng thì tính vào cơ sở chính. */
     private static String inCampus(String roomIdExpr, String schoolIdExpr, Long campusId) {
         return campusId == null ? "" : FacilityCounting.roomInCampusSql(roomIdExpr, schoolIdExpr,
                 String.valueOf(campusId.longValue()));
     }
 
-    /**
-     * Như {@link #compute}, nhưng giao từng trường cho {@code sink} ngay khi tính xong thay vì gom cả
-     * danh sách — phép tổng hợp toàn ngành chỉ cần giữ một trường một lúc.
-     */
+    /** Như {@link #compute} nhưng giao từng trường cho {@code sink} ngay khi tính xong. */
     private void computeEach(Set<Long> schoolIds, Long campusId, Consumer<SchoolAdequacy> sink) {
         if (schoolIds != null && schoolIds.isEmpty()) {
             return;
         }
-        // Một cơ sở (giai đoạn 3): lớp theo phòng học của lớp, giáo viên theo cơ sở của cán bộ, phòng bộ môn và thiết
-        // bị theo cơ sở của phòng (không phòng → cơ sở chính), đề xuất mua sắm thuộc cơ sở chính. Điều chỉnh chuẩn
-        // là của cả trường: thay thế / ngoài danh mục áp ở mọi cơ sở (đếm thiết bị của cơ sở), ĐỔI SỐ LƯỢNG chỉ áp
-        // ở cơ sở chính — số đã duyệt là cho cả trường, nhân nó lên từng cơ sở là đòi gấp đôi.
+        // Lọc theo một cơ sở: lớp theo phòng học của lớp, giáo viên theo cơ sở phân công, thiết bị theo phòng đang đặt,
+        // đề xuất mua sắm tính vào cơ sở chính. Điều chỉnh đổi số lượng là cho cả trường nên chỉ áp ở cơ sở chính.
         if (campusId != null) {
             Long school = campuses.schoolOfCampus(campusId);
             if (school == null || (schoolIds != null && !schoolIds.contains(school))) {
@@ -646,8 +606,7 @@ public class AdequacyService {
             }
         });
 
-        // Giáo viên theo môn (môn chính hoặc môn dạy) theo PHÂN CÔNG của năm học hiện hành (277; điểm trường của
-        // phân công) — và tổng số giáo viên cho thiết bị dùng chung.
+        // Số giáo viên theo môn lấy từ phân công của năm học hiện hành, kèm tổng số giáo viên của trường.
         Map<Long, Map<Long, Integer>> teachers = new HashMap<>();
         Map<Long, Integer> allTeachers = new HashMap<>();
         jdbc.query("""
@@ -673,8 +632,7 @@ public class AdequacyService {
                     allTeachers.put(rs.getLong("school_id"), rs.getInt("n"));
                 });
 
-        // Phòng bộ môn theo môn (100) — cho định mức "tính cho 01 phòng học bộ môn". Phòng được tính theo
-        // FacilityCounting: còn dùng, không ngừng sử dụng, đã xác nhận.
+        // Phòng bộ môn theo môn, chỉ tính phòng thoả FacilityCounting.COUNTED_ROOM.
         Map<Long, Map<Long, Integer>> subjectRooms = new HashMap<>();
         jdbc.query("""
                 SELECT r.school_id, r.subject_id, count(*) AS n FROM rooms r
@@ -701,18 +659,15 @@ public class AdequacyService {
             }
         });
         Map<Long, Map<Long, Integer>> proposedByCatalog = new HashMap<>();
-        jdbc.query("""
-                SELECT p.school_id, l.catalog_id, SUM(l.quantity)::int AS n
-                FROM purchase_proposals p JOIN purchase_proposal_lines l ON l.proposal_id = p.id
-                WHERE p.status IN ('PENDING', 'APPROVED', 'COMPLETED') AND p.intake_id IS NULL%s%s
-                GROUP BY 1, 2""".formatted(ids == null ? "" : " AND p.school_id IN (" + ids + ")", proposalCampus),
+        // Số đang đề xuất, đã trừ phần nhập về (xem ProposedQuantity).
+        jdbc.query(ProposedQuantity.sql("'PENDING', 'APPROVED', 'COMPLETED'",
+                        (ids == null ? "" : " AND p.school_id IN (" + ids + ")") + proposalCampus),
                 rs -> {
             proposedByCatalog.computeIfAbsent(rs.getLong("school_id"), k -> new HashMap<>())
                     .merge(rs.getLong("catalog_id"), rs.getInt("n"), Integer::sum);
         });
 
-        // Điều chỉnh chuẩn kiểu cũ (154) đã bỏ cùng bảng của nó (285): không thiết bị nào "được điều chỉnh" theo
-        // quy định cũ, không dòng điều chỉnh cũ nào. Điều chỉnh của trường nay đi qua school_norm_adjustments (279).
+        // Điều chỉnh của trường lưu ở school_norm_adjustments và do YearAdequacyService tính, ở đây luôn rỗng.
         Map<String, Set<Long>> adjustableByLevel = Map.of();
         Map<Long, Map<Long, Adjustment>> adjustments = Map.of();
 
@@ -723,15 +678,14 @@ public class AdequacyService {
             Context ctx = new Context(s, own, LEVEL_GRADES.getOrDefault(s.levelCode(), new int[0]),
                     teachers.getOrDefault(s.id(), Map.of()), allTeachers.getOrDefault(s.id(), 0),
                     subjectRooms.getOrDefault(s.id(), Map.of()));
-            // Dữ liệu nền theo môn: mỗi môn của danh mục cấp này, trường có mấy giáo viên, mấy phòng, và có
-            // bao nhiêu dòng tính theo giáo viên / theo phòng.
+            // Với mỗi môn: số dòng định mức tính theo giáo viên và theo phòng.
             Map<Long, int[]> subjectUse = new LinkedHashMap<>();
             Map<Long, String> subjectNames = new HashMap<>();
             Map<Long, Integer> eqCatalog = byCatalog.getOrDefault(s.id(), Map.of());
             Map<Long, Integer> eqType = byType.getOrDefault(s.id(), Map.of());
             Map<Long, Integer> proposed = proposedByCatalog.getOrDefault(s.id(), Map.of());
 
-            // Một dòng mỗi thiết bị: dòng định mức đòi nhiều nhất thắng.
+            // Mỗi thiết bị chỉ giữ một dòng, là dòng định mức cần nhiều nhất.
             Map<String, NormRow> rows = new LinkedHashMap<>();
             for (Map<String, Object> n : normsByLevel.getOrDefault(s.levelCode(), List.of())) {
                 Long catalogId = longOf(n.get("catalog_id"));
@@ -755,7 +709,7 @@ public class AdequacyService {
                     subjectNames.put(subjectId, (String) n.get("subject_name"));
                     if ("PER_TEACHER".equals(n.get("norm_basis"))) {
                         use[0]++;
-                    } else if ("PER_ROOM".equals(n.get("norm_basis"))) {
+                    } else if ("PER_ROOM".equals(n.get("norm_basis")) || "PER_ROOM_STUDENT".equals(n.get("norm_basis"))) {
                         use[1]++;
                     }
                 }
@@ -767,7 +721,8 @@ public class AdequacyService {
                         (String) n.get("grade_levels"), optional, required, have, prop, shortage, surplus,
                         optional ? "Tự chọn — chỉ trang bị phương án / môn trường đã chọn"
                                 : required != null && req.value() == null ? null : req.warning(),
-                        req.value(), current, catalogId != null && adjustable.contains(catalogId), adj);
+                        req.value(), current, catalogId != null && adjustable.contains(catalogId), adj,
+                        (String) n.get("unit_name"));
                 String key = catalogId != null ? "c" + catalogId : "n" + row.normId();
                 NormRow existing = rows.get(key);
                 if (existing == null || stronger(row, existing)) {
@@ -790,8 +745,7 @@ public class AdequacyService {
                 if (r.adjustment() != null) {
                     adjustedRows++;
                 }
-                // Dòng phụ lục không ghi số (vd. "Bàn để máy tính") chỉ để biết — không vào thống kê, kẻo
-                // trường nào cũng mang cờ "chưa tính được" vì một ô văn bản gốc để trống.
+                // Dòng phụ lục không ghi số và dòng tự chọn chỉ để xem, không vào thống kê.
                 if (!r.counted()) {
                     continue;
                 }
@@ -840,12 +794,12 @@ public class AdequacyService {
         }
     }
 
-    /** Số phải có sau điều chỉnh: đổi số lượng thì lấy số đã duyệt, cách khác giữ chuẩn Bộ. */
+    /** Số phải có sau điều chỉnh. Chỉ cách đổi số lượng làm thay đổi số này. */
     private static Integer effectiveRequired(Integer base, Adjustment adj) {
         return adj != null && "QUANTITY".equals(adj.method()) && adj.quantity() != null ? adj.quantity() : base;
     }
 
-    /** Thiết bị thay thế quy về thiết bị gốc: {@code ⌊số thay thế ÷ tỉ lệ⌋}. */
+    /** Quy đổi thiết bị thay thế về thiết bị gốc: số thay thế chia tỉ lệ, làm tròn xuống. */
     private static int substituted(Adjustment adj) {
         if (adj == null || "QUANTITY".equals(adj.method()) || adj.ratio() == null || adj.substituteCount() == 0) {
             return 0;
@@ -853,13 +807,13 @@ public class AdequacyService {
         return BigDecimal.valueOf(adj.substituteCount()).divide(adj.ratio(), 0, RoundingMode.FLOOR).intValue();
     }
 
-    /** Bỏ đệm tổng hợp — sau khi một đề nghị điều chỉnh được duyệt hoặc quy định đổi. */
+    /** Xoá cache của bản tổng hợp. */
     public void evictSummaries() {
         summaryGeneration.incrementAndGet();
         summaryCache.clear();
     }
 
-    /** Định mức của từng cấp học — đọc một lần cho mọi trường cùng cấp, đệm 60 giây. */
+    /** Định mức theo từng cấp học, cache 60 giây. */
     Map<String, List<Map<String, Object>>> normsByLevel() {
         Cached<Map<String, List<Map<String, Object>>>> hit = normsCache;
         if (hit != null && hit.fresh()) {
@@ -870,11 +824,15 @@ public class AdequacyService {
                 SELECT lv.code AS level_code, n.id, n.code, n.name, n.catalog_id, c.code AS catalog_code,
                        COALESCE(c.name, n.name) AS catalog_name, n.subject_id, sj.name AS subject_name,
                        sj.code AS subject_code, n.equipment_type_id, t.name AS type_name, n.norm_basis,
-                       n.min_quantity, n.basis_size, n.quantity_text, n.grade_levels, n.optional
+                       n.min_quantity, n.basis_size, n.quantity_text, n.grade_levels, n.optional,
+                       -- Đơn vị tính: của dòng phụ lục, không có thì của thiết bị chuẩn.
+                       COALESCE(nu.name, NULLIF(TRIM(n.unit_text), ''), cu.name) AS unit_name
                 FROM equipment_norms n
                 JOIN equipment_standards sd ON sd.id = n.standard_id AND sd.active
                 JOIN education_levels lv ON lv.id = sd.education_level_id
                 LEFT JOIN equipment_catalogs c ON c.id = n.catalog_id
+                LEFT JOIN units nu ON nu.id = n.unit_id
+                LEFT JOIN units cu ON cu.id = c.unit_id
                 LEFT JOIN subjects sj ON sj.id = n.subject_id
                 LEFT JOIN equipment_types t ON t.id = n.equipment_type_id
                 WHERE n.active AND (n.effective_to IS NULL OR n.effective_to > CURRENT_DATE)
@@ -885,7 +843,9 @@ public class AdequacyService {
         return byLevel;
     }
 
-    /** Dòng nào "đòi" hơn: dòng bắt buộc hơn dòng tự chọn, có số hơn không số, số lớn hơn số nhỏ. */
+    /**
+     * So hai dòng định mức của cùng thiết bị: dòng bắt buộc hơn dòng tự chọn, có số hơn không số, số lớn hơn số nhỏ.
+     */
     private static boolean stronger(NormRow a, NormRow b) {
         if (a.optional() != b.optional()) {
             return !a.optional();
@@ -899,9 +859,30 @@ public class AdequacyService {
     record Requirement(Integer value, String warning) {
     }
 
-    /** Dữ liệu của một trường mà phép tính một dòng định mức cần. */
+    /** Dữ liệu của một trường cần để tính một dòng định mức. */
     record Context(School school, List<SchoolClass> classes, int[] levelGrades,
             Map<Long, Integer> subjectTeachers, int teachers, Map<Long, Integer> subjectRooms) {
+
+        // equals của record so mảng theo tham chiếu nên phải viết lại để so theo nội dung.
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Context other && teachers == other.teachers && Objects.equals(school, other.school)
+                    && Objects.equals(classes, other.classes) && Arrays.equals(levelGrades, other.levelGrades)
+                    && Objects.equals(subjectTeachers, other.subjectTeachers)
+                    && Objects.equals(subjectRooms, other.subjectRooms);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(school, classes, Arrays.hashCode(levelGrades), subjectTeachers, teachers, subjectRooms);
+        }
+
+        @Override
+        public String toString() {
+            return "Context[school=" + school + ", classes=" + classes + ", levelGrades=" + Arrays.toString(levelGrades)
+                    + ", subjectTeachers=" + subjectTeachers + ", teachers=" + teachers + ", subjectRooms=" + subjectRooms
+                    + "]";
+        }
 
         Requirement required(Map<String, Object> n) {
             BigDecimal qty = (BigDecimal) n.get("min_quantity");
@@ -938,8 +919,8 @@ public class AdequacyService {
                     if (count > 0) {
                         yield new Requirement(times(qty, count), null);
                     }
-                    // Tiểu học: môn do giáo viên chủ nhiệm dạy thì số giáo viên chính là số lớp. Cấp
-                    // khác thì đoán bằng số lớp là bắt trường Sử 24 lớp mua 24 bộ cho vài giáo viên.
+                    // Môn tiểu học do giáo viên chủ nhiệm dạy thì số giáo viên là số lớp. Môn khác chưa khai giáo viên
+                    // thì không tính.
                     if (homeroomTaught(n)) {
                         Integer classCount = classCount(inGrades);
                         if (classCount != null) {
@@ -952,20 +933,28 @@ public class AdequacyService {
                 case "PER_ROOM" -> {
                     Long subject = n.get("subject_id") == null ? null : ((Number) n.get("subject_id")).longValue();
                     int rooms = subject == null ? 0 : subjectRooms.getOrDefault(subject, 0);
-                    // Chưa khai phòng của môn: vẫn đòi đủ cho MỘT phòng — danh mục là thứ trường phải có.
+                    // Chưa khai phòng của môn thì tính một phòng.
                     yield rooms > 0 ? new Requirement(times(qty, rooms), null)
                             : new Requirement(times(qty, 1), "Chưa khai phòng bộ môn của môn — tính một phòng");
+                }
+                case "PER_ROOM_STUDENT" -> {
+                    // Định mức mỗi học sinh trong một phòng (tính 45 học sinh), nhân với số phòng của môn.
+                    Long subject = n.get("subject_id") == null ? null : ((Number) n.get("subject_id")).longValue();
+                    int rooms = subject == null ? 0 : subjectRooms.getOrDefault(subject, 0);
+                    int perRoom = ceil(NormBasis.ROOM_STUDENTS, size);
+                    yield rooms > 0 ? new Requirement(times(qty, perRoom * rooms), null)
+                            : new Requirement(times(qty, perRoom), "Chưa khai phòng bộ môn của môn — tính một phòng");
                 }
                 default -> new Requirement(times(qty, 1), null);
             };
         }
 
-        /** Môn tiểu học do giáo viên chủ nhiệm dạy (không phải môn có giáo viên chuyên). */
+        /** Môn tiểu học do giáo viên chủ nhiệm dạy. */
         private boolean homeroomTaught(Map<String, Object> n) {
             return "TH".equals(school.levelCode()) && HOMEROOM_SUBJECTS.contains((String) n.get("subject_code"));
         }
 
-        /** Số lớp áp dụng; chưa có lớp năm học hiện hành thì null — không lấy số nào khác. */
+        /** Số lớp áp dụng, null khi trường chưa có lớp trong năm học hiện hành. */
         private Integer classCount(List<SchoolClass> inGrades) {
             return classes.isEmpty() ? null : inGrades.size();
         }

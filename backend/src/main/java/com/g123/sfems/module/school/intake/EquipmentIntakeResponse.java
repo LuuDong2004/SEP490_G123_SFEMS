@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Hình dạng trên đường truyền của một phiếu nhập, kèm các dòng của nó. */
+/** Phiếu ghi tăng trả về giao diện, kèm các dòng và hoá đơn. */
 public record EquipmentIntakeResponse(
         Long id,
         String code,
@@ -33,7 +33,7 @@ public record EquipmentIntakeResponse(
         RefSummary originSource,
         String originNote,
         RefSummary schoolYear,
-        /** Phiếu nghiệp vụ đã sinh ra phiếu này; null = lập tay. */
+        /** Phiếu nghiệp vụ đã sinh ra phiếu này, null là lập tay. */
         Source source,
         RefSummary acquisitionMethod,
         Integer warrantyMonths,
@@ -46,27 +46,24 @@ public record EquipmentIntakeResponse(
         String returnNote,
         String rejectReason,
         List<Line> lines,
-        /** Tổng của phiếu, tính ở server để mọi màn hình nói cùng một con số. */
+        /** Các số tổng tính ở server để màn hình không phải tự cộng. */
         Integer lineCount,
         Integer totalReceived,
         BigDecimal totalAmount,
         Integer generatedCount,
         Instant createdAt,
         Instant updatedAt,
-        /** Người lập phiếu — {@code code} là tên đăng nhập, {@code name} là họ tên; null nếu tài khoản đã bị xoá. */
+        /** Người lập phiếu, null nếu tài khoản đã bị xoá. */
         RefSummary createdBy,
         Map<String, Object> details,
         @JsonProperty("_can") Map<String, Boolean> can,
         @JsonProperty("_actions") Set<String> actions,
-        /** Hoá đơn (chứng từ) của phiếu (254); dòng chỉ tới hoá đơn của nó qua {@code Line.documentId}. */
+        /** Hoá đơn của phiếu, dòng trỏ tới qua {@code Line.documentId}. */
         List<Document> documents,
-        /**
-         * Số LOẠI thiết bị: thiết bị danh mục khác nhau (một thiết bị tách hai đơn giá vẫn là một loại) — danh sách và
-         * màn chi tiết đếm loại, không đếm dòng (trưởng nhóm 15/11/2026).
-         */
+        /** Số loại thiết bị khác nhau. Một thiết bị tách hai đơn giá vẫn là một loại. */
         Integer kindCount) {
 
-    /** Một hoá đơn của phiếu (254). */
+    /** Một hoá đơn của phiếu. */
     public record Document(Long id, Integer docNo, String supplier, String taxCode, String documentNo, LocalDate documentDate,
             FundingSource fundingSource, String fundingNote, RefSummary acquisitionMethod, String acquisitionNote, String contact) {
 
@@ -77,18 +74,11 @@ public record EquipmentIntakeResponse(
         }
     }
 
-    /** Phiếu nguồn: {@code resource} là tên tài nguyên (đường dẫn màn chi tiết suy ra từ nó). */
+    /** Phiếu nguồn. {@code resource} là tên resource, giao diện dùng để dẫn sang màn chi tiết. */
     public record Source(String resource, Long id, String code) {
     }
 
-    /**
-     * Một dòng phiếu.
-     *
-     * <p>{@code trackingType} là của NHÓM THIẾT BỊ chứ không phải của dòng, và
-     * nó đi kèm vì màn hình phải nói trước dòng này sẽ sinh ra 50 hồ sơ tài sản
-     * hay chỉ cộng 50 vào tồn kho. Hỏi lại danh mục cho từng dòng để biết điều
-     * đó là một vòng request cho một chữ.
-     */
+    /** Một dòng phiếu. {@code trackingType} cho biết dòng sinh từng hồ sơ hay một hồ sơ mang cả số lượng. */
     public record Line(
             Long id,
             Integer lineNo,
@@ -106,8 +96,7 @@ public record EquipmentIntakeResponse(
             RefSummary room,
             Integer generatedCount,
             Map<String, Object> details,
-            // Khai riêng của dòng (null = theo đầu phiếu) — để màn hình phân biệt được đâu là
-            // giá trị riêng, đâu là mặc định.
+            // Giá trị riêng của dòng, null là theo đầu phiếu.
             String supplier,
             String documentNo,
             LocalDate documentDate,
@@ -120,19 +109,19 @@ public record EquipmentIntakeResponse(
             String manufacturer,
             String otherInfo,
             LocalDate expiryDate,
-            // Quy cách bao bì và số lượng vào sổ sau quy đổi, theo đơn vị của thiết bị.
+            // Quy cách bao bì và số lượng sau quy đổi, theo đơn vị của thiết bị.
             RefSummary packUnit,
             BigDecimal packSize,
             BigDecimal stockQuantity,
-            // Số serial khai lúc nhận hàng (thiết bị từng cái), theo thứ tự cấp cho thiết bị sinh ra.
+            // Số serial theo thứ tự từng cái.
             List<String> serialNumbers,
-            // Phòng nhận riêng của từng cái theo vị trí; null = theo phòng nhận của dòng.
+            // Phòng nhận của từng cái theo vị trí, null là theo phòng nhận của dòng.
             List<Long> unitRoomIds,
             List<String> unitModels,
             List<String> unitManufacturers,
             List<Integer> unitWarrantyMonths,
             List<String> unitOtherInfos,
-            // Hoá đơn của dòng (254).
+            // Hoá đơn của dòng.
             Long documentId) {
 
         static Line from(EquipmentIntakeLine line) {
@@ -184,11 +173,10 @@ public record EquipmentIntakeResponse(
         School school = item.getSchool();
         List<Line> lines = item.getLines().stream().map(Line::from).toList();
 
-        // Cộng số lượng chỉ có nghĩa khi mọi dòng cùng đơn vị tính: 2 cái + 200 gam không phải "202" (test 15/11/2026,
-        // B06) — khác đơn vị thì null, màn hình không ghi tổng số lượng.
+        // Chỉ cộng số lượng khi mọi dòng cùng đơn vị tính, khác đơn vị thì để null.
         boolean oneUnit = lines.stream().map(l -> l.unit() == null ? null : l.unit().id()).distinct().count() <= 1;
         Integer totalReceived = oneUnit ? lines.stream().mapToInt(Line::receivedQuantity).sum() : null;
-        // Số HỒ SƠ đã sinh: thiết bị từng cái một hồ sơ mỗi cái, vật tư theo lô một hồ sơ cho cả dòng.
+        // Số hồ sơ đã sinh: quản lý từng cái thì mỗi cái một hồ sơ, vật tư tiêu hao thì cả dòng một hồ sơ.
         int generated = lines.stream()
                 .mapToInt(l -> l.generatedCount() == null ? 0 : l.trackingType() == TrackingType.SERIAL ? l.generatedCount()
                         : (l.generatedCount() > 0 ? 1 : 0))

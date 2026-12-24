@@ -3,25 +3,15 @@ package com.g123.sfems.domain.security.user;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
-/**
- * Whether an account may sign in, and why not if it may not.
- *
- * <p>Same wire convention as {@code BlogPostStatus}: the admin UI sends and
- * renders lower-case values, while the constants stay idiomatic Java.
- *
- * <p>Only {@link #ACTIVE} can authenticate. The distinction between the other
- * two is deliberate and visible to the person signing in: {@code INACTIVE} is
- * an administrative decision, {@code LOCKED} is a security one.
- */
+/** Trạng thái tài khoản, chỉ {@link #ACTIVE} đăng nhập được. API gửi và nhận dạng chữ thường. */
 public enum UserStatus {
 
-    /** The account can sign in. */
     ACTIVE("active"),
 
-    /** Deliberately switched off — someone who has left, or not started yet. */
+    /** Quản trị viên tắt, ví dụ người đã nghỉ việc. */
     INACTIVE("inactive"),
 
-    /** Suspended, e.g. after suspicious activity. Needs an admin to release. */
+    /** Khoá vì lý do an toàn, quản trị viên phải mở lại. */
     LOCKED("locked");
 
     private final String value;

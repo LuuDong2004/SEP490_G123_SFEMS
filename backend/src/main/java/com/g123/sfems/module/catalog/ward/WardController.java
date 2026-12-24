@@ -8,6 +8,7 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** API phường/xã {@code /api/wards}. */
 @RestController
 @RequestMapping("/api/wards")
 public class WardController extends CatalogController<Ward, CatalogRequest, CatalogPatchRequest> {

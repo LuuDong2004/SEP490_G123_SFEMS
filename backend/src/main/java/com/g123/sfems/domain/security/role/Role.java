@@ -18,14 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * A named bundle of {@link Permission}s.
- *
- * <p>Roles carry no authority of their own: nothing in the API checks for a
- * role name, only for the permission codes the role happens to grant. Adding a
- * capability to a job function is therefore a data change here rather than a
- * code change at every guarded endpoint.
- */
+/** Vai: một nhóm {@link Permission} có tên. API chỉ kiểm mã quyền, không kiểm tên vai. */
 @Entity
 @Table(name = "roles")
 public class Role {
@@ -34,7 +27,7 @@ public class Role {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Stable identifier, e.g. {@code ADMIN}. Referenced by the seed data. */
+    /** Mã vai, ví dụ {@code ADMIN}. Dữ liệu khởi tạo tham chiếu tới mã này. */
     @Column(nullable = false, length = 64, unique = true)
     private String code;
 
@@ -44,27 +37,16 @@ public class Role {
     @Column(length = 500)
     private String description;
 
-    /**
-     * Marks a role the application itself depends on.
-     *
-     * <p>The service refuses to delete a system role or change its code, so an
-     * admin tidying up the role list cannot leave the system with no way back
-     * in. The permissions it grants stay editable.
-     */
+    /** Vai có sẵn của hệ thống: không xoá, không đổi mã được, quyền thì vẫn sửa được. */
     @Column(name = "system_role", nullable = false)
     private boolean systemRole;
 
-    /**
-     * Loại tài khoản dùng vai này (docs/kien-truc/11 §11). Cố định từ lúc tạo; CSDL chặn gán vai cho tài khoản khác
-     * loại và gán quyền khác phạm vi (changelog 235).
-     */
+    /** Loại tài khoản dùng vai này, cố định từ lúc tạo. Database chặn gán vai cho tài khoản khác loại. */
     @Enumerated(EnumType.STRING)
     @Column(name = "role_type", nullable = false, length = 16, updatable = false)
     private UserType roleType;
 
-    // Eager: a role is essentially never useful without knowing what it grants
-    // — the token minted at login needs every permission of every role the user
-    // holds, and the role list view renders the count on each row.
+    // EAGER: đăng nhập cần mọi quyền của vai, danh sách vai cũng hiện số quyền trên từng dòng.
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "role_permissions",

@@ -25,6 +25,7 @@ import {
 } from "@/shared/ui/select";
 import { Separator } from "@/shared/ui/separator";
 import { ACTIONS, actionLabel, type ExplainResponse } from "@/domains/row-level-policy/types";
+import { humanizeResource } from "@/domains/permission/types";
 
 type SimulateResult = {
   allowed: boolean;
@@ -34,18 +35,10 @@ type SimulateResult = {
 };
 
 /**
- * The two operational tools, on the page where somebody already has the policy
- * in front of them.
- *
- * `Explain` answers "which rule is doing this". `Simulate` answers "why can
- * this person not see that record", and it answers in three values rather than
- * two — because `UNKNOWN` is both the commonest answer and the one nobody
- * guesses. It almost always means a null foreign key turning a whole branch
- * unknown, and unknown refuses the row.
- *
- * Both need `users:read` on top of the policy permission: simulating somebody
- * else's access is reading about somebody else. The panel simply does not
- * render for an account without it, because the endpoints would 403.
+ * Công cụ kiểm tra chính sách: "Giải thích" cho biết quy tắc nào đang áp dụng, "Thử" cho biết vì sao một người
+ * không thấy một bản ghi.
+ * Kết quả thử có ba giá trị. `UNKNOWN` thường do khoá ngoại null và cũng bị từ chối.
+ * Cần thêm quyền `users:read`, thiếu thì API trả 403 nên không hiện.
  */
 export function ExplainPanel({
   resource,
@@ -68,8 +61,7 @@ export function ExplainPanel({
 
   const { mutate: simulate, mutation } = useCustomMutation<SimulateResult>();
 
-  // Disabled until an account is chosen, so this is the empty-object sentinel
-  // far more often than not.
+  // Chưa chọn tài khoản thì query chưa chạy và trả về object rỗng.
   const explanation = customResult(explainResult?.data, "principal");
 
   function runSimulation() {
@@ -97,7 +89,7 @@ export function ExplainPanel({
         <CardTitle>Vì sao một người thấy những gì họ thấy</CardTitle>
         <CardDescription>
           Chọn một tài khoản để xem họ được thấy gì trên{" "}
-          <span className="font-mono">{resource}</span>. Nhập thêm mã số để kiểm
+          <span className="font-medium">{humanizeResource(resource)}</span>. Nhập thêm mã số để kiểm
           tra một dòng dữ liệu cụ thể.
         </CardDescription>
       </CardHeader>
@@ -105,7 +97,7 @@ export function ExplainPanel({
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1.5">
             <Label>Tài khoản</Label>
-            {/* Hàng nghìn tài khoản: tìm và tải theo trang ở máy chủ. */}
+            {/* Có hàng nghìn tài khoản nên tìm và tải theo trang từ backend. */}
             <div className="w-[13.75rem]">
               <AsyncCombobox<{ id: number; username: string }>
                 resource="users"
@@ -191,7 +183,7 @@ export function ExplainPanel({
               ))}
               <span className="text-muted-foreground">Phòng ban:</span>
               <span className="font-mono text-xs">
-                {explanation.principal.departmentId ?? "—"}
+                {explanation.principal.departmentId ?? <span className="font-sans">Không có</span>}
               </span>
             </div>
 
@@ -263,18 +255,9 @@ function RuleList({
                   {rule.source}
                 </span>
               </div>
-              {/*
-                The compiled form, not the JSON that was typed. Normalisation is
-                the part most likely to surprise whoever wrote the rule, so
-                showing the authored version here would be showing the wrong
-                thing.
-              */}
+              {/* Hiện điều kiện đã biên dịch, không phải JSON người dùng nhập. */}
               <code className="text-xs break-words">{rule.reads}</code>
-              {/*
-                Only when the two clauses differ. Repeating an identical
-                condition twice reads like a mistake in the rule rather than a
-                property of it.
-              */}
+              {/* Chỉ hiện khi điều kiện kiểm sau khi ghi khác điều kiện đọc. */}
               {rule.checks && (
                 <code className="text-muted-foreground text-xs break-words">
                   sau khi lưu: {rule.checks}

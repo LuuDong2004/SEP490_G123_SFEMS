@@ -5,24 +5,9 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/shared/lib/utils";
 
 /**
- * Status chip.
- *
- * The variants come in two families and they are not interchangeable:
- *
- *   - **Solid** (`default`) — a brand fill under its own foreground. One per
- *     screen at most; it reads as "this is the thing", which stops being true
- *     the moment a column is full of them.
- *   - **Subtle** (`success`, `warning`, `info`, `destructive`, `neutral`,
- *     `gold`) — a wash with a dark label of the same hue. This is the family a
- *     table column of statuses wants: legible at a glance, and quiet enough
- *     that fifty rows of them are still a table rather than a paint chart.
- *
- * A solid fill for every status is what makes a business list unreadable, so
- * the subtle family is the default answer and `default` is the exception.
- *
- * `dot` prefixes a filled circle in the chip's own colour. It is what carries
- * the status for anyone who cannot separate the hues — colour alone is never
- * the only signal, and the label is always there beside it.
+ * Nhãn trạng thái. Nhóm nền nhạt (`success`, `warning`, `info`, `destructive`, `neutral`, `gold`) dùng cho
+ * cột trạng thái của bảng, `default` nền đậm chỉ dùng khi cần nổi bật. `dot` thêm một chấm tròn cùng màu
+ * phía trước.
  */
 const badgeVariants = cva(
   [
@@ -47,10 +32,11 @@ const badgeVariants = cva(
         warning:
           "border-transparent bg-warning-subtle text-warning-text [a&]:hover:bg-warning-subtle/70",
         info: "border-transparent bg-info-subtle text-info-text [a&]:hover:bg-info-subtle/70",
+        // Phiếu bị người duyệt trả về.
+        returned: "border-transparent bg-returned-subtle text-returned-text [a&]:hover:bg-returned-subtle/70",
         destructive:
           "border-transparent bg-destructive-subtle text-destructive-text [a&]:hover:bg-destructive-subtle/70",
-        // The one loud red, for a count that has to be seen from across the
-        // room — an unread badge on the bell, not a status in a column.
+        // Đỏ đậm cho số đếm cần chú ý, ví dụ số chưa đọc trên chuông.
         solidDestructive:
           "border-transparent bg-destructive text-destructive-foreground",
         gold: "border-transparent bg-gold-subtle text-gold-text",
@@ -69,7 +55,7 @@ const badgeVariants = cva(
   }
 );
 
-/** The dot's fill, per variant — the saturated step of the chip's own hue. */
+/** Màu của chấm tròn theo từng kiểu. */
 const DOT_COLOR: Record<string, string> = {
   default: "bg-primary-foreground",
   secondary: "bg-neutral",
@@ -94,7 +80,7 @@ function Badge({
 }: React.ComponentProps<"span"> &
   VariantProps<typeof badgeVariants> & {
     asChild?: boolean;
-    /** Prefix a filled dot in this chip's colour. */
+    /** Thêm chấm tròn cùng màu phía trước. */
     dot?: boolean;
   }) {
   const Comp = asChild ? Slot : "span";
@@ -105,9 +91,7 @@ function Badge({
       className={cn(badgeVariants({ variant, size }), className)}
       {...props}
     >
-      {/* `asChild` hands the whole chip to a single element — a link, a
-          button — so there is nowhere to put a sibling dot without breaking
-          Slot's one-child contract. */}
+      {/* `asChild` chỉ nhận một phần tử con nên không thêm được chấm tròn. */}
       {dot && !asChild && (
         <span
           aria-hidden

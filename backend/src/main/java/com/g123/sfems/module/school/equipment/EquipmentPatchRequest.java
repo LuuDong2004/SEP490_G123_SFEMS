@@ -16,14 +16,13 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Map;
 
-/** Payload sửa thiết bị. {@code null} là để nguyên; {@code specs} gửi lên là thay cả bộ. */
+/** Body sửa thiết bị. Ô null là giữ nguyên. */
 public record EquipmentPatchRequest(
-        @Size(min = 1, message = "Mã thiết bị không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã thiết bị")
         @Text(value = FieldRule.CODE, label = "Mã thiết bị")
         String code,
-        @Size(min = 1, message = "Tên thiết bị không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên thiết bị")
         @Text(value = FieldRule.NAME, label = "Tên thiết bị", max = 200, min = 2)
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
@@ -40,8 +39,6 @@ public record EquipmentPatchRequest(
         String model,
         @Text(value = FieldRule.SHORT_TEXT, label = "Hãng sản xuất", max = 100)
         String manufacturer,
-        @Text(value = FieldRule.NOTE, label = "Thông tin khác")
-        String otherInfo,
         IdRef unit,
         @Num(value = NumberRule.DECIMAL_QUANTITY, label = "Số lượng")
         BigDecimal quantity,
@@ -58,17 +55,13 @@ public record EquipmentPatchRequest(
         LocalDate purchaseDate,
         @Num(value = NumberRule.MONEY, label = "Nguyên giá")
         BigDecimal originalValue,
-        @Num(value = NumberRule.MONEY, label = "Giá trị còn lại")
-        BigDecimal remainingValue,
         @DateValue(value = DateRule.ANY, label = "Hạn bảo hành")
         LocalDate warrantyExpiry,
-        // Hạn sử dụng — chỉ vật tư tiêu hao, hoá chất.
+        // Chỉ dùng cho vật tư tiêu hao, hoá chất.
         @DateValue(value = DateRule.ANY, label = "Hạn sử dụng")
         LocalDate expiryDate,
         IdRef room,
         IdRef manager,
         EquipmentCondition condition,
-        AssetStatus status,
-        IdRef config,
-        Map<String, String> specs) implements SchoolOwnedInput {
+        AssetStatus status) implements SchoolOwnedInput {
 }

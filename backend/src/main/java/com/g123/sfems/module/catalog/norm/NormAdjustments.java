@@ -9,17 +9,10 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Luật thuần của điều chỉnh một dòng danh mục tối thiểu (changelog 276) — không chạm CSDL, để kiểm riêng được:
- * <ul>
- *   <li>{@link #checkReduce}: định mức sau giảm phải ÍT HƠN định mức gốc;</li>
- *   <li>{@link #suggest}: đọc câu ghi chú của phụ lục, đoán kiểu điều chỉnh — chỉ là gợi ý, form có nút "Dùng gợi ý",
- *       không tự áp.</li>
- * </ul>
- */
+/** Kiểm và gợi ý điều chỉnh của một dòng danh mục tối thiểu, không truy cập database. */
 public final class NormAdjustments {
 
-    /** Gợi ý từ ghi chú. {@code kind == null}: ghi chú không có câu điều chỉnh nào nhận ra được. */
+    /** Gợi ý từ ghi chú, {@code kind == null} là không nhận ra câu điều chỉnh nào. */
     public record Suggestion(AdjustKind kind, BigDecimal quantity, NormBasis basis, Integer basisSize, String condition,
             String substituteText, Boolean substituteRequired, String group, Integer groupPick, String basisText) {
 
@@ -27,11 +20,11 @@ public final class NormAdjustments {
     }
 
     /**
-     * Độ "lớn" của đối tượng tính: một học sinh < một lớp / một giáo viên / một phòng < cả trường. Đổi sang đối tượng
-     * lớn hơn với số không nhiều hơn là giảm; đổi ngang (lớp → giáo viên) không so được.
+     * Thứ bậc của đối tượng tính. Đổi sang đối tượng bậc cao hơn với số không nhiều hơn là giảm, cùng bậc thì không so được.
      */
     private static final Map<NormBasis, Integer> RANK = Map.of(
             NormBasis.PER_STUDENT, 0,
+            NormBasis.PER_ROOM_STUDENT, 0,
             NormBasis.PER_CLASS, 1,
             NormBasis.PER_TEACHER, 1,
             NormBasis.PER_ROOM, 1,
@@ -39,14 +32,18 @@ public final class NormAdjustments {
 
     private static final Map<NormBasis, String> PER = Map.of(
             NormBasis.PER_STUDENT, "học sinh",
+            NormBasis.PER_ROOM_STUDENT, "học sinh trong phòng bộ môn",
             NormBasis.PER_CLASS, "lớp",
             NormBasis.PER_TEACHER, "giáo viên",
             NormBasis.PER_ROOM, "phòng bộ môn",
             NormBasis.PER_SCHOOL, "trường");
 
-    /** "01 bộ/02HS", "1 bộ/2 HS", "01/2HS", "01 bộ/ lớp", "01 cái/5 lớp". */
+    /**
+     * Khớp "01 bộ/02HS", "1 bộ/2 HS", "01/2HS", "01 bộ/ lớp", "01 cái/5 lớp". Dùng lượng từ chiếm hữu để không thử lui,
+     * gọi qua {@link #findRatio}.
+     */
     private static final Pattern RATIO = Pattern.compile(
-            "(\\d+)\\s*(?:[\\p{L}]+\\s*)?/\\s*(\\d+)?\\s*(HS|học sinh|lớp|GV|giáo viên|phòng|trường)",
+            "(\\d++)\\s*+(?:\\p{L}++\\s*+)?/\\s*+(\\d++)?\\s*+(HS|học sinh|lớp|GV|giáo viên|phòng|trường)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private static final Pattern NOT_READY = Pattern.compile("chưa có điều kiện",
@@ -61,16 +58,46 @@ public final class NormAdjustments {
     private static final Pattern SHARED = Pattern.compile("(?:dùng|sử dụng) chung",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
-    private static final Pattern CHOOSE = Pattern.compile("(?:lựa )?chọn\\s+0*(\\d+)\\s+trong\\s+0*(\\d+)\\s*([^.;,()\\n]*)",
+    // Lượng từ chiếm hữu để không thử lui giữa các đoạn.
+    private static final Pattern CHOOSE = Pattern.compile("(?:lựa )?chọn\\s++(\\d++)\\s++trong\\s++(\\d++)\\s*+([^.;,()\\n]*+)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private NormAdjustments() {
     }
 
     /**
-     * Định mức sau giảm ({@code quantity} / {@code size} {@code basis}) phải ít hơn định mức gốc. Cùng đối tượng thì so
-     * tỉ lệ (1 bộ / 2 HS &lt; 1 bộ / 1 HS); đối tượng lớn hơn (lớp → trường) thì số không được nhiều hơn; đổi ngang không
-     * nhận.
+     * Như {@code RATIO.matcher(text).find(from)} nhưng chỉ thử ở đầu mỗi dãy chữ số. Kết quả như find() mà không mất thời
+     * gian bậc hai trên dãy số dài.
+     */
+    private static Matcher findRatio(String text, int from) {
+        Matcher m = RATIO.matcher(text);
+        for (int i = from; i < text.length(); i++) {
+            if (asciiDigit(text.charAt(i)) && (i == from || !asciiDigit(text.charAt(i - 1)))) {
+                m.region(i, text.length());
+                if (m.lookingAt()) {
+                    return m;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean asciiDigit(char c) {
+        return c >= '0' && c <= '9';
+    }
+
+    /** Bỏ các ký tự trong {@code chars} ở cuối chuỗi. Không dùng regex "[,:)]+$" vì bị thử lui bậc hai. */
+    private static String stripTrailing(String s, String chars) {
+        int end = s.length();
+        while (end > 0 && chars.indexOf(s.charAt(end - 1)) >= 0) {
+            end--;
+        }
+        return s.substring(0, end);
+    }
+
+    /**
+     * Định mức sau giảm phải ít hơn định mức gốc. Cùng đối tượng thì so tỉ lệ (1 bộ / 2 HS &lt; 1 bộ / 1 HS).
+     * Đổi sang đối tượng lớn hơn (lớp → trường) thì số không được nhiều hơn, đổi ngang thì không nhận.
      */
     public static void checkReduce(BigDecimal baseQuantity, NormBasis baseBasis, Integer baseSize,
             BigDecimal quantity, NormBasis basis, Integer size) {
@@ -78,13 +105,13 @@ public final class NormAdjustments {
             throw new FieldValidationException("adjustment.kind", "Dòng chưa ghi số lượng cần có — không giảm được");
         }
         if (quantity == null || quantity.signum() <= 0) {
-            throw new FieldValidationException("adjustment.quantity", "Nhập số còn lại");
+            throw new FieldValidationException("adjustment.quantity", "Vui lòng nhập số còn lại");
         }
         if (basis == null) {
-            throw new FieldValidationException("adjustment.basis", "Chọn đối tượng");
+            throw new FieldValidationException("adjustment.basis", "Vui lòng chọn đối tượng");
         }
         if (size == null || size < 1) {
-            throw new FieldValidationException("adjustment.basisSize", "Nhập số đối tượng");
+            throw new FieldValidationException("adjustment.basisSize", "Vui lòng nhập số đối tượng");
         }
         NormBasis from = baseBasis == null ? NormBasis.PER_SCHOOL : baseBasis;
         int fromSize = baseSize == null || baseSize < 1 ? 1 : baseSize;
@@ -105,7 +132,7 @@ public final class NormAdjustments {
         }
     }
 
-    /** Đọc câu ghi chú của phụ lục, đoán kiểu điều chỉnh. Không nhận ra thì {@link Suggestion#NONE}. */
+    /** Đoán kiểu điều chỉnh từ ghi chú của phụ lục, không nhận ra thì trả {@link Suggestion#NONE}. */
     public static Suggestion suggest(String note) {
         if (note == null || note.isBlank()) {
             return Suggestion.NONE;
@@ -113,8 +140,8 @@ public final class NormAdjustments {
         String text = note.replaceAll("\\s+", " ").trim();
         Matcher notReady = NOT_READY.matcher(text);
         if (notReady.find()) {
-            Matcher ratio = RATIO.matcher(text);
-            if (ratio.find(notReady.end())) {
+            Matcher ratio = findRatio(text, notReady.end());
+            if (ratio != null) {
                 return new Suggestion(AdjustKind.REDUCE, new BigDecimal(ratio.group(1)).stripTrailingZeros(),
                         basisOf(ratio.group(3)), ratio.group(2) == null ? 1 : Integer.valueOf(ratio.group(2)),
                         conditionOf(text, notReady), null, null, null, null, text);
@@ -133,7 +160,7 @@ public final class NormAdjustments {
         }
         Matcher replace = REPLACE.matcher(text);
         if (replace.find()) {
-            String by = replace.group(1).trim().replaceAll("[,:)]+$", "").trim();
+            String by = stripTrailing(replace.group(1).trim(), ",:)").trim();
             return new Suggestion(AdjustKind.SUBSTITUTE, null, null, null, null, capitalize(by), true, null, null, text);
         }
         if (SHARED.matcher(text).find()) {

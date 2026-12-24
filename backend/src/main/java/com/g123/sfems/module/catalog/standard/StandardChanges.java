@@ -17,12 +17,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * So dòng phụ lục của một bộ với bộ trước nó: thêm / đổi / bỏ. Bộ nháp so ngay để xem trước; lúc áp dụng thì ghi lại
- * ({@code equipment_standard_changes}) để về sau tra "văn bản X đã đổi những gì".
- *
- * <p>Ghép dòng theo NỘI DUNG chứ không theo mã: bản nháp có thể thay cả môn bằng cách đọc văn bản (.docx), mã dòng
- * khi đó sinh lại. Trong cùng một môn: giống hệt mọi phần thông tư quy định → không đổi; cùng tên + chủ đề, rồi cùng tên
- * → đổi; còn lại là thêm (bộ này) / bỏ (bộ trước).
+ * So dòng phụ lục của một bộ với bộ trước nó, và ghi kết quả vào {@code equipment_standard_changes} lúc áp dụng.
+ * Ghép dòng theo nội dung chứ không theo mã, vì bản nháp đọc từ tệp Word sẽ sinh mã mới. Trong cùng một môn: giống hệt
+ * là không đổi, cùng tên + chủ đề rồi cùng tên là đổi, còn lại là thêm hoặc bỏ.
  */
 @Component
 class StandardChanges {
@@ -33,7 +30,7 @@ class StandardChanges {
         this.jdbc = jdbc;
     }
 
-    /** Một dòng phụ lục, chỉ những phần thông tư quy định (không mã, không thứ tự). */
+    /** Một dòng phụ lục, chỉ gồm những phần thông tư quy định. */
     private record Row(long id, Long subjectId, String subjectName, String name, String topic, String purpose,
             String description, String quantityText, BigDecimal minQuantity, String normBasis, Integer basisSize,
             String gradeLevels, Long unitId, String unitText, boolean forTeacher, boolean forStudent, boolean optional,
@@ -48,7 +45,7 @@ class StandardChanges {
         }
     }
 
-    /** Kết quả so: danh sách để hiện / ghi, và id các dòng của bộ này đã thêm hoặc đổi (để gắn căn cứ). */
+    /** Danh sách thay đổi, id các dòng đã thêm / đổi để gắn căn cứ, và cặp dòng mới → dòng cũ của các dòng đổi. */
     record Diff(List<StandardChange> changes, List<Long> touchedNormIds, Map<Long, Long> pairs) {
 
         Diff(List<StandardChange> changes, List<Long> touchedNormIds) {
@@ -66,7 +63,7 @@ class StandardChanges {
 
         List<StandardChange> changes = new ArrayList<>();
         List<Long> touched = new ArrayList<>();
-        // Dòng đổi: id dòng của bộ này → id dòng tương ứng của bộ trước.
+        // id dòng của bộ này → id dòng tương ứng của bộ trước.
         Map<Long, Long> pairs = new LinkedHashMap<>();
         for (Long subject : subjects) {
             List<Row> rows = nowBySubject.getOrDefault(subject, List.of());
@@ -95,7 +92,7 @@ class StandardChanges {
                 touched.add(r.id());
             }
             for (Row o : olds) {
-                // Dòng bị bỏ mang id dòng của BỘ TRƯỚC: màn danh mục mở lại được nội dung cũ của nó.
+                // Dòng bị bỏ mang id dòng của bộ trước để màn danh mục mở lại được nội dung cũ.
                 changes.add(new StandardChange("REMOVED", o.subjectId(), o.subjectName(), o.id(), o.name(), o.topic(),
                         null, quantity(o), null));
             }
@@ -103,7 +100,7 @@ class StandardChanges {
         return new Diff(changes, touched, pairs);
     }
 
-    /** Ghi danh sách lúc áp dụng — thay danh sách cũ nếu có. */
+    /** Ghi danh sách lúc áp dụng, thay danh sách cũ nếu có. */
     void record(long standardId, List<StandardChange> changes) {
         jdbc.update("DELETE FROM equipment_standard_changes WHERE standard_id = ?", standardId);
         int order = 0;
@@ -117,7 +114,7 @@ class StandardChanges {
         }
     }
 
-    /** Danh sách đã ghi; {@code null} khi bộ chưa có (chưa áp dụng, hoặc áp dụng trước khi có bảng này). */
+    /** Danh sách đã ghi, {@code null} khi bộ chưa có. */
     List<StandardChange> recorded(long standardId) {
         Integer count = jdbc.queryForObject("SELECT count(*) FROM equipment_standard_changes WHERE standard_id = ?",
                 Integer.class, standardId);
@@ -136,7 +133,7 @@ class StandardChanges {
                 standardId);
     }
 
-    /** Gắn văn bản sửa đổi làm căn cứ cho các dòng đã thêm / đổi. */
+    /** Gắn văn bản sửa đổi làm căn cứ cho các dòng {@code normIds}. */
     void tagSource(List<Long> normIds, long documentId) {
         for (Long id : normIds) {
             jdbc.update("UPDATE equipment_norms SET source_document_id = ?, updated_at = now() WHERE id = ?", documentId, id);
@@ -169,7 +166,7 @@ class StandardChanges {
         return map;
     }
 
-    /** Những phần thông tư quy định mà hai dòng khác nhau, bằng chữ cho người đọc. */
+    /** Tên các phần mà hai dòng khác nhau. */
     private static List<String> diffFields(Row a, Row b) {
         List<String> out = new ArrayList<>();
         if (!a.nameKey().equals(b.nameKey())) {
@@ -187,7 +184,7 @@ class StandardChanges {
         if (!same(a.description(), b.description())) {
             out.add("mô tả");
         }
-        // Đã đọc ra con số thì so con số + cách tính; nguyên văn ("05/GV" / "5/GV") chỉ so khi cả hai không có số.
+        // Đã có con số thì so con số và cách tính, chỉ so nguyên văn ("05/GV" / "5/GV") khi cả hai không có số.
         boolean rawOnly = a.minQuantity() == null && b.minQuantity() == null;
         if ((rawOnly && !same(a.quantityText(), b.quantityText())) || !sameNumber(a.minQuantity(), b.minQuantity())
                 || !Objects.equals(a.normBasis(), b.normBasis()) || !Objects.equals(size(a), size(b))
@@ -197,7 +194,7 @@ class StandardChanges {
         if (!same(a.gradeLevels(), b.gradeLevels())) {
             out.add("khối lớp");
         }
-        // Đơn vị: cả hai đã gắn danh mục đơn vị thì so mã; chữ đơn vị chỉ là bản ghi kèm (dữ liệu cũ có, đọc .docx thì không).
+        // Hai bên đều gắn đơn vị trong danh mục thì so id, không so chữ.
         boolean unitSame = a.unitId() != null && b.unitId() != null ? a.unitId().equals(b.unitId())
                 : Objects.equals(a.unitId(), b.unitId()) && same(a.unitText(), b.unitText());
         if (!unitSame) {
@@ -229,12 +226,13 @@ class StandardChanges {
         }
     }
 
-    /** Phần số lượng đọc được: "1 × lớp ÷ 2 · lớp 1, 2 · tự chọn". */
+    /** Phần số lượng để hiện, ví dụ "1 × lớp ÷ 2 · lớp 1, 2 · tự chọn". */
     private static String quantity(Row r) {
         String q = r.minQuantity() == null ? (r.quantityText() == null ? "?" : r.quantityText().trim())
                 : r.minQuantity().stripTrailingZeros().toPlainString();
         String b = r.normBasis() == null ? "" : switch (r.normBasis()) {
             case "PER_ROOM" -> " × phòng";
+            case "PER_ROOM_STUDENT" -> " × HS/phòng";
             case "PER_TEACHER" -> " × GV";
             case "PER_CLASS" -> " × lớp";
             case "PER_STUDENT" -> " × HS";
@@ -254,15 +252,14 @@ class StandardChanges {
     }
 
     /**
-     * Hai bản chép một văn bản (thông tư gốc, văn bản hợp nhất, mỗi nơi đăng một bản) lệch nhau ở thứ không phải nội dung:
-     * khoảng trắng, xuống dòng, dấu câu, gạch đầu dòng ("a) …" / "- …"), kiểu đặt dấu thanh ("hoà" / "hòa"), i / y
-     * ("lí" / "lý"), lỗi gõ dấu ("bằng" / "bảng"). So nội dung chữ dài trên dạng không dấu, chỉ chữ và số.
+     * Các bản chép của cùng một văn bản hay lệch khoảng trắng, dấu câu, kiểu đặt dấu thanh ("hoà" / "hòa"), i / y và lỗi gõ
+     * dấu, nên so chữ dài trên dạng không dấu, chỉ chữ và số.
      */
     private static String squashSpace(String s) {
         return squash(s);
     }
 
-    /** Không dấu, i = y, chỉ chữ và số — để ghép tên / chủ đề và so chữ giữa hai bản chép. */
+    /** Bỏ dấu, coi y là i, chỉ giữ chữ và số. */
     private static String squash(String s) {
         if (s == null) {
             return "";

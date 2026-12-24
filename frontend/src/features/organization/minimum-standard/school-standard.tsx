@@ -1,12 +1,12 @@
 import { usePersistentState } from "@/shared/hooks/use-persistent-state";
-import { useNotification } from "@refinedev/core";
+import { useCan, useNotification } from "@refinedev/core";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, CircleAlert, CircleCheck, CircleHelp, DoorOpen, Eye, EyeOff, FileSpreadsheet, FileText, GraduationCap, ListChecks, Loader2, PackagePlus, Printer, Settings, Users } from "lucide-react";
-import { useCallback, useState, type ReactNode } from "react";
+import { ArrowLeft, CircleAlert, CircleCheck, CircleHelp, DoorOpen, Eye, EyeOff, FileSpreadsheet, FileText, GraduationCap, ListChecks, Loader2, PackagePlus, Settings, ShoppingCart, Users } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { PrintSheet, type PrintSheetProps } from "@/shared/components/print/print-sheet";
 import { AdequacyReportDialog, reportTitle } from "./adequacy-report";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { kyInstance, DOWNLOAD_TIMEOUT } from "@/shared/api/data";
 import { StatTile } from "@/shared/components/charts/charts";
@@ -15,8 +15,9 @@ import { usePerspective } from "@/shared/hooks/use-perspective";
 import { errorMessage } from "@/shared/lib/api-error";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Skeleton } from "@/shared/ui/skeleton";
-import type { SchoolAdequacy, StandardInputs } from "@/domains/procurement/types";
+import type { NormRow, SchoolAdequacy, StandardInputs } from "@/domains/procurement/types";
 
 import { AdequacyTable, type AdequacyView } from "../purchase-proposals/adequacy-table";
 import { GapActions, QuickAssignRooms, QuickAssignTeachers } from "./gap-actions";
@@ -28,7 +29,7 @@ import { CampusFilterButton } from "@/shared/components/campus/campus";
 
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
 
-/** Gộp danh sách tên thành một câu ngắn: "Toán, Ngữ văn, Tiếng Anh và 9 môn khác". */
+/** Rút gọn danh sách tên, ví dụ "Toán, Ngữ văn, Tiếng Anh và 9 môn khác". */
 function names(items: string[], unit: string, max = 3): string {
   if (items.length <= max) return items.join(", ");
   return `${items.slice(0, max).join(", ")} và ${items.length - max} ${unit} khác`;
@@ -39,16 +40,15 @@ type SourceInfo = {
   icon: ReactNode;
   label: string;
   value: string;
-  /** Còn thiếu gì, mỗi mục một câu ngắn — rỗng là đủ. */
+  /** Các mục còn thiếu, rỗng là đủ. */
   gaps: string[];
-  /** Nút khai nhanh hiện khi còn gap — hộp thoại tại chỗ hoặc nhãn sang màn khai. */
+  /** Nút khai nhanh, hiện khi còn thiếu. */
   action: ReactNode;
 };
 
 /**
- * Ba nguồn dữ liệu mà chuẩn của trường được tính từ đó — lớp và sĩ số, giáo viên theo môn, phòng bộ môn.
- * `own` = người xem là người của chính trường đó: chỉ họ khai được lớp, giáo viên, phòng. Sở / UBND đang
- * xem chuẩn của một trường thì chỉ thấy còn thiếu gì, không có nút khai.
+ * Ba nguồn dữ liệu để tính chuẩn của trường: lớp và sĩ số, giáo viên theo môn, phòng bộ môn.
+ * `own`: người xem thuộc chính trường đó. Chỉ họ có nút khai, Sở chỉ thấy còn thiếu gì.
  */
 function sourcesOf(schoolId: number, inputs: StandardInputs, own: boolean): SourceInfo[] {
   const classes = inputs.grades.reduce((s, g) => s + g.classes, 0);
@@ -108,10 +108,7 @@ function sourcesOf(schoolId: number, inputs: StandardInputs, own: boolean): Sour
   ];
 }
 
-/**
- * "Con số này tính từ đâu" — dấu "?" cạnh nhãn "Phải có". Dữ liệu nền đã đủ thì chỉ cần đọc một lần,
- * nên không chiếm một hàng của thẻ; chỗ còn THIẾU là trạng thái, vẫn hiện thẳng ở {@link SourceGaps}.
- */
+/** Dấu "?" cạnh nhãn "Phải có", giải thích số này tính từ đâu. Phần còn thiếu hiện ở {@link SourceGaps}. */
 function SourcesHint({ sources }: { sources: SourceInfo[] }) {
   return (
     <HelpHint label="Số phải có tính từ đâu">
@@ -127,36 +124,50 @@ function SourcesHint({ sources }: { sources: SourceInfo[] }) {
 }
 
 /**
- * Hàng chân của thẻ kết quả, CHỈ khi còn thiếu dữ liệu: mỗi loại một dòng — thiếu gì (một câu, danh sách dài thì
- * gộp "và N môn khác", rê chuột xem đủ) và nút khai ngay bên phải.
+ * Các loại dữ liệu nền còn thiếu, gom vào một nút nhỏ dưới số "Phải có": bấm mới mở popup, mỗi loại một dòng kèm
+ * nút khai. Chỉ hiện khi có thiếu. Nút khai mở hộp thoại riêng, nên bấm trong hộp thoại không đóng popup (đóng popup
+ * là gỡ luôn hộp thoại đang mở).
  */
 function SourceGaps({ sources, noEquipment }: { sources: SourceInfo[]; noEquipment?: ReactNode }) {
   const lacking = sources.filter((s) => s.gaps.length > 0);
-  if (lacking.length === 0 && !noEquipment) return null;
-  const row = (key: string, icon: ReactNode, label: string, text: ReactNode, title: string | undefined, action: ReactNode) => (
-    <li key={key} className="flex min-w-0 items-center gap-3 px-5 py-2">
+  const count = lacking.length + (noEquipment ? 1 : 0);
+  if (count === 0) return null;
+  const keepOpen = (e: Event) => {
+    if ((e.target as Element | null)?.closest?.("[role=dialog],[role=alertdialog]")) e.preventDefault();
+  };
+  const row = (key: string, icon: ReactNode, label: string, text: ReactNode, action: ReactNode) => (
+    <li key={key} className="flex min-w-0 items-start gap-3 py-2">
       <span className="text-warning-text flex w-28 shrink-0 items-center gap-2 font-medium [&_svg]:size-4">
         {icon}
         {label}
       </span>
-      {/* Nút khai đứng ngay sau chữ — đẩy ra mép phải là để trống cả khoảng giữa. */}
-      <span className="text-muted-foreground min-w-0 truncate" title={title}>{text}</span>
+      <span className="text-muted-foreground min-w-0 flex-1">{text}</span>
       {action ? <span className="shrink-0">{action}</span> : null}
     </li>
   );
   return (
-    <ul className="divide-y border-t text-sm">
-      {noEquipment ? row("equipment", <PackagePlus />, "Thiết bị", "Chưa nhập thiết bị nào nên tất cả đang tính là thiếu", undefined, noEquipment) : null}
-      {lacking.map((s) => row(s.key, s.icon, s.label, s.gaps.join(" · "), s.gaps.join("\n"), s.action))}
-    </ul>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" className="text-warning-text -ms-1.5 h-6 gap-1 px-1.5 text-xs font-medium">
+          <CircleAlert className="size-3.5" />
+          Thiếu dữ liệu {count}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[min(36rem,calc(100vw-2rem))] p-3 text-sm"
+        onInteractOutside={keepOpen} onFocusOutside={keepOpen}>
+        <p className="mb-1 font-medium">Dữ liệu nền còn thiếu</p>
+        <ul className="divide-y">
+          {noEquipment ? row("equipment", <PackagePlus />, "Thiết bị", "Chưa nhập thiết bị nào nên tất cả đang tính là thiếu", noEquipment === true ? null : noEquipment) : null}
+          {lacking.map((s) => row(s.key, s.icon, s.label, s.gaps.join(" · "), s.action))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
 
 /**
- * Thiết bị dạy học tối thiểu của MỘT trường, đọc từ trên xuống: dải chỉ số (đủ / thiếu / thừa; dấu "?"
- * cạnh "Phải có" nói con số tính từ dữ liệu gì), dữ liệu nền còn thiếu gì nếu có, rồi danh sách từng
- * thiết bị theo môn. Trường thấy màn này cho mình; cơ quan quản lý mở nó từ bảng tổng hợp
- * ({@code onBack}).
+ * Thiết bị dạy học tối thiểu của một trường: các chỉ số, dữ liệu nền còn thiếu và danh sách thiết bị theo môn.
+ * Cơ quan quản lý mở từ bảng tổng hợp thì có `onBack`.
  */
 export function SchoolStandard({ schoolId, onBack }: {
   schoolId?: number | null;
@@ -166,18 +177,38 @@ export function SchoolStandard({ schoolId, onBack }: {
   const { perspective } = usePerspective();
   const [exporting, setExporting] = useState(false);
   const [previewing, setPreviewing] = useState(false);
-  // Ẩn dải năm ô số cho bảng rộng chỗ hơn; nhớ theo máy.
+  // Ẩn dải chỉ số để bảng rộng hơn, nhớ theo máy.
   const [hideStats, setHideStats] = usePersistentState<boolean>("adequacy.hideStats", false, "local");
-  // Các dòng bảng đang hiện — bản in theo đúng bộ lọc đang chọn (Còn thiếu = UC51, Thừa = UC52).
+  // Các dòng bảng đang hiện, dùng cho bản in.
   const [view, setView] = useState<AdequacyView>();
-  // Bộ lọc riêng trong hộp "Xem báo cáo" — In từ hộp in theo nó; đổi lọc ngoài màn hay In từ màn thì bỏ.
+  // Bộ lọc riêng trong hộp "Xem báo cáo". Đổi lọc ngoài màn hoặc in từ màn thì bỏ.
   const [reportView, setReportView] = useState<AdequacyView>();
   const showView = useCallback((v: AdequacyView) => {
     setView(v);
     setReportView(undefined);
   }, []);
-  // Cơ sở (trường nhiều cơ sở, tài khoản cả trường / Sở): định mức tính trên lớp, giáo viên, phòng, thiết bị của cơ sở.
+  // Trường nhiều cơ sở thì tính được riêng từng cơ sở: lớp, giáo viên, phòng, thiết bị của cơ sở đó.
   const [campusId, setCampusId] = useState<number | null>(null);
+  // Tích chọn thiết bị để lập đề xuất mua sắm, chỉ với tài khoản trường.
+  const navigate = useNavigate();
+  const canPropose = (useCan({ resource: "purchase_proposals", action: "create" }).data?.can ?? false) && perspective === "school";
+  const [picked, setPicked] = useState<Map<number, NormRow>>(new Map());
+  // Đổi cơ sở thì bỏ các thiết bị đã chọn.
+  useEffect(() => setPicked(new Map()), [campusId]);
+  const togglePick = (r: NormRow) =>
+    setPicked((prev) => {
+      const next = new Map(prev);
+      if (next.has(r.catalogId!)) next.delete(r.catalogId!);
+      else next.set(r.catalogId!, r);
+      return next;
+    });
+  // Mở màn lập đề xuất kèm các dòng đã chọn. Số lượng gợi ý là phần còn thiếu trừ phần đã đề xuất, ít nhất 1.
+  const toProposal = () =>
+    navigate("/purchase-proposals/create", { state: { picked: [...picked.values()].map((r) => ({
+      catalogId: r.catalogId!,
+      label: `${r.catalogCode} · ${r.normName}`,
+      quantity: Math.max((r.shortage ?? 0) - r.proposed, 1),
+    })) } });
   const params = {
     ...(schoolId ? { schoolId: String(schoolId) } : {}),
     ...(campusId != null ? { campusId: String(campusId) } : {}),
@@ -216,8 +247,7 @@ export function SchoolStandard({ schoolId, onBack }: {
   const own = perspective === "school";
   const sources = sourcesOf(d.schoolId, d.inputs, own);
 
-  // Cấp học chưa có danh mục tối thiểu: nói thẳng thay vì
-  // vẽ "0 / 0 thiết bị", trông như một trường đã đủ hoặc chưa khai gì.
+  // Cấp học chưa có danh mục tối thiểu thì báo rõ, tránh hiện "0 / 0 thiết bị".
   if (d.norms === 0 && d.rows.length === 0) {
     return (
       <Card className="gap-2 px-5 py-6">
@@ -236,8 +266,7 @@ export function SchoolStandard({ schoolId, onBack }: {
     );
   }
 
-  // Một tờ báo cáo cho cả ba đường: Xem báo cáo (hộp trên màn hình), In, và theo đúng các dòng đang lọc
-  // (Còn thiếu = UC51, Thừa = UC52).
+  // Nội dung bản in, theo đúng các dòng đang lọc.
   const printed = reportView ?? view;
   const sheet: PrintSheetProps | undefined = printed ? {
     unit: d.schoolName,
@@ -269,8 +298,6 @@ export function SchoolStandard({ schoolId, onBack }: {
         counts={d} onViewChange={setReportView} actions={excelButton} />
     ) : null}
     <div className="space-y-4 print:hidden">
-      {/* MỘT thẻ, đọc như dải chỉ số của trang tổng quan: năm ô số; hàng chân chỉ có khi dữ liệu nền
-          còn thiếu. */}
       {hideStats && !onBack ? null : (
       <Card className="gap-0 overflow-hidden py-0">
         {onBack ? (
@@ -283,15 +310,16 @@ export function SchoolStandard({ schoolId, onBack }: {
         ) : null}
         {hideStats ? null : (<>
         <div className="grid divide-y sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x">
-          <StatTile flat icon={<ListChecks />} label={<>Phải có <SourcesHint sources={sources} /></>} value={<WithUnit value={num.format(d.norms)} unit="loại thiết bị" />} />
+          <StatTile flat icon={<ListChecks />} label={<>Phải có <SourcesHint sources={sources} /></>} value={<WithUnit value={num.format(d.norms)} unit="loại thiết bị" />}
+            hint={<SourceGaps sources={sources} noEquipment={d.hasEquipment ? undefined : own
+            ? <Link to="/equipment-intakes/create" className="text-primary text-xs font-medium hover:underline">Ghi tăng →</Link>
+            : true} />} />
           <StatTile flat tone="success" icon={<CircleCheck />} label="Đã đủ" value={<WithUnit value={num.format(d.met)} unit="loại thiết bị" />} />
           <StatTile flat tone="destructive" icon={<CircleAlert />} label="Còn thiếu" value={<WithUnit value={num.format(d.shortItems)} unit="loại thiết bị" />} />
           <StatTile flat tone="warning" icon={<PackagePlus />} label="Thừa" value={<WithUnit value={num.format(d.surplusItems)} unit="loại thiết bị" />} />
           <StatTile flat tone="warning" icon={<CircleHelp />} label="Chưa tính được" value={<WithUnit value={num.format(d.unknown)} unit="loại thiết bị" />} />
         </div>
-        <SourceGaps sources={sources} noEquipment={d.hasEquipment ? undefined : own
-          ? <Link to="/equipment-intakes/create" className="text-primary text-xs font-medium hover:underline">Ghi tăng →</Link>
-          : true} />
+
         </>)}
       </Card>
       )}
@@ -300,10 +328,16 @@ export function SchoolStandard({ schoolId, onBack }: {
         aside
         data={d}
         onView={showView}
+        select={canPropose ? { selected: new Set(picked.keys()), onToggle: togglePick } : undefined}
         actions={
           <>
+            {canPropose && picked.size ? (
+              <Button type="button" size="sm" onClick={toProposal}>
+                <ShoppingCart />
+                Đưa {picked.size} loại thiết bị vào đề xuất
+              </Button>
+            ) : null}
             <CampusFilterButton schoolId={schoolId} value={campusId} onChange={setCampusId} />
-            {/* Xem ngay trên màn hình đúng các dòng đang lọc — không phải tải về mới xem được. */}
             <Button type="button" variant="outline" size="sm" disabled={!sheet} onClick={() => setPreviewing(true)}>
               <FileText />
               Xem báo cáo
@@ -319,14 +353,6 @@ export function SchoolStandard({ schoolId, onBack }: {
                   {exporting ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}
                   Xuất Excel
                 </DropdownMenuItem>
-                {/* In đúng các dòng đang lọc: chọn "Còn thiếu" hay "Thừa" rồi bấm In. */}
-                <DropdownMenuItem disabled={!sheet} onSelect={() => {
-                  setReportView(undefined);
-                  window.setTimeout(() => window.print(), 100);
-                }}>
-                  <Printer />
-                  In
-                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setHideStats(!hideStats)}>
                   {hideStats ? <Eye /> : <EyeOff />}
                   {hideStats ? "Hiện số liệu tổng" : "Ẩn số liệu tổng"}
@@ -341,7 +367,7 @@ export function SchoolStandard({ schoolId, onBack }: {
   );
 }
 
-/** Ngày trong tên tệp: dd-MM-yyyy (tên tệp Windows không nhận dấu "/"). */
+/** Ngày trong tên tệp dạng dd-MM-yyyy, vì tên tệp Windows không nhận dấu "/". */
 function fileDate() {
   const t = new Date();
   const p = (n: number) => String(n).padStart(2, "0");

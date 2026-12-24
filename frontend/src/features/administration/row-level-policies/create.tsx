@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { useForm } from "@refinedev/react-hook-form";
 import { useNavigate } from "react-router";
 
@@ -10,6 +11,7 @@ import { PolicyForm, type PolicyFormValues } from "@/features/administration/row
 import { DEFAULT_POLICY, normalize } from "@/features/administration/row-level-policies/policy-values";
 import { useManagedResources } from "@/features/administration/row-level-policies/use-managed-resources";
 
+/** Màn thêm chính sách phạm vi dữ liệu. */
 export const RowLevelPolicyCreate = () => {
   const navigate = useNavigate();
   const resources = useManagedResources();
@@ -23,7 +25,7 @@ export const RowLevelPolicyCreate = () => {
   });
 
   function onSubmit(values: PolicyFormValues) {
-    onFinish(normalize(values));
+    onFinish(normalize(values)).catch(swallow);
   }
 
   return (

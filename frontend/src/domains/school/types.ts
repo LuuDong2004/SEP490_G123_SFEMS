@@ -1,33 +1,21 @@
-/**
- * Resource `schools` theo đúng hình dạng API trả về — `SchoolResponse` ở
- * backend. Hai tham chiếu về dưới dạng đối tượng rút gọn, không phải id trần.
- */
+/** Trường học, khớp với `SchoolResponse` ở backend. */
 export type School = {
   id: number;
   code: string;
-  /**
-   * Mã định danh cơ sở giáo dục của Bộ GD&ĐT — 20 ký tự, duy nhất toàn quốc,
-   * bất biến. Khoá để liên thông CSDL ngành. Rỗng nghĩa là chưa liên thông được.
-   */
+  /** Mã định danh của Bộ GD&ĐT, duy nhất toàn quốc. Dùng để liên thông dữ liệu ngành. */
   moetCode: string | null;
 
-  /**
-   * Mã hai ký tự của trường, là thành phần TR khi sinh mã tài sản.
-   * KHÔNG phải mã của Bộ — trước đây bị gọi nhầm là `emisCode`.
-   */
+  /** Mã hai ký tự của trường, dùng khi sinh mã thiết bị. Không phải mã của Bộ. */
   shortCode: string | null;
+  /** Trường đã có thiết bị thì mã hai ký tự bị khoá, chỉ có khi mở một trường. */
+  shortCodeLocked?: boolean | null;
   name: string;
   departmentOfEducation: {
     id: number;
     code: string;
     name: string;
   } | null;
-  /**
-   * Cơ quan quản lý được xác định bằng cách nào. CHỈ ĐỌC — form không ghi vào
-   * đây, nó nói về xuất xứ của dữ liệu chứ không phải thuộc tính của trường.
-   *
-   * Rỗng nghĩa là người dùng tự chọn, hoặc chưa có cơ quan quản lý.
-   */
+  /** Cách xác định cơ quan quản lý, chỉ đọc. Rỗng là người dùng tự chọn hoặc chưa có cơ quan. */
   departmentSource: DepartmentSource | null;
   educationLevel: {
     id: number;
@@ -35,22 +23,10 @@ export type School = {
     name: string;
     shortName: string | null;
   } | null;
-  /**
-   * Phường/xã, giờ là tham chiếu tới danh mục chứ không còn là chữ tự do.
-   *
-   * Đổi vì Chương V mục 3.5.2 và 3.5.8 yêu cầu tổng hợp số liệu THEO ĐỊA BÀN:
-   * "Phường Sài Gòn" và "P. Sài Gòn" là hai nhóm khác nhau khi gộp, nên báo
-   * cáo vẫn ra số mà ra nhầm. Nó cũng là khoá phân quyền — UBND quản lý
-   * trường trên địa bàn mình.
-   */
+  /** Phường/xã lấy từ danh mục để tổng hợp số liệu theo địa bàn. */
   ward: WardSummary | null;
 
-  /**
-   * Địa bàn người dùng từng gõ tay, còn lại từ trước khi có danh mục.
-   *
-   * Chỉ đọc. Khác rỗng trong khi `ward` rỗng nghĩa là dòng này CHƯA CHUẨN HOÁ
-   * — màn hình nên nói vậy thay vì hiển thị một ô trống.
-   */
+  /** Địa bàn gõ tay từ trước khi có danh mục, chỉ đọc. Có giá trị mà `ward` rỗng nghĩa là chưa chuẩn hoá. */
   wardText: string | null;
   address: string | null;
   primaryColor: string | null;
@@ -59,23 +35,19 @@ export type School = {
   updatedAt: string | null;
 };
 
-/** Phường/xã rút gọn, đúng hình dạng `SchoolResponse.WardSummary`. */
+/** Phường/xã rút gọn, khớp với `SchoolResponse.WardSummary`. */
 export type WardSummary = {
   id: number;
   code: string;
   name: string;
 };
 
-/** Soi gương `OrgStatus` ở backend — dùng chung cho cả Sở lẫn trường. */
+/** Khớp với `OrgStatus` ở backend. */
 export type SchoolStatus = "active" | "inactive";
 
 /**
- * Cách xác định cơ quan quản lý, tin cậy giảm dần.
- *
- * Tồn tại vì phần lớn 946 trường được gán bằng SUY LUẬN từ địa chỉ, chứ không
- * phải theo phân công quản lý do Sở công bố. Không ghi lại cách gán thì sau đó
- * không ai phân biệt nổi đâu là sự thật, đâu là phỏng đoán — cả hai trông y hệt
- * nhau trong bảng.
+ * Cách xác định cơ quan quản lý, xếp theo độ tin cậy giảm dần. Nhiều trường được gán bằng suy luận từ địa chỉ,
+ * nên phải ghi lại để phân biệt với dữ liệu chắc chắn.
  */
 export type DepartmentSource =
   | "phan_cap"
@@ -94,13 +66,7 @@ export const DEPARTMENT_SOURCE_LABELS: Record<DepartmentSource, string> = {
   quan_cu: "Hồ sơ trường chỉ ghi quận cũ, hệ thống tạm gán về một phường của quận đó.",
 };
 
-/**
- * Những cách gán CẦN ĐỐI SOÁT lại với Sở.
- *
- * Hai nhóm này là phỏng đoán thật sự: một nhóm chọn đại một trong nhiều phường,
- * nhóm kia chỉ biết tới cấp quận cũ. Màn hình đánh dấu chúng để người đọc biết
- * số liệu nào chưa nên tin, và để lần đối soát sau có mục tiêu.
- */
+/** Hai cách gán chỉ là phỏng đoán, màn hình đánh dấu để đối chiếu lại với Sở. */
 export const DEPARTMENT_SOURCE_UNCERTAIN: DepartmentSource[] = ["phuong_chia", "quan_cu"];
 
 export const STATUS_LABELS: Record<SchoolStatus, string> = {

@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một đơn vị tính. */
+/** Phản hồi của một đơn vị tính. */
 public record UnitResponse(
         Long id,
         String code,

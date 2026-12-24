@@ -5,12 +5,8 @@ const APP = "CSVC & Thiết bị";
 const ACTION: Record<string, string> = { create: "Thêm mới", edit: "Sửa", show: "Chi tiết", clone: "Nhân bản" };
 
 /**
- * Tiêu đề tab trình duyệt bằng tiếng Việt, theo đúng tên màn đang mở — thay cho mặc định
- * của Refine ("Equipment | Refine": tên resource tiếng Anh + tên framework).
- *
- * Lấy theo thứ tự: `<resource>.titles.<action>` trong `locales/vi.json` (vd. "Thêm thiết
- * bị"), rồi nhãn của resource kèm tên hành động. Màn không thuộc resource nào (đăng nhập,
- * lỗi) mang tên hệ thống.
+ * Tiêu đề tab trình duyệt theo tên màn đang mở. Lấy `<resource>.titles.<action>` trong `locales/vi.json`,
+ * không có thì ghép hành động với nhãn resource. Màn không thuộc resource nào thì dùng tên hệ thống.
  */
 export function AppDocumentTitle() {
   const t = useTranslate();
@@ -28,7 +24,7 @@ export function AppDocumentTitle() {
             return v && v !== k ? v : name;
           })();
         const act = action ?? "list";
-        // i18n trả lại chính KHOÁ khi thiếu bản dịch (không trả chuỗi mặc định rỗng) — coi như không có.
+        // Thiếu bản dịch thì i18n trả lại chính khoá.
         const key = `${name}.titles.${act}`;
         const found = t(key, "");
         const specific = found && found !== key ? found : "";

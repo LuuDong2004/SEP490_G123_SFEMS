@@ -8,6 +8,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import com.g123.sfems.domain.catalog.base.CatalogEntity;
 import com.g123.sfems.domain.catalog.educationlevel.EducationLevel;
 import com.g123.sfems.domain.catalog.facilitygroup.FacilityGroup;
+import com.g123.sfems.domain.catalog.base.SystemKeyed;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -16,37 +17,41 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * Loại CSVC (bảng {@code room_types}, tên cũ "loại phòng") — phòng học, phòng bộ môn, thư viện, sân, cổng… theo danh
- * mục CSVC của Sở (192): mỗi loại thuộc một khối, là phòng hay khu vực, áp cho cấp nào, theo văn bản nào.
- *
- * <p>Hành vi của phòng đọc từ CỜ của loại, không từ mã: {@link #functional}
- * (phòng bộ môn / chức năng, báo cáo Sử dụng phòng). Riêng "kho" vẫn theo mã {@code KHO} (Phòng thiết bị giáo dục).
- *
- * <p>{@link #schoolId} khác rỗng: loại ngoài danh mục do một trường thêm, chỉ trường đó (và Sở) thấy.
+ * Loại CSVC theo danh mục của Sở: phòng học, phòng bộ môn, thư viện, sân, cổng… Mỗi loại thuộc một khối.
+ * {@link #functional} đánh dấu phòng bộ môn, phòng chức năng.
+ * {@link #schoolId} có giá trị là loại ngoài danh mục do trường thêm, chỉ trường đó và Sở thấy.
  */
 @Entity
 @Table(name = "room_types")
-public class RoomType extends CatalogEntity {
+public class RoomType extends CatalogEntity implements SystemKeyed {
+
+    /** Mã chữ cố định mà nghiệp vụ dựa vào. Chỉ đọc, {@code null} với mục thêm sau. */
+    @Column(name = "system_key", length = 64, insertable = false, updatable = false)
+    private String systemKey;
+
+    @Override
+    public String getSystemKey() {
+        return systemKey;
+    }
 
     /** Loại phòng, nhà. */
     public static final String ROOM = "ROOM";
     /** Khu vực, công trình không phải phòng: sân, cổng, hàng rào, khu vệ sinh, khu để xe, bể bơi. */
     public static final String AREA = "AREA";
 
-    /** Nhóm phòng, văn bản tự do của bản Jmix — giữ cho dữ liệu cũ; khối CSVC thay nó. */
+    /** Nhóm phòng ghi tự do, giữ cho dữ liệu cũ. Nay dùng khối CSVC {@link #group}. */
     @Column(name = "room_group", length = 64)
     private String roomGroup;
 
     /**
-     * Cấp học (bản Jmix, một cấp). Thay bằng {@link #levels}; giữ cột cho dữ liệu cũ.
-     *
-     * <p>{@code EAGER}: DTO được ánh xạ trong controller, sau khi transaction đã đóng ({@code open-in-view=false}).
+     * Một cấp học, giữ cho dữ liệu cũ. Nay dùng {@link #levels}.
+     * {@code EAGER} vì DTO được dựng sau khi transaction đã đóng ({@code open-in-view=false}).
      */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "education_level_id")
     private EducationLevel educationLevel;
 
-    /** Khối CSVC. {@code EAGER} vì cùng lý do với cấp học. */
+    /** Khối CSVC. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "group_id")
     private FacilityGroup group;
@@ -54,11 +59,11 @@ public class RoomType extends CatalogEntity {
     @Column(name = "kind", length = 10, nullable = false)
     private String kind = ROOM;
 
-    /** Cấp áp dụng, xem {@code FacilityLevels}; trống là mọi cấp. */
+    /** Cấp áp dụng, trống là mọi cấp. Xem {@code FacilityLevels}. */
     @Column(name = "levels", length = 40)
     private String levels;
 
-    /** Thuộc danh mục theo văn bản (Sở quản lý); {@code false} là loại ngoài danh mục. */
+    /** Thuộc danh mục theo văn bản do Sở quản lý. {@code false} là loại ngoài danh mục. */
     @Column(name = "standard", nullable = false)
     private boolean standard;
 
@@ -71,7 +76,7 @@ public class RoomType extends CatalogEntity {
     @Column(name = "school_id")
     private Long schoolId;
 
-    /** Thông số riêng của loại: [{key, label, unit, type}] — phòng thuộc loại này khai các ô đó (201). */
+    /** Thông số riêng của loại, dạng [{key, label, unit, type}]. Phòng thuộc loại này khai các ô đó. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "params", columnDefinition = "jsonb", nullable = false)
     private List<Map<String, String>> params = new ArrayList<>();

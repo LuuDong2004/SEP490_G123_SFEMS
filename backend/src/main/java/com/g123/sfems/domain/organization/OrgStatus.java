@@ -4,27 +4,15 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
- * Đơn vị (Sở/Phòng GD, trường học) còn hoạt động hay đã ngưng.
- *
- * <p>Cùng quy ước đường truyền với {@code OrganizationStatus} và
- * {@code UserStatus}: màn quản trị gửi và hiển thị giá trị chữ thường, còn
- * hằng số Java giữ cách viết thông thường.
- *
- * <p>Một enum dùng chung cho cả Sở lẫn Trường chứ không phải hai bản sao giống
- * hệt nhau: hai loại đơn vị này trả lời cùng một câu hỏi — còn vận hành hay đã
- * ngưng — và tách ra chỉ tạo ra hai danh sách phải giữ khớp bằng tay. Ngày nào
- * một trong hai cần trạng thái riêng (ví dụ trường "đang sáp nhập") thì tách,
- * và lúc đó việc tách mang thông tin thật.
- *
- * <p>Ngưng hoạt động là thứ giao diện mời làm THAY CHO xoá: khoá ngoại
- * {@code RESTRICT} vốn đã từ chối xoá một Sở còn trường trực thuộc.
+ * Cơ quan quản lý hoặc trường còn hoạt động hay đã ngưng. API gửi và nhận dạng chữ thường.
+ * Đơn vị còn bản ghi trỏ tới thì không xoá được (khoá ngoại {@code RESTRICT}), dùng ngưng hoạt động thay cho xoá.
  */
 public enum OrgStatus {
 
-    /** Đang hoạt động — mặc định cho bản ghi mới tạo. */
+    /** Đang hoạt động, mặc định cho bản ghi mới. */
     ACTIVE("active"),
 
-    /** Đã ngưng. Giữ lại vì những bản ghi khác còn trỏ vào. */
+    /** Đã ngưng, giữ lại vì bản ghi khác còn trỏ vào. */
     INACTIVE("inactive");
 
     private final String value;

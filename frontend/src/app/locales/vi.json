@@ -397,15 +397,6 @@
       "show": "Chi tiết văn bản căn cứ"
     }
   },
-  "movement_reasons": {
-    "movement_reasons": "Lý do biến động",
-    "titles": {
-      "list": "Lý do biến động",
-      "create": "Thêm lý do biến động",
-      "edit": "Sửa lý do biến động",
-      "show": "Chi tiết lý do biến động"
-    }
-  },
   "subjects": {
     "subjects": "Môn học",
     "titles": {
@@ -413,15 +404,6 @@
       "create": "Thêm môn học",
       "edit": "Sửa môn học",
       "show": "Chi tiết môn học"
-    }
-  },
-  "subject_groups": {
-    "subject_groups": "Tổ chuyên môn",
-    "titles": {
-      "list": "Tổ chuyên môn",
-      "create": "Thêm tổ chuyên môn",
-      "edit": "Sửa tổ chuyên môn",
-      "show": "Chi tiết tổ chuyên môn"
     }
   },
   "catalog_org": {
@@ -435,9 +417,6 @@
   },
   "catalog_finance": {
     "catalog_finance": "Tài chính"
-  },
-  "catalog_business": {
-    "catalog_business": "Danh mục nghiệp vụ"
   },
   "code_rules": {
     "code_rules": "Quy tắc sinh mã của danh mục chung",
@@ -496,15 +475,6 @@
       "show": "Chi tiết thiết bị trong danh mục"
     }
   },
-  "equipment_configs": {
-    "equipment_configs": "Bộ thông số kỹ thuật",
-    "titles": {
-      "list": "Bộ thông số kỹ thuật",
-      "create": "Thêm bộ thông số",
-      "edit": "Sửa bộ thông số",
-      "show": "Chi tiết bộ thông số"
-    }
-  },
   "staff": {
     "staff": "Cán bộ, giáo viên",
     "titles": {
@@ -539,6 +509,15 @@
       "create": "Thêm lớp học",
       "edit": "Sửa lớp học",
       "show": "Chi tiết lớp học"
+    }
+  },
+  "students": {
+    "students": "Học sinh",
+    "titles": {
+      "list": "Học sinh",
+      "create": "Thêm học sinh",
+      "edit": "Sửa học sinh",
+      "show": "Chi tiết học sinh"
     }
   },
   "subject_teams": {
@@ -677,16 +656,16 @@
       "show": "Nhập dữ liệu đầu vào"
     }
   },
-  "ai_settings": {
-    "ai_settings": "Cấu hình AI",
-    "titles": {
-      "list": "Cấu hình AI"
-    }
-  },
   "notification_type_settings": {
     "notification_type_settings": "Cài đặt thông báo",
     "titles": {
       "list": "Cài đặt thông báo"
+    }
+  },
+  "mail_config": {
+    "mail_config": "Cấu hình thư",
+    "titles": {
+      "list": "Cấu hình thư"
     }
   },
   "system_status": {
@@ -726,9 +705,9 @@
     }
   },
   "report_purchase": {
-    "report_purchase": "Nhu cầu mua sắm",
+    "report_purchase": "Nhu cầu và kế hoạch mua sắm",
     "titles": {
-      "list": "Tổng hợp nhu cầu mua sắm"
+      "list": "Nhu cầu và kế hoạch mua sắm"
     }
   },
   "report_facilities": {
@@ -753,12 +732,6 @@
     "report_equipment_by_condition": "Theo tình trạng kỹ thuật",
     "titles": {
       "list": "Thiết bị theo tình trạng kỹ thuật"
-    }
-  },
-  "report_equipment_list": {
-    "report_equipment_list": "Danh sách theo trạng thái",
-    "titles": {
-      "list": "Danh sách thiết bị theo trạng thái"
     }
   },
   "report_data_quality": {
@@ -789,12 +762,6 @@
     "report_room_standard": "Chuẩn phòng bộ môn",
     "titles": {
       "list": "Đánh giá chuẩn phòng bộ môn"
-    }
-  },
-  "report_supply_expiry": {
-    "report_supply_expiry": "Hoá chất, vật tư hết hạn",
-    "titles": {
-      "list": "Hoá chất, vật tư hết hạn"
     }
   },
   "report_idle_equipment": {

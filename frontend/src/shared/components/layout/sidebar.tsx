@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { permissionFor } from "@/shared/lib/permissions";
 import { usePerspective } from "@/shared/hooks/use-perspective";
+import { AwaitingCountsContext, useAwaitingCounts, useAwaitingCountsContext } from "@/shared/hooks/use-awaiting-counts";
 
 import {
   Sidebar as ShadcnSidebar,
@@ -50,17 +51,9 @@ import {
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 
-/* --------------------------------------------------------------------------
-   Shared class recipes. Every nav row — link, collapsible trigger, dropdown
-   trigger — goes through `navRowClass` so the three stay visually identical.
-   -------------------------------------------------------------------------- */
+/* Mọi dòng menu (liên kết, nhóm mở ra được, menu xổ) dùng chung `navRowClass`. */
 
-/**
- * Thứ bậc của cây menu đọc được từ chính dòng chữ: gốc (cấp 0) là dòng to và
- * đậm nhất, mỗi cấp sâu hơn nhỏ và nhạt đi một nấc. Trước đây nhóm gốc vẽ bằng
- * kiểu "overline" 11px in hoa trong khi nhóm con là dòng cỡ thường có icon —
- * gốc trông bé hơn con, thứ bậc đọc ngược.
- */
+/** Cỡ chữ theo cấp menu: gốc to và đậm nhất, cấp sâu hơn nhỏ dần. */
 function depthClass(depth: number) {
   if (depth <= 0) return "text-[0.9375rem] font-semibold";
   if (depth === 1) return "text-sm font-medium";
@@ -79,20 +72,13 @@ function navRowClass({
   return cn(
     "group/nav relative flex w-full items-center gap-3 rounded-xl",
     depthClass(depth),
-    // Lún nhẹ khi nhấn — cùng cảm giác bấm với thanh tab và nút chọn chế độ xem.
     "transition-[color,background-color,box-shadow,scale] duration-200 active:scale-[0.98]",
-    // Không viền focus (vòng vàng quanh mục vừa bấm trông như lỗi) — bàn phím vẫn thấy mục đang đứng qua nền sáng.
+    // Không vẽ viền focus, dòng đang focus được đổi nền.
     "focus-visible:outline-none focus-visible:bg-sidebar-accent/60",
     isCollapsed ? "h-10 justify-center px-0" : depth >= 2 ? "px-3 py-1.5" : "px-3 py-2",
     isSelected
       ? [
-          // The active row is a solid pill in the rail's own hover colour, and
-          // the *icon* carries the accent rather than the label. Tinting the
-          // label instead is what makes an active row read as a link rather
-          // than a position — and on the light rail there is no accent that
-          // stays legible as body text on a pale surface anyway.
-          // Viên nền bo mềm có lớp sáng mép trên và bóng — cùng kiểu viên màu của thanh tab; không còn vạch ở
-          // mép trái (thô cạnh mục bo tròn).
+          // Dòng đang chọn có nền đặc, màu nhấn đặt ở biểu tượng vì trên nền sáng chữ màu nhấn khó đọc.
           "bg-sidebar-accent text-sidebar-accent-foreground nav-active font-semibold",
           "shadow-[inset_0_1px_0_rgb(255_255_255/.1),0_6px_16px_-6px_rgb(0_0_0/.35)]",
           "[&_svg]:text-sidebar-primary",
@@ -109,24 +95,11 @@ function getIcon(item: TreeMenuItem) {
   return item.meta?.icon ?? item.icon ?? <ListIcon />;
 }
 
-/* --------------------------------------------------------------------------
-   Access control. `useMenu` does not apply it — it only drops items marked
-   `meta.hide` or with neither a list route nor children — so the filtering
-   happens here, against the same permission codes the access control provider
-   answers `can` from.
-   -------------------------------------------------------------------------- */
+/* `useMenu` không lọc theo quyền nên phải lọc ở đây, cùng mã quyền với access control provider. */
 
 /**
- * The menu tree with everything this account cannot reach removed.
- *
- * A leaf survives if its list permission is held. A section header survives if
- * anything under it did, which is what makes the whole Administration group
- * disappear for an account with no admin permissions rather than leaving an
- * empty heading behind.
- *
- * With no access control provider configured, `permissions` is undefined and
- * nothing is filtered — the shell stays usable in an app that has not opted
- * into any of this.
+ * Cây menu đã bỏ các mục tài khoản không mở được. Mục lá cần quyền `list`, nhóm giữ lại khi còn ít nhất một mục con.
+ * Không có access control provider thì `permissions` là undefined và không lọc gì.
  */
 export function useAccessibleMenuItems(items: TreeMenuItem[]): TreeMenuItem[] {
   const { data: permissions } = usePermissions<string[]>({});
@@ -138,19 +111,17 @@ export function useAccessibleMenuItems(items: TreeMenuItem[]): TreeMenuItem[] {
     const filter = (nodes: TreeMenuItem[]): TreeMenuItem[] =>
       nodes.flatMap((node) => {
         const children = filter((node.children ?? []) as TreeMenuItem[]);
-        // Trang ĐI KÈM (Quy trình của phân hệ, tổng quan danh mục — `meta.companion`) không có
-        // mã quyền riêng nên luôn "qua" bộ lọc. Nhóm chỉ còn toàn trang đi kèm là nhóm tài
-        // khoản này không làm được việc gì — ẩn cả nhóm.
+        // Trang đi kèm (`meta.companion`, ví dụ Quy trình) không có mã quyền riêng nên luôn qua bộ lọc.
+        // Nhóm chỉ còn toàn trang đi kèm thì ẩn cả nhóm.
         if (children.length > 0 && children.every((c) => c.meta?.companion)) return [];
         if (children.length > 0) {
           return [{ ...node, children }];
         }
-        // A node with no surviving children is only kept if it is a real
-        // destination in its own right and this account may open it.
+        // Mục không còn con chỉ giữ lại khi tự nó là một màn và tài khoản được mở.
         if (!node.route) return [];
 
         const required = permissionFor(node.name, "list");
-        // Cổng theo loại tài khoản (docs/kien-truc/11): màn cổng này không mở thì không lên menu.
+        // Màn không thuộc cổng của loại tài khoản này thì không lên menu.
         if (!menuAllows(portal, node.name, required)) return [];
         return !required || (permissions.includes(required) && portalAllows(portal, required)) ? [node] : [];
       });
@@ -159,13 +130,10 @@ export function useAccessibleMenuItems(items: TreeMenuItem[]): TreeMenuItem[] {
   }, [items, permissions, portal]);
 }
 
-/* --------------------------------------------------------------------------
-   Hai góc nhìn. Góc nhìn TRƯỜNG là cây của Refine (phân hệ, phiếu) trừ các mục
-   `meta.audience: "management"`. Góc nhìn QUẢN LÝ là một cây KHÁC, dựng từ
-   `meta.mgmt` / `meta.mgmtParent` của resource — quản lý tập trung không đi theo
-   phân hệ của trường, và gặp phiếu của trường qua hồ sơ trường, không qua menu.
-   Cấu hình nằm ở `app/resources/index.tsx`; ở đây chỉ đọc.
-   -------------------------------------------------------------------------- */
+/*
+ * Hai góc nhìn: trường dùng cây của Refine trừ các mục `meta.audience: "management"`, quản lý dùng cây riêng dựng từ
+ * `meta.mgmt` và `meta.mgmtParent`. Cấu hình nằm ở `app/resources/index.tsx`.
+ */
 
 function withoutAudience(nodes: TreeMenuItem[], audience: string): TreeMenuItem[] {
   return nodes.flatMap((node) => {
@@ -177,9 +145,8 @@ function withoutAudience(nodes: TreeMenuItem[], audience: string): TreeMenuItem[
 }
 
 /**
- * Cây của góc nhìn quản lý. Khoá mỗi dòng là TÊN resource (không phải đường dẫn
- * cha/con của Refine — cùng một resource nằm ở chỗ khác trong hai cây), nên dòng
- * đang chọn so với tên resource của trang hiện tại.
+ * Cây của góc nhìn quản lý. Khoá mỗi dòng là tên resource, vì một resource có thể nằm ở hai chỗ khác nhau
+ * trong hai cây.
  */
 export function useManagementMenu(accessible: TreeMenuItem[]): TreeMenuItem[] {
   const { resources } = useResourceParams();
@@ -214,11 +181,11 @@ export function useManagementMenu(accessible: TreeMenuItem[]): TreeMenuItem[] {
         if (r.meta?.group) {
           const children = resources
             .filter((c) => c.meta?.mgmtParent === r.name && c.list && allowed(c.name))
-            // `meta.mgmtOrder` xếp lại thứ tự trong nhóm khi thứ tự khai báo resource không phải thứ tự đọc.
+            // `meta.mgmtOrder` xếp lại thứ tự trong nhóm khi khác thứ tự khai báo resource.
             .sort((a, b) => ((a.meta?.mgmtOrder as number) ?? 1) - ((b.meta?.mgmtOrder as number) ?? 1))
             .map(leaf);
-          // Nhóm việc của cơ quan quản lý là MỘT dòng menu (`meta.mgmtTabs`): bấm vào mở mục đầu, các mục
-          // còn lại là thanh tab trên đầu trang (`module-tabs.tsx`) — cùng cách với phân hệ của trường.
+          // Nhóm của góc nhìn quản lý là một dòng menu (`meta.mgmtTabs`), các mục con là thanh tab ở
+          // `module-tabs.tsx`.
           const group = leaf(r);
           return children.length ? [{ ...group, meta: { ...group.meta, mgmtTabs: true }, route: undefined, children }] : [];
         }
@@ -227,42 +194,36 @@ export function useManagementMenu(accessible: TreeMenuItem[]): TreeMenuItem[] {
   }, [accessible, resources, permissions, t]);
 }
 
-/* --------------------------------------------------------------------------
-   Sidebar
-   -------------------------------------------------------------------------- */
-
-/**
- * Cây menu tài khoản này đang thấy: đã lọc quyền và theo góc nhìn (trường / quản lý / đầy đủ). Thanh bên
- * vẽ nó, ô tìm màn trên thanh đầu trang tìm trong nó — để hai nơi không gợi ý hai bộ màn khác nhau.
- */
+/** Thứ tự các mục gốc trên menu của góc nhìn trường và quản trị viên. */
 const TOP_ORDER: Record<string, number> = {
   dashboard: 0,
   organization: 1,
   equipment_mgmt: 2,
   mod_procurement: 6,
+  mod_inventory: 7,
   reports: 8,
   catalog: 9,
   administration: 10,
   notifications: 11,
 };
 function sortTopLevel(items: TreeMenuItem[]): TreeMenuItem[] {
-  // Mục không có trong bảng giữ chỗ tương đối của nó (sau nhóm nghiệp vụ).
+  // Mục không có trong bảng đứng sau các nhóm nghiệp vụ, giữ thứ tự tương đối.
   return items
     .map((it, i) => ({ it, i }))
     .sort((a, b) => (TOP_ORDER[a.it.name] ?? 7.5) - (TOP_ORDER[b.it.name] ?? 7.5) || a.i - b.i)
     .map((x) => x.it);
 }
 
+/** Cây menu tài khoản này đang thấy, đã lọc theo quyền. Thanh bên và ô tìm kiếm ở đầu trang dùng chung. */
 export function useVisibleMenuItems(): TreeMenuItem[] {
   const { menuItems } = useMenu();
   const accessible = useAccessibleMenuItems(menuItems);
   const { perspective } = usePerspective();
   const schoolItems = React.useMemo(() => withoutAudience(accessible, "management"), [accessible]);
   const managementItems = useManagementMenu(accessible);
-  // ADMIN (`full`): cây đầy đủ của Refine — mọi phân hệ, mọi mục quản lý — không lọc.
+  // Quản trị viên (`full`) thấy cây đầy đủ.
   const items = perspective === "management" ? managementItems : perspective === "full" ? accessible : schoolItems;
-  // Thứ tự theo cách làm việc: tổng hợp → hồ sơ trường → các phân hệ nghiệp vụ (thứ tự khai ở modules.tsx) → báo
-  // cáo đọc kết quả → cấu hình (danh mục, quản trị) → thông báo. Góc nhìn quản lý có thứ tự riêng (`mgmt`).
+  // Góc nhìn quản lý đã có thứ tự riêng (`mgmt`) nên không xếp lại.
   return perspective === "management" ? items : sortTopLevel(items);
 }
 
@@ -274,8 +235,10 @@ export function Sidebar() {
   const visibleItems = useVisibleMenuItems();
   const selectedKey = perspective === "management" ? resource?.name : menuKey;
   const isCollapsed = !open && !isMobile;
+  const awaiting = useAwaitingCounts();
 
   return (
+    <AwaitingCountsContext.Provider value={awaiting}>
     <ShadcnSidebar
       collapsible="icon"
       className="border-none"
@@ -302,12 +265,36 @@ export function Sidebar() {
 
       <SidebarVersion isCollapsed={isCollapsed} />
     </ShadcnSidebar>
+    </AwaitingCountsContext.Provider>
   );
 }
 
-/* --------------------------------------------------------------------------
-   Brand block — mirrors the header height so the two rules line up.
-   -------------------------------------------------------------------------- */
+/** Tên của mục menu và mọi mục con, để cộng số việc chờ lên mục cha. */
+function namesUnder(item: TreeMenuItem): string[] {
+  return [item.name, ...((item.children ?? []) as TreeMenuItem[]).flatMap(namesUnder)];
+}
+
+/** Số phiếu chờ người đang đăng nhập duyệt nằm dưới mục menu này. */
+function useAwaitingOf(item: TreeMenuItem): number {
+  const counts = useAwaitingCountsContext();
+  return [...new Set(namesUnder(item))].reduce((sum, name) => sum + (counts[name] ?? 0), 0);
+}
+
+/** Số phiếu chờ duyệt cạnh tên mục menu. Menu thu gọn thì nằm ở góc biểu tượng. */
+function AwaitingBadge({ count, collapsed }: { count: number; collapsed?: boolean }) {
+  if (!count) return null;
+  const text = count > 99 ? "99+" : String(count);
+  return collapsed ? (
+    <span className="bg-warning text-warning-foreground ring-sidebar absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] leading-none font-semibold tabular-nums ring-2">
+      {text}
+    </span>
+  ) : (
+    <span className="bg-warning text-warning-foreground flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[0.6875rem] leading-none font-semibold tabular-nums">
+      {text}
+      <span className="sr-only"> việc đang chờ bạn duyệt</span>
+    </span>
+  );
+}
 
 function SidebarBrand() {
   const { title } = useRefineOptions();
@@ -323,8 +310,7 @@ function SidebarBrand() {
         isCollapsed ? "justify-center px-2" : "px-4"
       )}
     >
-      {/* Collapsed, the logo doubles as the way back out of the icon rail —
-          otherwise only the hairline rail or Ctrl/Cmd+B can expand it. */}
+      {/* Khi thu gọn, bấm logo để mở lại thanh bên. */}
       <BrandMark
         icon={title.icon}
         isCollapsed={isCollapsed}
@@ -333,9 +319,7 @@ function SidebarBrand() {
 
       {!isCollapsed && (
         <>
-          {/* Tên đầy đủ quá dài cho bề ngang rail (bị cắt "thiết bị…"), nên
-              tách hai dòng: dòng chính là tên ngắn của hệ thống, dòng phụ là
-              đơn vị chủ quản. Tên đầy đủ nằm ở tooltip và tiêu đề tab. */}
+          {/* Tên đầy đủ quá dài nên hiện tên ngắn và đơn vị chủ quản, tên đầy đủ hiện khi rê chuột. */}
           <div className="flex min-w-0 flex-1 flex-col gap-0.5" title={typeof title.text === "string" ? title.text : undefined}>
             <span className="truncate text-base font-bold leading-tight tracking-tight text-sidebar-foreground">
               CSVC &amp; Thiết bị
@@ -376,8 +360,7 @@ function BrandMark({
   const mark = (
     <div
       className={cn(
-        // Logo Sở GD&ĐT TP.HCM (như bản Jmix): huy hiệu tròn trên nền trắng để
-        // nổi trên sidebar tối.
+        // Nền trắng để logo nổi trên thanh bên tối.
         "flex size-10 shrink-0 items-center justify-center rounded-full bg-white p-0.5",
         "shadow-[0_4px_14px_-4px_rgb(0_0_0/.45)] ring-2 ring-white/20",
         "[&_img]:size-full [&_img]:object-contain"
@@ -406,10 +389,6 @@ function BrandMark({
   );
 }
 
-/* --------------------------------------------------------------------------
-   Menu items
-   -------------------------------------------------------------------------- */
-
 type MenuItemProps = {
   item: TreeMenuItem;
   selectedKey?: string;
@@ -420,7 +399,7 @@ type MenuItemProps = {
 function SidebarItem(props: MenuItemProps) {
   const { item, isCollapsed } = props;
 
-  // Nhóm có trang tổng quan (`meta.hub`, vd. Danh mục dùng chung): MỘT dòng mở trang đó.
+  // Nhóm có trang chung (`meta.hub`, ví dụ Danh mục dùng chung) là một dòng mở trang đó.
   if (item.meta?.hub && !item.meta?.module) {
     const selected = containsKey(item, props.selectedKey);
     return (
@@ -431,7 +410,7 @@ function SidebarItem(props: MenuItemProps) {
     );
   }
 
-  // Nhóm việc của góc nhìn quản lý: một dòng mở mục đầu của nhóm, sáng khi đang ở bất kỳ mục nào.
+  // Nhóm của góc nhìn quản lý: một dòng mở mục đầu tiên, sáng khi đang ở bất kỳ mục nào của nhóm.
   if (item.meta?.mgmtTabs) {
     const first = ((item.children ?? []) as TreeMenuItem[]).find((c) => c.route);
     if (!first) return null;
@@ -439,14 +418,12 @@ function SidebarItem(props: MenuItemProps) {
     return <SidebarLink {...props} item={{ ...item, route: first.route, key: (selected ? props.selectedKey : item.key) ?? item.name }} />;
   }
 
-  // Phân hệ (`meta.module`): MỘT dòng mở tab chính; các chức năng con nằm ở thanh tab
-  // trên đầu trang (`module-tabs.tsx`), không xổ ra trong sidebar.
+  // Phân hệ (`meta.module`) là một dòng mở tab chính, các chức năng con nằm ở thanh tab (`module-tabs.tsx`).
   if (item.meta?.module) {
     return <SidebarModule {...props} />;
   }
 
-  // Nhóm chỉ còn ĐÚNG MỘT mục sau khi lọc quyền (phía trường: "Trường học" chỉ có
-  // Tổng quan trường học): một dòng mở thẳng mục đó — xổ ra một danh sách một dòng chỉ thêm một cú bấm.
+  // Nhóm chỉ còn một mục sau khi lọc quyền thì mở thẳng mục đó.
   const only = (item.children ?? []) as TreeMenuItem[];
   if (only.length === 1 && only[0].route && !(only[0].children ?? []).length) {
     const selected = containsKey(item, props.selectedKey);
@@ -458,13 +435,13 @@ function SidebarItem(props: MenuItemProps) {
     );
   }
 
-  // `meta.group: true` marks a section header rather than a navigable resource.
+  // `meta.group: true` là tiêu đề nhóm, không phải màn.
   if (item.meta?.group) {
     return <SidebarGroup {...props} />;
   }
 
   if (item.children && item.children.length > 0) {
-    // No room to expand a subtree in the icon rail — flyout instead.
+    // Thanh bên thu gọn không đủ chỗ xổ cây con nên dùng menu bật ra.
     return isCollapsed ? (
       <SidebarSubmenuFlyout {...props} />
     ) : (
@@ -478,27 +455,17 @@ function SidebarItem(props: MenuItemProps) {
 function SidebarGroup({ item, selectedKey, isCollapsed }: MenuItemProps) {
   const children = item.children ?? [];
 
-  // Thu gọn: nhóm là MỘT icon, bấm mở menu con bên cạnh — bày hết mục con thành một cột icon
-  // không nhãn (Quản trị có hơn chục mục) là một dải hình không ai đọc được.
+  // Thu gọn thì nhóm là một biểu tượng, bấm mở menu con bên cạnh.
   if (isCollapsed) {
     return <SidebarSubmenuFlyout item={item} selectedKey={selectedKey} isCollapsed />;
   }
 
-  /*
-   * Nhóm cấp 1 cũng thu gọn được, không chỉ nhóm con. Khi danh mục đã lên tới
-   * mười mấy mục, một sidebar mà mọi nhóm luôn mở là một cột dài phải cuộn
-   * mới thấy phần Quản trị ở cuối.
-   *
-   * Mở sẵn chỉ khi nhóm chứa trang đang xem (xét đệ quy qua mọi cấp), còn lại
-   * thu gọn — nên lần đầu vào, menu chỉ là danh sách tên nhóm.
-   */
+  /* Nhóm cấp một cũng thu gọn được. Chỉ mở sẵn nhóm chứa trang đang xem. */
   return (
     <Collapsible
       defaultOpen={containsKey(item, selectedKey)}
       className="group/section flex flex-col"
     >
-      {/* Gốc là một dòng menu đầy đủ — icon, chữ đậm cỡ thường — chứ không
-          phải một nhãn overline nhỏ: nó phải nổi hơn mọi thứ nằm dưới nó. */}
       <CollapsibleTrigger className={navRowClass({ depth: 0 })}>
         <NavIcon item={item} />
         <span className="flex-1 truncate text-left leading-snug" title={getDisplayName(item)}>
@@ -528,11 +495,7 @@ function SidebarGroup({ item, selectedKey, isCollapsed }: MenuItemProps) {
   );
 }
 
-/**
- * Nhánh này có chứa trang đang xem không — xét ĐỆ QUY. Menu danh mục có ba
- * cấp (nhóm -> nhóm con -> danh mục), nên chỉ nhìn con trực tiếp thì nhóm lớn
- * sẽ không bao giờ tự mở khi đang ở một danh mục nằm sâu hai cấp.
- */
+/** Nhánh này có chứa trang đang xem không, xét mọi cấp vì menu danh mục có ba cấp. */
 function containsKey(item: TreeMenuItem, key: string | undefined): boolean {
   if (!key) return false;
   return (item.children ?? []).some(
@@ -596,7 +559,7 @@ function SidebarSubmenuFlyout({ item, selectedKey }: MenuItemProps) {
           return (
             <DropdownMenuItem key={child.key || child.name} asChild>
               <Link
-                // Mục con là một phân hệ / nhóm danh mục (không có route riêng): mở tab chính của nó.
+                // Mục con là phân hệ hoặc nhóm không có route riêng thì mở tab chính của nó.
                 to={child.route || moduleHome(child as TreeMenuItem)?.route || ""}
                 className={cn(
                   "flex w-full items-center gap-2",
@@ -614,7 +577,10 @@ function SidebarSubmenuFlyout({ item, selectedKey }: MenuItemProps) {
   );
 }
 
-/** Tab mở ra khi bấm một phân hệ: `meta.home` nếu tài khoản mở được, không thì tab đầu không phải Quy trình. */
+/**
+ * Tab mở ra khi bấm một phân hệ: `meta.home` nếu tài khoản mở được, không thì tab đầu tiên không phải Quy
+ * trình.
+ */
 export function moduleHome(item: TreeMenuItem): TreeMenuItem | undefined {
   const children = (item.children ?? []) as TreeMenuItem[];
   return children.find((c) => c.name === item.meta?.home && c.route)
@@ -625,7 +591,7 @@ export function moduleHome(item: TreeMenuItem): TreeMenuItem | undefined {
 function SidebarModule({ item, selectedKey, isCollapsed, depth = 0 }: MenuItemProps) {
   const home = moduleHome(item);
   if (!home) return null;
-  // Sáng khi đang ở BẤT KỲ tab nào của phân hệ, không chỉ tab chính.
+  // Sáng khi đang ở bất kỳ tab nào của phân hệ.
   const selected = containsKey(item, selectedKey);
   return (
     <SidebarLink
@@ -643,22 +609,25 @@ function SidebarLink({ item, selectedKey, isCollapsed, depth = 0 }: MenuItemProp
   const isSelected = item.key === selectedKey;
   const label = getDisplayName(item);
   const badge = item.meta?.badge as React.ReactNode | undefined;
+  const waiting = useAwaitingOf(item);
 
   const row = (
     <Link
       to={item.route || ""}
       aria-current={isSelected ? "page" : undefined}
-      // Tapping a link on mobile should close the drawer behind it.
+      // Trên điện thoại, bấm một mục thì đóng thanh bên.
       onClick={() => isMobile && setOpenMobile(false)}
-      className={navRowClass({ isSelected, isCollapsed, depth })}
+      className={cn(navRowClass({ isSelected, isCollapsed, depth }), isCollapsed && waiting > 0 && "relative")}
     >
       <NavIcon item={item} isSelected={isSelected} />
       {isCollapsed ? (
-        <span className="sr-only">{label}</span>
+        <>
+          <span className="sr-only">{label}{waiting ? ` (${waiting} việc chờ duyệt)` : ""}</span>
+          <AwaitingBadge count={waiting} collapsed />
+        </>
       ) : (
         <>
-          {/* Xuống tối đa 2 dòng thay vì cắt cụt: "Tổ chức và cơ sở vật chất"
-              bị cắt thành "Tổ chức và cơ sở vậ…" là mất đúng phần phân biệt. */}
+          {/* Tên dài bị cắt, rê chuột để xem đủ. */}
           <span className="flex-1 truncate leading-snug" title={label}>{label}</span>
           {badge != null && (
             <span
@@ -670,6 +639,7 @@ function SidebarLink({ item, selectedKey, isCollapsed, depth = 0 }: MenuItemProp
               {badge}
             </span>
           )}
+          <AwaitingBadge count={waiting} />
         </>
       )}
     </Link>
@@ -704,9 +674,7 @@ function NavIcon({
   );
 }
 
-/* --------------------------------------------------------------------------
-   Footer — phiên bản phần mềm. Tài khoản / đăng xuất ở menu góc trên bên phải.
-   -------------------------------------------------------------------------- */
+/* Chân thanh bên: phiên bản phần mềm. */
 
 function SidebarVersion({ isCollapsed }: { isCollapsed: boolean }) {
   const short = [`Phiên bản ${__APP_VERSION__}`, __APP_COMMIT__].filter(Boolean).join(" · ");

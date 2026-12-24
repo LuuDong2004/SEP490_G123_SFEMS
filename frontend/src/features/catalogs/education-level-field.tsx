@@ -20,38 +20,32 @@ import {
   FormMessage,
 } from "@/shared/ui/form";
 
-/** Radix không cho `SelectItem` mang value rỗng, nên "chưa chọn" cần một giá trị thật. */
+/** Radix không cho `SelectItem` có value rỗng nên cần một giá trị cho "chưa chọn". */
 const NONE = "__none__";
 
 type LevelRef = { id: number; code?: string; name: string } | null | undefined;
 
 /**
- * Ô chọn cấp học, dùng chung cho mọi danh mục trỏ tới cấp học.
- *
- * <p>Hai việc bắt buộc, và cả hai đều vì Radix `Select` so khớp `value` với item
- * ĐANG mount và không so lại khi item tới sau:
- *
- * <ul>
- *   <li>ghép cấp học của CHÍNH bản ghi vào danh sách, thay vì chờ danh sách tới
- *       — thua cuộc đua thì ô chọn hiện placeholder đè lên một giá trị thật,
- *       trông như ô rỗng, và bấm Lưu là mất nó</li>
- *   <li>gác truy vấn bằng `useCan`: đọc cấp học là quyền riêng, hỏi bừa là tiêu
- *       một request cho một cái 403 chắc chắn và dựng toast lỗi đè lên form</li>
- * </ul>
+ * Ô chọn cấp học dùng chung cho các danh mục.
+ * Ghép cấp học của bản ghi vào danh sách, vì `Select` của Radix nhận item sau khi gắn sẽ hiện như ô rỗng.
+ * Đọc cấp học là quyền riêng nên kiểm `useCan` trước, tránh gọi API để nhận 403.
  */
 export function EducationLevelField({
   control,
   current,
   description,
+  required,
 }: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   control: Control<any>;
   current?: LevelRef;
   description?: string;
+  /** Bắt buộc chọn (khối lớp không có cấp học thì không trường nào thấy). */
+  required?: boolean;
 }) {
   const mayRead =
     useCan({ resource: "education_levels", action: "list" }).data?.can ?? false;
-  // Hệ thống chỉ có một cấp học: bản ghi mới tự nhận cấp đó, ô chọn ẩn đi (bản ghi cũ đang trỏ cấp khác thì vẫn hiện).
+  // Hệ thống chỉ có một cấp học thì bản ghi mới tự nhận cấp đó và ẩn ô chọn. Bản ghi cũ trỏ cấp khác thì vẫn hiện.
   const { single } = useEducationLevels();
   const { setValue } = useFormContext();
   const value = useWatch({ control, name: "educationLevel.id" });
@@ -84,6 +78,7 @@ export function EducationLevelField({
     <FormField
       control={control}
       name="educationLevel.id"
+      rules={required ? { validate: (v: unknown) => v != null || "Vui lòng chọn cấp học" } : undefined}
       render={({ field }) => (
         <FormItem>
           <FormLabel>Cấp học</FormLabel>

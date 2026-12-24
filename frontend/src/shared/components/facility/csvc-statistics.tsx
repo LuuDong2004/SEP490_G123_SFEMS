@@ -5,7 +5,7 @@ import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 
-/** Tên báo cáo ở `/api/reports` — biểu số liệu CSVC theo mẫu Sở (`CsvcStatisticsReport`). */
+/** Tên báo cáo ở `/api/reports`: biểu số liệu CSVC theo mẫu Sở (`CsvcStatisticsReport`). */
 export const CSVC_STATISTICS = "csvc-statistics";
 
 const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2, useGrouping: false });
@@ -22,8 +22,8 @@ type Row = Report["rows"][number];
 const num = (v: Row[string]) => (v == null || v === "" ? "" : number.format(Number(v)));
 
 /**
- * Một ô của biểu như trên mẫu Sở: dòng phần A (`info`) ghi "x" ở các cột kết cấu; số định dạng vi-VN; ô trống là
- * không có. Dùng cho bản in (`PrintSheet`) — bảng trên màn vẽ ở {@link CsvcStatisticsTable}.
+ * Chữ của một ô trong biểu: dòng phần A (`info`) ghi "x" ở các cột kết cấu, số định dạng vi-VN.
+ * Dùng cho bản in (`PrintSheet`), bảng trên màn vẽ ở {@link CsvcStatisticsTable}.
  */
 export function csvcCell(row: Row, key: string, type: string) {
   if (row.kind === "info" && /_(count|area)$/.test(key)) return "x";
@@ -31,11 +31,7 @@ export function csvcCell(row: Row, key: string, type: string) {
   return String(row[key] ?? "").trim();
 }
 
-/**
- * Biểu số liệu CSVC — cùng cột, cùng thứ tự dòng với mẫu Sở (STT, Nội dung, Đơn vị, Tổng số, rồi số lượng và diện
- * tích theo từng kết cấu). Phần A, B và các khối in đậm; dòng phần A để "x" ở cột kết cấu như mẫu. Ghi chú (hạng
- * mục không có dòng trên biểu, chưa khai kết cấu) ở {@link CsvcStatisticsNotes}.
- */
+/** Biểu số liệu CSVC, cột và thứ tự dòng theo mẫu Sở. Phần ghi chú nằm ở {@link CsvcStatisticsNotes}. */
 export function CsvcStatisticsTable({ report }: { report: Report }) {
   const rows = report.rows.filter((r) => r.kind !== "note");
   const head = "h-auto border-l py-2 text-center whitespace-normal leading-snug";
@@ -65,7 +61,7 @@ export function CsvcStatisticsTable({ report }: { report: Report }) {
         {rows.map((row, i) => {
           const kind = row.kind;
           const strong = kind === "section" || kind === "group";
-          // Thụt theo cấp của STT: 2.1 → 0, 2.1.1 → 1, 2.1.1.1 → 2 (phần A: 1.1 → 0, 1.1.1 → 1).
+          // Thụt theo cấp của STT: 2.1 là 0, 2.1.1 là 1, 2.1.1.1 là 2.
           const depth = Math.max(0, String(row.stt ?? "").split(".").length - 2);
           return (
             <TableRow key={i} className={cn(

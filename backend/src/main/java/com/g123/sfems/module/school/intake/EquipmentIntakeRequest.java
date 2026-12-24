@@ -6,6 +6,8 @@ import com.g123.sfems.module.catalog.base.dto.IdRef;
 import com.g123.sfems.shared.validation.DateRule;
 import com.g123.sfems.shared.validation.DateValue;
 import com.g123.sfems.shared.validation.FieldRule;
+import com.g123.sfems.shared.validation.Num;
+import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -15,36 +17,29 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Payload tạo phiếu nhập. Phiếu mới luôn là NHÁP — không có trường
- * {@code status}: chuyển trạng thái là một hành động có endpoint riêng, không
- * phải một giá trị gửi kèm form.
- *
- * <p>Số phiếu cũng không có mặt: nó do hệ thống cấp lúc xác nhận.
- */
+/** Body tạo phiếu ghi tăng. Phiếu mới luôn là nháp. */
 public record EquipmentIntakeRequest(
         IdRef school,
-        // Số hoá đơn khi mua sắm (1–30, chữ không dấu, số, / - .) kiểm ở service — nguồn khác ghi số quyết định, biên bản.
+        // Phiếu mua sắm còn kiểm định dạng số hoá đơn ở service, nguồn khác ghi số quyết định hoặc biên bản.
         @Text(value = FieldRule.SHORT_TEXT, label = "Số chứng từ", max = 100)
         String documentNo,
         @DateValue(value = DateRule.PAST_OR_TODAY, label = "Ngày chứng từ")
         LocalDate documentDate,
-        @Text(value = FieldRule.SHORT_TEXT, label = "Nhà cung cấp", max = 200, min = 2)
+        @Text(value = FieldRule.NAME, label = "Nhà cung cấp", max = 200, min = 2)
         String supplier,
         FundingSource fundingSource,
         IdRef originSource,
         @Text(value = FieldRule.SHORT_TEXT, label = "Ghi rõ nguồn hình thành", max = 200, min = 5)
         String originNote,
-        // Năm học của lần ghi tăng; để trống thì lấy năm học chứa ngày nhập.
+        // Service bỏ qua giá trị này, năm học luôn tính theo ngày ghi tăng.
         IdRef schoolYear,
         IdRef acquisitionMethod,
-        @Min(value = 0, message = "Thời hạn bảo hành không được âm")
-        @Max(value = 600, message = "Thời hạn bảo hành tối đa 600 tháng")
+        @Num(value = NumberRule.WARRANTY_MONTHS, label = "Thời hạn bảo hành (tháng)")
         Integer warrantyMonths,
         @Text(value = FieldRule.NOTE, label = "Ghi chú")
         String note,
         @Size(max = VoucherLimits.MAX_LINES, message = VoucherLimits.TOO_MANY_LINES) List<@Valid EquipmentIntakeLineInput> lines,
         Map<String, Object> details,
-        // Hoá đơn của phiếu (254) — có mặt thì THAY toàn bộ (cùng các dòng); vắng thì giữ như cũ.
+        // Hoá đơn của phiếu. Dòng trỏ tới hoá đơn theo vị trí trong danh sách này.
         @Size(max = VoucherLimits.MAX_LINES, message = VoucherLimits.TOO_MANY_LINES) List<@Valid EquipmentIntakeDocumentInput> documents) {
 }

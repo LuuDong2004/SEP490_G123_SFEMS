@@ -10,22 +10,12 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MappedSuperclass;
 import java.time.Instant;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Phần chung của mọi phiếu thuộc một trường: số phiếu, trạng thái, bước duyệt
- * đang chờ, và vết của vòng duyệt.
- *
- * <p>Mỗi loại phiếu vẫn là MỘT BẢNG RIÊNG với các dòng riêng — phiếu ghi tăng và
- * biên bản kiểm kê không có chung một cột nghiệp vụ nào đáng kể. Cái chúng chung
- * là vòng đời, và vòng đời thì phải giống hệt nhau: một phiếu "chờ duyệt" ở màn
- * này và "đang trình" ở màn kia là hai trạng thái người dùng phải học riêng.
- *
- * <p>Số phiếu {@code null} cho tới khi phiếu được TRÌNH: phiếu nháp chưa là
- * chứng từ của cái gì cả, cấp số cho nó nghĩa là dãy số nhảy cách quãng mỗi lần
- * ai đó mở form rồi bỏ đi.
+ * Phần chung của mọi phiếu thuộc một trường: số phiếu, trạng thái, bước duyệt đang chờ, vết của vòng duyệt.
+ * Số phiếu chỉ được cấp khi trình, phiếu nháp để {@code null} để dãy số không bị nhảy cách.
  */
 @MappedSuperclass
 public abstract class SchoolVoucher extends BaseEntity {
@@ -47,10 +37,8 @@ public abstract class SchoolVoucher extends BaseEntity {
     private ApprovalStep approvalStep;
 
     /**
-     * Cấp CAO NHẤT phiếu từng đứng chờ duyệt — chỉ tăng, không bao giờ giảm. Khác {@link #approvalStep}: trả
-     * lại, từ chối, duyệt xong đều xoá cấp đang chờ, nhưng phiếu đã từng lên tới cơ quan quản lý thì vẫn là đã
-     * lên. Phạm vi đọc của Sở / UBND dựa vào nó (125): cơ quan chỉ thấy phiếu đã trình tới bàn mình, không
-     * thấy phiếu còn nằm ở bàn hiệu trưởng. Chỉ {@link #setApprovalStep} ghi nó, nên không chỗ nào quên được.
+     * Cấp cao nhất phiếu từng chờ duyệt, không bao giờ giảm kể cả khi phiếu bị trả lại hay từ chối.
+     * Sở chỉ thấy phiếu đã từng trình tới Sở nhờ cột này. Chỉ {@link #setApprovalStep} ghi nó.
      */
     @Enumerated(EnumType.STRING)
     @Column(name = "reached_step", length = 20)
@@ -74,14 +62,14 @@ public abstract class SchoolVoucher extends BaseEntity {
     @Column(name = "reject_reason", length = 500)
     private String rejectReason;
 
-    /** Lời nhắn của lần trả lại gần nhất — để người lập biết phải sửa gì. */
+    /** Lời nhắn của lần trả lại gần nhất. */
     @Column(name = "return_note", length = 500)
     private String returnNote;
 
     @Column(length = 500)
     private String note;
 
-    /** Trường chứng từ theo app Jmix cũ, JSON — hình dạng do {@code voucher-forms/*.json} quyết định. */
+    /** Trường chứng từ riêng của loại phiếu, JSON theo {@code voucher-forms}. */
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private String details = "{}";
@@ -94,29 +82,17 @@ public abstract class SchoolVoucher extends BaseEntity {
         this.details = details == null ? "{}" : details;
     }
 
-    /** Tiền tố số phiếu: {@code NK}, {@code CP}, {@code DC}... */
+    /** Tiền tố số phiếu: {@code NK}, {@code KK}, {@code MS}. */
     public abstract String numberPrefix();
 
-    /** Ngày của chứng từ — năm của nó là năm của dãy số phiếu. */
+    /** Ngày của chứng từ, năm của nó là năm của dãy số phiếu. */
     public abstract LocalDate documentDate();
 
     /**
-     * Các cấp phải duyệt THEO MẶC ĐỊNH, theo thứ tự. Rỗng nghĩa là trình xong là duyệt xong
-     * (phiếu không cần ai duyệt vẫn đi qua cùng vòng đời, để có vết).
-     *
-     * <p>Đây chỉ là mặc định: loại phiếu nào có trong {@link ApprovalFlowType} thì Sở cấu hình lại
-     * được, và luồng thật của một phiếu do {@code ApprovalFlowService.chainOf} trả — không gọi thẳng
-     * hàm này để quyết định ai duyệt.
+     * Các cấp phải duyệt theo mặc định, rỗng là trình xong thì duyệt xong.
+     * Không dùng trực tiếp để quyết định ai duyệt, luồng thật do {@code ApprovalFlowService.chainOf} trả về.
      */
     public abstract List<ApprovalStep> approvalChain();
-
-    /**
-     * Số tiền mà ngưỡng của luồng phê duyệt so với (tổng tiền phiếu, chi phí dự kiến…); {@code null} =
-     * loại phiếu này không có số tiền để so, hoặc phiếu chưa ghi.
-     */
-    public BigDecimal approvalAmount() {
-        return null;
-    }
 
     public School getSchool() {
         return school;
@@ -146,7 +122,7 @@ public abstract class SchoolVoucher extends BaseEntity {
         return approvalStep;
     }
 
-    /** Đặt cấp đang chờ duyệt; phiếu tới một cấp cao hơn mọi cấp trước đó thì {@link #reachedStep} nâng theo. */
+    /** Đặt cấp đang chờ duyệt, {@link #reachedStep} nâng theo nếu cấp này cao hơn. */
     public void setApprovalStep(ApprovalStep approvalStep) {
         this.approvalStep = approvalStep;
         this.reachedStep = ApprovalStep.furthest(reachedStep, approvalStep);

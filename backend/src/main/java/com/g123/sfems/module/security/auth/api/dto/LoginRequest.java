@@ -6,29 +6,25 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * {@code POST /auth/login} payload.
- *
- * <p>The field is called {@code username} but accepts an email address too, so
- * that nobody has to remember which of the two this system decided to key on.
- * No length or format rules: a credential is either right or wrong, and telling
- * someone their guess was too short only helps them guess better.
+ * Body của {@code POST /auth/login}. Ô {@code username} nhận cả tên đăng nhập lẫn email.
+ * Không báo sai định dạng để không gợi ý cho người dò mật khẩu.
  */
 public record LoginRequest(
-        @NotBlank(message = "Nhập tên đăng nhập hoặc email")
+        @NotBlank(message = "Vui lòng nhập tên đăng nhập hoặc email")
         @Size(max = 254, message = "Tên đăng nhập hoặc email tối đa 254 ký tự")
         String username,
 
-        @NotBlank(message = "Nhập mật khẩu")
+        @NotBlank(message = "Vui lòng nhập mật khẩu")
         @Size(max = 128, message = "Mật khẩu tối đa 128 ký tự")
         String password,
 
-        /** Mã 6 số gửi qua email — chỉ khi tài khoản đã bật. */
+        /** Mã 6 số gửi qua email, chỉ cần khi tài khoản đã bật. */
         @Size(max = 64, message = "Mã xác thực không hợp lệ")
         String code,
 
         /**
-         * Khu đăng nhập (docs/kien-truc/11, cổng Admin cách ly): {@code business} (mặc định, {@code /login}) chỉ nhận
-         * tài khoản Sở / UBND / trường; {@code admin} ({@code /admin/login}) chỉ nhận tài khoản quản trị hệ thống.
+         * Khu đăng nhập: {@code business} (mặc định, màn {@code /login}) không nhận tài khoản quản trị,
+         * {@code admin} (màn {@code /admin/login}) chỉ nhận tài khoản quản trị.
          */
         @Pattern(regexp = AREA_ADMIN + "|" + AREA_BUSINESS, message = "Khu đăng nhập không hợp lệ")
         String area) {
@@ -36,14 +32,13 @@ public record LoginRequest(
     public static final String AREA_ADMIN = "admin";
     public static final String AREA_BUSINESS = "business";
 
-    /** Mật khẩu bỏ khoảng trắng như lúc đặt, để hai phía so cùng một chuỗi. */
+    /** Bỏ khoảng trắng của mật khẩu giống lúc đặt, để hai bên so cùng một chuỗi. */
     public LoginRequest {
         username = username == null ? null : username.trim();
         password = PasswordPolicy.strip(password);
         area = area == null || area.isBlank() ? AREA_BUSINESS : area.trim();
     }
 
-    /** Đăng nhập ở khu quản trị. */
     public boolean adminArea() {
         return AREA_ADMIN.equals(area);
     }

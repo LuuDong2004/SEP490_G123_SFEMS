@@ -31,13 +31,7 @@ import {
 } from "@/domains/department-of-education/types";
 import { ORG_STATUS_VARIANTS as STATUS_VARIANTS } from "@/shared/lib/status-variants";
 
-/**
- * Một ô thông tin trong dải đầu trang.
- *
- * <p>Nằm ngang chứ không xếp dọc: bảy thông tin xếp thành hai cột thì chiếm
- * gần nửa màn hình trước khi tới thứ người ta vào đây để xem — danh sách
- * trường. Một dải mỏng chạy ngang đưa chúng xuống còn hai dòng.
- */
+/** Một ô thông tin trong dải đầu trang. */
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -47,7 +41,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-/** Số liệu gộp của các trường trực thuộc, cùng nguồn với màn Tổng quan trường học (`/school_overview`). */
+/** Số liệu gộp của các trường trực thuộc, từ `/school_overview`. */
 type Totals = {
   staff: number;
   campuses: number;
@@ -59,7 +53,7 @@ type Totals = {
   students: number;
 };
 
-/** Một ô trong dải số liệu: biểu tượng màu, nhãn, số lớn, dòng phụ. Bằng 0 thì ghi "Chưa khai". */
+/** Một ô trong dải số liệu. Bằng 0 thì ghi "Chưa khai". */
 function Stat({ icon: Icon, label, value, hint, tone }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
@@ -85,32 +79,18 @@ function Stat({ icon: Icon, label, value, hint, tone }: {
   );
 }
 
-/**
- * Chi tiết một cơ quan quản lý: đầu trang là hồ sơ, thân trang là các trường
- * nó quản lý.
- *
- * <p>Khung trường trực thuộc trước đây là một danh sách `ul` cắt cứng ở 20
- * dòng: Sở quản lý 108 trường nên nó chỉ cho xem được một phần năm, không lọc
- * được, không sắp xếp được, và mỗi dòng chỉ chiếm một phần ba chiều ngang nên
- * hai phần ba còn lại bỏ trắng. Giờ nó là một BẢNG thật với đủ bộ lọc, sắp
- * xếp, chọn cột, xuất file và phân trang — vì "những trường nào thuộc đơn vị
- * này" mới là câu hỏi mà trang này tồn tại để trả lời.
- */
+/** Màn chi tiết cơ quan quản lý: hồ sơ ở trên, bảng các trường trực thuộc ở dưới. */
 export const DepartmentOfEducationShow = () => {
   const { result: record, query } = useShow<DepartmentOfEducation>({});
   const { isLoading } = query;
 
-  /**
-   * Đọc trường là một quyền RIÊNG so với đọc cơ quan quản lý, nên truy vấn
-   * được gác lại thay vì để nó hỏng kèm một toast. Mục này nói ra sự vắng mặt
-   * thay vì hiện một bảng rỗng đọc như "đơn vị này không có trường nào".
-   */
+  /** Đọc trường là quyền riêng. Không có quyền thì nói rõ, tránh hiểu nhầm là không có trường nào. */
   const mayReadSchools = useCan({ resource: "schools", action: "list" }).data?.can ?? false;
-  // Bấm một dòng mở chi tiết TRƯỜNG đó. Không khai thì bảng mở theo resource của trang (cơ quan quản lý) với id của
-  // trường, ra lỗi "không tìm thấy cơ quan quản lý".
+  // Bấm một dòng thì mở chi tiết trường. Phải khai riêng, nếu không bảng mở theo resource của trang (cơ quan quản lý)
+  // với id của trường.
   const navigate = useNavigate();
 
-  // Số liệu gộp của mọi trường trực thuộc (trong phạm vi người xem): xin trang 1 dòng, chỉ đọc `totals` và `total`.
+  // Lấy trang 1 dòng vì chỉ cần `totals` và `total`.
   const { result: overviewResult } = useCustom<{ totals: Totals; total: number }>({
     url: `${API_URL}/school_overview`,
     method: "get",
@@ -151,7 +131,8 @@ export const DepartmentOfEducationShow = () => {
         id: "educationLevel",
         header: "Cấp học",
         size: 110,
-        meta: { fixed: true },
+        // Tệp Excel ghi đúng chữ trên màn hình.
+        meta: { fixed: true, exportValue: (r: School) => r.educationLevel ? (r.educationLevel.shortName ?? r.educationLevel.name) : null },
         cell: (c) => {
           const level = c.row.original.educationLevel;
           return level ? (
@@ -163,6 +144,7 @@ export const DepartmentOfEducationShow = () => {
         id: "ward",
         header: "Phường/Xã",
         size: 180,
+        meta: { exportValue: (r: School) => r.ward?.name ?? r.wardText ?? null },
         cell: (c) => c.row.original.ward?.name ?? c.row.original.wardText ?? null,
       }),
       col.accessor("address", { id: "address", header: "Địa chỉ", size: 340, meta: { fill: true } }),
@@ -170,7 +152,7 @@ export const DepartmentOfEducationShow = () => {
         id: "status",
         header: "Trạng thái",
         size: 170,
-        meta: { fixed: true },
+        meta: { fixed: true, exportValue: (r: School) => STATUS_LABELS[r.status] ?? r.status },
         cell: (c) => (
           <Badge variant={STATUS_VARIANTS[c.getValue()] ?? "secondary"}>
             {STATUS_LABELS[c.getValue()] ?? c.getValue()}
@@ -187,9 +169,7 @@ export const DepartmentOfEducationShow = () => {
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
     refineCoreProps: {
       resource: "schools",
-      // `filters.permanent`: bộ lọc này thuộc về CHÍNH TRANG chứ không phải
-      // người dùng, nên ô tìm và ô lọc không thể gỡ nó ra để lộ trường của
-      // đơn vị khác.
+      // `filters.permanent`: bộ lọc cố định của trang, người dùng không gỡ được để xem trường của đơn vị khác.
       filters: {
         permanent: record?.id
           ? [
@@ -202,14 +182,13 @@ export const DepartmentOfEducationShow = () => {
           : [],
       },
       sorters: { initial: [{ field: "name", order: "asc" }] },
-      // Không đồng bộ với địa chỉ: đây là bảng phụ của một trang chi tiết, và
-      // ghi bộ lọc của nó lên URL sẽ đá nhau với chính id đang nằm trên đó.
+      // Không ghi bộ lọc lên địa chỉ vì đây là bảng phụ trong trang chi tiết.
       syncWithLocation: false,
       queryOptions: { enabled: mayReadSchools && Boolean(record?.id) },
     },
   });
 
-  // Mở thẳng một id không có (gõ tay, liên kết cũ, ngoài phạm vi): báo "Không tìm thấy", không vẽ trang trống.
+  // Id không có hoặc ngoài phạm vi thì báo "Không tìm thấy".
   if (isRecordMissing(query)) {
     return (
       <ShowView>
@@ -223,18 +202,18 @@ export const DepartmentOfEducationShow = () => {
     <ShowView>
       <ShowViewHeader />
       <LoadingOverlay loading={isLoading}>
-        {/* Thẻ hồ sơ cao theo nội dung, bảng trường lấp hết phần còn lại của màn (không để trắng ở đáy). */}
+        {/* Bảng trường lấp phần còn lại của màn. */}
         <FillBox className="gap-4">
           <Card className="shrink-0 gap-0 py-0">
             <div className="flex flex-wrap items-start gap-3 px-4 py-4">
-              {/* Cùng màu cấp quản lý với cây Tổng quan: Sở đỏ, UBND xanh. */}
+              {/* Cùng màu cấp quản lý với cây Tổng quan. */}
               <span className="bg-muted flex size-11 shrink-0 items-center justify-center rounded-lg">
                 <Landmark className={cn("size-6", bodyTone(record?.type ?? ""))} />
               </span>
               <div className="min-w-0 flex-1">
                 <h2 className="text-xl font-semibold">{record?.name ?? "—"}</h2>
                 <p className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 text-sm">
-                  <span className="font-mono">{record?.code ?? "—"}</span>
+                  <span className="font-mono">{record?.code ?? "Chưa có mã"}</span>
                   <span aria-hidden>·</span>
                   <span>{record?.type ? MANAGING_BODY_TYPE_LABELS[record.type] ?? record.type : "Cơ quan quản lý"}</span>
                 </p>
@@ -249,7 +228,7 @@ export const DepartmentOfEducationShow = () => {
             <div className="border-border grid gap-x-6 gap-y-3 border-t px-4 py-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]">
               <Fact label="Địa chỉ">{record?.address || "Chưa khai"}</Fact>
               <Fact label="Tỉnh, thành phố">{record?.province || "Chưa khai"}</Fact>
-              <Fact label="Ngày tạo">{record?.createdAt ? formatDateTime(record.createdAt) : "—"}</Fact>
+              <Fact label="Ngày tạo">{record?.createdAt ? formatDateTime(record.createdAt) : <span className="text-muted-foreground">Không rõ</span>}</Fact>
               <Fact label="Cập nhật lần cuối">{record?.updatedAt ? formatDateTime(record.updatedAt) : "Chưa sửa"}</Fact>
             </div>
 

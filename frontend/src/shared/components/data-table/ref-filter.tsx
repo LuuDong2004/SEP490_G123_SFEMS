@@ -10,28 +10,27 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { usePerspective } from "@/shared/hooks/use-perspective";
 
 /**
- * Ô lọc danh sách theo MỘT bản ghi tham chiếu (trường, cơ quan quản lý, cấp học…). Là lọc của máy chủ
- * (`<field>=<id>`), nên số đếm và phân trang vẫn đúng; ô chọn tìm và tải theo trang ở máy chủ, dùng
- * được cả với gần nghìn trường.
+ * Ô lọc danh sách theo một bản ghi tham chiếu (trường, cấp học). Lọc và tìm ở backend nên dùng được với danh
+ * sách dài.
  */
 export function RefFilter<T extends BaseRecord>({ table, field, resource, all, searchPlaceholder, className = "w-56", icon, hint, filters }: {
-  /** Nút biểu tượng tròn thay cho ô chọn rộng — hàng công cụ như màn Thiết bị; tên ô hiện khi rê chuột. */
+  /** Nút biểu tượng thay cho ô chọn rộng, tên ô hiện khi rê chuột. */
   icon?: ReactNode;
-  /** Chữ khi rê chuột lên nút biểu tượng, vd. "Lọc theo trường". */
+  /** Chữ khi rê chuột lên nút biểu tượng, ví dụ "Lọc theo trường". */
   hint?: string;
   table: UseTableReturnType<T, HttpError>;
-  /** Tên tham số lọc, vd. `school.id`. */
+  /** Tên tham số lọc, ví dụ `school.id`. */
   field: string;
   resource: string;
-  /** Chữ khi chưa lọc, vd. "Mọi trường". */
+  /** Chữ khi chưa lọc, ví dụ "Mọi trường". */
   all: string;
   searchPlaceholder?: string;
   className?: string;
-  /** Lọc sẵn các mục của menu, vd. chỉ cấp học còn dùng. */
+  /** Lọc sẵn các mục của menu, ví dụ chỉ cấp học còn dùng. */
   filters?: CrudFilter[];
 }) {
-  // Ghi qua `columnFilters` của TanStack như ô tìm nhanh, không qua `refineCore.setFilters`: `useTable` dựng
-  // lại bộ lọc lõi từ `columnFilters` mỗi lần đổi, nên bộ lọc đặt thẳng vào lõi bị xoá ngay sau đó.
+  // Ghi qua `columnFilters` của TanStack vì `useTable` dựng lại bộ lọc từ đó, đặt qua `refineCore.setFilters` sẽ
+  // bị xoá.
   const { setColumnFilters, getState } = table.reactTable;
   const entries = getState().columnFilters as unknown as { id: string; value: unknown }[];
   const active = entries.find((e) => e.id === field)?.value;
@@ -58,10 +57,7 @@ export function RefFilter<T extends BaseRecord>({ table, field, resource, all, s
   );
 }
 
-/**
- * Lọc theo trường — chỉ có ở góc nhìn của cơ quan quản lý và quản trị viên: tài khoản của một trường chỉ
- * thấy dữ liệu của trường mình, không có gì để lọc.
- */
+/** Lọc theo trường. Tài khoản của trường chỉ thấy dữ liệu trường mình nên không hiện. */
 export function SchoolFilter<T extends BaseRecord>({ table }: { table: UseTableReturnType<T, HttpError> }) {
   const { perspective } = usePerspective();
   if (perspective === "school") return null;
@@ -71,14 +67,11 @@ export function SchoolFilter<T extends BaseRecord>({ table }: { table: UseTableR
 
 const ANY = "__any__";
 
-/**
- * Ô lọc theo MỘT giá trị trong danh sách cố định (trạng thái, năm…). Như {@link RefFilter}: lọc ở máy chủ,
- * ghi qua `columnFilters`.
- */
+/** Ô lọc theo một giá trị trong danh sách cố định (trạng thái, năm). Lọc ở backend như {@link RefFilter}. */
 export function OptionFilter<T extends BaseRecord>({ table, field, all, options, className = "w-44" }: {
   table: UseTableReturnType<T, HttpError>;
   field: string;
-  /** Chữ khi chưa lọc, vd. "Mọi trạng thái". */
+  /** Chữ khi chưa lọc, ví dụ "Mọi trạng thái". */
   all: string;
   options: { value: string; label: string }[];
   className?: string;
@@ -105,8 +98,8 @@ export function OptionFilter<T extends BaseRecord>({ table, field, all, options,
 }
 
 /**
- * Ô SẮP XẾP của một danh sách — tiêu đề cột không bấm để xếp được (bỏ toàn ứng dụng), nên cách xếp là
- * một ô chọn trên hàng công cụ. Mỗi lựa chọn là một cặp trường + chiều; máy chủ xếp (`_sort`, `_order`).
+ * Ô chọn cách sắp xếp của danh sách, mỗi lựa chọn là một cặp trường và chiều. Backend sắp theo `_sort`,
+ * `_order`.
  */
 export function SortSelect<T extends BaseRecord>({ table, options, className = "w-48" }: {
   table: UseTableReturnType<T, HttpError>;

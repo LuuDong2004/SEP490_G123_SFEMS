@@ -25,6 +25,7 @@ import { CATALOG_ORIGIN_LABELS, TRACKING_TYPE_LABELS } from "@/domains/equipment
 import { maxLengthOf, mergeRules, textRules, type TextRule } from "@/shared/lib/field-rules";
 import { ASSET_CATEGORY_LABELS, PHYSICAL_TYPE_LABELS } from "@/domains/equipment/types";
 import { EquipmentCatalogDetail, EquipmentCatalogFormBody } from "./equipment-catalog-profile";
+import { CATEGORY_RULES, TRACKING_RULES } from "./tracking-rules";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -46,12 +47,12 @@ function TextField({
   control: Control<any>;
   name: string;
   label: string;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích hiện ở dấu "?" cạnh nhãn. */
   hint?: string;
   placeholder?: string;
   rules?: any;
   transform?: (v: string) => string;
-  /** Kiểu trường chuẩn — cùng `@Text` của `EquipmentCatalogRequest`. */
+  /** Kiểu trường chuẩn, khớp `@Text` của `EquipmentCatalogRequest` ở backend. */
   rule?: TextRule;
   max?: number;
 }) {
@@ -86,25 +87,28 @@ function EnumSelect({
   label,
   hint,
   options,
+  rules,
 }: {
   control: Control<any>;
   name: string;
   label: string;
-  /** Lời giải thích — dấu "?" cạnh nhãn. */
+  /** Lời giải thích hiện ở dấu "?" cạnh nhãn. */
   hint?: string;
   options: Record<string, string>;
+  rules?: any;
 }) {
   return (
     <FormField
       control={control}
       name={name}
+      rules={rules}
       render={({ field }) => (
         <FormItem>
           <FormLabel>{label}</FormLabel>
           {hint ? <FormHint>{hint}</FormHint> : null}
           <Select
             onValueChange={(v) => {
-              // Radix bắn `""` lúc màn sửa nạp bản ghi — bỏ qua, nếu không giá trị bị xoá và lưu ra 400.
+              // Radix gửi `""` lúc màn sửa nạp bản ghi. Phải bỏ qua, nếu không giá trị bị xoá và lưu ra 400.
               if (v === "") return;
               field.onChange(v === NONE ? null : v);
             }}
@@ -123,13 +127,14 @@ function EnumSelect({
               ))}
             </SelectContent>
           </Select>
+          <FormMessage />
         </FormItem>
       )}
     />
   );
 }
 
-/** Một cờ bật/tắt, viền như ô "Thuộc danh mục tối thiểu" để cả cụm đọc thành một hàng. */
+/** Một cờ bật tắt, có viền cùng kiểu các ô khác. */
 function CheckField({ control, name, label }: { control: Control<any>; name: string; label: string }) {
   return (
     <FormField
@@ -173,7 +178,7 @@ function CatalogTreeFields({ control, record }: { control: Control<any>; record?
       <div className="form-flow">
         <RefField control={control} name="equipmentType" resource="equipment_types" label="Loại thiết bị" current={record?.equipmentType} />
         <RefField control={control} name="unit" resource="units" label="Đơn vị tính" hint="Thiết bị thuộc mục này dùng đơn vị tính này. Để trống thì hồ sơ thiết bị chưa chuẩn." current={record?.unit} />
-        {/* Cấp học trước; môn học và khối lớp lọc theo cấp học đã chọn. */}
+        {/* Cấp học đứng trước vì môn học và khối lớp lọc theo cấp học. */}
         <RefField
           control={control}
           name="educationLevel"
@@ -186,18 +191,16 @@ function CatalogTreeFields({ control, record }: { control: Control<any>; record?
         <RefField control={control} name="grade" resource="grades" label="Khối lớp" current={record?.grade} filters={byLevel} />
       </div>
       <div className="form-flow">
-        <EnumSelect control={control} name="assetCategory" label="Phân loại kế toán" hint="Tài sản cố định, công cụ dụng cụ, vật tư hay hoá chất. Áp dụng cho mọi thiết bị thuộc mục này." options={ASSET_CATEGORY_LABELS} />
+        <EnumSelect control={control} name="assetCategory" label="Phân loại kế toán" hint="Tài sản cố định, công cụ dụng cụ, vật tư hay hoá chất. Áp dụng cho mọi thiết bị thuộc mục này." options={ASSET_CATEGORY_LABELS} rules={CATEGORY_RULES} />
         <EnumSelect control={control} name="physicalOrDigital" label="Dạng thiết bị" options={PHYSICAL_TYPE_LABELS} />
       </div>
-      {/* Mã thống kê tách khỏi Mã: mã trên là của danh mục cấp chủ quản ban
-          hành, mã dưới là mã trường tự đặt. Gộp lại thì trường đổi mã nội bộ
-          một cái là số liệu gửi lên không ghép được với danh mục gốc nữa. */}
+      {/* Mã thống kê tách khỏi Mã để trường đổi mã nội bộ mà số liệu gửi lên vẫn ghép được với danh mục gốc. */}
       <div className="form-flow">
         <TextField control={control} name="statisticalCode" label="Mã thống kê" rule="CODE" />
         <TextField control={control} name="legalBasis" label="Thông tư / Quyết định" rule="SHORT_TEXT" />
       </div>
-      {/* Với thiết bị tối thiểu là cột "Mô tả chi tiết" của phụ lục thông tư — yêu cầu kỹ thuật dùng
-          lại khi lập đề xuất mua sắm và khi nghiệm thu hàng về. */}
+      {/* Với thiết bị tối thiểu đây là cột "Mô tả chi tiết" của phụ lục thông tư, dùng lại khi lập đề xuất mua sắm
+          và nghiệm thu. */}
       <FormField
         control={control}
         name="description"
@@ -218,7 +221,7 @@ function CatalogTreeFields({ control, record }: { control: Control<any>; record?
         <CheckField control={control} name="selfMade" label="Thiết bị tự làm" />
       </div>
       <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_10rem]">
-        <EnumSelect control={control} name="trackingType" label="Cách quản lý" hint="Từng cái: mỗi cái một mã. Theo lô: cả lô chung một mã, chỉ cho vật tư, hoá chất." options={TRACKING_TYPE_LABELS} />
+        <EnumSelect control={control} name="trackingType" label="Cách quản lý" hint="Từng cái: mỗi cái một mã. Theo lô: cả lô chung một mã, chỉ cho vật tư, hoá chất." options={TRACKING_TYPE_LABELS} rules={TRACKING_RULES} />
       </div>
       <FormField
         control={control}
@@ -261,7 +264,7 @@ export const EQUIPMENT_CATALOG_EXTRA = {
     grades: [],
   },
   Fields: CatalogTreeFields,
-  // Danh mục của Sở và thiết bị NGOÀI danh mục do trường thêm nằm chung một bảng; lọc tách được.
+  // Danh mục của Sở và thiết bị ngoài danh mục do trường thêm nằm chung một bảng.
   filters: [
     {
       field: "ownership",
@@ -288,6 +291,8 @@ export const EQUIPMENT_CATALOG_EXTRA = {
       header: "Nguồn",
       size: 200,
       enableSorting: false,
+      // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
+      meta: { exportValue: (r: any) => r.ownerSchool ? `Ngoài DM · ${r.ownerSchool.name}` : "Danh mục Sở" },
       cell: ({ row }) =>
         row.original.ownerSchool ? (
           <Badge variant="warning" title={CATALOG_ORIGIN_LABELS[row.original.origin] ?? undefined}>
@@ -301,23 +306,24 @@ export const EQUIPMENT_CATALOG_EXTRA = {
       id: "parent",
       header: "Thuộc nhóm",
       enableSorting: false,
+      meta: { exportValue: (r: any) => r.parent?.name ?? "Nhóm gốc" },
       cell: ({ row }) => row.original.parent?.name ?? <span className="text-muted-foreground">Nhóm gốc</span>,
     },
     {
       id: "equipmentType",
       header: "Loại thiết bị",
       enableSorting: false,
-      cell: ({ row }) => row.original.equipmentType?.name ?? <span className="text-muted-foreground">—</span>,
+      meta: { exportValue: (r: any) => r.equipmentType?.name ?? "Chưa phân loại" },
+      cell: ({ row }) => row.original.equipmentType?.name ?? <span className="text-muted-foreground">Chưa phân loại</span>,
     },
     {
       id: "minimumRequired",
       header: "Tối thiểu",
       enableSorting: false,
+      meta: { exportValue: (r: any) => r.minimumRequired ? "Tối thiểu" : "Ngoài thông tư" },
       cell: ({ row }) => (row.original.minimumRequired ? <Badge variant="info">Tối thiểu</Badge> : <Badge variant="neutral">Ngoài thông tư</Badge>),
     },
   ] as ColumnDef<any, any>[],
-  // Thiết bị của danh mục tối thiểu không xoá tay — máy chủ cũng từ chối.
-  canDelete: (r: any) => !(r?.minimumRequired && !r?.ownerSchool),
   show: (r: any) => [
     { label: "Nguồn", value: r?.ownerSchool ? `Ngoài danh mục: thiết bị riêng của ${r.ownerSchool.name}` : "Danh mục của Sở" },
     ...(r?.ownerSchool ? [{ label: "Nguồn gốc", value: CATALOG_ORIGIN_LABELS[r?.origin] ?? "—" }] : []),
@@ -337,7 +343,7 @@ export const EQUIPMENT_CATALOG_EXTRA = {
     { label: "Thiết bị tự làm", value: r?.selfMade ? "Có" : "Không" },
     { label: "Thuộc danh mục tối thiểu", value: r?.minimumRequired ? "Có" : "Không" },
   ],
-  // Xem, sửa, tạo cùng một bố cục (nhóm, thứ tự, lưới 4 cột) — xem `equipment-catalog-profile.tsx`.
+  // Màn xem và form riêng của thiết bị (xem `equipment-catalog-profile.tsx`).
   Detail: EquipmentCatalogDetail,
   FormBody: EquipmentCatalogFormBody,
 };

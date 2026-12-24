@@ -7,7 +7,7 @@ import com.g123.sfems.module.organization.departmentofeducation.repo.DepartmentO
 import com.g123.sfems.module.organization.departmentofeducation.repo.DepartmentOfEducationSpecifications;
 import com.g123.sfems.module.organization.school.service.ManagedSchoolsCache;
 import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
-import com.g123.sfems.shared.exception.ConflictException;
+import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import com.g123.sfems.shared.security.rowlevel.Action;
 import com.g123.sfems.shared.web.ListParams;
@@ -19,10 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Logic riêng của Sở/Phòng GD, và là cửa vào cho feature khác cần phân giải
- * một Sở — {@code SchoolService} đi qua {@link #get(Long)} chứ không qua
- * {@code DepartmentOfEducationRepository}, để một id không tồn tại sinh ra
- * đúng lỗi 404 mà endpoint của chính resource này sinh ra.
+ * Nghiệp vụ cơ quan quản lý (Sở, UBND). Feature khác lấy một cơ quan qua {@link #get(Long)} để id lạ ra đúng lỗi 404.
  */
 @Service
 @Transactional(readOnly = true)
@@ -47,8 +44,7 @@ public class DepartmentOfEducationService {
 
     public Page<DepartmentOfEducation> list(ListParams params) {
         return repository.findAll(
-                // Phạm vi trước, bộ lọc của người gọi sau: Specification.and
-                // không có phép trừ, nên không query string nào nới rộng được.
+                // Phạm vi dòng ghép AND với bộ lọc nên query string không nới rộng được.
                 rowLevel.scope(DepartmentOfEducation.class, Action.READ)
                         .and(DepartmentOfEducationSpecifications.from(params)),
                 params.pageable(SORTABLE, DEFAULT_SORT));
@@ -67,6 +63,7 @@ public class DepartmentOfEducationService {
     public DepartmentOfEducation create(DepartmentOfEducationRequest request) {
         String code = request.code().trim();
         requireCodeAvailable(code, null);
+        requireNameAvailable(request.name().trim(), null);
 
         DepartmentOfEducation department =
                 new DepartmentOfEducation(code, request.name().trim(), request.type());
@@ -75,12 +72,10 @@ public class DepartmentOfEducationService {
         department.setStatus(request.status());
 
         DepartmentOfEducation saved = repository.persist(department);
-        // Đẩy xuống DB trước: khoá định danh và dấu @PrePersist chỉ tồn tại sau
-        // đó, và kiểm chính sách trên bản ghi chưa dựng xong thì sai trong mọi
-        // trường hợp.
+        // Flush trước để có id và thời điểm tạo, rồi mới kiểm phân quyền dòng trên bản ghi đầy đủ.
         repository.flush();
         rowLevel.checkWritable(saved);
-        // Loại cơ quan (Sở / UBND) nằm trong bộ nhớ đệm của VisibleSchools.
+        // VisibleSchools lấy loại cơ quan từ cache nên phải xoá cache.
         managedSchools.invalidateAfterCommit();
         return saved;
     }
@@ -97,6 +92,7 @@ public class DepartmentOfEducationService {
             department.setCode(code);
         }
         if (request.name() != null) {
+            requireNameAvailable(request.name().trim(), department.getId());
             department.setName(request.name().trim());
         }
         if (request.province() != null) {
@@ -118,14 +114,7 @@ public class DepartmentOfEducationService {
         return repository.persist(department);
     }
 
-    /**
-     * Xoá một Sở/Phòng GD.
-     *
-     * <p>Một Sở còn trường trực thuộc bị khoá ngoại {@code RESTRICT} trên
-     * {@code schools} từ chối, và nổi lên thành đúng lỗi 409 mà một danh mục
-     * đang được dùng vẫn sinh ra. Đếm số trường ở đây thay vì vậy sẽ là đọc
-     * bảng của feature khác từ bên trong feature này.
-     */
+    /** Xoá một cơ quan. Cơ quan còn trường trực thuộc thì khoá ngoại từ chối (409). */
     @Transactional
     public DepartmentOfEducation delete(Long id) {
         DepartmentOfEducation department = repository
@@ -136,11 +125,20 @@ public class DepartmentOfEducationService {
         return department;
     }
 
-    /** Từ chối mã trùng bằng thông báo nói về trường, không phải về index. */
+    /** Hai cơ quan trùng tên thì ô chọn cơ quan quản lý không phân biệt được. */
+    private void requireNameAvailable(String name, Long selfId) {
+        for (DepartmentOfEducation existing : repository.findByNameIgnoreCase(name)) {
+            if (!existing.getId().equals(selfId)) {
+                throw new FieldValidationException("name",
+                        "Đã có cơ quan tên \"%s\" (mã %s)".formatted(existing.getName(), existing.getCode()));
+            }
+        }
+    }
+
     private void requireCodeAvailable(String code, Long selfId) {
         repository.findByCodeIgnoreCase(code).ifPresent(existing -> {
             if (!existing.getId().equals(selfId)) {
-                throw new ConflictException("Sở/Phòng GD có mã %s đã tồn tại".formatted(code));
+                throw new FieldValidationException("code", "Sở/Phòng GD có mã %s đã tồn tại".formatted(code));
             }
         });
     }

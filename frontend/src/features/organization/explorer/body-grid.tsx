@@ -11,20 +11,7 @@ import { cn } from "@/shared/lib/utils";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/**
- * Kiểu của một thẻ trong lưới.
- *
- * <p>Viết thẳng thay vì dùng `Card` vì thẻ ở đây thường PHẢI là một thẻ liên
- * kết: `Card` dựng một `div` và không nhận `asChild`, nên bọc một `Link` bên
- * trong sẽ mất vùng bấm ở phần đệm, còn bọc `Card` trong `Link` thì lồng khối
- * vào dòng.
- */
-/*
- * `min-h` chứ không phải chiều cao tự do: nội dung một thẻ chỉ có hai dòng
- * chữ, nên không có trần dưới thì thẻ dẹt như một dòng danh sách và cả lưới
- * đọc ra vẫn là một danh sách. Thẻ phải có KHỐI thì mắt mới lướt theo hàng
- * ngang được, mà đó là điều duy nhất dạng khối làm tốt hơn dạng bảng.
- */
+/* Kiểu của một thẻ trong lưới. Không dùng `Card` vì thẻ thường là một liên kết mà `Card` không nhận `asChild`. */
 const CARD =
   "bg-card text-card-foreground flex min-h-28 min-w-0 flex-col gap-2 " +
   "rounded-lg border border-border p-4 text-left shadow-e1";
@@ -32,7 +19,7 @@ const CARD_LINK = "hover:border-primary/40 hover:shadow-e2 transition-colors";
 
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
 
-/** Một số liệu trên thẻ. Ẩn khi bằng 0 — số 0 lặp lại bốn lần chỉ là nhiễu. */
+/** Một số liệu trên thẻ, bằng 0 thì ẩn. */
 function Stat({
   icon: Icon,
   value,
@@ -54,7 +41,7 @@ function Stat({
 }
 
 export type BodyStats = {
-  /** Rỗng ở đúng một dòng: nhóm trường chưa xác định cơ quan quản lý. */
+  /** null là nhóm trường chưa xác định cơ quan quản lý. */
   id: number | null;
   code: string;
   name: string;
@@ -65,7 +52,7 @@ export type BodyStats = {
   equipment: number;
 };
 
-/** Cùng bảng màu với cây — đổi cách nhìn không được làm đổi ý nghĩa của màu. */
+/** Màu theo loại cơ quan, cùng bảng màu với cây. */
 export function bodyTone(type: string) {
   return type === "SO"
     ? "text-destructive"
@@ -74,7 +61,7 @@ export function bodyTone(type: string) {
       : "text-info";
 }
 
-/** Nền nhạt của thẻ, cùng sắc với biểu tượng — thẻ đọc được loại từ xa mà không đổi bố cục. */
+/** Nền nhạt của thẻ, cùng màu với biểu tượng. */
 function bodyBackground(type: string) {
   return type === "SO"
     ? "bg-destructive-subtle border-destructive/20"
@@ -83,18 +70,7 @@ function bodyBackground(type: string) {
       : "bg-info-subtle border-info/20";
 }
 
-/**
- * Dạng KHỐI của màn Tổng quan — mỗi cơ quan quản lý một thẻ.
- *
- * <p>Cây trả lời "cái này nằm dưới cái kia", khối trả lời "có những gì và cái
- * nào lớn". Với 103 cơ quan thì câu thứ hai hay được hỏi hơn, và một cây dọc
- * không trả lời nổi: muốn so số trường giữa hai phường thì phải cuộn qua ba
- * mươi dòng ở giữa.
- *
- * <p>Bấm một thẻ thì MỞ RA TRONG LƯỚI chứ không rời màn hình: khối là để đi
- * xuống từng tầng, và nhảy thẳng sang một danh sách dài là bỏ mất đúng cái
- * tầng người ta vừa mở.
- */
+/** Dạng khối của màn Tổng quan: mỗi cơ quan quản lý một thẻ, bấm thẻ thì mở các trường của cơ quan ngay trong lưới. */
 export function BodyGrid({
   bodies,
   onOpen,
@@ -110,6 +86,7 @@ export function BodyGrid({
   return (
     <Grid>
       {bodies.map((b) => (
+        // Thẻ cơ quan quản lý, bấm để mở danh sách trường.
         <button
           key={b.code}
           type="button"
@@ -135,18 +112,17 @@ export function BodyGrid({
   );
 }
 
-/** Dạng khối của các TRƯỜNG — tầng dưới của lưới, và cũng là dạng của kết quả tìm. */
+/** Dạng khối của các trường, dùng cho tầng dưới của lưới và kết quả tìm. */
 export function SchoolGrid({ schools, emptyText }: { schools: any[]; emptyText: string }) {
   if (schools.length === 0) {
     return <p className="text-muted-foreground p-10 text-center text-sm">{emptyText}</p>;
   }
-  // Mọi trường cùng một phường (UBND phường xem trường của mình): dòng phường lặp y nguyên ở mọi thẻ.
+  // Mọi trường cùng một phường thì không lặp tên phường ở từng thẻ.
   const oneWard = new Set(schools.map((s) => s.ward ?? "")).size <= 1;
   return (
     <Grid>
       {schools.map((s) => (
-        // Thẻ trắng như mọi thẻ khác: tên, phường / xã, rồi ba con số người quản lý hay hỏi. Mã nội bộ của trường
-        // (THCSBINHANQ2) không nói gì với người đọc nên không hiện.
+        // Chỉ hiện tên, phường/xã và ba con số, không hiện mã trường.
         <Link key={s.id} to={`/schools/show/${s.id}`} className={cn(CARD, CARD_LINK)}>
           <div className="flex items-start gap-2">
             <SchoolIcon className="text-gold-600 mt-0.5 size-4 shrink-0" />

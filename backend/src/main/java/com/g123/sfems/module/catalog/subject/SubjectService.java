@@ -20,19 +20,17 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 /**
- * Môn học. Phần chung ở {@link CatalogService}; lớp này giữ danh sách cấp học.
- *
- * <h2>Sửa danh sách cấp học bằng so khớp, không bằng xoá hết rồi thêm lại</h2>
- *
- * <p>Dòng nào có cấp học vẫn còn trong request thì giữ nguyên và chỉ cập nhật
- * loại/thứ tự; cấp nào biến mất thì gỡ (orphanRemoval xoá dòng); cấp mới thì
- * thêm. Xoá hết rồi thêm lại sẽ đẩy một cặp DELETE + INSERT cùng khoá
- * {@code (subject_id, education_level_id)} vào cùng một lần flush — đúng hay
- * không phụ thuộc vào thứ tự Hibernate xếp hai loại lệnh đó, và dòng nào cũng
- * mất id cùng dấu audit của nó dù không ai đổi gì.
+ * Môn học và danh sách cấp học dạy môn đó.
+ * Danh sách cấp học sửa bằng so khớp: giữ dòng còn trong payload, gỡ dòng thừa, thêm dòng mới. Xoá hết rồi thêm lại sẽ
+ * vấp unique index {@code (subject_id, education_level_id)} và làm mất id, thông tin người tạo của dòng cũ.
  */
 @Service
 public class SubjectService extends CatalogService<Subject, SubjectRequest, SubjectPatchRequest> {
+
+    @Override
+    protected boolean codeLocked() {
+        return true;
+    }
 
     private final EducationLevelService educationLevels;
     private final CallerSchoolLevel callerLevel;
@@ -47,12 +45,7 @@ public class SubjectService extends CatalogService<Subject, SubjectRequest, Subj
         this.callerLevel = callerLevel;
     }
 
-    /**
-     * Mã danh mục ({@code code}) LUÔN bằng mã môn dạy học — trên form chỉ có một
-     * ô "Mã môn dạy học", ô Mã riêng đã bỏ vì hai ô cùng nghĩa làm người nhập
-     * không biết gõ ô nào. Gán lại {@code code} ở đây, sau cả mã đầu vào lẫn mã
-     * quy tắc sinh mã của Sở (đã tắt cho {@code subjects}).
-     */
+    /** Mã môn ({@code code}) luôn bằng mã môn dạy học. Gán ở đây để ghi đè mã gửi lên hoặc mã do quy tắc cấp. */
     @Override
     protected void applyCreate(Subject item, SubjectRequest request) {
         String teachingCode = request.teachingCode().trim();
@@ -65,15 +58,13 @@ public class SubjectService extends CatalogService<Subject, SubjectRequest, Subj
 
     @Override
     protected void applyUpdate(Subject item, SubjectPatchRequest request) {
-        // {@code teachingCode} là trường thật; {@code code} chỉ là bản sao của nó —
-        // client sửa "mã" là sửa mã môn dạy học, hai giá trị không bao giờ tách nhau.
+        // code là bản sao của teachingCode nên sửa ô nào cũng là sửa mã môn dạy học.
         String teachingCode = request.teachingCode() != null
                 ? request.teachingCode().trim()
                 : request.code() != null ? request.code().trim() : null;
         if (teachingCode != null) {
-            // Kiểm trùng TRƯỚC khi gán: truy vấn kiểm trùng làm Hibernate đẩy
-            // bản ghi đang sửa xuống DB, và mã trùng sẽ vấp unique index trước
-            // khi ta kịp trả lỗi có nghĩa — cùng thứ tự với kiểm mã của lớp cha.
+            // Kiểm trước khi gán, vì truy vấn kiểm trùng làm Hibernate flush bản ghi đang sửa và mã trùng sẽ vấp
+            // unique index trước khi kịp báo lỗi rõ ràng.
             if (!teachingCode.equals(item.getCode())) {
                 findSameCode(item, teachingCode).ifPresent(existing -> {
                     if (!existing.getId().equals(item.getId())) {
@@ -92,8 +83,7 @@ public class SubjectService extends CatalogService<Subject, SubjectRequest, Subj
     }
 
     private void syncLevels(Subject item, List<SubjectLevelInput> inputs) {
-        // Một cấp học chỉ được xuất hiện một lần — báo vào đúng ô, trước khi
-        // unique index của database kịp trả về một lỗi ràng buộc chung chung.
+        // Kiểm trước để báo đúng ô, không để unique index trả lỗi chung chung.
         Set<Long> seen = new HashSet<>();
         for (SubjectLevelInput input : inputs) {
             if (!seen.add(input.educationLevel().id())) {
@@ -120,21 +110,18 @@ public class SubjectService extends CatalogService<Subject, SubjectRequest, Subj
             row.setSortOrder(input.sortOrder());
             keep.add(row);
         }
-        // Sửa trên CHÍNH tập Hibernate đang theo dõi, không gán tập mới.
+        // Phải sửa trên chính tập Hibernate đang theo dõi, không gán tập mới.
         item.getEducationLevels().retainAll(keep);
     }
 
     /**
-     * {@code educationLevel.id=n}: môn học được dạy ở cấp đó. Viết bằng
-     * {@code EXISTS} chứ không join vào collection — join sẽ nhân dòng lên, làm
-     * {@code X-Total-Count} sai và buộc phải thêm {@code distinct}. Cùng lý do
-     * mà engine phân quyền dòng sinh {@code EXISTS} cho mọi điều kiện qua quan hệ.
+     * Lọc {@code educationLevel.id}: môn được dạy ở cấp đó. Dùng {@code EXISTS} vì join vào collection sẽ nhân dòng và làm
+     * sai {@code X-Total-Count}.
      */
     @Override
     protected Specification<Subject> extraFilters(ListParams params) {
         List<Specification<Subject>> specs = new ArrayList<>();
-        // Tài khoản của một trường chỉ thấy môn CÓ dạy ở cấp học trường mình, cộng môn không gắn cấp nào
-        // (dùng chung). Môn chỉ của cấp khác không có mặt trong ô chọn của trường.
+        // Tài khoản trường chỉ thấy môn có dạy ở cấp học trường mình và môn không gắn cấp nào (dùng chung).
         Long callerLevelId = callerLevel.educationLevelId();
         if (callerLevelId != null) {
             specs.add((root, query, cb) -> {

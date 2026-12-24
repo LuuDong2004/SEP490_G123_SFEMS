@@ -4,32 +4,30 @@ import type { ApprovalStep } from "@/domains/voucher/types";
 export type ApprovalFlow = {
   resource: string;
   label: string;
-  /** Phân hệ chứa loại phiếu — màn cấu hình gom theo đó. */
+  /** Phân hệ của loại phiếu, màn cấu hình gom theo giá trị này. */
   module: string;
   defaultSteps: ApprovalStep[];
-  /** Luồng đang áp dụng: đã cấu hình thì là cấu hình, chưa thì là mặc định. */
+  /** Luồng đang áp dụng. Chưa cấu hình thì là luồng mặc định. */
   steps: ApprovalStep[];
-  /** Tên số tiền ngưỡng so với; `null` = loại phiếu này không đặt ngưỡng được. */
-  amountLabel: string | null;
-  amountThreshold: number | null;
-  stepsAbove: ApprovalStep[] | null;
+  /** `false`: luồng cố định theo nghiệp vụ (đề xuất mua sắm: trường rồi Sở), chỉ xem. */
+  configurable: boolean;
   customized: boolean;
   note: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
 };
 
-/** Các bước theo đúng thứ tự cấp — cũng là thứ tự máy chủ lưu. */
+/** Các bước theo thứ tự cấp, trùng với thứ tự backend lưu. */
 export const APPROVAL_STEP_ORDER: ApprovalStep[] = ["SCHOOL", "MANAGING_BODY"];
 
-/** Tên bước trên màn cấu hình: nói CẤP nào duyệt, kèm ai là người của cấp đó. */
+/** Tên bước trên màn cấu hình: cấp nào duyệt và ai duyệt. */
 export const APPROVAL_STEP_TITLES: Record<ApprovalStep, { title: string; who: string }> = {
   SCHOOL: { title: "Trường duyệt", who: "Lãnh đạo trường của phiếu" },
-  MANAGING_BODY: { title: "Cơ quan quản lý duyệt", who: "Sở GD&ĐT" },
+  MANAGING_BODY: { title: "Sở duyệt", who: "Lãnh đạo Sở GD&ĐT" },
 };
 
 /** Tên ngắn trên chip. */
 export const APPROVAL_STEP_SHORT: Record<ApprovalStep, string> = {
   SCHOOL: "Trường",
-  MANAGING_BODY: "Cơ quan quản lý",
+  MANAGING_BODY: "Sở",
 };

@@ -21,6 +21,7 @@ import { Badge } from "@/shared/ui/badge";
 import type { Role } from "@/domains/role/types";
 import { USER_TYPE_LABELS } from "@/domains/user/types";
 
+/** Màn danh sách vai trò (`/roles`). */
 export const RoleList = () => {
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<Role>();
@@ -43,7 +44,7 @@ export const RoleList = () => {
           <div className="flex items-center gap-2">
             <span className="font-medium">{row.original.name}</span>
             {row.original.systemRole && (
-              <Badge variant="secondary" className="text-[0.625rem]">
+              <Badge variant="info" className="text-[0.625rem]">
                 Hệ thống
               </Badge>
             )}
@@ -54,6 +55,8 @@ export const RoleList = () => {
         id: "roleType",
         header: "Dùng cho",
         enableSorting: true,
+        // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
+        meta: { exportValue: (r: Role) => USER_TYPE_LABELS[r.roleType] ?? r.roleType },
         cell: ({ getValue }) => USER_TYPE_LABELS[getValue()] ?? getValue(),
         size: 160,
       }),
@@ -62,9 +65,10 @@ export const RoleList = () => {
         enableResizing: true,
         header: "Mô tả",
         enableSorting: false,
+        meta: { exportValue: (r: Role) => r.description ?? "Không có mô tả" },
         cell: ({ getValue }) => (
           <span className="text-muted-foreground text-sm">
-            {getValue() ?? "—"}
+            {getValue() ?? "Không có mô tả"}
           </span>
         ),
       }),
@@ -72,8 +76,8 @@ export const RoleList = () => {
         id: "permissions",
         header: "Quyền",
         enableSorting: false,
-        // The count rather than the codes: a role can grant a dozen, and the
-        // full list belongs on the show page where there is room for it.
+        meta: { exportValue: (r: Role) => r.permissions.length },
+        // Chỉ hiện số quyền, danh sách đầy đủ ở trang chi tiết.
         cell: ({ row }) => (
           <Badge variant="outline">{row.original.permissions.length}</Badge>
         ),
@@ -86,10 +90,7 @@ export const RoleList = () => {
           <RowActions>
             <EditButton recordItemId={row.original.id} iconOnly size="icon-sm" />
             <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" />
-            {/*
-              A system role cannot be deleted — the API answers 409 — so the
-              button is not offered rather than offered and then refused.
-            */}
+            {/* Vai hệ thống không xoá được (API trả 409) nên không hiện nút. */}
             {!row.original.systemRole && (
               <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
             )}
@@ -103,22 +104,11 @@ export const RoleList = () => {
 
   const table = useTable({
     columns,
-    // Drag the divider in the header to resize; double-click it to go back to
-    // the column's default width.
-    // Resizing is opt-in per column: `RESIZABLE_COLUMN_DEFAULTS` turns it off
-    // by default and a column asks for a handle with `enableResizing: true`.
+    // Kéo vạch ở tiêu đề để đổi độ rộng cột, bấm đúp để về mặc định. Cột nào cần thì bật `enableResizing: true`.
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
-    // The row's actions are the cell somebody scrolls sideways *in order to*
-    // reach, so they are the one cell that must not be what scrolls away.
-    // `getCommonStyles` in `data-table.tsx` renders a pinned column sticky, but
-    // only ever reads pinning state and never sets it, so a column stays where
-    // it was declared until a table asks for this.
-    //
-    // Sticky positioning costs nothing while the table fits its card — the cell
-    // never leaves its static position — so this is unconditional rather than
-    // switched on once the table is measured to overflow.
+    // Ghim cột thao tác bên phải để không bị cuộn mất khi bảng rộng.
     initialState: {
       columnPinning: { right: ["actions"] },
     },

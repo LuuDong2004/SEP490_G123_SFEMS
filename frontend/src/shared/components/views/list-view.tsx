@@ -15,23 +15,19 @@ type ListViewProps = PropsWithChildren<{
 }>;
 
 /**
- * Chỗ đặt nút của tiêu đề (Thêm mới…) TRONG hàng công cụ của bảng. Màn là một tab của phân hệ thì
- * tiêu đề ẩn đi (thanh tab đã gọi tên màn) — để nút Thêm mới đứng trơ một hàng riêng là phí chỗ, nên
- * `ListViewHeader` đưa nó (qua portal) vào cuối hàng công cụ của `ListToolbar`, cạnh Cột / Cài đặt.
- * Màn không có `ListToolbar` thì nút vẫn ở hàng tiêu đề như cũ.
+ * Chỗ đặt nút của tiêu đề (Thêm mới) trong hàng công cụ của bảng. Màn là tab của phân hệ thì tiêu đề bị ẩn,
+ * `ListViewHeader` đưa nút qua portal vào `ListToolbar`. Màn không có `ListToolbar` thì nút vẫn ở hàng tiêu đề.
  */
 const ListActionsSlot = createContext<{ slot: HTMLElement | null; setSlot: (el: HTMLElement | null) => void } | null>(null);
 
 /**
- * Thứ một MÀN muốn đặt vào hàng công cụ của bảng thay vì chiếm riêng một hàng phía trên: `lead`
- * đứng ngay sau ô tìm (nút chọn chế độ xem, chip "Đang xem"), `trail` đứng đầu cụm bên phải (nút của màn).
- * `ListToolbar` tự vẽ cả hai; bảng tự dựng hàng công cụ (bảng tổng hợp) dùng `ToolbarLead` /
- * `ToolbarTrail`.
+ * Phần của màn đặt vào hàng công cụ của bảng: `lead` đứng ngay sau ô tìm, `trail` đứng đầu cụm bên phải.
+ * `ListToolbar` tự vẽ cả hai, bảng tự dựng hàng công cụ thì dùng `ToolbarLead` và `ToolbarTrail`.
  */
 type ToolbarExtrasValue = {
   lead?: ReactNode;
   trail?: ReactNode;
-  /** Lối phụ của màn, là các `DropdownMenuItem` — vào menu bánh răng thay vì thành một dãy nút biểu tượng. */
+  /** Các `DropdownMenuItem` của màn, đưa vào menu bánh răng. */
   menu?: ReactNode;
 };
 const ToolbarExtras = createContext<ToolbarExtrasValue>({});
@@ -40,15 +36,12 @@ export function ToolbarExtrasProvider({ lead, trail, menu, children }: PropsWith
   return <ToolbarExtras.Provider value={{ lead, trail, menu }}>{children}</ToolbarExtras.Provider>;
 }
 export const useToolbarMenu = () => useContext(ToolbarExtras).menu;
-/** Cho bảng muốn THÊM mục của riêng nó vào những gì màn đã đặt: đọc ra, bọc lại bằng `ToolbarExtrasProvider`. */
+/** Cho bảng muốn thêm mục riêng: đọc ra rồi bọc lại bằng `ToolbarExtrasProvider`. */
 export const useToolbarExtras = () => useContext(ToolbarExtras);
 /**
- * Chỗ trong hàng công cụ (ngay sau ô tìm) để cột lọc bên trái đưa ô lọc của nó lên (qua portal).
- *
- * Chỗ đặt xuất hiện sau khi bảng vẽ xong và đổi theo chế độ xem, nên cột lọc phải biết khi nào nó có /
- * mất. Các ô đặt tự báo lên một kho nhỏ (`useToolbarFilterSlot` đọc qua `useSyncExternalStore`) thay vì
- * cột lọc dò `document` bằng một `MutationObserver` trên cả trang — cái sau chạy theo MỌI thay đổi DOM.
- * Có nhiều ô cùng lúc (bảng trong hộp thoại) thì ô gắn trước thắng, như `getElementById` trước đây.
+ * Chỗ trong hàng công cụ để cột lọc bên trái đưa ô lọc của nó lên qua portal. Chỗ này có sau khi bảng vẽ xong
+ * và đổi theo chế độ xem, nên các ô tự báo vào một kho nhỏ để `useToolbarFilterSlot` đọc.
+ * Có nhiều ô cùng lúc (bảng trong hộp thoại) thì lấy ô gắn trước.
  */
 let filterSlots: HTMLElement[] = [];
 const filterSlotListeners = new Set<() => void>();
@@ -74,12 +67,12 @@ export const ToolbarLead = () => (
   </>
 );
 export const ToolbarTrail = () => <>{useContext(ToolbarExtras).trail}</>;
-/** Tách đôi `ToolbarLead` khi màn muốn bọc riêng các ô lọc (vd. cụm thu gọn của màn Thiết bị): chỗ đặt ô lọc… */
+/** Dùng thay `ToolbarLead` khi màn muốn bọc riêng các ô lọc: đây là chỗ đặt ô lọc. */
 export const ToolbarFilterSlot = () => <span ref={attachFilterSlot} className="contents" />;
-/** … và phần `lead` (nút chọn chế độ xem) đứng sau. */
+/** Phần `lead`, đứng sau ô lọc. */
 export const ToolbarLeadExtras = () => <>{useContext(ToolbarExtras).lead}</>;
 
-/** Đang ở trong một màn danh sách (`ListView`): `DataTable` tự cao kín cửa sổ. */
+/** Đang nằm trong `ListView` thì `DataTable` tự cao kín cửa sổ. */
 export const useInListView = () => !!useContext(ListActionsSlot);
 
 export function ListView({ children, className }: ListViewProps) {
@@ -90,9 +83,8 @@ export function ListView({ children, className }: ListViewProps) {
       className={cn(
         "flex flex-col",
         "gap-4",
-        // Screen entrance. Lives here rather than on a route wrapper so
-        // it fires when a screen actually mounts — opening a route dialog
-        // over a list leaves the list, and its animation, alone.
+        // Hiệu ứng vào màn đặt ở đây để chỉ chạy khi màn được mount, mở hộp thoại trên danh sách thì danh sách
+        // không chạy lại.
         "screen-enter screen-enter-stagger",
         className
       )}
@@ -107,7 +99,7 @@ type ListHeaderProps = PropsWithChildren<{
   resource?: string;
   title?: string;
   canCreate?: boolean;
-  /** Extra controls beside Create — export, a bulk action, a view switch. */
+  /** Các nút thêm cạnh nút Thêm mới. */
   actions?: ReactNode;
   headerClassName?: string;
   wrapperClassName?: string;
@@ -143,9 +135,8 @@ export const ListViewHeader = ({
 
   const hasActions = isCreateButtonVisible || actions;
   const slotCtx = useContext(ListActionsSlot);
-  // Màn là một TAB của phân hệ (cha mang `meta.module` — phân hệ nghiệp vụ hay nhóm danh mục dùng
-  // chung): thanh tab ngay trên đã gọi tên nó, tiêu đề to lặp lại lần nữa chỉ chiếm chỗ — giữ cho
-  // trình đọc màn hình, ẩn khỏi mắt. Trang Quy trình (`meta.process`) vẫn hiện tiêu đề của nó.
+  // Màn là một tab của phân hệ (cha có `meta.module`) thì thanh tab đã có tên màn, tiêu đề chỉ giữ cho trình đọc
+  // màn hình. Trang Quy trình (`meta.process`) vẫn hiện tiêu đề.
   const parentName = resource?.meta?.parent as string | undefined;
   const inModule = !!resources.find((r) => r.name === parentName)?.meta?.module;
   const hideTitle = !resource?.meta?.process && (inModule || (!titleFromProps && !!resource?.meta?.tabLabel));
@@ -157,8 +148,7 @@ export const ListViewHeader = ({
     </>
   ) : null;
 
-  // Tiêu đề ẩn và bảng có hàng công cụ: nút đi vào hàng công cụ, không chiếm một hàng riêng.
-  // Tiêu đề ẩn mà cũng không có nút nào: không vẽ hàng — một hàng rỗng vẫn ăn hai lần `gap` của màn.
+  // Tiêu đề ẩn thì nút đi vào hàng công cụ. Không có nút nào thì không vẽ hàng, vì hàng rỗng vẫn chiếm khoảng cách.
   if (hideTitle && (slotCtx?.slot || !actionNodes)) {
     return (
       <>
@@ -170,10 +160,6 @@ export const ListViewHeader = ({
 
   return (
     <div className={cn("flex flex-col", "gap-3", wrapperClassName)}>
-      {/*
-        Không có dòng phụ đề dưới tiêu đề — đã bỏ vì mọi màn đều lặp lại điều
-        tên màn và cột bảng đã nói. Giải thích nghiệp vụ nằm ở trang Quy trình.
-      */}
       <div
         className={cn(
           "flex",
@@ -200,29 +186,8 @@ export const ListViewHeader = ({
 };
 
 /**
- * The row between the page header and the table.
- *
- * Three zones, and the split is the point:
- *
- *   `search`   takes the room. It is what gets typed into.
- *   `filters`  sits immediately beside it, because narrowing the table is the
- *              same job as searching it and the two belong to one another.
- *   `actions`  goes against the right edge — refresh, columns, export. These
- *              act on the table as a whole rather than on what it contains, so
- *              they are found rather than reached for, and grouping them apart
- *              is what stops a row of six controls reading as one undifferentiated
- *              strip.
- *
- * Inside that right cluster the screen's own action (Thêm mới / Lập phiếu, portaled
- * in from `ListViewHeader`) comes FIRST — việc chính của màn không đứng sau hai nút
- * tác động lên cái bảng.
- *
- * Pass `table` and the three standard actions come for free, in that order on
- * every list. `actions` is for the one-off beside them — Notifications' "Mark
- * all read" — and lands to their left.
- *
- * `basis-72` is what makes the row wrap rather than crush: below that width the
- * search takes its own line and the controls drop under it.
+ * Hàng công cụ giữa tiêu đề và bảng: ô tìm, bộ lọc ngay bên cạnh, cụm nút bên phải.
+ * Nút của màn (Thêm mới, Lập phiếu) đứng đầu cụm bên phải. Truyền `table` thì có sẵn nút bánh răng.
  */
 export function ListToolbar<TData extends BaseRecord>({
   table,
@@ -232,47 +197,41 @@ export function ListToolbar<TData extends BaseRecord>({
   className,
   searchClassName,
 }: {
-  /** Enables the standard Refresh / Columns / Export cluster. */
+  /** Truyền vào thì có nút bánh răng của bảng. */
   table?: UseTableReturnType<TData, HttpError>;
   search?: ReactNode;
   filters?: ReactNode;
   actions?: ReactNode;
   className?: string;
-  /** Bề rộng ô tìm của riêng màn (vd. `sm:max-w-sm`) khi hàng công cụ còn nhiều nút cần chỗ. */
+  /** Bề rộng ô tìm của riêng màn, ví dụ `sm:max-w-sm`. */
   searchClassName?: string;
 }) {
   const extras = useContext(ToolbarExtras);
   const hasActions = Boolean(actions) || Boolean(table) || Boolean(extras.trail);
   const slotCtx = useContext(ListActionsSlot);
   const setSlot = slotCtx?.setSlot;
-  // Ô nhận nút của tiêu đề (xem `ListActionsSlot`); gỡ khi bảng rời màn.
+  // Ô nhận nút của tiêu đề (xem `ListActionsSlot`).
   const slotRef = useCallback((el: HTMLElement | null) => setSlot?.(el), [setSlot]);
   if (!search && !filters && !hasActions && !slotCtx) return null;
 
   return (
     <div
       data-print="hide"
-      // Hàng công cụ của danh sách: ô tìm, ô chọn cũng bo tròn như nút — một dải cùng dáng.
       className={cn("flex flex-wrap items-center gap-2 [&_[data-slot=input]]:rounded-full [&_[data-slot=select-trigger]]:rounded-full", className)}
     >
       {search && (
         <div className={cn("min-w-0 flex-1 sm:max-w-xl", extras.lead ? "basis-40" : "basis-72", searchClassName)}>{search}</div>
       )}
-      {/* Ô tìm đứng đầu hàng, bên trái — như mọi danh sách khác; nút chọn chế độ xem ngay sau nó. */}
       <ToolbarLead />
       {filters}
       {hasActions || slotCtx ? (
-        // Right-aligned only once the row actually holds everything on one
-        // line. Wrapped, `ms-auto` would strand the controls against the right
-        // edge on their own line with nothing opposite them.
+        // Chỉ dồn phải từ `sm`, màn hẹp hơn thì nút xuống hàng và đứng bên trái.
         <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
-          {/* Nút của màn đứng ĐẦU cụm, trước Chọn cột và Thao tác khác: nó là việc người ta tới màn
-              này để LÀM, còn hai nút kia tác động lên cái bảng — việc chính không đứng sau. */}
+          {/* Nút chính của màn, đứng đầu cụm. */}
           {slotCtx ? <span ref={slotRef} className="contents" /> : null}
           {extras.trail}
           {actions}
-          {/* Một nút bánh răng cho mọi thứ tác động lên CÁI BẢNG (làm mới, cột, nhập / xuất) và các
-              lối phụ của màn — hàng công cụ chỉ còn ô tìm, chế độ xem, việc chính, và nút này. */}
+          {/* Nút bánh răng: làm mới, cột, nhập, xuất và các mục riêng của màn. */}
           {table && <DataTableMoreActions table={table} extraItems={extras.menu} />}
         </div>
       ) : null}

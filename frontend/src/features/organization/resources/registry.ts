@@ -1,16 +1,16 @@
-import { DoorOpen, GraduationCap, Hotel, IdCard, PackageSearch, School as SchoolIcon, UsersRound } from "lucide-react";
+import { Backpack, DoorOpen, GraduationCap, Hotel, IdCard, PackageSearch, School as SchoolIcon, UsersRound } from "lucide-react";
 
 import type { CatalogConfig } from "@/shared/components/catalog/types";
 import { EQUIPMENT_EXTRA } from "@/features/organization/resources/equipment-extra";
 import { BUILDING_EXTRA, CAMPUS_EXTRA, ROOM_EXTRA } from "@/features/organization/resources/facility-extra";
 import { STAFF_EXTRA } from "@/features/organization/resources/staff-extra";
 import { SCHOOL_CLASS_EXTRA } from "@/features/organization/resources/class-extra";
+import { STUDENT_EXTRA } from "@/features/organization/resources/student-extra";
 import { SUBJECT_TEAM_EXTRA } from "@/features/organization/resources/team-extra";
 
 /**
- * Dữ liệu CỦA TỪNG TRƯỜNG dựng trên bộ màn danh mục dùng chung: cán bộ, cơ sở,
- * khối nhà, phòng, thiết bị. Ẩn khỏi menu — vào qua màn Tổng quan trường học.
- * `routes.tsx` sinh route/resource từ mảng này, như `CATALOGS`.
+ * Các danh mục thuộc từng trường (cán bộ, cơ sở, khối nhà, phòng, thiết bị…), dựng trên bộ màn danh mục chung.
+ * Không có trong menu, mở từ màn Tổng quan trường học. `routes.tsx` sinh route từ mảng này như `CATALOGS`.
  */
 export const ORG_RESOURCES: CatalogConfig[] = [
   {
@@ -25,7 +25,7 @@ export const ORG_RESOURCES: CatalogConfig[] = [
     nameExample: "Nguyễn Văn A",
     nameRule: "PERSON_NAME",
     nameLabel: "Họ tên",
-    // Trưởng nhóm chốt 12/11/2026: mã tối đa 20, họ tên 2–50 (khớp StaffRequest).
+    // Cùng giới hạn với StaffRequest: mã tối đa 20, họ tên tối đa 50.
     codeMax: 20,
     nameMax: 50,
     codeAuto: true,
@@ -66,7 +66,7 @@ export const ORG_RESOURCES: CatalogConfig[] = [
     nameExample: "Phòng 101",
     codeAuto: true,
     hideSortOrder: true,
-    // Trần riêng của phòng (chốt 12/11/2026) — RoomService.MAX_CODE / MAX_NAME / MAX_NOTE.
+    // Giới hạn riêng của phòng, cùng RoomService.MAX_CODE, MAX_NAME, MAX_NOTE.
     codeMax: 20,
     nameMax: 100,
     noteMax: 255,
@@ -96,10 +96,29 @@ export const ORG_RESOURCES: CatalogConfig[] = [
     codeLabel: "Tên lớp",
     codeWidth: "8rem",
     codeExample: "6A1",
-    // Tên lớp có dấu và khoảng trắng được.
+    // Tên lớp được có dấu và khoảng trắng.
     codePattern: { value: /^[\p{L}\p{N}._-][\p{L}\p{N}._ /-]*$/u, message: "Chỉ dùng chữ, số, khoảng trắng và . _ - /" },
     nameExample: "Lớp 6A1",
     hideName: true,
+    hideSortOrder: true,
+  },
+  {
+    // Danh sách học sinh, chỉ tài khoản của trường xem và sửa.
+    resource: "students",
+    hidden: true,
+    path: "/students",
+    group: "organization",
+    icon: Backpack,
+    label: "Học sinh",
+    description: "Danh sách học sinh của trường theo lớp. Lớp có học sinh thì sĩ số tự đếm từ danh sách.",
+    codeLabel: "Mã HS",
+    codeShowLabel: "Mã học sinh",
+    codeExample: "79000F01-2026-0001",
+    nameLabel: "Họ và tên",
+    nameExample: "Nguyễn Văn An",
+    nameRule: "PERSON_NAME",
+    // Cùng luật `StudentRequest`: họ và tên tối thiểu 2 ký tự
+    nameMin: 2,
     hideSortOrder: true,
   },
   {
@@ -122,6 +141,7 @@ const EXTRAS: Record<string, CatalogConfig["extra"]> = {
   buildings: BUILDING_EXTRA,
   rooms: ROOM_EXTRA,
   school_classes: SCHOOL_CLASS_EXTRA,
+  students: STUDENT_EXTRA,
   subject_teams: SUBJECT_TEAM_EXTRA,
   equipment: EQUIPMENT_EXTRA,
 };

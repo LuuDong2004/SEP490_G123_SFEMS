@@ -1,13 +1,16 @@
 package com.g123.sfems.domain.school.inventory;
 
+import com.g123.sfems.domain.school.equipment.Equipment;
 import com.g123.sfems.domain.school.equipment.EquipmentEnums.EquipmentCondition;
 import com.g123.sfems.domain.school.facility.Room;
-import com.g123.sfems.domain.school.voucher.VoucherEquipmentLine;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -17,24 +20,54 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Một tài sản trên sổ lúc mở phiếu: sổ nói gì ({@code expected*}) và tổ kiểm kê
- * thấy gì ({@code found*}).
+ * Một dòng kiểm kê: sổ ghi gì ({@code expected*}) và tổ kiểm kê thấy gì ({@code found*}).
+ * Hồ sơ thiết bị đã mất có thể bị xoá sau khi duyệt, khi đó {@link #equipment} thành {@code null} và biên bản đọc
+ * mã, tên chụp lúc lập phiếu. Không để {@code optional = false}: INNER JOIN sẽ làm mất các dòng này.
  */
 @Entity
 @Table(name = "inventory_lines")
-public class InventoryLine extends VoucherEquipmentLine {
+public class InventoryLine {
 
-    /** Loại chênh lệch. Một dòng có thể vừa sai vị trí vừa thiếu số lượng. */
+    /** Loại chênh lệch. Một dòng có thể có nhiều loại cùng lúc. */
     public enum Discrepancy {
         MISSING,
         WRONG_ROOM,
-        /** Hoá chất, vật tư theo lô: đếm được ít hơn số trên sổ. */
+        /** Tình trạng thực tế khác trên sổ. Duyệt biên bản thì ghi tình trạng mới vào hồ sơ. */
+        CONDITION,
+        /** Hoá chất, vật tư theo lô đếm được ít hơn số trên sổ. */
         SHORTAGE
     }
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "line_no", nullable = false)
+    private Integer lineNo;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "session_id", nullable = false)
     private InventorySession session;
+
+    /** Thiết bị trên sổ, {@code null} khi hồ sơ đã bị xoá sau khi biên bản duyệt xong. */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "equipment_id")
+    private Equipment equipment;
+
+    /** Mã thiết bị chụp lúc lập phiếu, để biên bản vẫn đọc được khi hồ sơ đã xoá. */
+    @Column(name = "equipment_code", length = 64)
+    private String equipmentCode;
+
+    @Column(name = "equipment_name", length = 255)
+    private String equipmentName;
+
+    @Column(length = 255)
+    private String note;
+
+    /** Trường chứng từ riêng của loại phiếu, JSON theo {@code voucher-forms}. */
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "jsonb")
+    private String details = "{}";
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "expected_room_id")
@@ -44,7 +77,7 @@ public class InventoryLine extends VoucherEquipmentLine {
     @Column(name = "expected_condition", length = 20)
     private EquipmentCondition expectedCondition;
 
-    /** {@code null}: chưa kiểm tới. */
+    /** Có thấy thiết bị không, {@code null} là chưa kiểm tới. */
     @Column
     private Boolean found;
 
@@ -56,15 +89,19 @@ public class InventoryLine extends VoucherEquipmentLine {
     @Column(name = "found_condition", length = 20)
     private EquipmentCondition foundCondition;
 
-    /** Số lượng trên sổ lúc lập phiếu — chỉ có ở tài sản quản lý theo số lượng (hoá chất, vật tư theo lô). */
+    /** Số lượng trên sổ lúc lập phiếu, chỉ có ở hoá chất, vật tư quản lý theo lô. */
     @Column(name = "expected_quantity", precision = 18, scale = 3)
     private BigDecimal expectedQuantity;
 
-    /** Số đếm được; {@code null} = chưa đếm (coi như đủ khi đã ghi "có"). */
+    /** Số đếm được, {@code null} là chưa đếm (coi như đủ khi đã ghi có). */
     @Column(name = "counted_quantity", precision = 18, scale = 3)
     private BigDecimal countedQuantity;
 
-    /** Chênh lệch giữa sổ và thực tế. Rỗng là khớp (hoặc chưa kiểm). */
+    /**
+     * Các chênh lệch giữa sổ và thực tế, rỗng là khớp hoặc chưa kiểm.
+     * Cùng phép đếm với SQL của {@code InventorySessionService.summaries}, {@code InventoryDiscrepancies} và báo cáo
+     * kiểm kê, sửa một chỗ phải sửa các chỗ kia.
+     */
     public Set<Discrepancy> discrepancies() {
         Set<Discrepancy> result = EnumSet.noneOf(Discrepancy.class);
         if (found == null) {
@@ -77,6 +114,9 @@ public class InventoryLine extends VoucherEquipmentLine {
         if (!Objects.equals(id(expectedRoom), id(foundRoom))) {
             result.add(Discrepancy.WRONG_ROOM);
         }
+        if (foundCondition != null && foundCondition != expectedCondition) {
+            result.add(Discrepancy.CONDITION);
+        }
         if (expectedQuantity != null && countedQuantity != null && countedQuantity.compareTo(expectedQuantity) < 0) {
             result.add(Discrepancy.SHORTAGE);
         }
@@ -85,6 +125,56 @@ public class InventoryLine extends VoucherEquipmentLine {
 
     private static Long id(Room room) {
         return room == null ? null : room.getId();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Integer getLineNo() {
+        return lineNo;
+    }
+
+    public void setLineNo(Integer lineNo) {
+        this.lineNo = lineNo;
+    }
+
+    public Equipment getEquipment() {
+        return equipment;
+    }
+
+    /** Gắn thiết bị và chụp luôn mã, tên của nó. */
+    public void setEquipment(Equipment equipment) {
+        this.equipment = equipment;
+        if (equipment != null) {
+            this.equipmentCode = equipment.getCode();
+            this.equipmentName = equipment.getName();
+        }
+    }
+
+    /** Mã thiết bị của hồ sơ, hồ sơ đã xoá thì lấy bản chụp lúc lập phiếu. */
+    public String getEquipmentCode() {
+        return equipment != null ? equipment.getCode() : equipmentCode;
+    }
+
+    public String getEquipmentName() {
+        return equipment != null ? equipment.getName() : equipmentName;
+    }
+
+    public String getNote() {
+        return note;
+    }
+
+    public void setNote(String note) {
+        this.note = note;
+    }
+
+    public String getDetails() {
+        return details;
+    }
+
+    public void setDetails(String details) {
+        this.details = details == null ? "{}" : details;
     }
 
     public InventorySession getSession() {

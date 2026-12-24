@@ -1,29 +1,20 @@
 /**
- * PHÂN HỆ nghiệp vụ: sidebar chỉ hiện tên phân hệ; bấm vào thì mở trang có THANH TAB
- * gồm các chức năng của phân hệ đó (`shared/components/layout/module-tabs.tsx`).
- *
- * Ý tưởng lấy từ cách MISA EMIS gom chức năng (xem `docs/tham-khao/misa/`), nhưng NỘI
- * DUNG gom theo luồng nghiệp vụ của ta (`docs/phantich/03-luong-nghiep-vu.pdf`): vòng đời
- * tài sản (ghi tăng, kiểm kê) và mua sắm. Tab "Quy trình" của
- * mỗi phân hệ nói bước nào ai LẬP, ai DUYỆT ở cấp nào — thứ MISA không có vì họ chỉ phục
- * vụ một trường, còn ta có trường → Sở.
- *
- * Đây là NƠI DUY NHẤT khai báo resource nào thuộc phân hệ nào và đứng thứ mấy trong thanh
- * tab: `withModules` ghi đè `meta.parent`, `tabLabel`, `tabOrder` cho các resource đó, nên
- * không phải sửa rải rác từng khai báo resource.
+ * Các phân hệ nghiệp vụ. Thanh bên chỉ hiện tên phân hệ, bấm vào thì mở trang có thanh tab
+ * (`module-tabs.tsx`). Chỉ khai ở đây resource nào thuộc phân hệ nào và đứng thứ mấy, `withModules` sẽ ghi
+ * `meta.parent`, `tabLabel`, `tabOrder`.
  */
 import type { ResourceProps } from "@refinedev/core";
 import type { ReactNode } from "react";
-import { MonitorSmartphone, ShoppingCart, Workflow } from "lucide-react";
+import { ClipboardList, MonitorSmartphone, ShoppingCart, Workflow } from "lucide-react";
 
 import type { ProcessConfig } from "@/shared/components/process/process-page";
 
 type ModuleDef = {
-  /** Tên resource nhóm — cũng là `meta.parent` của các tab. */
+  /** Tên resource nhóm, cũng là `meta.parent` của các tab. */
   name: string;
   label: string;
   icon: ReactNode;
-  /** Tab mở ra khi bấm phân hệ ở sidebar (không phải Quy trình: người dùng đến để làm việc). */
+  /** Tab mở ra khi bấm phân hệ ở thanh bên. */
   home: string;
   /** [resource, nhãn tab] theo thứ tự hiển thị. Tab đầu luôn là Quy trình. */
   tabs: [string, string][];
@@ -41,12 +32,9 @@ export const MODULES: ModuleDef[] = [
     tabs: [
       ["process_equipment", "Quy trình"],
       ["equipment", "Danh sách thiết bị"],
-      // Hồ sơ năm học không ở đây: lớp, phân công, phòng theo điểm trường là dữ liệu của TRƯỜNG — tab "Năm học" của
-      // màn Trường học (`SchoolWorkspace`).
+      // Hồ sơ năm học không nằm ở đây mà ở tab "Năm học" của màn Trường học (`SchoolWorkspace`).
       ["equipment_minimum", "Chuẩn tối thiểu"],
       ["equipment_intakes", "Ghi tăng"],
-      ["inventory_campaigns", "Đợt kiểm kê"],
-      ["inventory_sessions", "Kiểm kê"],
     ],
     process: {
       title: "Quy trình quản lý thiết bị",
@@ -57,7 +45,29 @@ export const MODULES: ModuleDef[] = [
         { resource: "inventory_sessions", title: "Kiểm kê tại trường", maker: "Cán bộ thiết bị", approver: "Lãnh đạo trường", result: "Ghi thừa, thiếu, tình trạng của từng thiết bị." },
       ],
       catalogs: ["equipment_standards", "equipment_types", "units", "rooms", "origin_sources"],
-      reports: ["report_equipment_by_school", "report_equipment_by_status", "report_equipment_list", "report_inventory"],
+      reports: ["report_equipment_by_school", "report_equipment_by_status", "report_inventory"],
+    },
+  },
+  // Kiểm kê là mục riêng vì làm theo đợt và có hạn nộp. Tab "Đợt kiểm kê" chỉ hiện ở phía Sở (`audience`).
+  {
+    name: "mod_inventory",
+    label: "Kiểm kê",
+    icon: icon(ClipboardList),
+    home: "inventory_sessions",
+    tabs: [
+      ["process_inventory", "Quy trình"],
+      ["inventory_sessions", "Phiếu kiểm kê"],
+      ["inventory_campaigns", "Đợt kiểm kê"],
+    ],
+    process: {
+      title: "Quy trình kiểm kê",
+      steps: [
+        { resource: "inventory_campaigns", title: "Mở đợt kiểm kê", maker: "Chuyên viên Sở", approver: "Lãnh đạo Sở", optional: true, result: "Trường nhận đợt kèm hạn nộp.", handoff: "Đợt kiểm kê" },
+        { resource: "inventory_sessions", title: "Lập phiếu, kiểm đếm", maker: "Cán bộ thiết bị", result: "Ghi có / không, vị trí, tình trạng của từng thiết bị.", handoff: "Biên bản" },
+        { resource: "inventory_sessions", title: "Duyệt biên bản", maker: "Cán bộ thiết bị", approver: "Lãnh đạo trường", result: "Sổ tài sản cập nhật theo kết quả; Sở thấy biên bản." },
+      ],
+      catalogs: ["rooms"],
+      reports: ["report_inventory"],
     },
   },
   {
@@ -85,14 +95,14 @@ export const MODULES: ModuleDef[] = [
   },
 ];
 
-/** Tên resource của trang Quy trình → phân hệ, để router dựng đúng trang. */
+/** Tra phân hệ theo tên trang Quy trình, dùng cho router. */
 export const PROCESS_BY_ROUTE = Object.fromEntries(
   MODULES.map((m) => [m.tabs[0][0].replace("process_", ""), m])
 ) as Record<string, ModuleDef>;
 
 /**
- * Chèn các resource nhóm phân hệ và trang Quy trình vào chỗ `anchor`, rồi ghi đè
- * `parent`/`tabLabel`/`tabOrder` của mọi resource là tab của một phân hệ.
+ * Chèn các nhóm phân hệ và trang Quy trình vào chỗ `anchor`, rồi ghi `parent`, `tabLabel`, `tabOrder`
+ * cho mọi resource là tab của một phân hệ.
  */
 export function withModules(resources: ResourceProps[], anchor: string): ResourceProps[] {
   const tabOf = new Map<string, { module: string; label: string; order: number }>();

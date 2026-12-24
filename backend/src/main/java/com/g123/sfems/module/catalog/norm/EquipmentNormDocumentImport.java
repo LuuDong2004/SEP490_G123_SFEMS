@@ -20,10 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Đưa PHỤ LỤC của thông tư (tệp Word) vào một bộ: đọc ({@link AppendixParser}), so với các dòng đang có của bộ
- * theo từng môn — Mới / Đổi / Không đổi / Bỏ — và, khi không phải xem thử, THAY các môn có trong văn bản bằng dòng
- * vừa đọc ({@link EquipmentNormService#replaceSubjects}). Môn không có trong văn bản giữ nguyên, nên tải từng môn
- * (tệp Word riêng mỗi môn) hay cả phụ lục đều được.
+ * Đưa phụ lục thông tư (tệp Word) vào một bộ: đọc bằng {@link AppendixParser}, so với các dòng đang có theo từng môn,
+ * rồi thay các môn có trong văn bản ({@link EquipmentNormService#replaceSubjects}) nếu không phải xem thử.
+ * Môn không có trong văn bản giữ nguyên.
  */
 @Service
 public class EquipmentNormDocumentImport {
@@ -40,15 +39,15 @@ public class EquipmentNormDocumentImport {
         this.jdbc = jdbc;
     }
 
-    /** Một môn của văn bản và kết quả so với bộ. {@code subjectId} null = không nhận ra môn — không nhập được. */
+    /** Một môn của văn bản và kết quả so với bộ. {@code subjectId} null là không nhận ra môn nên không nhập được. */
     public record SubjectResult(String heading, Long subjectId, String subjectName, boolean perRoom,
             String perRoomSource, int rows, int perRoomRows, int noQuantity, int added, int changed, int unchanged,
             int removed) {
     }
 
     /**
-     * Một dòng khác bộ: {@code ADDED} (văn bản có, bộ chưa có), {@code CHANGED} (cùng thiết bị + chủ đề, khác phần
-     * tính số lượng), {@code REMOVED} (bộ có, văn bản không còn).
+     * Một dòng khác với bộ: {@code ADDED} là dòng mới, {@code CHANGED} là khác phần tính số lượng, {@code REMOVED} là
+     * dòng của bộ mà văn bản không còn.
      */
     public record Change(String kind, String subjectName, String name, String topic, String before, String after) {
     }
@@ -69,9 +68,8 @@ public class EquipmentNormDocumentImport {
         EquipmentStandard standard = standards.get(standardId);
         String level = standard.getEducationLevel() == null ? "" : standard.getEducationLevel().getCode();
         List<DocxReader.Block> blocks = DocxReader.read(content);
-        // Thông tư SỬA ĐỔI, BỔ SUNG (TT 26/2023) chỉ chép các dòng được sửa, gộp nhiều cấp — đọc nó như phụ lục đầy đủ
-        // thì mọi dòng khác của môn thành "bỏ" và bước thay môn xoá sạch chúng. Văn bản hợp nhất (VBHN) đã gộp sẵn sửa
-        // đổi vào danh mục đầy đủ — đọc nó.
+        // Thông tư sửa đổi, bổ sung (TT 26/2023) chỉ chép các dòng được sửa. Đọc nó như phụ lục đầy đủ thì các dòng còn lại
+        // của môn bị coi là "bỏ" và bị xoá, nên phải dùng văn bản hợp nhất (VBHN).
         boolean amendment = blocks.stream().limit(200)
                 .anyMatch(b -> b instanceof DocxReader.Paragraph p
                         && AppendixParser.fold(p.text()).trim().matches("^dieu 1\\.?\\s*sua doi,? bo sung.*"));
@@ -107,7 +105,7 @@ public class EquipmentNormDocumentImport {
                             rs.getLong("id"));
                 }, level + "-%");
 
-        // Dòng đang có của bộ, theo môn, theo thứ tự phụ lục.
+        // Dòng đang có của bộ theo môn, đúng thứ tự phụ lục.
         Map<Long, List<Old>> existing = new HashMap<>();
         Map<Long, Integer> firstSort = new HashMap<>();
         int[] maxSort = {0};
@@ -126,7 +124,7 @@ public class EquipmentNormDocumentImport {
                             (Long) rs.getObject("catalog_id", Long.class)));
         }, standardId);
 
-        // Môn của từng bảng → id; nhiều bảng cùng môn (Công nghệ THPT hai bảng) gộp một môn.
+        // Nhiều bảng có thể cùng một môn (Công nghệ THPT có hai bảng).
         Map<Long, int[]> stats = new LinkedHashMap<>();
         Map<Long, Section> firstSection = new LinkedHashMap<>();
         List<Section> unknown = new ArrayList<>();
@@ -145,7 +143,7 @@ public class EquipmentNormDocumentImport {
         List<Change> changes = new ArrayList<>();
         List<EquipmentNormRequest> requests = new ArrayList<>();
         Map<Long, Integer> seq = new HashMap<>();
-        Map<Row, Long> rowSubject = new java.util.IdentityHashMap<>(); // hai dòng y hệt nhau vẫn là hai dòng
+        Map<Row, Long> rowSubject = new java.util.IdentityHashMap<>(); // hai dòng giống hệt nhau vẫn tính là hai dòng
         Map<Long, List<Row>> incoming = new LinkedHashMap<>();
         for (Row r : parsed.rows()) {
             Long subject = r.subjectKey() == null ? sectionSubject.get(r.section())
@@ -158,7 +156,7 @@ public class EquipmentNormDocumentImport {
             firstSection.putIfAbsent(subject, parsed.sections().get(r.section()));
             int[] st = stats.computeIfAbsent(subject, k -> new int[7]);
             st[0]++;
-            if (r.normBasis() == NormBasis.PER_ROOM) {
+            if (r.normBasis() == NormBasis.PER_ROOM || r.normBasis() == NormBasis.PER_ROOM_STUDENT) {
                 st[1]++;
             }
             if (r.minQuantity() == null && !r.optional()) {
@@ -166,8 +164,8 @@ public class EquipmentNormDocumentImport {
             }
         }
 
-        // Ghép dòng văn bản với dòng của bộ, chặt tới lỏng: tên + chủ đề → tên → tên gần giống (vài ký tự: hai nguồn
-        // chép thông tư khác nhau ở lỗi gõ — "CaCI2" / "CaCl2", "Hydroca rbon" / "Hydrocarbon").
+        // Ghép dòng văn bản với dòng của bộ từ chặt tới lỏng: tên + chủ đề, rồi tên, rồi tên gần giống. Các bản chép
+        // thông tư hay lệch lỗi gõ, ví dụ "CaCI2" / "CaCl2", "Hydroca rbon" / "Hydrocarbon".
         Map<Row, Old> matched = new java.util.IdentityHashMap<>();
         for (Map.Entry<Long, List<Row>> e : incoming.entrySet()) {
             Long subject = e.getKey();
@@ -205,7 +203,7 @@ public class EquipmentNormDocumentImport {
                     }
                 }
             }
-            // Bỏ: dòng đang có của môn mà văn bản không còn.
+            // Dòng đang có của môn mà văn bản không còn.
             for (Old o : olds) {
                 st[6]++;
                 if (changes.size() < MAX_CHANGES) {
@@ -245,13 +243,12 @@ public class EquipmentNormDocumentImport {
                 continue;
             }
             int n = seq.merge(subject, 1, Integer::sum);
-            // Môn đã có: chen vào chỗ cũ của môn; môn mới: xếp sau cùng.
+            // Môn đã có thì chen vào chỗ cũ, môn mới xếp sau cùng.
             int base = firstSort.computeIfAbsent(subject, k -> maxSort[0] += 10_000);
             int sort = base + n - 1;
             String code = "DM-" + level + "-" + subjectCodes.get(subject) + "-%03d".formatted(n);
             Long unit = r.unitText() == null ? null : units.get(AppendixParser.fold(r.unitText()));
-            // Thiết bị: của dòng cũ đã ghép (kể cả khi văn bản gõ khác tên — "CaCI2"), không thì tìm theo tên. Không
-            // gắn được thì lúc áp dụng bộ mới tạo thiết bị — gắn ở đây để lỗi gõ không đẻ thiết bị trùng.
+            // Lấy thiết bị của dòng cũ đã ghép, không có thì tìm theo tên, để lỗi gõ không tạo ra thiết bị trùng.
             Old old = matched.get(r);
             Long catalog = old != null && old.catalogId() != null ? old.catalogId()
                     : catalogs.get(subject + "|" + AppendixParser.fold(r.name()));
@@ -266,7 +263,9 @@ public class EquipmentNormDocumentImport {
         return new Result(false, level, requests.size(), subjects, changes, requests.size(), deleted);
     }
 
-    /** Ghép mỗi dòng văn bản chưa có cặp với dòng đầu tiên của bộ thoả {@code same}; dòng đã ghép bị lấy ra. */
+    /**
+     * Ghép mỗi dòng văn bản chưa có cặp với dòng đầu tiên của bộ thoả {@code same}, dòng đã ghép bị lấy khỏi {@code olds}.
+     */
     private static void pair(List<Row> rows, List<Old> olds, Old[] match, java.util.function.BiPredicate<Row, Old> same) {
         for (int i = 0; i < rows.size(); i++) {
             if (match[i] != null) {
@@ -283,12 +282,12 @@ public class EquipmentNormDocumentImport {
         }
     }
 
-    /** Không dấu, chỉ chữ và số — "Hydroca rbon" và "Hydrocarbon" là một. */
+    /** Bỏ dấu, chỉ giữ chữ và số, nên "Hydroca rbon" và "Hydrocarbon" là một. */
     private static String squash(String s) {
         return AppendixParser.fold(s).replaceAll("[^a-z0-9]", "");
     }
 
-    /** Tên gần giống: lệch tối đa 2 ký tự (hoặc 1/10 độ dài với tên dài) — lỗi gõ giữa hai bản chép thông tư. */
+    /** Tên gần giống: lệch tối đa 2 ký tự, hoặc 1/10 độ dài với tên dài. */
     private static boolean near(String a, String b) {
         if (a.isEmpty() || b.isEmpty()) {
             return false;
@@ -319,12 +318,15 @@ public class EquipmentNormDocumentImport {
         return prev[b.length()] <= limit;
     }
 
-    /** Phần tính số lượng của một dòng, viết thành chuỗi để so và để hiện "trước → sau". */
+    /**
+     * Phần tính số lượng của một dòng thành chuỗi để so và để hiện. Sau {@code \u0000} là nguyên văn, chỉ dùng để so.
+     */
     private static String calc(BigDecimal qty, String basis, Integer size, String grades, boolean optional,
             String text) {
         String q = qty == null ? "?" : qty.stripTrailingZeros().toPlainString();
         String b = basis == null ? "?" : switch (basis.toUpperCase()) {
             case "PER_ROOM" -> "phòng";
+            case "PER_ROOM_STUDENT" -> "HS/phòng";
             case "PER_TEACHER" -> "GV";
             case "PER_CLASS" -> "lớp";
             case "PER_STUDENT" -> "HS";
@@ -335,7 +337,7 @@ public class EquipmentNormDocumentImport {
                 + (optional ? " · tự chọn" : "") + "\u0000" + (text == null ? "" : text.trim());
     }
 
-    /** Phần hiểu được ("7 × phòng · lớp 10"); nguyên văn chỉ để so, không hiện — nó thường y hệt ở hai bên. */
+    /** Phần hiện cho người dùng, ví dụ "7 × phòng · lớp 10". */
     private static String describe(String calc) {
         int i = calc.indexOf('\u0000');
         return i < 0 ? calc : calc.substring(0, i);

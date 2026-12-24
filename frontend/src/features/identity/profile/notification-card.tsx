@@ -15,8 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 const KEY = ["notification_preferences"];
 
 /**
- * Tab "Thông báo" của hồ sơ cá nhân: mỗi loại thông báo tài khoản này nhận được, ô tích nhận qua email.
- * Thông báo trên hệ thống luôn có; email chỉ bật được khi quản trị cho phép loại đó gửi email.
+ * Tab "Thông báo" của hồ sơ cá nhân: chọn loại thông báo nhận qua email.
+ * Thông báo trên hệ thống luôn có, email chỉ bật được khi quản trị viên cho phép loại đó gửi email.
  */
 export function NotificationPreferencesCard({ email }: { email?: string | null }) {
   const { open: notify } = useNotification();
@@ -74,6 +74,10 @@ export function NotificationPreferencesCard({ email }: { email?: string | null }
                     aria-label={`${row.label} qua email`}
                     onCheckedChange={(on) => void toggle(row, on === true)}
                   />
+                  {/* HT-06 6a: ghi thẳng dưới ô tích, không chỉ khi rê chuột. */}
+                  {!row.emailAllowed ? (
+                    <p className="text-muted-foreground mt-1 text-xs">Quản trị đã tắt email cho loại này</p>
+                  ) : null}
                 </TableCell>
               </TableRow>
             ))

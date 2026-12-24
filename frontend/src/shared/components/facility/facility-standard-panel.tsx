@@ -26,7 +26,7 @@ import {
 const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2, useGrouping: false });
 
 function StatusBadge({ status, bold }: { status: StandardStatus; bold?: boolean }) {
-  if (status === "NONE") return <span className="text-muted-foreground">—</span>;
+  if (status === "NONE") return <span className="text-muted-foreground">{STANDARD_STATUS_LABELS.NONE}</span>;
   return (
     <Badge variant={STANDARD_STATUS_VARIANTS[status]} className={cn("whitespace-nowrap", bold && "font-semibold")}>
       {STANDARD_STATUS_LABELS[status]}
@@ -35,9 +35,8 @@ function StatusBadge({ status, bold }: { status: StandardStatus; bold?: boolean 
 }
 
 /**
- * Đánh giá mức độ chuẩn CSVC của MỘT trường: ba mức theo TT 13/2020 sửa bởi TT 23/2024, chuẩn do Sở
- * khai ở Danh mục chung → Chuẩn CSVC. Bảng theo khối (dòng khối đậm), mỗi loại một dòng với kết quả ba mức và điều
- * kiện còn thiếu; nút tải bản Excel theo mẫu của Sở. Khung cao theo chỗ chứa nó (`min-h-0 flex-1`), bảng cuộn bên trong.
+ * Đánh giá chuẩn CSVC của một trường theo ba mức của TT 13/2020 sửa bởi TT 23/2024. Chuẩn khai ở Danh mục chung,
+ * mục Chuẩn CSVC. Bảng theo khối, mỗi loại một dòng với kết quả ba mức và điều kiện còn thiếu.
  */
 export function FacilityStandardPanel({ schoolId, className }: { schoolId: number; className?: string }) {
   const { open: notify } = useNotification();
@@ -87,7 +86,7 @@ export function FacilityStandardPanel({ schoolId, className }: { schoolId: numbe
             ))}
             <Badge variant={data.reached ? "info" : "neutral"} className="whitespace-nowrap">Mức đạt: {data.reachedLabel}</Badge>
             <span className="text-muted-foreground text-xs whitespace-nowrap">
-              {data.school.classes ?? "—"} lớp · {data.school.students != null ? number.format(data.school.students) : "—"} học sinh
+              {data.school.classes != null ? `${data.school.classes} lớp` : "Chưa khai số lớp"} · {data.school.students != null ? `${number.format(data.school.students)} học sinh` : "chưa khai số học sinh"}
             </span>
           </>
         ) : (

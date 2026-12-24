@@ -14,9 +14,8 @@ import java.util.Objects;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Phần chung của các màn "Nhập Excel" cập nhật một danh mục (danh sách trường, phường/xã): tệp mẫu, tìm trang
- * và dòng tiêu đề theo NHÃN cột (đổi thứ tự cột, thêm cột riêng, nhiều trang tính đều được), và kết quả xem trước
- * cùng một dạng để giao diện dùng một hộp thoại cho mọi loại.
+ * Phần chung của các màn nhập Excel cập nhật danh mục (trường, phường/xã): tệp mẫu, tìm trang tính và dòng tiêu đề theo
+ * tên cột, và kết quả xem trước.
  */
 public final class SheetImport {
 
@@ -31,7 +30,7 @@ public final class SheetImport {
     public record Issue(int row, String key, String name, List<String> messages) {
     }
 
-    /** {@code kind}: CREATE, UPDATE, DEACTIVATE, KEEP (ngoài tệp nhưng còn được dùng nên giữ). */
+    /** {@code kind}: CREATE, UPDATE, DEACTIVATE, KEEP (không có trong tệp nhưng còn được dùng nên giữ). */
     public record Change(String kind, Integer row, String code, String key, String name, List<String> fields) {
     }
 
@@ -44,21 +43,21 @@ public final class SheetImport {
     }
 
     /**
-     * Kết quả kiểm một dòng: {@code status} OK (sẽ thêm hoặc sửa), EXISTS (đã có, không đổi), WARNING (ghi được, có
-     * lưu ý), ERROR (chặn ghi); {@code change} nói dòng sẽ làm gì ("Thêm mới", "Cập nhật: tên, phường/xã").
+     * Kết quả kiểm một dòng. {@code status}: OK (sẽ thêm hoặc sửa), EXISTS (không đổi), WARNING (ghi được, có lưu ý),
+     * ERROR (không ghi được). {@code change} là việc sẽ làm, ví dụ "Cập nhật: tên, phường/xã".
      */
     public record RowCheck(String status, List<String> errors, List<String> warnings, String change) {
     }
 
-    /** Kiểm cả lô: kết quả tóm tắt, từng dòng theo id, lỗi của cả lô (không thuộc dòng nào). */
+    /** Kết quả kiểm cả lô: tóm tắt, từng dòng theo id, và các lỗi không thuộc dòng nào. */
     public record Checked(Result result, Map<Long, RowCheck> rows, List<String> batchErrors) {
     }
 
-    /** Một bản ghi lô đã sửa / ngừng: giá trị trước đó, để hoàn tác. */
+    /** Giá trị trước khi lô sửa / ngừng một bản ghi, dùng để hoàn tác. */
     public record Snapshot(long recordId, String action, Map<String, Object> before) {
     }
 
-    /** Lô danh mục đã ghi: bản ghi tạo mới và bản ghi đã sửa / ngừng. */
+    /** Kết quả ghi lô: bản ghi tạo mới và bản ghi đã sửa / ngừng. */
     public record Applied(List<Long> created, List<Snapshot> snapshots) {
     }
 
@@ -76,8 +75,7 @@ public final class SheetImport {
     }
 
     /**
-     * Đọc trang tính đầu tiên có dòng tiêu đề đủ các cột bắt buộc (tìm trong 10 dòng đầu). Bỏ dòng trống và dòng
-     * hướng dẫn của tệp mẫu.
+     * Đọc trang tính đầu tiên có dòng tiêu đề đủ cột bắt buộc (tìm trong 10 dòng đầu), bỏ dòng trống và dòng hướng dẫn.
      */
     public static Rows read(String filename, byte[] content, List<Column> columns, int maxRows) {
         Map<String, String> byLabel = new HashMap<>();
@@ -137,9 +135,8 @@ public final class SheetImport {
     }
 
     /**
-     * Kiểm một ô chữ: đúng kiểu dữ liệu chuẩn ({@link FieldRule}: độ dài, ký tự điều khiển…) và không giống công thức
-     * Excel. Ô bắt đầu bằng {@code = + @} sẽ thành công thức khi dữ liệu được xuất lại ra Excel (chèn công thức),
-     * nên từ chối ngay lúc nhập. Thêm lỗi vào {@code errors}, không ném.
+     * Kiểm một ô chữ theo {@link FieldRule} và thêm lỗi vào {@code errors}. Từ chối ô bắt đầu bằng {@code = + @}, vì sẽ
+     * thành công thức khi dữ liệu xuất lại ra Excel.
      */
     public static void check(List<String> errors, String label, String value, FieldRule rule, int max) {
         if (value == null) {
@@ -161,10 +158,10 @@ public final class SheetImport {
     /** Nội dung tệp tải lên, tối đa 10 MB. */
     public static byte[] bytes(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new FieldValidationException("file", "Chọn tệp để nhập");
+            throw new FieldValidationException("file", "Vui lòng chọn tệp để nhập");
         }
         if (file.getSize() > MAX_UPLOAD) {
-            throw new FieldValidationException("file", "Tệp lớn hơn 10 MB");
+            throw new FieldValidationException("file", "Tệp tối đa 10 MB");
         }
         try {
             return file.getBytes();
@@ -174,9 +171,8 @@ public final class SheetImport {
     }
 
     /**
-     * Tra id theo TÊN: đúng tên có dấu trước (không phân biệt hoa thường), không dấu chỉ khi chỉ một tên khớp.
-     * Tên địa danh khác nhau đúng ở dấu là chuyện có thật (Xã Thạnh An, Xã Thanh An), nên bỏ dấu ngay từ đầu sẽ gắn
-     * nhầm.
+     * Tra id theo tên. So đúng dấu trước, chỉ so không dấu khi có một tên khớp, vì có địa danh chỉ khác nhau ở dấu
+     * (Xã Thạnh An, Xã Thanh An).
      */
     public static final class NameIndex {
         private final Map<String, Long> exact = new HashMap<>();
@@ -214,24 +210,21 @@ public final class SheetImport {
         }
     }
 
-    /**
-     * Hai chuỗi giống nhau khi đọc: cùng chữ sau khi chuẩn hoá Unicode (NFC). Chữ Việt có dấu viết được hai cách (dựng
-     * sẵn và tổ hợp) trông y hệt nhau — so thẳng thì dữ liệu cũ và tệp mới bị coi là khác dù không ai sửa gì.
-     */
+    /** So hai chuỗi sau khi chuẩn hoá Unicode NFC, vì chữ Việt có dấu có hai cách mã hoá trông giống hệt nhau. */
     public static boolean same(String a, String b) {
         if (a == null || b == null) {
-            return a == b;
+            return a == null && b == null;
         }
         return Normalizer.normalize(a, Normalizer.Form.NFC).equals(Normalizer.normalize(b, Normalizer.Form.NFC));
     }
 
-    /** Chữ thường, gộp khoảng trắng, GIỮ dấu. */
+    /** Chữ thường, gộp khoảng trắng, giữ dấu. */
     public static String lower(String value) {
         String t = clean(value);
         return t == null ? null : Normalizer.normalize(t, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
     }
 
-    /** Bỏ khoảng trắng thừa; chuỗi rỗng thành {@code null}. */
+    /** Bỏ khoảng trắng thừa, chuỗi rỗng thành {@code null}. */
     public static String clean(String value) {
         if (value == null) {
             return null;
@@ -240,7 +233,7 @@ public final class SheetImport {
         return t.isEmpty() ? null : t;
     }
 
-    /** Chữ thường, bỏ dấu, gộp khoảng trắng — để so tên không lệch vì gõ khác. */
+    /** Chữ thường, bỏ dấu, gộp khoảng trắng, dùng để so tên. */
     public static String fold(String value) {
         String t = clean(value);
         if (t == null) {

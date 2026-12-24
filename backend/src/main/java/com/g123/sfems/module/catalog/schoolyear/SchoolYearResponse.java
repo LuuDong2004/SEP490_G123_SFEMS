@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một năm học. */
+/** Phản hồi của một năm học. */
 public record SchoolYearResponse(
         Long id,
         String code,

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
+/** Sinh mã tắt hai ký tự của trường. */
 class SchoolShortCodesTest {
 
     @Test
@@ -16,7 +17,7 @@ class SchoolShortCodesTest {
         List<String> order = SchoolShortCodes.ORDER;
         assertEquals(36 * 36, order.size());
         assertEquals(order.size(), new HashSet<>(order).size());
-        // Mỗi mã dựng được mã tài sản chuẩn.
+        // Mã tắt nào cũng phải dùng được trong mã thiết bị chuẩn.
         order.forEach(c -> assertTrue(Equipment.STANDARD_CODE.matcher("79." + c + ".08.TB.001.26").matches(), c));
     }
 
@@ -29,7 +30,7 @@ class SchoolShortCodesTest {
         assertEquals("Z9", order.get(99 + 259));
         assertEquals("AA", order.get(359));
         assertEquals("ZZ", order.get(1034));
-        // Phần nối thêm cho đủ 1.099 trường của Sở.
+        // Phần nối thêm khi các mã chữ cái đã hết.
         assertEquals("0A", order.get(1035));
         assertEquals("9Z", order.get(1294));
         assertEquals("00", order.get(1295));

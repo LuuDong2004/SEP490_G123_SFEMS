@@ -9,7 +9,7 @@ import { PROCESS_BY_ROUTE } from "@/app/resources/modules";
 
 import { WriteGuard } from "@/app/router/write-guard";
 import { Dashboard } from "@/features/dashboard";
-import { ReportSnapshotShow, Reports } from "@/features/reports";
+import { ReportSnapshotList, ReportSnapshotShow, Reports } from "@/features/reports";
 import {
   EducationLevelList,
   EducationLevelCreate,
@@ -44,6 +44,7 @@ import {
   InventorySessionCreate,
   InventorySessionEdit,
   InventorySessionShow,
+  MobilePreview,
 } from "@/features/organization";
 import {
   CatalogCreate,
@@ -87,37 +88,33 @@ import { Layout } from "@/shared/components/layout/layout";
 
 
 /**
- * Nửa CẦN ĐĂNG NHẬP của cây route — tách khỏi `routes.tsx` để tải sau (`React.lazy` ở đó): màn đăng
- * nhập không phải mang theo khung ứng dụng, registry danh mục và mọi màn nghiệp vụ.
- *
- * `ready`: `resources` của `<Refine>` cũng tải sau (`App.tsx`). Khung chỉ vẽ khi chúng đã có, nếu không
- * menu trống và `useTable` không suy ra được resource từ URL trong một khung hình.
+ * Phần route cần đăng nhập, tách khỏi `routes.tsx` để màn đăng nhập không phải tải theo. `ready`:
+ * `resources` đã tải xong chưa. Chưa xong mà vẽ khung thì menu trống và `useTable` không suy ra được resource.
  */
 export default function ProtectedRoutes({ ready }: { ready: boolean }) {
   return (
     <Routes>
+      {/* Khung xem thử trên điện thoại. Không bọc khung ứng dụng vì màn bên trong iframe tự vẽ. */}
+      <Route path="/mobile-preview" element={<Suspense fallback={<FullPageSpinner label="Đang tải" />}><MobilePreview /></Suspense>} />
       <Route
         element={
           <Authenticated
             key="authenticated-routes"
             redirectOnFail="/login"
-            // Trong lúc `check` đang chạy, mặc định của Refine là KHÔNG vẽ gì —
-            // một trang trắng im lặng mà người dùng không biết là đang chờ hay
-            // đã hỏng. Mỗi lần tải trang đều đi qua đây một lần.
+            // Mặc định Refine không vẽ gì trong lúc `check` đang chạy, nên phải tự hiện màn chờ.
             loading={<FullPageSpinner label="Đang kiểm tra đăng nhập" />}
           >
-            {/* Lời chào đặt NGOÀI khung: vừa đăng nhập xong là hiện ngay, che cả lúc khung / màn Tổng hợp còn đang tải —
-                không lần lượt chớp màn "Đang tải" có logo rồi mới tới màn chào cũng có logo. */}
+            {/* Lời chào đặt ngoài khung để che luôn lúc khung và trang chủ đang tải. */}
             <WelcomeSplash />
             {getIdentity()?.mfaSetupRequired ? (
-              // Quản trị viên chưa bật xác thực qua email (cổng Admin cách ly): máy chủ chặn mọi API khác, nên mọi địa chỉ chỉ
-              // mở màn bật xác thực qua email — không khung, không menu.
+              // Quản trị viên chưa bật xác thực qua email thì backend chặn mọi API khác, nên chỉ mở màn bật xác
+              // thực.
               <Suspense fallback={<FullPageSpinner label="Đang tải" />}>
                 <AdminMfaSetup />
               </Suspense>
             ) : ready ? (
               <Layout>
-                {/* Màn hình là chunk tải khi mở tới (`lazyNamed`): khung vẫn đứng, chỉ vùng nội dung chờ. */}
+                {/* Màn hình là chunk tải khi mở tới, trong lúc chờ khung vẫn đứng yên. */}
                 <Suspense fallback={<FullPageSpinner label="Đang tải" />}>
                   <WriteGuard>
                     <Outlet />
@@ -130,18 +127,21 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
           </Authenticated>
         }
       >
-        {/*
-          The application opens on the dashboard rather than on a resource's
-          table. `Navigate` rather than `NavigateToResource`, because the
-          dashboard is a screen and not a resource: there is no `list` action to
-          resolve a path from beyond the one declared above.
-        */}
+        {/* Dùng `Navigate` vì trang chủ không phải màn danh sách của resource nào. */}
         <Route index element={<Navigate to={homePath()} replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
-        {/* Trang Quy trình của từng phân hệ — nội dung ở app/resources/modules.tsx */}
+        {/* Trang Quy trình của từng phân hệ, nội dung ở `app/resources/modules.tsx`. */}
         <Route path="/modules/:module" element={<ModuleProcess />} />
         <Route path="/catalogs" element={<Navigate to="/equipment-catalogs" replace />} />
         <Route path="/reports" element={<Navigate to="/reports/equipment-by-school" replace />} />
+        <Route
+          path="/report-snapshots"
+          element={
+            <CanAccess resource="reports" action="list" fallback={<Forbidden resource="reports" />}>
+              <ReportSnapshotList />
+            </CanAccess>
+          }
+        />
         <Route path="/report-snapshots/show/:id" element={<ReportSnapshotShow />} />
         <Route
           path="/reports/:name"
@@ -152,7 +152,6 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
           }
         />
         <Route path="/school-explorer" element={<SchoolExplorer />} />
-        {/* Minh chứng hoạt động tạm ẩn — yêu cầu chưa rõ; xem ghi chú ở app/resources. */}
         <Route
           path="/school-users"
           element={
@@ -178,10 +177,7 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
           }
         />
 
-        {/* Danh mục dùng chung. Đường dẫn dùng gạch nối (`/education-levels`)
-            còn TÊN RESOURCE dùng gạch dưới (`education_levels`): tên resource
-            là thứ đi vào mã quyền và vào đoạn đường dẫn API
-            (`/api/education_levels`), hai thứ đó không được lẫn. */}
+        {/* Danh mục dùng chung. Đường dẫn dùng gạch nối, còn tên resource dùng gạch dưới như mã quyền và API. */}
         <Route
           path="/education-levels"
           element={
@@ -224,8 +220,6 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
           <Route key={c.resource} path={c.path} element={<EnumCatalogList config={c} />} />
         ))}
 
-        {/* Trục tổ chức. Lại một lần nữa: đường dẫn gạch nối, tên resource
-            gạch dưới. */}
         <Route
           path="/departments-of-education"
           element={
@@ -238,10 +232,7 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
             </CanAccess>
           }
         >
-          {/* Thêm và sửa lồng DƯỚI danh sách: danh sách vẫn mount sau lớp
-              phủ nên bộ lọc, thứ tự và trang đang xem còn nguyên khi đóng hộp
-              thoại. Xem chi tiết thì không — nó là một trang thật, có khung
-              trường trực thuộc riêng. */}
+          {/* Thêm và sửa là route con của danh sách, nên đóng hộp thoại thì bộ lọc và trang đang xem vẫn còn. */}
           <Route element={<DepartmentOfEducationList />}>
             <Route index element={null} />
             <Route path="create" element={<DepartmentOfEducationCreate />} />
@@ -261,7 +252,7 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
             </CanAccess>
           }
         >
-          {/* Thêm / Sửa là hộp thoại mở trên danh sách (route lồng, danh sách ở lại phía sau). */}
+          {/* Thêm và sửa là hộp thoại mở trên danh sách. */}
           <Route element={<SchoolList />}>
             <Route index element={null} />
             <Route path="create" element={<SchoolCreate />} />
@@ -270,8 +261,7 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
           <Route path="show/:id" element={<SchoolShow />} />
         </Route>
 
-        {/* Nghiệp vụ thiết bị. Phiếu nhập có đủ bốn màn; tồn kho chỉ có danh
-            sách, đúng bằng những gì API cho phép. */}
+        {/* Nghiệp vụ thiết bị. */}
         <Route
           path="/equipment-intakes"
           element={
@@ -290,16 +280,8 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
           <Route path="show/:id" element={<EquipmentIntakeShow />} />
         </Route>
 
-        {/*
-          Administration — plain full-page routes, each wrapped
-          in `<CanAccess>`. The sidebar already hides these, so the guard only
-          matters for a typed or bookmarked URL: without it the screen would
-          render and the list request would 403, leaving an empty table and a
-          toast instead of an explanation.
-
-          This is a courtesy, not the boundary. The API checks the same
-          permission on every request regardless of what renders here.
-        */}
+        {/* Quản trị hệ thống. Menu đã ẩn các mục không có quyền, `<CanAccess>` dùng cho trường hợp gõ thẳng địa chỉ,
+            để báo không có quyền thay vì hiện bảng trống. Backend vẫn kiểm tra quyền. */}
         <Route
           path="/users"
           element={
@@ -312,7 +294,7 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
             </CanAccess>
           }
         >
-          {/* Thêm người dùng là hộp thoại mở trên danh sách — danh sách vẫn đứng sau. */}
+          {/* Thêm người dùng là hộp thoại mở trên danh sách. */}
           <Route element={<UserList />}>
             <Route index element={null} />
             <Route path="create" element={<UserCreate />} />
@@ -358,7 +340,7 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
             </CanAccess>
           }
         >
-          {/* Phát động / sửa đợt là hộp thoại mở trên danh sách — ít ô, danh sách vẫn đứng sau. */}
+          {/* Thêm và sửa đợt là hộp thoại mở trên danh sách. */}
           <Route element={<InventoryCampaignList />}>
             <Route index element={null} />
             <Route path="create" element={<InventoryCampaignCreate />} />
@@ -416,7 +398,7 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
             </CanAccess>
           }
         />
-        {/* Màn Tiến độ hồ sơ năm học đã bỏ (năm học chọn trên header, trạng thái năm của một trường ở trang trường đó). */}
+        {/* Địa chỉ cũ của màn Tiến độ hồ sơ năm học, chuyển về Trường học. */}
         <Route path="/school-year-progress" element={<Navigate to="/school-explorer" replace />} />
         <Route
           path="/equipment-minimum"
@@ -426,7 +408,7 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
             </CanAccess>
           }
         />
-        {/* "Số lượng tối thiểu" đã gộp vào Danh mục thiết bị tối thiểu (trưởng nhóm 17/11/2026) — địa chỉ cũ chuyển sang đó. */}
+        {/* Địa chỉ cũ của màn Số lượng tối thiểu, chuyển về Danh mục thiết bị tối thiểu. */}
         <Route path="/norm-matrix" element={<Navigate to="/equipment-standards" replace />} />
         <Route
           path="/data-imports"
@@ -484,17 +466,10 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
           <Route path="show/:id" element={<PermissionShow />} />
         </Route>
 
-        {/*
-          Notifications have a list and nothing else. No create screen, because
-          the application raises a notification rather than a person writing
-          one; no edit screen, because the only change a recipient may make is
-          marking one read. No <CanAccess> wrapper either: every system role is
-          granted notifications:read, and the rows are the caller's own, so
-          there is no URL to guard against.
-        */}
+        {/* Không cần `<CanAccess>` vì vai nào cũng có `notifications:read` và ai cũng chỉ thấy thông báo của
+            mình. */}
         <Route path="/notifications" element={<NotificationList />} />
 
-        {/* Not a resource: no list of "my accounts", no id in the URL. */}
         <Route path="/profile" element={<Profile />} />
 
         <Route path="*" element={<ErrorComponent />} />
@@ -504,7 +479,7 @@ export default function ProtectedRoutes({ ready }: { ready: boolean }) {
 }
 
 
-/** Trang Quy trình của một phân hệ; tên phân hệ lạ thì về Tổng hợp. */
+/** Trang Quy trình của một phân hệ. Tên phân hệ không đúng thì về trang chủ. */
 function ModuleProcess() {
   const { module } = useParams();
   const m = module ? PROCESS_BY_ROUTE[module] : undefined;

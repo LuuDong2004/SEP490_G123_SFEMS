@@ -11,49 +11,16 @@ import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
 /**
- * The live channel: STOMP over WebSocket at {@code /ws}.
+ * Kênh WebSocket (STOMP) tại {@code /ws}, dùng để đẩy thông báo từ máy chủ xuống. Không nhận tin từ client.
  *
- * <p>Built for notifications, and deliberately not for permissions —
- * {@code X-Auth-Version} already carries those on ordinary traffic for no extra
- * connection. What this exists for is the class of thing an HTTP response
- * cannot carry, because the server has something to say when the client was not
- * asking: a notification arriving, a job's progress, another person opening the
- * record you are editing.
- *
- * <h2>Server to client only, for now</h2>
- *
- * <p>No {@code @MessageMapping} anywhere: nothing is accepted <em>from</em> a
- * client. That is not a limitation of the transport but a decision about
- * surface area — every inbound destination is an endpoint to authorise, and
- * none of the features built so far needs one. Presence and record locking will,
- * and they are the reason this is WebSocket rather than Server-Sent Events,
- * which cannot carry the client half at all.
- *
- * <h2>The broker is in memory, so this is single-node</h2>
- *
- * <p>{@code enableSimpleBroker} keeps subscriptions in this JVM. A notification
- * raised on one node reaches a client connected to another because
- * {@code NotificationPublisher} fans out over {@link
- * com.g123.sfems.shared.messaging.PostgresEventBus} and each node delivers to its
- * own sessions — so user-targeted messages are already correct across nodes.
- * What is <em>not</em> correct across nodes is a broadcast {@code /topic}, which
- * only reaches subscribers on the node that sent it. Adding one means either
- * fanning it out the same way or switching to a broker relay
- * ({@code enableStompBrokerRelay}) with RabbitMQ behind it.
+ * <p>Broker nằm trong bộ nhớ từng node. Thông báo riêng cho người dùng vẫn tới node khác nhờ
+ * {@link com.g123.sfems.shared.messaging.PostgresEventBus}, còn tin phát chung qua {@code /topic} chỉ tới client của node gửi.
  */
 @Configuration
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
-    /**
-     * The handshake path.
-     *
-     * <p>Behind a reverse proxy this needs the upgrade headers passed through —
-     * in nginx, {@code proxy_set_header Upgrade $http_upgrade} and
-     * {@code proxy_set_header Connection "upgrade"}. Without them everything
-     * works locally and nothing works in production, which is the classic way
-     * to lose an afternoon.
-     */
+    /** Đường dẫn bắt tay. Chạy sau nginx phải chuyển tiếp các header {@code Upgrade} và {@code Connection}. */
     public static final String ENDPOINT = "/ws";
 
     private final String[] allowedOrigins;
@@ -67,30 +34,21 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        // The same origins the REST API allows, from the same property. A
-        // WebSocket handshake is not subject to the CORS rules the browser
-        // applies to fetch, so this list is the only thing checking it.
+        // Bắt tay WebSocket không chịu luật CORS của trình duyệt, nên danh sách nguồn ở đây là chỗ kiểm duy nhất.
         registry.addEndpoint(ENDPOINT).setAllowedOriginPatterns(allowedOrigins)
                 .addInterceptors(new ClientIpHandshakeInterceptor());
     }
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        // /user/** is Spring's per-session destination prefix: a client
-        // subscribes to /user/queue/notifications and the broker resolves that
-        // to its own session, so one client cannot subscribe to another's
-        // messages by guessing a name. /topic is registered for the broadcast
-        // features on the roadmap.
+        // Spring chuyển /user/** về đúng phiên của người đăng ký, nên không nghe lén được thông báo của người khác.
         registry.enableSimpleBroker("/queue", "/topic");
         registry.setUserDestinationPrefix("/user");
     }
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        // Everything a client sends passes through here: CONNECT, SUBSCRIBE and
-        // (were there any) SEND. It is the only place authentication and
-        // authorisation happen on this channel — the servlet filter chain ran
-        // once, at the handshake, and has no idea what frames follow.
+        // Nơi duy nhất xác thực và kiểm quyền trên kênh này, vì bộ lọc servlet chỉ chạy lúc bắt tay.
         registration.interceptors(authInterceptor);
     }
 }

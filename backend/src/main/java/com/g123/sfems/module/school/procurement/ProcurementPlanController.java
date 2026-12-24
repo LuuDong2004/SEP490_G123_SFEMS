@@ -4,7 +4,6 @@ import com.g123.sfems.shared.web.HeavyQuery;
 import com.g123.sfems.domain.school.procurement.ProcurementPlan;
 import com.g123.sfems.domain.school.procurement.PurchaseProposal;
 import com.g123.sfems.domain.school.procurement.PurchaseProposalLine;
-import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.catalog.base.dto.IdRef;
 import com.g123.sfems.module.catalog.base.dto.RefSummary;
 import com.g123.sfems.module.school.voucher.VoucherForms;
@@ -13,8 +12,6 @@ import com.g123.sfems.module.security.user.service.UserService;
 import com.g123.sfems.shared.security.CurrentUser;
 import com.g123.sfems.shared.web.ListParams;
 import com.g123.sfems.shared.web.ListResponse;
-import com.g123.sfems.shared.validation.DateRule;
-import com.g123.sfems.shared.validation.DateValue;
 import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.validation.Text;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -43,53 +40,44 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api/procurement_plans} — kế hoạch mua sắm của UBND / Sở. Ngoài hợp
- * đồng data provider:
- * <ul>
- *   <li>{@code GET /summary?year=} — tổng hợp đề xuất theo cơ quan và nhóm thiết bị;</li>
- *   <li>{@code GET /{id}/export.xlsx} — tệp Excel của kế hoạch;</li>
- *   <li>{@code GET /{id}/candidates} — đề xuất đã duyệt, chưa vào kế hoạch nào;</li>
- *   <li>{@code PUT /{id}/proposals} — thay tập đề xuất trong kế hoạch nháp;</li>
- *   <li>{@code POST /{id}/submit|approve|return}.</li>
- * </ul>
+ * API kế hoạch mua sắm {@code /api/procurement_plans}, gồm tổng hợp đề xuất, chọn đề xuất, trình duyệt và xuất Excel.
  */
 @RestController
 @RequestMapping("/api/procurement_plans")
 public class ProcurementPlanController {
 
-    /** {@code lines} có mặt thì THAY tập dòng của kế hoạch — xem {@link ProcurementPlanService.Input}. */
+    /** Có gửi {@code lines} thì thay toàn bộ các dòng của kế hoạch, xem {@link ProcurementPlanService.Input}. */
     public record Request(IdRef managingBody,
             @Text(value = FieldRule.NAME, label = "Tên kế hoạch") String title,
-            @Min(value = 1950, message = "Năm ngân sách phải từ 1950 đến 2100")
-            @Max(value = 2100, message = "Năm ngân sách phải từ 1950 đến 2100") Integer budgetYear,
+            @Min(value = 2000, message = "Năm ngân sách phải từ 2000 đến 2100")
+            @Max(value = 2100, message = "Năm ngân sách phải từ 2000 đến 2100") Integer budgetYear,
             IdRef schoolYear,
-            @DateValue(value = DateRule.ANY, label = "Ngày lập") LocalDate planDate,
-            @Text(value = FieldRule.LONG_TEXT, label = "Ghi chú", max = 1000) String note,
+            LocalDate planDate,
+            @Text(value = FieldRule.LONG_TEXT, label = "Mô tả", max = 1000) String note,
             @Valid List<ProcurementPlanService.LineQuantity> lines, Map<String, Object> details) {
     }
 
     /**
-     * Một dòng thiết bị của một đề xuất trong kế hoạch: số trường đề nghị, số đưa vào kế hoạch và thành tiền
-     * theo số đưa vào kế hoạch. {@code unitPrice}: đơn giá kế hoạch (cơ quan đặt, không thì giá trường ghi);
-     * {@code proposedUnitPrice}: giá trường ghi trên đề xuất (có thể trống).
+     * Một dòng đề xuất trong kế hoạch. {@code unitPrice} là đơn giá kế hoạch, Sở không đặt thì theo giá trường ghi
+     * ({@code proposedUnitPrice}). Thành tiền tính theo số đưa vào kế hoạch.
      */
     public record PlanLine(Long lineId, Long proposalId, String proposalCode, RefSummary school, Integer lineNo,
-            RefSummary catalog, String name, String specification, String unitName, int requestedQuantity,
-            int plannedQuantity, BigDecimal unitPrice, BigDecimal proposedUnitPrice, BigDecimal amount,
-            Integer priority) {
+            RefSummary catalog, String name, String unitName, int requestedQuantity,
+            int plannedQuantity, BigDecimal unitPrice, BigDecimal proposedUnitPrice, BigDecimal amount) {
 
         static PlanLine of(PurchaseProposal p, PurchaseProposalLine l) {
             var c = l.getCatalog();
             return new PlanLine(l.getId(), p.getId(), p.getCode(), VoucherHeader.school(p.getSchool()), l.getLineNo(),
-                    new RefSummary(c.getId(), c.getCode(), c.getName()), l.getName(), l.getSpecification(),
+                    new RefSummary(c.getId(), c.getCode(), c.getName()), l.getName(),
                     l.getUnitName(), l.getQuantity() == null ? 0 : l.getQuantity(), l.effectiveQuantity(),
-                    l.effectiveUnitPrice(), l.getUnitPrice(), l.plannedAmount(), l.getPriority());
+                    l.effectiveUnitPrice(), l.getUnitPrice(), l.plannedAmount());
         }
     }
 
@@ -110,7 +98,7 @@ public class ProcurementPlanController {
         }
     }
 
-    /** {@code name} lặp lại {@code title} cho ô chọn tham chiếu dùng chung. */
+    /** {@code name} lặp lại {@code title} để ô chọn dùng chung đọc được. */
     public record Response(Long id, String code, RefSummary managingBody, String title, String name,
             Integer budgetYear, RefSummary schoolYear, LocalDate planDate, String status, String note,
             Instant approvedAt,
@@ -165,7 +153,7 @@ public class ProcurementPlanController {
                 .body(ProcurementPlanExcel.write(detail));
     }
 
-    /** Đề xuất chờ vào kế hoạch, kèm các dòng thiết bị — chọn đề xuất là các dòng của nó hiện ngay trên bảng. */
+    /** Đề xuất chờ vào kế hoạch, kèm các dòng thiết bị. */
     public record Candidate(ProposalRow proposal, List<PlanLine> lines) {
 
         static Candidate of(PurchaseProposal p) {
@@ -175,15 +163,16 @@ public class ProcurementPlanController {
 
     @GetMapping("/{id}/candidates")
     @PreAuthorize("hasAuthority('procurement_plans:write')")
-    public List<Candidate> candidates(@PathVariable Long id) {
-        return service.candidates(id).stream().map(Candidate::of).toList();
+    public List<Candidate> candidates(@PathVariable Long id, @RequestParam(required = false) Long schoolYearId) {
+        return service.candidates(id, schoolYearId).stream().map(Candidate::of).toList();
     }
 
-    /** Đề xuất chờ vào kế hoạch cho kế hoạch CHƯA LƯU (màn lập); {@code body} chỉ có nghĩa với quản trị viên. */
+    /** Đề xuất chọn được cho kế hoạch chưa lưu. Có {@code schoolYearId} thì chỉ lấy đề xuất cùng năm ngân sách. */
     @GetMapping("/candidates")
     @PreAuthorize("hasAuthority('procurement_plans:write')")
-    public List<Candidate> candidatesForNew(@RequestParam(required = false) Long body) {
-        return service.candidatesForNew(body).stream().map(Candidate::of).toList();
+    public List<Candidate> candidatesForNew(@RequestParam(required = false) Long body,
+            @RequestParam(required = false) Long schoolYearId) {
+        return service.candidatesForNew(body, schoolYearId).stream().map(Candidate::of).toList();
     }
 
     @PostMapping
@@ -196,9 +185,22 @@ public class ProcurementPlanController {
 
     @RequestMapping(value = "/{id}", method = {RequestMethod.PATCH, RequestMethod.PUT})
     @PreAuthorize("hasAuthority('procurement_plans:write')")
-    public Response update(@PathVariable Long id, @Valid @RequestBody Request request) {
-        service.update(id, input(request));
+    public Response update(@PathVariable Long id, @Valid @RequestBody Request request,
+            @RequestHeader(value = "If-Match", required = false) String ifMatch) {
+        service.update(id, input(request), seenAt(ifMatch));
         return respond(service.get(id), service.detail(id));
+    }
+
+    /** Dấu updatedAt màn hình đã đọc, gửi qua {@code If-Match}. Không đọc được thì bỏ qua. */
+    static Instant seenAt(String ifMatch) {
+        if (ifMatch == null || ifMatch.isBlank()) {
+            return null;
+        }
+        try {
+            return Instant.parse(ifMatch.trim().replaceFirst("^W/", "").replace("\"", ""));
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
     }
 
     @PutMapping("/{id}/proposals")
@@ -226,6 +228,13 @@ public class ProcurementPlanController {
     @PreAuthorize("hasAuthority('procurement_plans:approve')")
     public Response returnToDraft(@PathVariable Long id, @Valid @RequestBody(required = false) NoteRequest request) {
         service.returnToDraft(id, request == null ? null : request.note());
+        return respond(service.get(id), service.detail(id));
+    }
+
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAuthority('procurement_plans:write')")
+    public Response cancel(@PathVariable Long id) {
+        service.cancel(id);
         return respond(service.get(id), service.detail(id));
     }
 
@@ -271,15 +280,14 @@ public class ProcurementPlanController {
                 can, actions);
     }
 
-    /** Người lập kế hoạch — tên đăng nhập và họ tên; {@code null} nếu tài khoản đã bị xoá. */
+    /** Người lập kế hoạch, null nếu tài khoản đã bị xoá. */
     private RefSummary creator(Long userId) {
         if (userId == null) {
             return null;
         }
-        for (User user : users.getMany(List.of(userId))) {
-            return new RefSummary(user.getId(), user.getUsername(),
-                    user.getFullName() != null ? user.getFullName() : user.getUsername());
-        }
-        return null;
+        return users.getMany(List.of(userId)).stream().findFirst()
+                .map(user -> new RefSummary(user.getId(), user.getUsername(),
+                        user.getFullName() != null ? user.getFullName() : user.getUsername()))
+                .orElse(null);
     }
 }

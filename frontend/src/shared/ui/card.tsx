@@ -3,16 +3,8 @@ import * as React from "react";
 import { cn } from "@/shared/lib/utils";
 
 /**
- * The sheet every business screen is built out of.
- *
- * `min-w-0` is on the root because a card is nearly always a grid or flex
- * child, and a grid child's default `min-width: auto` refuses to shrink below
- * its content — one long unbroken string in a cell, and the card pushes the
- * whole row wider than the viewport instead of scrolling its own table.
- *
- * The card carries `--card` rather than `--background`, so it reads as paper
- * laid on the page's tinted surface. That separation is doing the work the
- * elevation would otherwise have to do, which is why `shadow-e1` is enough.
+ * Thẻ nội dung. Cần `min-w-0` vì thẻ thường nằm trong grid hoặc flex, không có thì chuỗi dài làm thẻ tràn
+ * khỏi màn hình.
  */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (

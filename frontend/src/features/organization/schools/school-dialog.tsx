@@ -17,11 +17,8 @@ import type { School } from "@/domains/school/types";
 import { saveSchoolLogo } from "@/features/organization/schools/logo-field";
 
 /**
- * Thêm / sửa trường trong HỘP THOẠI — dùng ở màn Tổng quan để người dùng
- * không phải rời cây. `id` có giá trị là sửa, vắng là thêm.
- *
- * <p>Tách thành component chỉ mount khi mở: form Refine nạp bản ghi lúc mount,
- * nên mỗi lần mở là một form mới, không lẫn dữ liệu của lần trước.
+ * Hộp thoại thêm, sửa trường ở màn Tổng quan. Có `id` là sửa.
+ * Phần form chỉ mount khi mở hộp để mỗi lần mở là một form mới.
  */
 export function SchoolDialog({
   open,
@@ -59,15 +56,14 @@ function SchoolDialogForm({ id, onDone }: { id?: number; onDone: () => void }) {
     refineCore: { onFinish, query },
     ...form
   } = useForm({
-    // Không cảnh báo "thay đổi chưa lưu": Huỷ trong hộp thoại là bỏ đi có chủ ý,
-    // và cờ cảnh báo của form đã đóng không được treo lại chặn lần chuyển trang sau.
+    // Không cảnh báo "thay đổi chưa lưu", vì cờ của form đã đóng sẽ chặn lần chuyển trang sau.
     warnWhenUnsavedChanges: false,
     refineCoreProps: {
       resource: "schools",
       action: id ? "edit" : "create",
       id,
       redirect: false,
-      // Lưu logo SAU khi trường có id, rồi mới đóng hộp thoại.
+      // Trường có id rồi mới lưu logo, xong mới đóng hộp.
       onMutationSuccess: async (data) => {
         const schoolId = id ?? (data?.data as { id?: number } | undefined)?.id;
         if (schoolId) {
@@ -80,7 +76,7 @@ function SchoolDialogForm({ id, onDone }: { id?: number; onDone: () => void }) {
   });
   const record = query?.data?.data as School | undefined;
 
-  // Cùng lý do với màn sửa: nạp bằng `reset` để ô nào mount muộn cũng nhận giá trị.
+  // Nạp bằng `reset` để ô mount muộn cũng nhận giá trị.
   const { reset } = form;
   useEffect(() => {
     if (!record) return;
@@ -92,7 +88,6 @@ function SchoolDialogForm({ id, onDone }: { id?: number; onDone: () => void }) {
       <form onSubmit={form.handleSubmit((v: SchoolFormValues) => onFinish(v).catch(swallow))} className="space-y-5">
         <SchoolFields control={form.control} record={record} compact />
         <DialogFooter>
-          {/* DialogClose: đóng bằng chính cơ chế của hộp thoại, một lần bấm là xong. */}
           <DialogClose asChild>
             <Button type="button" variant="outline">
               Huỷ

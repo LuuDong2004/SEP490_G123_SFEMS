@@ -1,5 +1,8 @@
+import { useCustom } from "@refinedev/core";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useWatch, type Control } from "react-hook-form";
+
+import { API_URL } from "@/shared/api/constants";
 
 import { maxLengthOf, textRules } from "@/shared/lib/field-rules";
 import { Input } from "@/shared/ui/input";
@@ -23,16 +26,16 @@ import { CATALOGS } from "@/features/catalogs/registry";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Danh mục được gắn quy tắc — PHẢI khớp `CodeTargets.ALL` ở backend. Cấp học
- * khai riêng trong routes.tsx nên thêm tay; phường/xã mang mã hành chính của
- * Nhà nước nên không sinh mã.
+ * Danh mục được gắn quy tắc sinh mã, phải khớp `CodeTargets.ALL` ở backend. Cấp học và trường học không nằm trong
+ * CATALOGS nên thêm tay.
+ * Phường/xã dùng mã hành chính của Nhà nước nên không sinh mã.
  */
-// Tính khi dùng chứ không lúc nạp file: registry nạp file này (qua extras), nên
-// đọc CATALOGS ngay ở đây là vòng import — lúc đó mảng chưa được khai báo xong.
+// Tính khi dùng, không tính lúc nạp file: registry nạp file này nên đọc CATALOGS ngay sẽ thành vòng import.
 let targetLabels: Record<string, string> | null = null;
 function TARGET(): Record<string, string> {
   targetLabels ??= Object.fromEntries([
     ["education_levels", "Cấp học"],
+    ["schools", "Trường học"],
     ...CATALOGS.filter((c) => c.resource !== "wards" && c.resource !== "code_rules").map(
       (c) => [c.resource, c.label],
     ),
@@ -40,13 +43,13 @@ function TARGET(): Record<string, string> {
   return targetLabels!;
 }
 
-/** Giới hạn phần số, cùng `@Min` / `@Max` của `CodeRuleRequest`. */
+/** Giới hạn phần số, khớp `@Min`, `@Max` của `CodeRuleRequest`. */
 const MIN_NUMBER_LENGTH = 1;
 const MAX_NUMBER_LENGTH = 10;
 
 /**
- * Phần số của mã tiếp theo, cùng công thức với `CodeRule.format` ở backend; `null` khi số đang gõ chưa hợp lệ.
- * Phải kiểm trước `padStart`: hàm này chạy theo từng phím gõ, gõ độ dài cả tỉ là cấp phát cả tỉ ký tự và tab sập.
+ * Phần số của mã tiếp theo, cùng công thức với `CodeRule.format` ở backend. `null` khi số đang gõ chưa hợp lệ.
+ * Phải kiểm trước `padStart`: gõ độ dài quá lớn sẽ cấp phát chuỗi khổng lồ và treo tab.
  */
 function nextDigits(numberLength: unknown, currentNumber: unknown): string | null {
   const width = Number(numberLength);
@@ -58,7 +61,7 @@ function nextDigits(numberLength: unknown, currentNumber: unknown): string | nul
 
 function NumberInput({ field }: { field: any }) {
   return (
-    // Ô rỗng gửi null chứ không phải "": backend nhận số.
+    // Ô rỗng gửi null vì backend nhận số.
     <Input
       type="number"
       min={0}
@@ -87,7 +90,7 @@ function AffixField({
     <FormField
       control={control}
       name={name}
-      // `CodeRuleRequest`: CODE, tối đa 20.
+      // Khớp `CodeRuleRequest`: kiểu CODE, tối đa 20.
       rules={textRules("CODE", label, { max: 20 })}
       render={({ field }) => (
         <FormItem>
@@ -115,7 +118,7 @@ function Segment({ value, label, tone }: { value: string; label: string; tone: s
   );
 }
 
-/** Mã tiếp theo, tách màu từng phần để thấy ngay tiền tố/số/hậu tố nằm đâu. */
+/** Mã tiếp theo, tô màu riêng tiền tố, số, hậu tố. */
 function Preview({ control }: { control: Control<any> }) {
   const [prefix, suffix, numberLength, currentNumber] = useWatch({
     control,
@@ -142,7 +145,26 @@ function Preview({ control }: { control: Control<any> }) {
   );
 }
 
-function CodeRuleFields({ control }: { control: Control<any> }) {
+/** Số lớn nhất đã cấp theo khuôn đang gõ, cùng cách với `CodeGenerator.largestIssued` ở backend. */
+function useLargestIssued(control: Control<any>) {
+  const [target, prefix, suffix] = useWatch({ control, name: ["target", "prefix", "suffix"] });
+  const { result } = useCustom<{ number: number | null; code: string | null }>({
+    url: `${API_URL}/code_rules/largest`,
+    method: "get",
+    config: { query: { target: target ?? "", prefix: prefix ?? "", suffix: suffix ?? "" } },
+    queryOptions: { enabled: !!target },
+  });
+  const data = result?.data;
+  return data && typeof data.number === "number" ? { number: data.number, code: data.code ?? "" } : null;
+}
+
+// Chỉ kiểm khi khuôn hoặc số thay đổi, giống backend, để quy tắc cũ vẫn sửa được tên.
+const SHAPE = ["target", "prefix", "suffix", "numberLength", "currentNumber"] as const;
+const shapeUnchanged = (values: any, record: any) =>
+  !!record && SHAPE.every((k) => String(values?.[k] ?? "") === String(record?.[k] ?? ""));
+
+function CodeRuleFields({ control, record }: { control: Control<any>; record?: any }) {
+  const largest = useLargestIssued(control);
   return (
     <>
       <FormField
@@ -152,8 +174,6 @@ function CodeRuleFields({ control }: { control: Control<any> }) {
         render={({ field }) => (
           <FormItem>
             <FormLabel>Áp dụng cho</FormLabel>
-            {/* Tuỳ chọn là hằng số cục bộ, luôn mount sẵn — không vướng bẫy
-                "Select so khớp trước khi item tới". */}
             <Select onValueChange={field.onChange} value={field.value ?? ""}>
               <FormControl>
                 <SelectTrigger className="sm:max-w-sm">
@@ -202,7 +222,19 @@ function CodeRuleFields({ control }: { control: Control<any> }) {
         rules={{
           min: { value: 0, message: "Số hiện tại không được âm" },
           max: { value: Number.MAX_SAFE_INTEGER - 1, message: "Số hiện tại quá lớn" },
-          validate: (v: unknown) => v == null || Number.isInteger(Number(v)) || "Đã cấp đến số phải là số nguyên",
+          validate: {
+            integer: (v: unknown) => v == null || Number.isInteger(Number(v)) || "Đã cấp đến số phải là số nguyên",
+            // 3 chữ số thì tối đa 999, số kế tiếp 1000 dài hơn khuôn mã.
+            fits: (v: unknown, values: any) => {
+              const width = Number(values?.numberLength);
+              if (v == null || !Number.isInteger(width) || width < 1 || shapeUnchanged(values, record)) return true;
+              const ceiling = 10 ** width;
+              return Number(v) < ceiling || `Đã cấp đến số phải nhỏ hơn ${ceiling} (phần số dài ${width} chữ số)`;
+            },
+            notBelowIssued: (v: unknown, values: any) =>
+              !largest || shapeUnchanged(values, record) || Number(v ?? 0) >= largest.number
+              || `Đã cấp đến số không được nhỏ hơn ${largest.number} — mã ${largest.code} đã cấp`,
+          },
         }}
         render={({ field }) => (
           <FormItem className="sm:max-w-[13rem]">
@@ -252,7 +284,7 @@ export const CODE_RULE_EXTRA = {
     { label: "Đã cấp đến số", value: r?.currentNumber ?? "—" },
     {
       label: "Mã tiếp theo",
-      value: <span className="font-mono text-xs font-medium">{r?.nextCode ?? "—"}</span>,
+      value: <span className="font-mono text-xs font-medium">{r?.nextCode ?? <span className="text-muted-foreground font-sans">Chưa tính được</span>}</span>,
     },
   ],
 };

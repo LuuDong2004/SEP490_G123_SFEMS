@@ -8,20 +8,20 @@ import { permissionFor } from "@/shared/lib/permissions";
 import { cn } from "@/shared/lib/utils";
 import { ProcessFlow } from "@/shared/components/process/process-flow";
 
-/** Nội dung một trang Quy trình — khai ở `app/resources/modules.tsx`, không ở đây. */
+/** Nội dung một trang Quy trình, khai ở `app/resources/modules.tsx`. */
 export type ProcessStep = {
-  /** Resource của màn làm bước này; bấm vào thẻ là tới đó. */
+  /** Resource của màn làm bước này, bấm thẻ thì mở màn đó. */
   resource: string;
   title: string;
-  /** Ai lập. */
+  /** Người lập. */
   maker: string;
-  /** Ai duyệt, theo thứ tự cấp. Vắng = trình là xong / không cần duyệt. */
+  /** Người duyệt theo thứ tự cấp. Không có thì bước này không cần duyệt. */
   approver?: string;
-  /** Bước xong thì hệ thống làm gì. */
+  /** Việc hệ thống làm khi bước xong. */
   result: string;
-  /** Bước làm khi cần, không bắt buộc (vd. đợt kiểm kê do cấp trên mở). */
+  /** Bước không bắt buộc, chỉ làm khi cần. */
   optional?: boolean;
-  /** Thứ bước này giao cho bước sau, vài chữ — chạy dọc đường nối như một thẻ nhãn. */
+  /** Chữ ngắn trên đường nối: thứ bước này chuyển cho bước sau. */
   handoff?: string;
 };
 export type ProcessConfig = {
@@ -29,24 +29,20 @@ export type ProcessConfig = {
   steps: ProcessStep[];
   /** Danh mục cần khai trước. */
   catalogs: string[];
-  /** Báo cáo đọc kết quả của phân hệ. */
+  /** Báo cáo liên quan của phân hệ. */
   reports: string[];
 };
 
 /**
- * Trang "Quy trình" của một phân hệ: các bước theo đúng luồng nghiệp vụ của ta, mỗi
- * bước nói ai LẬP, ai DUYỆT ở cấp nào và xong thì hệ thống làm gì — rồi tới danh mục cần
- * có trước và báo cáo liên quan.
- *
- * Thẻ chỉ thành liên kết khi tài khoản mở được màn đó (cùng `permissionFor` mà sidebar
- * dùng); không thì vẫn hiện để người đọc hiểu cả quy trình, nhưng mờ đi và không bấm được.
+ * Trang "Quy trình" của một phân hệ: các bước nghiệp vụ, danh mục cần khai trước và báo cáo liên quan.
+ * Bước mà tài khoản không mở được màn thì vẫn hiện nhưng mờ và không bấm được.
  */
 export function ProcessPage({ config }: { config: ProcessConfig }) {
   const { menuItems } = useMenu();
   const { data: permissions } = usePermissions<string[]>({});
   const t = useTranslate();
   const { resource } = useResourceParams();
-  // Tên và đường dẫn của từng resource lấy từ chính cây menu — không khai lại lần hai.
+  // Tên và đường dẫn của từng resource lấy từ cây menu.
   const byName = new Map<string, TreeMenuItem>();
   const walk = (items: TreeMenuItem[]) => items.forEach((i) => { byName.set(i.name, i); walk((i.children ?? []) as TreeMenuItem[]); });
   walk(menuItems);
@@ -61,8 +57,7 @@ export function ProcessPage({ config }: { config: ProcessConfig }) {
 
   return (
     <ListView>
-      {/* Tiêu đề trang nằm trong khối quy trình (nhãn nhỏ + tiêu đề + một dòng) — header chung chỉ
-          giữ cho trình đọc màn hình. */}
+      {/* Tiêu đề đã nằm trong khối bên dưới, phần này chỉ dành cho trình đọc màn hình. */}
       <div className="sr-only"><ListViewHeader resource={resource?.name} canCreate={false} title={config.title} /></div>
       <section className="bg-card shadow-e1 space-y-6 rounded-lg border p-5 lg:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -101,7 +96,7 @@ function LinkPanel({
   labelOf: (n: string) => string;
   wide?: boolean;
 }) {
-  // Chỉ những mục tài khoản mở được: một liên kết bấm vào là 403 thì không nên đưa ra.
+  // Chỉ hiện những mục tài khoản mở được.
   const items = names.map((n) => byName.get(n)).filter((i): i is TreeMenuItem => !!i?.route && can(i.name));
   if (!items.length) return null;
   return (

@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một khối nhà. */
+/** Khối nhà trả về giao diện. */
 public record BuildingResponse(
         Long id,
         String code,

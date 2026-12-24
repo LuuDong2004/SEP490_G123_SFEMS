@@ -9,15 +9,8 @@ import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Dịch query string đã phân tích thành {@link Specification}.
- *
- * <p>Hai bộ lọc theo tham chiếu — {@code departmentOfEducation.id} và
- * {@code educationLevel.id} — là thứ màn chi tiết Sở và ô lọc "cấp học" gửi
- * lên. Chúng dùng {@code LEFT} join: với {@code educationLevel} (cho phép
- * rỗng), một {@code INNER} join sẽ lặng lẽ loại luôn những trường chưa gán cấp
- * học khỏi MỌI truy vấn có bộ lọc đó — kể cả khi bộ lọc đang hỏi một chuyện
- * khác. Đây đúng là cái bẫy inner-vs-left mà engine phân quyền dòng tránh được
- * bằng cách sinh {@code EXISTS}; ở đây thì phải tự chọn cho đúng.
+ * Dịch query string thành {@link Specification} cho trường.
+ * Lọc theo tham chiếu phải dùng LEFT join, INNER join sẽ bỏ mất trường chưa gán cấp học hoặc cơ quan quản lý.
  */
 public final class SchoolSpecifications {
 
@@ -51,13 +44,11 @@ public final class SchoolSpecifications {
         }
 
         params.search().ifPresent(term -> specs.add((root, query, cb) -> {
-            // Không phân biệt dấu: gõ "binh an" phải ra "Bình An".
+            // Không phân biệt dấu: gõ "binh an" ra "Bình An".
             var byText = cb.or(
                     ListParams.foldedLike(cb, root.get("code"), term),
                     ListParams.foldedLike(cb, root.get("name"), term),
-                    // Tên phường nằm ở bảng danh mục, nên tìm nhanh phải đi
-                    // qua join. LEFT vì trường chưa gán địa bàn vẫn phải tìm
-                    // được bằng mã hoặc tên của chính nó.
+                    // LEFT join để trường chưa gán phường vẫn tìm được theo mã, tên.
                     ListParams.foldedLike(cb,
                             root.join("ward", jakarta.persistence.criteria.JoinType.LEFT).get("name"), term),
                     ListParams.foldedLike(cb, root.get("wardText"), term));
@@ -75,10 +66,7 @@ public final class SchoolSpecifications {
 
     private static Specification<School> referenceSpec(
             String attribute, ListParams.Criterion criterion) {
-        // "null" là một GIÁ TRỊ hỏi được, không phải một tham số hỏng: cơ quan
-        // quản lý được phép rỗng, và "trường nào chưa xác định cơ quan quản
-        // lý" là câu hỏi cả cây tổng quan lẫn người đi đối soát đều hỏi.
-        // Không có nó thì nhánh "Chưa xác định" không lấy được danh sách.
+        // Giá trị "null" là lọc các trường chưa gán, ví dụ nhánh "Chưa xác định" của cây cơ quan quản lý.
         if ("null".equalsIgnoreCase(criterion.value())) {
             return switch (criterion.operator()) {
                 case NE -> (root, query, cb) -> cb.isNotNull(root.get(attribute));
@@ -135,7 +123,7 @@ public final class SchoolSpecifications {
                 : (root, query, cb) -> cb.equal(root.get("status"), status);
     }
 
-    /** Vị từ không dòng nào thoả — giá trị lọc không khớp được với gì cả. */
+    /** Điều kiện không dòng nào thoả. */
     private static Specification<School> never() {
         return (root, query, cb) -> cb.disjunction();
     }

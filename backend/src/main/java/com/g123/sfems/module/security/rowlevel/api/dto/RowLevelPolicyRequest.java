@@ -8,43 +8,31 @@ import jakarta.validation.constraints.Size;
 import tools.jackson.databind.JsonNode;
 
 /**
- * A new policy.
+ * Body tạo chính sách phạm vi dòng. Ở đây chỉ kiểm hình dạng, nội dung điều kiện do {@code PolicyCompiler} kiểm khi lưu và
+ * trả 422 chỉ đúng nút sai.
  *
- * <p>Bean validation covers only the shape. Everything that makes a policy
- * <em>meaningful</em> — the resource being managed, the fields existing, the
- * operators suiting their types, the literals coercing, the context keys being
- * registered — is checked by {@code PolicyCompiler} when the service saves it,
- * and refused with a {@code 422} pointing at the offending node. That is the one
- * place a broken policy is stopped outright, because it is the only place
- * somebody is present to fix it.
- *
- * @param scope the condition tree, as JSON. Taken as a raw node rather than a
- *              typed object so that a malformed tree produces the compiler's
- *              message about which node is wrong, instead of a deserialisation
- *              error about a field nobody wrote
+ * @param scope cây điều kiện dạng JSON thô, để lỗi là câu của trình biên dịch chứ không phải lỗi đọc JSON
  */
 public record RowLevelPolicyRequest(
-        @NotBlank(message = "Chọn loại phạm vi") String kind,
+        @NotBlank(message = "Vui lòng chọn loại phạm vi") String kind,
         RoleRef role,
-        @NotBlank(message = "Chọn chức năng áp dụng") @Size(max = 64) String resource,
-        @NotBlank(message = "Chọn thao tác") @Size(max = 16) String action,
-        @NotBlank(message = "Nhập tên") @Text(value = FieldRule.NAME, label = "Tên", max = 160) String name,
-        @Size(max = 64) String policyGroup,
+        @NotBlank(message = "Vui lòng chọn chức năng áp dụng") @Size(max = 64) String resource,
+        @NotBlank(message = "Vui lòng chọn thao tác") @Size(max = 16) String action,
+        @NotBlank(message = "Vui lòng nhập tên") @Text(value = FieldRule.NAME, label = "Tên", max = 160) String name,
+        @Text(value = FieldRule.SHORT_TEXT, label = "Nhóm", max = 64) String policyGroup,
         @Text(value = FieldRule.NOTE, label = "Mô tả") String description,
         @NotNull(message = "Chưa khai điều kiện") JsonNode scope,
         /**
-         * The {@code WITH CHECK} clause, for a {@code write} policy: what the row
-         * may look like <em>after</em> the save.
-         *
-         * <p>Null means "the same as {@code scope}", which is Postgres's default
-         * and the safe one — the same condition on both sides is what stops a
-         * row being pushed out of its writer's own sight. Send one explicitly
-         * when the condition is about workflow state rather than ownership:
-         * "you may edit drafts" must not also mean "and never publish one".
-         *
-         * <p>Ignored for {@code read} and {@code delete}, which leave no new
-         * state to check.
+         * Điều kiện dòng phải thoả sau khi lưu, chỉ dùng cho chính sách {@code write}. Không khai thì dùng lại {@code scope},
+         * nhờ vậy người sửa không đẩy được dòng ra ngoài phạm vi của mình. Khai riêng khi điều kiện theo trạng thái, ví dụ
+         * được sửa bản nháp và được chuyển nó sang trạng thái khác.
          */
         JsonNode checkScope,
         Boolean enabled) {
+
+    /** Jackson đọc ô JSON {@code null} thành {@code NullNode}. Đưa về null để không bị hiểu là cây rỗng, tức thấy hết. */
+    public RowLevelPolicyRequest {
+        scope = scope == null || scope.isNull() ? null : scope;
+        checkScope = checkScope == null || checkScope.isNull() ? null : checkScope;
+    }
 }

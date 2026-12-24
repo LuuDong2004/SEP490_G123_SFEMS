@@ -6,13 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 
-/**
- * Dịch query string đã phân tích thành {@link Specification} của JPA.
- *
- * <p>Trường không nhận ra thì bỏ qua chứ không từ chối: một ô lọc mới ở
- * frontend sẽ thoái hoá thành "không thu hẹp" thay vì làm trắng bảng bằng một
- * lỗi 400.
- */
+/** Dịch query string thành {@link Specification} cho cấp học. Trường không nhận ra thì bỏ qua, không báo lỗi. */
 public final class EducationLevelSpecifications {
 
     private EducationLevelSpecifications() {
@@ -36,10 +30,7 @@ public final class EducationLevelSpecifications {
             }
         }
 
-        // `q` là ô tìm nhanh: một từ khoá soi qua mã, tên và tên rút gọn, vì
-        // data provider không có cách nào diễn đạt phép OR giữa các trường rời.
-        // Nửa theo id chỉ ghép vào khi từ khoá phân tích được thành số, để
-        // truy vấn không phải ép kiểu trên từng dòng.
+        // Ô tìm nhanh `q` dò mã, tên, tên rút gọn. Chỉ so id khi từ khoá là số.
         params.search().ifPresent(term -> specs.add((root, query, cb) -> {
             var byText = cb.or(
                     ListParams.foldedLike(cb, root.get("code"), term),
@@ -81,10 +72,7 @@ public final class EducationLevelSpecifications {
         };
     }
 
-    /**
-     * Lọc theo cờ còn dùng. Chuỗi không phải {@code true}/{@code false} là một
-     * câu hỏi hợp lệ với câu trả lời rỗng, không phải một request sai.
-     */
+    /** Lọc theo cờ còn dùng. Giá trị khác true / false thì không khớp dòng nào. */
     private static Specification<EducationLevel> activeSpec(ListParams.Criterion criterion) {
         String value = criterion.value().trim();
         Boolean active;
@@ -100,7 +88,7 @@ public final class EducationLevelSpecifications {
                 : (root, query, cb) -> cb.equal(root.get("active"), active);
     }
 
-    /** Vị từ không dòng nào thoả — giá trị lọc không khớp được với gì cả. */
+    /** Điều kiện không dòng nào thoả. */
     private static Specification<EducationLevel> never() {
         return (root, query, cb) -> cb.disjunction();
     }

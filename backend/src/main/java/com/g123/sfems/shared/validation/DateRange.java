@@ -10,8 +10,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Khoảng ngày trên MỘT payload: {@code to} không được trước {@code from}. Đặt trên record; lỗi gắn vào ô
- * {@code to}. Một trong hai ô vắng thì không kiểm — PATCH chỉ gửi một ngày thì service tự so với giá trị đã lưu.
+ * Ngày {@code to} không được trước ngày {@code from} trong cùng một payload, lỗi gắn vào ô {@code to}.
+ * Thiếu một trong hai ngày thì không kiểm, service phải tự so với giá trị đã lưu.
  */
 @Documented
 @Constraint(validatedBy = DateRangeValidator.class)
@@ -20,13 +20,13 @@ import java.lang.annotation.Target;
 @Repeatable(DateRange.List.class)
 public @interface DateRange {
 
-    /** Tên thành phần record của ngày đầu. */
+    /** Tên thành phần của ngày đầu. */
     String from();
 
-    /** Tên thành phần record của ngày cuối. */
+    /** Tên thành phần của ngày cuối. */
     String to();
 
-    /** Câu lỗi đầy đủ, vd. "Ngày kết thúc không được trước ngày bắt đầu". */
+    /** Câu lỗi đầy đủ, ví dụ "Ngày kết thúc không được trước ngày bắt đầu". */
     String message();
 
     Class<?>[] groups() default {};

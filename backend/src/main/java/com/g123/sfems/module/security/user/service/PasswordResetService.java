@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,7 +59,8 @@ public class PasswordResetService {
         this.guard = guard;
         this.mail = mail;
         this.jdbc = jdbc;
-        this.frontendUrl = frontendUrl.replaceAll("/+$", "");
+        // Bỏ dấu "/" cuối bằng StringUtils thay cho regex "/+$" (replaceAll thử lui bậc hai trên dãy "/" dài).
+        this.frontendUrl = StringUtils.trimTrailingCharacter(frontendUrl, '/');
     }
 
     /**
@@ -69,7 +71,7 @@ public class PasswordResetService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void request(String login) {
         if (login == null || login.isBlank()) {
-            throw new FieldValidationException("login", "Nhập tên đăng nhập hoặc email");
+            throw new FieldValidationException("login", "Vui lòng nhập tên đăng nhập hoặc email");
         }
         Optional<User> found = users.findForAuthentication(login.trim()).filter(User::canSignIn);
         if (found.isEmpty() || found.get().getEmail() == null || found.get().getEmail().isBlank()) {
@@ -106,6 +108,11 @@ public class PasswordResetService {
         }
     }
 
+    /** Báo cho màn đặt mật khẩu biết tài khoản cần mật khẩu dài hơn, chỉ để gợi ý đúng. */
+    private static String strongFlag(User user) {
+        return PasswordPolicy.privileged(user.roleCodes()) ? "&strong=1" : "";
+    }
+
     private void sendLink(User user, String token) {
         mail.send(user.getEmail(), "Đặt lại mật khẩu", MailContent.titled("Đặt lại mật khẩu")
                 .label("Tài khoản " + user.getUsername())
@@ -113,7 +120,7 @@ public class PasswordResetService {
                 .paragraph("Hệ thống vừa nhận yêu cầu đặt lại mật khẩu cho tài khoản " + user.getUsername()
                         + ". Bấm nút dưới đây để đặt mật khẩu mới (link có hiệu lực " + TTL.toMinutes()
                         + " phút và chỉ dùng được một lần).")
-                .action("Đặt mật khẩu mới", frontendUrl + "/reset-password?token=" + token)
+                .action("Đặt mật khẩu mới", frontendUrl + "/reset-password?token=" + token + strongFlag(user))
                 .note("Nếu không phải bạn yêu cầu, hãy bỏ qua thư này — mật khẩu hiện tại vẫn giữ nguyên."));
     }
 
@@ -134,7 +141,8 @@ public class PasswordResetService {
                         + "Tên đăng nhập: " + user.getUsername())
                 .paragraph("Bấm nút dưới đây để tự đặt mật khẩu rồi đăng nhập (link có hiệu lực " + INVITE_TTL.toDays()
                         + " ngày và chỉ dùng được một lần).")
-                .action("Đặt mật khẩu và đăng nhập", frontendUrl + "/reset-password?token=" + token + "&invite=1")
+                .action("Đặt mật khẩu và đăng nhập",
+                        frontendUrl + "/reset-password?token=" + token + "&invite=1" + strongFlag(user))
                 .note("Link hết hạn thì bấm \"Quên mật khẩu\" ở màn đăng nhập để nhận link mới."), "thư mời");
     }
 
@@ -155,7 +163,7 @@ public class PasswordResetService {
                         + ". Mật khẩu cũ không còn dùng được và tài khoản đã bị đăng xuất ở mọi thiết bị.")
                 .paragraph("Bấm nút dưới đây để tự đặt mật khẩu mới (link có hiệu lực " + INVITE_TTL.toDays()
                         + " ngày và chỉ dùng được một lần).")
-                .action("Đặt mật khẩu mới", frontendUrl + "/reset-password?token=" + token)
+                .action("Đặt mật khẩu mới", frontendUrl + "/reset-password?token=" + token + strongFlag(user))
                 .note("Nếu bạn không nhờ đặt lại mật khẩu, hãy báo ngay cho quản trị viên của trường hoặc của Sở.")
                 .tone(MailContent.Tone.WARNING), "link đặt lại mật khẩu");
     }

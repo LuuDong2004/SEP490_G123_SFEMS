@@ -12,10 +12,10 @@ import com.g123.sfems.shared.validation.Text;
 
 /** Payload tạo bộ tiêu chuẩn. */
 public record EquipmentStandardRequest(
-        @NotBlank(message = "Mã là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên bộ", min = 5)
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,

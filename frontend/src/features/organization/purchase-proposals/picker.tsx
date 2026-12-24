@@ -18,26 +18,21 @@ export type PickedForProposal = { catalogId: number; label: string; quantity: nu
 
 type Tab = "norm" | "catalog";
 
-/**
- * Số lượng gợi ý cho thiết bị chọn theo định mức: phần còn thiếu trừ phần đã xin ở phiếu khác (số lớn hơn
- * giữa cột "Đề xuất" của bảng — không tính nháp — và các đề xuất còn hiệu lực khác — có tính nháp). Đã xin
- * đủ, hoặc chưa tính được số thiếu, thì 1: người lập chọn tức là muốn mua, sửa lại số ở dòng.
- */
+/** Số lượng gợi ý: phần còn thiếu trừ phần đã xin ở phiếu khác. Đã xin đủ hoặc chưa tính được số thiếu thì là 1. */
 function suggestedQuantity(row: NormRow, overlaps: OverlapIndex) {
   const proposed = Math.max(row.proposed, overlapQuantity(overlaps.get(row.catalogId!)));
   return Math.max((row.shortage ?? 0) - proposed, 1);
 }
 
-/** Đã xin đủ ở phiếu khác: phần đã xin phủ hết phần thiếu — tích vào thì số tự điền chỉ là 1. */
+/** Phần đã xin ở phiếu khác đã đủ bù phần thiếu. */
 function alreadyCovered(row: NormRow, overlaps: OverlapIndex) {
   const proposed = Math.max(row.proposed, overlapQuantity(overlaps.get(row.catalogId!)));
   return proposed > 0 && proposed >= (row.shortage ?? 0);
 }
 
 /**
- * Hộp "Chọn thiết bị cần mua" của đề xuất mua sắm — cùng khuôn với hộp chọn thiết bị của phiếu ghi tăng
- * (chính là hộp đó, thêm một tab). Tab "Theo định mức" là bảng định mức của trường, lọc sẵn "Còn thiếu",
- * tích nhiều thiết bị một lượt; tab "Toàn bộ danh mục" để mua thiết bị ngoài định mức (thay cái hỏng…).
+ * Hộp "Chọn thiết bị cần mua". Tab "Theo định mức" lọc sẵn "Còn thiếu", tab "Toàn bộ danh mục" để mua thiết bị
+ * ngoài định mức.
  */
 export function ProposalPickerDialog({ open, onOpenChange, schoolId, adequacy, overlaps, exclude, onPick }: {
   open: boolean;
@@ -45,13 +40,13 @@ export function ProposalPickerDialog({ open, onOpenChange, schoolId, adequacy, o
   schoolId: number | null;
   adequacy: SchoolAdequacy | undefined;
   overlaps: OverlapIndex;
-  /** Thiết bị đã có dòng trên phiếu — vẫn hiện nhưng không tích được. */
+  /** Thiết bị đã có dòng trên phiếu, vẫn hiện nhưng không tích được. */
   exclude: Set<number>;
   onPick: (rows: PickedForProposal[]) => void;
 }) {
   const [tab, setTab] = useState<Tab>("norm");
   const [selected, setSelected] = useState<Map<number, NormRow>>(new Map());
-  // Đang có dòng tích mà bấm ✕ / ra ngoài / Esc: hỏi lại trước khi bỏ — trước đây mất hết lựa chọn không báo.
+  // Đã tích mà đóng hộp thì hỏi lại.
   const [askDiscard, setAskDiscard] = useState(false);
 
   const close = (o: boolean) => {
@@ -92,15 +87,13 @@ export function ProposalPickerDialog({ open, onOpenChange, schoolId, adequacy, o
         { value: "catalog" as const, label: "Toàn bộ danh mục", hint: "Chọn bất kỳ thiết bị nào trong danh mục" }]} />
   );
 
-  // Báo ngay lúc tích (không đợi bấm Thêm): dòng "Đã đề xuất đủ" vẫn thêm được, nhưng chỉ với số lượng 1 — nói rõ vì
-  // sao và đã xin ở phiếu nào, kẻo người dùng thấy "Thiếu 4" mà dòng thêm vào là 1 (test luồng 16/11/2026).
+  // Thiết bị đã đề xuất đủ vẫn thêm được nhưng với số lượng 1, nên báo ngay khi tích và ghi rõ đã xin ở phiếu nào.
   const covered = [...selected.values()].filter((r) => alreadyCovered(r, overlaps));
   const coveredCodes = [...new Set(covered.flatMap((r) => (overlaps.get(r.catalogId!) ?? []).map(overlapName)))];
 
   const normBody = (
     <>
-      {/* Bảng lấp phần còn lại của hộp (cỡ hộp cố định nên đổi tab không co giãn) và cuộn bên trong; hàng nút bên
-          dưới luôn ở đáy hộp — trước đây bảng cao cố định đẩy hàng nút ra ngoài mép, phải cuộn cả hộp mới thấy. */}
+      {/* Chỉ bảng cuộn bên trong, hàng nút luôn ở đáy hộp. */}
       <div className="min-h-0 flex-1 overflow-y-auto pe-1">
         <AdequacyTable
           data={adequacy}

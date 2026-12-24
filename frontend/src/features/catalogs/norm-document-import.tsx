@@ -11,7 +11,7 @@ import { Button } from "@/shared/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 
-/** Một môn của văn bản so với bộ — `POST /equipment_norms/import-document`. */
+/** Kết quả so một môn của văn bản với bộ, từ `POST /equipment_norms/import-document`. */
 type SubjectResult = {
   heading: string | null;
   subjectId: number | null;
@@ -40,11 +40,11 @@ const COLUMNS: DetailColumn[] = [
 ];
 
 /**
- * Đọc phụ lục thông tư từ tệp Word (.docx) vào bộ đang xem. Bước 1 đọc thử (`dryRun`): hiện từng môn văn bản có,
- * môn đó có "tính cho 01 phòng học bộ môn" không, và so với bộ — Mới / Đổi / Không đổi / Bỏ. Bước 2 (chỉ bộ NHÁP)
- * thay các môn có trong văn bản bằng dòng vừa đọc; môn khác giữ nguyên.
+ * Đọc phụ lục thông tư từ tệp Word (.docx) vào bộ đang xem.
+ * Bước 1 đọc thử (`dryRun`), so từng môn với bộ. Bước 2 chỉ có ở bộ nháp: thay các môn có trong văn bản, môn khác
+ * giữ nguyên.
  */
-/** Mở chọn tệp từ nơi khác (mục trong menu thao tác) — khi đó không vẽ nút riêng. */
+/** Cho nơi khác (menu thao tác) mở hộp chọn tệp, khi đó không vẽ nút riêng. */
 export type NormDocumentImportHandle = { pick: () => void };
 
 export function NormDocumentImport({ standardId, editable, handle, onBusy, onImported }: {
@@ -91,7 +91,7 @@ export function NormDocumentImport({ standardId, editable, handle, onBusy, onImp
     try {
       const res = await send(file, false);
       notify?.({ type: "success", message: `Đã nhập ${res.created} dòng vào bản nháp, thay ${res.deleted} dòng cũ.` });
-      invalidate({ resource: "equipment_norms", invalidates: ["list"] });
+      void invalidate({ resource: "equipment_norms", invalidates: ["list"] });
       onImported?.();
       setPreview(null);
     } catch (error) {
@@ -110,7 +110,7 @@ export function NormDocumentImport({ standardId, editable, handle, onBusy, onImp
 
   return (
     <>
-      <input ref={input} type="file" accept=".docx" className="hidden" aria-hidden
+      <input ref={input} type="file" accept=".docx" className="hidden"
         onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); }} />
       {handle ? null : (
         <Button type="button" variant="outline" size="sm" disabled={busy === "read"} onClick={() => input.current?.click()}>
@@ -127,7 +127,7 @@ export function NormDocumentImport({ standardId, editable, handle, onBusy, onImp
 
           {preview ? (
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pe-1">
-              {/* Cuộn cả thân hộp: bảng tóm tắt nhiều môn (cả cấp) cao quá thì bảng thay đổi không bị ép đè lên chân hộp. */}
+              {/* Cuộn cả thân hộp để hai bảng không đè lên chân hộp. */}
               <div className="bg-card shrink-0 overflow-hidden rounded-lg border">
                 <Table>
                   <TableHeader className="bg-muted">
@@ -147,14 +147,14 @@ export function NormDocumentImport({ standardId, editable, handle, onBusy, onImp
                       <TableRow key={s.subjectId}>
                         <TableCell className="font-medium">{s.subjectName}</TableCell>
                         <TableCell title={s.perRoomSource ?? undefined}>
-                          {s.perRoom ? <Badge variant="info">Có · {s.perRoomRows} dòng</Badge> : <span className="text-muted-foreground">—</span>}
+                          {s.perRoom ? <Badge variant="info">Có · {s.perRoomRows} dòng</Badge> : <span className="text-muted-foreground">Không</span>}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">{s.rows}</TableCell>
-                        <TableCell className={cn("text-right tabular-nums", s.changed && "font-semibold text-warning-text")}>{s.changed || "—"}</TableCell>
-                        <TableCell className="text-right tabular-nums">{s.added || "—"}</TableCell>
-                        <TableCell className={cn("text-right tabular-nums", s.removed && "font-semibold text-destructive-text")}>{s.removed || "—"}</TableCell>
-                        <TableCell className="text-right tabular-nums text-muted-foreground">{s.unchanged || "—"}</TableCell>
-                        <TableCell className={cn("text-right tabular-nums", s.noQuantity && "text-destructive-text")}>{s.noQuantity || "—"}</TableCell>
+                        <TableCell className={cn("text-right tabular-nums", s.changed && "font-semibold text-warning-text")}>{s.changed || <span className="text-muted-foreground font-normal">0</span>}</TableCell>
+                        <TableCell className="text-right tabular-nums">{s.added || <span className="text-muted-foreground font-normal">0</span>}</TableCell>
+                        <TableCell className={cn("text-right tabular-nums", s.removed && "font-semibold text-destructive-text")}>{s.removed || <span className="text-muted-foreground font-normal">0</span>}</TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">{s.unchanged || 0}</TableCell>
+                        <TableCell className={cn("text-right tabular-nums", s.noQuantity && "text-destructive-text")}>{s.noQuantity || <span className="text-muted-foreground font-normal">0</span>}</TableCell>
                       </TableRow>
                     ))}
                     {unknown.map((s, i) => (

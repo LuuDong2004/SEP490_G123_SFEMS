@@ -5,16 +5,17 @@ import { useState } from "react";
 import { kyInstance } from "@/shared/api/data";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { FACILITY_TODO_ACTION_LABELS, type FacilityTodoActionKind, type FacilityTodoItem, type FacilityTodoFilter } from "@/domains/facility/todo";
 
-/** Số dòng hiện sẵn; còn lại mở bằng "Xem thêm". */
+/** Số dòng hiện sẵn, còn lại mở bằng "Xem thêm". */
 const VISIBLE = 6;
 
 const facilityTodoKey = (schoolId: number) => ["facility_todo", schoolId];
 
 /**
- * Giá trị `tab` của màn trường cho từng loại việc. Màn trường đọc nó như liên kết cũ: `classes` / `rooms` / `buildings`
- * mở đúng mục ở cột trái tab Cơ sở vật chất, `info` mở tab Hồ sơ trường (nơi sửa diện tích đất).
+ * Tab của màn trường cho từng loại việc. `classes`, `rooms`, `buildings` mở mục tương ứng ở tab Cơ sở vật chất,
+ * `info` mở tab Hồ sơ trường.
  */
 const FACILITY_TODO_TAB: Record<FacilityTodoActionKind, string> = {
   classes: "classes",
@@ -23,19 +24,19 @@ const FACILITY_TODO_TAB: Record<FacilityTodoActionKind, string> = {
   landArea: "info",
 };
 
-/** Lớp đã có mà sĩ số lệch: mở danh sách để xem, không phải nhập mới. */
+/** Sĩ số lệch thì chỉ mở danh sách để xem. */
 const label = (item: FacilityTodoItem) =>
   item.key === "class_size_outlier" ? "Xem" : FACILITY_TODO_ACTION_LABELS[item.action.kind];
 
 /**
- * Khối "Cần hoàn thiện" đầu tab Đánh giá CSVC: dữ liệu còn thiếu (đỏ) và số đáng ngờ (vàng), mỗi dòng một nút mở đúng
- * chỗ sửa. Không có việc gì thì không vẽ gì.
+ * Khối "Cần hoàn thiện": dữ liệu còn thiếu và số đáng ngờ, mỗi dòng có nút mở đúng chỗ sửa. Không có việc gì thì
+ * không hiện.
  */
 export function FacilityTodo({ schoolId, onNavigate, strip }: {
   schoolId: number;
-  /** `todo`: việc có danh sách hạng mục riêng — màn trường mở danh sách đã lọc đúng các dòng đó. */
+  /** `todo`: việc có danh sách hạng mục riêng, màn trường mở danh sách đã lọc theo việc đó. */
   onNavigate: (tab: string, todo?: FacilityTodoFilter) => void;
-  /** Một dải gọn: mỗi việc là một liên kết, không dòng giải thích (tab Đánh giá CSVC, phương án C — 12/11/2026). */
+  /** Dạng một nút nhỏ "Cần hoàn thiện N", bấm mở popup liệt kê từng việc, bấm việc thì sang đúng chỗ sửa. */
   strip?: boolean;
 }) {
   const { data } = useQuery({
@@ -43,22 +44,44 @@ export function FacilityTodo({ schoolId, onNavigate, strip }: {
     queryFn: ({ signal }) => kyInstance.get(`facility_todo/${schoolId}`, { signal }).json<FacilityTodoItem[]>(),
   });
   const [all, setAll] = useState(false);
+  const [open, setOpen] = useState(false);
   const items = data ?? [];
   if (!items.length) return null;
   const go = (item: FacilityTodoItem) =>
     onNavigate(FACILITY_TODO_TAB[item.action.kind], item.action.filter ? { key: item.action.filter, title: item.title } : undefined);
   if (strip) {
     return (
-      // Vừa nội dung, không nền kín bề ngang (trưởng nhóm 12/11/2026) — đứng cùng hàng với ô lọc.
-      <section className="border-warning/40 bg-warning-subtle text-warning-text flex w-fit max-w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-full border px-3.5 py-1.5 text-sm">
-        <span className="flex items-center gap-1.5 font-semibold"><AlertTriangle className="size-4" />Cần hoàn thiện</span>
-        {items.map((item) => (
-          <button key={item.key} type="button" onClick={() => go(item)} title={item.impact}
-            className="hover:text-foreground underline-offset-2 hover:underline">
-            {item.title} ›
-          </button>
-        ))}
-      </section>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="outline" size="sm"
+            className="border-warning/40 bg-warning-subtle text-warning-text hover:bg-warning-subtle/70 hover:text-warning-text h-8">
+            <AlertTriangle />
+            Cần hoàn thiện {items.length}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-[min(26rem,calc(100vw-2rem))] p-1.5">
+          <p className="px-2 pt-1 pb-1.5 text-sm font-semibold">Cần hoàn thiện</p>
+          <ul className="space-y-0.5">
+            {items.map((item) => {
+              const error = item.severity === "ERROR";
+              const Icon = error ? CircleAlert : AlertTriangle;
+              return (
+                <li key={item.key}>
+                  <button type="button" onClick={() => { setOpen(false); go(item); }}
+                    className="hover:bg-accent flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left">
+                    <Icon className={cn("mt-0.5 size-4 shrink-0", error ? "text-destructive-text" : "text-warning-text")} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">{item.title}</span>
+                      <span className="text-muted-foreground block text-xs">{item.impact}</span>
+                    </span>
+                    <span className="text-primary shrink-0 text-xs font-medium">{label(item)} ›</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </PopoverContent>
+      </Popover>
     );
   }
   const shown = all ? items : items.slice(0, VISIBLE);

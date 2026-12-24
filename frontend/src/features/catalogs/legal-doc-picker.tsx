@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 
 import { kyInstance } from "@/shared/api/data";
 import { TableEmpty } from "@/shared/components/data-table/table-empty";
+import { fold } from "@/shared/lib/fold";
 import { formatPlainDate } from "@/shared/lib/format";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
@@ -17,8 +18,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { LegalDocDialog, type LegalDocDialogState } from "./legal-doc-dialog";
 
 /**
- * Chọn văn bản căn cứ (danh mục Văn bản căn cứ — `legal_documents`) bằng POPUP: tìm, bấm tiêu đề cột để sắp, thêm /
- * sửa văn bản ngay trong popup (trưởng nhóm 17/11/2026 — văn bản ít, không cần bộ lọc). Văn bản vừa thêm được chọn sẵn.
+ * Hộp chọn văn bản căn cứ (`legal_documents`): tìm, sắp theo cột, thêm và sửa văn bản ngay trong hộp. Văn bản vừa
+ * thêm được chọn sẵn.
  */
 
 type LegalDoc = {
@@ -59,13 +60,13 @@ export function useLegalDocs() {
   });
 }
 
-/** Ngày áp dụng (= ngày có hiệu lực) của văn bản đã chọn. */
+/** Ngày có hiệu lực của văn bản đã chọn. */
 export function useLegalEffectiveFrom(id: number | null | undefined) {
   const { data } = useLegalDocs();
   return (data ?? []).find((d) => d.id === id)?.effectiveFrom ?? null;
 }
 
-/** Popup chọn văn bản. */
+/** Hộp chọn văn bản. */
 function LegalDocPickerDialog({ open, value, onClose, onPick }: {
   open: boolean;
   value: number | null;
@@ -80,9 +81,9 @@ function LegalDocPickerDialog({ open, value, onClose, onPick }: {
   const config = useCan({ resource: "legal_documents", action: "edit" }).data?.can ?? false;
 
   const rows = useMemo(() => {
-    const term = q.trim().toLowerCase();
+    const term = fold(q.trim());
     const list = (data ?? []).filter((d) =>
-      !term || `${d.code} ${d.name} ${d.issuer}`.toLowerCase().includes(term));
+      !term || fold(`${d.code} ${d.name} ${d.issuer}`).includes(term));
     return [...list].sort((a, b) => {
       const x = String(a[sort.key] ?? "");
       const y = String(b[sort.key] ?? "");
@@ -174,10 +175,7 @@ function LegalDocPickerDialog({ open, value, onClose, onPick }: {
   );
 }
 
-/**
- * Ô "Văn bản căn cứ": chưa chọn là một nút mở popup; đã chọn hiện số hiệu · tên văn bản và ngày áp dụng (theo hiệu lực
- * của văn bản), bấm để đổi.
- */
+/** Ô "Văn bản căn cứ": chưa chọn thì là nút mở hộp, đã chọn thì hiện số hiệu, tên và ngày áp dụng. */
 export function LegalBasisPicker({ value, onChange, invalid, block }: {
   value: number | null;
   onChange: (id: number | null) => void;

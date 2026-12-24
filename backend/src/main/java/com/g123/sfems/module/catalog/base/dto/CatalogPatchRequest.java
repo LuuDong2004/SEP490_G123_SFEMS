@@ -6,16 +6,13 @@ import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 
-/**
- * Payload sửa. Trường {@code null} là "để nguyên"; chuỗi rỗng ở ghi chú là XOÁ,
- * vì đó là cách duy nhất một ô vừa bị xoá trắng nói được điều đó.
- */
+/** Payload sửa danh mục. Trường {@code null} là để nguyên, ghi chú gửi chuỗi rỗng là xoá. */
 public record CatalogPatchRequest(
-        @Size(min = 1, message = "Mã không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
 
-        @Size(min = 1, message = "Tên không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
 

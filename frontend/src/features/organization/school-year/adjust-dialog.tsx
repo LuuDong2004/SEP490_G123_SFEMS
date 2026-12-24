@@ -22,9 +22,10 @@ const ACTIONS: Record<string, string> = {
 };
 
 /**
- * Trường áp dụng điều chỉnh trên một dòng (bước 3) cho một điểm trường × năm học, đúng kiểu Sở cho: Giảm / Thay thế /
- * Dùng chung / Chọn trong nhóm; dòng "Không được phép" chỉ nhập nhu cầu ngoài thông tư. Lý do bắt buộc; máy chủ kiểm
- * thiết bị thay thế / dùng chung trên sổ.
+ * Hộp trường áp dụng điều chỉnh trên một dòng chuẩn, cho một điểm trường trong một năm học, theo đúng hình thức Sở
+ * cho phép.
+ * Dòng "Không được phép" chỉ ghi nhu cầu ngoài thông tư. Lý do bắt buộc, backend kiểm thiết bị thay thế, dùng chung
+ * trên sổ.
  */
 export function AdjustDialog({ row, yearId, campusId, onClose, onSaved }: {
   row: YearRow;
@@ -67,12 +68,12 @@ export function AdjustDialog({ row, yearId, campusId, onClose, onSaved }: {
           <DialogDescription>{KIND_HELP[kind]}</DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          {/* Không `items-start`: CSS chung của hộp (`.dialog-fixed > form`) biến form thành cột flex, `items-start` làm
-              mọi ô co lại bằng nội dung (ô số, ô lý do hẹp như cái tem). Để mặc định thì ô trải hết bề ngang hộp. */}
+          {/* Không dùng `items-start`: CSS `.dialog-fixed > form` biến form thành cột flex, các ô sẽ co lại theo
+              nội dung. */}
           <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
             <dl className="bg-surface-subtle divide-y rounded-lg border text-sm">
               <Fact label="Theo thông tư">
-                <span className="text-base font-semibold tabular-nums">{row.requiredTt ?? "—"}</span> {unit}
+                {row.requiredTt == null ? <span className="text-muted-foreground">Chưa tính được</span> : <><span className="text-base font-semibold tabular-nums">{row.requiredTt}</span> {unit}</>}
               </Fact>
               {row.allowedText ? <Fact label="Sở cho">{row.allowedText}</Fact> : null}
               {row.basisText ? <Fact label="Căn cứ"><span className="italic">{row.basisText}</span></Fact> : null}
@@ -92,14 +93,14 @@ export function AdjustDialog({ row, yearId, campusId, onClose, onSaved }: {
                       {unit ? <span className="text-muted-foreground text-sm">{unit}</span> : null}
                     </div>
                     <FormHint>
-                      Số lượng trường thực sự cần. Mức theo thông tư ({row.requiredTt ?? "—"} {unit}) giữ nguyên, số này hiện ở
+                      Số lượng trường thực sự cần. Mức theo thông tư ({row.requiredTt == null ? "chưa tính được" : `${row.requiredTt} ${unit}`.trim()}) giữ nguyên, số này hiện ở
                       cột Ngoài TT để Sở xem xét.
                     </FormHint>
                     <FormMessage />
                   </FormItem>
                 )} />
             ) : null}
-            {/* Thay bằng thiết bị của danh mục: máy chủ kiểm trên sổ; hình thức khác thì trường xác nhận. */}
+            {/* Thay bằng thiết bị của danh mục thì backend kiểm trên sổ, hình thức khác thì trường tự xác nhận. */}
             {kind === "SUBSTITUTE" && !row.allowedText?.startsWith("Thay bằng thiết bị") ? (
               <label className="bg-surface-subtle flex items-center gap-3 rounded-lg border px-4 py-3 text-sm">
                 <Checkbox checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} />
@@ -125,7 +126,7 @@ export function AdjustDialog({ row, yearId, campusId, onClose, onSaved }: {
   );
 }
 
-/** Một câu nói hình thức điều chỉnh làm gì — đặt dưới tiêu đề hộp. */
+/** Câu giải thích từng hình thức điều chỉnh, hiện dưới tiêu đề hộp. */
 const KIND_HELP: Record<SchoolAdjustKind, string> = {
   OUTSIDE: "Sở không cho điều chỉnh thiết bị này. Trường ghi nhu cầu thực tế kèm lý do để Sở xem xét.",
   REDUCE: "Trường cần ít hơn mức thông tư, trong giới hạn Sở cho.",
@@ -145,7 +146,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 type Event = { id: number; action: string; kind: string | null; detail: string | null; reason: string | null; actorName: string | null; createdAt: string };
 
-/** Lưu vết điều chỉnh của một dòng ở một điểm trường. */
+/** Hộp lịch sử điều chỉnh của một dòng ở một điểm trường. */
 export function AdjustHistoryDialog({ row, schoolId, campusId, onClose }: {
   row: YearRow;
   schoolId: number | null;

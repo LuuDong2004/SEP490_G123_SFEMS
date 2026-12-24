@@ -6,7 +6,7 @@ import com.g123.sfems.module.security.rowlevel.service.RowLevelSecurity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/facility_groups} — mã quyền {@code facility_groups:*} suy ra từ {@link #resource()}. */
+/** API khối CSVC {@code /api/facility_groups}. */
 @RestController
 @RequestMapping("/api/facility_groups")
 public class FacilityGroupController

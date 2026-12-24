@@ -7,11 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.g123.sfems.domain.school.procurement.PurchaseProposal;
 import org.junit.jupiter.api.Test;
 
-/**
- * Cấp cao nhất phiếu từng lên tới ({@code reachedStep}) — thứ quyết định Sở / UBND có thấy phiếu không (125).
- * Đi theo đúng các lần {@code VoucherWorkflow} đặt cấp: trình, duyệt chuyển cấp, trả lại / từ chối / duyệt xong
- * (xoá cấp đang chờ), trình lại.
- */
+/** {@code reachedStep} giữ cấp duyệt cao nhất phiếu từng lên tới, qua các lần trình, duyệt, trả lại và từ chối. */
 class ReachedStepTest {
 
     @Test
@@ -31,7 +27,7 @@ class ReachedStepTest {
     @Test
     void pendingAtSchoolHasNotReachedTheManagingBody() {
         PurchaseProposal proposal = new PurchaseProposal();
-        proposal.setApprovalStep(SCHOOL);            // cán bộ trình — chờ hiệu trưởng
+        proposal.setApprovalStep(SCHOOL); // cán bộ trình, chờ lãnh đạo trường
 
         assertThat(proposal.getReachedStep()).isEqualTo(SCHOOL);
     }
@@ -39,14 +35,14 @@ class ReachedStepTest {
     @Test
     void reachedStepNeverGoesBackWhenThePendingStepIsCleared() {
         PurchaseProposal proposal = new PurchaseProposal();
-        proposal.setApprovalStep(SCHOOL);            // trình
-        proposal.setApprovalStep(MANAGING_BODY);     // hiệu trưởng duyệt, lên UBND
-        proposal.setApprovalStep(null);              // UBND trả lại (hoặc từ chối, hoặc duyệt xong)
+        proposal.setApprovalStep(SCHOOL); // cán bộ trình
+        proposal.setApprovalStep(MANAGING_BODY); // lãnh đạo trường duyệt, lên Sở
+        proposal.setApprovalStep(null); // Sở trả lại, từ chối hoặc duyệt xong
 
         assertThat(proposal.getApprovalStep()).isNull();
         assertThat(proposal.getReachedStep()).isEqualTo(MANAGING_BODY);
 
-        proposal.setApprovalStep(SCHOOL);            // trường trình lại — đứng chờ hiệu trưởng lần nữa
+        proposal.setApprovalStep(SCHOOL); // cán bộ trình lại
         assertThat(proposal.getReachedStep()).isEqualTo(MANAGING_BODY);
     }
 
@@ -54,7 +50,7 @@ class ReachedStepTest {
     void rejectedAtSchoolStaysAtSchool() {
         PurchaseProposal proposal = new PurchaseProposal();
         proposal.setApprovalStep(SCHOOL);
-        proposal.setApprovalStep(null);              // hiệu trưởng từ chối
+        proposal.setApprovalStep(null); // lãnh đạo trường từ chối
 
         assertThat(proposal.getReachedStep()).isEqualTo(SCHOOL);
     }

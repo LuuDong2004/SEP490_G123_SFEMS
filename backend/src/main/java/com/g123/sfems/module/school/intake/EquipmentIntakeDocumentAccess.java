@@ -5,15 +5,11 @@ import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Component;
 
-/**
- * Tệp đính kèm theo HOÁ ĐƠN của phiếu ghi tăng ({@code resource = equipment_intake_documents}, 254) — tệp hoá đơn của nhà
- * cung cấp gắn vào đúng hoá đơn ấy, hồ sơ các tài sản sinh ra từ hoá đơn đó xem được chúng. Đọc / ghi được hoá đơn là
- * đọc / ghi được phiếu chứa nó; mã quyền là của phiếu.
- */
+/** Quyền đọc, ghi tệp đính kèm theo hoá đơn của phiếu ghi tăng, theo quyền trên phiếu chứa hoá đơn. */
 @Component
 public class EquipmentIntakeDocumentAccess implements RecordAccess {
 
-    public static final String RESOURCE = "equipment_intake_documents";
+    public static final String RESOURCE_NAME = "equipment_intake_documents";
 
     private final EntityManager entityManager;
     private final EquipmentIntakeService intakes;
@@ -25,12 +21,12 @@ public class EquipmentIntakeDocumentAccess implements RecordAccess {
 
     @Override
     public String resource() {
-        return RESOURCE;
+        return RESOURCE_NAME;
     }
 
     @Override
     public String permission() {
-        return EquipmentIntakeService.RESOURCE;
+        return EquipmentIntakeService.RESOURCE_NAME;
     }
 
     @Override
@@ -40,6 +36,7 @@ public class EquipmentIntakeDocumentAccess implements RecordAccess {
 
     @Override
     public void checkWritable(Long id) {
+        // Chỉ thêm, xoá tệp được khi phiếu còn nháp.
         intakes.checkWritable(intakeOf(id));
     }
 
@@ -50,6 +47,6 @@ public class EquipmentIntakeDocumentAccess implements RecordAccess {
                 .getResultList()
                 .stream()
                 .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, documentId));
+                .orElseThrow(() -> new ResourceNotFoundException(RESOURCE_NAME, documentId));
     }
 }

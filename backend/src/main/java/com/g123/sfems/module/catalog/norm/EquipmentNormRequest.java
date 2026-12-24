@@ -15,20 +15,20 @@ import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 
 /**
- * Payload tạo một dòng danh mục tối thiểu. Mã để trống thì máy chủ cấp ({@code DM-<cấp>-NNNN});
- * thiết bị chọn rồi thì loại, môn, đơn vị để trống lấy theo thiết bị.
+ * Payload tạo một dòng danh mục tối thiểu. Mã để trống thì cấp {@code DM-<cấp>-NNNN}.
+ * Loại, môn, đơn vị để trống thì lấy theo thiết bị đã chọn.
  */
 public record EquipmentNormRequest(
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
         Boolean active,
         @Text(value = FieldRule.NOTE, label = "Ghi chú")
         String note,
-        @NotNull(message = "Chọn bộ tiêu chuẩn")
+        @NotNull(message = "Vui lòng chọn bộ tiêu chuẩn")
         IdRef standard,
         IdRef catalog,
         IdRef equipmentType,
@@ -47,7 +47,7 @@ public record EquipmentNormRequest(
         @Text(value = FieldRule.SHORT_TEXT, label = "Đơn vị (nguyên văn)", max = 50)
         String unitText,
         @Text(value = FieldRule.SHORT_TEXT, label = "Lớp áp dụng", max = 40)
-        @Pattern(regexp = "^$|^[0-9]{1,2}(,[0-9]{1,2})*$", message = "Lớp áp dụng dạng 6,7,8")
+        @Pattern(regexp = "^$|^[0-9]{1,2}(,[0-9]{1,2})*+$", message = "Lớp áp dụng dạng 6,7,8")
         String gradeLevels,
         @Text(value = FieldRule.SHORT_TEXT, label = "Số thứ tự", max = 20)
         String itemNo,
@@ -63,9 +63,9 @@ public record EquipmentNormRequest(
         Boolean forStudent,
         Boolean optional,
         IdRef sourceDocument,
-        /** Văn bản căn cứ của lần thêm (danh mục Văn bản quy định) — bắt buộc với bộ đang áp dụng. */
+        /** Văn bản căn cứ (danh mục Văn bản quy định), bắt buộc với bộ đang áp dụng. */
         IdRef legalDocument,
-        /** Điều chỉnh của dòng (changelog 276) — vắng là để nguyên (sửa) / không được phép (thêm). */
+        /** Điều chỉnh của dòng, không gửi là không cho phép điều chỉnh. */
         @Valid NormAdjustmentRequest adjustment) implements CatalogInput {
 
     EquipmentNormRequest withSortOrder(Integer order) {

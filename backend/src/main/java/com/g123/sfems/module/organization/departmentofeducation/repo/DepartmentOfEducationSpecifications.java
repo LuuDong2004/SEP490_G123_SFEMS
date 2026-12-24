@@ -8,12 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 
-/**
- * Dịch query string đã phân tích thành {@link Specification}.
- *
- * <p>Trường không nhận ra thì bỏ qua chứ không từ chối: một ô lọc mới ở
- * frontend thoái hoá thành "không thu hẹp" thay vì làm trắng bảng bằng lỗi 400.
- */
+/** Dịch query string thành {@link Specification}. Trường không nhận ra thì bỏ qua, không báo lỗi. */
 public final class DepartmentOfEducationSpecifications {
 
     private DepartmentOfEducationSpecifications() {
@@ -39,7 +34,7 @@ public final class DepartmentOfEducationSpecifications {
         }
 
         params.search().ifPresent(term -> specs.add((root, query, cb) -> {
-            // Không phân biệt dấu: gõ "binh an" phải ra "Bình An".
+            // Không phân biệt dấu: gõ "binh an" ra "Bình An".
             var byText = cb.or(
                     ListParams.foldedLike(cb, root.get("code"), term),
                     ListParams.foldedLike(cb, root.get("name"), term),
@@ -80,16 +75,12 @@ public final class DepartmentOfEducationSpecifications {
         };
     }
 
-    /**
-     * Lọc theo loại cơ quan quản lý — "cho tôi các UBND" là câu hỏi mà màn
-     * chọn cơ quan của một trường hỏi mỗi lần mở.
-     */
     private static Specification<DepartmentOfEducation> typeSpec(ListParams.Criterion criterion) {
         ManagingBodyType type;
         try {
             type = ManagingBodyType.from(criterion.value());
         } catch (IllegalArgumentException e) {
-            // Một loại không tồn tại là câu hỏi hợp lệ với câu trả lời rỗng.
+            // Loại không tồn tại thì không dòng nào khớp.
             return never();
         }
         return criterion.operator() == ListParams.Operator.NE
@@ -102,8 +93,7 @@ public final class DepartmentOfEducationSpecifications {
         try {
             status = OrgStatus.from(criterion.value());
         } catch (IllegalArgumentException e) {
-            // Lọc theo một trạng thái không tồn tại là câu hỏi hợp lệ với câu
-            // trả lời rỗng, không phải một request sai.
+            // Trạng thái không tồn tại thì không dòng nào khớp.
             return never();
         }
         if (status == null) {

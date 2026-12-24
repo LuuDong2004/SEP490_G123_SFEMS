@@ -9,9 +9,8 @@ import org.springframework.data.repository.query.Param;
 public interface CampusRepository extends SchoolOwnedRepository<Campus> {
 
     /**
-     * Bỏ cờ cơ sở chính của mọi cơ sở khác CÙNG trường. Lệnh ghi không phạm vi,
-     * khai tường minh để review thấy: bất biến "một cơ sở chính mỗi trường" là
-     * của cả trường, không phải của phạm vi người gọi.
+     * Bỏ đánh dấu cơ sở chính của mọi cơ sở khác cùng trường. Không lọc phạm vi người gọi vì mỗi trường chỉ một cơ sở
+     * chính.
      */
     @Modifying
     @Query("update Campus c set c.primaryCampus = false"

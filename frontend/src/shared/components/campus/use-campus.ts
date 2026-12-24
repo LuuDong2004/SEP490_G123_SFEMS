@@ -4,7 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { getPinnedCampusId, subscribeToAuthorities } from "@/shared/api/session";
 import { usePerspective } from "@/shared/hooks/use-perspective";
 
-/** Cơ sở như các API trả: `/campuses` mang `primaryCampus`, `/equipment_items` mang `primary`. */
+/** Cơ sở do các API trả về: `/campuses` có `primaryCampus`, `/equipment_items` có `primary`. */
 export type CampusLike = {
   id: number;
   name?: string | null;
@@ -13,19 +13,19 @@ export type CampusLike = {
   branch?: boolean | null;
 };
 
-/** Tham số lọc theo cơ sở THỰC của dòng (phòng → khối nhà → cơ sở chính) — máy chủ hiểu ở mọi danh sách CSVC, thiết bị. */
+/** Tham số lọc theo cơ sở thực tế của dòng: theo phòng, không có thì khối nhà, không có thì cơ sở chính. */
 export const CAMPUS_FILTER_FIELD = "campus";
 
 export function kindOf(c: CampusLike): "main" | "branch" | "site" {
   return c.primaryCampus || c.primary ? "main" : c.branch ? "branch" : "site";
 }
 
-/** Cơ sở mà tài khoản bị giới hạn trong (`null` = cả trường) — vẽ lại khi quyền được đẩy xuống. */
+/** Cơ sở mà tài khoản bị giới hạn trong đó, `null` là cả trường. Vẽ lại khi quyền thay đổi. */
 export function usePinnedCampusId(): number | null {
   return useSyncExternalStore(subscribeToAuthorities, getPinnedCampusId);
 }
 
-/** Các cơ sở còn dùng của một trường (vắng `schoolId`: trường của tài khoản — phạm vi dòng tự giới hạn). */
+/** Các cơ sở còn dùng của một trường. Không truyền `schoolId` thì là trường của tài khoản. */
 export function useCampusOptions(schoolId?: number | null, enabled = true): CampusLike[] {
   const { result } = useList<CampusLike & BaseRecord>({
     resource: "campuses",
@@ -40,10 +40,7 @@ export function useCampusOptions(schoolId?: number | null, enabled = true): Camp
   return useMemo(() => (result?.data ?? []) as CampusLike[], [result]);
 }
 
-/**
- * Cột / bộ lọc Cơ sở có nghĩa không: tài khoản trường, chưa bị giới hạn trong một cơ sở, trường có từ hai cơ sở.
- * Trả cả danh sách cơ sở để ô lọc và nhãn dùng lại.
- */
+/** Có cần hiện cột và bộ lọc Cơ sở không: tài khoản trường, không bị giới hạn, trường có từ hai cơ sở. */
 export function useCampusScope(): { show: boolean; campuses: CampusLike[] } {
   const { perspective } = usePerspective();
   const pinned = usePinnedCampusId();
@@ -53,8 +50,8 @@ export function useCampusScope(): { show: boolean; campuses: CampusLike[] } {
 }
 
 /**
- * Cơ sở thực của một dòng: cơ sở ghi trên nó nếu còn dùng, không thì cơ sở chính (luật của máy chủ,
- * `FacilityCounting.campusJoins`). Danh sách cơ sở chưa về thì trả cơ sở ghi trên dòng.
+ * Cơ sở thực tế của một dòng: cơ sở ghi trên dòng nếu còn dùng, không thì cơ sở chính.
+ * Cùng luật với `FacilityCounting.campusJoins` ở backend.
  */
 export function effectiveCampus(own: CampusLike | null | undefined, campuses: CampusLike[]): CampusLike | null {
   if (!campuses.length) return own ?? null;

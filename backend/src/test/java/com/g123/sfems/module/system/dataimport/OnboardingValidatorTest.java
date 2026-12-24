@@ -5,9 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 /**
- * Hai phép so của việc ghép dữ liệu đầu vào với danh mục: chuẩn hoá tên (bỏ dấu, i/y cuối âm tiết) và nhận ra
- * công thức hoá học trong tên — tên trên sổ cũ của trường ("Natri hiđroxit NaOH") và tên trong danh mục
- * ("Sodium hydroxide (NaOH)") chỉ gặp nhau ở công thức.
+ * Hai phép so khi ghép dữ liệu đầu vào với danh mục: chuẩn hoá tên và nhận ra công thức hoá học trong tên. Tên trên sổ
+ * của trường ("Natri hiđroxit NaOH") và tên trong danh mục ("Sodium hydroxide (NaOH)") chỉ giống nhau ở công thức.
  */
 class OnboardingValidatorTest {
 
@@ -17,7 +16,7 @@ class OnboardingValidatorTest {
         assertThat(OnboardingValidator.norm("Vật lý")).isEqualTo(OnboardingValidator.norm("Vật lí"));
         assertThat(OnboardingValidator.norm("Mĩ thuật")).isEqualTo(OnboardingValidator.norm("Mỹ thuật"));
         assertThat(OnboardingValidator.norm("Hoá học")).isEqualTo(OnboardingValidator.norm("Hóa học"));
-        // "thuỷ" không phải i/y sau phụ âm — không bị đổi thành "thui".
+        // Chữ "y" trong "thuỷ" không đứng sau phụ âm nên không bị đổi thành "i".
         assertThat(OnboardingValidator.norm("Lọ thuỷ tinh")).isEqualTo("LO_THUY_TINH");
     }
 

@@ -20,17 +20,16 @@ type Row = InventoryCampaign & { name?: string };
 const nameOf = (c: Row) => c.title ?? c.name ?? "";
 
 /**
- * Ô chọn đợt kiểm kê của Sở / UBND — mở hộp thoại liệt kê các đợt ĐANG MỞ kèm cơ quan phát động, ngày chốt
- * số liệu và hạn nộp. Danh sách xổ chỉ có tên thì người lập không biết đợt nào của ai, hạn bao giờ.
- *
- * Để trống là trường tự kiểm kê, nên ô trống hiện đúng câu đó chứ không hiện "Vui lòng chọn".
+ * Ô chọn đợt kiểm kê của cấp trên: hộp thoại liệt kê các đợt đang mở kèm cơ quan phát động, ngày chốt số liệu và
+ * hạn nộp.
+ * Để trống là trường tự kiểm kê.
  */
 export function CampaignPickerField({ control, name, label, hint, current, onPicked }: {
   control: Control<any>;
   name: string;
   label: string;
   hint?: string;
-  /** Đợt đã chọn sẵn (mở form từ "Lập phiếu cho đợt này") — vẽ được tên trước khi danh sách tải xong. */
+  /** Đợt chọn sẵn khi mở form từ "Lập phiếu cho đợt này", để hiện tên trước khi danh sách tải xong. */
   current?: { id: number; name: string };
   onPicked?: (campaign: { id: number; name: string } | null) => void;
 }) {
@@ -39,8 +38,10 @@ export function CampaignPickerField({ control, name, label, hint, current, onPic
     resource: "inventory_campaigns",
     pagination: { currentPage: 1, pageSize: 50 },
     sorters: [{ field: "deadline", order: "asc" }],
+    // Chỉ lấy đợt đã duyệt và lọc ở backend. Lọc ở trình duyệt sẽ mất đợt mới khi có nhiều đợt cũ.
+    filters: [{ field: "status", operator: "eq", value: "APPROVED" }],
   });
-  const rows = (result?.data ?? []).filter((c) => !c.closed);
+  const rows = result?.data ?? [];
 
   return (
     <FormField
@@ -90,8 +91,8 @@ export function CampaignPickerField({ control, name, label, hint, current, onPic
                       <TableRow>
                         <TableHead className="px-4">Tên đợt</TableHead>
                         <TableHead className="px-4">Cơ quan phát động</TableHead>
-                        <TableHead className="px-4">Chốt số liệu</TableHead>
-                        <TableHead className="px-4">Hạn nộp</TableHead>
+                        <TableHead className="px-4">Ngày hiệu lực</TableHead>
+                        <TableHead className="px-4">Ngày kết thúc</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -103,7 +104,7 @@ export function CampaignPickerField({ control, name, label, hint, current, onPic
                           return (
                             <TableRow key={c.id} className={cn("group/row", LIFT_ROW, "h-12 cursor-pointer", active && "bg-primary/10 hover:bg-primary/10")} onClick={() => pick(c)}>
                               <TableCell className={cn("truncate px-4 font-medium", active && "text-primary")} title={nameOf(c)}>{nameOf(c)}</TableCell>
-                              <TableCell className="text-muted-foreground truncate px-4" title={c.managingBody?.name}>{c.managingBody?.name ?? "—"}</TableCell>
+                              <TableCell className="text-muted-foreground truncate px-4" title={c.managingBody?.name}>{c.managingBody?.name ?? "Không rõ"}</TableCell>
                               <TableCell className="px-4 tabular-nums">{formatPlainDate(c.cutoffDate)}</TableCell>
                               <TableCell className={cn("px-4 tabular-nums", c.overdue && "text-destructive font-medium")}>
                                 {formatPlainDate(c.deadline)}

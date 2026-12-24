@@ -25,10 +25,7 @@ import {
   type OrgStatus,
 } from "@/domains/department-of-education/types";
 
-/**
- * Payload gửi lên khi tạo/sửa — tương ứng `DepartmentOfEducationRequest` /
- * `DepartmentOfEducationPatchRequest` ở backend.
- */
+/** Dữ liệu gửi khi tạo, sửa, khớp `DepartmentOfEducationRequest` và `DepartmentOfEducationPatchRequest` ở backend. */
 export type DepartmentOfEducationFormValues = {
   code: string;
   name: string;
@@ -38,10 +35,7 @@ export type DepartmentOfEducationFormValues = {
   status: OrgStatus;
 };
 
-/**
- * Khai kiểu tường minh chứ không để suy ra, để `status` nới thành union thay vì
- * bị ghim vào đúng chuỗi "active" mà đối tượng tình cờ khởi tạo bằng.
- */
+/** Giá trị mặc định của form. */
 export const DEFAULT_VALUES: DepartmentOfEducationFormValues = {
   code: "",
   name: "",
@@ -51,7 +45,7 @@ export const DEFAULT_VALUES: DepartmentOfEducationFormValues = {
   status: "active",
 };
 
-/** Các ô nhập của Sở/Phòng GD, dùng chung cho màn thêm và màn sửa. */
+/** Các ô nhập của cơ quan quản lý, dùng chung cho màn thêm và sửa. */
 export function DepartmentOfEducationFields({
   control,
 }: {
@@ -62,7 +56,7 @@ export function DepartmentOfEducationFields({
       <FormField
         control={control}
         name="code"
-        rules={mergeRules(textRules("CODE", "Mã"), { required: "Mã là bắt buộc" })}
+        rules={mergeRules(textRules("CODE", "Mã"), { required: "Vui lòng nhập mã" })}
         render={({ field }) => (
           <FormItem>
             <FormLabel>Mã</FormLabel>
@@ -80,7 +74,7 @@ export function DepartmentOfEducationFields({
       <FormField
         control={control}
         name="name"
-        rules={mergeRules(textRules("NAME", "Tên đơn vị"), { required: "Tên đơn vị là bắt buộc" })}
+        rules={mergeRules(textRules("NAME", "Tên đơn vị"), { required: "Vui lòng nhập tên đơn vị" })}
         render={({ field }) => (
           <FormItem>
             <FormLabel>Tên đơn vị</FormLabel>
@@ -135,7 +129,7 @@ export function DepartmentOfEducationFields({
       <FormField
         control={control}
         name="type"
-        rules={{ required: "Loại cơ quan là bắt buộc" }}
+        rules={{ required: "Vui lòng chọn loại cơ quan" }}
         render={({ field }) => (
           <FormItem>
             <FormLabel>Loại cơ quan</FormLabel>

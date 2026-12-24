@@ -10,19 +10,8 @@ import { MANAGING_BODY_TYPE_SHORT_LABELS } from "@/domains/department-of-educati
 import type { ManagingBodySummary } from "@/domains/user/types";
 
 /**
- * Cơ quan quản lý mà tài khoản thuộc về — Sở hoặc UBND.
- *
- * <p>Đi song song với {@code SchoolPicker}, không thay thế: người của trường
- * điền trường, người của Sở hoặc UBND điền cơ quan, quản trị viên bỏ trống cả
- * hai. Không ràng buộc "chỉ một trong hai", vì một người kiêm nhiệm cả hai
- * phía là chuyện có thật.
- *
- * <p>Đây là ô quyết định phạm vi dữ liệu của tài khoản cấp Sở và cấp UBND.
- * Không có nó thì chính sách "UBND chỉ thấy trường trên địa bàn mình" không có
- * gì để so sánh, và tài khoản UBND sẽ nhìn thấy một màn hình trống.
- *
- * <p>Danh sách có 169 cơ quan (1 Sở + 168 UBND phường/xã) nên phải tìm được
- * chứ không thể cuộn: dùng {@link AsyncCombobox} tìm ở server, tải theo trang.
+ * Ô chọn cơ quan quản lý của tài khoản Sở. Cơ quan quyết định phạm vi dữ liệu tài khoản thấy.
+ * Tìm ở backend và tải theo trang vì danh sách dài.
  */
 
 export type ManagingBodyRef = { id: number | null };
@@ -30,17 +19,17 @@ export type ManagingBodyRef = { id: number | null };
 type ManagingBodyPickerProps = {
   managingBody: ManagingBodyRef | null | undefined;
   onManagingBodyChange: (value: ManagingBodyRef) => void;
-  /** Cơ quan của chính bản ghi, trên form sửa. Nhãn dự phòng. */
+  /** Cơ quan của bản ghi đang sửa, dùng làm nhãn khi chưa tải danh sách. */
   currentManagingBody?: ManagingBodySummary | null;
-  /** Bắt buộc chọn: dấu *, không có dòng "Không thuộc cơ quan nào". */
+  /** Bắt buộc chọn: có dấu *, không có dòng "Không thuộc cơ quan nào". */
   required?: boolean;
   error?: string | null;
 };
 
-/** Loại đi kèm tên, vì "Sở GD&ĐT" và "UBND Phường X" nằm chung một danh sách. */
+/** Nhãn gồm loại và tên cơ quan. */
 function labelOf(body: { type: string; name: string }) {
   const type = MANAGING_BODY_TYPE_SHORT_LABELS[body.type as keyof typeof MANAGING_BODY_TYPE_SHORT_LABELS];
-  // Tên đã mở đầu bằng loại ("UBND Phường X", "Sở GD&ĐT") thì không thêm tiền tố — tránh "UBND · UBND Phường X".
+  // Tên đã bắt đầu bằng loại thì không thêm tiền tố.
   return type && !body.name.toLowerCase().startsWith(type.toLowerCase()) ? `${type} · ${body.name}` : body.name;
 }
 

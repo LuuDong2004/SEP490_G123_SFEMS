@@ -7,6 +7,8 @@ import com.g123.sfems.domain.school.equipment.EquipmentEnums.EquipmentCondition;
 import com.g123.sfems.module.catalog.base.dto.IdRef;
 import com.g123.sfems.module.school.equipment.EquipmentRequest;
 import com.g123.sfems.module.school.equipment.EquipmentService;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -17,25 +19,20 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Nhập hồ sơ tài sản ĐANG CÓ — dữ liệu chuyển từ sổ cũ, Excel của trường, phần
- * mềm trước đây. Tài sản mới mua thì đi qua phiếu nhập, không qua đây: nhập
- * hàng loạt là để đưa quá khứ vào sổ, không phải một đường ghi tăng không cần
- * duyệt.
- *
- * <p>Tham chiếu bằng MÃ (nhóm thiết bị, phòng, cán bộ quản lý), không bằng id:
- * người điền tệp nhìn thấy mã, không bao giờ thấy id.
+ * Nhập hồ sơ thiết bị đang có từ sổ cũ hoặc tệp Excel của trường. Thiết bị mới mua đi qua phiếu ghi tăng, không qua đây.
+ * Danh mục, phòng và cán bộ tham chiếu bằng mã vì người điền tệp không biết id.
  */
 @Component
 public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
 
     /**
-     * Một dòng tệp đã đọc. {@code copies} &gt; 1 là thiết bị quản lý TỪNG CÁI khai gộp ("40 cái bàn") —
-     * sổ vẫn ghi 40 hồ sơ, mỗi cái một mã chuẩn; vật tư tiêu hao thì một hồ sơ mang cả số lượng.
+     * Một dòng đã đọc. {@code copies} &gt; 1 là thiết bị quản lý từng cái khai gộp, khi ghi tách mỗi cái một hồ sơ. Vật tư tiêu
+     * hao chỉ có một hồ sơ mang cả số lượng.
      */
     public record Row(EquipmentRequest request, int copies) {
     }
 
-    /** Khai gộp tối đa ngần này cái trên một dòng — quá thì gần như chắc là gõ nhầm số. */
+    /** Số cái tối đa trên một dòng, quá số này thường là gõ nhầm. */
     private static final int MAX_COPIES = 500;
 
     private static final Map<EquipmentCondition, String> CONDITION = Map.of(
@@ -45,15 +42,17 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
     private static final Map<AssetStatus, String> STATUS = Map.of(
             AssetStatus.IN_STOCK, "Trong kho", AssetStatus.IN_USE, "Đang sử dụng");
 
-    /** Trạng thái được phép khi nhập: "Mất" chỉ do duyệt kiểm kê đặt. */
+    /** Trạng thái được phép khi nhập. "Mất" chỉ do duyệt kiểm kê đặt. */
     private static final Set<AssetStatus> IMPORTABLE = STATUS.keySet();
 
     private final JdbcTemplate jdbc;
     private final EquipmentService equipment;
+    private final Validator validator;
 
-    public EquipmentImport(JdbcTemplate jdbc, EquipmentService equipment) {
+    public EquipmentImport(JdbcTemplate jdbc, EquipmentService equipment, Validator validator) {
         this.jdbc = jdbc;
         this.equipment = equipment;
+        this.validator = validator;
     }
 
     @Override
@@ -83,10 +82,9 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
                 new Column("serial", "Số serial", false, ""),
                 new Column("room", "Mã phòng", false, "Để trống = trong kho"),
                 new Column("manager", "Mã cán bộ quản lý", false, ""),
-                // Bốn cột bắt buộc dưới đây cùng mã chuẩn và đơn vị tính (hệ thống tự có) là đủ HỒ SƠ CHUẨN
-                // (`Equipment.missingProfile`) — thiếu một cột là tài sản nhập vào không đưa được vào phiếu nào.
+                // Các cột bắt buộc dưới đây cùng mã chuẩn và đơn vị tính là đủ hồ sơ chuẩn (`Equipment.missingProfile`).
+                // Thiếu một cột thì thiết bị nhập vào không đưa được vào phiếu nào.
                 new Column("originalValue", "Nguyên giá (đ)", true, "Giá của MỘT cái"),
-                new Column("remainingValue", "Giá trị còn lại (đ)", false, "Để trống = bằng nguyên giá"),
                 new Column("receivedDate", "Ngày tiếp nhận", true, "dd/mm/yyyy — ngày thiết bị về trường; không nhớ ngày thì ghi 01/01 của năm"),
                 new Column("usageStartYear", "Năm đưa vào sử dụng", false, ""),
                 new Column("originSource", "Nguồn hình thành", false,
@@ -121,7 +119,7 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
         } else if (quantity.signum() <= 0) {
             errors.add("Số lượng phải lớn hơn 0");
         }
-        // Số lẻ chỉ với đơn vị chia được (kg, lít…) — kiểm ngay ở bước XEM TRƯỚC, không để tới lúc nhập.
+        // Số lẻ chỉ dùng được với đơn vị chia được (kg, lít…). Báo ngay ở bước xem trước.
         if (bulk && quantity.signum() > 0 && quantity.stripTrailingZeros().scale() > 0) {
             Boolean fraction = jdbc.queryForList("SELECT u.allows_fraction FROM equipment_catalogs c JOIN units u ON u.id = c.unit_id"
                     + " WHERE c.id = ?", Boolean.class, catalog).stream().findFirst().orElse(false);
@@ -133,7 +131,7 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
         if (!bulk && quantity.signum() > 0) {
             if (quantity.stripTrailingZeros().scale() > 0) {
                 errors.add("Thiết bị quản lý từng cái không có số lượng lẻ");
-            } else if (quantity.intValue() > MAX_COPIES) {
+            } else if (quantity.compareTo(BigDecimal.valueOf(MAX_COPIES)) > 0) {
                 errors.add("Một dòng khai tối đa " + MAX_COPIES + " cái — chia thành nhiều dòng");
             } else {
                 copies = quantity.intValue();
@@ -155,10 +153,6 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
             errors.add("Trường không có cán bộ mã \"" + managerCode + "\"");
         }
         BigDecimal original = v.money("originalValue", "Nguyên giá");
-        BigDecimal remaining = v.money("remainingValue", "Giá trị còn lại");
-        if (original != null && remaining != null && remaining.compareTo(original) > 0) {
-            errors.add("Giá trị còn lại lớn hơn nguyên giá");
-        }
         LocalDate received = v.date("receivedDate", "Ngày tiếp nhận");
         if (received == null && blank(row, "receivedDate")) {
             errors.add("Thiếu ngày tiếp nhận");
@@ -169,11 +163,11 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
             errors.add("Thiếu nguồn kinh phí — không rõ thì ghi \"Chưa xác định nguồn\"");
         }
         OriginRule origin = v.choice("originSource", "Nguồn hình thành", OriginRule.class, OriginRule::label);
-        // Cùng luật với phiếu ghi tăng: báo ngay ở bước xem trước, không đợi tới lúc ghi.
+        // Cùng luật với phiếu ghi tăng, báo ngay ở bước xem trước.
         if (origin != null && funding != null && !origin.allows(funding)) {
             errors.add("Nguồn kinh phí \"" + funding.label() + "\" không đi với nguồn hình thành \"" + origin.label() + "\"");
         }
-        Long originId = origin == null ? null : id("SELECT id FROM origin_sources WHERE code = ?", origin.name());
+        Long originId = origin == null ? null : id("SELECT id FROM origin_sources WHERE system_key = ?", origin.name());
         EquipmentCondition condition = v.choice("condition", "Tình trạng", EquipmentCondition.class, CONDITION::get);
         AssetStatus status = v.choice("status", "Trạng thái", AssetStatus.class, STATUS::get);
         if (status != null && !IMPORTABLE.contains(status)) {
@@ -196,13 +190,23 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
         if (!errors.isEmpty()) {
             return new Parsed<>(null, errors, code);
         }
-        // Khai gộp: nguyên giá / giá trị còn lại trên dòng là của MỘT cái (như đơn giá trên hoá đơn).
+        // Khai gộp thì nguyên giá trên dòng là giá của một cái.
         EquipmentRequest request = new EquipmentRequest(code, name, null, true, note, new IdRef(schoolId),
-                new IdRef(catalog), null, null, serial, null, null, null, null, bulk ? quantity : BigDecimal.ONE,
+                new IdRef(catalog), null, null, serial, null, null, null, bulk ? quantity : BigDecimal.ONE,
                 originId == null ? null : new IdRef(originId), null, funding, null,
-                startYear, received, received, original, remaining, null, null, room == null ? null : new IdRef(room),
+                startYear, received, received, original, null, null, room == null ? null : new IdRef(room),
                 manager == null ? null : new IdRef(manager), condition == null ? EquipmentCondition.TOT : condition,
-                status, null, null);
+                status);
+        // Ghi gọi thẳng service nên không qua @Valid của controller, phải kiểm ở đây để lỗi hiện ngay ở bước xem trước.
+        // Mã trống nghĩa là để hệ thống cấp mã chuẩn nên bỏ lỗi bắt buộc của ô mã.
+        validator.validate(request).stream()
+                .filter(c -> !(code == null && "code".equals(c.getPropertyPath().toString())))
+                .map(ConstraintViolation::getMessage)
+                .sorted()
+                .forEach(errors::add);
+        if (!errors.isEmpty()) {
+            return new Parsed<>(null, errors, code);
+        }
         return new Parsed<>(new Row(request, copies), errors, code);
     }
 
@@ -213,14 +217,15 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
 
     @Override
     public boolean exists(Long schoolId, String code) {
-        // Mã cũ thành `legacy_code` khi nhập — nhập lại cùng một tệp phải bị bắt là trùng.
+        // Mã cũ được lưu vào `legacy_code`, nên nhập lại cùng một tệp phải báo trùng.
         return id("SELECT id FROM equipment WHERE school_id = ? AND (UPPER(code) = UPPER(?) OR UPPER(legacy_code) = UPPER(?))",
                 schoolId, code, code) != null;
     }
 
     @Override
     public List<Unique> uniques(Row row) {
-        String key = EquipmentService.normalizeSerial(row.request().serialNumber());
+        // Chuẩn hoá giống lúc lưu: "AB 12" và "ab12" là một serial.
+        String key = OnboardingValidator.serialKey(row.request().serialNumber());
         return key == null ? List.of() : List.of(new Unique("Số serial", key, row.request().serialNumber().trim()));
     }
 
@@ -231,7 +236,7 @@ public class EquipmentImport implements ImportTarget<EquipmentImport.Row> {
         }
     }
 
-    /** Ô để trống — phân biệt với ô có chữ nhưng sai định dạng (lỗi đó ImportValues đã báo). */
+    /** Ô để trống. Ô có chữ nhưng sai định dạng thì ImportValues đã báo lỗi riêng. */
     private static boolean blank(Map<String, String> row, String key) {
         String value = row.get(key);
         return value == null || value.isBlank();

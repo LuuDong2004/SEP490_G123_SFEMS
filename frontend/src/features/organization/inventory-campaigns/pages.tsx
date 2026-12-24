@@ -1,13 +1,13 @@
 import { RowActions, ROW_ACTIONS_COLUMN } from "@/shared/components/data-table/row-actions";
-import { useCan, useShow } from "@refinedev/core";
+import { useCan, useCustom, useCustomMutation, useInvalidate, useNotification, useShow } from "@refinedev/core";
 import { useTable } from "@refinedev/react-table";
-import { useQuery } from "@tanstack/react-query";
+import { usePagedRows } from "@/shared/components/data-table/use-paged-rows";
 import { createColumnHelper } from "@tanstack/react-table";
-import { Search } from "lucide-react";
+import { Check, CornerUpLeft, Search, Send } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, Outlet, useNavigate, useParams } from "react-router";
 
-import { kyInstance } from "@/shared/api/data";
+import { API_URL } from "@/shared/api/constants";
 import { DeleteButton } from "@/shared/components/buttons/delete";
 import { EditButton } from "@/shared/components/buttons/edit";
 import { ShowButton } from "@/shared/components/buttons/show";
@@ -17,17 +17,32 @@ import { FormDialog } from "@/shared/components/catalog/form-dialog";
 import { DateField, TextareaField, TextField } from "@/shared/components/form/simple-fields";
 import { ListToolbar, ListView, ListViewHeader } from "@/shared/components/views/list-view";
 import { ShowView, ShowViewHeader } from "@/shared/components/views/show-view";
+import { ReturnedNotice } from "@/shared/components/voucher/returned-notice";
 import { VoucherStatusBadge } from "@/shared/components/voucher/voucher-status";
+import { AttachmentsPanel } from "@/shared/components/voucher/attachments-panel";
+import { PendingAttachments, usePendingAttachments } from "@/shared/components/voucher/pending-attachments";
+import { fold } from "@/shared/lib/fold";
 import { formatPlainDate, DEFAULT_PAGE_SIZE, todayLocal } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/badge";
+import { Segmented } from "@/shared/components/segmented";
+import { useSchoolYear } from "@/shared/hooks/use-school-year";
+import { customResult } from "@/shared/hooks/use-custom-result";
+import { CAMPAIGN_STATE_VARIANTS, VOUCHER_STATUS_VARIANTS } from "@/shared/lib/status-variants";
+import { errorMessage } from "@/shared/lib/api-error";
+import { maxLengthOf, textError } from "@/shared/lib/field-rules";
 import { Button } from "@/shared/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { AlertDialog } from "@/shared/ui/alert-dialog";
+import { Textarea } from "@/shared/ui/textarea";
+import { ConfirmContent } from "@/shared/components/confirm/confirm-content";
+import { Card } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
-import { Progress } from "@/shared/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { CountCells } from "@/features/organization/inventory-sessions/breakdown";
-import { COUNT_HEADS, sumCounts, type CampaignDiscrepancyRow, type CampaignProgress, type DiscrepancyCounts, type InventoryCampaign } from "@/domains/inventory/types";
-import type { VoucherStatus } from "@/domains/voucher/types";
+import {
+  CAMPAIGN_APPROVAL_LABELS, CAMPAIGN_STAGE_LABELS, CAMPAIGN_STATE_LABELS, COUNT_HEADS, campaignStageOf, campaignStateOf, sumCounts,
+  type CampaignDiscrepancyRow, type CampaignProgress, type CampaignStage, type DiscrepancyCounts, type InventoryCampaign,
+} from "@/domains/inventory/types";
+import { voucherStatusText, type VoucherStatus } from "@/domains/voucher/types";
 import { notBefore } from "@/features/organization/vouchers/date-range";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
@@ -35,17 +50,21 @@ import { TableEmpty } from "@/shared/components/data-table/table-empty";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+/** Màn danh sách đợt kiểm kê của Sở (`/inventory-campaigns`). */
 export const InventoryCampaignList = () => {
   const columns = useMemo(() => {
     const h = createColumnHelper<InventoryCampaign>();
     return [
       h.accessor("title", { id: "title", header: "Đợt kiểm kê", enableSorting: true }),
-      h.display({ id: "body", header: "Cơ quan phát động", cell: ({ row }) => row.original.managingBody.name }),
-      h.accessor("cutoffDate", { id: "cutoffDate", header: "Chốt số liệu", enableSorting: true, cell: ({ getValue }) => formatPlainDate(getValue()) }),
+      // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
+      h.accessor("documentNo", { id: "documentNo", header: "Số công văn", meta: { exportValue: (r: InventoryCampaign) => r.documentNo ?? "Chưa có số" }, cell: ({ getValue }) => getValue() ?? <span className="text-muted-foreground">Chưa có số</span> }),
+      h.display({ id: "body", header: "Cơ quan phát động", meta: { exportValue: (r: InventoryCampaign) => r.managingBody.name }, cell: ({ row }) => row.original.managingBody.name }),
+      h.accessor("cutoffDate", { id: "cutoffDate", header: "Ngày hiệu lực", enableSorting: true, meta: { exportValue: (r: InventoryCampaign) => formatPlainDate(r.cutoffDate) }, cell: ({ getValue }) => formatPlainDate(getValue()) }),
       h.accessor("deadline", {
         id: "deadline",
-        header: "Hạn nộp",
+        header: "Ngày kết thúc",
         enableSorting: true,
+        meta: { exportValue: (r: InventoryCampaign) => formatPlainDate(r.deadline) },
         cell: ({ row }) => (
           <span className={row.original.overdue ? "text-destructive" : undefined}>{formatPlainDate(row.original.deadline)}</span>
         ),
@@ -53,7 +72,8 @@ export const InventoryCampaignList = () => {
       h.display({
         id: "state",
         header: "Tình trạng",
-        cell: ({ row }) => (row.original.closed ? <Badge variant="neutral">Đã đóng</Badge> : <Badge variant="info">Đang mở</Badge>),
+        meta: { exportValue: (r: InventoryCampaign) => campaignStateText(r) },
+        cell: ({ row }) => <CampaignStateBadge campaign={row.original} />,
       }),
       h.display({
         id: "actions",
@@ -69,104 +89,239 @@ export const InventoryCampaignList = () => {
       }),
     ];
   }, []);
+  // Đợt của năm học đang chọn trên header.
+  const { id: yearId } = useSchoolYear();
   const table = useTable<InventoryCampaign>({
     columns,
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
-    refineCoreProps: { syncWithLocation: true, pagination: { pageSize: DEFAULT_PAGE_SIZE } },
+    refineCoreProps: {
+      syncWithLocation: true,
+      pagination: { pageSize: DEFAULT_PAGE_SIZE },
+      filters: { permanent: yearId != null ? [{ field: "schoolYear.id", operator: "eq", value: yearId }] : [] },
+      queryOptions: { enabled: yearId != null },
+    },
   });
   return (
     <ListView>
       <ListViewHeader />
       <DataTable table={table} toolbar={<ListToolbar table={table} search={<DataTableQuickFilter table={table} />} />} />
-      {/* Hộp thoại phát động / sửa đợt (route lồng dưới danh sách). */}
+      {/* Hộp thoại phát động, sửa đợt (route lồng dưới danh sách). */}
       <Outlet />
     </ListView>
   );
 };
 
-function CampaignFields({ control, creating }: { control: any; creating: boolean }) {
-  // Lưới chuẩn của hộp thoại: 2 cột — tên và hướng dẫn chiếm 2 cột, hai ngày mỗi ô 1 cột.
+/** Chữ tình trạng của đợt cho tệp Excel, cùng luật với {@link CampaignStateBadge}. */
+function campaignStateText(campaign: InventoryCampaign): string {
+  if (campaign.status === "DRAFT" && campaign.approvalNote) return voucherStatusText("DRAFT", null, true);
+  if (campaign.status !== "APPROVED") return CAMPAIGN_APPROVAL_LABELS[campaign.status];
+  return CAMPAIGN_STATE_LABELS[campaignStateOf(campaign, todayLocal())];
+}
+
+/** Nhãn tình trạng của đợt. Chữ ở `domains/inventory`, màu ở `status-variants`. */
+function CampaignStateBadge({ campaign }: { campaign: InventoryCampaign }) {
+  // Chưa duyệt thì hiện trạng thái duyệt. Đã duyệt thì hiện tình trạng theo ngày.
+  if (campaign.status === "DRAFT" && campaign.approvalNote) return <Badge variant="returned">{voucherStatusText("DRAFT", null, true)}</Badge>;
+  if (campaign.status !== "APPROVED") {
+    return <Badge variant={VOUCHER_STATUS_VARIANTS[campaign.status]}>{CAMPAIGN_APPROVAL_LABELS[campaign.status]}</Badge>;
+  }
+  const state = campaignStateOf(campaign, todayLocal());
+  return <Badge variant={CAMPAIGN_STATE_VARIANTS[state]}>{CAMPAIGN_STATE_LABELS[state]}</Badge>;
+}
+
+/** Một dòng thông tin của đợt. Chưa khai thì ghi "Chưa có". */
+function Fact({ label, value, className }: { label: string; value?: React.ReactNode; className?: string }) {
+  const blank = value == null || value === "";
   return (
-    <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">
-      {creating ? (
-        <p className="bg-warning-subtle text-warning-text rounded-md px-3 py-2 text-sm sm:col-span-2">
-          Trường đang kiểm kê cả trường hoặc một phòng sẽ phải hoàn tất đợt hiện tại trước khi lập biên bản cho đợt mới.
-        </p>
-      ) : null}
-      <TextField control={control} name="title" label="Tên đợt" rule="NAME" rules={{ required: "Nhập tên đợt" }}
-        placeholder="VD: Kiểm kê cuối năm học 2025-2026" className="sm:col-span-2" />
-      <DateField control={control} name="cutoffDate" label="Ngày chốt số liệu" rules={{ required: "Chọn ngày", deps: ["deadline"] }} />
-      <DateField control={control} name="deadline" label="Hạn các trường nộp biên bản"
-        rules={{ required: "Chọn ngày", validate: notBefore("cutoffDate", "Hạn nộp không được trước ngày chốt số liệu") }} />
-      <TextareaField control={control} name="note" label="Hướng dẫn gửi các trường" rule="LONG_TEXT" max={1000} rows={4} className="max-w-none sm:col-span-2"
-        placeholder="VD: Kiểm kê toàn bộ thiết bị còn trong hệ thống, nộp biên bản có chữ ký hiệu trưởng" />
+    <div className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <dt className="text-muted-foreground text-sm">{label}</dt>
+      <dd className={cn("text-sm font-medium", blank && "text-muted-foreground font-normal")}>{blank ? "Chưa có" : value}</dd>
     </div>
   );
 }
 
 /**
- * Phát động / sửa đợt là HỘP THOẠI trên danh sách đợt (ít ô — cùng khuôn với các phiếu ít ô): route
- * `create` / `edit/:id` lồng dưới danh sách, đóng hộp là về danh sách. Phát động xong mở màn đợt để theo dõi tiến độ.
+ * Nút trình, duyệt, trả lại đợt kèm hộp xác nhận. Trả lại bắt buộc ghi lý do.
+ * Duyệt xong đợt được phát động, các trường thấy đợt và nhận thông báo.
+ */
+function CampaignStepButton({ campaign, step }: { campaign: InventoryCampaign; step: "submit" | "approve" | "return" }) {
+  const { open: notify } = useNotification();
+  const invalidate = useInvalidate();
+  const { mutateAsync, mutation } = useCustomMutation();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const text = {
+    submit: { label: "Trình duyệt", icon: <Send />, title: "Trình Lãnh đạo Sở duyệt đợt kiểm kê?",
+      desc: "Đã trình thì không sửa được nữa, trừ khi Lãnh đạo Sở trả lại. Duyệt xong đợt mới tới các trường.", ok: "Đã trình đợt kiểm kê" },
+    approve: { label: "Duyệt", icon: <Check />, title: "Duyệt và phát động đợt kiểm kê?",
+      desc: "Các trường thấy đợt và nhận thông báo để lập phiếu kiểm kê. Đã duyệt thì không sửa, xoá được nữa.", ok: "Đã duyệt, phát động đợt kiểm kê" },
+    return: { label: "Trả lại", icon: <CornerUpLeft />, title: "Trả lại đợt kiểm kê?",
+      desc: "Ghi rõ cần sửa gì để chuyên viên biết.", ok: "Đã trả lại đợt kiểm kê" },
+  }[step];
+  const busy = mutation.isPending;
+  async function run() {
+    try {
+      await mutateAsync({ url: `${API_URL}/inventory_campaigns/${campaign.id}/${step}`, method: "post",
+        values: step === "submit" ? {} : { note: note.trim() || null }, successNotification: false, errorNotification: false });
+      notify?.({ type: "success", message: text.ok });
+      setOpen(false);
+      await invalidate({ resource: "inventory_campaigns", invalidates: ["list", "detail"], id: campaign.id });
+    } catch (error) {
+      notify?.({ type: "error", message: await errorMessage(error) });
+    }
+  }
+  return (
+    <>
+      <Button type="button" variant={step === "return" ? "outline" : "default"} onClick={() => { setNote(""); setOpen(true); }}>
+        {text.icon}
+        {text.label}
+      </Button>
+      <AlertDialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
+        <ConfirmContent tone={step === "return" ? "warning" : "neutral"} icon={text.icon} title={text.title} description={text.desc}
+          cancelLabel="Chưa, để sau" confirmLabel={text.label} busy={busy} keepOpen
+          confirmDisabled={step === "return" && !!textError("REASON", "Lý do", note.trim() || "", 500, 5) || (step === "return" && !note.trim())} onConfirm={() => void run()}>
+          {step === "submit" ? null : (
+            <div className="space-y-1.5">
+              <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={maxLengthOf("NOTE")}
+                placeholder={step === "return" ? "Lý do trả lại (bắt buộc)" : "Ý kiến (không bắt buộc)"} />
+              {/* Đã gõ mà chưa đạt thì nói vì sao nút Trả lại còn mờ. */}
+              {step === "return" && note.trim() && textError("REASON", "Lý do trả lại", note.trim(), 500, 5) ? (
+                <p className="text-destructive text-sm">{textError("REASON", "Lý do trả lại", note.trim(), 500, 5)}</p>
+              ) : null}
+            </div>
+          )}
+        </ConfirmContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+/** Đổi ngày "yyyy-MM-dd" thành dd/mm/yyyy. */
+const day = (iso?: string | null) => (iso ? formatPlainDate(iso) : "");
+
+/** Gợi ý của ô tệp: công văn, kế hoạch kiểm kê Sở tải lên để các trường tải về. */
+const FILE_HINT = "Công văn, kế hoạch kiểm kê (PDF, Word, Excel, ảnh) — tối đa 10 MB mỗi tệp.";
+
+function CampaignFields({ control, yearName, yearStart, nextStart, files }: {
+  control: any;
+  yearName: string | null;
+  yearStart: string | null;
+  nextStart: string | null;
+  files: React.ReactNode;
+}) {
+  return (
+    <div className="grid gap-y-5">
+      <TextField control={control} name="documentNo" label="Số công văn" rule="DOC_NO" placeholder="VD: 1234/SGDĐT-KHTC" className="max-w-64" />
+      <TextField control={control} name="title" label="Tên đợt" rule="NAME" rules={{ required: "Vui lòng nhập tên đợt kiểm kê" }}
+        placeholder={`VD: Kiểm kê cuối ${yearName ? yearName.toLowerCase() : "năm học"}`} />
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-5">
+        <DateField control={control} name="cutoffDate" label="Ngày hiệu lực"
+          rules={{
+            required: "Vui lòng chọn ngày hiệu lực",
+            deps: ["deadline"],
+            // Cùng luật với backend: ngày hiệu lực (ngày chốt số liệu đối chiếu sổ) thuộc năm học của đợt.
+            validate: (v: string) => !v || !yearStart || (v >= yearStart && (!nextStart || v < nextStart))
+              || `Ngày hiệu lực phải trong ${yearName ?? "năm học"} (${day(yearStart)} – trước ${day(nextStart)})`,
+          }} />
+        <DateField control={control} name="deadline" label="Ngày kết thúc"
+          rules={{ required: "Vui lòng chọn ngày kết thúc", validate: {
+            order: notBefore("cutoffDate", "Ngày kết thúc không được trước ngày hiệu lực"),
+            // Cùng luật InventoryCampaignService.MAX_MONTHS: một đợt kéo dài tối đa 12 tháng.
+            span: (v: unknown, values: any) => {
+              if (!v || !values?.cutoffDate) return true;
+              const limit = new Date(String(values.cutoffDate));
+              limit.setMonth(limit.getMonth() + 12);
+              return new Date(String(v)) <= limit || "Đợt kiểm kê kéo dài tối đa 12 tháng";
+            },
+          } }} />
+      </div>
+      <TextareaField control={control} name="note" label="Nội dung" rule="LONG_TEXT" max={1000} rows={3} className="max-w-none"
+        placeholder="VD: Kiểm kê toàn bộ thiết bị đang có, nộp biên bản có chữ ký hiệu trưởng" />
+      {files}
+    </div>
+  );
+}
+
+/**
+ * Hộp thoại phát động, sửa đợt (route `create`, `edit/:id` lồng dưới danh sách). Đợt mới thuộc năm học đang làm
+ * việc.
+ * Lập xong thì tải tệp đã chọn lên rồi mở màn đợt. Khi sửa thì đính kèm ngay.
  */
 function CampaignDialog({ mode }: { mode: "create" | "edit" }) {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { year, years } = useSchoolYear();
+  const pending = usePendingAttachments("inventory_campaigns");
   const close = () => navigate("/inventory-campaigns", { replace: true });
+  const nextStart = year ? years.filter((y) => y.startDate > year.startDate).map((y) => y.startDate).sort((a, b) => a.localeCompare(b, "vi"))[0] ?? null : null;
+  const today = todayLocal();
+  // Ngày hiệu lực gợi ý là hôm nay nếu nằm trong năm học, không thì là ngày kết thúc năm học.
+  const inYear = !!year && today >= year.startDate && (!nextStart || today < nextStart);
+  const editId = mode === "edit" && id ? Number(id) : undefined;
   return (
     <FormDialog
       resource="inventory_campaigns"
       title="đợt kiểm kê"
-      fullTitle={mode === "create" ? "Phát động đợt kiểm kê" : "Sửa đợt kiểm kê"}
-      submitLabel="Phát động"
-      state={{ open: true, id: mode === "edit" && id ? Number(id) : undefined }}
-      onOpenChange={(open) => { if (!open) close(); }}
-      defaultValues={{ title: "", cutoffDate: todayLocal(), deadline: "", note: "" }}
-      onSaved={(record) => { if (mode === "create" && record?.id != null) navigate(`/inventory-campaigns/show/${record.id}`); }}
+      fullTitle={mode === "create" ? "Lập đợt kiểm kê" : "Sửa đợt kiểm kê"}
+      // Đợt mới là nháp, phải trình Lãnh đạo Sở duyệt rồi mới phát động tới các trường.
+      submitLabel={mode === "create" ? "Lưu nháp" : "Lưu thay đổi"}
+      size="sm"
+      state={{ open: true, id: editId }}
+      onOpenChange={(open) => { if (!open) void close(); }}
+      defaultValues={{
+        title: "", documentNo: "", cutoffDate: inYear || !year ? today : year.endDate, deadline: "", note: "",
+        schoolYear: { id: year?.id ?? null },
+      }}
+      onSaved={async (record) => {
+        if (mode !== "create" || record?.id == null) return;
+        await pending.uploadTo(record.id);
+        void navigate(`/inventory-campaigns/show/${record.id}`);
+      }}
     >
-      {(control) => <CampaignFields control={control} creating={mode === "create"} />}
+      {(control, record) => (
+        <CampaignFields control={control}
+          yearName={record?.schoolYear?.name ?? year?.name ?? null}
+          yearStart={record?.schoolYear ? years.find((y) => y.id === record.schoolYear.id)?.startDate ?? null : year?.startDate ?? null}
+          nextStart={record?.schoolYear ? null : nextStart}
+          files={editId != null
+            ? <AttachmentsPanel field compact resource="inventory_campaigns" recordId={editId} canWrite title="Tệp đính kèm" hint={FILE_HINT} />
+            : <PendingAttachments field compact files={pending.files} onChange={pending.setFiles} title="Tệp đính kèm" hint={FILE_HINT} />} />
+      )}
     </FormDialog>
   );
 }
 
+/** Hộp lập đợt kiểm kê. */
 export const InventoryCampaignCreate = () => <CampaignDialog mode="create" />;
+/** Hộp sửa đợt kiểm kê. */
 export const InventoryCampaignEdit = () => <CampaignDialog mode="edit" />;
 
 /**
- * Chi tiết đợt và bảng tiến độ: mỗi trường trong phạm vi, phiếu kiểm kê của nó
- * đang ở đâu. Chỉ các trường người xem được thấy — UBND xem đợt toàn thành phố
- * thì chỉ thấy trường trên địa bàn mình.
+ * Thứ tự tình trạng phiếu của các trường, trường cần Sở xử lý đứng trước. Cách chia giống backend
+ * (`campaignStageOf`).
  */
-/** Trường đang ở đâu trong đợt, suy từ phiếu kiểm kê của nó. */
-type Stage = "done" | "pending" | "drafting" | "none";
-const stageOf = (status?: string | null): Stage =>
-  !status ? "none" : status === "APPROVED" || status === "COMPLETED" ? "done" : status === "PENDING" ? "pending" : "drafting";
-const STAGES: { key: Stage | "all"; label: string }[] = [
-  { key: "all", label: "Tất cả" },
-  { key: "done", label: "Đã duyệt" },
-  { key: "pending", label: "Chờ duyệt" },
-  { key: "drafting", label: "Đang kiểm" },
-  { key: "none", label: "Chưa bắt đầu" },
-];
-/** Trường cần cơ quan xử lý trước đứng trên: chờ duyệt, đang kiểm, đã duyệt, rồi mới tới chưa bắt đầu. */
-const STAGE_ORDER: Record<Stage, number> = { pending: 0, drafting: 1, done: 2, none: 3 };
+const STAGE_ORDER: Record<CampaignStage, number> = { pending: 0, rejected: 1, drafting: 2, done: 3, none: 4 };
+const STAGE_KEYS: CampaignStage[] = ["done", "pending", "drafting", "rejected", "none"];
 
+/** Màn chi tiết đợt kiểm kê và tiến độ các trường. */
 export const InventoryCampaignShow = () => {
   const { result: record } = useShow<InventoryCampaign>({});
-  const { data } = useQuery({
-    queryKey: ["inventory_campaigns", record?.id, "progress"],
-    enabled: record?.id != null,
-    queryFn: ({ signal }) => kyInstance.get(`inventory_campaigns/${record?.id}/progress`, { signal }).json<CampaignProgress>(),
+  const { result: progressResult } = useCustom<CampaignProgress>({
+    url: `${API_URL}/inventory_campaigns/${record?.id}/progress`,
+    method: "get",
+    queryOptions: { enabled: record?.id != null },
   });
-  const p = data && typeof data === "object" && "total" in data ? data : undefined;
-  // Số chênh lệch theo trường — chỉ của biên bản người xem mở được, cần quyền đọc phiếu kiểm kê.
+  const p = customResult(progressResult?.data, "total");
+  // Số chênh lệch theo trường, chỉ của biên bản người xem mở được, cần quyền đọc phiếu kiểm kê.
   const canReadSessions = useCan({ resource: "inventory_sessions", action: "list" }).data?.can ?? false;
-  const { data: diffData } = useQuery({
-    queryKey: ["inventory_campaigns", record?.id, "discrepancies"],
-    enabled: record?.id != null && canReadSessions,
-    queryFn: ({ signal }) => kyInstance.get(`inventory_campaigns/${record?.id}/discrepancies`, { signal }).json<CampaignDiscrepancyRow[]>(),
+  const { result: diffResult } = useCustom<CampaignDiscrepancyRow[]>({
+    url: `${API_URL}/inventory_campaigns/${record?.id}/discrepancies`,
+    method: "get",
+    queryOptions: { enabled: record?.id != null && canReadSessions },
   });
+  const diffData = diffResult?.data;
   const diffs = useMemo(() => new Map((Array.isArray(diffData) ? diffData : []).map((d) => [d.schoolId, d])), [diffData]);
   const showDiffs = canReadSessions && diffs.size > 0;
   const diffTotals = useMemo(() => {
@@ -176,57 +331,80 @@ export const InventoryCampaignShow = () => {
       : null;
   }, [diffs]);
   const done = p ? Math.round((p.completed / Math.max(p.total, 1)) * 100) : 0;
-  const [stage, setStage] = useState<Stage | "all">("all");
+  const [stage, setStage] = useState<CampaignStage | "all">("all");
   const [term, setTerm] = useState("");
   const all = useMemo(
-    () => (p?.schools ?? []).map((s) => ({ ...s, stage: stageOf(s.status) })).sort((x, y) => STAGE_ORDER[x.stage] - STAGE_ORDER[y.stage]),
+    () => (p?.schools ?? []).map((s) => ({ ...s, stage: campaignStageOf(s.status) })).sort((x, y) => STAGE_ORDER[x.stage] - STAGE_ORDER[y.stage]),
     [p],
   );
   const counts = useMemo(() => {
-    const c: Record<string, number> = { all: all.length, done: 0, pending: 0, drafting: 0, none: 0 };
+    const c: Record<string, number> = { all: all.length, done: 0, pending: 0, drafting: 0, rejected: 0, none: 0 };
     for (const s of all) c[s.stage]++;
     return c;
   }, [all]);
-  const q = term.trim().toLowerCase();
-  const rows = all.filter((s) => (stage === "all" || s.stage === stage) && (!q || s.schoolName.toLowerCase().includes(q)));
+  const q = fold(term.trim());
+  const rows = all.filter((s) => (stage === "all" || s.stage === stage) && (!q || fold(s.schoolName).includes(q)));
+  const paged = usePagedRows(rows, { resetKey: `${stage}|${q}`, sizeKey: "campaignProgress", pageSizeLabel: "Số trường mỗi trang" });
   return (
-    <ShowView>
-      <ShowViewHeader />
-      <div className="grid gap-4">
-        <Card>
-          <CardHeader>
-            <CardDescription>{record?.managingBody.name}</CardDescription>
-            <CardTitle className="flex flex-wrap items-center gap-2 text-xl">
-              {record?.title}
-              {record ? <Badge variant={record.closed ? "neutral" : "info"}>{record.closed ? "Đã đóng" : "Đang mở"}</Badge> : null}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-3">
-            <div className="text-sm font-medium"><div className="text-muted-foreground text-xs font-normal">Chốt số liệu</div>{formatPlainDate(record?.cutoffDate)}</div>
-            <div className="text-sm font-medium"><div className="text-muted-foreground text-xs font-normal">Hạn nộp</div>{formatPlainDate(record?.deadline)}</div>
-            <div className="text-sm font-medium">
-              <div className="text-muted-foreground text-xs font-normal">Đã duyệt biên bản</div>
-              {p ? `${p.completed}/${p.total} trường (${done}%)` : "…"}
+    <ShowView className="flex-1">
+      {/* Nháp thì có Sửa và Trình duyệt, chờ duyệt thì lãnh đạo có Trả lại và Duyệt, đã duyệt thì khoá.
+          Trả fragment rỗng để khung không tự vẽ nút Sửa. */}
+      <ShowViewHeader actions={record ? (
+        <>
+          {record._can?.write ? <EditButton recordItemId={record.id} /> : null}
+          {record._can?.submit ? <CampaignStepButton campaign={record} step="submit" /> : null}
+          {record._can?.approve ? <CampaignStepButton campaign={record} step="return" /> : null}
+          {record._can?.approve ? <CampaignStepButton campaign={record} step="approve" /> : null}
+        </>
+      ) : <></>} />
+      {record?.status === "DRAFT" && record.approvalNote ? (
+        <ReturnedNotice note={record.approvalNote} noun="Đợt kiểm kê" by="Lãnh đạo Sở" />
+      ) : null}
+      <div className="flex flex-1 flex-col gap-4">
+        {/* Thông tin đợt ở trên, tệp đính kèm ở cuối thẻ. */}
+        <Card className="@container gap-0 py-0">
+          <div className="grid gap-5 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+              <div className="grid min-w-0 gap-1">
+                <div className="text-muted-foreground text-sm">{record?.managingBody.name}</div>
+                <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+                  {record?.title}
+                  {record ? <CampaignStateBadge campaign={record} /> : null}
+                </h2>
+              </div>
             </div>
-            {record?.note ? <div className="sm:col-span-3 whitespace-pre-line text-sm">{record.note}</div> : null}
-            <Progress value={done} className="sm:col-span-3" />
-          </CardContent>
+            <dl className="grid gap-x-8 gap-y-4 @md:grid-cols-2 @3xl:grid-cols-5">
+              <Fact label="Năm học" value={record?.schoolYear?.name.replace(/^Năm học\s*/i, "")} />
+              <Fact label="Số công văn" value={record?.documentNo} />
+              <Fact label="Ngày hiệu lực" value={formatPlainDate(record?.cutoffDate)} />
+              <Fact label="Ngày kết thúc" value={formatPlainDate(record?.deadline)} />
+              <Fact label="Đã duyệt biên bản" value={p ? `${p.completed}/${p.total} trường (${done}%)` : "…"} />
+              <Fact label="Nội dung" value={record?.note} className="@md:col-span-2 @3xl:col-span-5 [&_dd]:font-normal [&_dd]:whitespace-pre-line" />
+            </dl>
+          </div>
+          {/* Công văn, kế hoạch của Sở: trường xem và tải về, Sở thêm bớt tại đây. */}
+          {record?.id != null ? (
+            <div className="border-t px-5 py-4">
+              <AttachmentsPanel field compact resource="inventory_campaigns" recordId={record.id}
+                canWrite={!!record._can?.write} title="Tệp đính kèm" hint={FILE_HINT} />
+            </div>
+          ) : null}
         </Card>
-        <Card className="gap-0 py-0">
-          {/* Lọc theo tình trạng: đợt toàn thành phố có gần nghìn trường, phần lớn "chưa bắt đầu". */}
+        <Card className="flex flex-1 flex-col gap-0 py-0">
+          {/* Lọc theo tình trạng vì một đợt có thể có gần nghìn trường. */}
           <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-            {STAGES.map((s) => (
-              <Button key={s.key} type="button" size="sm" variant={stage === s.key ? "default" : "outline"} className="rounded-full" onClick={() => setStage(s.key)}>
-                {s.label}
-                <span className="tabular-nums opacity-70">{counts[s.key] ?? 0}</span>
-              </Button>
-            ))}
+            <Segmented label="Lọc theo tình trạng" value={stage} onChange={setStage} size="sm"
+              options={[
+                { value: "all" as const, label: `Tất cả · ${counts.all ?? 0}` },
+                ...STAGE_KEYS.filter((k) => k !== "rejected" || (counts.rejected ?? 0) > 0)
+                  .map((k) => ({ value: k, label: `${CAMPAIGN_STAGE_LABELS[k]} · ${counts[k] ?? 0}` })),
+              ]} />
             <div className="relative ms-auto w-64 max-w-full">
               <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
               <Input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Tìm trường…" className="pl-8" aria-label="Tìm trường" />
             </div>
           </div>
-          <div className="max-h-[35rem] overflow-y-auto [&>[data-slot=table-container]]:overflow-visible">
+          <div ref={paged.boxRef} className="max-h-[35rem] overflow-y-auto [&>[data-slot=table-container]]:overflow-visible">
             <Table>
               <TableHeader className="bg-surface-subtle sticky top-0 z-10">
                 <TableRow>
@@ -243,22 +421,22 @@ export const InventoryCampaignShow = () => {
               </TableHeader>
               <TableBody>
                 {rows.length === 0 ? (
-                  <TableEmpty colSpan={showDiffs ? 10 : 3} loading={!p} title="Không có trường nào khớp." />
-                ) : rows.map((s) => (
+                  <TableEmpty colSpan={showDiffs ? 3 + COUNT_HEADS.length + 1 : 3} loading={!p} title="Không có trường nào khớp." />
+                ) : paged.visible.map((s) => (
                   <TableRow key={s.schoolId} className={cn("group/row", LIFT_ROW)}>
                     <TableCell className="px-4">{s.schoolName}</TableCell>
                     <TableCell className="px-4 font-mono text-xs">
-                      {/* Biên bản còn ở trường (nháp, chờ hiệu trưởng) thì cơ quan chưa mở được — hiện số, không gắn đường dẫn. */}
+                      {/* Biên bản còn ở trường thì cơ quan chưa mở được nên chỉ hiện số, không gắn đường dẫn. */}
                       {s.sessionId && s.canOpen ? (
                         <Link className="text-primary hover:underline" to={`/inventory-sessions/show/${s.sessionId}`}>{s.sessionCode ?? "Nháp"}</Link>
                       ) : s.sessionId ? (
                         <span className="text-muted-foreground" title="Biên bản còn ở trường — mở được khi trường duyệt xong.">{s.sessionCode ?? "Nháp"}</span>
                       ) : (
-                        <span className="text-muted-foreground">—</span>
+                        <span className="text-muted-foreground font-sans text-sm">Chưa lập phiếu</span>
                       )}
                     </TableCell>
                     <TableCell className="px-4">
-                      {s.status ? <VoucherStatusBadge status={s.status as VoucherStatus} /> : <span className="text-muted-foreground">Chưa bắt đầu</span>}
+                      {s.status ? <VoucherStatusBadge status={s.status as VoucherStatus} /> : <span className="text-muted-foreground">{CAMPAIGN_STAGE_LABELS.none}</span>}
                       {s.facilityTotal ? (
                         <div className="text-muted-foreground mt-1 text-xs tabular-nums">Hạng mục CSVC: {s.facilityChecked ?? 0}/{s.facilityTotal}</div>
                       ) : null}
@@ -271,7 +449,10 @@ export const InventoryCampaignShow = () => {
                           <TableCell className="pe-4 text-right tabular-nums">{d.surplus || <span className="text-muted-foreground">0</span>}</TableCell>
                         </>
                       ) : (
-                        <TableCell colSpan={7} className="text-muted-foreground pe-4 text-right">—</TableCell>
+                        // Chưa có số đối chiếu thì ghi một dòng chữ trên cả khối cột số.
+                        <TableCell colSpan={COUNT_HEADS.length + 1} className="text-muted-foreground pe-4 text-center text-sm">
+                          {s.sessionId ? "Đang kiểm, chưa có số liệu đối chiếu" : "Chưa có số liệu đối chiếu"}
+                        </TableCell>
                       );
                     })() : null}
                   </TableRow>
@@ -286,6 +467,7 @@ export const InventoryCampaignShow = () => {
               </TableBody>
             </Table>
           </div>
+          <div className="mt-auto">{paged.pager}</div>
         </Card>
       </div>
     </ShowView>

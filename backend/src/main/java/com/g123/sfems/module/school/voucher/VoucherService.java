@@ -1,5 +1,8 @@
 package com.g123.sfems.module.school.voucher;
 
+import com.g123.sfems.shared.exception.ConflictException;
+import java.time.temporal.ChronoUnit;
+import java.time.Instant;
 import com.g123.sfems.domain.organization.School;
 import com.g123.sfems.domain.school.voucher.SchoolVoucher;
 import com.g123.sfems.domain.school.voucher.VoucherStatus;
@@ -29,28 +32,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Phần chung của service mọi loại phiếu: đọc theo phạm vi, tạo, sửa nháp, và
- * các bước của vòng duyệt. Mỗi loại phiếu chỉ viết phần của nó qua các móc:
- *
- * <ul>
- *   <li>{@link #applyCreate} / {@link #applyUpdate} — ghi payload vào phiếu;</li>
- *   <li>{@link #validate} — luật phải đúng ở mọi lần lưu, kể cả nháp;</li>
- *   <li>{@link #validateSubmit} — luật chỉ cần đúng khi trình (phiếu có dòng...);</li>
- *   <li>{@link #onApproved} — việc của lần duyệt CUỐI (khoá thiết bị, ghi sổ...);</li>
- *   <li>{@link #onCompleted} — việc của lúc hoàn tất, với phiếu duyệt xong còn
- *       phải thực hiện (bàn giao, nhận hàng).</li>
- * </ul>
- *
- * <p>Ba luật mà phiếu nào cũng phải giữ, và giữ ở đây để không loại phiếu nào
- * quên:
- * <ol>
- *   <li>phạm vi dữ liệu đi TRƯỚC bộ lọc của người gọi — query string không nới
- *       rộng được;</li>
- *   <li>mọi chuyển trạng thái khoá dòng phiếu rồi đọc lại — bấm đúp không làm
- *       một phiếu ghi sổ hai lần;</li>
- *   <li>người duyệt đọc phiếu theo phạm vi ĐỌC, không cần phạm vi ghi — họ không
- *       sửa phiếu.</li>
- * </ol>
+ * Phần chung của service mọi loại phiếu: đọc theo phạm vi, tạo, sửa nháp và các bước duyệt.
+ * Lớp con cài các hàm {@link #applyCreate}, {@link #applyUpdate}, {@link #validate}, {@link #onApproved}…
+ * Mọi lần chuyển trạng thái đều khoá phiếu rồi đọc lại, để bấm hai lần không xử lý một phiếu hai lần.
  */
 @Transactional(readOnly = true)
 public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherRequest, P extends VoucherRequest>
@@ -83,93 +67,78 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
         this.factory = factory;
     }
 
-    // ------------------------------------------------------------------ móc
-
     protected abstract void applyCreate(V voucher, C request);
 
     protected abstract void applyUpdate(V voucher, P request);
 
-    /** Luật của mọi lần lưu. */
+    /** Các luật kiểm ở mọi lần lưu, kể cả nháp. */
     protected void validate(V voucher) {
     }
 
-    /** Luật khi trình — mặc định: như mọi lần lưu. */
+    /** Các luật kiểm khi trình, mặc định như mọi lần lưu. */
     protected void validateSubmit(V voucher) {
         validate(voucher);
     }
 
-    /** Phiếu vừa được trình (đã có số), trước khi xét có cần duyệt không. */
+    /** Gọi sau khi phiếu được trình và có số phiếu. */
     protected void onSubmitted(V voucher) {
     }
 
-    /** Bước duyệt cuối vừa qua; phiếu đang {@code APPROVED}. */
+    /** Gọi khi bước duyệt cuối vừa qua, phiếu đang {@code APPROVED}. */
     protected void onApproved(V voucher) {
     }
 
-    /** Phiếu vừa hoàn tất. */
+    /** Gọi khi phiếu vừa hoàn tất. */
     protected void onCompleted(V voucher) {
     }
 
-    /** Phiếu vừa bị từ chối — cho loại phiếu đã tạm đổi tài sản trước khi được duyệt. */
+    /** Gọi khi phiếu vừa bị từ chối. */
     protected void onRejected(V voucher) {
     }
 
-    /**
-     * Phiếu vừa bị trả về nháp — cũng cho loại phiếu đã tạm đổi tài sản lúc trình: về nháp là sửa được, nên tài sản
-     * phải về như trước khi trình, kẻo nằm "chờ" mà không phiếu nào đang giữ.
-     */
+    /** Gọi khi phiếu vừa bị trả về nháp. */
     protected void onReturned(V voucher) {
     }
 
-    /** Trường chứng từ của một dòng, đã kiểm theo cấu hình form của loại phiếu. */
+    /** Kiểm và chuẩn hoá các ô chứng từ của một dòng. */
     protected String lineDetails(java.util.Map<String, Object> input, School school, int lineNo) {
         return forms.line(resource, input, school.getId(), lineNo);
     }
 
-    /**
-     * Các dòng phải kiểm trường chứng từ bắt buộc khi TRÌNH. Mặc định rỗng —
-     * loại phiếu nào có trường {@code required} trong phần {@code line} của
-     * {@code resources/voucher-forms/<resource>.json} thì override, nếu không
-     * cờ {@code required} đó không chặn gì cả.
-     *
-     * <p>Rỗng chứ không phải trừu tượng: phần lớn loại phiếu không khai trường
-     * bắt buộc nào ở cấp dòng, và bắt mười bốn service viết một phương thức trả
-     * về danh sách rỗng chỉ làm loãng chỗ thật sự cần đọc.
-     */
+    /** Các dòng phải kiểm ô bắt buộc khi trình. Loại phiếu có ô bắt buộc ở dòng thì phải ghi đè hàm này. */
     protected List<? extends com.g123.sfems.domain.school.voucher.VoucherEquipmentLine> linesToCheck(V voucher) {
         return List.of();
     }
 
-    /** Nạp các collection lazy trong transaction, trước khi controller dựng DTO. */
+    /** Nạp các collection lazy trong giao dịch, trước khi controller dựng DTO. */
     protected V initialize(V voucher) {
         return voucher;
     }
 
-    /**
-     * Nạp những gì một dòng DANH SÁCH cần — mặc định như màn chi tiết (danh sách vẫn đếm dòng, cộng tiền từ
-     * dòng). Phiếu có thể mang hàng nghìn dòng (kiểm kê) thì đè để không nạp dòng nào, và lấy số tóm tắt bằng SQL.
-     */
+    /** Nạp dữ liệu cho một dòng danh sách. Phiếu có quá nhiều dòng thì ghi đè để không nạp các dòng. */
     protected V initializeForList(V voucher) {
         return initialize(voucher);
     }
 
     protected abstract Specification<V> filters(ListParams params);
 
-    /**
-     * Móc: phiếu chạm cơ sở nào — thuộc tính phòng / thiết bị ở đầu phiếu và trên dòng ({@link VoucherCampus}). Mặc
-     * định: dòng {@code lines} trỏ tới thiết bị. Loại phiếu có phòng ở đầu phiếu, phòng trên dòng hay không có dòng
-     * thiết bị thì đè.
-     */
+    /** Các thuộc tính dùng để xác định cơ sở của phiếu, xem {@link VoucherCampus}. */
     protected VoucherCampus.Shape campusShape() {
-        return VoucherCampus.Shape.LINES;
+        return VoucherCampus.Shape.EQUIPMENT_LINES;
     }
 
-    /** Phiếu chạm cơ sở của người gọi (không bị giới hạn thì mọi phiếu) — ghép vào mọi đường đọc. */
+    /** Đăng ký {@link #campusShape} cho luồng duyệt. */
+    @jakarta.annotation.PostConstruct
+    void registerCampusShape() {
+        campus.register(type, campusShape());
+    }
+
+    /** Phạm vi cơ sở của người gọi, phải ghép vào mọi truy vấn đọc phiếu. */
     protected Specification<V> campusRead() {
         return campus.pinned(campusShape());
     }
 
-    /** Nhãn Cơ sở của các phiếu trên một trang danh sách (rỗng khi không cần — xem {@link VoucherCampus#labels}). */
+    /** Nhãn cơ sở của các phiếu trên một trang danh sách, xem {@link VoucherCampus#labels}. */
     public Map<Long, List<CampusLabel>> campusLabels(List<Long> ids) {
         return campus.<V>labels(campusShape(), ids, spec -> repository.findAll(spec));
     }
@@ -182,11 +151,9 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
         return Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
     }
 
-    // ------------------------------------------------------------------ đọc
-
     public Page<V> list(ListParams params) {
         Specification<V> awaiting = VoucherSpecs.awaitingMe(params)
-                ? workflow.awaitingMe() : Specification.unrestricted();
+                ? workflow.<V>awaitingMe().and(campus.solelyPinned(campusShape())) : Specification.unrestricted();
         List<Specification<V>> common = new java.util.ArrayList<>();
         for (ListParams.Criterion criterion : params.filters()) {
             Specification<V> spec = VoucherSpecs.common(criterion);
@@ -231,8 +198,6 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
                 .orElseThrow(() -> new ResourceNotFoundException(type.getSimpleName(), id));
     }
 
-    // ------------------------------------------------------------------ ghi
-
     @Transactional
     public V create(C request, IdRef school) {
         V voucher = factory.get();
@@ -250,15 +215,25 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
 
     @Transactional
     public V update(Long id, P request, IdRef school) {
+        return update(id, request, school, null);
+    }
+
+    /** {@code seenUpdatedAt} khác bản đang lưu là người khác đã sửa sau khi mình mở thì 409, vắng thì không kiểm. */
+    @Transactional
+    public V update(Long id, P request, IdRef school, Instant seenUpdatedAt) {
         V voucher = writable(id);
-        // Khoá trước khi kiểm nháp: không có @Version và UPDATE ghi mọi cột, nên một lần lưu đọc phiếu lúc còn nháp mà
-        // commit sau lần Trình sẽ kéo phiếu về nháp (mất số phiếu, bước duyệt) dù nhật ký ghi đã trình.
+        // Khoá trước khi kiểm nháp. Không có @Version nên lần lưu chạy song song với lần trình sẽ ghi đè phiếu về nháp.
         lockAndReread(voucher);
+        if (seenUpdatedAt != null && voucher.getUpdatedAt() != null
+                && !seenUpdatedAt.truncatedTo(ChronoUnit.MILLIS).equals(voucher.getUpdatedAt().truncatedTo(ChronoUnit.MILLIS))) {
+            throw new ConflictException("Phiếu vừa được người khác sửa sau khi bạn mở. Tải lại phiếu để xem bản mới rồi "
+                    + "sửa tiếp — thay đổi của bạn chưa được lưu.");
+        }
         requireDraft(voucher);
         if (school != null && school.id() != null && !school.id().equals(voucher.getSchool().getId())) {
             throw new FieldValidationException("school", "Không đổi được trường sau khi tạo phiếu");
         }
-        // Cơ sở: chỉ kiểm phòng / thiết bị MỚI thêm — phiếu chạm hai cơ sở vẫn sửa được phần của mình.
+        // Chỉ kiểm cơ sở của phòng, thiết bị mới thêm, để phiếu thuộc hai cơ sở vẫn sửa được phần của mình.
         Set<String> anchored = campus.anchorKeys(campusShape(), voucher);
         applyUpdate(voucher, request);
         if (request.details() != null) {
@@ -268,7 +243,11 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
         validate(voucher);
         campus.requireWritable(campusShape(), voucher, anchored);
         rowLevel.checkWritable(voucher);
-        return initialize(repository.persist(voucher));
+        voucher.touch();
+        V saved = repository.persist(voucher);
+        // Ghi ngay để dấu updatedAt trả về đúng là dấu đã lưu.
+        repository.flush();
+        return initialize(saved);
     }
 
     @Transactional
@@ -326,14 +305,12 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
         return initialize(repository.persist(voucher));
     }
 
-    /** Hoàn tất một phiếu đã duyệt — mặc định do người có quyền ghi phiếu làm. */
+    /** Hoàn tất một phiếu đã duyệt. */
     @Transactional
     public V complete(Long id, String note) {
         V voucher = writable(id);
         lockAndReread(voucher);
-        // Loại phiếu kết thúc bằng một hành động RIÊNG (biên bản kiểm kê hoàn tất ngay lúc duyệt) gỡ "complete" khỏi
-        // `actions` — nhưng gỡ nút không phải là chặn: gọi thẳng endpoint này là bỏ qua chính việc phiếu sinh ra để
-        // làm. Hỏi lại đúng danh sách hành động mà màn hình được mời.
+        // Loại phiếu không cho hoàn tất bằng tay thì bỏ "complete" khỏi actions, nên phải kiểm lại ở đây.
         if (voucher.getStatus() == VoucherStatus.APPROVED
                 && !actions(voucher, Map.of("write", Boolean.TRUE), false).contains("complete")) {
             throw new FieldValidationException("status",
@@ -355,7 +332,7 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
         return voucher;
     }
 
-    /** Các nút người gọi bấm được trên phiếu này. */
+    /** Các nút người gọi bấm được trên phiếu. */
     @Transactional(propagation = Propagation.SUPPORTS)
     public Set<String> actions(V voucher, Map<String, Boolean> can, boolean canApprove) {
         return workflow.actions(voucher, Boolean.TRUE.equals(can.get("write")), canApprove);
@@ -382,7 +359,16 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
         writable(id);
     }
 
-    // ------------------------------------------------------------------ tiện ích
+    /** Phiếu đã trình thì không thêm, xoá được tệp đính kèm. */
+    @Override
+    public void checkAttachmentsEditable(Long id) {
+        V voucher = writable(id);
+        if (voucher.getStatus() != VoucherStatus.DRAFT) {
+            throw new FieldValidationException("file",
+                    "Phiếu đã trình duyệt, không thêm hay xoá được tệp đính kèm. Cần đổi tệp thì nhờ người duyệt trả lại "
+                            + "phiếu.");
+        }
+    }
 
     protected void lockAndReread(V voucher) {
         entityManager.lock(voucher, LockModeType.PESSIMISTIC_WRITE);
@@ -396,14 +382,14 @@ public abstract class VoucherService<V extends SchoolVoucher, C extends VoucherR
         }
     }
 
-    /** Trường của phiếu: theo payload, vắng thì theo tài khoản đang đăng nhập. */
+    /** Trường của phiếu, không gửi thì lấy trường của tài khoản. */
     protected School resolveSchool(IdRef ref) {
         if (ref != null && ref.id() != null) {
             return schools.get(ref.id());
         }
         Long own = principals.current().map(RowLevelPrincipal::schoolId).orElse(null);
         if (own == null) {
-            throw new FieldValidationException("school", "Chọn trường");
+            throw new FieldValidationException("school", "Vui lòng chọn trường");
         }
         return schools.get(own);
     }

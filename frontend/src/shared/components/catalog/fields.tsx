@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { Control } from "react-hook-form";
 import { Sparkles } from "lucide-react";
 
@@ -19,7 +19,7 @@ import { maxLengthOf, mergeRules, textRules } from "@/shared/lib/field-rules";
 import { lowerLabel } from "@/shared/lib/label";
 import type { CatalogConfig } from "@/shared/components/catalog/types";
 
-/** Payload tạo/sửa — `CatalogRequest` / `CatalogPatchRequest` ở backend. */
+/** Dữ liệu tạo và sửa, khớp với `CatalogRequest` và `CatalogPatchRequest` ở backend. */
 export type CatalogFormValues = {
   code: string;
   name: string;
@@ -37,13 +37,8 @@ export const DEFAULT_VALUES: CatalogFormValues = {
 };
 
 /**
- * Form của một mục danh mục, dùng chung cho màn thêm, màn sửa và hộp thoại — cùng một khuôn với
- * màn xem (`CatalogDetailSections`): mở xem rồi bấm Sửa thì mọi ô nằm nguyên chỗ.
- *
- * <p>Ba nhóm, tiêu đề nằm TRÊN ô nhập, lưới 4 cột: Thông tin cơ bản (mã · tên · trạng thái — công
- * tắc ngay trong hàng, không có khối "Hiển thị" riêng), phần riêng của danh mục (`extra`, nếu có),
- * Ghi chú. Không có ô Radix `Select` nào ở đây, nên màn sửa dựng form ngay mà không phải gác chờ
- * bản ghi.
+ * Form của một mục danh mục, dùng cho màn thêm, màn sửa và hộp thoại. Bố cục giống màn xem
+ * (`CatalogDetailSections`): thông tin cơ bản, phần riêng của danh mục (`extra`), ghi chú.
  */
 export function CatalogFields({
   control,
@@ -52,19 +47,18 @@ export function CatalogFields({
   extra,
   creating,
 }: {
-  /** Đang thêm mới: không hiện Trạng thái — bản ghi mới lúc nào cũng đang hoạt động, ô đó không có nghĩa. */
+  /** Đang thêm mới thì ẩn ô Trạng thái, vì bản ghi mới luôn ở trạng thái hoạt động. */
   creating?: boolean;
   control: Control<CatalogFormValues>;
   config: CatalogConfig;
-  /** Giữ để không vỡ chỗ gọi cũ — khuôn giờ luôn là kiểu gọn (tiêu đề nằm trên). */
+  /** Không còn tác dụng, giữ lại cho các chỗ gọi cũ. */
   compact?: boolean;
-  /** Mã gợi ý của quy tắc sinh mã — chỉ có ở màn thêm mới. */
+  /** Mã gợi ý theo quy tắc sinh mã, chỉ có ở màn thêm. */
   suggestedCode?: string | null;
-  /** `inline`: một, hai ô ngắn — đứng luôn trong khối cơ bản, trước Trạng thái, không thành nhóm riêng. */
+  /** `inline`: các ô của phần riêng nằm chung trong khối cơ bản, không thành nhóm riêng. */
   extra?: { title: string; content: ReactNode; inline?: boolean };
 }) {
-  // Lưới theo bề rộng của CHÍNH khung chứa (container query), không theo màn hình: trong hộp thoại
-  // hẹp là 2 cột, trên trang rộng là 4 — cùng một khuôn mà không để trống nửa hộp thoại.
+  // Chia cột theo bề rộng của khung chứa, vì form dùng cả trong hộp thoại hẹp và trang rộng.
   return (
     <div className="catalog-form @container max-w-5xl space-y-6">
       <FormSection title="Thông tin cơ bản" compact>
@@ -75,7 +69,7 @@ export function CatalogFields({
 
           {extra?.inline ? extra.content : null}
 
-          {/* Không có ô Thứ tự: máy chủ xếp mục mới cuối danh sách (CatalogService.create). */}
+          {/* Không có ô Thứ tự vì backend tự xếp mục mới cuối danh sách (`CatalogService.create`). */}
           {config.extra?.hideActive || creating ? null : <CatalogActiveField control={control} className="@3xl:col-span-2" />}
         </div>
       </FormSection>
@@ -96,9 +90,14 @@ export function CatalogFields({
 }
 
 
+/** Đang sửa một bản ghi đã có. Danh mục có `codeLockedOnEdit` thì khoá ô Mã. */
+export const CatalogEditingContext = createContext(false);
+
+export const CODE_LOCKED_HINT = "Mã không sửa được sau khi tạo — dữ liệu khác đang dùng mã này.";
+
 /**
- * Ô mã của danh mục — tách riêng để form có bố cục riêng (`FormBody`, vd. lớp học) dùng lại đúng luật mã.
- * `fill`: lấp đủ ô lưới, bỏ bề rộng hẹp `codeWidth` (chỉ hợp với hàng `form-flow`).
+ * Ô mã của danh mục, tách riêng cho form có bố cục riêng (`FormBody`). `fill`: rộng hết ô lưới, bỏ qua
+ * `codeWidth`.
  */
 export function CatalogCodeField({ control, config, suggestedCode, fill }: {
   control: Control<CatalogFormValues>;
@@ -106,20 +105,21 @@ export function CatalogCodeField({ control, config, suggestedCode, fill }: {
   suggestedCode?: string | null;
   fill?: boolean;
 }) {
+  const editing = useContext(CatalogEditingContext);
+  const readOnly = config.codeReadOnly ?? (editing && config.codeLockedOnEdit ? CODE_LOCKED_HINT : undefined);
   return (
     <FormField
       control={control}
       name="code"
       rules={mergeRules(
-        // Mã theo khuôn riêng của danh mục (tên lớp mầm non "Chồi A"…) giữ khuôn đó, chỉ thêm trần độ dài.
+        // Danh mục có khuôn mã riêng (`codePattern`) thì chỉ thêm giới hạn độ dài.
         config.codePattern ? undefined : textRules("CODE", config.codeLabel ?? "Mã", { max: config.codeMax }),
         {
-          required: config.codeReadOnly
+          // Bỏ trống báo MSG01, kể cả ô mã tự cấp
+          required: readOnly
             ? "Chưa cấp được mã, xem gợi ý bên dưới"
-            : config.codeAuto
-              ? "Chọn đủ thông tin để được cấp mã"
-              : `Vui lòng nhập ${lowerLabel(config.codeLabel ?? "Mã")}`,
-          // Chỉ gõ dấu cách cũng là trống — báo ngay, không đợi máy chủ trả 422.
+            : `Vui lòng nhập ${lowerLabel(config.codeLabel ?? "Mã")}`,
+          // Chỉ gõ dấu cách cũng tính là trống.
           validate: { blank: (v: unknown) => String(v ?? "").trim() !== "" || `Vui lòng nhập ${lowerLabel(config.codeLabel ?? "Mã")}` },
           ...(config.codePattern
             ? {
@@ -132,7 +132,7 @@ export function CatalogCodeField({ control, config, suggestedCode, fill }: {
       render={({ field }) => (
         <FormItem style={config.codeWidth && !fill ? { width: config.codeWidth } : undefined}>
           <FormLabel>{config.codeLabel ?? "Mã"}</FormLabel>
-          {config.codeAuto && !config.codeReadOnly ? (
+          {config.codeAuto && !readOnly ? (
             <FormHint>Mã được điền sẵn, bạn vẫn sửa được. Không được trùng mã đã có.</FormHint>
           ) : null}
           <FormControl>
@@ -141,13 +141,13 @@ export function CatalogCodeField({ control, config, suggestedCode, fill }: {
               value={field.value ?? ""}
               placeholder={config.codeExample}
               maxLength={maxLengthOf("CODE", config.codeMax)}
-              readOnly={!!config.codeReadOnly}
-              tabIndex={config.codeReadOnly ? -1 : undefined}
-              className={config.codeReadOnly ? "bg-muted/60 font-mono text-sm" : undefined}
+              readOnly={!!readOnly}
+              tabIndex={readOnly ? -1 : undefined}
+              className={readOnly ? "bg-muted/60 font-mono text-sm" : undefined}
             />
           </FormControl>
-          {config.codeReadOnly ? (
-            <FormHint>{config.codeReadOnly}</FormHint>
+          {readOnly ? (
+            <FormHint>{readOnly}</FormHint>
           ) : suggestedCode && !config.codeAuto ? (
             <FormDescription className="flex items-center gap-1">
               <Sparkles className="size-3 shrink-0" />
@@ -161,7 +161,7 @@ export function CatalogCodeField({ control, config, suggestedCode, fill }: {
   );
 }
 
-/** Ô tên của danh mục — tách riêng như ô mã, cho form có bố cục riêng. */
+/** Ô tên của danh mục, tách riêng như ô mã. */
 export function CatalogNameField({ control, config, className }: {
   control: Control<CatalogFormValues>;
   config: CatalogConfig;
@@ -171,9 +171,14 @@ export function CatalogNameField({ control, config, className }: {
     <FormField
       control={control}
       name="name"
-      rules={mergeRules(textRules(config.nameRule ?? "NAME", config.nameLabel ?? "Tên", { max: config.nameMax }), {
+      rules={mergeRules(textRules(config.nameRule ?? "NAME", config.nameLabel ?? "Tên", { max: config.nameMax, min: config.nameMin }), {
         required: `Vui lòng nhập ${lowerLabel(config.nameLabel ?? "Tên")}`,
-        validate: { blank: (v: unknown) => String(v ?? "").trim() !== "" || `Vui lòng nhập ${lowerLabel(config.nameLabel ?? "Tên")}` },
+        validate: {
+          blank: (v: unknown) => String(v ?? "").trim() !== "" || `Vui lòng nhập ${lowerLabel(config.nameLabel ?? "Tên")}`,
+          ...(config.namePattern
+            ? { pattern: (v: unknown) => !String(v ?? "").trim() || config.namePattern!.value.test(String(v).trim()) || config.namePattern!.message }
+            : {}),
+        },
       })}
       render={({ field }) => (
         <FormItem className={className}>
@@ -188,7 +193,6 @@ export function CatalogNameField({ control, config, className }: {
   );
 }
 
-/** Công tắc "Đang hoạt động" — chỉ có ở màn sửa. */
 export function CatalogActiveField({ control, className }: { control: Control<CatalogFormValues>; className?: string }) {
   return (
     <FormField
@@ -204,8 +208,8 @@ export function CatalogActiveField({ control, className }: { control: Control<Ca
   );
 }
 
-/** Ô Ghi chú — nhãn do nhóm bọc ngoài nói, ô chỉ mang nhãn cho trình đọc màn hình. */
-export function CatalogNoteField({ control, max }: { control: Control<CatalogFormValues>; /** Trần riêng (`CatalogConfig.noteMax`). */ max?: number }) {
+/** Ô Ghi chú. Nhãn nằm ở nhóm bọc ngoài, ô chỉ có nhãn cho trình đọc màn hình. */
+export function CatalogNoteField({ control, max }: { control: Control<CatalogFormValues>; /** Giới hạn độ dài riêng (`CatalogConfig.noteMax`). */ max?: number }) {
   return (
     <FormField
       control={control}

@@ -1,6 +1,6 @@
 /**
- * Câu lỗi người dùng đọc được. Máy chủ đã viết câu tiếng Việt cho lỗi nghiệp vụ (422, 409…) — giữ nguyên. Câu kỹ thuật
- * (tên lớp Java, SQL, chữ tiếng Anh của trình duyệt / proxy, câu quá dài) thì thay bằng câu chung theo mã HTTP.
+ * Câu lỗi hiện cho người dùng. Câu tiếng Việt của backend giữ nguyên, câu kỹ thuật hoặc quá dài thì thay
+ * bằng câu chung theo mã HTTP.
  */
 
 const BY_STATUS: Record<number, string> = {
@@ -22,7 +22,7 @@ const MAX_LENGTH = 220;
 
 const TECHNICAL =
   /exception|java\.|org\.|jakarta\.|hibernate|sql|constraint|violat|stack|null|undefined|\bat [a-z]+\.|ERROR:|could not|failed to|networkerror|status code|unexpected token|json|internal server error|bad gateway|gateway timeout|service unavailable|timeout|\{|\}|<[a-z]/i;
-/** Có dấu tiếng Việt — dấu hiệu câu do máy chủ viết cho người dùng. */
+/** Có dấu tiếng Việt thì coi là câu do backend viết cho người dùng. */
 const VIETNAMESE = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
 
 export function statusOf(text: string | undefined): number | undefined {
@@ -30,13 +30,23 @@ export function statusOf(text: string | undefined): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
-/** Bỏ đuôi "(mã 422)" trong tiêu đề — mã HTTP không giúp gì người dùng. */
+/** Bỏ phần "(mã 422)" trong tiêu đề. */
 export function withoutStatus(text: string): string {
-  return text.replace(/\s*\(mã[^)]*\)/g, "").trim();
+  // Cắt chuỗi thay cho regex để không bị quay lui khi có dải khoảng trắng dài.
+  return text.split(/\(mã[^()]*\)/).map((part, i, all) => (i < all.length - 1 ? part.trimEnd() : part)).join("").trim();
+}
+
+/** Lỗi mạng: fetch báo lỗi mà không có mã HTTP. */
+const NETWORK = /failed to fetch|networkerror|load failed|network request failed|err_internet_disconnected|err_connection/i;
+
+export function isNetworkFailure(message: string | undefined, status?: number): boolean {
+  return (status == null || status === 0) && NETWORK.test(message ?? "");
 }
 
 export function friendlyError(message: string | undefined, status?: number): string {
   const text = (message ?? "").replace(/\s+/g, " ").trim();
+  // MSG04: mất kết nối tới hệ thống.
+  if (isNetworkFailure(text, status)) return BY_STATUS[0];
   const fallback = status == null ? SERVER_ERROR : (BY_STATUS[status] ?? (status >= 500 ? SERVER_ERROR : BY_STATUS[400]));
   if (!text) return fallback;
   if (status != null && status >= 500) return fallback;

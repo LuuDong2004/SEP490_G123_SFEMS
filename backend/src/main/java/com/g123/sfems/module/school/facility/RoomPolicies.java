@@ -4,6 +4,7 @@ import com.g123.sfems.domain.school.facility.Room;
 import com.g123.sfems.module.school.base.SchoolOwnedPolicies;
 import org.springframework.stereotype.Component;
 
+/** Phân quyền dòng của phòng. */
 @Component
 public class RoomPolicies extends SchoolOwnedPolicies<Room> {
 

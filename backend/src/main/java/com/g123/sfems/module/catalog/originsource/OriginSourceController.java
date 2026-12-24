@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/origin_sources} — mã quyền {@code origin_sources:*} suy ra từ {@link #resource()}. */
+/** API nguồn hình thành {@code /api/origin_sources}. */
 @RestController
 @RequestMapping("/api/origin_sources")
 public class OriginSourceController extends CatalogController<OriginSource, CatalogRequest, CatalogPatchRequest> {
@@ -28,16 +28,13 @@ public class OriginSourceController extends CatalogController<OriginSource, Cata
         return "origin_sources";
     }
 
-    /** Luật của một nguồn hình thành, cho màn hình: {@code code} khớp {@code code} của dòng danh mục. */
+    /** Quy tắc của một nguồn hình thành, {@code code} khớp {@code systemKey} của dòng danh mục. */
     public record Rule(String code, String name, List<FundingSource> fundingSources,
             OriginRule.FundingRequired fundingRequired, boolean noteRequired, boolean acquisitionMethod,
             java.util.Set<String> excludedAcquisitionMethods) {
     }
 
-    /**
-     * Nguồn hình thành nào đi với nguồn kinh phí nào — màn hình đọc ở đây thay vì chép lại bảng luật,
-     * để ô chọn và câu từ chối của máy chủ không bao giờ lệch nhau.
-     */
+    /** Nguồn hình thành nào đi với nguồn kinh phí nào. Frontend đọc ở đây để ô chọn khớp với kiểm tra của máy chủ. */
     @GetMapping("/rules")
     @PreAuthorize("hasAuthority('origin_sources:read')")
     public List<Rule> rules() {

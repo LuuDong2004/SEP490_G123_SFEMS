@@ -4,7 +4,7 @@ import { ConfirmContent } from "@/shared/components/confirm/confirm-content";
 import { errorMessage } from "@/shared/lib/api-error";
 import { AlertDialog } from "@/shared/ui/alert-dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CalendarCheck, CircleDashed, BadgeCheck, DoorOpen, Gauge, ListPlus, Hotel, IdCard, School, Warehouse, MapPin, Funnel, UsersRound, X } from "lucide-react";
+import { AlertTriangle, Backpack, CalendarCheck, CircleDashed, BadgeCheck, DoorOpen, Gauge, ListPlus, Hotel, IdCard, School, Warehouse, MapPin, Funnel, UsersRound, X } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Badge } from "@/shared/ui/badge";
@@ -28,6 +28,8 @@ import { MiniTable, type MiniChoice, type MiniColumn, type MiniView } from "@/fe
 import { CatalogFormDialog, CatalogShowDialog } from "@/shared/components/catalog/pages";
 import { ORG_RESOURCES } from "@/features/organization/resources/registry";
 import { ClassBoard } from "@/features/organization/explorer/class-board";
+import { StudentBoard } from "@/features/organization/explorer/student-board";
+import { useSchoolYear } from "@/shared/hooks/use-school-year";
 import { FacilityNav, useFacilitySectionTitle } from "@/features/organization/explorer/facility-nav";
 import { FacilityAssessment } from "@/features/organization/explorer/facility-assessment";
 import { QuickAddBuildings } from "@/features/organization/explorer/quick-add";
@@ -49,23 +51,18 @@ export type SchoolStats = {
   rooms: number;
   equipment: number;
   equipmentValue: number;
-  /** Lớp học đang hoạt động của năm học hiện hành, và tổng sĩ số. */
+  /** Lớp học đang hoạt động của năm học hiện hành và tổng sĩ số. */
   classes: number;
   students: number;
 };
 
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
 
-// Ô không có giá trị để TRỐNG (không vẽ gạch) — cả cột gạch chỉ là nhiễu. Ô phải khai (kết cấu, sử dụng, hiện trạng)
-// thì nói rõ "Chưa khai" vì đó là việc còn phải làm.
+// Ô không có giá trị để trống. Ô phải khai (kết cấu, sử dụng, hiện trạng) thì ghi "Chưa khai".
 const dash = <span className="sr-only">Trống</span>;
 const notDeclared = <span className="text-muted-foreground/70 text-xs">Chưa khai</span>;
 
-/** Nhãn trạng thái có màu (cùng bảng màu với cột trạng thái ở danh sách đầy đủ). */
-/**
- * Trạng thái BÌNH THƯỜNG (tốt, đang dùng) là chữ thường; chỉ cái cần để ý (cần sửa, xuống cấp, ngừng dùng) mới
- * thành nhãn màu. Cả cột nhãn xanh giống hệt nhau không nói gì — và che mất nhãn vàng / đỏ thật sự cần thấy.
- */
+/** Trạng thái bình thường (tốt, đang dùng) là chữ thường, chỉ trạng thái cần để ý mới thành nhãn màu. */
 function statusBadge(labels: Record<string, string>, variants: Record<string, any>, value?: string | null) {
   if (!value) return notDeclared;
   const variant = variants[value] ?? "neutral";
@@ -75,16 +72,8 @@ function statusBadge(labels: Record<string, string>, variants: Record<string, an
 }
 
 /**
- * Nhãn cảnh báo khi cơ quan quản lý của trường là một PHỎNG ĐOÁN.
- *
- * <p>Phần lớn trường được gán cơ quan quản lý bằng cách suy từ địa chỉ, chứ
- * không theo phân công quản lý do Sở công bố. Một phỏng đoán không được đánh
- * dấu thì sau vài tuần không ai phân biệt nổi nó với dữ liệu thật — nên chỗ
- * nào hiển thị trường, chỗ đó phải nói ra.
- *
- * <p>Chỉ đánh dấu hai nhóm kém chắc nhất. Đánh dấu cả những dòng suy ra 1-1 từ
- * nghị quyết sẽ làm cảnh báo mất giá: cái gì cũng cảnh báo thì không cảnh báo
- * cái gì cả.
+ * Nhãn cảnh báo khi cơ quan quản lý của trường được suy từ địa chỉ, chưa theo phân công của Sở.
+ * Chỉ đánh dấu các nguồn kém chắc chắn nhất (DEPARTMENT_SOURCE_UNCERTAIN).
  */
 export function UncertainDepartment({ source }: { source?: DepartmentSource | null }) {
   if (!source || !DEPARTMENT_SOURCE_UNCERTAIN.includes(source)) return null;
@@ -115,11 +104,7 @@ function Kpi({ icon: Icon, label, value, tone }: { icon: typeof School; label: s
   );
 }
 
-/**
- * Dải số của màn Tổng quan các trường: TRƯỜNG và CƠ SỞ VẬT CHẤT — trường, cơ sở / điểm trường, khối nhà, phòng.
- * Lớp, cán bộ, thiết bị, nguyên giá không ở đây: chúng là việc của phân hệ Thiết bị và của bàn làm việc từng trường.
- * Dòng tên phạm vi ở trên, các ô ngăn bằng đường kẻ mảnh bên dưới.
- */
+/** Dải số của màn Tổng quan: trường, cơ sở, khối nhà, phòng. */
 export function KpiRow({ s, schools, title, meta }: { s: SchoolStats; schools: number; title?: ReactNode; meta?: ReactNode }) {
   return (
     <Card className="gap-0 py-0">
@@ -143,17 +128,15 @@ function useQuickDialog(resource: string, presets: Record<string, unknown>, onSa
   const config = ORG_RESOURCES.find((c) => c.resource === resource)!;
   const [state, setState] = useState<FormDialogState>({ open: false });
   const [viewing, setViewing] = useState<number | null>(null);
-  // Giá trị điền sẵn riêng của LẦN mở này (vd. loại nhân sự theo tab đang xem).
+  // Giá trị điền sẵn riêng cho lần mở này, ví dụ loại nhân sự theo tab đang xem.
   const [extra, setExtra] = useState<Record<string, unknown>>({});
-  // Thêm / sửa / xoá xong: số trên tab, cột mục tab CSVC, bảng Đánh giá CSVC đọc lại ngay (M2-08, 13/11/2026) —
-  // chúng là truy vấn riêng, không tự làm mới theo danh sách phòng.
+  // Thêm, sửa, xoá xong thì đọc lại số trên tab, cột mục CSVC và bảng Đánh giá CSVC, vì chúng là các truy vấn riêng.
   const queryClient = useQueryClient();
   const refresh = () => {
     for (const key of ["school_overview", "facility_info", "facility-standard"]) void queryClient.invalidateQueries({ queryKey: [key] });
     onSaved?.();
   };
-  // Xoá (M2-10, 13/11/2026): hỏi lại; máy chủ chặn bản ghi còn dùng (phòng còn thiết bị, lớp, lịch sử…) và câu báo
-  // của nó hiện nguyên văn — người dùng biết vì sao và làm gì tiếp (chuyển Ngừng sử dụng).
+  // Backend chặn xoá bản ghi còn dùng (phòng còn thiết bị, lớp, lịch sử…), hiện nguyên câu báo của nó.
   const { open: notify } = useNotification();
   const invalidate = useInvalidate();
   const [removing, setRemoving] = useState<{ id: number; name?: string } | null>(null);
@@ -168,7 +151,7 @@ function useQuickDialog(resource: string, presets: Record<string, unknown>, onSa
       refresh();
       setRemoving(null);
     } catch (error) {
-      // Quy ước toast lỗi: `message` = câu của máy chủ, `description` = kết quả.
+      // Toast lỗi: `message` là câu của backend, `description` là kết quả.
       notify?.({ type: "error", message: await errorMessage(error), description: `Không xoá được ${config.label.toLowerCase()}` });
     } finally {
       setBusy(false);
@@ -179,7 +162,9 @@ function useQuickDialog(resource: string, presets: Record<string, unknown>, onSa
       <AlertDialog open={removing != null} onOpenChange={(o) => !o && !busy && setRemoving(null)}>
         {removing ? (
           <ConfirmContent tone="danger" title={removing.name ? `Xoá ${config.label.toLowerCase()} “${removing.name}”?` : `Xoá ${config.label.toLowerCase()} này?`}
-            description="Chỉ xoá được khi chưa có thiết bị, lớp hay kiểm kê. Xoá rồi không lấy lại được."
+            description={resource === "students"
+              ? "Học sinh ra khỏi danh sách của lớp, sĩ số lớp tự đếm lại. Xoá rồi không lấy lại được."
+              : "Chỉ xoá được khi chưa có thiết bị, lớp hay kiểm kê. Xoá rồi không lấy lại được."}
             cancelLabel="Giữ lại" confirmLabel="Xoá" busy={busy} keepOpen onConfirm={() => void remove()} />
         ) : null}
       </AlertDialog>
@@ -212,7 +197,7 @@ function useQuickDialog(resource: string, presets: Record<string, unknown>, onSa
   };
 }
 
-/** Nhãn "đang lọc" theo một việc của Cần hoàn thiện, có nút bỏ lọc. */
+/** Nhãn đang lọc theo một việc của "Cần hoàn thiện", có nút bỏ lọc. */
 function TodoChip({ title, onClear }: { title: string; onClear: () => void }) {
   return (
     <span className="bg-warning-subtle text-warning-text flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full pr-1 pl-3 text-sm font-medium">
@@ -225,9 +210,9 @@ function TodoChip({ title, onClear }: { title: string; onClear: () => void }) {
   );
 }
 
-// ---------------------------------------------------------------- cột dùng lại
+// Cột dùng lại
 
-/** Phòng xem theo khối nhà, theo loại phòng, hoặc bảng chi tiết — như "Theo kho/phòng" của màn Thiết bị. */
+/** Phòng xem theo khối nhà, theo loại phòng hoặc bảng chi tiết. */
 const ROOM_VIEWS: MiniView[] = [
   {
     key: "building",
@@ -256,14 +241,14 @@ const ROOM_VIEWS: MiniView[] = [
   { key: "detail", label: "Danh sách", hint: "Danh sách từng hạng mục, không gom theo khối nhà hay loại" },
 ];
 
-/** Tên, cắt bớt khi dài (rê chuột xem đủ). */
+/** Tên dài thì cắt, rê chuột xem đủ. */
 const nameCell = (r: any) => (
   <span className="flex min-w-0 items-center gap-1.5">
     <span className="truncate" title={r.name}>{r.name}</span>
   </span>
 );
 
-/** Loại CSVC; loại trường tự thêm (ngoài danh mục của Sở) có nhãn nhỏ "Ngoài DM" để phân biệt. */
+/** Loại CSVC. Loại trường tự thêm có nhãn "Ngoài DM". */
 const roomTypeCell = (r: any) => (r.roomType ? (
   <span className="flex min-w-0 items-center gap-1.5">
     <span className="truncate">{r.roomType.name}</span>
@@ -271,7 +256,7 @@ const roomTypeCell = (r: any) => (r.roomType ? (
   </span>
 ) : dash);
 
-/** Lọc hạng mục theo nguồn loại: trong danh mục của Sở / ngoài danh mục (trường tự thêm). */
+/** Lọc hạng mục theo loại trong danh mục của Sở hay do trường tự thêm. */
 const CATALOG_CHOICE: MiniChoice = {
   field: "catalog",
   allLabel: "Tất cả",
@@ -291,7 +276,7 @@ const roomColumns: MiniColumn[] = [
   { header: "Hiện trạng", cell: (r) => statusBadge(CONDITION_LABELS, FACILITY_CONDITION_VARIANTS, r.condition), className: "w-28" },
 ];
 
-/** Hạng mục của một khối — cột như màn khai báo CSDL HCM (tên, loại, hiện trạng kết cấu, diện tích, điểm trường, kết hợp). */
+/** Các cột của danh sách hạng mục trong một khối. */
 const itemColumns: MiniColumn[] = [
   { header: "Mã", cell: (r) => <span className="font-medium">{r.code}</span>, className: "w-28" },
   { header: "Tên", cell: nameCell },
@@ -328,8 +313,8 @@ const staffColumns: MiniColumn[] = [
 ];
 
 /**
- * Tài khoản đăng nhập: cấp / đặt lại mật khẩu / khoá ngay tại dòng (staff_accounts:write). Là việc của
- * lãnh đạo trường và Sở, nên cột chỉ vẽ cho người có quyền đó — cán bộ thiết bị không thấy.
+ * Cột tài khoản đăng nhập: cấp, đặt lại mật khẩu, khoá ngay tại dòng. Chỉ vẽ cho người có quyền
+ * `staff_accounts:write`.
  */
 const staffAccountColumn: MiniColumn = {
   header: "Tài khoản",
@@ -347,32 +332,21 @@ const teamColumns: MiniColumn[] = [
 
 const bySchool = (id: number) => [{ field: "school.id", operator: "eq" as const, value: id }];
 
-// ---------------------------------------------------------------- Trường
+// Trường
 
-/**
- * Các bảng con của MỘT trường: hạng mục CSVC, khối nhà, cơ sở, lớp, cán bộ. Thiết bị xem ở phân hệ Thiết bị, không có tab riêng ở đây.
- *
- * <p>Tách khỏi khung chi tiết cũ để trang riêng của trường dùng lại được.
- * Nhận `schoolId` chứ không nhận cả bản ghi: khối này chỉ cần biết lọc theo
- * trường nào, và nhận nguyên bản ghi sẽ buộc mọi nơi gọi phải có sẵn một bản
- * ghi đầy đủ chỉ để hiện một cái bảng.
- *
- * <p>`tab` do bên gọi giữ, vì nó thuộc về địa chỉ trang chứ không thuộc về
- * khối này — mở đúng tab từ một liên kết là việc của trang.
- */
-/** Số đếm cạnh tên tab — vắng thì tab chỉ có chữ. */
+/** Số đếm cạnh tên tab. Không có thì tab chỉ có chữ. */
 export type FacilityCounts = Partial<Record<"classes" | "rooms" | "buildings" | "campuses" | "staff" | "teams" | "equipment", number>>;
 
 /**
- * Các tab: Hồ sơ trường (TC-01), Cơ sở vật chất — phòng (TC-02), Đánh giá CSVC theo chuẩn, Nhân sự (cán bộ và
- * tổ bộ môn là cùng một nhóm người — một tab, bên trong có ô chọn nhỏ), và Năm học (hồ sơ năm học: xác nhận từng điểm
- * trường, chốt năm — chỉ khi bên gọi đưa nội dung, tức tài khoản của chính trường).
+ * Các tab của một trường. Nhân sự gồm cán bộ và tổ bộ môn. Học sinh chỉ hiện với vai loại trường.
+ * Năm học chỉ hiện khi bên gọi đưa nội dung, tức tài khoản của chính trường.
  */
 const TAB_DEFS = [
   { value: "profile", label: "Hồ sơ trường", icon: School, count: null },
   { value: "facilities", label: "Cơ sở vật chất", icon: DoorOpen, count: "rooms" },
   { value: "assessment", label: "Đánh giá CSVC", icon: BadgeCheck, count: null },
   { value: "people", label: "Nhân sự", icon: IdCard, count: "staff" },
+  { value: "students", label: "Học sinh", icon: Backpack, count: "students" },
   { value: "year", label: "Năm học", icon: CalendarCheck, count: null },
 ] as const;
 
@@ -390,12 +364,12 @@ const PEOPLE_PARTS = [
   { value: "assignments", label: "Phân công năm học", count: null, icon: UsersRound },
 ] as const;
 
-/** Giá trị tab cũ (`rooms`, `staff`… — đã lưu trong trình duyệt, hoặc trên liên kết) thuộc tab gộp nào. */
+/** Đổi giá trị tab cũ (`rooms`, `staff`…, còn trong trình duyệt hoặc liên kết) sang tab gộp. */
 function groupOf(tab: string): string {
-  // Phần cũ của tab Cơ sở vật chất nay là tab riêng: thông tin chung → Hồ sơ trường, chuẩn / biểu số liệu → Đánh giá.
+  // Các phần cũ của tab Cơ sở vật chất: thông tin chung sang Hồ sơ trường, chuẩn và biểu số liệu sang Đánh giá.
   if (tab === "info") return "profile";
   if (tab === "standard" || tab === "statistics") return "assessment";
-  // "classes": tab Lớp học cũ — lớp nay là một mục của cột trái Cơ sở vật chất (lớp gắn với phòng học).
+  // "classes" là tab Lớp học cũ, nay là một mục ở cột trái của Cơ sở vật chất.
   if (tab === "classes" || FACILITY_PARTS.some((p) => p.value === tab)) return "facilities";
   if (PEOPLE_PARTS.some((p) => p.value === tab)) return "people";
   return TAB_DEFS.some((t) => t.value === tab) ? tab : "profile";
@@ -414,48 +388,62 @@ export function SchoolFacilityTabs({
   tab: string;
   onTab: (t: string) => void;
   counts?: FacilityCounts;
-  /** Thẻ đầu của trường (tên, cấp học) — nằm DƯỚI dải tab, trên nội dung của tab. */
+  /** Phần đầu của trường, nằm dưới dải tab. */
   header?: ReactNode;
-  /** Nội dung tab Hồ sơ trường (thông tin, ban giám hiệu, quy mô) — do màn của trường dựng. */
+  /** Nội dung tab Hồ sơ trường. */
   profile?: ReactNode;
-  /** Nội dung tab Năm học (hồ sơ năm học, chốt năm). Vắng thì không có tab này. */
+  /** Nội dung tab Năm học. Không có thì ẩn tab. */
   year?: ReactNode;
 }) {
-  const tabs = TAB_DEFS.filter((t) => t.value !== "year" || year);
-  const active = groupOf(tab) === "year" && !year ? "profile" : groupOf(tab);
+  // Chỉ tài khoản được xem danh sách học sinh (vai loại trường) có tab này.
+  const mayStudents = useCan({ resource: "students", action: "list" }).data?.can ?? false;
+  const tabs = TAB_DEFS.filter((t) => (t.value !== "year" || year) && (t.value !== "students" || mayStudents));
+  const group = groupOf(tab);
+  const active = (group === "year" && !year) || (group === "students" && !mayStudents) ? "profile" : group;
   const q = `?school.id=${schoolId}`;
   const campusDialog = useQuickDialog("campuses", { school: { id: schoolId } });
   const buildingDialog = useQuickDialog("buildings", { school: { id: schoolId } });
   const roomDialog = useQuickDialog("rooms", { school: { id: schoolId } });
-  // Thêm nhân sự: người dùng chọn Loại (Giáo viên / Cán bộ) trong form; mặc định Giáo viên theo `STAFF_EXTRA.defaults`.
+  // Thêm nhân sự: chọn loại trong form, mặc định theo `STAFF_EXTRA.defaults`.
   const staffDialog = useQuickDialog("staff", { school: { id: schoolId } });
   const mayManageAccounts = useCan({ resource: "staff_accounts", action: "edit" }).data?.can ?? false;
   const mayAssign = useCan({ resource: "staff_assignments", action: "list" }).data?.can ?? false;
-  // Lớp học ít trường: thêm / xem / sửa trong hộp thoại, không rời màn trường. Bấm một lớp là
-  // xem chi tiết; nút Sửa trong đó mở form sửa (cùng khuôn với thêm mới).
+  // Lớp học thêm, xem, sửa trong hộp thoại.
   const classDialog = useQuickDialog("school_classes", { school: { id: schoolId } });
-  // Lớp học ở phòng nào: bảng hạng mục có cột "Lớp" — mở Phòng học tập là thấy phòng của lớp nào. Một trường vài chục
-  // lớp, đọc một lần.
+  const invalidateClasses = useInvalidate();
+  // Thêm, chuyển lớp, xoá học sinh làm sĩ số đổi nên đọc lại bảng lớp.
+  const studentDialog = useQuickDialog("students", { school: { id: schoolId } },
+    () => void invalidateClasses({ resource: "school_classes", invalidates: ["list", "many", "detail"] }));
+  const { id: workingYear } = useSchoolYear();
+  const { result: studentTotal } = useList<any>({
+    resource: "students",
+    filters: [...bySchool(schoolId), ...(workingYear != null ? [{ field: "schoolYear.id", operator: "eq" as const, value: workingYear }] : [])],
+    pagination: { pageSize: 1 },
+    queryOptions: { enabled: mayStudents },
+  });
+  // Lớp đang học ở phòng nào, cho cột "Lớp" của bảng hạng mục.
+  // Chỉ lấy lớp của năm học đang làm việc, vì lên lớp vẫn giữ phòng của lớp năm trước.
   const { result: classResult } = useList<any>({
     resource: "school_classes",
-    filters: bySchool(schoolId),
+    filters: [...bySchool(schoolId), ...(workingYear != null ? [{ field: "schoolYear.id", operator: "eq" as const, value: workingYear }] : [])],
     pagination: { pageSize: 500 },
+    queryOptions: { enabled: workingYear != null },
   });
   const classesByRoom = useMemo(() => {
     const map = new Map<number, string[]>();
     for (const c of classResult?.data ?? []) {
       if (c.room?.id == null) continue;
-      // Tên lớp ngắn (6A1), bỏ chữ "Lớp" đứng đầu — cột hẹp, tiêu đề cột đã ghi "Lớp".
+      // Bỏ chữ "Lớp" đứng đầu tên.
       map.set(c.room.id, [...(map.get(c.room.id) ?? []), String(c.name ?? "").replace(/^Lớp\s+/i, "")]);
     }
     return map;
   }, [classResult]);
   const withClasses = (cols: MiniColumn[]) => {
-    // Chỉ phòng học mới có lớp: phòng học chưa gán lớp ghi "Chưa có lớp"; kho, thư viện, phòng bộ môn để trống.
+    // Phòng học chưa gán lớp thì ghi "Chưa có lớp", phòng khác để trống.
     const col: MiniColumn = {
       header: "Lớp",
       cell: (r) => classesByRoom.get(r.id)?.join(", ")
-        ?? (r.roomType?.code === "PHONG_HOC" ? <span className="text-muted-foreground/70 text-xs">Chưa có lớp</span> : dash),
+        ?? (r.roomType?.systemKey === "PHONG_HOC" ? <span className="text-muted-foreground/70 text-xs">Chưa có lớp</span> : dash),
       className: "w-24",
     };
     return [...cols.slice(0, 2), col, ...cols.slice(2)];
@@ -463,23 +451,24 @@ export function SchoolFacilityTabs({
   const teamDialog = useQuickDialog("subject_teams", { school: { id: schoolId } });
   // Phần đang mở trong hai tab gộp. Bên gọi đưa giá trị cũ ("rooms", "teams"…) thì mở đúng phần đó.
   const [peoplePart, setPeoplePart] = usePersistentState<(typeof PEOPLE_PARTS)[number]["value"]>("explorer.peoplePart", "staff");
-  // "Thêm nhanh" (khối nhà): nút riêng cạnh nút thêm; hộp của nó do màn này mở.
+  // Hộp "Thêm nhanh" khối nhà.
   const [quickAdd, setQuickAdd] = useState<"buildings" | null>(null);
   const quickProps = (key: "buildings") => ({ open: quickAdd === key, onOpenChange: (o: boolean) => setQuickAdd(o ? key : null) });
   const quickMenu = (key: "buildings", label: string) => [{ label, short: "Thêm nhanh", icon: <ListPlus />, onSelect: () => setQuickAdd(key) }];
   const people = PEOPLE_PARTS.find((p) => p.value === tab)?.value ?? peoplePart;
-  // Cột trái của tab Cơ sở vật chất (như CSDL HCM): mục đang mở nhớ theo phiên; liên kết cũ (?tab=rooms…) vẫn mở đúng mục.
+  // Mục đang mở ở cột trái nhớ theo phiên. Liên kết cũ (?tab=rooms…) vẫn mở đúng mục.
   const [section, setSection] = usePersistentState<string>("explorer.facilitySection", "rooms");
   const legacy = ["info", "standard", "statistics"];
   const picked = tab === "classes" || FACILITY_PARTS.some((p) => p.value === tab) ? tab : section;
-  const sec = legacy.includes(picked) ? "rooms" : picked;
-  // Việc đang lọc danh sách hạng mục (từ "Cần hoàn thiện"); chọn mục khác ở cột trái là bỏ lọc.
+  // "students" là mục cũ ở cột trái, nay là tab riêng.
+  const sec = legacy.includes(picked) || picked === "students" ? "rooms" : picked;
+  // Việc đang lọc danh sách hạng mục (từ "Cần hoàn thiện"). Chọn mục khác ở cột trái thì bỏ lọc.
   const [todo, setTodo] = useState<FacilityTodoFilter | null>(null);
   const pickSection = (v: string) => { setTodo(null); setSection(v); onTab("facilities"); };
   const groupTitle = useFacilitySectionTitle(schoolId, sec);
   const groupId = sec.startsWith("g:") ? sec.slice(2) : null;
   const pickPeople = (v: typeof people) => { setPeoplePart(v); onTab("people"); };
-  // Một ô thả xuống cho cả phần (cán bộ / tổ) lẫn loại cán bộ — thay hai dải chọn đứng liền nhau (góp ý 12/11/2026).
+  // Một ô chọn cho cả phần (cán bộ, tổ) và loại cán bộ.
   const [staffType, setStaffType] = usePersistentState<"all" | "staff" | "teacher">("explorer.staffType", "all");
   const peopleValue = people === "teams" || people === "assignments" ? people : staffType;
   const peopleTop = (
@@ -498,6 +487,7 @@ export function SchoolFacilityTabs({
         ...(mayAssign ? [{ key: "assignments", label: "Phân công năm học" }] : []),
       ] }]} />
   );
+  const tabCounts: FacilityCounts & { students?: number } = { ...counts, students: mayStudents ? studentTotal?.total : undefined };
   return (
     <>
       {campusDialog.element}
@@ -505,11 +495,11 @@ export function SchoolFacilityTabs({
       {roomDialog.element}
       {staffDialog.element}
       {classDialog.element}
+      {mayStudents ? studentDialog.element : null}
       {teamDialog.element}
       <QuickAddBuildings schoolId={schoolId} onAddCampus={() => campusDialog.open()} {...quickProps("buildings")} />
-      {/* Dải tab đứng đầu màn (như thanh tab của phân hệ), rồi thẻ trường, rồi nội dung của tab trên một tấm. */}
       <Tabs value={active} onValueChange={onTab} className="gap-4">
-        {/* Dải tab và tên trường chung một hàng; hẹp thì tên xuống dòng dưới. */}
+        {/* Dải tab và tên trường chung một hàng, màn hẹp thì xuống dòng. */}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <TabsList>
           {tabs.map(({ value, label, icon: Icon, count }) => (
@@ -520,9 +510,9 @@ export function SchoolFacilityTabs({
             >
               <Icon className="size-4" />
               {label}
-              {count && counts?.[count] != null ? (
+              {count && tabCounts[count] != null ? (
                 <span className="bg-foreground/[0.06] text-muted-foreground group-data-[state=active]:bg-white/20 group-data-[state=active]:text-primary-foreground rounded-full px-1.5 text-[0.6875rem] font-medium tabular-nums transition-colors">
-                  {num.format(counts[count]!)}
+                  {num.format(tabCounts[count]!)}
                 </span>
               ) : null}
             </TabsTrigger>
@@ -558,7 +548,7 @@ export function SchoolFacilityTabs({
                   searchPlaceholder="Tìm theo mã hoặc tên..." createLabel="Thêm hạng mục"
                   onCreate={() => roomDialog.open(undefined, groupId === "none" ? undefined : { typeGroup: Number(groupId) })}
                   onOpen={(r) => roomDialog.view(r.id)} onEdit={(r) => roomDialog.open(r.id)} onDelete={roomDialog.remove} quickButtons choice={CATALOG_CHOICE} unit="hạng mục"
-                  // Chọn một nhóm bên trái vẫn gom theo khối nhà như "Tất cả hạng mục" (cùng cách nhóm đã chọn, nhớ chung).
+                  // Chọn một nhóm vẫn gom theo khối nhà như "Tất cả hạng mục".
                   views={ROOM_VIEWS} viewsLabel="cách nhóm" />
               ) : sec === "buildings" ? (
                 <MiniTable resource="buildings" path="/buildings" filters={bySchool(schoolId)} columns={buildingColumns} createQuery={q} emptyText="Chưa có khối nhà nào." onCreate={() => buildingDialog.open()} onOpen={(r) => buildingDialog.view(r.id)} onEdit={(r) => buildingDialog.open(r.id)}
@@ -575,12 +565,18 @@ export function SchoolFacilityTabs({
                   onCreate={() => roomDialog.open()} onOpen={(r) => roomDialog.view(r.id)} onEdit={(r) => roomDialog.open(r.id)} onDelete={roomDialog.remove}
                   quickButtons
                   top={todo ? <TodoChip title={todo.title} onClear={() => setTodo(null)} /> : undefined}
-                  // Đang lọc theo một việc: danh sách phẳng (nhóm theo khối nhà / loại tự đọc lại toàn bộ, không theo lọc).
+                  // Đang lọc theo một việc thì dùng danh sách phẳng, vì các cách nhóm không theo bộ lọc này.
                   views={todo ? undefined : ROOM_VIEWS} viewsLabel="cách nhóm" choice={CATALOG_CHOICE} unit="hạng mục" />
               )}
             </div>
           </div>
         </TabsContent>
+        {mayStudents ? (
+          <TabsContent value="students" className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-3">
+            <StudentBoard schoolId={schoolId} onCreate={() => studentDialog.open()} onOpen={(id) => studentDialog.view(id)}
+              onEdit={(id) => studentDialog.open(id)} onDelete={studentDialog.remove} />
+          </TabsContent>
+        ) : null}
         <TabsContent value="people" className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-3">
           {people === "staff" ? (
             <>

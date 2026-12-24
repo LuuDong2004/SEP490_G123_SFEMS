@@ -5,39 +5,25 @@ import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.shared.security.AdminPortalPolicy;
 import java.time.Instant;
 
-/**
- * The signed-in identity, as {@code GET /auth/me} and every token response
- * report it.
- *
- * <p>Identity only: who the account is, not what it may do. Roles and
- * permissions are a separate payload behind a separate endpoint
- * ({@link AuthoritiesResponse}, {@code GET /auth/permissions}), for the same
- * reason they are no longer stamped into the access token — they grow with the
- * permission model, and the things that read an identity (an account menu, a
- * profile header) do not need them.
- *
- * <p>Narrower than the user resource's own response and declared separately
- * rather than imported: this is the shape of "who am I", and widening what an
- * administrator can see about somebody else should not widen it.
- */
+/** Thông tin tài khoản đang đăng nhập. Vai và quyền nằm ở {@link AuthoritiesResponse}. */
 public record CurrentUserResponse(
         Long id,
         String username,
         String email,
         String fullName,
-        /** Loại tài khoản — khung giao diện người dùng được vào (docs/kien-truc/11). */
+        /** Loại tài khoản, quyết định khung giao diện được vào. */
         UserType userType,
-        /** Đã bật lớp xác thực thứ hai (mã qua email) chưa. */
+        /** Đã bật xác thực qua email chưa. */
         boolean secondFactor,
-        /** Lần đổi mật khẩu gần nhất — màn hình nhắc đổi khi quá lâu. */
+        /** Lần đổi mật khẩu gần nhất, để giao diện nhắc đổi khi quá lâu. */
         Instant passwordChangedAt,
         /**
-         * Tài khoản quản trị chưa có lớp thứ hai trong khi cổng Admin bắt buộc: mọi API khác {@code /api/auth/**} trả
-         * 403 tới khi bật — màn hình đưa thẳng tới bước bật.
+         * Tài khoản quản trị chưa bật xác thực qua email trong khi cổng quản trị bắt buộc. Khi đó mọi API ngoài
+         * {@code /api/auth/**} trả 403, giao diện đưa thẳng tới bước bật.
          */
         boolean mfaSetupRequired) {
 
-    /** @param adminPortal luật cổng Admin — để biết tài khoản này còn phải bật lớp thứ hai không */
+    /** @param adminPortal luật cổng quản trị, để biết tài khoản còn phải bật xác thực qua email không */
     public static CurrentUserResponse from(User user, AdminPortalPolicy adminPortal) {
         boolean secondFactor = user.isMfaEmail();
         return new CurrentUserResponse(

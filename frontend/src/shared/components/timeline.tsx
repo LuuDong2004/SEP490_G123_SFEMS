@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-/** Màu của chấm biểu tượng — theo họ màu trạng thái của giao diện (`*-subtle` / `*-text`). */
+/** Màu của chấm biểu tượng. */
 const TONES = {
   info: "bg-info-subtle text-info-text",
   success: "bg-success-subtle text-success-text",
@@ -13,25 +13,20 @@ const TONES = {
 export type TimelineTone = keyof typeof TONES;
 
 /**
- * Dòng thời gian dùng chung — quá trình duyệt của phiếu, lịch sử của tài sản. Mỗi mục là hai cột: chấm
- * biểu tượng trên một đường nối dọc, và nội dung. Đường nối là một phần tử trong cột trái chứ không
- * phải viền của cả danh sách, nên chấm luôn nằm đúng trên đường và không đè lên chữ dù hộp chứa đệm
- * bao nhiêu.
+ * Dòng thời gian dùng chung cho quá trình duyệt phiếu và lịch sử thiết bị. Đường nối nằm trong cột trái của
+ * từng mục.
  */
 export function Timeline({ children, className }: { children: ReactNode; className?: string }) {
   return <ol className={cn("flex flex-col", className)}>{children}</ol>;
 }
 
-/**
- * Một mục: hàng đầu là VIỆC đã xảy ra (đậm) và thời điểm (sát mép phải, cùng một cột ở mọi mục để mắt
- * lướt dọc được); dưới là ai làm, rồi phần riêng của mục (lời nhắn, giá trị đổi).
- */
+/** Một mục: việc đã xảy ra và thời điểm, người làm, rồi nội dung riêng (lời nhắn, giá trị đổi). */
 export function TimelineItem({ icon, tone = "neutral", title, time, by, children }: {
   icon: ReactNode;
   tone?: TimelineTone;
   title: ReactNode;
   time?: ReactNode;
-  /** Người làm — dòng thứ hai, nhạt hơn tiêu đề. */
+  /** Người làm. */
   by?: ReactNode;
   children?: ReactNode;
 }) {

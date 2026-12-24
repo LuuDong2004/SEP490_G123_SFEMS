@@ -9,9 +9,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/**
- * Ô chọn của phần chứng từ có mục "Khác" để gõ tay.
- */
+/** Ô chọn của phần chứng từ có mục "Khác" để gõ tay. */
 class VoucherFormsOtherTest {
 
     private final VoucherForms forms = new VoucherForms(null);
@@ -40,7 +38,8 @@ class VoucherFormsOtherTest {
     @Test
     void enumFieldsAreOpen() {
         assertThat(field("inventory_sessions", "inventoryType")).containsEntry("other", true);
-        assertThat(field("inventory_sessions", "proposedAction")).containsEntry("other", true);
+        assertThat(field("inventory_sessions", "councilChair")).containsEntry("other", true);
+        assertThat(field("inventory_sessions", "councilSecretary")).containsEntry("other", true);
     }
 
     @Test
@@ -52,7 +51,19 @@ class VoucherFormsOtherTest {
 
     @Test
     void openEnumTextIsBounded() {
-        assertThatThrownBy(() -> forms.line("inventory_sessions", Map.of("proposedAction", "x".repeat(300)), 1L, 1))
+        assertThatThrownBy(() -> forms.header("inventory_sessions", Map.of("inventoryType", "x".repeat(300)), null, 1L))
+                .isInstanceOf(FieldValidationException.class);
+    }
+
+    /** Họ tên gõ tay ở mục "Khác" của ô cán bộ được giữ lại và gọn khoảng trắng, chuỗi không phải họ tên bị chặn. */
+    @Test
+    void staffOtherKeepsTypedPersonName() {
+        String json = forms.header("inventory_sessions",
+                Map.of("councilSecretary", Map.of("name", "  Trần   Thị B ", "other", true)), null, 1L);
+        assertThat(VoucherForms.read(json).get("councilSecretary"))
+                .isEqualTo(Map.of("name", "Trần Thị B", "other", true));
+        assertThatThrownBy(() -> forms.header("inventory_sessions",
+                Map.of("councilChair", Map.of("name", "@@123", "other", true)), null, 1L))
                 .isInstanceOf(FieldValidationException.class);
     }
 }

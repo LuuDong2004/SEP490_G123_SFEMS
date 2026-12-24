@@ -22,9 +22,8 @@ export function EditView({ children, className }: EditViewProps) {
       className={cn(
         "flex flex-col",
         "gap-4",
-        // Screen entrance. Lives here rather than on a route wrapper so
-        // it fires when a screen actually mounts — opening a route dialog
-        // over a list leaves the list, and its animation, alone.
+        // Hiệu ứng vào màn đặt ở đây để chỉ chạy khi màn được mount, mở hộp thoại trên danh sách thì danh sách
+        // không chạy lại.
         "screen-enter screen-enter-stagger",
         className
       )}
@@ -35,11 +34,11 @@ export function EditView({ children, className }: EditViewProps) {
 }
 
 type EditViewHeaderProps = PropsWithChildren<{
-  /** Nút quay lại đi tới đâu — mặc định lùi lịch sử trình duyệt; form phiếu ghi tăng về danh sách. */
+  /** Hàm của nút quay lại, mặc định lùi lịch sử trình duyệt. */
   onBack?: () => void;
   resource?: string;
   title?: string;
-  /** Cạnh tiêu đề: trạng thái, bước của phiếu… — nhỏ, cùng hàng. */
+  /** Nội dung nhỏ cạnh tiêu đề: trạng thái, bước của phiếu. */
   meta?: React.ReactNode;
   wrapperClassName?: string;
   headerClassName?: string;
@@ -67,9 +66,7 @@ export const EditViewHeader = ({
 
   const resourceName = resource?.name ?? identifier;
 
-  // Singular, like `ShowViewHeader` and unlike `ListViewHeader`: this screen is
-  // about the one record being edited, not about the collection. The plural it
-  // used to ask for went unnoticed only because no page rendered this header.
+  // Tên số ít vì màn này làm việc với một bản ghi.
   const title =
     titleFromProps ??
     translate(
@@ -85,7 +82,7 @@ export const EditViewHeader = ({
       <div
         className={cn(
           "flex",
-          // Không đủ chỗ cho cả tiêu đề lẫn nút thì nút xuống hàng dưới, không bóp tiêu đề.
+          // Không đủ chỗ thì nút xuống hàng dưới.
           "flex-wrap",
           "gap-x-1 gap-y-2",
           "items-center",

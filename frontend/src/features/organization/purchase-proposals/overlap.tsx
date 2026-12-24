@@ -8,12 +8,7 @@ import { cn } from "@/shared/lib/utils";
 import type { ProposalOverlap } from "@/domains/procurement/types";
 import { voucherStatusText } from "@/domains/voucher/types";
 
-/**
- * Thiết bị đã có trong đề xuất khác. Chỉ CẢNH BÁO, không chặn: trường có lý do xin thêm (phiếu
- * trước bị cắt số lượng…), và người duyệt thấy cùng lời nhắc để quyết duyệt hay trả lại.
- */
-
-/** Theo thiết bị: những đề xuất còn hiệu lực KHÁC của trường đang xin nó. */
+/** Theo thiết bị: các đề xuất còn hiệu lực khác của trường đang xin nó. Chỉ để cảnh báo, không chặn. */
 export type OverlapIndex = Map<number, ProposalOverlap[]>;
 
 export function useProposalOverlaps(schoolId: number | null | undefined, excludeId?: number, enabled = true) {
@@ -43,7 +38,7 @@ export const overlapQuantity = (list: ProposalOverlap[] | undefined) => (list ??
 
 export const overlapName = (o: ProposalOverlap) => o.code ?? `phiếu nháp #${o.proposalId}`;
 
-/** "MS-2026-00003 (1 Bộ, chờ lãnh đạo trường duyệt)" — một phiếu trong câu cảnh báo. */
+/** Một phiếu trong câu cảnh báo, ví dụ "MS-2026-00003 (1 Bộ, chờ lãnh đạo trường duyệt)". */
 function OverlapLink({ o, newTab }: { o: ProposalOverlap; newTab?: boolean }) {
   const state = voucherStatusText(o.status, o.approvalStep, o.returned).toLowerCase();
   return (
@@ -59,8 +54,8 @@ function OverlapLink({ o, newTab }: { o: ProposalOverlap; newTab?: boolean }) {
 }
 
 /**
- * Dòng chữ vàng dưới một thiết bị: "Đã có trong MS-2026-00003 (1 Bộ, chờ duyệt)". `newTab` trên form, để
- * mở phiếu kia không làm mất phiếu đang lập. `duplicateOf`: cùng thiết bị đã có ở dòng khác của chính phiếu này.
+ * Dòng cảnh báo dưới một thiết bị, ví dụ "Đã có trong MS-2026-00003 (1 Bộ, chờ duyệt)".
+ * `newTab`: mở tab mới để không mất phiếu đang lập. `duplicateOf`: thiết bị đã có ở dòng khác của chính phiếu này.
  */
 export function OverlapNote({ list, duplicateOf, newTab, className }: {
   list: ProposalOverlap[] | undefined;
@@ -90,7 +85,7 @@ export function OverlapNote({ list, duplicateOf, newTab, className }: {
   );
 }
 
-/** Thẻ bên phải của form: "2 thiết bị đã có trong đề xuất khác" — chỉ nhắc, nút Trình vẫn bấm được. */
+/** Thẻ nhắc ở bên phải form: "2 thiết bị đã có trong đề xuất khác". Vẫn trình được. */
 export function OverlapSummary({ count }: { count: number }) {
   if (!count) return null;
   return (

@@ -14,36 +14,37 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tổng hợp chênh lệch kiểm kê: một biên bản theo phòng (kho là phòng loại kho, chưa xếp phòng cũng tính là kho) và
- * theo môn học của thiết bị; một đợt theo trường.
- *
- * <p>Đếm theo sổ (phòng ghi trên sổ lúc lập phiếu), cùng định nghĩa với {@code InventoryLine.discrepancies}: không
- * thấy → thiếu; thấy ở phòng khác → sai vị trí.
+ * Tổng hợp chênh lệch kiểm kê theo phòng và môn của một biên bản, hoặc theo trường của một đợt.
+ * Cách đếm phải khớp {@code InventoryLine.discrepancies}. LEFT JOIN thiết bị vì hồ sơ đã Mất có thể bị xoá sau khi
+ * duyệt.
  */
 @Service
 @Transactional(readOnly = true)
 public class InventoryDiscrepancies {
 
-    /** Một nhóm: phòng, môn hoặc trường. {@code storeroom} chỉ có nghĩa khi nhóm theo phòng. */
+    /** Số đếm của một nhóm (phòng, môn hoặc trường). {@code storeroom} chỉ dùng khi nhóm theo phòng. */
     public record Row(Long id, String name, boolean storeroom, int total, int checked, int matched, int missing,
-            int wrongRoom) {
+            int wrongRoom, int wrongCondition) {
     }
 
     public record SessionBreakdown(List<Row> rooms, List<Row> subjects) {
     }
 
-    /** Một trường trong đợt: biên bản của trường (nếu người xem mở được) và số chênh lệch của nó. */
+    /** Một trường trong đợt, biên bản của trường (nếu người xem mở được) và số chênh lệch. */
     public record SchoolRow(Long schoolId, String schoolCode, String schoolName, Long sessionId, String sessionCode,
             String status, Row counts, int surplus) {
     }
 
     private static final String LINES = """
             SELECT l.session_id, l.expected_room_id AS room_id, r.name AS room_name,
-                   (r.id IS NULL OR rt.code = 'KHO') AS storeroom,
+                   (r.id IS NULL OR rt.system_key = 'KHO') AS storeroom,
                    c.subject_id, sj.name AS subject_name, l.found,
-                   COALESCE(l.found AND l.expected_room_id IS DISTINCT FROM l.found_room_id, FALSE) AS wrong_room
+                   COALESCE(l.found AND l.expected_room_id IS DISTINCT FROM l.found_room_id, FALSE) AS wrong_room,
+                   COALESCE(l.found AND l.found_condition IS NOT NULL
+                            AND l.found_condition IS DISTINCT FROM l.expected_condition, FALSE) AS wrong_condition,
+                   COALESCE(l.found AND l.counted_quantity < l.expected_quantity, FALSE) AS shortage
             FROM inventory_lines l
-            JOIN equipment e ON e.id = l.equipment_id
+            LEFT JOIN equipment e ON e.id = l.equipment_id
             LEFT JOIN equipment_catalogs c ON c.id = e.catalog_id
             LEFT JOIN subjects sj ON sj.id = c.subject_id
             LEFT JOIN rooms r ON r.id = l.expected_room_id
@@ -52,9 +53,10 @@ public class InventoryDiscrepancies {
 
     private static final String COUNTS = """
             COUNT(*) AS total, COUNT(found) AS checked,
-            COUNT(*) FILTER (WHERE found AND NOT wrong_room) AS matched,
+            COUNT(*) FILTER (WHERE found AND NOT wrong_room AND NOT wrong_condition AND NOT shortage) AS matched,
             COUNT(*) FILTER (WHERE found = FALSE) AS missing,
-            COUNT(*) FILTER (WHERE wrong_room) AS wrong_room
+            COUNT(*) FILTER (WHERE wrong_room) AS wrong_room,
+            COUNT(*) FILTER (WHERE wrong_condition) AS wrong_condition
             """;
 
     private final InventorySessionService sessions;
@@ -70,7 +72,7 @@ public class InventoryDiscrepancies {
         this.jdbc = jdbc;
     }
 
-    /** Chênh lệch của một biên bản theo phòng và theo môn. Đọc biên bản qua phạm vi đọc trước. */
+    /** Chênh lệch của một biên bản theo phòng và theo môn. */
     public SessionBreakdown session(Long id) {
         sessions.get(id);
         List<Row> rooms = jdbc.query("SELECT room_id, room_name, storeroom, " + COUNTS
@@ -89,10 +91,7 @@ public class InventoryDiscrepancies {
         return new SessionBreakdown(rooms, subjects);
     }
 
-    /**
-     * Chênh lệch theo trường của một đợt. Cùng danh sách trường với bảng tiến độ ({@code progress}); số chỉ có ở biên
-     * bản người xem mở được — Sở / UBND không xem số của biên bản còn ở bàn hiệu trưởng.
-     */
+    /** Chênh lệch theo trường của một đợt. Biên bản người xem không mở được thì không có số. */
     public List<SchoolRow> campaign(Long id) {
         List<ProgressRow> schools = campaigns.progress(id).schools();
         List<Long> ids = schools.stream().filter(ProgressRow::canOpen).map(ProgressRow::sessionId)
@@ -130,6 +129,6 @@ public class InventoryDiscrepancies {
 
     private static Row row(ResultSet rs, Long id, String name, boolean storeroom) throws SQLException {
         return new Row(id, name, storeroom, rs.getInt("total"), rs.getInt("checked"), rs.getInt("matched"),
-                rs.getInt("missing"), rs.getInt("wrong_room"));
+                rs.getInt("missing"), rs.getInt("wrong_room"), rs.getInt("wrong_condition"));
     }
 }

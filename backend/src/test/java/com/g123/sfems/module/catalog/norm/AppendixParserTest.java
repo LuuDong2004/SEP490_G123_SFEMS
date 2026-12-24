@@ -13,10 +13,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 
-/**
- * Đọc phụ lục thông tư từ Word: ô gộp, dòng tiêu đề nhóm, cột GV / HS, các kiểu ghi số lượng, và câu "tính cho
- * 01 phòng học bộ môn" ở GHI CHÚ CUỐI BẢNG (THPT) — chỗ bộ sinh cũ bỏ sót làm 300 dòng THPT thành "cả trường".
- */
+/** Đọc phụ lục thông tư từ Word: ô gộp, dòng nhóm, cột GV và HS, cách ghi số lượng, ghi chú cuối bảng. */
 class AppendixParserTest {
 
     @Test
@@ -44,12 +41,13 @@ class AppendixParserTest {
         assertThat(hood.description()).isEqualTo("Tủ kín\nCó quạt hút");
 
         assertThat(rows.get(1).normBasis()).isEqualTo(NormBasis.PER_TEACHER);
-        assertThat(rows.get(2).normBasis()).isEqualTo(NormBasis.PER_STUDENT);
+        // Trong mục "tính cho 01 phòng học bộ môn", "01/6HS" là mỗi nhóm 6 em của phòng đó.
+        assertThat(rows.get(2).normBasis()).isEqualTo(NormBasis.PER_ROOM_STUDENT);
         assertThat(rows.get(2).basisSize()).isEqualTo(6);
         assertThat(rows.get(3).normBasis()).isEqualTo(NormBasis.PER_CLASS);
         assertThat(rows.get(3).minQuantity()).isEqualByComparingTo("2");
         assertThat(rows.get(3).gradeLevels()).isEqualTo("10,11");
-        // "Bộ" không có số: không đoán.
+        // "Bộ" không kèm số thì để trống, không đoán.
         assertThat(rows.get(4).minQuantity()).isNull();
         assertThat(rows.get(4).normBasis()).isNull();
         assertThat(rows.get(4).quantityText()).isEqualTo("Bộ");
@@ -70,10 +68,11 @@ class AppendixParserTest {
         assertThat(AppendixParser.parseQty("01 bộ (hoặc chiếc)/5 lớp", false).size()).isEqualTo(5);
         assertThat(AppendixParser.parseQty("02/ trường", true).basis()).isEqualTo(NormBasis.PER_SCHOOL);
         assertThat(AppendixParser.parseQty("01/PHBM", false).basis()).isEqualTo(NormBasis.PER_ROOM);
+        // Trong mục "tính cho 01 phòng học bộ môn" thì tính theo phòng, ngoài mục đó tính theo học sinh.
+        assertThat(AppendixParser.parseQty("01/HS", true).basis()).isEqualTo(NormBasis.PER_ROOM_STUDENT);
+        assertThat(AppendixParser.parseQty("01/HS", false).basis()).isEqualTo(NormBasis.PER_STUDENT);
         assertThat(AppendixParser.parseQty("Hỗ trợ giáo viên thực hiện dạy học ngoại ngữ.", false).min()).isNull();
     }
-
-    // ------------------------------------------------------------------ dựng tệp .docx nhỏ
 
     private static byte[] docx(boolean withNote) throws IOException {
         String body = p("DANH MỤC")
@@ -122,7 +121,7 @@ class AppendixParserTest {
                 + "</w:tc>";
     }
 
-    /** Một dòng thiết bị; {@code descXml} là các đoạn của ô mô tả. */
+    /** Một dòng thiết bị. {@code descXml} là các đoạn văn của ô mô tả. */
     private static String row(String tt, String topic, String name, String purpose, String descXml, String gv,
             String hs, String unit, String qty, String note) {
         return "<w:tr>" + tc(tt, 1, null) + tc(topic, 1, null) + tc(name, 1, null) + tc(purpose, 1, null)

@@ -36,7 +36,6 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        // Nền phía sau tối nhẹ và mờ đi (kiểu iOS) thay vì một lớp đen đặc.
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/35 backdrop-blur-[3px] duration-300",
         className
       )}
@@ -46,23 +45,22 @@ function DialogOverlay({
 }
 
 /**
- * Cỡ hộp thoại, không đổi theo lượng dữ liệu: ít thì còn chỗ trống, nhiều thì cuộn bên trong, hàng nút luôn ở đáy (`.dialog-fixed`
- * trong `styles/index.css`). `sm` cho hộp chỉ có vài ô (rộng cố định, cao vừa nội dung vì số ô đổi theo vai: cao cố định sẽ dư khoảng trống), `form` cho form và hộp xem (`formFit`: cùng bề rộng, cao vừa nội dung — form nhiều ô cần thấy hết không cuộn), `picker` cho hộp chọn (tìm rồi bấm một dòng), `wide` cho phiếu và hộp xem nhiều cột; `auto` chỉ cho hộp hỏi nhanh và
- * công cụ có khung riêng (quét mã, cắt ảnh, xem tệp).
+ * Cỡ hộp thoại, không đổi theo lượng dữ liệu: nhiều thì cuộn bên trong, hàng nút luôn ở đáy (`.dialog-fixed`
+ * trong `styles/index.css`). `sm` cho hộp vài ô, `form` cho form và hộp xem, `picker` cho hộp chọn, `wide`
+ * cho phiếu và hộp nhiều cột, `auto` cho hộp hỏi nhanh và công cụ có khung riêng (cắt ảnh, xem tệp).
  */
 const DIALOG_SIZES = {
   sm: "dialog-fixed max-h-[92dvh] sm:max-w-lg",
   form: "dialog-fixed h-[min(40rem,92dvh)] sm:max-w-3xl",
-  // Bề rộng như `form`, cao vừa nội dung: form nhiều ô (phòng) xếp đủ trên một màn, không cuộn, không dư khoảng trống.
+  // Rộng như `form`, cao theo nội dung.
   formFit: "dialog-fixed max-h-[92dvh] sm:max-w-3xl",
-  // Form nhiều ô (phòng): rộng hơn để xếp 4 cột — đủ ô trên MỘT màn, không cuộn.
+  // Rộng hơn `form` để xếp 4 cột, cho form nhiều ô như phòng.
   formWide: "dialog-fixed max-h-[92dvh] sm:max-w-5xl",
-  // Rộng như `formWide`, CAO CỐ ĐỊNH: hộp xem có tab (phòng) — chuyển tab hộp không co lại theo nội dung. Cao bằng
-  // hộp Thêm / Sửa phòng (gần kín màn) để tab Thông tin thấy hết các ô, không cuộn.
+  // Rộng như `formWide`, chiều cao cố định để chuyển tab thì hộp không đổi cỡ.
   formWideFixed: "dialog-fixed h-[min(52rem,92dvh)] sm:max-w-5xl",
   picker: "dialog-fixed h-[min(35rem,92dvh)] sm:max-w-[min(56rem,calc(100vw-4rem))]",
   wide: "dialog-fixed h-[min(50rem,92dvh)] sm:max-w-[min(80rem,calc(100vw-4rem))]",
-  // Rộng như `wide`, cao vừa nội dung: form hai cột (thêm / sửa trường) không dư khoảng trống dưới đáy.
+  // Rộng như `wide`, cao theo nội dung.
   wideFit: "dialog-fixed max-h-[92dvh] sm:max-w-[min(80rem,calc(100vw-4rem))]",
   auto: "",
 };
@@ -83,7 +81,6 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          // Hộp bo góc lớn, bóng mềm sâu; mở ra phóng nhẹ + trồi lên + hơi nảy (đường cong vượt đà), đóng thì thu nhanh.
           "bg-background outline-none fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] grid-cols-[minmax(0,1fr)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border p-6 sm:max-w-lg",
           "shadow-[0_24px_60px_-16px_rgb(0_0_0/.35),0_0_0_1px_rgb(0_0_0/.03)]",
           "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.94] data-[state=open]:slide-in-from-bottom-3 data-[state=open]:duration-300 data-[state=open]:ease-[cubic-bezier(.2,.9,.3,1.15)]",

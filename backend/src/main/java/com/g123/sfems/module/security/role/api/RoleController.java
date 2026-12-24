@@ -25,13 +25,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code /api/roles} — the {@code roles} resource of the admin UI.
- *
- * <p>Each endpoint declares the permission it needs on the method rather than
- * in the security configuration, so the rule and the thing it guards cannot end
- * up in different files at different times.
- */
+/** API vai trò {@code /api/roles}: danh sách, xem, tạo, sửa, xoá. */
 @RestController
 @RequestMapping("/api/roles")
 public class RoleController {
@@ -42,7 +36,7 @@ public class RoleController {
         this.service = service;
     }
 
-    /** Serves both {@code getList} and {@code getMany}, as elsewhere. */
+    /** Danh sách có phân trang. Có tham số {@code ids} thì trả đúng các vai đó, không phân trang. */
     @GetMapping
     @PreAuthorize("hasAuthority('" + Permissions.ROLES_READ + "')")
     public ResponseEntity<List<RoleResponse>> list(@RequestParam MultiValueMap<String, String> query) {
@@ -75,18 +69,14 @@ public class RoleController {
                 .body(RoleResponse.from(created));
     }
 
-    /**
-     * {@code PATCH} is what the data provider sends by default; {@code PUT} is
-     * mapped to the same handler so the resource is also usable from clients
-     * that only speak full replacement.
-     */
+    /** Sửa vai. Nhận cả PATCH (giao diện gửi) và PUT. */
     @RequestMapping(value = "/{id}", method = {RequestMethod.PATCH, RequestMethod.PUT})
     @PreAuthorize("hasAuthority('" + Permissions.ROLES_WRITE + "')")
     public RoleResponse update(@PathVariable Long id, @Valid @RequestBody RolePatchRequest request) {
         return RoleResponse.from(service.update(id, request));
     }
 
-    /** Echoes the deleted row — the data provider parses the response body. */
+    /** Trả lại dòng vừa xoá vì giao diện đọc nội dung phản hồi của lệnh DELETE. */
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('" + Permissions.ROLES_DELETE + "')")
     public RoleResponse delete(@PathVariable Long id) {

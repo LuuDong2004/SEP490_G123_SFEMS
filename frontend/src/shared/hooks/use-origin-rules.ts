@@ -5,13 +5,12 @@ import { useMemo } from "react";
 import { kyInstance } from "@/shared/api/data";
 import type { OriginRule } from "@/domains/equipment/types";
 
-export type OriginOption = { id: number; code: string; name: string };
+/** `systemKey` là tên luật (MUA_SAM, PHAN_BO), `code` là mã hiển thị (NG001). */
+export type OriginOption = { id: number; code: string; name: string; systemKey?: string };
 
 /**
- * Sáu nguồn hình thành (danh mục cố định) và luật của từng nguồn. Hai lần đọc, đều giữ lâu trong bộ
- * đệm: danh mục gần như không đổi, luật thì chỉ đổi khi máy chủ được triển khai lại.
- *
- * `ruleOf(id)` nhận ID của dòng danh mục (thứ form và bản ghi mang), trả luật theo mã của dòng đó.
+ * Các nguồn hình thành và luật của từng nguồn, giữ lâu trong bộ đệm vì gần như không đổi.
+ * `ruleOf(id)` nhận id của dòng danh mục và trả luật của dòng đó.
  */
 export function useOriginRules(enabled = true) {
   const { result } = useList<OriginOption>({
@@ -32,7 +31,7 @@ export function useOriginRules(enabled = true) {
     const byCode = new Map(rules.map((r) => [r.code, r]));
     const ruleOf = (id: unknown): OriginRule | undefined => {
       const origin = origins.find((o) => String(o.id) === String(id ?? ""));
-      return origin ? byCode.get(origin.code) : undefined;
+      return origin?.systemKey ? byCode.get(origin.systemKey) : undefined;
     };
     return { origins, rules, ruleOf };
   }, [result, data]);

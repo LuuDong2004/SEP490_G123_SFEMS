@@ -29,10 +29,7 @@ type ThemeToggleProps = {
   className?: string;
 };
 
-/**
- * Single-button mode cycle: light → dark → system → light.
- * The three icons are stacked and cross-faded so the button never reflows.
- */
+/** Nút đổi vòng chế độ: sáng, tối, theo máy. Ba biểu tượng xếp chồng và mờ dần nên nút không đổi cỡ. */
 export function ThemeToggle({ className }: ThemeToggleProps) {
   const { mode, setMode } = useTheme();
   const t = useTranslate();

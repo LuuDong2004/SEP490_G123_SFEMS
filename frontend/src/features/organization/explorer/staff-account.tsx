@@ -17,22 +17,22 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Vai phía trường cấp ở lối này (vai loại trường, docs/kien-truc/11 §11). */
+/** Các vai phía trường cấp được ở đây. */
 const ROLES = [
   { code: "SCHOOL_STAFF", label: "Cán bộ thiết bị (CSVC)" },
   { code: "SCHOOL_LEADER", label: "Lãnh đạo trường" },
 ];
 
-/** Vai mặc định theo chức vụ — như `StaffAccountService.defaultRole`; chức vụ khác phải chọn. */
+/** Vai mặc định theo chức vụ, giống `StaffAccountService.defaultRole`. Chức vụ khác phải chọn. */
 function defaultRole(staff: any) {
   if (staff.position === "HIEU_TRUONG" || staff.position === "PHO_HIEU_TRUONG") return "SCHOOL_LEADER";
   return staff.position === "CAN_BO_THIET_BI" ? "SCHOOL_STAFF" : "";
 }
 
-/** `invitedEmail`: email (đã che) đã nhận thư mời tự đặt mật khẩu — máy chủ gửi khi cán bộ có email. */
+/** `invitedEmail`: email (đã che) nhận thư mời tự đặt mật khẩu, có khi cán bộ có email. */
 export type Issued = { userId: number; username: string; role: string | null; temporaryPassword: string; invitedEmail?: string | null };
 
-/** Hiện tên đăng nhập + mật khẩu tạm MỘT lần, có nút chép. */
+/** Hiện tên đăng nhập và mật khẩu tạm một lần, có nút chép. */
 export function CredentialsDialog({ issued, name, onClose }: { issued: Issued | null; name: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const text = issued ? `Tên đăng nhập: ${issued.username}\nMật khẩu: ${issued.temporaryPassword}` : "";
@@ -77,9 +77,8 @@ export function CredentialsDialog({ issued, name, onClose }: { issued: Issued | 
 }
 
 /**
- * Ô "Tài khoản" của một dòng cán bộ: đã cấp thì tên đăng nhập + trạng thái + đặt lại mật khẩu /
- * khoá; chưa cấp thì nút "Cấp tài khoản" (với người có `staff_accounts:write`). Mọi nút chặn sự
- * kiện lan lên dòng — bấm dòng là mở hồ sơ cán bộ.
+ * Ô "Tài khoản" của một dòng cán bộ. Đã cấp thì hiện tên đăng nhập, trạng thái, đặt lại mật khẩu, khoá.
+ * Chưa cấp thì hiện nút "Cấp tài khoản" cho người có quyền `staff_accounts:write`.
  */
 export function StaffAccountCell({ staff }: { staff: any }) {
   const canManage = useCan({ resource: "staff_accounts", action: "edit" }).data?.can ?? false;
@@ -98,7 +97,7 @@ export function StaffAccountCell({ staff }: { staff: any }) {
     setBusy(true);
     try {
       const res = await kyInstance.post(`staff/${staff.id}/account${path}`, json === undefined ? undefined : { json }).json<any>();
-      invalidate({ resource: "staff", invalidates: ["list", "detail"] });
+      void invalidate({ resource: "staff", invalidates: ["list", "detail"] });
       return res;
     } catch (e) {
       notify?.({ type: "error", message: await errorMessage(e) });
@@ -108,13 +107,14 @@ export function StaffAccountCell({ staff }: { staff: any }) {
     }
   }
 
+  // Chỉ chặn cú bấm nổi lên dòng bảng (bấm dòng là mở hồ sơ).
   const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   if (account) {
     const active = account.status === "active";
-    // Một biểu tượng: xanh = đang dùng được, xám = đã khoá. Bấm mở ô nhỏ: tên đăng nhập và thao tác.
+    // Biểu tượng xanh là đang dùng được, xám là đã khoá. Bấm để mở tên đăng nhập và các thao tác.
     return (
-      <div className="flex justify-center" onClick={stop}>
+      <div role="presentation" className="flex justify-center" onClick={stop}>
         <Popover>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -162,7 +162,9 @@ export function StaffAccountCell({ staff }: { staff: any }) {
     );
   }
 
-  if (!canManage) {
+  // Cán bộ đã nghỉ thì không cấp tài khoản, chỉ báo.
+  const left = staff?.active === false;
+  if (!canManage || left) {
     return (
       <div className="flex justify-center">
         <Tooltip>
@@ -171,14 +173,14 @@ export function StaffAccountCell({ staff }: { staff: any }) {
               <UserMinus className="size-4" />
             </span>
           </TooltipTrigger>
-          <TooltipContent>Chưa có tài khoản</TooltipContent>
+          <TooltipContent>{left ? "Chưa có tài khoản · cán bộ đã nghỉ, không cấp được" : "Chưa có tài khoản"}</TooltipContent>
         </Tooltip>
       </div>
     );
   }
 
   return (
-    <div className="flex justify-center" onClick={stop}>
+    <div role="presentation" className="flex justify-center" onClick={stop}>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Cấp tài khoản" className="text-primary" onClick={() => setCreating(true)}>
@@ -197,11 +199,13 @@ export function StaffAccountCell({ staff }: { staff: any }) {
             <div className="grid gap-2">
               <Label>Vai trò</Label>
               <Select value={role} onValueChange={setRole}>
-                <SelectTrigger className="w-full"><SelectValue placeholder="Vui lòng chọn vai trò" /></SelectTrigger>
+                <SelectTrigger className="w-full" aria-invalid={!role ? true : undefined}><SelectValue placeholder="Chọn vai trò" /></SelectTrigger>
                 <SelectContent>
                   {ROLES.map((r) => <SelectItem key={r.code} value={r.code}>{r.label}</SelectItem>)}
                 </SelectContent>
               </Select>
+              {/* MSG01 khi chức vụ không tự chọn được vai trò (HT-07 3a) */}
+              {!role ? <p className="text-destructive text-sm">Vui lòng chọn vai trò</p> : null}
             </div>
             <div className="grid gap-2">
               <Label htmlFor={`username-${staff.id}`}>Tên đăng nhập</Label>

@@ -39,11 +39,11 @@ import { SchoolViewSwitch } from "@/features/organization/schools/school-view-sw
 import { SchoolWorkspace } from "@/features/organization/explorer/school-workspace";
 
 type Overview = {
-  /** MỘT trang, không phải toàn bộ. */
+  /** Chỉ một trang, không phải toàn bộ. */
   schools: SchoolStats[];
-  /** Gộp trên toàn phạm vi, không phải của trang. */
+  /** Số gộp trên toàn phạm vi, không phải của trang. */
   totals: SchoolStats;
-  /** Tổng số trường trong phạm vi, để biết còn bao nhiêu chưa tải. */
+  /** Tổng số trường trong phạm vi. */
   total: number;
 };
 
@@ -62,51 +62,36 @@ const PAGE = 50;
 type View = "tree" | "grid";
 
 /**
- * "Tổng quan trường học" — cửa vào của trục tổ chức: Sở → cơ quan quản lý →
- * trường → cơ sở → khối nhà → phòng, cộng nút Cán bộ và Thiết bị của mỗi
- * trường.
- *
- * <p>Màn này từng có hai cột, cây bên trái và khung chi tiết bên phải. Bỏ cột
- * phải vì mỗi bản ghi đều đã có trang riêng, và một bản sao rút gọn nằm cạnh
- * cây là bản sao phải sửa hai lần mỗi khi trang thật đổi.
- *
- * <p>Hai cách nhìn cho hai câu hỏi khác nhau. CÂY trả lời "cái này nằm dưới
- * cái kia" và dẫn đường: tên mỗi nút là một liên kết thật. KHỐI trả lời "có
- * những gì và cái nào lớn", và đi xuống TỪNG TẦNG ngay trong lưới — bấm một cơ
- * quan thì thấy các trường của nó dưới dạng thẻ, chứ không nhảy thẳng sang một
- * danh sách dài, vì nhảy như vậy là bỏ mất đúng cái tầng vừa mở.
- *
- * <p>Góc nhìn theo phân quyền dòng chứ không theo vai trò viết cứng: Sở thấy
- * mọi trường nên có nút gốc; cán bộ trường chỉ thấy đúng một trường, nên cây
- * mở thẳng vào trường đó và không có nút gốc.
+ * Màn "Tổng quan trường học": đi từ cơ quan quản lý xuống trường, cơ sở, khối nhà, phòng.
+ * Có hai dạng: cây (xem quan hệ trên dưới) và khối (mỗi cơ quan một thẻ, bấm thẻ thì mở các trường trong lưới).
+ * Phạm vi theo phân quyền dòng. Tài khoản chỉ thấy một trường thì mở thẳng trường đó.
  */
 export function SchoolExplorer() {
-  // Nhớ qua F5 và qua lần chuyển menu: dạng xem là sở thích (lưu lâu dài, mặc định
-  // KHỐI); chỗ đang đứng — tầng đang mở, trang, ô tìm — theo phiên của tab.
+  // Dạng xem lưu lâu dài (mặc định khối). Vị trí đang xem, trang, ô tìm lưu theo phiên của tab.
   const [view, setView] = usePersistentState<View>("explorer.view", "grid", "local");
   const [filter, setFilter] = usePersistentState("explorer.filter", "");
   const [dialog, setDialog] = useState(false);
   const [selectedKey, setSelectedKey] = usePersistentState<string | null>("explorer.selected", null);
-  /** Cơ quan đang mở trong lưới. Rỗng = đang ở tầng cơ quan. */
+  /** Cơ quan đang mở trong lưới, rỗng là đang ở tầng cơ quan. */
   const [pickedBody, setOpenBodyRaw] = usePersistentState<BodyStats | null>("explorer.openBody", null);
 
   const mayCreateSchool = useCan({ resource: "schools", action: "create" }).data?.can ?? false;
   const mayListSchools = useCan({ resource: "schools", action: "list" }).data?.can ?? false;
 
-  // Ô tìm gõ tới đâu gọi tới đó sẽ bắn một request mỗi phím.
+  // Chờ ngừng gõ rồi mới gọi API.
   const [search, setSearch] = useState(() => filter.trim());
   useEffect(() => {
     const id = setTimeout(() => setSearch(filter.trim()), 300);
     return () => clearTimeout(id);
   }, [filter]);
 
-  // Xếp danh sách: theo tên, hoặc theo một con số (nhiều nhất trước). Dòng cơ quan xếp ở máy khách (đã có đủ
-  // trong một lần gọi), dòng trường xếp ở máy chủ vì danh sách trường được tải theo trang.
+  // Sắp theo tên hoặc theo một con số, nhiều nhất trước. Cơ quan sắp ở trình duyệt, trường sắp ở backend vì tải theo
+  // trang.
   const [savedSort, setSort] = usePersistentState<SortKey>("explorer.sort", "name", "local");
-  // Cách xếp đã lưu từ bản cũ (vd. "Nhiều hỏng, kém nhất" đã bỏ) thì về xếp theo tên.
+  // Cách sắp đã lưu mà không còn dùng thì về sắp theo tên.
   const sort: SortKey = SORTS.some((s) => s.value === savedSort) ? savedSort : "name";
 
-  // Hàng tiêu đề cột ghim ngay dưới thanh công cụ khi cuộn: đo chiều cao thanh (xuống dòng khi màn hẹp).
+  // Đo chiều cao thanh công cụ để tiêu đề cột dính ngay dưới nó khi cuộn.
   const toolbar = useRef<HTMLDivElement>(null);
   const [toolbarHeight, setToolbarHeight] = useState(57);
   useEffect(() => {
@@ -117,8 +102,7 @@ export function SchoolExplorer() {
     return () => observer.disconnect();
   }, []);
 
-  // Tầng giữa. Chỉ trả về cơ quan CÓ trường trong phạm vi người gọi: 168 UBND
-  // mà phần lớn rỗng là một danh sách không ai đọc nổi.
+  // Chỉ gồm cơ quan có trường trong phạm vi người gọi.
   const { result: bodyResult, query: bodyQuery } = useCustom<BodyStats[]>({
     url: `${API_URL}/school_overview/bodies`,
     method: "get",
@@ -133,19 +117,16 @@ export function SchoolExplorer() {
     return [...bodies].sort((a, b) => Number(b[key] ?? 0) - Number(a[key] ?? 0));
   }, [bodies, sort]);
 
-  // Tài khoản chỉ thấy MỘT cơ quan (UBND phường / xã): không có tầng cơ quan nào để chọn — màn mở thẳng
-  // danh sách trường của địa bàn đó và gọi tên nó ở tiêu đề, thay vì "Toàn ngành" rồi một ô duy nhất.
+  // Tài khoản chỉ thấy một cơ quan thì mở thẳng danh sách trường của cơ quan đó.
   const onlyBody = bodies.length === 1 && bodies[0].id != null ? bodies[0] : null;
   const openBody = onlyBody ?? pickedBody;
 
-  // Phân trang phía trình duyệt: danh sách cơ quan có hơn trăm dòng nhưng về
-  // trong MỘT lần gọi, vì số liệu của nó là một câu gộp duy nhất. Cắt trang ở
-  // đây rẻ hơn một vòng gọi lại mỗi lần lật trang.
+  // Phân trang ở trình duyệt vì danh sách cơ quan về đủ trong một lần gọi.
   const [bodyPage, setBodyPage] = usePersistentState("explorer.bodyPage", 1);
   const [bodySize, setBodySize] = usePersistentState("explorer.bodySize", 20);
   const bodyPageCount = Math.max(1, Math.ceil(bodies.length / bodySize));
-  // Không đặt lại trang khi dữ liệu vừa về — đó đúng là lúc trang đã lưu được khôi
-  // phục. Chỉ kéo về trang cuối nếu danh sách ngắn đi.
+  // Không đặt lại trang khi dữ liệu vừa về vì trang đã lưu đang được khôi phục. Chỉ lùi về trang cuối khi danh sách
+  // ngắn đi.
   useEffect(() => {
     if (bodies.length && bodyPage > bodyPageCount) setBodyPage(bodyPageCount);
   }, [bodies.length, bodyPage, bodyPageCount, setBodyPage]);
@@ -154,8 +135,7 @@ export function SchoolExplorer() {
     [sortedBodies, bodyPage, bodySize]
   );
 
-  // Tải theo trang và GHÉP lại: "Xem thêm" chỉ đọc trang kế, không đọc lại từ đầu
-  // n trang đã có (mỗi trang là một câu gộp số liệu cho từng trường).
+  // Tải theo trang và ghép lại, "Xem thêm" chỉ đọc trang kế.
   const listParams = { sort: sort === "schools" ? "name" : sort, ...(search ? { q: search } : {}) };
   const query = useInfiniteQuery({
     queryKey: ["school_overview", "pages", listParams],
@@ -176,27 +156,19 @@ export function SchoolExplorer() {
   const schools = useMemo(() => overview?.schools ?? [], [overview]);
   const total = overview?.total ?? 0;
   const hasMore = query.hasNextPage;
-  // "Chỉ có đúng một trường" là câu hỏi về PHẠM VI của tài khoản, nên hỏi tổng
-  // số chứ không hỏi độ dài trang đang tải.
+  // Xét tổng số trường trong phạm vi, không xét số dòng của trang đang tải.
   const single = total === 1;
 
-  // Trường của cơ quan đang mở trong lưới. Gọi riêng chứ không lọc từ trang
-  // đang có: danh sách kia là một trang của toàn ngành, nên lọc phía trình
-  // duyệt sẽ tìm trong đúng cái tập đang thiếu.
-  // Cấp trong cũng phân trang. Sở có 108 trường và một UBND có tới 57, nên
-  // "mở ra là thấy hết" chỉ đúng với những cơ quan nhỏ; những cơ quan lớn —
-  // đúng những cơ quan người ta hay mở — sẽ thành một lưới dài vô tận.
+  // Trường của cơ quan đang mở phải gọi riêng và phân trang, vì danh sách kia chỉ là một trang của toàn ngành.
   const [drillPage, setDrillPage] = usePersistentState("explorer.drillPage", 1);
   const [drillSize, setDrillSize] = usePersistentState("explorer.drillSize", 20);
-  // Mở một cơ quan khác thì về trang 1 của nó — ở chỗ bấm, không trong effect, để
-  // lần khôi phục sau F5 không bị đặt lại.
+  // Về trang 1 ngay ở chỗ bấm, không trong effect, để không đặt lại trang khi khôi phục sau F5.
   const setOpenBody = (b: BodyStats | null) => {
     setOpenBodyRaw(b);
     setDrillPage(1);
   };
 
-  // Trường của cơ quan đang mở, ĐỌC KÈM SỐ LIỆU (phòng, thiết bị) từ cùng nguồn với chế độ tìm —
-  // đọc từ danh sách trường thường thì thẻ chỉ còn tên và mã.
+  // Đọc từ `school_overview` để có số liệu phòng, thiết bị của từng trường.
   const { result: drillResult, query: drillQuery } = useCustom<Overview>({
     url: `${API_URL}/school_overview`,
     method: "get",
@@ -213,14 +185,10 @@ export function SchoolExplorer() {
     onLoadMore: () => void query.fetchNextPage(),
   });
 
-  // Chỉ để tô dòng vừa bấm; điều hướng là việc của chính liên kết trên nhãn.
+  // Chỉ để tô dòng vừa bấm, điều hướng do liên kết trên nhãn.
   const select = (n: TreeNode) => setSelectedKey(nodeKey(n));
 
-  // Đang tìm thì thứ người ta tìm là TRƯỜNG, nên cả hai cách nhìn đều hiện
-  // thẳng trường: người gõ tên một trường không muốn phải đoán nó nằm dưới
-  // UBND nào rồi mở ra.
-  // UBND (một cơ quan duy nhất) cũng xem thẳng danh sách trường của mình — kèm số liệu từng trường —
-  // thay vì một nhánh cơ quan phải mở ra.
+  // Đang tìm, hoặc tài khoản chỉ có một cơ quan, thì hiện thẳng danh sách trường.
   const showingSchools = Boolean(search) || single || onlyBody != null;
   useEffect(() => {
     if (showingSchools) setOpenBody(null);
@@ -228,23 +196,21 @@ export function SchoolExplorer() {
 
   const loading = query.isLoading || (view === "grid" && !showingSchools && bodyQuery.isLoading);
 
-  // Tài khoản chỉ thấy MỘT trường (cán bộ, lãnh đạo trường): không có gì để duyệt qua cây hay
-  // lưới — tiêu đề "Toàn ngành", cây một dòng và các cột số không tiêu đề chỉ là nhiễu. Màn này
-  // thành bàn làm việc của chính trường đó: tên trường, các chỉ số, rồi các bảng của trường.
+  // Tài khoản chỉ thấy một trường thì màn này là màn làm việc của trường đó.
   const own = single && !search ? schools[0] : null;
   if (own?.id) return <SchoolWorkspace stats={own} />;
 
   return (
     <div className="space-y-4">
-      {/* Màn không có ListViewHeader: tiêu đề cho trình đọc màn hình và tab trình duyệt. */}
+      {/* Tiêu đề cho trình đọc màn hình vì màn không có ListViewHeader. */}
       <h1 className="sr-only">Trường học và cơ sở vật chất</h1>
-      {/* Tên phạm vi, số trường và sáu chỉ số trên MỘT thẻ. Nút bấm ở hàng công cụ của bảng. */}
+      {/* Tên phạm vi, số trường và các chỉ số. */}
       {overview ? (
         <KpiRow
           s={overview.totals}
           schools={total}
           title={onlyBody ? onlyBody.name : "Sở Giáo dục và Đào tạo TP. Hồ Chí Minh"}
-          // Chỉ đếm cơ quan CÓ trường trong phạm vi người xem và bỏ dòng "chưa xác định". Số trường đã ở ô đầu.
+          // Chỉ đếm cơ quan đã xác định, bỏ dòng "chưa xác định".
           meta={onlyBody ? null : `${new Intl.NumberFormat("vi-VN", { useGrouping: false }).format(bodies.filter((b) => b.id != null).length)} cơ quan quản lý có trường`}
         />
       ) : null}
@@ -252,9 +218,6 @@ export function SchoolExplorer() {
       <FillBox>
       <Card className="min-h-0 flex-1 gap-0 overflow-y-auto py-0">
         <div ref={toolbar} className="border-border bg-card sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b p-3">
-          {/* Rộng cố định: ô tìm trải hết chiều ngang thì con trỏ nằm ở mép
-              trái còn nút đổi cách nhìn ở tận mép phải, và giữa chúng là một
-              dải trắng dài chẳng của ai. */}
           <div className="relative w-full sm:w-96">
             <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
             <Input
@@ -273,8 +236,6 @@ export function SchoolExplorer() {
             </SelectContent>
           </Select>
           <div className="flex items-center gap-2 sm:ms-auto">
-            {/* Cách hiển thị là thiết lập của cả bảng — đứng mép phải như nút chọn chế độ xem ở các màn khác,
-                không chen giữa ô tìm và ô sắp xếp. */}
             <SchoolViewSwitch current={view} showList={mayListSchools}
               onPick={(v) => { setView(v); setBodyPage(1); }} />
             {mayCreateSchool ? (
@@ -285,8 +246,7 @@ export function SchoolExplorer() {
           </div>
         </div>
 
-        {/* Đường dẫn của lưới. Chỉ hiện khi đã đi xuống một tầng, vì ở tầng
-            trên cùng nó chỉ lặp lại tiêu đề trang. */}
+        {/* Đường dẫn của lưới, chỉ hiện khi đã mở một cơ quan. */}
         {view === "grid" && openBody && !onlyBody ? (
           <div className="border-border text-muted-foreground flex items-center gap-1 border-b px-3 py-2 text-sm">
             <button
@@ -331,23 +291,16 @@ export function SchoolExplorer() {
           )
         ) : (
           <>
-            {/* Dải tiêu đề nằm NGOÀI khung cây để chạy hết chiều ngang thẻ, và
-                mang nền `--surface-subtle` mà mọi bảng trong ứng dụng dùng cho
-                băng tiêu đề của nó. Để bên trong khung cây thì nó thụt vào
-                theo `p-2` và đọc ra như một dòng dữ liệu viết hoa.
-
-                Đệm trái cộng thêm 8px của `p-2`, đệm phải cộng 8px của `pr-2`
-                trên mỗi dòng, nên bốn cột số của tiêu đề rơi đúng lên bốn cột
-                số của các dòng bên dưới. */}
-            {/* Có cả khi đang liệt kê thẳng trường (UBND, đang tìm): thiếu tiêu đề thì ba cột số ở dòng
-                trường không ai biết là số gì. */}
+            {/* Tiêu đề cột nằm ngoài khung cây. Đệm trái, phải cộng thêm phần đệm của khung cây để thẳng với các
+                cột số bên dưới. */}
+            {/* Có cả khi đang liệt kê thẳng trường. */}
             {!single ? (
               <div
-                className="border-border bg-table-head text-table-head-text [&_span]:text-table-head-text sticky z-10 hidden h-12 items-center gap-1 border-b sm:flex"
+                // Cần `shrink-0`, nếu không hàng tiêu đề bị co và che dòng đầu.
+                className="border-border bg-table-head text-table-head-text [&_span]:text-table-head-text sticky z-10 hidden h-12 shrink-0 items-center gap-1 border-b sm:flex"
                 style={{ top: toolbarHeight, paddingLeft: TREE_NAME_OFFSET + 8, paddingRight: 16 }}
               >
-                {/* Tiêu đề cột tên đặt TUYỆT ĐỐI để nằm sát mép trái mà không
-                    co mất phần của ô tên — co mất thì bốn cột số lệch đi. */}
+                {/* Đặt tuyệt đối để nằm sát mép trái mà không làm lệch bốn cột số. */}
                 <span className="text-sm font-bold tracking-wide uppercase absolute left-3">
                   {showingSchools ? "Trường" : "Cơ quan quản lý"}
                 </span>
@@ -357,8 +310,7 @@ export function SchoolExplorer() {
             ) : null}
 
             <div role="tree" className="p-2">
-            {/* Không có dòng gốc "Sở GD&ĐT TP.HCM": Sở đã là một dòng cơ quan quản lý ngay bên dưới (108 trường
-                THPT), một dòng gốc trùng tên chỉ là hai Sở đứng liền nhau. */}
+            {/* Không có dòng gốc vì Sở đã là một dòng cơ quan quản lý. */}
             {showingSchools
               ? schools.map((s) => (
                   <SchoolBranch
@@ -386,9 +338,7 @@ export function SchoolExplorer() {
           </>
         )}
 
-        {/* Phân trang — dùng chung thanh của bảng dữ liệu, để mọi chỗ trong
-            ứng dụng không lệch nhau về cách đếm trang. Cả tầng cơ quan lẫn
-            tầng trường bên trong đều có, vì cả hai đều đủ dài để cần. */}
+        {/* Phân trang cho cả tầng cơ quan và tầng trường. */}
         {!loading && !showingSchools && !openBody && bodies.length > 0 ? (
           <div className="border-border bg-card sticky bottom-0 z-20 mt-auto border-t px-3 py-2">
             <DataTablePagination
@@ -421,8 +371,7 @@ export function SchoolExplorer() {
           </div>
         ) : null}
 
-        {/* Thẻ canh: lọt vào khung nhìn nghĩa là đã cuộn tới đáy, và đó là lúc
-            tải trang sau. Chỉ cần khi đang hiện kết quả tìm. */}
+        {/* Phần tử này lọt vào khung nhìn thì tải trang sau. */}
         {showingSchools && hasMore ? (
           <div
             ref={loadMoreRef}

@@ -6,26 +6,25 @@ import { expect, test, type Page } from "@playwright/test";
 import { login, toasts, watchErrors } from "./helpers";
 
 /**
- * Kịch bản `docs/kich-ban-test/nhap-du-lieu-truong-moi/README.md`: một trường chưa có gì (mặc định THCS Thanh Bình), được cấp tài
- * khoản rồi tự nhập dữ liệu đầu vào. GHI dữ liệu — chỉ chạy trên bản local, trường phải đang trống.
- *
- *   E2E_BASE_URL=http://localhost:5575 npx playwright test onboarding-school --headed
+ * Một trường chưa có dữ liệu (mặc định THCS Thanh Bình) được cấp tài khoản rồi tự nhập dữ liệu đầu vào, theo
+ * kịch bản `docs/kich-ban-test/nhap-du-lieu-truong-moi/README.md`. Có ghi dữ liệu, chỉ chạy trên bản local. 
+ *  E2E_BASE_URL=http://localhost:5575 npx playwright test onboarding-school --headed
  */
 test.describe.configure({ mode: "serial" });
 test.use({ launchOptions: { slowMo: Number(process.env.E2E_SLOWMO ?? 150) } });
 
-/** Trường thử: phải ĐANG TRỐNG. Đổi trường bằng biến môi trường để chạy lại mà không phải dọn trường cũ. */
+/** Trường thử phải đang trống. Đổi trường bằng biến môi trường để chạy lại mà không phải dọn trường cũ. */
 const SCHOOL = process.env.E2E_SCHOOL ?? "THCS Thanh Bình";
 const SCHOOL_SEARCH = process.env.E2E_SCHOOL_SEARCH ?? "Thanh Bình";
 const PREFIX = process.env.E2E_PREFIX ?? "thanhbinh";
-/** Log backend: máy dev chưa khai máy chủ thư nên thư mời được ghi ra đây — lấy link đặt mật khẩu từ log. */
+/** Log backend. Máy dev chưa khai máy chủ thư thì thư mời chỉ ghi ra log, lấy link đặt mật khẩu từ đó. */
 const BACKEND_LOG = process.env.E2E_BACKEND_LOG;
-/** Tệp dữ liệu; trường khác thì sinh bộ riêng (gen_data.py … <tên miền email>) và trỏ E2E_DATA_DIR vào đó. */
+/** Thư mục tệp dữ liệu. Trường khác thì sinh bộ riêng bằng gen_data.py rồi trỏ E2E_DATA_DIR vào. */
 const DATA = process.env.E2E_DATA_DIR ?? path.resolve(process.cwd(), "../docs/kich-ban-test/nhap-du-lieu-truong-moi");
 const SHOTS = process.env.E2E_SHOTS ?? "e2e-onboarding";
 const PASSWORD = process.env.E2E_NEW_PASSWORD ?? "Kiem-Thu#2611";
 
-/** Ảnh từng bước — chỉ để xem lại, không bao giờ làm hỏng test. */
+/** Chụp ảnh từng bước để xem lại. Chụp lỗi thì bỏ qua, không làm hỏng test. */
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false, timeout: 10_000 }).catch(() => console.log(`(bỏ ảnh ${name})`));
 
@@ -43,7 +42,7 @@ async function loginAs(page: Page, username: string, password = PASSWORD) {
 test("bước 1: quản trị cấp tài khoản cho trường", async ({ page }) => {
   const errors = watchErrors(page);
   await login(page, "admin");
-  // Hiệu trưởng: người tạo đặt mật khẩu. Cán bộ: để trống mật khẩu → hệ thống gửi thư mời tự đặt mật khẩu.
+  // Hiệu trưởng được đặt sẵn mật khẩu. Cán bộ để trống mật khẩu thì hệ thống gửi thư mời.
   for (const [username, fullName, role, password] of [
     [`${PREFIX}.hieutruong`, "Phạm Văn Hùng", "Lãnh đạo trường", PASSWORD],
     [`${PREFIX}.canbo`, "Trần Minh Tâm", "Cán bộ thiết bị - CSVC trường", ""],
@@ -68,7 +67,7 @@ test("bước 1: quản trị cấp tài khoản cho trường", async ({ page }
   errors.expectClean("cấp tài khoản");
 });
 
-/** Link đặt mật khẩu mới nhất gửi cho `username` (đọc từ log backend). */
+/** Link đặt mật khẩu mới nhất gửi cho `username`, đọc từ log backend. */
 function inviteLink(username: string): string {
   test.skip(!BACKEND_LOG, "Cần E2E_BACKEND_LOG trỏ tới log backend để lấy link thư mời");
   const log = fs.readFileSync(BACKEND_LOG!, "utf8");
@@ -93,7 +92,7 @@ test("bước 1b: cán bộ mở thư mời, tự đặt mật khẩu", async ({
   console.log("sau đặt mật khẩu:", page.url(), "|", await toasts(page));
   await loginAs(page, `${PREFIX}.canbo`);
   expect(page.url()).not.toContain("/login");
-  // Link chỉ dùng một lần (đăng xuất trước: đang đăng nhập thì trang đặt mật khẩu chuyển đi).
+  // Link chỉ dùng một lần. Phải đăng xuất trước vì đang đăng nhập thì trang đặt mật khẩu chuyển đi nơi khác.
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   await page.goto(link.replace(/^https?:\/\/[^/]+/, ""));
   await page.locator("#new-password").fill(PASSWORD);
@@ -102,7 +101,7 @@ test("bước 1b: cán bộ mở thư mời, tự đặt mật khẩu", async ({
   await page.waitForTimeout(1500);
   await shot(page, "1d-dung-lai-link");
   await expect(page.getByText(/hết hạn hoặc đã dùng/)).toBeVisible();
-  // 422 của lần dùng lại link là lỗi có chủ đích — watchErrors đã bỏ qua 422.
+  // Dùng lại link trả 422, `watchErrors` bỏ qua mã này.
   errors.expectClean("thư mời");
 });
 
@@ -139,10 +138,13 @@ test("bước 2–3: cán bộ tải mẫu, tải tệp có lỗi lên", async (
   errors.expectClean("tải tệp lên");
 });
 
-/** Lô đang làm: bước trước ghi lại, chạy riêng từng bước (-g) vẫn tìm được. */
+/** Địa chỉ lô đang làm, đọc lại từ tệp khi chạy riêng từng bước (-g). */
 const currentBatch = () => batchUrl || fs.readFileSync(`${SHOTS}/batch-url.txt`, "utf8").trim();
 
-/** Ô ở lưới glide (canvas): lọc còn một dòng, bấm ô "Dòng", sang phải `col` ô, gõ giá trị (null = xoá ô). */
+/**
+ * Sửa một ô trên lưới glide (canvas): lọc còn một dòng, bấm ô "Dòng", sang phải `col` ô rồi gõ. `null` là
+ * xoá ô.
+ */
 async function fixCell(page: Page, sheet: RegExp, search: string, col: number, value: string | null) {
   await page.getByRole("tab", { name: sheet }).click();
   const box = page.getByPlaceholder("Tìm trong trang này");
@@ -152,7 +154,7 @@ async function fixCell(page: Page, sheet: RegExp, search: string, col: number, v
   for (let i = 0; i < col; i++) await page.keyboard.press("ArrowRight");
   if (value === null) await page.keyboard.press("Delete");
   else {
-    // Ký tự đầu mở ô sửa; gõ liền cả chuỗi thì mấy ký tự sau rơi trước khi ô kịp nhận.
+    // Ký tự đầu mở ô sửa. Gõ liền cả chuỗi thì mất mấy ký tự sau vì ô chưa kịp mở.
     await page.keyboard.type(value.slice(0, 1));
     await page.waitForTimeout(300);
     await page.keyboard.type(value.slice(1), { delay: 40 });
@@ -163,7 +165,7 @@ async function fixCell(page: Page, sheet: RegExp, search: string, col: number, v
   await box.fill("");
 }
 
-/** Nhãn "Còn N dòng lỗi" ở đầu lô; hết lỗi thì nhãn biến mất — đếm chứ không chờ (chờ là treo tới hết giờ). */
+/** Nhãn "Còn N dòng lỗi" ở đầu lô. Hết lỗi thì nhãn biến mất, nên phải đếm trước khi đọc. */
 const errorsLeft = async (page: Page) => {
   const badge = page.getByText(/Còn \d+ dòng lỗi/).first();
   return (await badge.count()) ? await badge.innerText() : "Còn 0 dòng lỗi";
@@ -180,7 +182,7 @@ test("bước 4: sửa lỗi trên lưới", async ({ page }) => {
   await fixCell(page, /^Cán bộ/, "Võ Thị Mai", 1, "CB0005");
   console.log("sửa mã cán bộ trùng →", await errorsLeft(page));
   await shot(page, "4a-sua-can-bo");
-  // Lỗi kéo theo: thư viện B.201 trỏ CB0005 — phải tự hết.
+  // Thư viện B.201 trỏ tới CB0005 nên lỗi ở trang Phòng phải tự hết.
   await page.getByRole("tab", { name: /^Phòng/ }).click();
   console.log("trang Phòng sau khi sửa cán bộ:", await page.getByRole("tab", { name: /^Phòng/ }).getAttribute("title"));
 
@@ -193,9 +195,9 @@ test("bước 4: sửa lỗi trên lưới", async ({ page }) => {
   await fixCell(page, /^Thiết bị/, "TS-0022", 4, "12");
   console.log("sau khi sửa tay:", await errorsLeft(page));
 
-  // Còn mã phòng "a101": để Sửa nhanh làm.
+  // Mã phòng "a101" để lại cho Sửa nhanh.
   await page.getByRole("tab", { name: /^Thiết bị/ }).click();
-  await page.getByRole("button", { name: /AI sửa lỗi|Sửa nhanh/ }).click();
+  await page.getByRole("button", { name: "Sửa nhanh" }).click();
   const dlg = page.getByRole("dialog");
   await dlg.waitFor();
   await page.waitForTimeout(1500);
@@ -205,7 +207,7 @@ test("bước 4: sửa lỗi trên lưới", async ({ page }) => {
   console.log("sau Sửa nhanh:", await errorsLeft(page));
   await shot(page, "4d-het-loi");
 
-  // Sửa mã cán bộ thì trang Phòng tự kiểm lại (lỗi kéo theo ở B.201 tự hết); bấm "Kiểm tra lại" để chắc cả lô.
+  // Bấm "Kiểm tra lại" để kiểm cả lô lần nữa.
   await page.getByRole("button", { name: "Kiểm tra lại" }).click();
   await page.waitForTimeout(2500);
   console.log("sau Kiểm tra lại:", await errorsLeft(page));
@@ -269,9 +271,9 @@ test("bước 6: hiệu trưởng đặt chức vụ, cấp tài khoản theo c�
   const cred = page.getByRole("dialog", { name: /Tài khoản của/ });
   await cred.waitFor();
   await shot(page, "6e-mat-khau-tam");
-  // CB0004 có email trong tệp → máy chủ gửi thư mời; hộp nói rõ, mật khẩu tạm chỉ là lối dự phòng.
+  // CB0004 có email nên được gửi thư mời, mật khẩu tạm chỉ để dự phòng.
   await expect(cred).toContainText("Đã gửi thư mời tới");
-  // Mật khẩu tạm hiện một lần: lấy để bước sau đăng nhập, không in ra.
+  // Mật khẩu tạm chỉ hiện một lần, lưu lại cho bước sau và không in ra.
   const text = await cred.innerText();
   const temp = text.split(/\s+/).find((w) => w.length >= 8 && /[A-Z]/.test(w) && /\d/.test(w) && w !== `${PREFIX}.ap3`);
   fs.writeFileSync(`${SHOTS}/ap3.txt`, temp ?? "");
@@ -290,14 +292,14 @@ test("bước 6b: tài khoản điểm trường chỉ thấy cơ sở mình", a
   await page.click('button[type="submit"]');
   await page.waitForTimeout(3000);
   if (page.url().endsWith("/login")) {
-    // Đã đổi mật khẩu tạm ở lần chạy trước.
+    // Lần chạy trước đã đổi mật khẩu tạm.
     await page.fill("#password", PASSWORD);
     await page.click('button[type="submit"]');
     await page.waitForTimeout(3000);
   }
   await shot(page, "6f-ap3-dang-nhap");
   console.log("sau đăng nhập:", page.url());
-  // Lần đầu bắt đổi mật khẩu tạm thì đổi sang mật khẩu thử nghiệm.
+  // Đăng nhập lần đầu phải đổi mật khẩu tạm.
   if (await page.locator('input[type="password"]').count() >= 2) {
     const boxes = page.locator('input[type="password"]');
     const n = await boxes.count();
@@ -333,7 +335,7 @@ test("bước 7a: nhập lại tệp sạch — báo Đã có, không tạo trù
   await shot(page, "7a-nhap-lai");
   for (const sheet of [/^Cơ sở/, /^Cán bộ/, /^Khối nhà/, /^Phòng/, /^Lớp học/, /^Thiết bị/])
     expect(await page.getByRole("tab", { name: sheet }).getAttribute("title")).toMatch(/(\d+) dòng · \1 đã có/);
-  // Lô nhập lại chỉ để xem — xoá, không ghi.
+  // Lô nhập lại chỉ để xem, xoá đi chứ không ghi.
   await page.getByRole("button", { name: "Thao tác khác" }).click();
   await page.getByText("Xoá lô", { exact: false }).last().click();
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).last().getByRole("button", { name: "Xoá", exact: true }).click();
@@ -348,7 +350,7 @@ test("bước 7b: hoàn tác lô đã ghi", async ({ page }) => {
   await page.getByRole("button", { name: "Hoàn tác" }).click();
   await shot(page, "7b-xac-nhan-hoan-tac");
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).last().getByRole("button", { name: /Hoàn tác/ }).last().click();
-  // Cán bộ CB0004 đã được cấp tài khoản ở bước 6 → máy chủ chặn (409), lô giữ "Đã ghi".
+  // Cán bộ CB0004 đã được cấp tài khoản ở bước 6 nên backend không cho hoàn tác, lô vẫn ở trạng thái đã ghi.
   await expect(page.locator("[data-sonner-toast]").first()).toContainText("không hoàn tác được");
   await shot(page, "7c-sau-hoan-tac");
   await expect(page.getByText("Đã ghi vào hệ thống")).toBeVisible();

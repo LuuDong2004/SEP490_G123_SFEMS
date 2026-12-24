@@ -24,9 +24,9 @@ import {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Kiểu trường chuẩn (`shared/lib/field-rules.ts`) — ô tự có trần độ dài, ký tự cho phép, bàn phím phù hợp và câu
- * báo lỗi giống hệt máy chủ. `rule` cho ô chữ, `numberRule` cho ô số / tiền, `dateRule` cho ô ngày. `max` chỉ
- * khai khi cột ngắn hơn trần của kiểu. `rules` riêng của ô (bắt buộc, so với ô khác) vẫn gộp vào.
+ * Kiểu trường chuẩn (`shared/lib/field-rules.ts`): quy định độ dài, ký tự cho phép và câu báo lỗi giống
+ * backend. `rule` cho ô chữ, `numberRule` cho ô số và tiền, `dateRule` cho ô ngày. `max` chỉ khai khi cột
+ * ngắn hơn giới hạn của kiểu.
  */
 type RuleProps = { rule?: TextRule; max?: number; min?: number; numberRule?: NumberRule };
 
@@ -35,7 +35,7 @@ const ruled = (label: string, rules: any, rule?: TextRule, max?: number, numberR
     : numberRule ? mergeRules(numberRules(numberRule, label), rules)
       : rules);
 
-/** Ô bắt buộc mà chỉ gõ dấu cách cũng tính là trống — báo ngay ở form, không đợi máy chủ trả 422. */
+/** Ô bắt buộc mà chỉ gõ dấu cách thì báo là trống ngay ở form. */
 function notBlank(rules: any) {
   const required = rules?.required;
   if (!required) return rules;
@@ -48,11 +48,7 @@ function notBlank(rules: any) {
   };
 }
 
-/**
- * Các ô nhập đơn giản mà form phiếu nào cũng cần — chữ, số, ngày, đoạn văn, chọn
- * một giá trị. Mỗi ô là một {@code FormField} đầy đủ (nhãn, lỗi, gợi ý), để form
- * phiếu đọc được thành một danh sách ô thay vì một tường JSX.
- */
+/** Các ô nhập đơn giản của form phiếu. Mỗi ô là một `FormField` đủ nhãn, lỗi và gợi ý. */
 type Base = {
   control: Control<any>;
   name: string;
@@ -63,10 +59,12 @@ type Base = {
 };
 
 export function TextField({ control, name, label, description, rules, className, placeholder, type = "text", step,
-  rule, max, min, numberRule }:
+  rule, max, min, numberRule, readOnly }:
   Base & RuleProps & {
     placeholder?: string;
-    /** `"money"`: số tiền, hiện dấu chấm hàng nghìn khi gõ, giá trị vẫn là số. */
+    /** Chỉ đọc (mã đã cấp), vẫn gửi giá trị. */
+    readOnly?: boolean;
+    /** `"money"` là số tiền: hiện dấu chấm hàng nghìn khi gõ, giá trị vẫn là số. */
     type?: "text" | "number" | "money" | "time";
     /** Ô số: `"any"` cho phép số lẻ. */ step?: string;
   }) {
@@ -83,7 +81,7 @@ export function TextField({ control, name, label, description, rules, className,
               <MoneyInput value={field.value} onChange={field.onChange} onBlur={field.onBlur}
                 name={field.name} ref={field.ref} placeholder={placeholder} />
             ) : type === "time" ? (
-              // Ô giờ của dự án (24 giờ, hộp chọn theo theme), không phải ô giờ của trình duyệt.
+              // Ô giờ của dự án (24 giờ), không dùng ô giờ của trình duyệt.
               <TimeInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} name={field.name} />
             ) : (
             <Input
@@ -100,6 +98,8 @@ export function TextField({ control, name, label, description, rules, className,
               step={step}
               maxLength={rule ? maxLengthOf(rule, max) : undefined}
               inputMode={inputModeOf(rule)}
+              readOnly={readOnly}
+              className={readOnly ? "bg-muted/60 text-muted-foreground" : undefined}
             />
             )}
           </FormControl>
@@ -113,7 +113,7 @@ export function TextField({ control, name, label, description, rules, className,
 }
 
 export function DateField({ control, name, label, description, rules, className, dateRule = "ANY" }:
-  Base & { /** `PAST_OR_TODAY` cho việc đã xảy ra (ngày hoá đơn, ngày sinh). */ dateRule?: DateRule }) {
+  Base & { /** `PAST_OR_TODAY` cho việc đã xảy ra, ví dụ ngày hoá đơn, ngày sinh. */ dateRule?: DateRule }) {
   return (
     <FormField
       control={control}
@@ -133,22 +133,15 @@ export function DateField({ control, name, label, description, rules, className,
   );
 }
 
-/**
- * Ô nhiều dòng (ghi chú, lý do). Chuẩn tỉ lệ: rộng bằng HAI ô thường (đúng hai cột của lưới chuẩn; `sm:col-span-2`
- * khi nằm trong lưới), cao bằng một ô và tự giãn theo chữ gõ vào — không chiếm cả bề ngang thẻ, không
- * cao sẵn ba dòng cho một ô phần lớn để trống.
- */
+/** Ô nhiều dòng (ghi chú, lý do): rộng bằng hai ô thường, cao một dòng và tự giãn theo chữ gõ vào. */
 export function TextareaField({ control, name, label, description, rules, className, rows = 1, inGrid, placeholder,
   rule, max, min, boxClassName }:
   Base & Omit<RuleProps, "numberRule"> & {
     rows?: number;
     placeholder?: string;
-    /**
-     * Ô nằm TRONG lưới ô nhập của form (là một ô lưới, rộng hai cột) thay vì đứng riêng một hàng bên dưới —
-     * "Ghi chú" một dòng đi cùng hàng với ô cuối của lưới, không chiếm riêng một hàng gần như trống.
-     */
+    /** Nằm trong lưới ô nhập của form (rộng hai cột) thay vì đứng riêng một hàng. */
     inGrid?: boolean;
-    /** Lớp cho chính ô nhập (vd. cao cố định để form vừa một màn). */
+    /** Class của chính ô nhập. */
     boxClassName?: string;
   }) {
   return (
@@ -182,9 +175,8 @@ export function SelectField({ control, name, label, description, rules, classNam
       render={({ field }) => (
         <FormItem className={className}>
           <FormLabel>{label}</FormLabel>
-          {/* Radix `Select` bắn `onValueChange("")` khi màn sửa nạp giá trị lúc nó chưa khớp mục nào — nhận nó là
-              xoá đè giá trị của bản ghi (hình thức sửa "Thuê đơn vị ngoài" hiện thành "Chọn"). Không `SelectItem`
-              nào mang value rỗng, nên "" không bao giờ là lựa chọn của người dùng. */}
+          {/* Radix `Select` gọi `onValueChange("")` khi màn sửa nạp giá trị chưa khớp mục nào. Nhận giá trị
+              đó sẽ xoá dữ liệu của bản ghi. */}
           <Select value={field.value ?? ""} onValueChange={(v) => { if (v !== "") field.onChange(v); }}>
             <FormControl>
               <SelectTrigger className="w-full">
@@ -208,8 +200,8 @@ export function SelectField({ control, name, label, description, rules, classNam
 }
 
 /**
- * Số ký tự đã gõ / trần — chỉ hiện khi đã gõ quá 80% trần, để ô bình thường không thêm chữ thừa. Mọi ô chữ có luật
- * (`TextField` / `TextareaField` có `rule`) tự có; ô tự dựng đặt nó ngay dưới `FormControl`.
+ * Số ký tự đã gõ trên giới hạn, chỉ hiện khi đã quá 80%. Ô chữ có `rule` tự có sẵn,
+ * ô tự dựng thì đặt ngay dưới `FormControl`.
  */
 export function LengthCounter({ value, max }: { value: unknown; max: number }) {
   const length = typeof value === "string" ? [...value].length : 0;

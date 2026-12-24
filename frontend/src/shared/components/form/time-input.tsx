@@ -10,7 +10,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
 
-/** "HH:mm" từ giá trị lưu ("HH:mm" hoặc "HH:mm:ss"); sai dạng thì rỗng. */
+/** Lấy "HH:mm" từ giá trị lưu ("HH:mm" hoặc "HH:mm:ss"). Sai dạng thì trả chuỗi rỗng. */
 function normalize(value: string | null | undefined): string {
   const m = /^(\d{1,2}):(\d{2})/.exec(value ?? "");
   if (!m) return "";
@@ -20,9 +20,8 @@ function normalize(value: string | null | undefined): string {
 }
 
 /**
- * Ô GIỜ theo giao diện dự án, thay cho `<input type="time">` của trình duyệt (Chrome vẽ danh sách 12 giờ "SA / CH",
- * không theo theme). Cùng khuôn với `DateInput`: gõ tay "0830" thành "08:30", hoặc bấm đồng hồ mở hộp hai cột Giờ
- * (00–23) · Phút (bước 5), có "Bây giờ" và "Xoá". Giá trị là chuỗi "HH:mm" (trống = không có giờ).
+ * Ô giờ 24 giờ theo giao diện dự án, thay cho `<input type="time">` của trình duyệt. Gõ "0830" thành "08:30"
+ * hoặc chọn giờ và phút (bước 5) trong hộp. Giá trị là chuỗi "HH:mm", trống là không có giờ.
  */
 export function TimeInput({ value, onChange, onBlur, name, placeholder = "--:--", disabled, className, id }: {
   value: string | null | undefined;
@@ -39,7 +38,7 @@ export function TimeInput({ value, onChange, onBlur, name, placeholder = "--:--"
   const [text, setText] = useState(current);
   useEffect(() => setText(current), [current]);
   const [hour, minute] = current ? current.split(":").map(Number) : [null, null];
-  // Phút lệch bước 5 (gõ tay 08:07) vẫn hiện trong cột để thấy đang chọn gì.
+  // Phút lệch bước 5 (gõ tay 08:07) vẫn được thêm vào cột.
   const minutes = minute != null && minute % 5 !== 0 ? [...MINUTES, minute].sort((a, b) => a - b) : MINUTES;
 
   const commit = (raw: string) => {
@@ -106,7 +105,7 @@ export function TimeInput({ value, onChange, onBlur, name, placeholder = "--:--"
   );
 }
 
-/** Một cột cuộn của hộp chọn giờ; mở ra là cuộn tới giá trị đang chọn. */
+/** Một cột cuộn của hộp chọn giờ, mở ra thì cuộn tới giá trị đang chọn. */
 function Column({ label, items, selected, onPick }: {
   label: string;
   items: number[];

@@ -18,10 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code /api/year_standards} — chuẩn tối thiểu theo năm học, theo điểm trường (docs/du-lieu-theo-nam-hoc.md §8 bước 2, 4). Đọc
- * mượn quyền {@code purchase_proposals:read} như màn Thiết bị tối thiểu.
- */
+/** API chuẩn tối thiểu theo năm học {@code /api/year_standards}. Xem thì cần quyền {@code purchase_proposals:read}. */
 @RestController
 @RequestMapping("/api/year_standards")
 public class YearStandardController {
@@ -34,14 +31,14 @@ public class YearStandardController {
         this.gaps = gaps;
     }
 
-    /** Lập đề xuất mua sắm nháp đúng số thiếu của các dòng đã chọn. */
+    /** Lập đề xuất mua sắm nháp từ các dòng còn thiếu đã chọn. */
     @PostMapping("/proposal")
     @PreAuthorize("hasAuthority('purchase_proposals:write')")
     public YearGapService.ProposalResult proposal(@Valid @RequestBody YearGapService.ProposalRequest request) {
         return gaps.toProposal(request);
     }
 
-    /** Căn cứ chuẩn tối thiểu của các dòng một đề xuất / một kế hoạch mua sắm. */
+    /** Căn cứ của các dòng trong một đề xuất hoặc kế hoạch mua sắm. */
     @GetMapping("/traces")
     @PreAuthorize("hasAuthority('purchase_proposals:read') or hasAuthority('procurement_plans:read')")
     public List<YearGapService.Trace> traces(@RequestParam(required = false) Long proposalId,
@@ -49,7 +46,7 @@ public class YearStandardController {
         return gaps.traces(proposalId, planId);
     }
 
-    /** Một trường ({@code schoolId}, mặc định trường người gọi), một năm ({@code yearId}, mặc định hiện tại). */
+    /** Chuẩn của một trường. Không nêu thì lấy trường của người gọi và năm học hiện tại. */
     @GetMapping
     @PreAuthorize("hasAuthority('purchase_proposals:read')")
     public YearStandardService.YearStandard get(@RequestParam(required = false) Long schoolId,
@@ -57,7 +54,7 @@ public class YearStandardController {
         return service.get(schoolId, yearId, campusId);
     }
 
-    /** Các trường trong phạm vi — Sở lọc trường có điều chỉnh, có dòng ngoài thông tư, chênh lệch lớn. */
+    /** Bảng tổng hợp các trường trong phạm vi người xem. */
     @GetMapping("/overview")
     @PreAuthorize("hasAuthority('purchase_proposals:read')")
     public ResponseEntity<List<YearStandardService.OverviewRow>> overview(@RequestParam(required = false) Long yearId) {
@@ -66,9 +63,9 @@ public class YearStandardController {
     }
 
     private static final Map<String, String> STATUS = Map.of(
-            "DRAFT", "Đang khai", "CONFIRMED", "Đã xác nhận", "CLOSED", "Đã chốt", "REOPENED", "Mở lại");
+            "DRAFT", "Đang khai", "CONFIRMED", "Đã xác nhận");
 
-    /** Bảng các trường của {@link #overview} ra tệp Excel — cùng cột với màn Chuẩn tối thiểu của Sở. */
+    /** Xuất Excel bảng tổng hợp của {@link #overview}. */
     @GetMapping("/overview.xlsx")
     @PreAuthorize("hasAuthority('purchase_proposals:read')")
     public ResponseEntity<byte[]> overviewXlsx(@RequestParam(required = false) Long yearId) {

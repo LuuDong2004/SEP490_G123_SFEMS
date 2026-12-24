@@ -14,35 +14,17 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Cơ quan quản lý → tập các trường nó quản lý, giữ trong bộ nhớ.
- *
- * <p>Đây là thứ đứng sau khoá ngữ cảnh {@code user.managedSchoolIds}, và lý do
- * nó là một bộ nhớ đệm chứ không phải một câu truy vấn: một khoá ngữ cảnh được
- * giải trên MỌI danh sách của mọi bảng thuộc trường, nên nó không được chạm cơ
- * sở dữ liệu ({@code RowLevelContextProvider#resolve}). Toàn bộ bảng là vài
- * nghìn cặp số — nạp một lần, đổi con trỏ khi cần nạp lại.
- *
- * <p>Cùng bản chụp giữ LOẠI của từng cơ quan ({@code SO} / UBND), để
- * {@link #isCityBody} — được {@link VisibleSchools} gọi ở mỗi {@code sqlFilter},
- * hàng chục lần một trang tổng quan — không còn là một câu SELECT mỗi lần.
- *
- * <p>Làm mới bằng ba đường, như {@code AuthorityCache}: {@link SchoolService} và
- * {@code DepartmentOfEducationService} báo sau khi giao dịch đổi cơ quan / loại cơ
- * quan đã commit; node khác nghe qua {@link PostgresEventBus} (loại tin
- * {@value #KIND}); và một hạn 60 giây cho trường hợp ai đó sửa thẳng trong cơ sở
- * dữ liệu. Không đường nào cần tới hạn đó; nó có để một chỗ quên báo thành "sai
- * trong một phút" chứ không phải "sai tới lần khởi động lại".
- *
- * <p>Hết hạn thì nạp lại dưới khoá và KIỂM HẠN LẦN HAI ({@link #reloadIfStale}), như
- * {@code RowLevelPolicyCache}: không có lần kiểm thứ hai, mọi yêu cầu đang chạy lúc bản
- * chụp hết hạn đều tự nạp lại cả bảng, mỗi yêu cầu giữ một kết nối.
+ * Cache trong bộ nhớ: cơ quan quản lý → các trường nó quản lý, kèm loại của từng cơ quan. Phải cache vì khoá
+ * {@code user.managedSchoolIds} được tính ở mọi danh sách.
+ * Làm mới khi transaction đổi cơ quan đã commit, khi node khác báo qua {@link PostgresEventBus}, và sau 60 giây để
+ * bắt được trường hợp sửa thẳng trong database.
  */
 @Component
 public class ManagedSchoolsCache {
 
     private static final Duration TTL = Duration.ofSeconds(60);
 
-    /** Nhãn tin của cache này trên bus chung. */
+    /** Loại tin của cache này trên {@link PostgresEventBus}. */
     static final String KIND = "managed-schools";
 
     private record Snapshot(Map<Long, Set<Long>> byBody, Map<Long, Long> bodyBySchool, Set<Long> cityBodies,
@@ -61,7 +43,7 @@ public class ManagedSchoolsCache {
         this.bus = bus;
     }
 
-    /** Các trường mà cơ quan này là cơ quan quản lý. Rỗng khi không có cơ quan. */
+    /** Các trường do cơ quan này quản lý, rỗng khi {@code managingBodyId} trống. */
     public Set<Long> schoolsOf(Long managingBodyId) {
         if (managingBodyId == null) {
             return Set.of();
@@ -69,19 +51,18 @@ public class ManagedSchoolsCache {
         return current().byBody().getOrDefault(managingBodyId, Set.of());
     }
 
-    /** Cơ quan quản lý của một trường, hoặc {@code null}. */
+    /** Cơ quan quản lý của một trường, {@code null} nếu chưa gán. */
     public Long bodyOf(Long schoolId) {
         return schoolId == null ? null : current().bodyBySchool().get(schoolId);
     }
 
-    /** Cơ quan này có phải Sở (cấp thành phố — thấy mọi trường) không. */
+    /** Cơ quan này có phải Sở không. Sở thấy mọi trường. */
     public boolean isCityBody(Long bodyId) {
         return bodyId != null && current().cityBodies().contains(bodyId);
     }
 
     /**
-     * Nạp lại sau khi giao dịch hiện tại commit — trước đó thì dữ liệu mới chưa đọc được —
-     * và báo các node khác làm theo.
+     * Xoá cache sau khi transaction hiện tại commit và báo các node khác. Xoá trước commit thì sẽ nạp lại dữ liệu cũ.
      */
     public void invalidateAfterCommit() {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -101,7 +82,7 @@ public class ManagedSchoolsCache {
         bus.publish(KIND, "all");
     }
 
-    /** Node khác vừa đổi cơ quan của một trường: bỏ bản chụp, lần đọc kế tiếp nạp lại. */
+    /** Node khác vừa đổi dữ liệu thì xoá cache, lần đọc sau nạp lại. */
     @EventListener
     public void onRemote(PostgresEventBus.RemoteEvent remote) {
         if (KIND.equals(remote.kind())) {

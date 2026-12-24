@@ -38,7 +38,7 @@ import {
 import { EmptyState } from "@/shared/components/data-table/table-empty";
 import { LoadingText } from "@/shared/components/spinner";
 
-/** Biểu tượng theo loại việc; màu nền theo nhóm việc (`ACTION_TONES`) — cùng khuôn hộp "Quá trình duyệt". */
+/** Biểu tượng theo loại việc. */
 const ACTION_ICONS: Record<string, ReactNode> = {
   GHI_TANG: <PackagePlus />,
   CAP_NHAT: <FilePen />,
@@ -46,11 +46,11 @@ const ACTION_ICONS: Record<string, ReactNode> = {
 };
 const iconOf = (action: string) => ACTION_ICONS[action] ?? <History />;
 
-/** Vào sổ xanh lá; hồ sơ, kiểm kê xám. */
+/** Ghi tăng màu xanh lá, việc khác màu xám. */
 const ACTION_TONES: Record<string, TimelineTone> = { GHI_TANG: "success" };
 const toneOf = (action: string) => ACTION_TONES[action] ?? "neutral";
 
-/** Tài sản đang thế nào — đọc từ hồ sơ, cho khối "Hiện tại" ghim đầu lịch sử. */
+/** Thông tin hiện tại của thiết bị đọc từ hồ sơ. */
 type CurrentEquipment = {
   status: string;
   room?: { name: string } | null;
@@ -58,23 +58,14 @@ type CurrentEquipment = {
   school?: { name: string } | null;
 };
 
-/**
- * Lịch sử của một tài sản (theo mockup "Lịch sử tài sản"):
- * - khối "Hiện tại": trạng thái là chip có màu DUY NHẤT trên màn, kèm chỗ để / người giữ;
- * - nút lọc ba nhóm việc, mục gom theo tháng, mỗi phiếu một mục (`history-entries.ts`);
- * - mỗi mục: tên việc · ngày giờ, một dòng kết quả ngắn khi cần, người làm · số phiếu; trạng thái cũ → mới và các
- *   bước giấu sau "Chi tiết ▸".
- *
- * <p>Số phiếu là một liên kết: câu hỏi tiếp theo sau "máy này chuyển phòng hôm nào" gần như luôn là "theo phiếu
- * nào, ai duyệt".
- */
+/** Lịch sử của một thiết bị: lọc theo nhóm việc, gom theo tháng, mỗi phiếu một mục (`history-entries.ts`). */
 export function EquipmentHistoryPanel({ equipmentId, bare }: { equipmentId: number | undefined; bare?: boolean }) {
   const { data, isLoading } = useQuery({
     queryKey: ["equipment_history", equipmentId],
     enabled: equipmentId != null,
     queryFn: ({ signal }) => kyInstance.get(`equipment/${equipmentId}/history`, { signal }).json<EquipmentHistoryRow[]>(),
   });
-  // Cùng khoá với màn chi tiết thiết bị nên thường đã có sẵn, không tốn thêm yêu cầu.
+  // Cùng khoá với màn chi tiết thiết bị nên thường đã có sẵn.
   const { result: current } = useOne<CurrentEquipment>({
     resource: "equipment",
     id: equipmentId ?? "",
@@ -89,7 +80,7 @@ export function EquipmentHistoryPanel({ equipmentId, bare }: { equipmentId: numb
   ) : (
     <HistoryBody entries={entries} current={current} fill={bare} />
   );
-  if (bare) return body; // Trong hộp thoại: hộp thoại lo khung và thanh cuộn.
+  if (bare) return body; // hộp thoại lo khung và thanh cuộn
 
   return (
     <Card className="gap-0">
@@ -100,16 +91,14 @@ export function EquipmentHistoryPanel({ equipmentId, bare }: { equipmentId: numb
           {entries.length ? <Badge variant="neutral">{entries.length}</Badge> : null}
         </CardTitle>
       </CardHeader>
-      {/* Cao tối đa rồi cuộn bên trong: một tài sản kiểm kê mỗi kỳ tích lại hàng chục mục. */}
       <CardContent className="scrollbar-fade max-h-[30rem] overflow-y-auto">{body}</CardContent>
     </Card>
   );
 }
 
 /**
- * Thân lịch sử: dải lọc theo nhóm việc đứng yên, danh sách theo tháng cuộn bên dưới (`fill`: trong hộp thoại cỡ cố
- * định — chỉ danh sách cuộn, tiêu đề tháng dính đầu vùng cuộn). Không còn khối "Hiện tại": trạng thái, chỗ để,
- * người giữ đã có ngay trên hồ sơ thiết bị phía sau hộp.
+ * Thân lịch sử: hàng lọc theo nhóm việc và danh sách theo tháng.
+ * `fill`: trong hộp thoại cỡ cố định, chỉ danh sách cuộn.
  */
 function HistoryBody({ entries, current, fill }: { entries: HistoryEntryData[]; current?: CurrentEquipment; fill?: boolean }) {
   const [filter, setFilter] = useState<HistoryGroupKey | "all">("all");
@@ -123,8 +112,8 @@ function HistoryBody({ entries, current, fill }: { entries: HistoryEntryData[]; 
     else months.push({ ...m, entries: [e] });
   }
   const school = current?.school?.name;
-  // Khung giữ chiều cao của "Tất cả" (lúc nhiều mục nhất): lọc sang nhóm ít mục thì danh sách đổi, khung và các
-  // nút lọc đứng yên, không co lại theo. Đo liên tục khi đang ở "Tất cả" vì mở / đóng "Chi tiết" đổi chiều cao.
+  // Giữ chiều cao khung theo "Tất cả" để lọc sang nhóm ít mục thì khung không co lại. Đo liên tục vì mở, đóng "Chi
+  // tiết" làm đổi chiều cao.
   const listRef = useRef<HTMLDivElement>(null);
   const [allHeight, setAllHeight] = useState<number>();
   useLayoutEffect(() => {
@@ -136,9 +125,7 @@ function HistoryBody({ entries, current, fill }: { entries: HistoryEntryData[]; 
   }, [filter]);
 
   return (
-    // Đứng giữa khung, rộng vừa đọc: trên màn rộng ngày giờ không bị đẩy ra tận mép phải, vạch tháng không kéo dài.
     <div className={cn("w-full max-w-4xl min-w-0", fill ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-4")}>
-      {/* Nút chọn dùng chung (viên trượt, bo tròn) như mọi nút chọn khác của app; số đếm đi kèm từng nhóm. */}
       <div className="-mx-1 shrink-0 overflow-x-auto px-1 pb-1">
       <Segmented label="Lọc lịch sử" size="sm" value={filter} onChange={setFilter}
         options={[
@@ -179,7 +166,7 @@ function HistoryBody({ entries, current, fill }: { entries: HistoryEntryData[]; 
 }
 
 
-/** Nút mở / đóng phần chi tiết, nằm cuối hàng người làm · số phiếu. */
+/** Nút mở, đóng phần chi tiết. */
 function DetailToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
     <button type="button" onClick={onToggle} className="text-primary mt-1 block text-xs hover:underline">
@@ -188,10 +175,10 @@ function DetailToggle({ open, onToggle }: { open: boolean; onToggle: () => void 
   );
 }
 
-/** "—" trong lịch sử là ô bị xoá trống: nói thành chữ. */
+/** "—" trong lịch sử là ô bị xoá trống, hiện thành chữ. */
 const shown = (v: string) => (v === "—" ? "trống" : v);
 
-/** Chuỗi giá trị trong chi tiết: cũ gạch ngang, giữa để thường, mới đậm — "~~Trong kho~~ → Đang sử dụng → **Mất**". */
+/** Chuỗi giá trị trong chi tiết: cũ gạch ngang, mới in đậm. */
 function Chain({ values }: { values: string[] }) {
   const list = values[0] === "—" ? values.slice(1) : values;
   return (
@@ -216,7 +203,7 @@ function DetailBox({ children }: { children: ReactNode }) {
   return <div className="bg-surface-subtle mt-2 space-y-0.5 rounded-lg border px-3 py-2.5 text-sm">{children}</div>;
 }
 
-/** Trường lưu số tiền thô ("3600000.00") — hiện "3.600.000 đ". */
+/** Các trường lưu số tiền thô ("3600000.00"), hiện thành "3.600.000 đ". */
 const MONEY_FIELDS = new Set(["remainingValue"]);
 const money = (v: string) => (v === "—" || Number.isNaN(Number(v)) ? v : `${Number(v).toLocaleString("vi-VN")} đ`);
 
@@ -234,7 +221,7 @@ function Details({ summary }: { summary: EntrySummary }) {
   );
 }
 
-/** Một phiếu, một mục: tên việc · ngày giờ, dòng kết quả (khi cần), người làm · số phiếu · Chi tiết. */
+/** Một phiếu, một mục: tên việc, ngày giờ, kết quả, người làm, số phiếu, nút Chi tiết. */
 function VoucherEntry({ rows, school }: { rows: EquipmentHistoryRow[]; school?: string }) {
   const [open, setOpen] = useState(false);
   const latest = rows[0];
@@ -252,7 +239,7 @@ function VoucherEntry({ rows, school }: { rows: EquipmentHistoryRow[]; school?: 
   );
 }
 
-/** Dòng thứ hai của mục, như hộp "Quá trình duyệt": người làm · số phiếu. */
+/** Dòng thứ hai của mục: người làm và số phiếu. */
 function ByLine({ row, school }: { row: EquipmentHistoryRow; school?: string }) {
   return (
     <>
@@ -278,7 +265,7 @@ function VoucherLink({ row }: { row: EquipmentHistoryRow }) {
   );
 }
 
-/** Nhiều lần giống hệt nhau liền nhau (mỗi lần một phiếu) — vd. kiểm kê khớp sổ mỗi kỳ: một mục "N lần". */
+/** Nhiều lần giống nhau liên tiếp thì gộp thành một mục "N lần", ví dụ kiểm kê khớp sổ. */
 function RepeatEntry({ rows, school }: { rows: EquipmentHistoryRow[]; school?: string }) {
   const [open, setOpen] = useState(false);
   const row = rows[0];
@@ -303,13 +290,10 @@ function RepeatEntry({ rows, school }: { rows: EquipmentHistoryRow[]; school?: s
   );
 }
 
-/**
- * Đầu hồ sơ thiết bị: nút biểu tượng "Lịch sử" (mở hộp thoại, đứng sau nút Sửa) và menu ⚙ với Tải lại. Lịch sử
- * mở trong hộp thoại — thứ tra khi cần ("máy này chuyển phòng hôm nào"), không đọc mỗi lần mở hồ sơ.
- */
+/** Nút "Lịch sử" (mở hộp thoại) và menu có mục Tải lại ở đầu hồ sơ thiết bị. */
 export function EquipmentMoreMenu({ record }: { record: { id: number } }) {
   const [open, setOpen] = useState(false);
-  // Như nút ⚙ của bảng (`DataTableMoreActions`): quay một vòng mỗi lần mở, quay liên tục khi đang tải lại.
+  // Quay một vòng mỗi lần mở, quay liên tục khi đang tải lại. Giống nút của `DataTableMoreActions`.
   const [spin, setSpin] = useState(0);
   const [reloading, setReloading] = useState(false);
   const invalidate = useInvalidate();
@@ -333,7 +317,6 @@ export function EquipmentMoreMenu({ record }: { record: { id: number } }) {
   };
   return (
     <>
-      {/* Chỉ biểu tượng, đứng SAU nút Sửa (đúng thứ tự trong `more` của ShowView); số sự kiện là chấm nhỏ ở góc. */}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button type="button" variant="outline" size="icon" className="relative" aria-label={`Lịch sử${n ? ` (${n})` : ""}`}
@@ -371,7 +354,6 @@ export function EquipmentMoreMenu({ record }: { record: { id: number } }) {
         </DropdownMenuContent>
       </DropdownMenu>
       <Dialog open={open} onOpenChange={setOpen}>
-        {/* Cỡ cố định (`form`): hộp không co giãn theo số mục; chỉ danh sách cuộn, đầu hộp và dải lọc đứng yên. */}
         <DialogContent size="form" className="gap-4 overflow-x-hidden"
           onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader>

@@ -11,6 +11,7 @@ import com.g123.sfems.module.organization.school.service.ManagedSchoolsCache;
 import com.g123.sfems.module.system.approvalflow.ApprovalFlowService;
 import com.g123.sfems.module.security.rowlevel.service.RowLevelPrincipalResolver;
 import com.g123.sfems.shared.exception.FieldValidationException;
+import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.security.CurrentUser;
 import com.g123.sfems.shared.security.rowlevel.RowLevelPrincipal;
 import jakarta.persistence.criteria.Predicate;
@@ -31,29 +32,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Vòng duyệt dùng chung cho mọi loại phiếu: trình, duyệt từng cấp, trả lại, từ
- * chối, huỷ, hoàn tất — và ghi mỗi bước vào {@code voucher_events}.
+ * Các bước duyệt dùng chung cho mọi loại phiếu: trình, duyệt từng cấp, trả lại, từ chối, huỷ, hoàn tất,
+ * mỗi bước ghi vào {@code voucher_events}. Việc ghi vào sổ thiết bị do service của từng loại phiếu làm sau khi
+ * {@link #approve} báo đã qua bước cuối.
  *
- * <p>Cái nó KHÔNG làm là tác động lên tài sản. Duyệt xong một phiếu nhập thì
- * sinh tài sản, duyệt xong biên bản kiểm kê thì ghi kết quả vào hồ sơ thiết bị
- * — đó là việc của service từng loại phiếu, gọi ngay sau khi {@link #approve}
- * báo bước duyệt cuối cùng đã qua. Tách như vậy để các loại phiếu có chung MỘT
- * luật "ai được duyệt bước nào", và luật đó nằm ở đúng một chỗ.
- *
- * <p><b>Ai được duyệt</b> là giao của hai điều kiện, và cả hai đều cần:
- * <ol>
- *   <li>mã quyền {@code <loại phiếu>:approve} — kiểm ở controller;</li>
- *   <li>tài khoản thuộc đúng CẤP của bước đang chờ ({@link ApprovalStep}) —
- *       kiểm ở đây. Lãnh đạo UBND phường A có mã quyền duyệt, nhưng không duyệt
- *       được phiếu của trường thuộc phường B.</li>
- * </ol>
- * Chỉ có mã quyền thì một lãnh đạo trường duyệt được phiếu của trường khác; chỉ
- * có cấp thì cán bộ thiết bị — cũng thuộc trường — tự duyệt phiếu mình lập.
- *
- * <p><b>Mỗi bước duyệt có ba kết quả</b>: đồng ý (sang bước sau, hoặc xong),
- * trả lại (về nháp, người lập sửa rồi trình lại — phiếu vẫn còn), từ chối (phiếu
- * dừng hẳn). Trả lại và từ chối BẮT BUỘC có lời nhắn: một phiếu bị trả về không
- * kèm lý do là một phiếu sẽ được trình lại y nguyên.
+ * <p>Người duyệt phải có mã quyền {@code <loại phiếu>:approve} (kiểm ở controller) và thuộc đúng cấp của bước đang chờ
+ * (kiểm ở {@link #inTier}). Trả lại và từ chối bắt buộc có lý do.
  */
 @Component
 public class VoucherWorkflow {
@@ -66,6 +50,7 @@ public class VoucherWorkflow {
     private final ApprovalFlowService approvalFlows;
     private final ApplicationEventPublisher publisher;
     private final InventoryFreeze inventoryFreeze;
+    private final VoucherCampus campus;
 
     public VoucherWorkflow(
             VoucherEventRepository events,
@@ -75,7 +60,8 @@ public class VoucherWorkflow {
             JdbcTemplate jdbc,
             ApprovalFlowService approvalFlows,
             ApplicationEventPublisher publisher,
-            InventoryFreeze inventoryFreeze) {
+            InventoryFreeze inventoryFreeze,
+            VoucherCampus campus) {
         this.events = events;
         this.numbers = numbers;
         this.principals = principals;
@@ -84,20 +70,19 @@ public class VoucherWorkflow {
         this.approvalFlows = approvalFlows;
         this.publisher = publisher;
         this.inventoryFreeze = inventoryFreeze;
+        this.campus = campus;
     }
 
-    // ------------------------------------------------------------------ chuyển trạng thái
-
     /**
-     * Trình phiếu. Cấp số phiếu nếu chưa có, rồi đặt bước chờ duyệt đầu tiên.
+     * Trình phiếu: cấp số phiếu nếu chưa có rồi chờ duyệt ở bước đầu tiên.
      *
-     * @return {@code true} khi phiếu không cần ai duyệt — đã {@code APPROVED}
-     *         ngay, và service phải làm tiếp việc của lần duyệt cuối
+     * @return {@code true} khi phiếu không cần ai duyệt và đã {@code APPROVED}, service phải làm tiếp việc của lần
+     *   duyệt cuối
      */
     public boolean submit(SchoolVoucher voucher, String resource) {
         require(voucher, VoucherStatus.DRAFT, "trình");
-        // Đang kiểm kê thì số liệu khoá — một chỗ cho mọi loại phiếu đi qua vòng duyệt chung.
-        inventoryFreeze.requireNotFrozen(resource, voucher.getId());
+        // Đang kiểm kê thì khoá số liệu, kiểm ở đây để áp dụng cho mọi loại phiếu.
+        inventoryFreeze.requireNotFrozen(resource, voucher.getId(), voucher.getSchool().getId());
         if (voucher.getCode() == null) {
             voucher.setCode(numbers.reserve(voucher.getSchool(), voucher.numberPrefix(), voucher.documentDate()));
         }
@@ -119,13 +104,12 @@ public class VoucherWorkflow {
     /**
      * Duyệt bước đang chờ.
      *
-     * @return {@code true} khi đây là bước CUỐI — phiếu thành {@code APPROVED}
-     *         và service làm tiếp việc của nó
+     * @return {@code true} khi đây là bước cuối, phiếu đã {@code APPROVED} và service phải làm tiếp việc của mình
      */
     public boolean approve(SchoolVoucher voucher, String resource, String note) {
         require(voucher, VoucherStatus.PENDING, "duyệt");
         requireTier(voucher);
-        inventoryFreeze.requireNotFrozen(resource, voucher.getId());
+        inventoryFreeze.requireNotFrozen(resource, voucher.getId(), voucher.getSchool().getId());
         ApprovalStep step = voucher.getApprovalStep();
         ApprovalStep next = nextStep(voucher, step);
         if (next != null) {
@@ -142,7 +126,7 @@ public class VoucherWorkflow {
         return true;
     }
 
-    /** Trả về người lập để sửa. Phiếu về nháp, số phiếu giữ nguyên. */
+    /** Trả về người lập để sửa. Phiếu về nháp, giữ nguyên số phiếu. */
     public void returnToDraft(SchoolVoucher voucher, String resource, String note) {
         require(voucher, VoucherStatus.PENDING, "trả lại");
         requireTier(voucher);
@@ -155,7 +139,7 @@ public class VoucherWorkflow {
         decided(voucher, resource, Decision.RETURNED, message);
     }
 
-    /** Từ chối: phiếu dừng hẳn, tài sản giữ nguyên như trước khi lập phiếu. */
+    /** Từ chối, phiếu dừng hẳn. */
     public void reject(SchoolVoucher voucher, String resource, String reason) {
         require(voucher, VoucherStatus.PENDING, "từ chối");
         requireTier(voucher);
@@ -168,21 +152,22 @@ public class VoucherWorkflow {
         decided(voucher, resource, Decision.REJECTED, message);
     }
 
-    /** Báo những người duyệt được bước {@code step} — xem {@link VoucherProgressNotifier}. */
+    /** Báo những người duyệt được bước {@code step}, xem {@link VoucherProgressNotifier}. */
     private void awaiting(SchoolVoucher voucher, String resource, ApprovalStep step) {
         School school = voucher.getSchool();
         publisher.publishEvent(new VoucherAwaiting(resource, voucher.getId(), voucher.getCode(), step,
-                school == null ? null : school.getId(), school == null ? "" : school.getName()));
+                school == null ? null : school.getId(), school == null ? "" : school.getName(),
+                step == ApprovalStep.SCHOOL ? campus.touchedCampuses(voucher) : Set.of()));
     }
 
-    /** Báo người trình (không có thì người lập), xem {@link VoucherDecisionNotifier}. */
+    /** Báo người trình, không có thì người lập, xem {@link VoucherDecisionNotifier}. */
     private void decided(SchoolVoucher voucher, String resource, Decision decision, String message) {
         Long recipient = voucher.getSubmittedById() != null ? voucher.getSubmittedById() : voucher.getCreatedById();
         publisher.publishEvent(new VoucherDecided(resource, voucher.getId(), voucher.getCode(), decision, message,
                 recipient));
     }
 
-    /** Người lập tự bỏ một phiếu nháp. */
+    /** Người lập huỷ phiếu nháp. */
     public void cancel(SchoolVoucher voucher, String resource, String reason) {
         require(voucher, VoucherStatus.DRAFT, "huỷ");
         voucher.setStatus(VoucherStatus.CANCELLED);
@@ -190,7 +175,7 @@ public class VoucherWorkflow {
         record(voucher, resource, Action.CANCEL, VoucherStatus.DRAFT, null, trimToNull(reason));
     }
 
-    /** Hoàn tất: thời điểm phiếu tác động lên sổ tài sản. */
+    /** Chuyển phiếu đã duyệt sang hoàn tất. */
     public void complete(SchoolVoucher voucher, String resource, String note) {
         require(voucher, VoucherStatus.APPROVED, "hoàn tất");
         voucher.setStatus(VoucherStatus.COMPLETED);
@@ -199,7 +184,7 @@ public class VoucherWorkflow {
         record(voucher, resource, Action.COMPLETE, VoucherStatus.APPROVED, null, trimToNull(note));
     }
 
-    /** Phiếu chưa từng được trình thì xoá được; đã có nhật ký duyệt thì không. */
+    /** Chỉ xoá được phiếu chưa từng được trình. */
     public void requireDeletable(SchoolVoucher voucher, String resource) {
         if (voucher.getStatus() != VoucherStatus.DRAFT && voucher.getStatus() != VoucherStatus.CANCELLED) {
             throw new FieldValidationException("status", "Chỉ xoá được phiếu nháp hoặc phiếu đã huỷ");
@@ -210,14 +195,11 @@ public class VoucherWorkflow {
         }
     }
 
-    // ------------------------------------------------------------------ ai làm được gì
-
     /**
-     * Các hành động người đang gọi làm được trên phiếu này, để màn chi tiết chỉ
-     * hiện đúng những nút có tác dụng.
+     * Các nút người gọi bấm được trên phiếu, để màn chi tiết chỉ hiện nút dùng được.
      *
-     * @param canWrite     phiếu nằm trong phạm vi GHI của người gọi
-     * @param canApprove   người gọi có mã quyền {@code :approve} của loại phiếu
+     * @param canWrite   phiếu nằm trong phạm vi ghi của người gọi
+     * @param canApprove người gọi có mã quyền {@code :approve} của loại phiếu
      */
     public Set<String> actions(SchoolVoucher voucher, boolean canWrite, boolean canApprove) {
         Set<String> actions = new LinkedHashSet<>();
@@ -227,8 +209,7 @@ public class VoucherWorkflow {
                     actions.add("edit");
                     if (!approvesOwnSubmission(voucher, canApprove)) {
                         actions.add("submit");
-                        // Phiếu không qua cấp duyệt nào: bấm là hệ thống ghi nhận và khoá phiếu ngay. Dấu
-                        // này để màn hình gọi nút là "Duyệt" thay vì "Trình" — không ai chờ duyệt cả.
+                        // Phiếu không qua cấp duyệt nào thì trình là xong, cờ này để giao diện ghi nút là "Duyệt".
                         if (nextStep(voucher, null) == null) {
                             actions.add("submit_direct");
                         }
@@ -263,9 +244,8 @@ public class VoucherWorkflow {
     }
 
     /**
-     * Người gọi chính là người DUYỆT bước đầu của phiếu này — lãnh đạo của trường lập phiếu. Trình là
-     * việc của người lập gửi lên cho họ; một nút "Trình" trên màn của người duyệt là tự trình cho
-     * mình. Phiếu không cần ai duyệt (trình = xong) và quản trị viên thì không áp dụng.
+     * Người gọi chính là người duyệt bước đầu của phiếu thì không hiện nút Trình, tránh tự trình cho mình.
+     * Phiếu không cần duyệt và quản trị viên thì không áp dụng.
      */
     private boolean approvesOwnSubmission(SchoolVoucher voucher, boolean canApprove) {
         if (!canApprove || nextStep(voucher, null) != ApprovalStep.SCHOOL) {
@@ -277,7 +257,7 @@ public class VoucherWorkflow {
                 && Objects.equals(current.get().schoolId(), voucher.getSchool().getId());
     }
 
-    /** Người đang gọi thuộc đúng cấp của bước đang chờ. */
+    /** Người gọi thuộc đúng cấp của bước đang chờ. */
     public boolean inTier(SchoolVoucher voucher) {
         if (voucher.getApprovalStep() == null) {
             return false;
@@ -286,19 +266,20 @@ public class VoucherWorkflow {
         if (current.isEmpty()) {
             return false;
         }
-        // Quản trị viên không thuộc cấp duyệt nào (284): duyệt là quyết định của lãnh đạo trường / Sở.
+        // Quản trị viên không thuộc cấp duyệt nào nên không duyệt được.
         RowLevelPrincipal principal = current.get();
         return switch (voucher.getApprovalStep()) {
-            case SCHOOL -> Objects.equals(principal.schoolId(), voucher.getSchool().getId());
+            // Lãnh đạo một cơ sở chỉ duyệt phiếu chỉ thuộc cơ sở đó, phiếu thuộc nhiều cơ sở do lãnh đạo cả trường
+            // duyệt.
+            case SCHOOL -> Objects.equals(principal.schoolId(), voucher.getSchool().getId())
+                    && (principal.campusId() == null
+                            || campus.touchedCampuses(voucher).equals(Set.of(principal.campusId())));
             case MANAGING_BODY -> principal.managingBodyId() != null
                     && Objects.equals(principal.managingBodyId(), bodyId(voucher.getSchool()));
         };
     }
 
-    /**
-     * Bộ lọc "phiếu đang chờ TÔI duyệt": trạng thái chờ duyệt, ở đúng bước mà
-     * cấp của tài khoản duyệt được.
-     */
+    /** Bộ lọc các phiếu đang chờ người gọi duyệt, theo cấp của tài khoản. */
     public <T extends SchoolVoucher> Specification<T> awaitingMe() {
         Optional<RowLevelPrincipal> current = principals.current();
         return (root, query, cb) -> {
@@ -328,18 +309,10 @@ public class VoucherWorkflow {
         return events.findByResourceAndVoucherIdOrderByCreatedAtAscIdAsc(resource, voucherId);
     }
 
-    // ------------------------------------------------------------------ nội bộ
-
     /**
-     * Bước kế tiếp sau {@code current} trong chuỗi duyệt của phiếu.
-     *
-     * <p>Bỏ qua bước không có ai để duyệt: trường chưa gán cơ quan quản lý thì
-     * không có bước cơ quan quản lý.
-     *
-     * <p>Chuỗi do Sở cấu hình ({@link ApprovalFlowService#chainOf}) và có thể đổi trong lúc phiếu đang chờ
-     * duyệt — bước hiện tại khi đó có thể không còn trong chuỗi. Vì vậy "sau" nghĩa là CẤP cao hơn cấp
-     * hiện tại (chuỗi luôn xếp theo thứ tự cấp), không phải "vị trí sau trong danh sách": tìm theo vị trí
-     * thì một bước vừa bị bỏ cho {@code indexOf = -1} và phiếu quay về trường duyệt lại từ đầu.
+     * Bước duyệt kế tiếp sau {@code current}, null là hết. Trường chưa gán Sở thì bỏ qua bước Sở.
+     * So theo cấp chứ không theo vị trí trong chuỗi, vì quản trị viên có thể đổi cấu hình khi phiếu đang chờ duyệt
+     * và bước hiện tại không còn trong chuỗi.
      */
     private ApprovalStep nextStep(SchoolVoucher voucher, ApprovalStep current) {
         List<ApprovalStep> chain = approvalFlows.chainOf(voucher);
@@ -371,23 +344,22 @@ public class VoucherWorkflow {
                 "Phiếu đang ở trạng thái \"%s\", không %s được".formatted(statusLabel(voucher.getStatus()), action));
     }
 
-    /**
-     * Ghi một sự việc không đổi trạng thái phiếu — vd. trường nhận báo nhận thiếu. Lời
-     * nhắn bắt buộc vì chính nó là nội dung: bên kia cần biết thiếu cái gì để bổ sung.
-     */
+    /** Ghi một dòng vào lịch sử duyệt mà không đổi trạng thái phiếu. Bắt buộc có lời nhắn. */
     public void remark(SchoolVoucher voucher, String resource, Action action, String note) {
-        String message = trimToNull(note);
-        if (message == null) {
-            throw new FieldValidationException("note", "Ghi rõ thiếu hoặc sai ở đâu để trường chuyển bổ sung");
-        }
+        String message = requireNote(note, "Ghi rõ thiếu hoặc sai ở đâu để trường chuyển bổ sung");
         record(voucher, resource, action, voucher.getStatus(), null, message);
     }
 
     private void record(SchoolVoucher voucher, String resource, Action action, VoucherStatus from,
             ApprovalStep step, String note) {
+        log(resource, voucher.getId(), action, from, voucher.getStatus(), step, note);
+    }
+
+    /** Ghi lịch sử duyệt cho bản ghi không phải phiếu của trường, ví dụ kế hoạch mua sắm. */
+    public void log(String resource, Long id, Action action, VoucherStatus from, VoucherStatus to, ApprovalStep step,
+            String note) {
         Long actorId = CurrentUser.id().orElse(null);
-        events.save(new VoucherEvent(resource, voucher.getId(), action, from, voucher.getStatus(), step, note,
-                actorId, actorName(actorId)));
+        events.save(new VoucherEvent(resource, id, action, from, to, step, note, actorId, actorName(actorId)));
     }
 
     private String actorName(Long actorId) {
@@ -411,10 +383,17 @@ public class VoucherWorkflow {
         return body == null ? null : body.getId();
     }
 
+    /** Số ký tự tối thiểu của lý do trả lại, từ chối. */
+    static final int NOTE_MIN = 5;
+
     private static String requireNote(String note, String message) {
         String trimmed = trimToNull(note);
         if (trimmed == null) {
             throw new FieldValidationException("note", message);
+        }
+        String problem = FieldRule.REASON.violation(trimmed, 500, NOTE_MIN);
+        if (problem != null) {
+            throw new FieldValidationException("note", "Lý do " + problem);
         }
         return trimmed;
     }
@@ -433,7 +412,7 @@ public class VoucherWorkflow {
         }
         return switch (step) {
             case SCHOOL -> "lãnh đạo trường";
-            case MANAGING_BODY -> "cơ quan quản lý của trường";
+            case MANAGING_BODY -> "lãnh đạo Sở";
         };
     }
 

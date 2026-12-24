@@ -6,19 +6,13 @@ import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.Size;
 
-/**
- * Payload của {@code PATCH /departments_of_education/{id}}.
- *
- * <p>Trường {@code null} nghĩa là "để nguyên"; chuỗi rỗng ở các trường tuỳ
- * chọn thì XOÁ giá trị, vì đó là cách duy nhất một ô vừa bị xoá trắng nói được
- * điều đó.
- */
+/** Payload sửa cơ quan quản lý. {@code null} là để nguyên, chuỗi rỗng ở ô tuỳ chọn là xoá giá trị. */
 public record DepartmentOfEducationPatchRequest(
-        @Size(min = 1, message = "Mã là bắt buộc")
+        @Size(min = 1, message = "Vui lòng nhập mã")
         @Text(value = FieldRule.CODE, label = "Mã")
         String code,
 
-        @Size(min = 1, message = "Tên đơn vị là bắt buộc")
+        @Size(min = 1, message = "Vui lòng nhập tên đơn vị")
         @Text(value = FieldRule.NAME, label = "Tên đơn vị")
         String name,
 
@@ -28,7 +22,6 @@ public record DepartmentOfEducationPatchRequest(
         @Text(value = FieldRule.ADDRESS, label = "Địa chỉ")
         String address,
 
-        /** Bo trong giu nguyen loai hien tai. */
         ManagingBodyType type,
 
         OrgStatus status) {

@@ -22,7 +22,7 @@ import { CredentialsDialog, type Issued } from "@/features/organization/explorer
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Vai phía trường (vai loại trường, docs/kien-truc/11 §11). */
+/** Các vai phía trường. */
 const ROLES = [
   { code: "SCHOOL_STAFF", label: "Cán bộ thiết bị (CSVC)" },
   { code: "SCHOOL_LEADER", label: "Lãnh đạo trường" },
@@ -34,13 +34,13 @@ const STATUS = {
   locked: { label: "Bị khoá (bảo mật)", variant: "warning" },
 } as const;
 
-const dash = <span className="text-muted-foreground">—</span>;
+const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 
 const COLUMNS: MiniColumn[] = [
   { header: "Tên đăng nhập", cell: (r) => <span className="font-mono text-sm">{r.username}</span>, className: "w-56" },
   { header: "Họ tên", cell: (r) => r.fullName },
-  { header: "Email", cell: (r) => (r.email?.endsWith("@qltb.local") ? dash : r.email) },
-  { header: "Vai trò", cell: (r) => r.roles?.map((x: any) => x.name).join(", ") || dash },
+  { header: "Email", cell: (r) => (r.email?.endsWith("@qltb.local") ? muted("Chưa có email") : r.email) },
+  { header: "Vai trò", cell: (r) => r.roles?.map((x: any) => x.name).join(", ") || muted("Chưa gán vai trò") },
   { header: "Phạm vi", cell: (r) => <CampusScopeBadge campus={r.campus} /> },
   {
     header: "Trạng thái",
@@ -59,8 +59,8 @@ function toIssued(res: IssuedResponse): Issued {
 }
 
 /**
- * Hộp thoại thêm (`user` rỗng) / sửa một tài khoản của trường. Sửa: họ tên, email, vai, khoá / mở;
- * kèm đặt lại mật khẩu và xoá. Mật khẩu không bao giờ gõ ở đây — máy sinh, hiện một lần.
+ * Hộp thoại thêm (`user` rỗng) hoặc sửa một tài khoản của trường, kèm đặt lại mật khẩu và xoá.
+ * Mật khẩu do backend sinh và chỉ hiện một lần.
  */
 function UserDialog({ open, user, onClose, onIssued }: {
   open: boolean;
@@ -78,7 +78,7 @@ function UserDialog({ open, user, onClose, onIssued }: {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { open: notify } = useNotification();
   const invalidate = useInvalidate();
-  // Chính mình: không tự đổi vai / tự khoá (máy chủ cũng chặn) — tự khoá mình là mất lối vào.
+  // Không tự đổi vai, tự khoá tài khoản của mình, backend cũng chặn.
   const self = !!user && String(user.id) === String(getIdentity()?.id);
   const mayDelete = useCan({ resource: "school_users", action: "delete" }).data?.can ?? false;
   const usernameError = user ? undefined : textError("USERNAME", "Tên đăng nhập", username, 100);
@@ -101,7 +101,7 @@ function UserDialog({ open, user, onClose, onIssued }: {
     setBusy(true);
     try {
       await fn();
-      invalidate({ resource: "school_users", invalidates: ["list"] });
+      void invalidate({ resource: "school_users", invalidates: ["list"] });
     } catch (e) {
       notify?.({ type: "error", message: await errorMessage(e) });
     } finally {
@@ -217,9 +217,9 @@ function UserDialog({ open, user, onClose, onIssued }: {
 }
 
 /**
- * "Tài khoản của trường" (Quản trị hệ thống) — lãnh đạo trường quản trị tài khoản đăng nhập của
- * trường mình qua `/school_users` (quyền `school_users:*`). Máy chủ tự giới hạn trong trường và
- * trong ba vai phía trường.
+ * Màn "Tài khoản của trường": lãnh đạo trường quản lý tài khoản của trường mình qua `/school_users` (quyền
+ * `school_users:*`).
+ * Backend giới hạn trong trường và trong các vai phía trường.
  */
 export function SchoolUsersPage() {
   const [dialog, setDialog] = useState<{ open: boolean; user: any | null }>({ open: false, user: null });

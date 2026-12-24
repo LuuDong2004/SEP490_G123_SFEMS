@@ -20,20 +20,20 @@ import { formatDateTime, formatEditedAt } from "@/shared/lib/format";
 import { SessionsCard } from "@/shared/components/security/sessions-card";
 import { LoginHistoryCard } from "./login-history";
 
-/** A never-signed-in account is a fact, not a missing value. */
+/** Tài khoản chưa đăng nhập lần nào thì ghi rõ, không để trống. */
 function formatLastSignIn(value?: string | null) {
   return value ? formatDateTime(value) : "Chưa từng";
 }
 
 const GRID = "grid items-start gap-5 @md:grid-cols-2 @3xl:grid-cols-4";
 
-/** Cùng nhóm, cùng lưới với form thêm / sửa tài khoản: bấm Sửa thì ô nằm nguyên chỗ. */
+/** Cùng bố cục với form thêm, sửa để bấm Sửa thì các ô không nhảy chỗ. */
 export const UserShow = () => {
   const { result: record, query } = useShow<User>({});
   const { isLoading } = query;
   const mayWrite = useCan({ resource: "users", action: "edit" }).data?.can ?? false;
 
-  // Mở thẳng một id không có (gõ tay, liên kết cũ, ngoài phạm vi): báo "Không tìm thấy", không vẽ trang trống.
+  // Id không có hoặc ngoài phạm vi thì báo "Không tìm thấy".
   if (isRecordMissing(query)) {
     return (
       <ShowView>
@@ -68,11 +68,11 @@ export const UserShow = () => {
             <div className={GRID}>
               <ReadField label="Loại tài khoản">{record ? USER_TYPE_LABELS[record.userType] : null}</ReadField>
               {record && record.userType !== "SYSTEM" ? (
-                <ReadField label="Chức vụ">{positionLabel(record.userType, record.profile?.position) ?? "—"}</ReadField>
+                <ReadField label="Chức vụ">{positionLabel(record.userType, record.profile?.position) ?? null}</ReadField>
               ) : null}
-              <ReadField label="Chức danh">{record?.profile?.jobTitle || "—"}</ReadField>
+              <ReadField label="Chức danh">{record?.profile?.jobTitle || null}</ReadField>
               {record?.userType === "SO" ? (
-                <ReadField label="Điện thoại cơ quan">{record.profile?.workPhone || "—"}</ReadField>
+                <ReadField label="Điện thoại cơ quan">{record.profile?.workPhone || null}</ReadField>
               ) : null}
               {record?.userType === "SYSTEM" ? (
                 <>
@@ -110,7 +110,7 @@ export const UserShow = () => {
 
           <FormSection title="Phân quyền" compact>
             <div className={GRID}>
-              {/* Một vai thì ô rộng bằng một cột như các ô trên; nhiều vai hoặc thẻ hẹp thì hai cột cho đủ chỗ. */}
+              {/* Một vai thì ô rộng một cột, nhiều vai thì rộng hai cột. */}
               <ReadField label="Vai trò" className={(record?.roles?.length ?? 0) > 1 ? "@md:col-span-2" : "@md:col-span-2 @5xl:col-span-1"}>
                 <div className="flex flex-wrap gap-2">
                   {record?.roles?.length ? (
@@ -126,7 +126,7 @@ export const UserShow = () => {
           </FormSection>
 
           <p className="text-muted-foreground flex flex-wrap gap-x-6 text-xs">
-            <span>Tạo lúc <span className="text-foreground">{record?.createdAt ? formatDateTime(record.createdAt) : "—"}</span></span>
+            <span>Tạo lúc <span className="text-foreground">{record?.createdAt ? formatDateTime(record.createdAt) : "không rõ"}</span></span>
             <span>Sửa lần cuối <span className="text-foreground">{formatEditedAt(record)}</span></span>
           </p>
         </FormPanel>

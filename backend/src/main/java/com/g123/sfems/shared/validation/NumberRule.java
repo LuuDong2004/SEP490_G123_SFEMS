@@ -3,28 +3,27 @@ package com.g123.sfems.shared.validation;
 import java.math.BigDecimal;
 import java.time.Year;
 
-/**
- * Bộ quy tắc chuẩn cho trường SỐ: khoảng giá trị và số chữ số thập phân. Cùng nguồn với frontend như
- * {@link FieldRule}.
- */
+/** Các kiểu ô số: khoảng giá trị và số chữ số thập phân. Frontend dùng chung nguồn như {@link FieldRule}. */
 public enum NumberRule {
 
-    /** Tiền (đồng), không âm. Hai số lẻ vì giá trị chia theo lô có phần lẻ. */
+    /** Tiền (đồng), không âm. Cho hai số lẻ vì giá trị chia theo lô có thể lẻ. */
     MONEY("0", "100000000000", 2),
-    /** Đơn giá trên phiếu ghi tăng: đồng, số nguyên, tới 10 tỷ một đơn vị. */
+    /** Đơn giá trên phiếu ghi tăng, số nguyên, tối đa 10 tỷ. */
     UNIT_PRICE("0", "10000000000", 0),
-    /** Số lượng thiết bị: nguyên, ít nhất 1. */
+    /** Số lượng thiết bị, số nguyên từ 1. */
     QUANTITY("1", "10000", 0),
-    /** Số lượng được bằng 0 (thực nhận, thực tế kiểm kê). */
+    /** Số lượng được bằng 0, ví dụ số thực nhận, số thực tế khi kiểm kê. */
     QUANTITY_OR_ZERO("0", "10000", 0),
-    /** Số lượng vật tư, hoá chất: tới 3 chữ số thập phân. */
+    /** Số lượng vật tư, hoá chất, tối đa 3 chữ số thập phân. */
     DECIMAL_QUANTITY("0", "1000000", 3),
     PERCENT("0", "100", 2),
-    /** Diện tích (m²) của phòng, khu vực: không âm, hai số lẻ, tới một triệu m². */
+    /** Diện tích (m²) của phòng, khu vực. */
     AREA("0", "1000000", 2),
-    /** Số đếm không âm: sĩ số, số lớp, số tháng bảo hành, thứ tự. */
+    /** Số đếm: sĩ số, số lớp, thứ tự. */
     COUNT("0", "99999", 0),
-    /** Năm (sản xuất, đưa vào sử dụng, ngân sách). Trần là năm nay + 1, tính lúc kiểm. */
+    /** Số tháng bảo hành, tối đa 50 năm. */
+    WARRANTY_MONTHS("0", "600", 0),
+    /** Năm sản xuất, đưa vào sử dụng, ngân sách. Tối đa là năm nay + 1. */
     YEAR("1950", null, 0);
 
     private final BigDecimal min;
@@ -41,7 +40,7 @@ public enum NumberRule {
         return min;
     }
 
-    /** {@code null} với {@link #YEAR}: trần đổi theo năm, xem {@link #ceiling()}. */
+    /** {@code null} với {@link #YEAR}, khi đó dùng {@link #ceiling()}. */
     public BigDecimal max() {
         return max;
     }
@@ -60,7 +59,7 @@ public enum NumberRule {
         }
         BigDecimal top = ceiling();
         if (value.compareTo(min) < 0 || value.compareTo(top) > 0) {
-            // Năm in liền (2027), không ngăn hàng nghìn như số tiền (2.027).
+            // Viết năm liền (2027), không ngăn hàng nghìn như số tiền.
             return this == YEAR ? "phải từ " + min.toPlainString() + " đến " + top.toPlainString()
                     : "phải từ " + Formats.number(min) + " đến " + Formats.number(top);
         }

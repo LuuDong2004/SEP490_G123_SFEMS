@@ -25,31 +25,25 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Nghiệp vụ vai trò: xem, tạo, sửa, xoá vai trò và gán mã quyền cho vai trò. */
 @Service
 @Transactional(readOnly = true)
 public class RoleService {
 
-    /** Sort properties the list endpoint accepts; anything else is ignored. */
+    /** Cột được sắp xếp ở danh sách. Cột khác bị bỏ qua. */
     private static final Set<String> SORTABLE = Set.of("id", "code", "name", "systemRole", "roleType");
 
     private static final Sort DEFAULT_SORT = Sort.by(Sort.Order.asc("code"));
 
-    /** Vai khoá quyền: sửa được thì quản trị viên tự bỏ quyền quản lý vai của mình, không ai mở lại được. */
+    /** Vai bị khoá quyền. Nếu sửa được thì quản trị viên có thể tự bỏ quyền quản lý vai và không ai mở lại được. */
     private static final String ADMIN = "ADMIN";
 
     private final RoleRepository repository;
 
-    // Permissions are resolved through the permission feature's own service
-    // rather than its repository: a feature reaching into another feature's
-    // repo layer is the coupling this package layout exists to prevent. It also
-    // means an unknown permission id produces the same 404 the permission
-    // endpoints would.
+    // Quyền đọc qua service của phân hệ quyền để id không tồn tại trả 404 giống API của phân hệ đó.
     private final PermissionService permissionService;
 
-    // Announces that a role's grants moved. Every account holding it is
-    // affected, and working out which accounts those are would mean reading the
-    // user feature's table from in here — see AuthoritiesChanged.ForEveryone
-    // for why the blunt answer is the right one.
+    // Báo quyền của vai đã đổi. Không dò xem tài khoản nào giữ vai, xem AuthoritiesChanged.ForEveryone.
     private final ApplicationEventPublisher events;
 
     public RoleService(RoleRepository repository,
@@ -71,7 +65,7 @@ public class RoleService {
                 .orElseThrow(() -> new ResourceNotFoundException("Role", id));
     }
 
-    /** Vai trò theo mã (SCHOOL_STAFF, SCHOOL_LEADER…) — cho các lối cấp tài khoản có vai cố định. */
+    /** Vai theo mã (SCHOOL_STAFF, SCHOOL_LEADER…), cho các chỗ cấp tài khoản có vai cố định. */
     public Role getByCode(String code) {
         return repository.findByCodeIgnoreCase(code)
                 .orElseThrow(() -> new ResourceNotFoundException("Role", code));
@@ -81,15 +75,7 @@ public class RoleService {
         return repository.findAllById(ids);
     }
 
-    /**
-     * Resolves the roles a user is being assigned, refusing the whole set if
-     * any one id is unknown.
-     *
-     * <p>This is the entry point the user feature uses. Dropping an unknown id
-     * silently would save an account with fewer permissions than the request
-     * asked for while reporting success — the worst outcome for a change whose
-     * entire purpose is to decide what someone can do.
-     */
+    /** Lấy các vai theo id. Có id không tồn tại thì báo lỗi cả lần, không lặng lẽ lưu tài khoản thiếu quyền. */
     public List<Role> resolveAll(List<Long> ids) {
         List<Role> found = repository.findAllById(ids);
         if (found.size() != Set.copyOf(ids).size()) {
@@ -105,6 +91,7 @@ public class RoleService {
     public Role create(RoleRequest request) {
         String code = request.code().trim();
         requireCodeAvailable(code, null);
+        requireNameAvailable(request.name().trim(), request.roleType(), null);
 
         Role role = new Role(code, request.name().trim(), trimToNull(request.description()), false,
                 request.roleType());
@@ -119,22 +106,20 @@ public class RoleService {
         if (request.code() != null) {
             String code = request.code().trim();
             if (role.isSystemRole() && !code.equalsIgnoreCase(role.getCode())) {
-                // Renaming ADMIN would not remove anyone's access, but it would
-                // break every reference to it that is not a foreign key --
-                // seed data, deployment scripts, documentation.
+                // Dữ liệu mẫu và code tham chiếu vai hệ thống theo mã nên không cho đổi.
                 throw new ConflictException("Không đổi được mã của vai trò hệ thống");
             }
             requireCodeAvailable(code, role.getId());
             role.setCode(code);
         }
         if (request.name() != null) {
+            requireNameAvailable(request.name().trim(), role.getRoleType(), role.getId());
             role.setName(request.name().trim());
         }
         if (request.description() != null) {
             role.setDescription(trimToNull(request.description()));
         }
-        // null means "leave the grants alone"; an empty list means "revoke all
-        // of them", which is a legitimate thing to ask for.
+        // null là giữ nguyên quyền, danh sách rỗng là bỏ hết quyền.
         if (request.permissions() != null && !samePermissions(role, request.permissions())) {
             if (ADMIN.equals(role.getCode())) {
                 throw new ConflictException("Quyền của vai Quản trị viên được khoá, không sửa được");
@@ -145,13 +130,7 @@ public class RoleService {
         return repository.save(role);
     }
 
-    /**
-     * Deletes a role.
-     *
-     * <p>A role that users still hold is refused by the {@code RESTRICT}
-     * foreign key on {@code user_roles}, which surfaces as the same 409 a
-     * category still in use produces.
-     */
+    /** Xoá vai. Vai còn gán cho tài khoản thì từ chối (409) và báo số tài khoản đang giữ. */
     @Transactional
     public Role delete(Long id) {
         Role role = get(id);
@@ -159,19 +138,20 @@ public class RoleService {
             throw new ConflictException(
                     "%s là vai trò hệ thống, không xoá được".formatted(role.getCode()));
         }
+        long holders = repository.countHolders(role.getId());
+        if (holders > 0) {
+            throw new ConflictException(("Vai trò %s đang được gán cho %d tài khoản — gỡ vai trò khỏi các tài khoản đó"
+                    + " ở màn Người dùng rồi xoá lại").formatted(role.getCode(), holders));
+        }
         repository.delete(role);
-        // The RESTRICT foreign key means nobody still held it, so strictly
-        // nothing cached can be wrong. Published anyway: the cost is one reload
-        // per active account, and an eviction that turns out to be unnecessary
-        // is a far better failure than one that turns out to be missing.
+        // Không còn ai giữ vai này, nhưng vẫn báo cho chắc, chỉ tốn một lần nạp lại quyền.
         events.publishEvent(new AuthoritiesChanged.ForEveryone());
 
-        // Returned so the controller can echo the deleted row: the data
-        // provider parses the DELETE response body.
+        // Trả lại dòng vừa xoá vì giao diện đọc nội dung phản hồi của lệnh DELETE.
         return role;
     }
 
-    /** Form gửi lại cả bộ quyền dù chỉ đổi tên, mô tả — bộ không đổi thì không coi là sửa quyền. */
+    /** Form luôn gửi lại cả bộ quyền dù chỉ đổi tên, mô tả. Bộ quyền không đổi thì không coi là sửa quyền. */
     private static boolean samePermissions(Role role, List<PermissionRef> refs) {
         Set<Long> current = new LinkedHashSet<>();
         role.getPermissions().forEach(p -> current.add(p.getId()));
@@ -180,7 +160,7 @@ public class RoleService {
         return current.equals(asked);
     }
 
-    /** Quyền loại vai không mang được ({@link PermissionGrants}) và vai vừa lập vừa duyệt (GBR-07) bị từ chối. */
+    /** Từ chối quyền mà loại vai này không mang được ({@link PermissionGrants}) và vai vừa lập vừa duyệt cùng loại phiếu. */
     private Set<Permission> resolvePermissions(List<PermissionRef> refs, UserType roleType) {
         List<Long> ids = refs.stream().map(PermissionRef::id).toList();
         Set<Permission> permissions = new LinkedHashSet<>(permissionService.resolveAll(ids));
@@ -201,7 +181,7 @@ public class RoleService {
         return permissions;
     }
 
-    /** Vai loại {@code type} theo mã — lối cấp tài khoản có vai cố định chỉ nhận vai đúng loại. */
+    /** Vai theo mã, phải đúng loại {@code type}. */
     public Role getByCode(String code, UserType type) {
         Role role = getByCode(code);
         if (role.getRoleType() != type) {
@@ -211,13 +191,23 @@ public class RoleService {
         return role;
     }
 
-    /** Rejects a duplicate code with a message about the field, not the index. */
+    /** Báo trùng mã. {@code selfId} là vai đang sửa, null khi tạo mới. */
     private void requireCodeAvailable(String code, Long selfId) {
         repository.findByCodeIgnoreCase(code).ifPresent(existing -> {
             if (!existing.getId().equals(selfId)) {
                 throw new ConflictException("Vai trò có mã %s đã tồn tại".formatted(code));
             }
         });
+    }
+
+    /**
+     * Tên vai không trùng trong cùng loại tài khoản, vì ô chọn vai chỉ hiện tên. Khác loại thì được trùng
+     * (ví dụ "Cán bộ thiết bị" ở Sở và ở trường).
+     */
+    private void requireNameAvailable(String name, UserType roleType, Long selfId) {
+        if (repository.existsByRoleTypeAndNameIgnoreCaseAndIdNot(roleType, name, selfId == null ? -1L : selfId)) {
+            throw new FieldValidationException("name", "Tên vai trò đã có");
+        }
     }
 
     private static String trimToNull(String value) {

@@ -21,7 +21,7 @@ import { cn } from "@/shared/lib/utils";
 
 export type NodeKind =
   | "root"
-  /** Cơ quan quản lý — Sở hoặc UBND phường/xã. Tầng giữa của cây. */
+  /** Cơ quan quản lý, tầng giữa của cây. */
   | "body"
   | "school"
   | "campus"
@@ -31,28 +31,10 @@ export type NodeKind =
   | "equipment";
 
 /**
- * Màu của một nhánh, theo TẦNG QUẢN LÝ chứ không theo thẩm mỹ.
- *
- * <p>Cây có 169 cơ quan và 946 trường; không tô màu thì Sở, UBND và nhóm chưa
- * xác định là ba thứ khác hẳn nhau về ý nghĩa nhưng trông y hệt nhau. Màu ở
- * đây chỉ nói ĐÂY LÀ TẦNG NÀO — nó không nói trạng thái tốt hay xấu, trừ đúng
- * một chỗ: `warn`, dành cho nhóm chưa xác định, vốn là một việc còn dở.
- *
- * <p>Đọc từ token nên đổi bảng màu thương hiệu là cả cây đổi theo, và không
- * dùng `bg-x/10`: nền alpha lấy màu từ thứ nằm sau nó, nên cùng một chip sẽ ra
- * hai màu khác nhau khi dòng được chọn.
- *
- * <p>Màu đánh dấu CẤP QUẢN LÝ, và chỉ ba cấp ấy có màu: Sở ĐỎ → UBND phường/xã
- * XANH → trường VÀNG. Nhóm chưa xác định mang màu cam cảnh báo vì nó là việc
- * còn dở chứ không phải một cấp. Cơ sở, khối nhà, phòng giữ màu trung tính:
- * chúng là địa điểm bên trong một trường, không phải một cấp quản lý, và thêm
- * màu cho chúng sẽ làm cả cây thành một bảng màu mà không màu nào còn nổi.
- *
- * <p>Đỏ và vàng là ngoại lệ có chủ ý so với hệ màu của ứng dụng, và cần biết
- * khi sửa về sau: ở nơi khác đỏ nghĩa là hỏng, còn vàng là con dấu thương
- * hiệu chỉ dùng ở ba chỗ. Ở đây chúng chỉ đánh dấu cấp, không nói trạng thái,
- * và không đá nhau với nghĩa cũ vì cây không hiện trạng thái ở cột biểu tượng
- * — số hỏng nằm ở cột "Hỏng" bên phải và tự mang màu cảnh báo của nó.
+ * Màu của một nhánh theo cấp quản lý: Sở đỏ, cơ quan quản lý địa phương xanh, trường vàng, nhóm chưa xác định màu
+ * cảnh báo.
+ * Cơ sở, khối nhà, phòng giữ màu trung tính. Màu lấy từ token, không dùng nền trong suốt vì sẽ đổi màu khi dòng
+ * được chọn.
  */
 type Tone = "so" | "gov" | "school" | "warn" | "plain";
 
@@ -69,31 +51,22 @@ export type TreeNode = {
   id: number | null;
   label: string;
   schoolId: number | null;
-  /** Bản ghi gốc (trường, cơ sở, khối nhà, phòng) — khung chi tiết đọc thẳng từ đây. */
+  /** Bản ghi gốc (trường, cơ sở, khối nhà, phòng). */
   record?: any;
-  /** Màu của tầng. Vắng thì suy từ `kind`. */
+  /** Màu của tầng. Không có thì suy từ `kind`. */
   tone?: Tone;
 };
 
 export const nodeKey = (n: TreeNode) => `${n.kind}:${n.id ?? ""}:${n.schoolId ?? ""}`;
 
 /**
- * Đường dẫn tới TRANG RIÊNG của nút — hoặc rỗng nếu nút không có trang nào.
- *
- * <p>Cây từng là nửa trái của một màn hai cột, và chọn một nút chỉ đổi nội
- * dung nửa phải. Giờ mỗi bản ghi có trang của nó, nên cây trở thành thứ dẫn
- * đường: tên nút là một liên kết thật, mở tab mới được, gửi link cho người
- * khác được, và nút Quay lại của trình duyệt làm đúng việc của nó.
- *
- * <p>Nút Cán bộ và Thiết bị của một trường không phải một bản ghi mà là một
- * TẬP, nên chúng dẫn tới đúng tab của trang trường — không phải một màn danh
- * mục lọc sẵn, vì bộ lọc ấy nằm trên địa chỉ và không có gì bảo đảm màn danh
- * mục đọc nó ra thành bộ lọc thật.
+ * Đường dẫn tới trang riêng của nút, rỗng nếu không có trang nào.
+ * Nút Cán bộ và Thiết bị là danh sách của một trường nên dẫn tới tab của trang trường.
  */
 export function nodeHref(n: TreeNode): string | null {
   switch (n.kind) {
     case "body":
-      // Nhóm "chưa xác định" không phải một cơ quan nên không có trang.
+      // Nhóm "chưa xác định" không phải cơ quan nên không có trang.
       return n.id == null ? null : `/departments-of-education/show/${n.id}`;
     case "school":
       return `/schools/show/${n.id}`;
@@ -112,42 +85,23 @@ export function nodeHref(n: TreeNode): string | null {
   }
 }
 
-/** Màu mặc định của mỗi tầng; nhánh cơ quan tự đặt lại theo loại cơ quan. */
+/** Màu mặc định của mỗi tầng. Nhánh cơ quan tự đặt lại theo loại cơ quan. */
 const KIND_TONE: Record<NodeKind, Tone> = {
   root: "so",
   body: "gov",
   school: "school",
-  // Cơ sở, khối nhà, phòng giữ màu trung tính: ba tầng cấp quản lý đã dùng
-  // hết ba màu, và thêm màu thứ tư cho tầng địa điểm sẽ làm cả cây thành một
-  // bảng màu mà không màu nào còn nổi lên.
   campus: "plain",
   building: "plain",
   room: "plain",
-  // Cán bộ và Thiết bị không phải một tầng của cây địa điểm mà là hai lối tắt
-  // treo dưới một trường, nên chúng giữ màu trung tính: tô màu cho chúng sẽ
-  // làm người đọc tưởng đó là tầng thứ tư.
   staff: "plain",
   equipment: "plain",
 };
 
-/**
- * Một dòng cây chia theo TỈ LỆ, như một bảng: tên chiếm hai phần, dải bốn số
- * liệu chiếm ba phần còn lại.
- *
- * <p>Hai cách làm trước đều để lại một mảng trắng lớn. Cho tên nở tự do thì số
- * dạt ra mép phải và khoảng trống nằm giữa; đặt trần cứng cho tên thì số túm
- * sang trái và khoảng trống chuyển ra mép phải. Chia theo tỉ lệ thì không còn
- * chỗ nào để trống dồn vào: mỗi cột luôn chiếm đúng phần của nó dù thẻ rộng
- * bao nhiêu, và bốn con số nằm thẳng hàng giữa mọi dòng.
- */
+/** Một dòng cây chia theo tỉ lệ: tên hai phần, dải số liệu ba phần, để các số thẳng hàng giữa mọi dòng. */
 const NAME_BOX = "min-w-0 flex-[2] truncate";
 const STAT_CELL = "min-w-0 flex-1 text-right tabular-nums";
 
-/**
- * Bề ngang của phần đứng trước ô tên trên một dòng cây: nút mở/thu, biểu
- * tượng và hai khoảng cách. Hàng tiêu đề của dải số liệu lùi đúng bằng ngần
- * này để tiêu đề nằm thẳng trên cột của nó.
- */
+/** Bề ngang phần đứng trước ô tên (nút mở, biểu tượng, khoảng cách). Hàng tiêu đề lùi đúng bằng số này để thẳng cột. */
 export const TREE_NAME_OFFSET = 62;
 
 const ICONS: Record<NodeKind, typeof School> = {
@@ -190,14 +144,20 @@ function Row({
       role="treeitem"
       aria-selected={selected}
       aria-expanded={expandable ? open : undefined}
+      // Nút cây (vai treeitem) phải nhận được tiêu điểm. Dùng -1 để không thêm điểm dừng khi bấm Tab.
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        if (expandable) onToggle();
+        else onSelect(node);
+      }}
       className={cn(
-        "group flex h-8 cursor-pointer items-center gap-1 rounded-md pr-2 text-sm",
+        "group flex h-8 cursor-pointer items-center gap-1 rounded-md pr-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
         selected ? "bg-primary/10 text-primary font-medium" : "hover:bg-muted",
       )}
       style={{ paddingLeft: 4 + depth * 14 }}
-      /* Bấm vào DÒNG thì mở/thu để duyệt cây tại chỗ; bấm vào TÊN mới đi tới
-         trang riêng. Gộp cả hai vào một cú bấm thì không duyệt được cây nữa —
-         mỗi lần mở một nhánh là rời khỏi màn hình. */
+      /* Bấm dòng thì mở, thu nhánh. Bấm tên mới sang trang riêng. */
       onClick={() => (expandable ? onToggle() : onSelect(node))}
     >
       <button
@@ -216,10 +176,6 @@ function Row({
         )}
       </button>
       <Icon className={cn("size-4 shrink-0", tone.icon)} />
-      {/* `max-w` là thứ giữ cho dải số liệu không dạt ra mép phải của thẻ.
-          Không có nó, ô tên nở hết chiều ngang và giữa tên với những con số là
-          một khoảng trắng bằng nửa màn hình. Có trần thì số bám ngay sau tên,
-          mà vẫn thẳng hàng giữa các dòng vì trần là một con số cố định. */}
       {href ? (
         <Link
           to={href}
@@ -244,17 +200,12 @@ type Props = {
   onSelect: (n: TreeNode) => void;
 };
 
-/** Số con nạp mỗi lần khi mở một nhánh; cuộn tới cuối nhánh thì nạp tiếp. */
+/** Số con nạp mỗi lần khi mở một nhánh, cuộn tới cuối nhánh thì nạp tiếp. */
 const CHILD_PAGE = 30;
 
 /**
- * Một nút có con tải LƯỜI: danh sách con chỉ hỏi API khi nút được mở, nên cây
- * cả nghìn phòng vẫn mở nhanh. Phạm vi dòng của API quyết định ai thấy gì —
- * cán bộ trường gọi cùng endpoint chỉ nhận dữ liệu trường mình.
- *
- * <p>Con cũng nạp THEO TRANG ({@link CHILD_PAGE} một lần): Sở có hàng trăm
- * trường, và nạp một lượt cả trăm dòng — mỗi dòng còn kéo số liệu riêng — là
- * cái giật lúc mở nhánh. Cuộn tới cuối nhánh thì trang sau tự về.
+ * Nút chỉ gọi API lấy con khi được mở, mỗi lần {@link CHILD_PAGE} dòng, cuộn tới cuối nhánh thì tải tiếp.
+ * Phạm vi dòng của API quyết định ai thấy gì.
  */
 function LazyNode({
   node,
@@ -275,15 +226,15 @@ function LazyNode({
   childResource: string;
   childFilterField: string;
   /**
-   * Giá trị lọc, mặc định là id của nút. Nhóm "chưa xác định" không có id nên
-   * truyền `"null"` — phía API, `SchoolSpecifications` hiểu đó là `IS NULL`.
+   * Giá trị lọc, mặc định là id của nút. Nhóm "chưa xác định" truyền `"null"`, `SchoolSpecifications` ở backend
+   * hiểu là `IS NULL`.
    */
   childFilterValue?: unknown;
   childKind: NodeKind;
   renderChild?: (child: TreeNode, depth: number) => ReactNode;
   extraChildren?: (depth: number) => ReactNode;
   badge?: ReactNode;
-  /** Trường để sắp xếp con. Danh mục dùng `sortOrder`, trường học dùng `name`. */
+  /** Trường để sắp con. Danh mục dùng `sortOrder`, trường học dùng `name`. */
   childSort?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -366,33 +317,19 @@ function Leaf({ node, depth, selectedKey, onSelect, badge }: Props & { node: Tre
   );
 }
 
-/**
- * Dải số liệu ở cuối một dòng cây: trường, phòng, thiết bị.
- *
- * <p>Tồn tại vì dòng cây trải hết chiều ngang thẻ, và trước đây chỉ có tên ở
- * mép trái với một con số ở mép phải — ở giữa là một khoảng trống rộng bằng
- * nửa màn hình, không nói gì. Dải này lấp chỗ ấy bằng đúng những con số mà
- * người đọc màn tổng quan đang đi tìm, nên khoảng trống biến mất như một hệ
- * quả chứ không phải bằng cách thu hẹp khung lại.
- *
- * <p>Số 0 bị ẩn: bốn con số 0 lặp lại trên trăm dòng chỉ là nhiễu, và làm
- * chìm mất những dòng có số thật.
- */
+/** Một ô của dải số liệu ở cuối dòng cây. */
 function StatCell({ value, label, tone, empty = "Chưa khai" }: { value?: number; label: string; tone?: string; empty?: string | null }) {
-  // Chưa có số liệu (vd. dòng khối nhà, phòng): ô trống. Bằng 0: ghi chữ ("Chưa khai", "Không tính được") thay cho
-  // dấu gạch khó hiểu. `empty = null`: số 0 là số thật, hiện "0".
+  // Chưa có số liệu thì để trống. Bằng 0 thì ghi chữ `empty`. `empty = null` nghĩa là số 0 là số thật.
   if (value == null) return <span className={STAT_CELL} aria-hidden />;
   if (value === 0 && empty) return <span className={cn(STAT_CELL, "text-muted-foreground text-xs font-normal italic")}>{empty}</span>;
   return (
-    // Số thật tô màu chính, đậm: nổi lên giữa các ô "Chưa khai" mờ.
     <span className={cn(STAT_CELL, "text-primary font-semibold", value ? tone : undefined)} title={label}>
       {count.format(value)}
     </span>
   );
 }
 
-/** Hàng tiêu đề của dải số liệu — bốn con số không nhãn thì không đọc được. */
-/** `schoolCount = false` khi các dòng là TRƯỜNG: cột "Trường" để trống, vẫn giữ chỗ cho các cột sau thẳng hàng. */
+/** Hàng tiêu đề của dải số liệu. `schoolCount = false` khi các dòng là trường, cột đầu là số lớp. */
 export function TreeStatsHeader({ schoolCount = true }: { schoolCount?: boolean }) {
   return (
     <div className="text-sm font-bold tracking-wide uppercase text-muted-foreground flex flex-[3] items-center gap-4 pr-2">
@@ -411,14 +348,13 @@ export function TreeStats({
   rooms,
   equipment,
 }: {
-  /** Cột đầu: số trường (dòng cơ quan) hoặc số lớp (dòng trường). */
+  /** Số trường (dòng cơ quan) hoặc số lớp (dòng trường). */
   schools?: number;
   staff?: number;
   rooms?: number;
   equipment?: number;
 }) {
   return (
-    // Số là thứ người ta đọc ở cây này: chữ thường, đậm vừa — không mờ nhỏ như chú thích. Ô chữ "Chưa khai" mờ.
     <span className="text-foreground hidden flex-[3] items-center gap-4 text-sm font-medium sm:flex">
       <StatCell value={schools} label="Trường" />
       <StatCell value={staff} label="Cán bộ" />
@@ -438,15 +374,8 @@ function CountBadge({ value, tone = "plain" }: { value?: number; tone?: Tone }) 
 }
 
 /**
- * Nhánh của MỘT cơ quan quản lý: các trường nó quản lý.
- *
- * <p>Đây là tầng giữa mà cây trước đây không có — mọi trường treo thẳng dưới
- * nút gốc, nên 946 trường thành một danh sách phẳng và không ai thấy được
- * trường nào thuộc Sở, trường nào thuộc UBND nào.
- *
- * <p>Danh sách trường nạp LƯỜI qua resource `schools` lọc theo
- * `departmentOfEducation.id` — cùng cơ chế mà Cơ sở → Khối nhà → Phòng đã
- * dùng, nên mở một UBND không kéo về trường của 168 UBND khác.
+ * Nhánh của một cơ quan quản lý. Danh sách trường chỉ tải khi mở nhánh, lọc `schools` theo
+ * `departmentOfEducation.id`.
  */
 export function ManagingBodyBranch({
   body,
@@ -465,9 +394,6 @@ export function ManagingBodyBranch({
   };
   depth: number;
 }) {
-  // Ba tầng, ba màu: Sở là cơ quan quản lý cấp tỉnh nên mang màu thương hiệu;
-  // 168 UBND mang màu chính quyền địa phương; nhóm chưa xác định mang màu cảnh
-  // báo, vì nó là việc còn dở chứ không phải một cơ quan.
   const tone: Tone =
     body.type === "SO" ? "so" : body.type === "UNASSIGNED" ? "warn" : "gov";
   const node: TreeNode = {
@@ -484,7 +410,7 @@ export function ManagingBodyBranch({
       depth={depth}
       childResource="schools"
       childFilterField="departmentOfEducation.id"
-      // Nhóm chưa xác định không có id; API hiểu "null" là IS NULL.
+      // Nhóm chưa xác định không có id, API hiểu "null" là IS NULL.
       childFilterValue={body.id ?? "null"}
       childKind="school"
       childSort="name"
@@ -510,7 +436,7 @@ export function ManagingBodyBranch({
   );
 }
 
-/** Cây của MỘT trường: Cơ sở → Khối nhà → Phòng, cộng hai nút Cán bộ và Thiết bị. */
+/** Cây của một trường: cơ sở, khối nhà, phòng, và hai nút Cán bộ, Thiết bị. */
 export function SchoolBranch({
   school,
   stats,
@@ -528,8 +454,7 @@ export function SchoolBranch({
       childKind="campus"
       selectedKey={selectedKey}
       onSelect={onSelect}
-      /* Cùng bốn cột với dòng cơ quan, trừ cột "trường" vốn vô nghĩa ở đây —
-         nên số của một trường nằm thẳng hàng với số của cơ quan chứa nó. */
+      /* Cùng các cột với dòng cơ quan để số thẳng hàng. */
       badge={
         <TreeStats
           schools={stats?.classes}

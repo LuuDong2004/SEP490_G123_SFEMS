@@ -7,10 +7,9 @@ import { EQUIPMENT_CONDITION_LABELS } from "@/domains/equipment/types";
 
 
 /**
- * "Sử dụng" của một tài sản dạng DẢI Ô NHỎ — dùng CHUNG cho màn chi tiết và màn Sửa để hai màn
- * đọc giống hệt nhau: vị trí · người quản lý · tình trạng · trạng thái · giá trị còn lại. Ô nào
- * phiếu quản có ổ khoá nhỏ (rê chuột ra phiếu đổi nó). Màn Sửa truyền `roomSlot` / `managerSlot`
- * — ô chọn cho XẾP CHỖ LẦN ĐẦU khi tài sản còn trống; màn chi tiết không truyền, ô trống hiện "—".
+ * Dải ô "Sử dụng" của một thiết bị: vị trí, người quản lý, tình trạng, trạng thái. Ô chỉ đổi qua phiếu thì có ổ
+ * khoá.
+ * Màn sửa truyền `roomSlot`, `managerSlot` là ô chọn khi thiết bị chưa xếp chỗ, chưa giao.
  */
 export function UsageTiles({
   record,
@@ -44,12 +43,12 @@ export function UsageTiles({
   return (
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.35fr_1.35fr_1fr_1fr]">
       {tile(<MapPin />, "Vị trí", record.room ? "các phiếu nghiệp vụ" : null,
-        record.room ? <span className="block truncate">{record.room.name}</span> : (roomSlot ?? "—"))}
+        record.room ? <span className="block truncate">{record.room.name}</span> : (roomSlot ?? <span className="text-muted-foreground font-normal">Chưa xếp chỗ</span>))}
       {tile(<UserRound />, "Người quản lý", record.manager ? "các phiếu nghiệp vụ" : null,
-        record.manager ? <span className="block truncate">{record.manager.name}</span> : (managerSlot ?? "—"))}
+        record.manager ? <span className="block truncate">{record.manager.name}</span> : (managerSlot ?? <span className="text-muted-foreground font-normal">Chưa giao</span>))}
       {tile(<Activity />, "Tình trạng", "các phiếu nghiệp vụ",
         EQUIPMENT_CONDITION_LABELS[record.condition] ?? "Chưa đánh giá")}
-      {tile(<CircleDot />, "Trạng thái", "các phiếu nghiệp vụ", statusBadge ?? "—")}
+      {tile(<CircleDot />, "Trạng thái", "các phiếu nghiệp vụ", statusBadge ?? <span className="text-muted-foreground font-normal">Chưa có</span>)}
     </div>
   );
 }

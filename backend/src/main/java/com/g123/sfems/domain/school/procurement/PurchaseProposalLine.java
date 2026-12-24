@@ -16,10 +16,8 @@ import java.math.BigDecimal;
 
 /**
  * Một dòng đề xuất: nhóm thiết bị, số lượng, đơn giá dự kiến.
- *
- * <p>{@link #currentQuantity} và {@link #requiredQuantity} là ẢNH CHỤP lúc lưu
- * đề xuất — số đang dùng được và số định mức yêu cầu — để người duyệt thấy vì
- * sao trường xin mà không phải đi tra sổ của trường.
+ * {@link #currentQuantity} (số đang dùng được) và {@link #requiredQuantity} (số theo định mức) chụp lúc lưu đề
+ * xuất để người duyệt thấy vì sao trường xin.
  */
 @Entity
 @Table(name = "purchase_proposal_lines")
@@ -54,9 +52,6 @@ public class PurchaseProposalLine {
     @Column(nullable = false, length = 255)
     private String name;
 
-    @Column(length = 1000)
-    private String specification;
-
     @Column(name = "unit_name", length = 50)
     private String unitName;
 
@@ -66,21 +61,14 @@ public class PurchaseProposalLine {
     @Column(name = "unit_price", precision = 18, scale = 2)
     private BigDecimal unitPrice;
 
-    /** 1 = cấp thiết, 2 = cần, 3 = nên có. */
-    @Column(nullable = false)
-    private Integer priority = 2;
-
     /**
-     * Số ĐƯA VÀO KẾ HOẠCH mua sắm, từ 0 (bỏ dòng) tới {@link #quantity} — cơ quan bớt khi ngân sách không đủ
-     * (126). {@code null}: đề xuất chưa vào kế hoạch nào. Phiếu ghi tăng lập từ đề xuất đọc số này.
+     * Số đưa vào kế hoạch, từ 0 tới {@link #quantity}, Sở bớt khi ngân sách không đủ.
+     * {@code null} khi đề xuất chưa vào kế hoạch. Phiếu ghi tăng lập từ đề xuất đọc số này.
      */
     @Column(name = "planned_quantity")
     private Integer plannedQuantity;
 
-    /**
-     * Đơn giá do cơ quan lập kế hoạch xác định (270). {@code null}: theo đơn giá trường ghi — trường không bắt buộc
-     * ghi giá lúc đề xuất. Xem {@link #effectiveUnitPrice()}.
-     */
+    /** Đơn giá Sở đặt khi lập kế hoạch, {@code null} là theo giá trường ghi. Xem {@link #effectiveUnitPrice()}. */
     @Column(name = "planned_unit_price", precision = 18, scale = 2)
     private BigDecimal plannedUnitPrice;
 
@@ -93,7 +81,7 @@ public class PurchaseProposalLine {
     @Column(length = 255)
     private String note;
 
-    /** Trường chứng từ theo app Jmix cũ, JSON — hình dạng do {@code voucher-forms/*.json} quyết định. */
+    /** Trường chứng từ riêng, JSON theo {@code voucher-forms}. */
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private String details = "{}";
@@ -106,18 +94,18 @@ public class PurchaseProposalLine {
         this.details = details == null ? "{}" : details;
     }
 
-    /** Thành tiền theo số trường đề nghị; giá là giá kế hoạch khi cơ quan đã đặt (trường không bắt buộc ghi giá). */
+    /** Thành tiền theo số trường đề nghị, dùng giá kế hoạch nếu Sở đã đặt. */
     public BigDecimal amount() {
         BigDecimal price = effectiveUnitPrice();
         return price == null || quantity == null ? null : price.multiply(BigDecimal.valueOf(quantity));
     }
 
-    /** Số sẽ mua: số đưa vào kế hoạch nếu đã vào kế hoạch, không thì số đề nghị. */
+    /** Số sẽ mua: số trong kế hoạch, chưa vào kế hoạch thì số đề nghị. */
     public int effectiveQuantity() {
         return plannedQuantity != null ? plannedQuantity : quantity == null ? 0 : quantity;
     }
 
-    /** Đơn giá sẽ mua: giá cơ quan đặt trên kế hoạch nếu có, không thì giá trường ghi (có thể {@code null}). */
+    /** Đơn giá sẽ mua: giá Sở đặt, không có thì giá trường ghi (có thể {@code null}). */
     public BigDecimal effectiveUnitPrice() {
         return plannedUnitPrice != null ? plannedUnitPrice : unitPrice;
     }
@@ -180,14 +168,6 @@ public class PurchaseProposalLine {
         this.name = name;
     }
 
-    public String getSpecification() {
-        return specification;
-    }
-
-    public void setSpecification(String specification) {
-        this.specification = specification;
-    }
-
     public String getUnitName() {
         return unitName;
     }
@@ -212,20 +192,12 @@ public class PurchaseProposalLine {
         this.unitPrice = unitPrice;
     }
 
-    public Integer getPriority() {
-        return priority;
-    }
-
     public Integer getPlannedQuantity() {
         return plannedQuantity;
     }
 
     public void setPlannedQuantity(Integer plannedQuantity) {
         this.plannedQuantity = plannedQuantity;
-    }
-
-    public void setPriority(Integer priority) {
-        this.priority = priority == null ? 2 : priority;
     }
 
     public Integer getCurrentQuantity() {

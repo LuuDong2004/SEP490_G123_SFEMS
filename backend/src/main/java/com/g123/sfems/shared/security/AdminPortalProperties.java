@@ -5,14 +5,12 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Cổng Admin cách ly (docs/kien-truc/11, quyết định 4), đọc từ {@code app.portal.*}.
+ * Cấu hình cổng Admin, đọc từ {@code app.portal.*}.
  *
- * @param adminMfaRequired      tài khoản SYSTEM phải có lớp xác thực thứ hai mới dùng được API (tạm mặc định KHÔNG trong giai đoạn kiểm thử). Bật
- *                              lại bằng {@code APP_PORTAL_ADMIN_MFA_REQUIRED=true}
- * @param adminAllowedIps       IP / dải CIDR được vào khu quản trị (đăng nhập khu Admin, {@code /api/admin/**}, mọi
- *                              yêu cầu mang token SYSTEM); rỗng = không giới hạn
- * @param adminSessionTtl       phiên của tài khoản SYSTEM dài tối đa bao lâu tính từ lúc đăng nhập — làm mới token
- *                              không kéo dài quá mốc này
+ * @param adminMfaRequired      bắt buộc xác thực hai lớp với tài khoản SYSTEM, mặc định không. Bật bằng
+ * {@code APP_PORTAL_ADMIN_MFA_REQUIRED=true}
+ * @param adminAllowedIps       IP / dải CIDR được vào khu quản trị, rỗng là không giới hạn
+ * @param adminSessionTtl       thời gian tối đa của một phiên SYSTEM tính từ lúc đăng nhập
  * @param adminAccessTokenTtl   hạn access token của tài khoản SYSTEM
  */
 @ConfigurationProperties(prefix = "app.portal")

@@ -12,13 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Một chính sách trên bảng phiếu được phép nói gì: {@code school} là ranh giới
- * bảo mật, {@code status} để viết được phạm vi theo trạng thái.
- *
- * <p>{@code NONE}: vai trò không có phạm vi thì không thấy phiếu nào — một phạm
- * vi bị quên hiện ra thành một màn trống ai cũng báo, không phải một lỗ hổng.
- */
+/** Các trường dùng được trong phân quyền dòng của phiếu. Vai trò không có chính sách thì không thấy phiếu nào. */
 public abstract class VoucherPolicies<V extends SchoolVoucher> implements RowLevelPolicySet<V> {
 
     @Override
@@ -32,13 +26,12 @@ public abstract class VoucherPolicies<V extends SchoolVoucher> implements RowLev
                 FieldDescriptor.id("id"),
                 FieldDescriptor.reference("school", School.class),
                 FieldDescriptor.column("status", VoucherStatus.class, false),
-                // Lời nhắn lúc TRẢ LẠI: có giá trị nghĩa là phiếu đã từng được trình. Phiếu trả lại quay về
-                // DRAFT, nên chỉ `status` thì không tách được nó khỏi phiếu nháp chưa ai thấy (117).
+                // Có lời nhắn trả lại nghĩa là phiếu đã từng được trình. Phiếu bị trả về DRAFT nên chỉ xét status thì
+                // không phân biệt được.
                 FieldDescriptor.column("returnNote", String.class, true),
-                // Cấp cao nhất phiếu từng lên tới: Sở / UBND chỉ thấy phiếu đã trình tới bàn mình (125).
+                // Cấp duyệt cao nhất phiếu từng lên tới, để Sở chỉ thấy phiếu đã trình tới mình.
                 FieldDescriptor.column("reachedStep", ApprovalStep.class, true),
-                // Người lập: để một vai vừa bị ẩn phiếu nháp của người khác vừa tự lập phiếu
-                // vẫn thấy phiếu nháp của CHÍNH MÌNH.
+                // Người lập, để ẩn nháp của người khác mà vẫn thấy nháp của chính mình.
                 FieldDescriptor.column("createdById", Long.class, true),
                 FieldDescriptor.column("createdAt", Instant.class, false)));
         fields.addAll(extraFields());

@@ -14,24 +14,27 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.NotBlank;
 import java.math.BigDecimal;
 
-/** Payload tạo phòng. */
+/**
+ * Body tạo phòng. Giới hạn độ dài phải khớp {@code RoomService.MAX_*}. {@link RoomPatchRequest} không đặt giới hạn này
+ * vì phòng cũ có thể dài hơn, service chỉ kiểm khi ô vừa đổi.
+ */
 public record RoomRequest(
-        // Để trống (hoặc vắng) là để máy chủ cấp theo quy tắc mã; danh mục không có quy tắc thì báo thiếu.
-        @Text(value = FieldRule.CODE, label = "Mã phòng")
+        // Để trống thì hệ thống tự cấp mã.
+        @Text(value = FieldRule.CODE, label = "Mã phòng", max = 20)
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
-        @Text(value = FieldRule.NAME, label = "Tên phòng")
+        @NotBlank(message = "Vui lòng nhập tên")
+        @Text(value = FieldRule.NAME, label = "Tên phòng", max = 100)
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
         Boolean active,
-        @Text(value = FieldRule.NOTE, label = "Ghi chú")
+        @Text(value = FieldRule.NOTE, label = "Ghi chú", max = 255)
         String note,
         IdRef school,
         IdRef campus,
         IdRef building,
         IdRef roomType,
         IdRef subject,
-        @Text(value = FieldRule.SHORT_TEXT, label = "Vị trí")
+        @Text(value = FieldRule.SHORT_TEXT, label = "Vị trí", max = 100)
         String location,
         @Text(value = FieldRule.SHORT_TEXT, label = "Tầng", max = 50)
         String floor,
@@ -42,16 +45,16 @@ public record RoomRequest(
         FacilityCondition condition,
         RoomUsageStatus usageStatus,
         IdRef managingStaff,
-        @Text(value = FieldRule.SHORT_TEXT, label = "Đơn vị quản lý")
+        @Text(value = FieldRule.SHORT_TEXT, label = "Đơn vị quản lý", max = 100)
         String managingUnit,
-        /** Kết cấu: Kiên cố / Bán kiên cố / Tạm / Nhờ, mượn, thuê. */
+        /** Kết cấu của phòng. */
         FacilityStructure structure,
-        /** Loại CSVC thứ hai mà phòng dùng kết hợp; id null là bỏ. */
+        /** Loại CSVC thứ hai mà phòng dùng kết hợp. */
         IdRef combinedType,
-        /** Thông số theo loại (khoá theo thông số của loại CSVC). */
+        /** Thông số riêng theo loại CSVC. */
         Map<String, String> params,
-        /** Lịch mở cửa: thứ 1–7 (ISO); rỗng = mọi ngày. */
+        /** Thứ mở cửa, 1 đến 7 theo ISO. Rỗng là mọi ngày. */
         List<Integer> openDays,
-        /** Buổi mở cửa: SANG, CHIEU, TOI; rỗng = mọi buổi. */
+        /** Buổi mở cửa: SANG, CHIEU, TOI. Rỗng là mọi buổi. */
         List<String> openSessions) implements SchoolOwnedInput {
 }

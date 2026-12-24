@@ -30,12 +30,8 @@ import com.g123.sfems.shared.storage.ObjectStorage;
 import org.slf4j.LoggerFactory;
 
 /**
- * Turns the exceptions the controllers and the security filter chain can raise
- * into a JSON body.
- *
- * <p>A body is not optional here: the data provider calls {@code response.json()}
- * on every non-2xx response, so an empty error payload surfaces in the admin UI
- * as an unparseable-response error instead of the real message.
+ * Đổi exception từ controller và filter bảo mật thành JSON. Luôn phải có body, vì data provider gọi
+ * {@code response.json()} trên mọi phản hồi lỗi.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -45,10 +41,7 @@ public class ApiExceptionHandler {
         return body(HttpStatus.NOT_FOUND, e.getMessage(), Map.of());
     }
 
-    /**
-     * A username already taken, or a role that is still assigned being deleted.
-     */
-    /** Kho tệp (MinIO) không tới được: lỗi hạ tầng tạm thời, không phải lỗi của yêu cầu. */
+    /** Không kết nối được kho tệp (MinIO), là lỗi hạ tầng tạm thời. */
     @ExceptionHandler(ObjectStorage.StorageException.class)
     public ResponseEntity<Map<String, Object>> handleStorage(ObjectStorage.StorageException e) {
         LoggerFactory.getLogger(ApiExceptionHandler.class).error(e.getMessage(), e);
@@ -60,14 +53,7 @@ public class ApiExceptionHandler {
         return body(HttpStatus.CONFLICT, e.getMessage(), Map.of());
     }
 
-    /**
-     * Wrong username or password.
-     *
-     * <p>Deliberately the same message whichever half was wrong: saying which
-     * one turns the login form into a way to find out whether an account
-     * exists. It is separated from the handler below only so that the message
-     * can be about credentials rather than about a token.
-     */
+    /** Tài khoản bật xác thực hai lớp, cần nhập thêm mã. */
     @ExceptionHandler(MfaRequiredException.class)
     public ResponseEntity<Map<String, Object>> handleMfaRequired(MfaRequiredException e, HttpServletRequest request) {
         request.setAttribute(MfaRequiredException.PROMPTED, Boolean.TRUE);
@@ -82,12 +68,8 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * No access token, or one that is expired, tampered with or not ours.
-     *
-     * <p>Reached from the security filter chain rather than from a controller,
-     * via {@code RestAuthenticationEntryPoint}. The admin UI treats a 401 on any
-     * request as its cue to refresh the token and, failing that, to sign out —
-     * so this needs a body like every other error, or that path never runs.
+     * Không có access token, hoặc token hết hạn, không hợp lệ. Lỗi này đến từ filter qua
+     * {@code RestAuthenticationEntryPoint}. Frontend nhận 401 sẽ làm mới token, không được thì đăng xuất.
      */
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<Map<String, Object>> handleUnauthenticated(AuthenticationException e) {
@@ -95,16 +77,8 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * A valid token without the permission the endpoint asks for.
-     *
-     * <p>Covers both the filter chain and the {@code @PreAuthorize} annotations,
-     * whose {@code AuthorizationDeniedException} is an {@code AccessDeniedException}.
-     * Distinct from a 401 on purpose: the admin UI must not try to refresh a
-     * token that is working exactly as intended.
-     */
-    /**
-     * Khu quản trị từ chối (docs/kien-truc/11): IP không được phép, hoặc tài khoản quản trị chưa bật xác thực hai
-     * lớp. Câu nói đúng lý do; {@code adminBlock} ({@code ip} / {@code mfa}) cho màn hình đưa người dùng tới chỗ bật.
+     * Khu quản trị từ chối: IP không được phép hoặc tài khoản quản trị chưa bật xác thực hai lớp.
+     * {@code adminBlock} ({@code ip} / {@code mfa}) cho frontend biết lý do.
      */
     @ExceptionHandler(AdminAccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAdminBlocked(AdminAccessDeniedException e) {
@@ -118,16 +92,14 @@ public class ApiExceptionHandler {
         return body(HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện thao tác này", Map.of());
     }
 
-    /** Field-level bean validation failures on a {@code @Valid} request body. */
+    /** Lỗi {@code @Valid} trên body. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidBody(MethodArgumentNotValidException e) {
         Map<String, Object> errors = new LinkedHashMap<>();
         e.getBindingResult().getFieldErrors().forEach(error ->
                 errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
 
-        // Câu chung mang luôn lỗi đầu tiên: ô sai không phải lúc nào cũng có mặt trên form (trường nằm
-        // trong hộp thoại con, trường máy tự gửi), và khi đó "Dữ liệu chưa hợp lệ" trơ trọi không nói
-        // phải sửa gì.
+        // Kèm lỗi đầu tiên vào câu chung, vì ô sai có thể không hiện trên form (hộp thoại con, trường tự gửi).
         return body(HttpStatus.UNPROCESSABLE_CONTENT, invalid(errors), errors);
     }
 
@@ -137,7 +109,7 @@ public class ApiExceptionHandler {
                 .orElse("Dữ liệu chưa hợp lệ");
     }
 
-    /** Quy tắc nghiệp vụ theo trường — cùng hình dạng 422 với lỗi {@code @Valid}. */
+    /** Quy tắc nghiệp vụ gắn với một ô, cùng dạng 422 với lỗi {@code @Valid}. */
     @ExceptionHandler(FieldValidationException.class)
     public ResponseEntity<Map<String, Object>> handleFieldRule(FieldValidationException e) {
         return body(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage(), e.errors());
@@ -145,8 +117,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Map<String, Object>> handleConstraintViolation(ConstraintViolationException e) {
-        // `getMessage()` của ngoại lệ này là "create.request.name: ..." — đường dẫn Java, không phải câu
-        // cho người dùng. Lấy câu của từng vi phạm, khoá theo tên trường cuối đường dẫn.
+        // getMessage() là đường dẫn Java ("create.request.name: ..."), nên lấy câu báo của từng vi phạm.
         Map<String, Object> errors = new LinkedHashMap<>();
         e.getConstraintViolations().forEach(v -> {
             String path = v.getPropertyPath().toString();
@@ -156,14 +127,8 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * A write whose resulting state falls outside the caller's data scope.
-     *
-     * <p>{@code 422}, the same status a failed bean validation gets, and for the
-     * same reason: the request was understood and the row does exist as far as
-     * this caller is concerned. What is refused is the state it would leave
-     * behind — moving a task into a department the writer cannot reach, say.
-     * A {@code 403} would suggest the whole endpoint is closed to them, and a
-     * {@code 404} would deny a record they can plainly see.
+     * Bản ghi sau khi ghi nằm ngoài phạm vi dữ liệu của người gọi. Trả 422 chứ không phải 403 / 404, vì người gọi vẫn thấy
+     * bản ghi, chỉ giá trị mới bị từ chối.
      */
     @ExceptionHandler(RowLevelViolationException.class)
     public ResponseEntity<Map<String, Object>> handleRowLevel(RowLevelViolationException e) {
@@ -174,12 +139,7 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * A row-level policy that cannot be compiled — an unknown field, an operator
-     * the type does not support, a literal that will not coerce.
-     *
-     * <p>Raised only on the path that <em>saves</em> a policy, which is the one
-     * moment somebody is present to be told. The same failure at load time is
-     * quarantined instead; see {@code RowLevelPolicyCache}.
+     * Chính sách phân quyền dòng không hợp lệ (sai trường, sai toán tử, sai giá trị), chỉ xảy ra khi lưu chính sách.
      */
     @ExceptionHandler(PolicyValidationException.class)
     public ResponseEntity<Map<String, Object>> handlePolicyValidation(PolicyValidationException e) {
@@ -190,14 +150,8 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * Cơ sở dữ liệu từ chối một lần ghi. Trước đây MỌI trường hợp đều trả cùng một câu "bản ghi còn
-     * được tham chiếu" — đúng cho xoá một dòng đang được dùng, và sai cho mọi thứ còn lại: gõ quá dài,
-     * trùng mã, thiếu trường bắt buộc đều hiện ra như thể đang xoá nhầm thứ gì. Phân theo SQLSTATE của
-     * PostgreSQL để mỗi loại có câu của nó, và trả 422 (kèm tên trường khi biết) cho lỗi nhập liệu để
-     * form hiện ngay dưới ô sai.
-     *
-     * <p>Đây là lưới ĐỠ, không phải nơi kiểm chính: service kiểm trước để câu từ chối gọi đúng tên
-     * nghiệp vụ; tới được đây nghĩa là một đường nào đó chưa kiểm, và nó phải hỏng cho tử tế.
+     * Database từ chối một lần ghi. Phân theo SQLSTATE của PostgreSQL để báo đúng loại lỗi, kèm tên ô khi biết.
+     * Đây chỉ là lớp dự phòng, service phải kiểm trước để câu báo đúng nghiệp vụ.
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleIntegrityViolation(DataIntegrityViolationException e) {
@@ -224,12 +178,14 @@ public class ApiExceptionHandler {
                 String field = column == null ? null : camel(column);
                 return body(HttpStatus.UNPROCESSABLE_CONTENT,
                         "Thiếu thông tin bắt buộc" + (column == null ? "" : ": " + label(column)),
-                        field == null ? Map.of() : Map.of(field, "Bắt buộc nhập"));
+                        // Cột khoá ngoại (…_id) là ô chọn, còn lại là ô nhập.
+                        field == null ? Map.of() : Map.of(field, (column.endsWith("_id") ? "Vui lòng chọn " : "Vui lòng nhập ")
+                                + label(column).toLowerCase(java.util.Locale.ROOT)));
             }
             case "23505": {
                 Matcher m = DUPLICATE.matcher(server == null || server.getDetail() == null ? text : server.getDetail());
                 if (m.find()) {
-                    // Cột cuối của khoá là cột người dùng gõ (các cột trước là phạm vi: trường, năm học).
+                    // Cột cuối của khoá là cột người dùng nhập, các cột trước là phạm vi (trường, năm học).
                     String[] columns = m.group(1).split(",\\s*");
                     String[] values = m.group(2).split(",\\s*");
                     String last = columns[columns.length - 1].replaceAll("[^a-z0-9_]", "");
@@ -240,7 +196,7 @@ public class ApiExceptionHandler {
                 return body(HttpStatus.CONFLICT, "Dữ liệu bị trùng với một bản ghi đã có", Map.of());
             }
             case "23503":
-                // Hai chiều của cùng một khoá ngoại: xoá dòng đang được dùng, hoặc trỏ tới dòng không có.
+                // Cùng mã lỗi cho hai trường hợp: xoá dòng đang được dùng, hoặc trỏ tới dòng không có.
                 return body(HttpStatus.CONFLICT, text.contains("is not present")
                         ? "Một mục được chọn không còn tồn tại — tải lại trang rồi chọn lại"
                         : "Không xoá được: bản ghi này đang được dùng ở nơi khác", Map.of());
@@ -259,7 +215,7 @@ public class ApiExceptionHandler {
     private static final Pattern TOO_LONG = Pattern.compile("character varying\\((\\d+)\\)");
     private static final Pattern DUPLICATE = Pattern.compile("Key \\(([^)]*)\\)=\\((.*)\\) already exists");
 
-    /** Tên cột thường gặp → chữ người dùng đọc; cột lạ thì trả nguyên tên. */
+    /** Tên cột → tên hiển thị, cột không có ở đây thì trả nguyên tên. */
     private static final Map<String, String> COLUMN_LABELS = Map.ofEntries(
             Map.entry("code", "mã"), Map.entry("name", "tên"), Map.entry("username", "tên đăng nhập"),
             Map.entry("email", "email"), Map.entry("short_code", "mã hai ký tự"), Map.entry("moet_code", "mã định danh"),
@@ -274,7 +230,9 @@ public class ApiExceptionHandler {
         return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
-    /** {@code short_code} → {@code shortCode}; {@code school_id} → {@code school}: tên trường trên form. */
+    /**
+     * Đổi tên cột thành tên ô trên form: {@code short_code} → {@code shortCode}, {@code school_id} → {@code school}.
+     */
     private static String camel(String column) {
         String base = column.endsWith("_id") ? column.substring(0, column.length() - 3) : column;
         StringBuilder out = new StringBuilder();
@@ -290,20 +248,45 @@ public class ApiExceptionHandler {
         return out.toString();
     }
 
-    /** Thân yêu cầu không đọc được: JSON hỏng, số / ngày / lựa chọn sai dạng. */
+    /** Body không đọc được: JSON hỏng, số / ngày / lựa chọn sai dạng. */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> handleUnreadable(HttpMessageNotReadableException e) {
-        // Biết ô nào sai (lựa chọn ngoài danh sách, chữ vào ô số…): trả kèm tên ô để form tô đỏ đúng ô đó.
+        // Biết ô nào sai thì trả kèm tên ô để form tô đỏ đúng chỗ.
         String field = jsonField(e.getMostSpecificCause());
         if (field != null) {
             return body(HttpStatus.BAD_REQUEST, "Có ô mang giá trị không hợp lệ — xem ô tô đỏ",
-                    Map.of(field, "Giá trị không hợp lệ — chọn lại trong danh sách"));
+                    Map.of(field, fieldMessage(e.getMostSpecificCause())));
         }
         return body(HttpStatus.BAD_REQUEST,
                 "Dữ liệu gửi lên không đúng định dạng — kiểm tra lại các ô số, ngày và ô chọn", Map.of());
     }
 
-    /** Đường dẫn ô trong thân JSON ({@code structure}, {@code building.id}); bỏ chỉ số mảng. Không biết thì {@code null}. */
+    /** Câu báo theo kiểu của ô: ô số vượt kiểu hay số lẻ vào ô số nguyên thì báo về số, câu chọn lại chỉ cho ô chọn. */
+    private static String fieldMessage(Throwable cause) {
+        Class<?> target = null;
+        if (cause instanceof tools.jackson.databind.exc.MismatchedInputException mi) {
+            target = mi.getTargetType();
+        } else if (cause instanceof tools.jackson.core.exc.InputCoercionException ic) {
+            target = ic.getTargetType();
+        }
+        if (target != null) {
+            boolean integral = target == Integer.class || target == int.class || target == Long.class
+                    || target == long.class || target == Short.class || target == short.class
+                    || target == java.math.BigInteger.class;
+            if (integral) {
+                return "Nhập số nguyên trong khoảng cho phép — số quá lớn hoặc có phần lẻ";
+            }
+            if (Number.class.isAssignableFrom(target) || (target.isPrimitive() && target != boolean.class)) {
+                return "Nhập một số hợp lệ trong khoảng cho phép";
+            }
+            if (java.time.temporal.Temporal.class.isAssignableFrom(target)) {
+                return "Ngày giờ không hợp lệ";
+            }
+        }
+        return "Giá trị không hợp lệ — chọn lại trong danh sách";
+    }
+
+    /** Đường dẫn ô trong JSON ({@code structure}, {@code building.id}), bỏ chỉ số mảng. Không biết thì {@code null}. */
     private static String jsonField(Throwable cause) {
         if (!(cause instanceof tools.jackson.core.JacksonException je) || je.getPath().isEmpty()) {
             return null;
@@ -317,16 +300,14 @@ public class ApiExceptionHandler {
         return out.isEmpty() ? null : out.toString();
     }
 
-    /** Tham số trên đường dẫn / query sai kiểu — {@code /api/rooms/abc}. */
+    /** Tham số trên đường dẫn / query sai kiểu, ví dụ {@code /api/rooms/abc}. */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Object>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         return body(HttpStatus.BAD_REQUEST, "Tham số \"%s\" không hợp lệ".formatted(e.getName()), Map.of());
     }
 
     /**
-     * Mọi thứ còn lại. Ngoại lệ của chính Spring MVC (404 đường dẫn lạ, 405 sai phương thức, 415…) giữ
-     * mã của nó; còn lại là lỗi của ta — ghi log đầy đủ, và trả một câu tiếng Việt thay cho trang lỗi
-     * mặc định hay một stack trace.
+     * Các lỗi còn lại. Exception của Spring MVC (404, 405, 415…) giữ mã của nó, lỗi khác thì ghi log và trả câu chung.
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpected(Exception e) {
@@ -347,7 +328,7 @@ public class ApiExceptionHandler {
                 "Hệ thống gặp lỗi khi xử lý yêu cầu — thử lại, nếu vẫn lỗi hãy báo quản trị viên", Map.of());
     }
 
-    /** Covers the unparseable enum / id values the request DTOs reject. */
+    /** Giá trị enum / id không hợp lệ do DTO từ chối. */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException e) {
         return body(HttpStatus.BAD_REQUEST, e.getMessage(), Map.of());

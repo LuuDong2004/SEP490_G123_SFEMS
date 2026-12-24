@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { useForm } from "@refinedev/react-hook-form";
 import { useNavigate } from "react-router";
 
@@ -18,6 +19,7 @@ import {
 } from "@/features/catalogs/education-levels/fields";
 import { useSuggestedCode } from "@/shared/components/catalog/use-suggested-code";
 
+/** Màn thêm cấp học. */
 export const EducationLevelCreate = () => {
   const navigate = useNavigate();
 
@@ -31,13 +33,12 @@ export const EducationLevelCreate = () => {
   const suggestedCode = useSuggestedCode("education_levels", form);
 
   function onSubmit(values: EducationLevelFormValues) {
-    onFinish(values);
+    onFinish(values).catch(swallow);
   }
 
   return (
     <CreateView>
-      {/* Thiếu header thì màn hình không có breadcrumb và không có đường ra —
-          mà build, lint lẫn runtime đều không kêu gì. */}
+      {/* Header có breadcrumb và nút quay lại. */}
       <CreateViewHeader />
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">

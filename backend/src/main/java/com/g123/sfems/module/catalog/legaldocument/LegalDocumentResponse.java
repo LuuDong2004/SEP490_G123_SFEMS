@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 
-/** Hình dạng trên đường truyền của một văn bản quy định. */
+/** Phản hồi của một văn bản quy định. */
 public record LegalDocumentResponse(
         Long id,
         String code,

@@ -21,9 +21,8 @@ function Tabs({
 }
 
 /**
- * Dải tab cùng kiểu thanh tab phân hệ và nút chọn chế độ xem: khung nhạt bo mềm, tab đang chọn là MỘT viên màu chính bo
- * tròn trượt kiểu chất lỏng sang tab mới (`useLiquid`). Radix tự đổi `data-state` của tab — dải tab theo dõi thuộc
- * tính đó để biết lúc nào cho viên màu chạy.
+ * Dải tab cùng kiểu với thanh tab phân hệ, tab đang chọn có nền trượt (`useLiquid`).
+ * Radix tự đổi `data-state` của tab nên phải theo dõi thuộc tính đó để biết lúc nào cho nền trượt.
  */
 function TabsList({
   className,
@@ -65,7 +64,7 @@ function TabsTrigger({
       data-slot="tabs-trigger"
       className={cn(
         "group", TAB_ITEM, TAB_IDLE,
-        // Chữ sáng lên trễ một nhịp, sau khi viên màu trượt tới.
+        // Chữ đổi màu chậm hơn một chút để khớp với nền trượt.
         "data-[state=active]:pill-on-text data-[state=active]:delay-75 data-[state=active]:hover:bg-transparent",
         "disabled:pointer-events-none disabled:opacity-50",
         className

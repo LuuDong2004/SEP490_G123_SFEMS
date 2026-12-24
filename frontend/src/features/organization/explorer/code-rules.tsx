@@ -1,6 +1,6 @@
 import { useCan, useNotification, useOne } from "@refinedev/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil } from "lucide-react";
+import { Eye, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { getAuthorities } from "@/shared/api/session";
@@ -26,7 +26,7 @@ import { ROW_ACTION_ITEM, RowActions } from "@/shared/components/data-table/row-
 import type { SchoolCodeRule } from "@/features/organization/resources/school-code";
 import type { School } from "@/domains/school/types";
 
-/** Quy tắc mã của trường — dùng chung cho màn quản lý và "Thêm nhanh". */
+/** Quy tắc mã của trường, dùng chung cho màn quản lý và "Thêm nhanh". */
 export function useSchoolCodeRules(schoolId: number, enabled = true) {
   const mayRead = useCan({ resource: "school_code_rules", action: "list" }).data?.can ?? false;
   const { data, isLoading } = useQuery({
@@ -41,7 +41,19 @@ export function useSchoolCodeRules(schoolId: number, enabled = true) {
 
 const pad = (n: number, len: number) => String(n).padStart(len, "0");
 
-/** Hộp thoại sửa MỘT quy tắc: ba ô, xem trước mã ngay dưới. */
+/** Độ dài mã tối đa của từng loại, cùng `SchoolCodeService.codeMax`: phòng, cán bộ 20, còn lại theo giới hạn chung. */
+const codeMax = (target?: string) => (target === "rooms" || target === "staff" ? 20 : maxLengthOf("CODE"));
+
+/** Cùng luật `SchoolCodeService.save`: số bắt đầu phải vừa phần số, ký hiệu và phần số phải vừa cột mã. */
+function ruleError(target: string | undefined, label: string, prefix: string, len: number, start: number): string | undefined {
+  const top = 10 ** len - 1;
+  if (start > top) return `Số bắt đầu tối đa ${top} với phần số ${len} chữ số`;
+  const max = codeMax(target);
+  if (prefix.length + len > max) return `Ký hiệu cộng phần số dài ${prefix.length + len} ký tự — mã ${label.toLowerCase()} tối đa ${max} ký tự`;
+  return undefined;
+}
+
+/** Hộp thoại sửa một quy tắc, xem trước mã ngay dưới. */
 function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | null; schoolId: number; onClose: () => void }) {
   const [prefix, setPrefix] = useState("");
   const [len, setLen] = useState(4);
@@ -58,13 +70,14 @@ function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | nu
 
   async function run(action: "save" | "reset") {
     if (!rule) return;
+    if (action === "save" && start === "") return;
     setBusy(true);
     try {
       const opts = { searchParams: { "school.id": String(schoolId) } };
       if (action === "save") {
         await kyInstance.put(`school_code_rules/${rule.target}`, {
           ...opts,
-          json: { prefix, numberLength: len, startNumber: Number(start) || 0 },
+          json: { prefix, numberLength: len, startNumber: Number(start) },
         });
       } else {
         await kyInstance.delete(`school_code_rules/${rule.target}`, opts);
@@ -80,6 +93,7 @@ function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | nu
   }
 
   const n = Number(start) || 0;
+  const problem = !rule ? undefined : start === "" ? "Vui lòng nhập số bắt đầu" : ruleError(rule.target, rule.label, prefix, len, n);
   return (
     <Dialog open={!!rule} onOpenChange={(o) => !o && onClose()}>
       <DialogContent size="sm">
@@ -104,20 +118,21 @@ function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | nu
           </div>
           <div className="grid gap-2">
             <Label htmlFor="rule-start">Bắt đầu từ số</Label>
-            <Input id="rule-start" inputMode="numeric" value={start} onChange={(e) => setStart(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+            <Input id="rule-start" inputMode="numeric" value={start} aria-invalid={start === ""} onChange={(e) => setStart(e.target.value.replace(/\D/g, "").slice(0, 6))} />
           </div>
         </div>
         <div className="bg-surface-subtle rounded-lg border px-3 py-2.5 text-sm">
           <span className="text-muted-foreground">Ví dụ: </span>
           <span className="font-mono font-medium">{prefix}{pad(n, len)}, {prefix}{pad(n + 1, len)}, {prefix}{pad(n + 2, len)}…</span>
         </div>
+        {problem ? <p role="alert" className="text-destructive-text text-xs">{problem}</p> : null}
         <DialogFooter className="sm:justify-between">
           {rule?.custom ? (
             <Button type="button" variant="ghost" disabled={busy} onClick={() => void run("reset")}>Về mặc định</Button>
           ) : <span />}
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
-            <Button type="button" disabled={busy} onClick={() => void run("save")}>Lưu</Button>
+            <Button type="button" disabled={busy || !!problem} onClick={() => void run("save")}>Lưu</Button>
           </div>
         </DialogFooter>
       </DialogContent>
@@ -125,14 +140,59 @@ function EditRuleDialog({ rule, schoolId, onClose }: { rule: SchoolCodeRule | nu
   );
 }
 
-/**
- * Các loại mã của MỘT trường — bảng cùng khuôn với mọi danh sách khác của hệ thống (khung thẻ, dải tiêu đề cột,
- * menu "⋯" ở cuối dòng); bấm dòng hoặc "Sửa" mở hộp thoại.
- */
+/** Hộp thoại xem một quy tắc. Người sửa được thì có nút "Sửa". */
+function ViewRuleDialog({ rule, canWrite, onEdit, onClose }: {
+  rule: SchoolCodeRule | null;
+  canWrite: boolean;
+  onEdit: (rule: SchoolCodeRule) => void;
+  onClose: () => void;
+}) {
+  const n = rule?.startNumber ?? 0;
+  const len = rule?.numberLength ?? 1;
+  const prefix = rule?.prefix ?? "";
+  const item = (label: string, value: React.ReactNode) => (
+    <div className="grid grid-cols-[9rem_1fr] gap-3 py-2">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0">{value}</dd>
+    </div>
+  );
+  return (
+    <Dialog open={!!rule} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent size="sm">
+        <DialogHeader>
+          <DialogTitle>Quy tắc mã — {rule?.label}</DialogTitle>
+          <DialogDescription>Mã gồm ký hiệu và số thứ tự, tiếp theo mã lớn nhất đang có.</DialogDescription>
+        </DialogHeader>
+        {rule ? (
+          <dl className="divide-y text-sm">
+            {item("Ký hiệu đầu mã", rule.prefix ? <span className="font-mono">{rule.prefix}</span> : <span className="text-muted-foreground">Không có ký hiệu</span>)}
+            {item("Độ dài phần số", `${rule.numberLength} chữ số`)}
+            {item("Bắt đầu từ số", <span className="tabular-nums">{rule.startNumber}</span>)}
+            {item("Mã kế tiếp", <span className="font-mono font-semibold">{rule.next ?? <span className="text-muted-foreground font-sans font-normal">Chưa tính được</span>}</span>)}
+            {item("Cách đặt", rule.custom ? <Badge variant="info">Riêng của trường</Badge> : <Badge variant="success">Mặc định</Badge>)}
+            {item("Ví dụ", <span className="font-mono">{prefix}{pad(n, len)}, {prefix}{pad(n + 1, len)}, {prefix}{pad(n + 2, len)}…</span>)}
+          </dl>
+        ) : null}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>Đóng</Button>
+          {canWrite && rule ? (
+            <Button type="button" onClick={() => onEdit(rule)}>
+              <Pencil />
+              Sửa
+            </Button>
+          ) : null}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Bảng các loại mã của một trường. Bấm dòng là xem, sửa qua hộp xem hoặc menu cuối dòng. */
 function RulesTable({ schoolId, toolbar }: { schoolId: number; toolbar: React.ReactNode }) {
   const { rules, isLoading } = useSchoolCodeRules(schoolId);
   const canWrite = useCan({ resource: "school_code_rules", action: "edit" }).data?.can ?? false;
   const [editing, setEditing] = useState<SchoolCodeRule | null>(null);
+  const [viewing, setViewing] = useState<SchoolCodeRule | null>(null);
   return (
     <>
       <FillBox>
@@ -149,38 +209,41 @@ function RulesTable({ schoolId, toolbar }: { schoolId: number; toolbar: React.Re
               <TableHead>Bắt đầu từ</TableHead>
               <TableHead>Mã kế tiếp</TableHead>
               <TableHead>Cách đặt</TableHead>
-              {canWrite ? <TableHead className="w-14" /> : null}
+              <TableHead className="w-14" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading
               ? Array.from({ length: 6 }, (_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={canWrite ? 8 : 7}><Skeleton className="h-5 w-full" /></TableCell>
+                    <TableCell colSpan={8}><Skeleton className="h-5 w-full" /></TableCell>
                   </TableRow>
                 ))
               : rules.map((r, i) => (
-                  <TableRow key={r.target} className={cn("group/row", LIFT_ROW, canWrite ? "cursor-pointer" : "cursor-default")}
-                    onClick={canWrite ? () => setEditing(r) : undefined}>
+                  <TableRow key={r.target} className={cn("group/row", LIFT_ROW, "cursor-pointer")} onClick={() => setViewing(r)}>
                     <TableCell className="text-muted-foreground text-center tabular-nums">{i + 1}</TableCell>
                     <TableCell className="font-medium">{r.label}</TableCell>
-                    <TableCell className="font-mono">{r.prefix || <span className="text-muted-foreground">—</span>}</TableCell>
+                    <TableCell className="font-mono">{r.prefix || <span className="text-muted-foreground font-sans">Không có</span>}</TableCell>
                     <TableCell className="tabular-nums">{r.numberLength} chữ số</TableCell>
                     <TableCell className="tabular-nums">{r.startNumber}</TableCell>
-                    <TableCell className="font-mono font-semibold">{r.next ?? "—"}</TableCell>
+                    <TableCell className="font-mono font-semibold">{r.next ?? <span className="text-muted-foreground font-sans font-normal">Chưa tính được</span>}</TableCell>
                     <TableCell>
-                      {r.custom ? <Badge variant="info">Riêng của trường</Badge> : <Badge variant="neutral">Mặc định</Badge>}
+                      {r.custom ? <Badge variant="info">Riêng của trường</Badge> : <Badge variant="success">Mặc định</Badge>}
                     </TableCell>
-                    {canWrite ? (
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <RowActions>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <RowActions>
+                        <Button type="button" variant="ghost" size="sm" className={ROW_ACTION_ITEM} onClick={() => setViewing(r)}>
+                          <Eye />
+                          Xem
+                        </Button>
+                        {canWrite ? (
                           <Button type="button" variant="ghost" size="sm" className={ROW_ACTION_ITEM} onClick={() => setEditing(r)}>
                             <Pencil />
                             Sửa
                           </Button>
-                        </RowActions>
-                      </TableCell>
-                    ) : null}
+                        ) : null}
+                      </RowActions>
+                    </TableCell>
                   </TableRow>
                 ))}
           </TableBody>
@@ -188,27 +251,23 @@ function RulesTable({ schoolId, toolbar }: { schoolId: number; toolbar: React.Re
         </div>
       </div>
       </FillBox>
+      <ViewRuleDialog rule={viewing} canWrite={canWrite} onClose={() => setViewing(null)}
+        onEdit={(r) => { setViewing(null); setEditing(r); }} />
       <EditRuleDialog rule={editing} schoolId={schoolId} onClose={() => setEditing(null)} />
     </>
   );
 }
 
-/** Trường đang xem — một dòng chữ cạnh ô chọn trường, không phải một khối riêng. */
+/** Tên trường đang xem, cạnh ô chọn trường. */
 function SchoolLine({ schoolId }: { schoolId: number }) {
   const { result: school } = useOne<School>({ resource: "schools", id: schoolId });
   if (!school) return <Skeleton className="h-5 w-56" />;
-  const meta = [school.code, school.educationLevel?.name, school.departmentOfEducation?.name].filter(Boolean);
-  return (
-    <p className="min-w-0 truncate text-sm">
-      <span className="font-medium">{school.name}</span>
-      {meta.length ? <span className="text-muted-foreground"> · {meta.join(" · ")}</span> : null}
-    </p>
-  );
+  return <p className="min-w-0 truncate text-sm font-medium">{school.name}</p>;
 }
 
 /**
- * Trang "Mã tự tăng của trường" (Quản trị hệ thống). Tài khoản trường thấy thẳng trường mình; tài khoản thấy nhiều
- * trường chọn trong hộp có ô tìm (hơn nghìn trường) — trường đã chọn được nhớ trong tab.
+ * Màn "Mã tự tăng của trường". Tài khoản trường thấy thẳng trường mình, tài khoản thấy nhiều trường thì chọn
+ * trường, lựa chọn nhớ trong tab.
  */
 export function SchoolCodeRulesPage() {
   const ownSchool = getAuthorities()?.schoolId ?? null;

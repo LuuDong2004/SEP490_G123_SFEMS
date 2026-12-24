@@ -8,17 +8,8 @@ import java.util.List;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Translates the parsed query string into a JPA {@link Specification}.
- *
- * <p>Unknown fields are ignored rather than rejected, as everywhere else: the
- * admin UI is free to add a filter control before the backend knows about it,
- * and a 400 there would blank the whole table instead of just not narrowing it.
- *
- * <p>What is <em>not</em> here is the recipient. Scoping to the signed-in
- * account is not a filter the client may express — it is the invariant of this
- * resource — so {@code NotificationService} adds it itself, to whatever this
- * produces. Accepting a {@code recipient} filter here would make reading
- * somebody else's notifications a matter of typing a different query string.
+ * Đổi tham số lọc trên URL thành điều kiện JPA, bỏ qua trường không biết. Không nhận bộ lọc người nhận, vì
+ * {@code NotificationService} luôn tự giới hạn theo người gọi.
  */
 public final class NotificationSpecifications {
 
@@ -41,8 +32,7 @@ public final class NotificationSpecifications {
             }
         }
 
-        // `q` is the quick filter: one term across the two fields that carry
-        // words, because the provider has no way to express an OR across them.
+        // `q` là ô tìm nhanh trên cả tiêu đề và nội dung.
         params.search().ifPresent(term -> specs.add((root, query, cb) -> cb.or(
                 ListParams.foldedLike(cb, root.get("title"), term),
                 ListParams.foldedLike(cb, root.get("body"), term))));
@@ -73,8 +63,7 @@ public final class NotificationSpecifications {
         try {
             level = NotificationLevel.valueOf(criterion.value().trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            // A level that does not exist matches nothing, which is a truthful
-            // answer; ignoring the filter would quietly widen the result.
+            // Mức không tồn tại thì không khớp dòng nào. Bỏ qua bộ lọc sẽ trả về nhiều hơn người dùng yêu cầu.
             return (root, query, cb) -> cb.disjunction();
         }
         return switch (criterion.operator()) {
@@ -83,13 +72,7 @@ public final class NotificationSpecifications {
         };
     }
 
-    /**
-     * {@code read=false} is what the bell asks for.
-     *
-     * <p>Read state is stored as a nullable timestamp rather than a boolean, so
-     * the filter the client writes and the column it lands on are different
-     * shapes — this is where they are reconciled.
-     */
+    /** Bộ lọc {@code read} là đúng/sai, còn cột lưu là thời điểm đọc. */
     private static Specification<Notification> readSpec(ListParams.Criterion criterion) {
         boolean read = Boolean.parseBoolean(criterion.value().trim());
         boolean wanted = criterion.operator() == ListParams.Operator.NE ? !read : read;

@@ -13,8 +13,7 @@ const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
 const students = (rows: any[]) => rows.reduce((n: number, r: any) => n + (r.studentCount ?? 0), 0);
 const missing = <span className="text-muted-foreground">Chưa có</span>;
 
-// Cột nào cũng khai bề rộng theo nội dung, chỉ cột cuối nhận phần dư — không thì trình duyệt chia đều phần dư và các
-// cột cách nhau những khoảng trống lớn. Sĩ số đứng cạnh tên lớp, không nằm tận mép kia của bảng.
+// Cột nào cũng khai bề rộng, chỉ cột cuối nhận phần dư để các cột không cách nhau quá xa.
 const COLUMNS: MiniColumn[] = [
   {
     header: "Lớp",
@@ -26,12 +25,12 @@ const COLUMNS: MiniColumn[] = [
       </span>
     ),
   },
-  { header: "Sĩ số", className: "w-24 text-right tabular-nums", cell: (c) => (c.studentCount != null ? num.format(c.studentCount) : "—") },
+  { header: "Sĩ số", className: "w-24 text-right tabular-nums", cell: (c) => (c.studentCount != null ? num.format(c.studentCount) : <span className="text-muted-foreground">Chưa khai</span>) },
   { header: "GV chủ nhiệm", className: "w-80", cell: (c) => c.homeroomTeacher?.name ?? missing },
   { header: "Phòng học", cell: (c) => c.room?.name ?? missing },
 ];
 
-/** Mỗi khối một nhóm thu gọn được, cùng kiểu với các bảng khác của màn Tổng quan. */
+/** Mỗi khối một nhóm thu gọn được. */
 const VIEWS: MiniView[] = [
   {
     key: "grade",
@@ -42,10 +41,7 @@ const VIEWS: MiniView[] = [
   },
 ];
 
-/**
- * Lớp học của một trường: bảng gom theo khối. Lọc theo NĂM HỌC (mặc định năm hiện hành, vì mỗi năm một bộ lớp) và
- * theo khối — chỉ các khối của cấp học của trường.
- */
+/** Lớp học của một trường, gom theo khối. Lọc theo năm học đang làm việc và theo khối của cấp học của trường. */
 export function ClassBoard({
   schoolId,
   onCreate,
@@ -58,7 +54,7 @@ export function ClassBoard({
   onEdit: (id: number) => void;
 }) {
   const [quickOpen, setQuickOpen] = useState(false);
-  // Lớp của năm học đang làm việc (ô năm học trên header).
+  // Năm học đang chọn trên header.
   const { id: workingYear, years, loading: yearsLoading } = useSchoolYear();
   const yearId = workingYear != null ? String(workingYear) : "";
 
@@ -71,7 +67,7 @@ export function ClassBoard({
     [schoolId, yearId],
   );
 
-  // Chưa biết năm học thì chưa đọc lớp: đọc sớm là hiện lẫn lớp của mọi năm rồi mới co lại.
+  // Chờ biết năm học rồi mới đọc lớp, tránh hiện lẫn lớp của mọi năm.
   if (!yearId && (yearsLoading || years.length > 0)) return <Skeleton className="h-64 w-full" />;
 
   return (

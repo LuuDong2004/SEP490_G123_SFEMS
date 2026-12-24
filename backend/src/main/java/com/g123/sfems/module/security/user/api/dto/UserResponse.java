@@ -15,46 +15,28 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * Wire shape of a user.
- *
- * <p>No password field of any kind, hashed or otherwise: this record is the
- * only way a user leaves the application, so the hash having no place to go is
- * what guarantees it never does.
- *
- * <p>{@code roles} is nested rather than flattened to an id list because the
- * list view renders the role names as badges and the form binds its
- * multi-select to the objects it was given.
- */
+/** Tài khoản trả về giao diện. Không có ô mật khẩu nào, kể cả bản băm. */
 public record UserResponse(
         Long id,
         String username,
         String email,
         String fullName,
-        /** Loại tài khoản — cố định từ lúc tạo. */
+        /** Loại tài khoản, không đổi sau khi tạo. */
         UserType userType,
         UserStatus status,
         List<RoleSummary> roles,
-        /** Null for an account that has not been placed. */
-        /** Rỗng với tài khoản chưa thuộc trường nào. */
+        /** Rỗng nếu tài khoản không thuộc trường nào. */
         SchoolSummary school,
-        /** Phạm vi cơ sở của tài khoản trường; rỗng = cả trường. */
+        /** Cơ sở của tài khoản trường. Rỗng là cả trường. */
         CampusSummary campus,
         ManagingBodySummary managingBody,
-        /** Phần riêng theo loại tài khoản (bảng con). */
+        /** Thông tin riêng theo loại tài khoản. */
         Profile profile,
         Instant createdAt,
         Instant updatedAt,
         Instant lastLoginAt) {
 
-    /**
-     * The role as this endpoint reports it.
-     *
-     * <p>Deliberately narrower than the role resource's own response — no
-     * permission list, which a user row has no use for — and declared here
-     * rather than imported so that widening the role endpoint cannot silently
-     * widen this one.
-     */
+    /** Vai rút gọn, không kèm danh sách quyền. */
     public record RoleSummary(Long id, String code, String name) {
 
         static RoleSummary from(Role role) {
@@ -62,23 +44,7 @@ public record UserResponse(
         }
     }
 
-    /**
-     * Trường như endpoint này báo cáo — hẹp hơn payload của chính resource
-     * trường, và khai ngay ở đây chứ không import DTO của feature kia: một
-     * feature không dùng {@code api/dto} của feature khác, để nới rộng payload
-     * bên đó không lặng lẽ nới rộng payload bên này.
-     */
-    /**
-     * Cơ quan quản lý của tài khoản, đủ để hiển thị và đủ để biết loại.
-     *
-     * <p>Mang cả {@code type} vì màn hình cần nói "Sở" hay "UBND" mà không
-     * phải gọi thêm một request nữa — và vì loại là thứ giải thích phạm vi dữ
-     * liệu mà tài khoản này có.
-     *
-     * <p>Khai báo riêng ở đây thay vì mượn DTO của slice tổ chức: một feature
-     * không import {@code api/dto} của feature khác, nên nới rộng payload bên
-     * kia không âm thầm nới rộng payload này.
-     */
+    /** Cơ quan quản lý rút gọn, kèm loại để màn hình hiện nhãn mà không gọi thêm API. */
     public record ManagingBodySummary(Long id, String code, String name, ManagingBodyType type) {
 
         static ManagingBodySummary from(DepartmentOfEducation body) {
@@ -87,7 +53,7 @@ public record UserResponse(
         }
     }
 
-    /** Cơ sở mà tài khoản bị giới hạn trong — đủ cho nhãn "Phạm vi". */
+    /** Cơ sở của tài khoản trường, cho nhãn "Phạm vi". */
     public record CampusSummary(Long id, String name, boolean primary) {
 
         static CampusSummary of(User user) {
@@ -99,6 +65,7 @@ public record UserResponse(
         }
     }
 
+    /** Trường rút gọn. */
     public record SchoolSummary(Long id, String code, String name) {
 
         static SchoolSummary from(School school) {
@@ -107,8 +74,8 @@ public record UserResponse(
     }
 
     /**
-     * Phần riêng theo loại — ô không thuộc loại để null. {@code position} suy từ vai (LEADER / STAFF), chỉ đọc.
-     * {@code allowedIps} chỉ có ở tài khoản quản trị; danh sách tài khoản chỉ quản trị đọc được.
+     * Thông tin riêng theo loại tài khoản, ô không thuộc loại để null.
+     * {@code position} suy từ vai (LEADER hoặc STAFF), chỉ đọc. {@code allowedIps} chỉ có ở tài khoản quản trị.
      */
     public record Profile(UserPosition position, String jobTitle, String workPhone, String note, Boolean superAdmin,
             String allowedIps) {
@@ -133,8 +100,7 @@ public record UserResponse(
                 user.getUserType(),
                 user.getStatus(),
                 user.getRoles().stream()
-                        // Sorted by code so the badges keep a stable order
-                        // rather than whatever order the join table returned.
+                        // Sắp theo mã vai để thứ tự nhãn không đổi giữa các lần tải.
                         .sorted(Comparator.comparing(Role::getCode))
                         .map(RoleSummary::from)
                         .toList(),

@@ -26,10 +26,9 @@ const SOURCE_LABELS: Record<string, string> = {
   inventory_sessions: "biên bản kiểm kê",
 };
 
-/** "đề xuất mua sắm DX-2026-00012" — liên kết tới phiếu nguồn nếu biết đường dẫn của loại phiếu đó. */
+/** Tên phiếu nguồn, ví dụ "đề xuất mua sắm DX-2026-00012", kèm liên kết nếu biết đường dẫn của loại phiếu đó. */
 export function IntakeSourceLink({ source }: { source: IntakeSource }) {
-  // Hàng mua: nguồn là KẾ HOẠCH mua sắm đã duyệt; phiếu nhớ đề xuất của trường trong kế hoạch đó, nên tên kế
-  // hoạch đọc qua đề xuất. Chưa đọc được (đang tải, không có quyền) thì rơi về số đề xuất như cũ.
+  // Phiếu nhớ đề xuất của trường nên tên kế hoạch phải đọc qua đề xuất. Chưa đọc được thì hiện số đề xuất.
   const viaProposal = source.resource === "purchase_proposals" && source.id != null;
   const { result: proposal } = useOne<{ plan?: { id: number; title: string } | null }>({
     resource: "purchase_proposals",
@@ -38,7 +37,6 @@ export function IntakeSourceLink({ source }: { source: IntakeSource }) {
     errorNotification: false,
   });
   if (viaProposal && proposal?.plan) {
-    // Chỉ tên kế hoạch (trưởng nhóm 14/11/2026: "Lập từ" + tên kế hoạch) — ô ngay trên đã ghi "Kế hoạch mua sắm".
     return (
       <Link to={`/procurement-plans/show/${proposal.plan.id}`} className="text-primary font-medium hover:underline" title={proposal.plan.title}>
         {proposal.plan.title}
@@ -57,44 +55,34 @@ export function IntakeSourceLink({ source }: { source: IntakeSource }) {
 }
 
 /**
- * NGUỒN HÌNH THÀNH của cả phiếu ghi tăng — một lần ghi tăng là một nguồn: mua sắm, được Sở phân bổ,
- * được tặng, kiểm kê thừa, tự làm, khác. Chỉ chọn, không gõ tay (báo cáo đếm theo nó).
- *
- * <p>Nó là ô đầu tiên về NGUỒN vì mọi ô nguồn khác đi theo nó: nguồn kinh phí nào chọn được ở từng
- * dòng, và dòng có hình thức mua sắm hay không. Đổi nguồn hình thành thì những gì ở các dòng KHÔNG còn
- * đi với nó được gỡ ngay tại đây — nguồn kinh phí không hợp lệ, hình thức mua sắm của hàng không phải
- * mua — thay vì để lại rồi máy chủ từ chối lúc lưu.
- *
- * <p>Phiếu lập từ phiếu nghiệp vụ khác (đề xuất mua sắm, biên bản kiểm kê) thì nguồn hình thành là hệ
- * quả của phiếu nguồn: ô bị khoá và nói rõ vì sao.
+ * Ô nguồn hình thành của phiếu ghi tăng, mỗi phiếu một nguồn.
+ * Các ô khác phụ thuộc nó, nên đổi nguồn thì gỡ nguồn kinh phí và hình thức mua sắm không còn hợp.
+ * Phiếu lập từ đề xuất mua sắm, biên bản kiểm kê thì ô này bị khoá và nói rõ lý do.
  */
 export function IntakeOriginFields({ control, record }: { control: Control<any>; record?: any }) {
   const { origins, ruleOf } = useOriginRules();
   const { getValues, setValue } = useFormContext();
   const originId = useWatch({ control, name: "originSource.id" });
   const rule = ruleOf(originId);
-  // Nguồn "Khác" (luật đòi ghi rõ): phần ghi rõ gõ ngay trong ô Nguồn hình thành, bắt buộc khi đang chọn nó.
+  // Nguồn "Khác" bắt buộc ghi rõ ngay trong ô.
   const otherOrigin = origins.find((o) => ruleOf(o.id)?.noteRequired);
   const { field: noteField, fieldState: noteState } = useController({
     control, name: "originNote", rules: rule?.noteRequired ? textRules("SHORT_TEXT", "Ghi rõ nguồn hình thành", { max: 200, min: 5 }) : undefined,
   });
   const source: IntakeSource | null = record?.source ?? null;
-  // Đã có thiết bị thì KHOÁ nguồn hình thành (trưởng nhóm 13/11/2026): đổi nguồn sau khi đã chọn hàng là ra phiếu
-  // "Kế hoạch mua sắm" / "Kiểm kê thừa" không theo kế hoạch, biên bản nào, và nguồn kinh phí của dòng lệch nguồn.
-  // Muốn đổi thì xoá hết thiết bị trước.
+  // Đã có thiết bị thì khoá nguồn hình thành, muốn đổi phải xoá hết thiết bị. Nếu không phiếu sẽ lệch với phiếu nguồn
+  // và nguồn kinh phí.
   const lineCount = ((useWatch({ control, name: "lines" }) as unknown[] | undefined) ?? []).length;
   const lockedByLines = !source && lineCount > 0;
-  // Lập tay với nguồn "Mua sắm" / "Kiểm kê thừa": hỏi ngay phiếu nguồn. Chỉ lúc LẬP — phiếu đã
-  // lưu thì hoặc đã mang phiếu nguồn, hoặc người lập đã chọn lập tay.
+  // Lập tay với nguồn mua sắm theo kế hoạch hoặc kiểm kê thừa thì hỏi ngay phiếu nguồn, chỉ lúc lập mới.
   const schoolId = useWatch({ control, name: "school.id" }) as number | null | undefined;
-  const originCode = origins.find((o) => String(o.id) === String(originId ?? ""))?.code;
+  const originCode = origins.find((o) => String(o.id) === String(originId ?? ""))?.systemKey;
   const sourceKind = !record && isSourceKind(originCode) ? originCode : null;
   const [picking, setPicking] = useState(false);
 
-  // CHỌN LẠI phiếu nguồn của một phiếu nháp lập từ đề xuất mua sắm: phiếu nháp là hệ quả của đề xuất đã
-  // chọn (dòng, đơn giá chép từ nó), nên đổi đề xuất = bỏ phiếu nháp này rồi chọn lại từ đầu. Xoá phiếu
-  // nháp là đề xuất tự trở lại "chờ nhập hàng" (khoá ngoại `intake_id` ON DELETE SET NULL). Phiếu nháp từ
-  // biên bản kiểm kê thì không: nó do hệ thống lập lúc duyệt biên bản, xoá đi không có lối lập lại.
+  // Chọn lại kế hoạch của một phiếu nháp lập từ đề xuất mua sắm: xoá phiếu nháp này rồi chọn lại, đề xuất tự trở lại
+  // "chờ nhập hàng".
+  // Phiếu nháp từ biên bản kiểm kê không chọn lại được vì hệ thống chỉ lập nó lúc duyệt biên bản.
   const navigate = useNavigate();
   const invalidate = useInvalidate();
   const { open: notify } = useNotification();
@@ -105,9 +93,9 @@ export function IntakeOriginFields({ control, record }: { control: Control<any>;
     setRepicking(true);
     try {
       await kyInstance.delete(`equipment_intakes/${record.id}`);
-      invalidate({ resource: "equipment_intakes", invalidates: ["list"] });
-      invalidate({ resource: "purchase_proposals", invalidates: ["list", "detail"] });
-      navigate("/equipment-intakes/create?pick=MUA_SAM", { replace: true });
+      void invalidate({ resource: "equipment_intakes", invalidates: ["list"] });
+      void invalidate({ resource: "purchase_proposals", invalidates: ["list", "detail"] });
+      void navigate("/equipment-intakes/create?pick=MUA_SAM", { replace: true });
     } catch (error) {
       notify?.({ type: "error", message: await errorMessage(error) });
       setRepicking(false);
@@ -119,24 +107,23 @@ export function IntakeOriginFields({ control, record }: { control: Control<any>;
   const pickCode = record ? null : params.get("pick");
   useEffect(() => {
     if (!pickCode || getValues("originSource.id")) return;
-    const origin = origins.find((o) => o.code === pickCode);
+    const origin = origins.find((o) => o.systemKey === pickCode);
     if (!origin) return;
     setValue("originSource", { id: origin.id, name: origin.name }, { shouldValidate: true });
-    setPicking(isSourceKind(origin.code));
+    setPicking(isSourceKind(origin.systemKey));
   }, [pickCode, origins, getValues, setValue]);
-  // Nguồn đang chọn TRƯỚC khi đổi sang nguồn phải đi theo phiếu nguồn — đóng hộp chọn mà không chọn gì thì trả về nó.
+  // Nguồn trước khi đổi, để trả về nếu đóng hộp chọn mà không chọn phiếu.
   const before = useRef<{ id: number | null; name?: string } | null>(null);
   const change = (id: string) => {
     before.current = (getValues("originSource") as { id: number | null; name?: string } | null) ?? null;
-    // Radix `Select` bắn `onValueChange("")` khi giá trị đang có chưa khớp mục nào (danh sách tới sau):
-    // nhận nó là ghi `Number("") = 0` đè lên nguồn hình thành của phiếu, và mọi ô nguồn phía dưới bị khoá.
+    // Radix `Select` gửi `""` khi danh sách chưa tải xong. Phải bỏ qua, nếu không nguồn hình thành bị ghi đè thành 0.
     if (!id) return;
     setValue("originSource", { id: Number(id), name: origins.find((o) => String(o.id) === id)?.name }, { shouldDirty: true, shouldValidate: true });
-    if (!record && isSourceKind(origins.find((o) => String(o.id) === id)?.code)) setPicking(true);
+    if (!record && isSourceKind(origins.find((o) => String(o.id) === id)?.systemKey)) setPicking(true);
     const next = ruleOf(id);
     if (!next) return;
-    // Ô chứng từ mà nguồn mới không có thì gỡ giá trị — không để một số hoá đơn ẩn đi theo phiếu tặng.
-    const shown = headFieldsOf(origins.find((o) => String(o.id) === id)?.code);
+    // Gỡ giá trị của các ô chứng từ mà nguồn mới không có.
+    const shown = headFieldsOf(origins.find((o) => String(o.id) === id)?.systemKey);
     if (!shown.supplier) setValue("supplier", "", { shouldDirty: true });
     if (!shown.documentNo) setValue("documentNo", "", { shouldDirty: true });
     if (!shown.documentDate) setValue("documentDate", null, { shouldDirty: true });
@@ -152,9 +139,7 @@ export function IntakeOriginFields({ control, record }: { control: Control<any>;
     });
   };
 
-  // "Kế hoạch mua sắm" chỉ đi theo một kế hoạch đã duyệt (trưởng nhóm 13/11/2026): đóng hộp chọn kế hoạch mà không
-  // chọn thì KHÔNG giữ nguồn này — trả về nguồn trước đó (hoặc để trống), không để phiếu mua sắm không kế hoạch.
-  // Kiểm kê thừa cũng vậy: thiết bị thừa phải đi từ một biên bản kiểm kê đã duyệt.
+  // Nguồn mua sắm theo kế hoạch và kiểm kê thừa phải có phiếu nguồn. Đóng hộp mà không chọn thì trả về nguồn trước đó.
   const cancelPick = () => {
     const prev = before.current;
     setValue("originSource", prev?.id ? prev : { id: null }, { shouldDirty: true, shouldValidate: true });
@@ -168,10 +153,10 @@ export function IntakeOriginFields({ control, record }: { control: Control<any>;
       <FormField
         control={control}
         name="originSource.id"
-        // Bắt buộc cả khi LƯU NHÁP (15/11/2026): form trống không lưu thành phiếu rỗng; máy chủ cũng chặn.
+        // Bắt buộc cả khi lưu nháp, backend cũng chặn.
         rules={{ validate: (v) => (v != null && v !== "" ? true : "Vui lòng chọn nguồn hình thành") }}
         render={({ field, fieldState }) => (
-          // Cột co theo khung: dòng "Lập từ …" dài cắt bớt, không kéo ô đè lên ô bên cạnh.
+          // Cột co theo khung để dòng "Lập từ …" dài không đè ô bên cạnh.
           <FormItem className="grid-cols-[minmax(0,1fr)]">
             <FormLabel required>Nguồn hình thành</FormLabel>
             <FormHint>
@@ -181,9 +166,8 @@ export function IntakeOriginFields({ control, record }: { control: Control<any>;
                   ? "Cấp trên giao về theo quyết định: Sở, Phòng, UBND mua sắm tập trung rồi bàn giao; dự án giao về; đơn vị không dùng hệ thống chuyển sang."
                   : "Thiết bị trên phiếu này từ đâu ra. Một phiếu một nguồn; hàng từ nguồn khác thì lập phiếu khác."}
             </FormHint>
-            {/* "Khác" ghi rõ ngay trong ô — không có ô "Ghi rõ nguồn hình thành" riêng. Giá trị đang có mà danh mục
-                chưa tải xong vẫn phải có mục của nó — Radix không vẽ được giá trị thiếu mục. */}
-            {/* Ô bị khoá thì biểu tượng khoá nằm TRONG ô, đè lên mũi tên chọn (trưởng nhóm 13/11/2026). */}
+            {/* "Khác" ghi rõ ngay trong ô. Danh mục chưa tải xong vẫn phải có mục cho giá trị đang chọn, nếu không
+                Radix hiện ô trống. */}
             <div className="relative">
             <ChoiceWithNote value={field.value == null ? "" : String(field.value)} onChange={change} disabled={!!source || lockedByLines}
               invalid={!!fieldState.error || !!noteState.error}

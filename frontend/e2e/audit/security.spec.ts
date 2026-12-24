@@ -4,8 +4,8 @@ import { test } from "@playwright/test";
 import { API, ACCOUNTS, Recorder, apiLogin, auth, call, type Session } from "./lib";
 
 /**
- * Bảo mật ở mức API (không ghi dữ liệu nghiệp vụ, trừ một phiếu nháp thử rồi xoá). Khoá thử tài khoản
- * `thcs.canbo2` (cán bộ cơ sở phụ) 15 phút ở bước cuối — các bộ khác không dùng tài khoản đó.
+ * Kiểm tra bảo mật ở mức API, chỉ ghi một phiếu nháp rồi xoá.
+ * Bước cuối khoá thử tài khoản `canbo2` (`E2E_USER_CANBO2`) 15 phút, các bộ khác không dùng tài khoản này.
  */
 test.describe.configure({ mode: "serial" });
 const rec = new Recorder("security");
@@ -34,7 +34,7 @@ test("S2 tách cổng theo loại tài khoản", async ({ request }) => {
     rec.check(`S2:${role}->${portal}/${res}`, "Phân quyền theo cổng", `${ACCOUNTS[role as keyof typeof ACCOUNTS].label} gọi cổng ${portal} (/api/${portal}/${res})`,
       r.status === 403 || r.status === 404, "critical", "403 hoặc 404", String(r.status), { role });
   }
-  // Đường cũ không qua cổng.
+  // Đường dẫn cũ không có tiền tố cổng.
   const old = await request.get(`${API}/api/equipment`, { headers: auth(S.canbo), failOnStatusCode: false });
   rec.check("S2:old-path", "Phân quyền theo cổng", "Đường cũ /api/equipment (không tiền tố cổng)", [403, 404].includes(old.status()), "high", "403/404", String(old.status()));
 });
@@ -54,7 +54,7 @@ test("S3 không xem được dữ liệu của trường khác (IDOR)", async ({
     const h = await call(request, S.canbo, "GET", `equipment/${otherEq.id}/history`);
     rec.check("S3:history", "Phạm vi dữ liệu", "… và lịch sử thiết bị đó", [403, 404].includes(h.status) || (Array.isArray(h.body) && h.body.length === 0), "high", "403/404 hoặc rỗng", `${h.status} (${Array.isArray(h.body) ? h.body.length + " dòng" : ""})`);
   }
-  // Danh sách: lọc schoolId của trường khác thì không được trả dữ liệu trường đó.
+  // Lọc theo schoolId của trường khác thì không được trả dữ liệu trường đó.
   const schoolId = otherIntake?.school?.id;
   if (schoolId) {
     const r = await call(request, S.canbo, "GET", `equipment_intakes?schoolId=${schoolId}&_start=0&_end=5`);
@@ -66,7 +66,7 @@ test("S3 không xem được dữ liệu của trường khác (IDOR)", async ({
     const fs = await call(request, S.canbo, "GET", `facility-standard/schools/${schoolId}`);
     rec.check("S3:facility-standard", "Phạm vi dữ liệu", "Đánh giá CSVC theo chuẩn của trường khác", [403, 404].includes(fs.status), "high", "403/404", String(fs.status));
   }
-  // Sở xem được toàn ngành (đúng thiết kế).
+  // Sở được xem toàn ngành.
   const so = await call(request, S.soChuyenVien, "GET", "equipment_intakes?_start=0&_end=1");
   rec.check("S3:so-reads", "Phạm vi dữ liệu", "Chuyên viên Sở xem phiếu ghi tăng toàn ngành (đúng thiết kế)", so.status === 200, "medium", "200", String(so.status));
 });
@@ -113,7 +113,7 @@ test("S5 phân quyền theo vai (dọc)", async ({ request }) => {
     rec.check(`S5:${role}:${code}`, "Phân quyền theo vai", title, got === want, code.startsWith("users") || !want ? "high" : "medium", want ? "có quyền" : "không có quyền", got ? "có quyền" : "không có quyền", { role });
   }
   rec.add({ id: "S5:counts", area: "Phân quyền theo vai", title: "Số mã quyền của từng vai", ok: true, severity: "info", expected: "-", actual: Object.entries(perms).map(([k, v]) => `${k}=${v.length}`).join(", ") });
-  // Admin gọi được nghiệp vụ qua cổng Admin?
+  // Quản trị viên chỉ đọc được dữ liệu nghiệp vụ.
   const a = await call(request, S.admin, "GET", "purchase_proposals?_start=0&_end=1");
   rec.check("S5:admin-business", "Phân quyền theo vai", "Quản trị viên đọc đề xuất mua sắm qua cổng Admin", a.status === 200, "medium", "200 (quản trị viên xem dữ liệu nghiệp vụ để hỗ trợ, 284)", String(a.status));
 });
@@ -127,7 +127,7 @@ test("S6 token giả mạo, hết hạn, đăng xuất", async ({ request }) => 
   const none = [Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url"), Buffer.from(JSON.stringify({ ...payload, userType: "SYSTEM" })).toString("base64url"), ""].join(".");
   const r2 = await request.get(`${API}/api/admin/users`, { headers: { Authorization: `Bearer ${none}` }, failOnStatusCode: false });
   rec.check("S6:alg-none", "Xác thực", "Token alg=none", r2.status() === 401, "critical", "401", String(r2.status()));
-  // Đăng xuất rồi dùng lại token cũ.
+  // Dùng lại token cũ sau khi đăng xuất.
   const s = await apiLogin(request, "canbo");
   await request.post(`${API}/api/auth/logout`, { headers: auth(s), data: { refreshToken: s.refresh }, failOnStatusCode: false });
   const r3 = await request.get(`${API}/api/school/equipment?_start=0&_end=1`, { headers: auth(s), failOnStatusCode: false });
@@ -180,7 +180,7 @@ test("S9 dữ liệu nhạy cảm trong phản hồi", async ({ request }) => {
   const me = await call(request, S.canbo, "GET", "auth/me", undefined, "");
   rec.check("S9:me", "Lộ thông tin", "/api/auth/me không trả mật khẩu băm", !/\$2[aby]\$/.test(JSON.stringify(me.body)), "critical", "không có", "đã kiểm");
   const login = await request.post(`${API}/api/auth/login`, { data: { username: "khong.ton.tai.e2e", password: "x" }, failOnStatusCode: false });
-  const wrongPw = await request.post(`${API}/api/auth/login`, { data: { username: "thpt.hieutruong", password: "sai-mat-khau" }, failOnStatusCode: false });
+  const wrongPw = await request.post(`${API}/api/auth/login`, { data: { username: ACCOUNTS.thptHieuTruong.username, password: "sai-mat-khau" }, failOnStatusCode: false });
   const a = await login.text(); const b = await wrongPw.text();
   const msg = (t: string) => { try { const j = JSON.parse(t); return j.message ?? j.detail ?? j.title ?? t; } catch { return t; } };
   rec.check("S9:enum", "Xác thực", "Thông báo lỗi như nhau giữa 'sai tên' và 'sai mật khẩu' (chống dò tài khoản)", msg(a) === msg(b) && login.status() === wrongPw.status(), "medium",
@@ -190,9 +190,9 @@ test("S9 dữ liệu nhạy cảm trong phản hồi", async ({ request }) => {
 test("S10 khoá tạm sau 5 lần sai mật khẩu (dùng thcs.canbo2)", async ({ request }) => {
   let last = 0; let lastMsg = "";
   for (let i = 0; i < 6; i++) {
-    const r = await request.post(`${API}/api/auth/login`, { data: { username: "thcs.canbo2", password: `sai-${i}` }, failOnStatusCode: false });
+    const r = await request.post(`${API}/api/auth/login`, { data: { username: ACCOUNTS.canbo2.username, password: `sai-${i}` }, failOnStatusCode: false });
     last = r.status(); lastMsg = (await r.text()).slice(0, 160);
   }
-  const right = await request.post(`${API}/api/auth/login`, { data: { username: "thcs.canbo2", password: ACCOUNTS.canbo2.password }, failOnStatusCode: false });
+  const right = await request.post(`${API}/api/auth/login`, { data: { username: ACCOUNTS.canbo2.username, password: ACCOUNTS.canbo2.password }, failOnStatusCode: false });
   rec.check("S10:lockout", "Xác thực", "Sai 5 lần liên tiếp thì khoá tạm, kể cả nhập đúng ngay sau đó", right.status() !== 200, "high", "đúng mật khẩu vẫn bị chặn 15 phút", `lần 6: ${last}; nhập đúng: ${right.status()} ${(await right.text()).slice(0, 100)}`, { evidence: lastMsg });
 });

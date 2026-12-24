@@ -1,44 +1,41 @@
 package com.g123.sfems.shared.data;
 
 /**
- * "Người đang gọi có đọc / sửa được bản ghi này không", do chính feature sở hữu
- * bản ghi trả lời.
- *
- * <p>Tệp đính kèm và nhật ký duyệt gắn vào bản ghi của NHIỀU feature bằng cặp
- * {@code (resource, id)}. Chúng không được tự quyết ai đọc được — đó là việc của
- * phạm vi dữ liệu của bản ghi gốc — nên chúng hỏi feature đó qua interface này.
- * Mỗi feature muốn nhận tệp đính kèm khai một bean; không có bean nào cho một
- * resource thì không ai đính kèm được vào nó.
+ * Kiểm người gọi có đọc / sửa được một bản ghi không. Tệp đính kèm và nhật ký duyệt gắn vào bản ghi của nhiều feature
+ * bằng cặp {@code (resource, id)}, nên mỗi feature khai một bean để tự trả lời.
+ * Resource không có bean thì không đính kèm tệp được.
  */
 public interface RecordAccess {
 
-    /** Tên tài nguyên, đúng như mã quyền và đường dẫn API. */
+    /** Tên resource, trùng với mã quyền và đường dẫn API. */
     String resource();
 
-    /**
-     * Tài nguyên mà MÃ QUYỀN được xét theo — thường là chính nó. Khác đi khi bản ghi là phần của
-     * một bản ghi khác (dòng của phiếu nhập): quyền là của phiếu, không có mã quyền riêng cho dòng.
-     */
+    /** Resource dùng để xét mã quyền, thường là chính nó. Dòng của một phiếu thì trả resource của phiếu. */
     default String permission() {
         return resource();
     }
 
-    /**
-     * Đuôi tệp nhận được, chặt hơn danh sách chung của tệp đính kèm — {@code null} = theo danh sách chung. Cán bộ
-     * chỉ có ảnh đại diện nên chỉ nhận ảnh.
-     */
+    /** Đuôi tệp được nhận, {@code null} là theo danh sách chung. Ví dụ cán bộ chỉ nhận ảnh đại diện. */
     default java.util.Set<String> allowedExtensions() {
         return null;
     }
 
-    /** Trần dung lượng một tệp (byte), nhỏ hơn trần chung — 0 = theo trần chung. */
+    /** Dung lượng tối đa một tệp (byte), 0 là theo mức chung. */
     default long maxBytes() {
         return 0;
     }
 
-    /** Ném {@code ResourceNotFoundException} nếu bản ghi không nằm trong phạm vi ĐỌC. */
+    /** Ném {@code ResourceNotFoundException} nếu bản ghi ngoài phạm vi đọc. */
     void checkReadable(Long id);
 
-    /** Ném {@code ResourceNotFoundException} nếu bản ghi không nằm trong phạm vi GHI. */
+    /** Ném {@code ResourceNotFoundException} nếu bản ghi ngoài phạm vi ghi. */
     void checkWritable(Long id);
+
+    /**
+     * Kiểm được thêm / xoá tệp đính kèm không, mặc định như ghi. Phiếu đã trình duyệt thì không được, vì người duyệt đang
+     * xét tệp đó.
+     */
+    default void checkAttachmentsEditable(Long id) {
+        checkWritable(id);
+    }
 }

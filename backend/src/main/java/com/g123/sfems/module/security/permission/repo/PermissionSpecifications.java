@@ -10,13 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
-/**
- * Translates the parsed query string into a JPA {@link Specification}.
- *
- * <p>Unknown fields are ignored rather than rejected, for the same reason as
- * everywhere else: a 400 there would blank the whole table instead of just
- * failing to narrow it.
- */
+/** Dựng điều kiện lọc mã quyền từ tham số truy vấn. Cột lọc không biết thì bỏ qua, không báo lỗi. */
 public final class PermissionSpecifications {
 
     private PermissionSpecifications() {
@@ -40,8 +34,7 @@ public final class PermissionSpecifications {
             }
         }
 
-        // The quick filter matches the code and the name, which is what the
-        // role form's permission picker searches on.
+        // Ô tìm nhanh: tìm trong mã và tên quyền.
         params.search().ifPresent(term -> specs.add((root, query, cb) -> cb.or(
                 ListParams.foldedLike(cb, root.get("code"), term),
                 ListParams.foldedLike(cb, root.get("name"), term))));
@@ -95,7 +88,7 @@ public final class PermissionSpecifications {
         return (root, query, cb) -> cb.equal(root.get("scope"), scope);
     }
 
-    /** Quyền gán được cho vai loại {@code value} (docs/kien-truc/11 §11). */
+    /** Các quyền gán được cho vai thuộc loại {@code value}. */
     private static Specification<Permission> fitsSpec(String value) {
         UserType type;
         try {

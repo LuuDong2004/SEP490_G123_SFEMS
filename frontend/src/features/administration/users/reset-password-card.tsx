@@ -15,9 +15,9 @@ import {
   CardTitle,
 } from "@/shared/ui/card";
 import { PasswordRules } from "@/shared/components/form/password-rules";
-import { passwordOk } from "@/shared/lib/password-policy";
+import { isPrivileged, passwordMin, passwordOk } from "@/shared/lib/password-policy";
 
-/** Email giả máy đặt cho tài khoản chưa có email (`PasswordResetService.PLACEHOLDER_DOMAIN`) — không gửi thư tới đó. */
+/** Đuôi email giả của tài khoản chưa có email (`PasswordResetService.PLACEHOLDER_DOMAIN`), không gửi thư tới đó. */
 const PLACEHOLDER_DOMAIN = "@qltb.local";
 
 function hasRealEmail(email: string | null | undefined): email is string {
@@ -25,17 +25,18 @@ function hasRealEmail(email: string | null | undefined): email is string {
 }
 
 /**
- * Đặt lại mật khẩu thay người dùng — hai cách:
- *
- * - **Gửi link qua email** (`POST /users/{id}/password-reset-link`): mật khẩu cũ mất hiệu lực, mọi phiên bị đăng
- *   xuất, người dùng nhận thư mang link tự đặt mật khẩu mới. Không ai ngoài họ biết mật khẩu mới.
- * - **Đặt mật khẩu trực tiếp** (`POST /users/{id}/password`): khi tài khoản chưa có email, người quản trị tự trao
- *   mật khẩu cho người dùng.
- *
- * Tách khỏi form sửa thông tin: lưu hồ sơ và đăng xuất người khác là hai ý định khác nhau.
- * `useCustomMutation` thay cho `useUpdate` vì hai endpoint không theo dạng `update` của data provider.
+ * Thẻ đặt lại mật khẩu ở màn sửa tài khoản. Hai cách:
+ * - Gửi link qua email (`POST /users/{id}/password-reset-link`): người dùng tự đặt mật khẩu mới.
+ * - Đặt mật khẩu trực tiếp (`POST /users/{id}/password`): dùng khi tài khoản chưa có email.
+ * Cả hai đều đăng xuất mọi phiên của tài khoản.
  */
-export function ResetPasswordCard({ userId, email }: { userId: number | string; email?: string | null }) {
+export function ResetPasswordCard({ userId, email, roleCodes }: {
+  userId: number | string;
+  email?: string | null;
+  /** Mã vai đã lưu của tài khoản, quyết định độ dài mật khẩu tối thiểu. */
+  roleCodes: string[];
+}) {
+  const privileged = isPrivileged(roleCodes);
   const [password, setPassword] = useState("");
   const { open } = useNotification();
   const { mutate, mutation } = useCustomMutation();
@@ -50,12 +51,9 @@ export function ResetPasswordCard({ userId, email }: { userId: number | string; 
         url: `${API_URL}/users/${userId}/password`,
         method: "post",
         values: { password },
-        // The rest provider serialises a custom-call body itself and sends it
-        // as a plain string, so without this the request arrives with no
-        // content type and Spring answers 415 before the handler is reached.
+        // Thiếu header này backend trả 415.
         config: { headers: { "Content-Type": "application/json" } },
-        // The provider's own success toast would say "Successfully created",
-        // which is not what happened.
+        // Tắt thông báo mặc định "Successfully created", tự báo bằng câu riêng.
         successNotification: false,
       },
       {
@@ -108,6 +106,7 @@ export function ResetPasswordCard({ userId, email }: { userId: number | string; 
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <div>
+            {/* Nút "Đang gửi... / Gửi link đặt lại qua email" */}
             <Button
               type="button"
               variant="secondary"
@@ -133,19 +132,20 @@ export function ResetPasswordCard({ userId, email }: { userId: number | string; 
             <InputPassword
               id="new-password"
               autoComplete="new-password"
-              placeholder="Tối thiểu 8 ký tự"
-              minLength={8}
+              placeholder={`Tối thiểu ${passwordMin(privileged)} ký tự`}
+              minLength={passwordMin(privileged)}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <PasswordRules value={password} />
+            <PasswordRules value={password} privileged={privileged} />
           </div>
           <div>
+            {/* Nút "Đang cập nhật... / Đặt mật khẩu" */}
             <Button
               type="submit"
               variant="outline"
-              disabled={mutation.isPending || !passwordOk(password)}
+              disabled={mutation.isPending || !passwordOk(password, privileged)}
             >
               {mutation.isPending ? "Đang cập nhật..." : "Đặt mật khẩu"}
             </Button>

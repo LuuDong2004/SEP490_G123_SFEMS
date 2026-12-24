@@ -1,24 +1,11 @@
-/**
- * Phiếu nhập thiết bị (ghi tăng tài sản): kiểu dữ liệu và nhãn.
- *
- * <p>Mã các giá trị cố định giữ nguyên tên hằng của backend; chỉ nhãn là tiếng
- * Việt. Không có React, không có Refine ở đây — đây là mô tả dữ liệu.
- */
+/** Phiếu ghi tăng thiết bị: kiểu dữ liệu và nhãn. Mã các giá trị cố định giữ như backend. */
 
 import type { VoucherBase } from "@/domains/voucher/types";
 
-/*
- * Trạng thái phiếu nhập là trạng thái chung của mọi phiếu (`domains/voucher`):
- * nháp → chờ lãnh đạo trường duyệt → hoàn tất (= đã ghi tăng).
- */
-
-/**
- * Cách quản lý của mặt hàng, quyết định một dòng phiếu sẽ sinh ra cái gì.
- * Giá trị đi trên đường truyền là chữ thường ({@code JsonValue} ở backend).
- */
+/** Cách quản lý của thiết bị, quyết định một dòng phiếu sinh ra từng thiết bị hay một lô. */
 export type TrackingType = "serial" | "bulk";
 
-/** Một dòng phiếu sẽ sinh ra gì khi xác nhận — câu để hiện trên màn hình. */
+/** Câu mô tả dòng phiếu sẽ ghi tăng những gì khi duyệt. */
 export function intakeLineOutcome(trackingType: string | undefined, quantity: number, unitName?: string): string {
   if (quantity <= 0) return "Không ghi tăng (không nhận được cái nào)";
   return trackingType === "bulk"
@@ -26,13 +13,13 @@ export function intakeLineOutcome(trackingType: string | undefined, quantity: nu
     : `Ghi tăng ${quantity} thiết bị, mỗi cái một mã`;
 }
 
-/** Một hoá đơn (chứng từ) của phiếu ghi tăng (254). */
+/** Một hoá đơn (chứng từ) của phiếu ghi tăng. */
 export type IntakeDocument = {
   id: number;
   docNo: number;
   supplier: string | null;
   taxCode: string | null;
-  /** Liên hệ của nhà cung cấp — số điện thoại hoặc email (256, 257). */
+  /** Số điện thoại hoặc email của nhà cung cấp. */
   contact: string | null;
   documentNo: string | null;
   documentDate: string | null;
@@ -43,7 +30,7 @@ export type IntakeDocument = {
 };
 
 export type IntakeLine = {
-  /** Hoá đơn của dòng (254). */
+  /** Hoá đơn của dòng. */
   documentId?: number | null;
   id: number | null;
   lineNo: number;
@@ -60,7 +47,7 @@ export type IntakeLine = {
   amount: number | null;
   room: { id: number; code: string; name: string } | null;
   generatedCount: number;
-  /** Khai riêng của dòng — null = theo đầu phiếu. */
+  /** Thông tin riêng của dòng. Null thì lấy theo đầu phiếu. */
   supplier: string | null;
   documentNo: string | null;
   documentDate: string | null;
@@ -71,25 +58,25 @@ export type IntakeLine = {
   acquisitionNote?: string | null;
   acquisitionMethod: { id: number; name: string } | null;
   warrantyMonths: number | null;
-  /** Model và hãng của LÔ hàng này — khác nhau giữa các lần mua, khai ở dòng. */
+  /** Model và hãng của lô hàng này, khai ở dòng vì mỗi lần mua một khác. */
   model: string | null;
   manufacturer: string | null;
-  /** Cấu hình, công suất, xuất xứ… — chữ tự do. */
+  /** Cấu hình, công suất, xuất xứ, gõ tự do. */
   otherInfo?: string | null;
-  /** Hạn sử dụng của lô vật tư tiêu hao, hoá chất; dòng thiết bị từng cái luôn null. */
+  /** Hạn sử dụng của lô vật tư, hoá chất. Thiết bị từng cái thì luôn null. */
   expiryDate: string | null;
   /**
-   * Quy cách bao bì — ĐÃ BỎ quy đổi: phiếu mới luôn trống, số lượng theo đơn vị của danh mục. Chỉ phiếu cũ
-   * còn mang: khi đó số lượng đếm theo bao bì và `stockQuantity` là số đã quy đổi (màn xem phiếu vẫn hiện).
+   * Quy cách bao bì, chỉ phiếu cũ còn có. Khi đó `stockQuantity` là số lượng đã quy đổi về đơn vị của danh
+   * mục.
    */
   packUnit: { id: number; code?: string; name: string } | null;
   packSize: number | null;
   stockQuantity: number | null;
-  /** Số serial khai lúc nhận hàng (thiết bị từng cái), theo thứ tự cấp cho thiết bị sinh ra lúc duyệt. */
+  /** Số serial khai lúc nhận hàng, gán theo thứ tự cho các thiết bị sinh ra khi duyệt. */
   serialNumbers?: string[];
 };
 
-/** Phiếu nghiệp vụ đã sinh ra phiếu ghi tăng (đề xuất mua sắm, biên bản kiểm kê). */
+/** Phiếu nghiệp vụ đã sinh ra phiếu ghi tăng: đề xuất mua sắm hoặc biên bản kiểm kê. */
 export type IntakeSource = { resource: string; id: number | null; code: string | null };
 
 export type EquipmentIntake = VoucherBase & {
@@ -98,30 +85,29 @@ export type EquipmentIntake = VoucherBase & {
   documentDate: string | null;
   supplier: string | null;
   fundingSource: string | null;
-  /** Nguồn hình thành của CẢ PHIẾU — quyết định nguồn kinh phí nào chọn được ở từng dòng. */
-  originSource: { id: number; code?: string; name: string } | null;
+  /** Nguồn hình thành của cả phiếu, quyết định dòng được chọn nguồn kinh phí nào. */
+  originSource: { id: number; code?: string; name: string; systemKey?: string } | null;
   originNote: string | null;
   /** Năm học của lần ghi tăng. */
   schoolYear: { id: number; code?: string; name: string } | null;
-  /** null = phiếu lập tay. */
+  /** Null nghĩa là phiếu lập tay. */
   source: IntakeSource | null;
   acquisitionMethod: { id: number; name: string } | null;
   warrantyMonths: number | null;
-  /** Lúc lãnh đạo trường duyệt — cũng là lúc ghi tăng. */
+  /** Lúc lãnh đạo trường duyệt, cũng là lúc ghi tăng. */
   confirmedAt: string | null;
   lines: IntakeLine[];
-  /** Hoá đơn (chứng từ) của phiếu (254). */
   documents?: IntakeDocument[];
   lineCount: number;
-  /** Số loại thiết bị (thiết bị danh mục khác nhau) — một thiết bị tách hai đơn giá vẫn là một loại. */
+  /** Số loại thiết bị khác nhau. Một thiết bị tách hai đơn giá vẫn là một loại. */
   kindCount?: number;
-  /** Tổng số lượng thực nhận — `null` khi các dòng khác đơn vị tính (2 cái + 200 gam không cộng được). */
+  /** Tổng số lượng thực nhận. Null khi các dòng khác đơn vị tính. */
   totalReceived: number | null;
   totalAmount: number | null;
   generatedCount: number;
   createdAt: string;
   updatedAt: string | null;
-  /** Người lập phiếu — `code` tên đăng nhập, `name` họ tên. */
+  /** Người lập phiếu: `code` là tên đăng nhập, `name` là họ tên. */
   createdBy: { id: number; code: string; name: string } | null;
   _can?: Record<string, boolean>;
 };

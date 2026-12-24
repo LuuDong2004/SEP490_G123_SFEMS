@@ -15,11 +15,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Mọi {@code @RequestBody} phải mang {@code @Valid}: thiếu nó, mọi ràng buộc trên DTO chỉ là trang trí — payload
- * đi thẳng vào service. Đã có lúc 38 endpoint như vậy (kể cả quên / đặt lại mật khẩu). Test này giữ cho số đó
- * về 0.
- */
+/** Mọi {@code @RequestBody} phải có {@code @Valid}, thiếu thì các ràng buộc trên DTO không được kiểm. */
 class RequestBodyValidatedTest {
 
     @Test

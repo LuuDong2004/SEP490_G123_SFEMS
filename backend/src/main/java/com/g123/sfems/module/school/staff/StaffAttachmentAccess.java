@@ -4,11 +4,7 @@ import com.g123.sfems.shared.data.RecordAccess;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
-/**
- * Ảnh đại diện của cán bộ, giáo viên (trưởng nhóm, 13/11/2026): một tệp đính kèm dạng ảnh được đánh dấu đại diện,
- * kèm vùng cắt vuông — cùng cơ chế ảnh đại diện của thiết bị. Đọc / ghi ảnh là đọc / ghi được chính hồ sơ cán bộ,
- * theo phạm vi dòng của nó. Chỉ nhận ảnh JPG, PNG, WebP, tối đa 2 MB; nội dung tệp vẫn được kiểm chữ ký như mọi tệp.
- */
+/** Quyền đọc, ghi ảnh đại diện của cán bộ, theo quyền trên hồ sơ cán bộ. Chỉ nhận ảnh JPG, PNG, WebP tối đa 2 MB. */
 @Component
 public class StaffAttachmentAccess implements RecordAccess {
 

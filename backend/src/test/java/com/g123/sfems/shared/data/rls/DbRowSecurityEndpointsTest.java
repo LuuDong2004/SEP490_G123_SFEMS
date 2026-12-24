@@ -3,6 +3,7 @@ package com.g123.sfems.shared.data.rls;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.security.user.repo.UserRepository;
 import com.g123.sfems.shared.security.JwtService;
@@ -23,10 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-/**
- * RLS của PostgreSQL không làm vỡ màn nào: mọi tài nguyên đọc được ở cổng trường / UBND trả không lỗi 5xx khi kết
- * nối đã hạ vai và lọc theo trường; phiếu điều chuyển đã hoàn tất (tài sản đã sang trường kia) vẫn mở được.
- */
+/** RLS của PostgreSQL không làm hỏng màn nào: mọi danh sách đọc được ở cổng trường và cổng Sở không trả lỗi 5xx. */
 @SpringBootTest
 class DbRowSecurityEndpointsTest {
 
@@ -52,14 +50,14 @@ class DbRowSecurityEndpointsTest {
     @Test
     void schoolAndSoListsStillLoad() throws Exception {
         List<String> broken = new ArrayList<>();
-        for (String username : List.of("thcs.canbo", "thcs.hieutruong")) {
+        for (String username : List.of(TestAccounts.schoolStaff(jdbc), TestAccounts.schoolLeader(jdbc))) {
             broken.addAll(sweep(username, Portal.SCHOOL, "school"));
         }
-        broken.addAll(sweep("so.chuyenvien", Portal.SO, "so"));
+        broken.addAll(sweep(TestAccounts.soSpecialist(jdbc), Portal.SO, "so"));
         assertThat(broken).isEmpty();
     }
 
-    /** Trường NHẬN mở được phiếu chuyển đến và tài sản đã nhận về sổ của mình — qua chính sách RLS của CSDL. */
+    /** Mở mọi danh sách của một cổng bằng tài khoản này, trả về các đường dẫn bị lỗi 5xx. */
     private List<String> sweep(String username, Portal portal, String prefix) throws Exception {
         String token = token(username);
         List<String> broken = new ArrayList<>();
@@ -77,14 +75,14 @@ class DbRowSecurityEndpointsTest {
                 ok++;
             }
         }
-        // Quét thật chứ không phải toàn 403 / 404.
+        // Phải có danh sách mở được thật, không phải toàn 403 hay 404.
         assertThat(ok).as("số danh sách mở được của %s", username).isGreaterThan(10);
         return broken;
     }
 
     private String token(String username) {
         User user = users.findByUsernameOrEmail(username).orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo " + username);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);
         return jwt.issueAccessToken(user, Instant.now());
     }
 }

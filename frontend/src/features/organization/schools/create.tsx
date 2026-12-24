@@ -8,20 +8,17 @@ import { Form } from "@/shared/ui/form";
 import { DEFAULT_VALUES, SchoolFields, type SchoolFormValues } from "@/features/organization/schools/fields";
 import { saveSchoolLogo } from "@/features/organization/schools/logo-field";
 
-/** Nút ở chân hộp thoại nằm NGOÀI thẻ `form` — nối lại bằng thuộc tính `form` của HTML. */
+/** Nút ở chân hộp thoại nằm ngoài thẻ `form` nên nối bằng thuộc tính `form`. */
 const FORM_ID = "school-create";
 
-/**
- * Thêm trường — HỘP THOẠI mở trên chính danh sách trường (như Thêm cơ quan quản lý). Vẫn là route
- * `/schools/create`: mở thẳng được, và mọi lối đóng đều quay về danh sách với bộ lọc / trang đang xem.
- */
+/** Thêm trường (`/schools/create`), hộp thoại mở trên danh sách trường. */
 export const SchoolCreate = () => {
   const {
     refineCore: { onFinish },
     ...form
   } = useForm({
     refineCoreProps: {
-      // Logo đi đường riêng (/api/schools/{id}/logo), sau khi trường đã lưu.
+      // Logo gửi riêng qua /api/schools/{id}/logo, sau khi trường đã lưu.
       onMutationSuccess: async (data) => {
         const schoolId = (data?.data as { id?: number } | undefined)?.id;
         if (schoolId) await saveSchoolLogo(schoolId, form.getValues("logo"));
@@ -48,7 +45,6 @@ export const SchoolCreate = () => {
     >
       <Form {...form}>
         <form id={FORM_ID} onSubmit={form.handleSubmit((v: SchoolFormValues) => onFinish(v).catch(swallow))} className="w-full">
-          {/* Không truyền `record`: màn thêm không có giá trị hiện tại nào phải ghép vào danh sách tuỳ chọn. */}
           <SchoolFields control={form.control} compact />
         </form>
       </Form>

@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useCan, useList } from "@refinedev/core";
 import { useForm } from "@refinedev/react-hook-form";
@@ -22,6 +23,7 @@ import {
   SHELL_SIDEBAR_WIDTH_ICON,
 } from "@/shared/components/layout/layout";
 import { cn } from "@/shared/lib/utils";
+import { humanizeResource } from "@/domains/permission/types";
 import { PolicyForm, type PolicyFormValues } from "@/features/administration/row-level-policies/policy-form";
 import { DEFAULT_POLICY, normalize } from "@/features/administration/row-level-policies/policy-values";
 import { readCondition } from "@/domains/row-level-policy/read-condition";
@@ -29,35 +31,18 @@ import { useManagedResources } from "@/features/administration/row-level-policie
 import { EMPTY_SCOPE, actionLabel, type RowLevelPolicy } from "@/domains/row-level-policy/types";
 
 /**
- * A role's data scopes, on the role's own screen.
- *
- * The two halves of what a role grants answer different questions — a
- * permission decides whether an endpoint answers at all, a scope decides which
- * rows it answers with — and until now they lived on screens a navigation
- * apart. They are read together, so they are edited together.
- *
- * **They are not saved together, and that is deliberate.** The permissions
- * matrix is a field of the role form: nothing happens until the role is saved.
- * A scope is a row in `row_level_policies` with its own validation (a condition
- * that will not compile is refused with a `422` naming the node at fault), its
- * own audit trail, and its own cache invalidation — so each one is written the
- * moment its dialog is submitted, through the endpoints that already do all of
- * that. Folding them into the role's payload would mean re-implementing the
- * policy compiler's refusals inside a form that saves several rules at once,
- * and losing the ability to say *which* rule was rejected.
- *
- * Everything here is a `SCOPE`. A `FILTER` names no role — that is precisely
- * what makes it inescapable — so it has no place on a role's screen and the
- * kind picker is locked.
+ * Phạm vi dữ liệu của một vai, hiện ngay trên màn vai trò.
+ * Mỗi phạm vi là một dòng `row_level_policies`, lưu ngay khi gửi hộp thoại, không lưu chung với form vai trò.
+ * Ở đây chỉ có loại `SCOPE`, vì `FILTER` không gắn với vai nào.
  */
 
 const POLICY_RESOURCE = "row_level_policies";
 
 type RoleDataScopesProps = {
-  /** Absent on the create screen, where the role does not exist yet. */
+  /** Không có ở màn tạo vì vai chưa tồn tại. */
   roleId: number | undefined;
   roleCode: string | undefined;
-  /** True on the show screen: the rules are listed but nothing is offered. */
+  /** Màn xem: chỉ liệt kê, không có nút sửa. */
   readOnly?: boolean;
 };
 
@@ -66,8 +51,7 @@ export function RoleDataScopes({
   roleCode,
   readOnly,
 }: RoleDataScopesProps) {
-  // `row_level_policies:*` is seeded to ADMIN alone, so these are real
-  // questions rather than formalities. Access control hides; the API re-checks.
+  // Mặc định chỉ ADMIN có `row_level_policies:*`. Giao diện chỉ ẩn nút, API vẫn kiểm lại.
   const { data: canWrite } = useCan({
     resource: POLICY_RESOURCE,
     action: "create",
@@ -81,9 +65,7 @@ export function RoleDataScopes({
     query: { isLoading, refetch },
   } = useList<RowLevelPolicy>({
     resource: POLICY_RESOURCE,
-    // A role with a hundred scopes is a role nobody can reason about; one page
-    // is the whole of it in every realistic case, and paginating a list this
-    // short would cost more than it explains.
+    // Một vai có ít phạm vi nên lấy hết trong một trang.
     pagination: { pageSize: 200 },
     sorters: [
       { field: "resource", order: "asc" },
@@ -95,10 +77,7 @@ export function RoleDataScopes({
     queryOptions: { enabled: Boolean(roleId) },
   });
 
-  /**
-   * Which dialog is open, if any. `null` for none, `{ id: undefined }` for a
-   * new scope, `{ id }` for an existing one.
-   */
+  /** Hộp thoại đang mở: `null` là không mở, `{ id: undefined }` là thêm mới, `{ id }` là sửa. */
   const [editing, setEditing] = useState<{ id?: number } | null>(null);
 
   if (!roleId) {
@@ -114,9 +93,7 @@ export function RoleDataScopes({
 
   const policies = result?.data ?? [];
 
-  // Grouped by resource, because that is the axis somebody reads along: "what
-  // can this role reach in tasks" is one question, and a flat list interleaves
-  // it with every other resource.
+  // Nhóm theo tài nguyên.
   const groups = new Map<string, RowLevelPolicy[]>();
   for (const policy of policies) {
     const bucket = groups.get(policy.resource);
@@ -134,8 +111,7 @@ export function RoleDataScopes({
         </p>
         {mayWrite && (
           <Button
-            // Explicit, because this sits inside the role's own form: an
-            // unqualified button in a form is a submit button.
+            // Nút nằm trong form vai trò nên phải ghi rõ type, nếu không sẽ thành nút submit.
             type="button"
             onClick={() => setEditing({})}
             className="shrink-0"
@@ -163,7 +139,7 @@ export function RoleDataScopes({
         <div className="flex flex-col gap-5">
           {[...groups.entries()].map(([resource, rows]) => (
             <div key={resource} className="flex flex-col gap-2">
-              <span className="font-mono text-sm font-medium">{resource}</span>
+              <span className="text-sm font-medium" title={resource}>{humanizeResource(resource)}</span>
               <div className="divide-y rounded-md border">
                 {rows.map((policy) => (
                   <div
@@ -197,8 +173,7 @@ export function RoleDataScopes({
                           .
                         </span>
                       )}
-                      {/* The quarantine note beside the rule rather than only
-                          in a log: whoever can fix it is looking at this. */}
+                      {/* Lý do phạm vi bị vô hiệu, hiện ngay cạnh dòng đó. */}
                       {policy.invalidReason && (
                         <span className="text-destructive flex items-start gap-1 text-sm">
                           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
@@ -235,11 +210,7 @@ export function RoleDataScopes({
         </div>
       )}
 
-      {/*
-        Keyed, and mounted only while open, so switching from one scope to
-        another starts a fresh form rather than reusing one already holding the
-        previous record.
-      */}
+      {/* Có key và chỉ gắn khi mở, để chuyển sang phạm vi khác thì form bắt đầu lại từ đầu. */}
       {editing && (
         <PolicyDialog
           key={editing.id ?? "create"}
@@ -261,7 +232,7 @@ export function RoleDataScopes({
 type PolicyDialogProps = {
   roleId: number;
   roleCode: string | undefined;
-  /** Absent for a new scope. */
+  /** Không có khi thêm mới. */
   policyId?: number;
   resources: string[];
   onClose: () => void;
@@ -269,17 +240,8 @@ type PolicyDialogProps = {
 };
 
 /**
- * One scope, in a dialog.
- *
- * It writes through `row_level_policies` rather than through the role, so the
- * compiler's `422` — which names the node at fault — reaches the person who
- * wrote the condition, and the audit trail records the rule that changed rather
- * than "the role was edited".
- *
- * `DialogContent` renders through a portal, so the form below is not a DOM
- * descendant of the role form it visually sits inside. That is what makes a
- * form-within-a-form legal here; every button that is *not* portaled out has to
- * say `type="button"` instead.
+ * Hộp thoại sửa một phạm vi, ghi qua `row_level_policies` nên lỗi 422 của điều kiện hiện đúng chỗ.
+ * `DialogContent` được portal ra ngoài nên form này không lồng trong form vai trò về mặt DOM.
  */
 function PolicyDialog({
   roleId,
@@ -293,18 +255,9 @@ function PolicyDialog({
 
   const inset = useShellInset();
 
-  /**
-   * Annotated, not inferred, and it is what types the whole form.
-   *
-   * `useForm` reads its field type off `defaultValues`, so an inferred literal
-   * would widen `kind` to `string` and pin `role.id` to `number` — neither of
-   * which is `PolicyFormValues`, and `PolicyForm` takes nothing else. Naming
-   * the type here is the same trick `DEFAULT_POLICY` uses for the standalone
-   * screens, with the role filled in.
-   */
+  /** Phải khai kiểu vì `useForm` lấy kiểu của form từ `defaultValues`. */
   const defaults: PolicyFormValues = {
     ...DEFAULT_POLICY,
-    // A role's screen writes scopes and only scopes.
     kind: "SCOPE",
     role: { id: roleId },
   };
@@ -317,9 +270,7 @@ function PolicyDialog({
       resource: POLICY_RESOURCE,
       action: isEdit ? "edit" : "create",
       id: policyId,
-      // The dialog closes; the page underneath stays where it was. Refine's
-      // default would navigate to the policy list and take the role screen with
-      // it.
+      // Lưu xong ở lại màn vai trò. Mặc định Refine sẽ chuyển sang danh sách chính sách.
       redirect: false,
       onMutationSuccess: () => onSaved(),
     },
@@ -329,14 +280,9 @@ function PolicyDialog({
   const policy = query?.data?.data as RowLevelPolicy | undefined;
 
   /**
-   * Whether the record has been written into the form yet.
-   *
-   * The same gate `row-level-policies/edit.tsx` explains at length: `reset` can
-   * only run from an effect, which is always after a render, so a form mounted
-   * before it holds the record mounts holding the defaults — and a Radix
-   * `Select` whose value arrives after mount renders its placeholder instead of
-   * its label. Mounting once, already populated, removes the class of problem
-   * rather than the two fields where it happens to show.
+   * Đã đổ bản ghi vào form chưa. Chỉ vẽ form sau khi có dữ liệu,
+   * vì `Select` của Radix nhận giá trị sau khi gắn sẽ hiện chữ gợi ý thay cho nhãn (xem
+   * `row-level-policies/edit.tsx`).
    */
   const [hydrated, setHydrated] = useState(!isEdit);
 
@@ -353,8 +299,7 @@ function PolicyDialog({
         policyGroup: policy.policyGroup ?? "",
         description: policy.description ?? "",
         scope: policy.scope ?? EMPTY_SCOPE,
-        // Null stays null: it means "the same as the condition above", which is
-        // not the same thing as an empty tree.
+        // Giữ null: null là "dùng điều kiện ở trên", khác với cây rỗng.
         checkScope: policy.checkScope ?? null,
         enabled: policy.enabled,
       },
@@ -364,29 +309,21 @@ function PolicyDialog({
   }, [policy, reset, roleId]);
 
   function onSubmit(values: PolicyFormValues) {
-    onFinish(normalize(values));
+    onFinish(normalize(values)).catch(swallow);
   }
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent size="auto"
-        // The rail's own width, so the surface can start where the content
-        // column does. See `useShellInset` for why it has to be handed in.
+        // Độ rộng thanh bên, để hộp thoại bắt đầu đúng chỗ cột nội dung (xem `useShellInset`).
         style={{ "--shell-inset": inset } as CSSProperties}
         className={cn(
           "flex flex-col gap-0 overflow-hidden p-0",
-          // Spans the content column rather than sitting at a centred fixed
-          // width. The condition builder is a tree that indents once per
-          // nesting level and puts a field, an operator and a value on one row;
-          // narrow, every row wraps and a two-level condition stops being
-          // readable at all.
+          // Hộp thoại rộng bằng cột nội dung vì cây điều kiện thụt lề theo từng cấp.
           "top-4 bottom-4 left-[calc(var(--shell-inset)+1rem)] right-4",
           "w-auto translate-x-0 translate-y-0",
-          // Both halves, and this is the trap: `tailwind-merge` treats a bare
-          // utility and its `sm:` variant as different groups, so `max-w-none`
-          // on its own leaves the stock `sm:max-w-lg` in force from `sm`
-          // upwards — which is every screen this shell is used on. The dialog
-          // would come out looking exactly as narrow as before.
+          // Phải ghi cả hai: `tailwind-merge` coi lớp có và không có tiền tố `sm:` là hai nhóm, thiếu thì `sm:max-w-lg`
+          // gốc vẫn còn.
           "max-w-none sm:max-w-none"
         )}
       >
@@ -401,11 +338,10 @@ function PolicyDialog({
         </DialogHeader>
 
         {hydrated ? (
-          // `min-h-0`, or the body below refuses to shrink and pushes the
-          // footer off the bottom instead of scrolling inside itself.
+          // Cần `min-h-0` để phần thân cuộn được, không đẩy chân hộp ra ngoài.
           <form
-            // Hộp thoại portal ra ngoài về DOM nhưng vẫn nằm TRONG form vai trò về cây React: không chặn thì sự kiện
-            // submit nổi lên, lưu phạm vi là lưu luôn vai trò với các quyền đang tích dở.
+            // Hộp thoại nằm ngoài form vai trò về DOM nhưng vẫn ở trong về cây React. Không chặn thì sự kiện submit nổi
+            // lên và lưu luôn vai trò.
             onSubmit={(e) => {
               e.stopPropagation();
               void form.handleSubmit(onSubmit)(e);
@@ -431,15 +367,12 @@ function PolicyDialog({
                 }
                 lockRole
                 lockKind
-                // On edit, the resource is part of what the policy *is*:
-                // changing it withdraws one rule and introduces another, which
-                // the API refuses for the same reason.
+                // Khi sửa không được đổi tài nguyên, API cũng từ chối.
                 lockIdentity={isEdit}
               />
             </div>
 
-            {/* Outside the scrolling body, so the two buttons stay put however
-                deep the condition tree gets. */}
+            {/* Chân hộp nằm ngoài phần cuộn nên hai nút luôn thấy. */}
             <DialogFooter className="border-t px-6 py-4">
               <Button
                 type="button"
@@ -470,19 +403,14 @@ function PolicyDialog({
 }
 
 /**
- * How far the shell's content column starts from the left edge.
- *
- * A dialog is portaled to `document.body`, which is outside the element
- * carrying `--sidebar-width` — the variable is simply not in scope there, and
- * no amount of CSS reaches it. React context *does* travel through a portal,
- * though, so the sidebar's own state is readable here, and the two widths are
- * exported from the layout that sets them rather than written down a second
- * time.
+ * Khoảng cách từ mép trái tới cột nội dung.
+ * Hộp thoại portal ra `document.body` nên không đọc được biến CSS `--sidebar-width`, phải lấy từ context của
+ * sidebar.
  */
 function useShellInset(): string {
   const { isMobile, state } = useSidebar();
 
-  // Off-canvas on mobile: the sidebar is a sheet, so there is no rail to avoid.
+  // Trên điện thoại sidebar là ngăn kéo nên không chiếm chỗ.
   if (isMobile) return "0rem";
 
   return state === "collapsed" ? SHELL_SIDEBAR_WIDTH_ICON : SHELL_SIDEBAR_WIDTH;

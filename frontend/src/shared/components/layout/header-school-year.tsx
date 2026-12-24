@@ -12,15 +12,15 @@ import {
 } from "@/shared/ui/dropdown-menu";
 
 /**
- * Ô NĂM HỌC trên header — chọn bộ dữ liệu của cả hệ thống (lớp, phân công, chuẩn theo năm, hồ sơ năm học, kỳ báo cáo).
- * Năm đã qua tô vàng để không ai tưởng mình đang khai cho năm hiện tại. Danh mục chưa có năm học thì ô ghi rõ như vậy.
+ * Ô năm học ở đầu trang, chọn năm dữ liệu cho cả hệ thống. Năm đã qua được tô vàng để phân biệt với năm hiện
+ * tại.
  */
 export function HeaderSchoolYear() {
   useYearFromUrl();
   const { id, setId, year, years, current, loading, past } = useSchoolYear();
   if (loading) return null;
 
-  // Các màn theo năm đưa năm vào khoá truy vấn, nên đổi năm là chúng tự tải lại — không cần xoá bộ đệm.
+  // Các màn đưa năm học vào khoá truy vấn nên đổi năm là tự tải lại.
   const pick = (next: number) => next !== id && setId(next);
 
   return (

@@ -15,7 +15,7 @@ type Change = {
   newValue: string | null;
 };
 
-/** Tên ô trên màn hình của các trường máy chủ ghi lại. Trường lạ thì hiện nguyên tên. */
+/** Tên hiển thị của các trường backend ghi lại. Không có ở đây thì hiện nguyên tên trường. */
 const FIELD_LABELS: Record<string, string> = {
   code: "Mã",
   name: "Họ tên",
@@ -31,7 +31,7 @@ const FIELD_LABELS: Record<string, string> = {
   sortOrder: "Thứ tự",
 };
 
-/** Giá trị đọc được: enum lưu tên hằng (TEACHER, HIEU_TRUONG) → nhãn tiếng Việt. */
+/** Đổi giá trị enum (TEACHER, HIEU_TRUONG) thành nhãn tiếng Việt. */
 function show(field: string, value: string | null) {
   if (value == null || value === "") return null;
   if (field === "staffType") return STAFF_TYPE_LABELS[value.toLowerCase()] ?? value;
@@ -41,9 +41,8 @@ function show(field: string, value: string | null) {
 }
 
 /**
- * Lịch sử sửa hồ sơ cán bộ (trưởng nhóm 13/11/2026): mỗi lần lưu là một mốc — ai, lúc nào, ô nào đổi từ gì sang gì,
- * mới nhất trên cùng; mốc cuối là lúc tạo hồ sơ. Cán bộ thiết bị được toàn quyền sửa, không qua duyệt, nên đây là chỗ
- * truy lại khi có sai sót. Đọc `GET /staff/{id}/history` (cùng quyền xem hồ sơ).
+ * Lịch sử sửa hồ sơ cán bộ: mỗi lần lưu là một mốc, mới nhất trước, mốc cuối là lúc tạo hồ sơ.
+ * Cán bộ thiết bị sửa không qua duyệt nên đây là chỗ để tra lại. Đọc `GET /staff/{id}/history`.
  */
 export function StaffHistory({ recordId, createdAt }: { recordId: number; createdAt?: string | null }) {
   const { data, isLoading } = useQuery({
@@ -51,7 +50,7 @@ export function StaffHistory({ recordId, createdAt }: { recordId: number; create
     queryFn: () => kyInstance.get(`staff/${recordId}/history`).json<Change[]>(),
   });
   if (isLoading) return <LoadingText className="py-2" />;
-  // Một lần Lưu = các dòng cùng thời điểm, cùng người.
+  // Các dòng cùng thời điểm, cùng người là một lần lưu.
   const saves: { key: string; at: string; actor: string; rows: Change[] }[] = [];
   for (const c of Array.isArray(data) ? data : []) {
     const key = `${c.createdAt}|${c.actorName ?? ""}`;

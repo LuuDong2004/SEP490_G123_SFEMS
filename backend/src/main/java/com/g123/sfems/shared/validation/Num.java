@@ -8,7 +8,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Trường số theo một kiểu chuẩn của {@link NumberRule}. Nhận Integer, Long, BigDecimal, Double. */
+/** Kiểm ô số theo {@link NumberRule}. Nhận Integer, Long, BigDecimal, Double. */
 @Documented
 @Constraint(validatedBy = NumValidator.class)
 @Target({ElementType.FIELD, ElementType.RECORD_COMPONENT, ElementType.PARAMETER, ElementType.METHOD,

@@ -14,14 +14,15 @@ import type { Report } from "@/domains/report/types";
 
 type Row = Record<string, any>;
 
-/** Hộp chi tiết giữ tối đa chừng này cột: đủ chỗ để chữ hiện trọn, không bị cắt. */
+/** Số cột tối đa của hộp chi tiết, nhiều hơn thì chữ bị cắt. */
 const DRILL_MAX_COLUMNS = 7;
-/** Cột phụ bỏ trước khi hộp quá nhiều cột — vẫn xem được ở bảng chính và hồ sơ thiết bị (bấm dòng). */
-const DRILL_SECONDARY = ["catalog", "remaining_value", "original_value", "received_date", "unit"];
+/** Các cột phụ bỏ trước khi hộp có quá nhiều cột. */
+const DRILL_SECONDARY = ["catalog", "original_value", "received_date", "unit"];
 
 /**
- * Số liệu của một mục vừa bấm trên biểu đồ. `rows` + `columns`: danh sách các dòng thuộc mục đó (`columns` vắng thì đủ
- * cột của báo cáo). `record`: một nhóm trên cột — liệt kê các con số của nhóm, không dựng bảng một dòng rất rộng.
+ * Số liệu của mục vừa bấm trên biểu đồ. `rows`, `columns`: danh sách các dòng (`columns` trống thì lấy đủ cột của
+ * báo cáo).
+ * `record`: các con số của một nhóm.
  */
 export type ReportDrill = {
   title: string;
@@ -31,7 +32,7 @@ export type ReportDrill = {
   record?: Row;
 };
 
-/** Hộp số liệu chi tiết của một mục trên biểu đồ. Bấm dòng mở hồ sơ / phiếu như bảng chính của báo cáo. */
+/** Hộp số liệu chi tiết của một mục trên biểu đồ. Bấm dòng thì mở hồ sơ, phiếu như bảng chính. */
 export function ReportDrillDialog({ report, drill, onClose, onOpenRow }: {
   report: Report;
   drill: ReportDrill;
@@ -39,12 +40,11 @@ export function ReportDrillDialog({ report, drill, onClose, onOpenRow }: {
   onOpenRow: (action: RowAction, newTab: boolean) => void;
 }) {
   const record = drill.record;
-  // Tài khoản trường chỉ thấy trường mình: cột Trường / Mã trường lặp một tên ở mọi dòng.
+  // Tài khoản trường chỉ thấy trường mình nên bỏ cột Trường, Mã trường.
   const { perspective } = usePerspective();
   const allColumns = drill.columns ?? report.columns;
   const columns = useMemo(() => {
     let out = perspective === "school" ? allColumns.filter((c) => !/^(mã )?trường$/i.test(c.label)) : allColumns;
-    // DM thiết bị thường trùng tên thiết bị; ngày, giá trị là cột phụ.
     for (const key of DRILL_SECONDARY) {
       if (out.length <= DRILL_MAX_COLUMNS) break;
       if (key === "catalog" && !out.some((c) => c.key === "name")) continue;
@@ -58,7 +58,7 @@ export function ReportDrillDialog({ report, drill, onClose, onOpenRow }: {
     const type = columns.find((x) => x.key === c.key)?.type;
     return type ? format(row[c.key], type) : String(row[c.key] ?? "");
   }, [columns]);
-  // Số phiếu là liên kết mở phiếu, mã nhỏ và mờ; còn lại in chữ.
+  // Số phiếu là liên kết mở phiếu.
   const cellOf = (row: Row, c: DetailColumn) => {
     const value = textOf(row, c);
     const voucher = c.key === "voucher_code" ? voucherLink(row) : null;
@@ -84,7 +84,7 @@ export function ReportDrillDialog({ report, drill, onClose, onOpenRow }: {
                   <TableRow key={c.key}>
                     <TableCell className="whitespace-normal">{c.label}</TableCell>
                     <TableCell align="right" className={cn("font-semibold", Number(record[c.key]) === 0 && "text-muted-foreground/60 font-normal")}>
-                      {format(record[c.key], c.type) || "—"}
+                      {format(record[c.key], c.type) || <span className="text-muted-foreground font-normal">Chưa có số liệu</span>}
                     </TableCell>
                   </TableRow>
                 ))}

@@ -13,11 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
-/**
- * Đổi chữ trong một ô thành giá trị, ghi lỗi bằng tiếng Việt vào danh sách thay
- * vì ném — một dòng có ba lỗi thì báo cả ba, không bắt người dùng sửa từng cái
- * một qua ba lần tải lên.
- */
+/** Đổi chữ trong ô thành giá trị. Lỗi ghi vào danh sách thay vì ném, để một dòng có ba lỗi thì báo cả ba. */
 final class ImportValues {
 
     private static final LocalDate EXCEL_EPOCH = LocalDate.of(1899, 12, 30);
@@ -69,7 +65,7 @@ final class ImportValues {
             return null;
         }
         String cleaned = v.replace(" ", "").replace("đ", "").replace("₫", "");
-        // 12.500.000 hay 12,500,000 kiểu Việt: bỏ dấu phân cách hàng nghìn.
+        // 12.500.000 hay 12,500,000: bỏ dấu phân cách hàng nghìn.
         if (cleaned.matches("\\d{1,3}([.,]\\d{3})+")) {
             cleaned = cleaned.replace(".", "").replace(",", "");
         }
@@ -85,7 +81,7 @@ final class ImportValues {
         }
     }
 
-    /** dd/MM/yyyy, yyyy-MM-dd, hoặc số ngày kiểu Excel. */
+    /** Nhận dd/MM/yyyy, yyyy-MM-dd hoặc số ngày của Excel. */
     LocalDate date(String key, String label) {
         String v = text(key, label, false, 40);
         if (v == null) {
@@ -98,17 +94,14 @@ final class ImportValues {
             try {
                 return LocalDate.parse(v, DateTimeFormatter.ofPattern(pattern));
             } catch (DateTimeParseException e) {
-                // thử mẫu tiếp theo
+                // Thử mẫu tiếp theo.
             }
         }
         errors.add(label + " không phải ngày (dd/mm/yyyy): \"" + v + "\"");
         return null;
     }
 
-    /**
-     * Một giá trị liệt kê, nhận cả tên hằng lẫn nhãn tiếng Việt, không phân biệt
-     * dấu và hoa thường — người nhập gõ "Tốt", "tot" hay "TOT" đều được.
-     */
+    /** Giá trị liệt kê, nhận cả tên hằng lẫn nhãn tiếng Việt, không phân biệt dấu và hoa thường. */
     <E extends Enum<E>> E choice(String key, String label, Class<E> type, Function<E, String> labelOf) {
         String v = text(key, label, false, 100);
         if (v == null) {
@@ -121,7 +114,7 @@ final class ImportValues {
                 return e;
             }
         }
-        // Nêu luôn những giá trị nhận được, để người nhập biết sửa thành gì.
+        // Kê các giá trị nhận được để người nhập biết sửa thành gì.
         String accepted = labelOf == null ? "" : Arrays.stream(type.getEnumConstants()).map(labelOf)
                 .filter(Objects::nonNull).collect(Collectors.joining(", "));
         errors.add(label + " không hợp lệ: \"" + v + "\"" + (accepted.isEmpty() ? "" : " — chỉ nhận: " + accepted));

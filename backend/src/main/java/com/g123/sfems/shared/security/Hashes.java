@@ -7,7 +7,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 
-/** Băm SHA-256 và sinh chuỗi ngẫu nhiên cho mã một lần (mã email, token đặt lại mật khẩu). */
+/** Băm SHA-256 và sinh chuỗi ngẫu nhiên cho mã dùng một lần (mã email, token đặt lại mật khẩu). */
 public final class Hashes {
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -24,7 +24,7 @@ public final class Hashes {
         }
     }
 
-    /** Mã {@code digits} chữ số, có thể bắt đầu bằng 0. */
+    /** Mã gồm {@code digits} chữ số, có thể bắt đầu bằng 0. */
     public static String digits(int digits) {
         StringBuilder out = new StringBuilder(digits);
         for (int i = 0; i < digits; i++) {
@@ -33,7 +33,7 @@ public final class Hashes {
         return out.toString();
     }
 
-    /** Token dùng trong URL: {@code bytes} byte ngẫu nhiên, base64url không đệm. */
+    /** Token dùng trong URL: {@code bytes} byte ngẫu nhiên, mã hoá base64url không đệm. */
     public static String urlToken(int bytes) {
         byte[] raw = new byte[bytes];
         RANDOM.nextBytes(raw);

@@ -10,7 +10,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 
-/** Khung chung của hai màn — cùng nền và thẻ với màn đăng nhập. */
+/** Khung chung của hai màn, cùng nền và thẻ với màn đăng nhập. */
 function Shell({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-h-svh items-center justify-center px-4 py-10 text-white"
@@ -47,19 +47,25 @@ async function post(path: string, body: unknown): Promise<{ message?: string }> 
 }
 
 /**
- * Quên mật khẩu: nhập tên đăng nhập hoặc email, máy chủ gửi link đặt lại tới email của tài khoản.
- * Câu trả lời luôn như nhau dù tài khoản có hay không — màn này không phải chỗ dò tài khoản.
+ * Màn quên mật khẩu: nhập tên đăng nhập hoặc email, backend gửi link đặt lại qua email.
+ * Câu trả lời luôn như nhau dù tài khoản có hay không, để không dò được tài khoản.
  */
 export function ForgotPassword() {
   const [login, setLogin] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+    // Bỏ trống thì báo MSG01 dưới ô, không gửi yêu cầu
+    if (!login.trim()) {
+      setMissing(true);
+      return;
+    }
+    setBusy(true);
     try {
       setSent((await post("forgot-password", { login: login.trim() })).message ?? "Đã gửi");
     } catch (err) {
@@ -77,13 +83,15 @@ export function ForgotPassword() {
           <p>{sent}</p>
         </div>
       ) : (
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} noValidate className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="login">Tên đăng nhập hoặc email</Label>
-            <Input id="login" autoFocus required value={login} onChange={(e) => setLogin(e.target.value)} className="h-10" maxLength={254} />
+            <Input id="login" autoFocus aria-invalid={missing} value={login} className="h-10" maxLength={254}
+              onChange={(e) => { setLogin(e.target.value); setMissing(false); }} />
+            {missing ? <p className="text-destructive text-xs">Vui lòng nhập Tên đăng nhập hoặc email</p> : null}
           </div>
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
-          <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !login.trim()}>
+          <Button type="submit" size="lg" className="h-10 w-full" disabled={busy}>
             {busy ? "Đang gửi…" : "Gửi link đặt lại mật khẩu"}
           </Button>
         </form>
@@ -92,14 +100,15 @@ export function ForgotPassword() {
   );
 }
 
-/** Đặt mật khẩu mới từ link trong thư (`/reset-password?token=…`). Xong thì về màn đăng nhập. */
+/** Màn đặt mật khẩu mới từ link trong thư (`/reset-password?token=…`). */
 export function ResetPassword() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = params.get("token") ?? "";
-  // Link trong thư mời tài khoản mới (`&invite=1`): cùng cơ chế, nhưng người nhận chưa từng có mật khẩu — nói
-  // "đặt mật khẩu", không nói "đặt lại" hay "đăng xuất phiên cũ".
+  // Link trong thư mời tài khoản mới (`&invite=1`) thì ghi "đặt mật khẩu", vì người nhận chưa từng có mật khẩu.
   const invite = params.get("invite") === "1";
+  // Link của tài khoản Sở, quản trị mang `&strong=1`: mật khẩu từ 12 ký tự. Máy chủ vẫn kiểm lại.
+  const privileged = params.get("strong") === "1";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -136,21 +145,21 @@ export function ResetPassword() {
           <p>{invite ? "Đã đặt mật khẩu." : "Đã đặt mật khẩu mới."} Đang chuyển về màn đăng nhập…</p>
         </div>
       ) : (
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} noValidate className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="new-password">Mật khẩu mới</Label>
-            <InputPassword id="new-password" autoFocus autoComplete="new-password" required className="h-10"
+            <InputPassword id="new-password" autoFocus autoComplete="new-password" className="h-10"
               value={password} onChange={(e) => setPassword(e.target.value)} />
-            <PasswordRules value={password} />
+            <PasswordRules value={password} privileged={privileged} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="confirm-password">Nhập lại mật khẩu mới</Label>
-            <InputPassword id="confirm-password" autoComplete="new-password" required className="h-10"
+            <InputPassword id="confirm-password" autoComplete="new-password" className="h-10"
               value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-            {mismatch ? <p className="text-destructive text-xs">Hai mật khẩu không khớp.</p> : null}
+            {mismatch ? <p className="text-destructive text-xs">Hai mật khẩu không khớp</p> : null}
           </div>
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
-          <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !passwordOk(password) || password !== confirm}>
+          <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !passwordOk(password, privileged) || password !== confirm}>
             {busy ? "Đang lưu…" : invite ? "Đặt mật khẩu" : "Đặt mật khẩu mới"}
           </Button>
         </form>

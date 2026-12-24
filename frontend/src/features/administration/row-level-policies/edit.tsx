@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { isRecordMissing, RecordNotFound } from "@/shared/components/views/record-not-found";
 import { useEffect, useState } from "react";
 import { useForm } from "@refinedev/react-hook-form";
@@ -16,6 +17,7 @@ import { DEFAULT_POLICY, normalize } from "@/features/administration/row-level-p
 import { useManagedResources } from "@/features/administration/row-level-policies/use-managed-resources";
 import { EMPTY_SCOPE, type RowLevelPolicy } from "@/domains/row-level-policy/types";
 
+/** Màn sửa chính sách phạm vi dữ liệu. */
 export const RowLevelPolicyEdit = () => {
   const navigate = useNavigate();
   const resources = useManagedResources();
@@ -24,9 +26,7 @@ export const RowLevelPolicyEdit = () => {
     refineCore: { onFinish, query },
     ...form
   } = useForm({
-    // Defaults as well as the reset below: they are what types the form (see
-    // create.tsx), and they give the condition builder something coherent to
-    // render in the moment before the record arrives.
+    // `defaultValues` quyết định kiểu của form và là giá trị tạm trước khi bản ghi về.
     refineCoreProps: {},
     defaultValues: DEFAULT_POLICY,
   });
@@ -34,31 +34,13 @@ export const RowLevelPolicyEdit = () => {
   const policy = query?.data?.data as RowLevelPolicy | undefined;
 
   /**
-   * Fill the form from the record in one go.
-   *
-   * `reset` rather than letting the library `setValue` each field as it thinks
-   * they register — see `departments/edit.tsx` for the full account of why that
-   * misses fields. It matters more here than anywhere else in this UI: the
-   * condition builder mounts its inputs from the record itself, so there is no
-   * moment at which every field is registered for a per-field fill to find.
-   *
-   * `keepDirtyValues` stops the refetch that follows a cache hit from throwing
-   * away a condition somebody has already started editing.
+   * Đổ cả bản ghi vào form bằng `reset`, vì Refine chỉ điền các ô đã đăng ký mà ô của bộ dựng điều kiện chỉ có sau
+   * khi bản ghi về.
+   * `keepDirtyValues` giữ lại ô người dùng đã sửa khi dữ liệu tải lại.
    */
   /**
-   * Whether the record has been written into the form yet.
-   *
-   * The form is not rendered until it has, and that is not a nicety. `reset`
-   * can only run from an effect, which is always *after* a render — so a form
-   * mounted before it holds the record mounts holding the defaults, and every
-   * `Select` in it has to change its value afterwards. A Radix `Select` renders
-   * its label from the matching item, and one whose value arrives after mount
-   * shows the placeholder instead: `action` and `resource` came up blank while
-   * `kind` looked fine, purely because `kind`'s default happened to equal the
-   * record's value and so never had to change.
-   *
-   * Mounting once, already populated, removes the whole class of problem rather
-   * than papering over the two fields where it showed.
+   * Đã đổ bản ghi vào form chưa. Chưa thì không vẽ form:
+   * `Select` của Radix nhận giá trị sau khi gắn sẽ hiện chữ gợi ý thay cho nhãn.
    */
   const [hydrated, setHydrated] = useState(false);
 
@@ -75,25 +57,19 @@ export const RowLevelPolicyEdit = () => {
         policyGroup: policy.policyGroup ?? "",
         description: policy.description ?? "",
         scope: policy.scope ?? EMPTY_SCOPE,
-        // Null stays null: it means "same as the condition above", which is
-        // not the same thing as an empty tree.
+        // Giữ null: null là "dùng điều kiện ở trên", khác với cây rỗng.
         checkScope: policy.checkScope ?? null,
         enabled: policy.enabled,
       },
-      // Protects an edit in progress from the background refetch that follows a
-      // cache hit. Nothing can be dirty on the first pass, so this only matters
-      // from the second onwards.
+      // Giữ phần đang sửa khi dữ liệu tải lại ngầm.
       { keepDirtyValues: true }
     );
     setHydrated(true);
   }, [policy, reset]);
 
   function onSubmit(values: PolicyFormValues) {
-    // The whole form goes up, `kind` and `resource` included. Both are locked
-    // in the UI and neither is a field on the patch DTO, so the API ignores
-    // them — which is a better answer than stripping them here and having two
-    // places that decide what an edit may change.
-    onFinish(normalize(values));
+    // Gửi cả `kind` và `resource`. Hai ô này bị khoá trên giao diện và API bỏ qua.
+    onFinish(normalize(values)).catch(swallow);
   }
 
   if (isRecordMissing(query)) {

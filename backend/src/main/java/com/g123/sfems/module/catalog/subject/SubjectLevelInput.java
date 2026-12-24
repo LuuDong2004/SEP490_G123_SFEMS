@@ -7,14 +7,9 @@ import jakarta.validation.constraints.NotNull;
 import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
 
-/**
- * Một dòng "môn này dạy ở cấp học nào, bắt buộc hay tự chọn" trên body request.
- *
- * <p>{@code educationLevel} là đối tượng lồng {@code {"id": n}} như mọi tham
- * chiếu khác, để màn sửa gửi lại nguyên bản ghi nó đã nhận.
- */
+/** Một cấp học có dạy môn này, kèm loại (bắt buộc hay tự chọn). */
 public record SubjectLevelInput(
-        @NotNull(message = "Cấp học là bắt buộc")
+        @NotNull(message = "Vui lòng chọn cấp học")
         @Valid
         IdRef educationLevel,
         SubjectType subjectType,

@@ -4,6 +4,7 @@ import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.domain.security.user.UserType;
 import com.g123.sfems.shared.security.PasswordPolicy;
 import com.g123.sfems.domain.organization.DepartmentOfEducation;
+import com.g123.sfems.domain.organization.OrgStatus;
 import com.g123.sfems.domain.organization.School;
 import com.g123.sfems.domain.security.role.Role;
 import com.g123.sfems.domain.security.user.AgencyUser;
@@ -28,6 +29,7 @@ import com.g123.sfems.shared.exception.ConflictException;
 import com.g123.sfems.shared.exception.ResourceNotFoundException;
 import com.g123.sfems.shared.security.AuthoritiesChanged;
 import com.g123.sfems.shared.security.CurrentUser;
+import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.web.ListParams;
 import java.time.Instant;
 import java.util.LinkedHashSet;
@@ -39,25 +41,20 @@ import java.util.TreeSet;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Tài khoản người dùng: tạo, sửa, khoá, xoá, gán vai trò, đặt mật khẩu, xem phiên đăng nhập. */
 @Service
 @Transactional(readOnly = true)
 public class UserService {
 
-    /**
-     * The role the system cannot afford to have nobody holding.
-     *
-     * <p>Only {@code users:write} and {@code roles:write} can restore access
-     * once they are gone, and both are granted through this role in the seed
-     * data — so the last active holder of it is protected from being demoted,
-     * disabled or deleted.
-     */
+    /** Vai quản trị. Luôn phải còn ít nhất một tài khoản đang hoạt động giữ vai này, nếu không sẽ không ai cấp lại quyền được. */
     private static final String ADMIN_ROLE_CODE = "ADMIN";
 
-    /** Sort properties the list endpoint accepts; anything else is ignored. */
+    /** Cột được sắp xếp ở danh sách. Cột khác bị bỏ qua. */
     private static final Set<String> SORTABLE =
             Set.of("id", "username", "email", "fullName", "status", "createdAt", "lastLoginAt");
 
@@ -65,30 +62,20 @@ public class UserService {
 
     private final UserRepository repository;
 
-    // Roles are resolved through the role feature's own service rather than its
-    // repository, which also means an unknown role id produces the same 404 the
-    // role endpoints would.
+    // Vai, trường, cơ quan đọc qua service của phân hệ đó để id không tồn tại trả 404 giống API của phân hệ.
     private final RoleService roleService;
-
-    // Placement is resolved the same way roles are: through each feature's own
-    // service, so an unknown id produces the same 404 that resource's endpoints
-    // would. Neither of these depends on this service, so there is no cycle to
-    // route around the way AuthorityCache needs an event.
     private final SchoolService schoolService;
     private final DepartmentOfEducationService managingBodyService;
 
 
-    // Disabling an account or resetting its password has to end the sessions
-    // already open under it, or the change would not take effect until the
-    // refresh token expired days later.
+    // Khoá tài khoản hoặc đặt lại mật khẩu thì đóng ngay các phiên đang mở.
     private final RefreshTokenService refreshTokenService;
+    /** Sai mật khẩu hiện tại khi đổi mật khẩu cũng đếm như đăng nhập sai. */
+    private final LoginGuard loginGuard;
 
     private final PasswordEncoder passwordEncoder;
 
-    // Announces that somebody's grants moved, for the auth feature's cache to
-    // act on. An event rather than a call to that cache, because the cache
-    // needs this service to populate itself: a direct dependency each way is a
-    // cycle Spring would refuse to construct. See AuthoritiesChanged.
+    // Báo bộ nhớ đệm quyền khi quyền của một tài khoản đổi. Dùng sự kiện vì bộ nhớ đệm cũng gọi service này.
     private final ApplicationEventPublisher events;
 
     public UserService(UserRepository repository,
@@ -97,7 +84,9 @@ public class UserService {
                        DepartmentOfEducationService managingBodyService,
                        RefreshTokenService refreshTokenService,
                        PasswordEncoder passwordEncoder,
-                       ApplicationEventPublisher events) {
+                       ApplicationEventPublisher events,
+                       LoginGuard loginGuard) {
+        this.loginGuard = loginGuard;
         this.repository = repository;
         this.roleService = roleService;
         this.schoolService = schoolService;
@@ -113,12 +102,19 @@ public class UserService {
                 params.pageable(SORTABLE, DEFAULT_SORT));
     }
 
-    /** Danh sách tài khoản của MỘT trường — cho màn "Tài khoản của trường" (SchoolUserService). */
+    /** Tài khoản của một trường, cho màn "Tài khoản của trường". */
     public Page<User> listInSchool(ListParams params, Long schoolId) {
+        return listInSchool(params, schoolId, null);
+    }
+
+    /** Tài khoản của một trường. {@code campusId} khác null thì chỉ lấy tài khoản của cơ sở đó. */
+    public Page<User> listInSchool(ListParams params, Long schoolId, Long campusId) {
         return repository.findAll(
                 UserSpecifications.from(params)
                         .and((root, query, cb) -> cb.equal(cb.treat(root, SchoolUser.class).get("school").get("id"),
-                                schoolId)),
+                                schoolId))
+                        .and((root, query, cb) -> campusId == null ? null
+                                : cb.equal(cb.treat(root, SchoolUser.class).get("campus").get("id"), campusId)),
                 params.pageable(SORTABLE, DEFAULT_SORT));
     }
 
@@ -127,10 +123,7 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", id));
     }
 
-    /**
-     * Những gì bộ nhớ đệm quyền cần biết về một tài khoản, đọc bằng ba câu chiếu hẹp thay vì
-     * nạp cả thực thể (vai EAGER → quyền, trường, cơ quan). Rỗng khi không có tài khoản.
-     */
+    /** Thông tin bộ nhớ đệm quyền cần về một tài khoản, đọc bằng ba truy vấn hẹp. Rỗng nếu không có tài khoản. */
     public Optional<AuthorityFacts> authorityFacts(long id) {
         List<Object[]> header = repository.authorityHeader(id);
         if (header.isEmpty()) {
@@ -144,6 +137,10 @@ public class UserService {
             roleCodes.add((String) role[1]);
         }
         Set<String> permissions = new TreeSet<>(repository.authorityPermissionCodes(id));
+        if (h.length > 6 && h[6] == OrgStatus.INACTIVE) {
+            // Trường đã ngưng hoạt động thì tài khoản của trường chỉ còn xem và xuất.
+            permissions.removeIf(code -> !code.endsWith(":read") && !code.endsWith(":export"));
+        }
         return Optional.of(new AuthorityFacts(
                 h[0] == UserStatus.ACTIVE, roleCodes, roleIds, permissions,
                 h[1] == null ? null : ((Number) h[1]).longValue(),
@@ -153,13 +150,13 @@ public class UserService {
                 h[5] == null ? null : ((Number) h[5]).longValue()));
     }
 
-    /** Tài khoản dưới dạng bộ nhớ đệm quyền đọc — xem {@link #authorityFacts}. Các tập đã sắp xếp. */
+    /** Thông tin quyền của một tài khoản. Các tập đã sắp xếp. */
     public record AuthorityFacts(boolean canSignIn, Set<String> roleCodes, Set<Long> roleIds,
                                  Set<String> permissionCodes, Long schoolId, Long managingBodyId,
                                  Instant passwordChangedAt,
-                                 /* Đã bật xác thực qua email — cổng Admin bắt buộc khi cấu hình đòi. */
+                                 /* Đã bật mã xác thực qua email. */
                                  boolean secondFactor,
-                                 /* Phạm vi cơ sở của tài khoản trường (270); null = cả trường. */
+                                 /* Cơ sở của tài khoản trường. null là cả trường. */
                                  Long campusId) {
     }
 
@@ -167,19 +164,12 @@ public class UserService {
         return repository.findAllById(ids);
     }
 
-    /**
-     * Resolves the identifier typed into the sign-in form, which may be a
-     * username or an email address. Used by the auth feature.
-     */
+    /** Tìm tài khoản theo tên đăng nhập hoặc email gõ ở màn đăng nhập. */
     public Optional<User> findForAuthentication(String identifier) {
         return repository.findByUsernameOrEmail(identifier.trim());
     }
 
-    /**
-     * Tài khoản trường mang tên {@code <mã trường>.<tên>} — cùng quy ước với tài khoản cấp từ danh sách cán bộ
-     * ({@code StaffAccountService}) và với màn đăng nhập (chọn trường thì tự ghép tiền tố). Thiếu tiền tố thì tài
-     * khoản không đăng nhập được khi đã chọn đơn vị.
-     */
+    /** Tên đăng nhập tài khoản trường có dạng {@code <mã trường>.<tên>}. Đã có tiền tố thì giữ nguyên. */
     static String schoolLogin(School school, String username) {
         if (school == null || school.getCode() == null) {
             return username;
@@ -194,14 +184,13 @@ public class UserService {
     @Transactional
     public User create(UserRequest request) {
         School school = resolveSchool(request.school(), null);
-        String username = schoolLogin(school, request.username().trim());
-        String email = request.email().trim().toLowerCase();
+        String username = requireUsernameFits(schoolLogin(school, request.username().trim()));
+        String email = FieldRule.EMAIL.normalize(request.email().trim());
 
         requireUsernameAvailable(username, null);
         requireEmailAvailable(email, null);
         Set<Role> roles = resolveRoles(request.roles());
-        // Không nhập mật khẩu = mời qua email (UserController): đặt một mật khẩu ngẫu nhiên không ai biết, người dùng
-        // tự đặt mật khẩu thật qua link trong thư.
+        // Bỏ trống mật khẩu là mời qua email: đặt mật khẩu ngẫu nhiên, người dùng tự đặt lại qua link trong thư.
         boolean invited = request.password() == null || request.password().isBlank();
         String password = invited ? PasswordPolicy.temporary() : request.password();
         if (!invited) {
@@ -212,7 +201,7 @@ public class UserService {
         if (school != null && managingBody != null) {
             throw new FieldValidationException("managingBody", "Tài khoản trường không gắn cơ quan quản lý");
         }
-        // Loại tài khoản theo đơn vị công tác (docs/kien-truc/11): trường → SCHOOL, Sở → SO, UBND → UBND, không → SYSTEM.
+        // Loại tài khoản theo đơn vị: trường → SCHOOL, Sở → SO, UBND → UBND, không có đơn vị → SYSTEM.
         UserType type = UserType.of(school, managingBody);
         requireRolesFitType(type, roles);
         if (type == UserType.SYSTEM) {
@@ -239,13 +228,16 @@ public class UserService {
         requireMayManage(user);
 
         if (request.username() != null) {
-            // Đơn vị không đổi khi sửa — tài khoản trường giữ tiền tố mã trường dù người sửa gõ tên trơn.
-            String username = schoolLogin(user.schoolOrNull(), request.username().trim());
+            // Tài khoản trường luôn giữ tiền tố mã trường, kể cả khi người sửa gõ tên không có tiền tố.
+            String username = requireUsernameFits(schoolLogin(user.schoolOrNull(), request.username().trim()));
             requireUsernameAvailable(username, user.getId());
             user.setUsername(username);
         }
         if (request.email() != null) {
-            String email = request.email().trim().toLowerCase();
+            String email = FieldRule.EMAIL.normalize(request.email().trim());
+            if (email.isEmpty()) {
+                throw new FieldValidationException("email", "Vui lòng nhập email");
+            }
             requireEmailAvailable(email, user.getId());
             user.setEmail(email);
         }
@@ -253,8 +245,7 @@ public class UserService {
             user.setFullName(request.fullName().trim());
         }
 
-        // Đơn vị công tác cố định từ lúc tạo (docs/kien-truc/11, cột updatable = false ở bảng con): gửi lại đúng đơn vị
-        // đang có thì được, đổi sang trường / cơ quan khác — hay đổi LOẠI — là tạo tài khoản mới.
+        // Đơn vị công tác không đổi sau khi tạo. Gửi lại đúng đơn vị đang có thì được, đổi đơn vị thì tạo tài khoản mới.
         requireSameUnit("school", request.school() == null ? null : request.school().id(), request.school() != null,
                 user.schoolOrNull() == null ? null : user.schoolOrNull().getId());
         requireSameUnit("managingBody", request.managingBody() == null ? null : request.managingBody().id(),
@@ -262,9 +253,7 @@ public class UserService {
                 user.managingBodyOrNull() == null ? null : user.managingBodyOrNull().getId());
         applyProfile(user, request.profile());
 
-        // Both of these can take the last administrator away, so they are
-        // checked against the state the request is asking for, not the state
-        // the row is currently in.
+        // Kiểm theo vai và trạng thái sau khi sửa: không để mất quản trị viên cuối cùng.
         Set<Role> roles = request.roles() == null ? user.getRoles() : resolveRoles(request.roles());
         UserStatus status = request.status() == null ? user.getStatus() : request.status();
         requireAdminSurvives(user, roles, status);
@@ -278,34 +267,19 @@ public class UserService {
         user.setStatus(status);
         User saved = repository.save(user);
 
-        // An account that just stopped being able to sign in must also stop
-        // being able to renew a token it already holds.
+        // Vừa bị khoá thì thu hồi luôn refresh token đang giữ.
         if (wasActive && !saved.canSignIn()) {
             refreshTokenService.revokeAllFor(saved, Instant.now());
         }
 
-        // Only when the request touched something authorisation depends on.
-        // Correcting a surname changes nothing about what the account may do,
-        // and evicting on it would throw away a cache entry for no reason.
-        //
-        // Trường công tác có mặt trong danh sách này vì nó giờ là ĐẦU VÀO của
-        // phân quyền, không chỉ là thông tin tổ chức: một phạm vi dữ liệu đọc
-        // user.schoolId, và principal trong cache được dựng từ entry này.
-        // Không phát sự kiện ở đây thì chuyển một người sang trường khác chỉ có
-        // hiệu lực khi cache hết hạn -- suy giảm chứ không sai, nhưng là một
-        // phút họ vẫn còn thấy dữ liệu của trường cũ.
+        // Chỉ báo bộ nhớ đệm quyền khi vai hoặc trạng thái đổi. Sửa họ tên, email không ảnh hưởng quyền.
         if (request.roles() != null || request.status() != null) {
             events.publishEvent(new AuthoritiesChanged.ForUser(saved.getId()));
         }
         return saved;
     }
 
-    /**
-     * Sets somebody else's password, as an administrator.
-     *
-     * <p>Every session open under the account is ended, because the usual
-     * reason to do this is that the account may be in the wrong hands.
-     */
+    /** Quản trị viên đặt mật khẩu cho tài khoản khác. Đóng mọi phiên đang mở vì thường làm việc này khi tài khoản bị lộ. */
     @Transactional
     public User setPassword(Long id, String rawPassword) {
         User user = get(id);
@@ -317,36 +291,45 @@ public class UserService {
         return saved;
     }
 
-    /** Mật khẩu có đúng của tài khoản này không — xác nhận lại trước việc nguy hiểm (khôi phục sao lưu). */
+    /** Kiểm mật khẩu của tài khoản, dùng để xác nhận lại trước việc nguy hiểm như khôi phục sao lưu. */
     @Transactional(readOnly = true)
     public boolean passwordMatches(Long id, String rawPassword) {
         return rawPassword != null && passwordEncoder.matches(PasswordPolicy.strip(rawPassword), get(id).getPasswordHash());
     }
 
+    static final String WRONG_CURRENT_PASSWORD = "Mật khẩu hiện tại không đúng";
+
     /**
-     * Changes the signed-in user's own password, having checked the current one.
+     * Người dùng tự đổi mật khẩu. Bắt nhập đúng mật khẩu hiện tại để người cầm phiên đang mở không đổi được.
      *
-     * <p>Requiring the current password is what makes this safe on a machine
-     * somebody walked away from: a stolen session alone should not be enough to
-     * lock the real owner out of their account.
+     * @param ip IP của máy đang đổi, để lần sai đếm chung với đăng nhập sai từ cùng máy
      */
     @Transactional
-    public User changeOwnPassword(Long id, String currentPassword, String newPassword) {
+    public User changeOwnPassword(Long id, String currentPassword, String newPassword, String ip) {
         User user = get(id);
-        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
-            throw new ConflictException("Mật khẩu hiện tại không đúng");
+        // Sai mật khẩu hiện tại đếm chung với đăng nhập sai (theo IP và cả tài khoản), lỗi báo vào ô Mật khẩu hiện tại.
+        try {
+            loginGuard.requireNotLocked(user, ip, Instant.now());
+            if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+                loginGuard.recordFailure(user.getId(), ip, WRONG_CURRENT_PASSWORD);
+            }
+        } catch (BadCredentialsException e) {
+            throw new FieldValidationException("currentPassword", e.getMessage());
+        }
+        loginGuard.recordSuccess(user, ip);
+        // Mật khẩu mới trùng mật khẩu cũ thì coi như không đổi.
+        if (newPassword != null && passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+            throw new FieldValidationException("newPassword", "Mật khẩu mới phải khác mật khẩu hiện tại");
         }
         PasswordPolicy.check("newPassword", newPassword, user.getUsername(), privileged(user.getRoles()));
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         User saved = repository.save(user);
-        // Other sessions end; the one making the change gets a fresh pair back
-        // from the controller, so the person changing their password is not
-        // signed out by their own action.
+        // Đóng mọi phiên. Controller trả cặp token mới cho phiên đang đổi nên người dùng không bị đăng xuất.
         refreshTokenService.revokeAllFor(saved, Instant.now());
         return saved;
     }
 
-    /** Stamps the successful sign-in. Called by the auth feature. */
+    /** Ghi thời điểm đăng nhập thành công. */
     @Transactional
     public void recordLogin(User user, Instant when) {
         user.setLastLoginAt(when);
@@ -358,23 +341,17 @@ public class UserService {
         User user = get(id);
         requireMayManage(user);
 
-        // Deleting the account you are signed in as is almost always a slip,
-        // and it is unrecoverable. Disabling it is the reversible version of
-        // whatever was intended.
+        // Không cho xoá chính tài khoản đang đăng nhập vì không khôi phục được. Cần thì khoá tài khoản.
         if (CurrentUser.id().filter(user.getId()::equals).isPresent()) {
             throw new ConflictException("Không xoá được chính tài khoản bạn đang đăng nhập");
         }
         requireAdminSurvives(user, Set.of(), UserStatus.INACTIVE);
 
         repository.delete(user);
-        // The cache would find no row and drop the entry on its own, but only
-        // when something next asks for it. Saying so outright means a token
-        // held by the deleted account stops working immediately rather than at
-        // the next lookup.
+        // Báo bộ nhớ đệm quyền ngay để token của tài khoản vừa xoá hết dùng được luôn.
         events.publishEvent(new AuthoritiesChanged.ForUser(user.getId()));
 
-        // Returned so the controller can echo the deleted row: the data
-        // provider parses the DELETE response body.
+        // Trả lại dòng vừa xoá vì giao diện đọc nội dung phản hồi của lệnh DELETE.
         return user;
     }
 
@@ -387,25 +364,7 @@ public class UserService {
         return new LinkedHashSet<>(roleService.resolveAll(ids));
     }
 
-    /**
-     * Trường mà request muốn gán, đã phân giải.
-     *
-     * <p>Tham chiếu có BA trạng thái, và chúng không phải một: vắng mặt là để
-     * nguyên, {@code {"id": null}} là gỡ khỏi trường đang thuộc, {@code
-     * {"id": n}} là gán. Phân biệt này không thể nằm ở mức trường của record —
-     * Jackson báo cáo một đối tượng vắng mặt và một {@code null} tường minh
-     * giống hệt nhau — nên {@link SchoolRef} mang id cho phép null thay vì một
-     * id {@code @NotNull}.
-     *
-     * <p>Đi qua {@code SchoolService} chứ không qua repository của nó, nên một
-     * id không tồn tại sinh ra đúng lỗi 404 mà endpoint của resource trường
-     * sinh ra, thay vì một lỗi ràng buộc lúc flush.
-     *
-     * <p>Khối này trước đây là ba quy tắc để giữ bất biến "phòng ban phải
-     * thuộc đúng tổ chức của người đó". Với một tham chiếu duy nhất thì bất
-     * biến ấy không còn tồn tại, nên quy tắc cũng không.
-     */
-    /** Đơn vị gửi lên phải trùng đơn vị đang có — đơn vị không đổi được sau khi tạo. */
+    /** Đơn vị gửi lên phải trùng đơn vị đang có. */
     private static void requireSameUnit(String field, Long requested, boolean present, Long current) {
         if (present && !Objects.equals(requested, current)) {
             throw new FieldValidationException(field,
@@ -414,8 +373,8 @@ public class UserService {
     }
 
     /**
-     * Ghi phần riêng theo loại (bảng con). Ô không thuộc loại của tài khoản bị từ chối. Quản trị cấp cao và IP được
-     * đăng nhập chỉ quản trị cấp cao đặt được — một quản trị thường không tự nâng mình hay nới IP của mình.
+     * Ghi thông tin riêng theo loại tài khoản. Ô không thuộc loại đó bị từ chối.
+     * Quyền quản trị cấp cao và IP được đăng nhập chỉ quản trị cấp cao đổi được.
      */
     private void applyProfile(User user, UserProfileRequest profile) {
         if (profile == null) {
@@ -424,8 +383,8 @@ public class UserService {
         switch (user) {
             case SystemUser admin -> {
                 rejectField("workPhone", profile.workPhone());
-                // Form gửi lại nguyên giá trị đang có thì không phải là "đặt" — chỉ thay đổi thật mới cần quản trị cấp cao.
-                String ips = profile.allowedIps() == null ? null : AdminIps.normalize(profile.allowedIps());
+                // Form thường gửi lại nguyên giá trị cũ. Chỉ khi giá trị đổi thật mới cần quản trị cấp cao.
+                String ips = profile.allowedIps() == null ? null : checkAllowedIps(AdminIps.normalize(profile.allowedIps()));
                 boolean superChanges = profile.superAdmin() != null && profile.superAdmin() != admin.isSuperAdmin();
                 boolean ipsChange = profile.allowedIps() != null && !Objects.equals(ips, admin.getAllowedIps());
                 if (superChanges || ipsChange) {
@@ -455,7 +414,7 @@ public class UserService {
                     agency.setJobTitle(blankToNull(profile.jobTitle()));
                 }
                 if (profile.workPhone() != null) {
-                    agency.setWorkPhone(blankToNull(profile.workPhone()));
+                    agency.setWorkPhone(blankToNull(FieldRule.PHONE.normalize(profile.workPhone())));
                 }
             }
             case SchoolUser member -> {
@@ -468,6 +427,42 @@ public class UserService {
             }
             default -> throw new IllegalStateException("Loại tài khoản chưa xử lý: " + user.getUserType());
         }
+    }
+
+    /** Số mục tối đa và độ dài cột {@code user_systems.allowed_ips}. */
+    private static final int MAX_ALLOWED_IPS = 50;
+    private static final int ALLOWED_IPS_COLUMN = 1000;
+
+    /**
+     * Kiểm danh sách IP được đăng nhập (đã chuẩn hoá): bỏ mục trùng, tối đa 50 mục,
+     * dải không quá rộng (IPv4 từ /8, IPv6 từ /16), tổng độ dài vừa cột.
+     */
+    static String checkAllowedIps(String normalized) {
+        if (normalized == null) {
+            return null;
+        }
+        LinkedHashSet<String> items = new LinkedHashSet<>(List.of(normalized.split(", ")));
+        if (items.size() > MAX_ALLOWED_IPS) {
+            throw new FieldValidationException("profile.allowedIps", "Tối đa " + MAX_ALLOWED_IPS + " IP / dải IP");
+        }
+        for (String item : items) {
+            int slash = item.indexOf('/');
+            if (slash < 0) {
+                continue;
+            }
+            int prefix = Integer.parseInt(item.substring(slash + 1));
+            int floor = item.contains(":") ? 16 : 8;
+            if (prefix < floor) {
+                throw new FieldValidationException("profile.allowedIps",
+                        "Dải IP quá rộng: " + item + " (tối thiểu /" + floor + ")");
+            }
+        }
+        String joined = String.join(", ", items);
+        if (joined.length() > ALLOWED_IPS_COLUMN) {
+            throw new FieldValidationException("profile.allowedIps",
+                    "IP được đăng nhập tối đa " + ALLOWED_IPS_COLUMN + " ký tự");
+        }
+        return joined;
     }
 
     private static void rejectAdminFields(UserProfileRequest profile) {
@@ -485,7 +480,7 @@ public class UserService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    /** Tài khoản quản trị của NGƯỜI KHÁC chỉ quản trị cấp cao được sửa / đặt mật khẩu / xoá; tự sửa mình thì được. */
+    /** Tài khoản quản trị của người khác chỉ quản trị cấp cao được sửa, đặt mật khẩu, xoá. Tự sửa mình thì được. */
     private void requireMayManage(User target) {
         if (target instanceof SystemUser && CurrentUser.id().filter(target.getId()::equals).isEmpty()) {
             requireSuperAdminCaller();
@@ -507,7 +502,7 @@ public class UserService {
         }
     }
 
-    /** Tài khoản chỉ mang vai cùng loại (vd. ADMIN chỉ cho quản trị, SO_LEADER chỉ cho Sở) — docs/kien-truc/11 §11. */
+    /** Vai phải cùng loại với tài khoản, ví dụ ADMIN chỉ gán cho tài khoản quản trị, SO_LEADER chỉ cho tài khoản Sở. */
     private static void requireRolesFitType(UserType type, Set<Role> roles) {
         for (Role role : roles) {
             if (role.getRoleType() != type) {
@@ -517,6 +512,7 @@ public class UserService {
         }
     }
 
+    /** Trường theo request. Không gửi thì giữ trường hiện tại, gửi {@code {"id": null}} là bỏ trường. */
     private School resolveSchool(SchoolRef ref, School current) {
         if (ref == null) {
             return current;
@@ -524,17 +520,7 @@ public class UserService {
         return ref.id() == null ? null : schoolService.get(ref.id());
     }
 
-    /**
-     * Cơ quan quản lý mà request muốn gán, đã phân giải.
-     *
-     * <p>Ba trạng thái và lý do đi qua service chứ không qua repository: giống
-     * hệt {@link #resolveSchool}.
-     *
-     * <p>Không kiểm "chỉ một trong hai được khác rỗng": tài khoản quản trị hợp
-     * lệ mà cả hai đều rỗng, và một người kiêm nhiệm cả hai phía là chuyện có
-     * thật. Phạm vi dữ liệu xử lý được cả hai vì mỗi chính sách chỉ đọc khoá
-     * ngữ cảnh của riêng nó.
-     */
+    /** Cơ quan quản lý theo request, xử lý như {@link #resolveSchool}. */
     private DepartmentOfEducation resolveManagingBody(ManagingBodyRef ref, DepartmentOfEducation current) {
         if (ref == null) {
             return current;
@@ -542,13 +528,7 @@ public class UserService {
         return ref.id() == null ? null : managingBodyService.get(ref.id());
     }
 
-    /**
-     * Refuses a change that would leave no active administrator.
-     *
-     * @param user   the account being changed
-     * @param roles  the roles it would hold afterwards
-     * @param status the status it would have afterwards
-     */
+    /** Chặn thay đổi làm hệ thống không còn quản trị viên đang hoạt động. {@code roles}, {@code status} là giá trị sau khi sửa. */
     private void requireAdminSurvives(User user, Set<Role> roles, UserStatus status) {
         boolean wasAdmin = user.roleCodes().contains(ADMIN_ROLE_CODE) && user.canSignIn();
         boolean staysAdmin = roles.stream().anyMatch(role -> ADMIN_ROLE_CODE.equals(role.getCode()))
@@ -560,10 +540,20 @@ public class UserService {
         }
     }
 
+    /** Tên đăng nhập kể cả tiền tố mã trường tối đa 100 ký tự (độ dài cột {@code users.username}). */
+    private static String requireUsernameFits(String username) {
+        if (username.length() > 100) {
+            throw new FieldValidationException("username",
+                    "Tên đăng nhập (kể cả tiền tố mã trường) tối đa 100 ký tự");
+        }
+        return username;
+    }
+
+    // Báo lỗi trùng vào đúng ô để form hiện ngay dưới ô đó.
     private void requireUsernameAvailable(String username, Long selfId) {
         repository.findByUsernameIgnoreCase(username).ifPresent(existing -> {
             if (!existing.getId().equals(selfId)) {
-                throw new ConflictException("Tên đăng nhập %s đã có người dùng".formatted(username));
+                throw new FieldValidationException("username", "Tên đăng nhập %s đã có người dùng".formatted(username));
             }
         });
     }
@@ -571,7 +561,7 @@ public class UserService {
     private void requireEmailAvailable(String email, Long selfId) {
         repository.findByEmailIgnoreCase(email).ifPresent(existing -> {
             if (!existing.getId().equals(selfId)) {
-                throw new ConflictException("Email %s đã được dùng cho một tài khoản khác".formatted(email));
+                throw new FieldValidationException("email", "Email %s đã được dùng cho một tài khoản khác".formatted(email));
             }
         });
     }

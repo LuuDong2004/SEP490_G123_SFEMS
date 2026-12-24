@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { useState } from "react";
 import { useCan } from "@refinedev/core";
 import { useForm } from "@refinedev/react-hook-form";
@@ -10,6 +11,7 @@ import {
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { maxLengthOf, mergeRules, textRules } from "@/shared/lib/field-rules";
+import { notBlank } from "@/features/administration/not-blank";
 import { Textarea } from "@/shared/ui/textarea";
 import { Badge } from "@/shared/ui/badge";
 import {
@@ -40,10 +42,7 @@ import type { AnyControl } from "@/features/administration/users/profile-fields"
 import { USER_TYPE_LABELS } from "@/domains/user/types";
 import { RoleDataScopes } from "@/features/administration/roles/data-scopes";
 
-/**
- * The create payload, which is `RoleRequest` on the backend rather than the
- * `RoleResponse` shape the rest of the resource speaks.
- */
+/** Dữ liệu gửi khi tạo vai trò, khớp `RoleRequest` ở backend. */
 type RoleFormValues = {
   roleType: string;
   code: string;
@@ -52,10 +51,7 @@ type RoleFormValues = {
   permissions: PermissionRef[];
 };
 
-/**
- * Annotated rather than inferred, so the empty arrays widen to their element
- * type instead of being pinned to `never[]`.
- */
+/** Giá trị mặc định của form tạo. */
 const DEFAULT_VALUES: RoleFormValues = {
   roleType: "",
   code: "",
@@ -66,6 +62,7 @@ const DEFAULT_VALUES: RoleFormValues = {
 
 const ROLE_TYPES = (["SO", "SCHOOL", "SYSTEM"] as const).map((t) => ({ value: t, label: USER_TYPE_LABELS[t] }));
 
+/** Màn thêm vai trò (`/roles/create`). */
 export const RoleCreate = () => {
   const navigate = useNavigate();
 
@@ -73,12 +70,7 @@ export const RoleCreate = () => {
     refineCore: { onFinish },
     ...form
   } = useForm({
-    // To the edit screen rather than back to the list, which is Refine's
-    // default. A new role is not finished when its row exists: its data scopes
-    // cannot be written until it has an id to belong to, and the tab that
-    // writes them is on the edit screen. Landing there is the difference
-    // between the second half of the job being the next thing in front of you
-    // and being something you have to go and find.
+    // Lưu xong sang màn sửa, vì phạm vi dữ liệu chỉ khai được khi vai đã có id.
     refineCoreProps: { redirect: "edit" },
     defaultValues: DEFAULT_VALUES,
   });
@@ -94,7 +86,7 @@ export const RoleCreate = () => {
   const [tab, setTab] = useState("permissions");
 
   function onSubmit(values: RoleFormValues) {
-    onFinish(values);
+    onFinish(values).catch(swallow);
   }
 
   return (
@@ -114,7 +106,7 @@ export const RoleCreate = () => {
                 control={form.control}
                 name="code"
                 rules={{
-                  required: "Bắt buộc nhập mã",
+                  required: "Vui lòng nhập mã",
                   maxLength: { value: 64, message: "Mã tối đa 64 ký tự" },
                   pattern: {
                     value: /^[A-Z][A-Z0-9_]*$/,
@@ -132,9 +124,6 @@ export const RoleCreate = () => {
                         placeholder="BIEN_TAP_VIEN"
                         className="font-mono"
                         maxLength={64}
-                        // Typing lower case and having it silently rejected is
-                        // a worse experience than having it corrected as you
-                        // type.
                         onChange={(e) =>
                           field.onChange(e.target.value.toUpperCase())
                         }
@@ -151,7 +140,7 @@ export const RoleCreate = () => {
               <FormField
                 control={form.control}
                 name="name"
-                rules={mergeRules(textRules("NAME", "Tên"), { required: "Bắt buộc nhập tên" })}
+                rules={mergeRules(textRules("NAME", "Tên"), { required: "Vui lòng nhập tên", validate: notBlank("Vui lòng nhập tên") })}
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Tên</FormLabel>
@@ -212,12 +201,7 @@ export const RoleCreate = () => {
                   {grantedCount}
                 </Badge>
               </TabsTrigger>
-              {/*
-                Present but empty rather than absent. A tab that appears only
-                after the first save reads as a feature somebody has not found;
-                one that is there and says why it is waiting reads as the order
-                the work has to happen in.
-              */}
+              {/* Vẫn hiện tab Phạm vi dữ liệu khi vai chưa lưu, bên trong báo cần lưu vai trước. */}
               {mayReadScopes && (
                 <TabsTrigger value="scopes">Phạm vi dữ liệu</TabsTrigger>
               )}

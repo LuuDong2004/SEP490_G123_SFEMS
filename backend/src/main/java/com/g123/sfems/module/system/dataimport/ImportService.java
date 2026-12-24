@@ -26,15 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Nhập dữ liệu hàng loạt từ tệp: tải mẫu, xem trước, nhập.
  *
- * <p><b>Tất cả hoặc không gì.</b> Còn một dòng lỗi thì không dòng nào được ghi.
- * Nhập một nửa để lại một tệp mà người dùng không còn biết dòng nào đã vào,
- * dòng nào chưa — lần tải lên thứ hai sẽ báo trùng mã đúng ở những dòng đã vào,
- * và người ta sẽ xoá chúng khỏi tệp bằng tay. Bước xem trước chạy đúng bộ kiểm
- * tra của bước nhập, nên thứ người dùng thấy "hợp lệ" là thứ sẽ được ghi.
- *
- * <p>Tiêu đề cột được tìm theo NHÃN, không theo vị trí: tệp mẫu có hai dòng tên
- * và ghi chú phía trên, người dùng đổi thứ tự cột hay chèn một cột riêng của họ
- * đều không làm lệch dữ liệu.
+ * <p>Còn một dòng lỗi thì không ghi dòng nào, để người dùng không phải dò dòng nào đã vào. Xem trước và nhập thật chạy cùng
+ * một bộ kiểm tra. Cột được tìm theo nhãn, không theo vị trí, nên đổi thứ tự hay thêm cột không làm lệch dữ liệu.
  */
 @Service
 public class ImportService {
@@ -59,7 +52,7 @@ public class ImportService {
         this.principals = principals;
     }
 
-    /** Các loại dữ liệu người gọi được nhập — có quyền tạo của chính loại đó. */
+    /** Các loại dữ liệu người gọi được nhập, theo quyền tạo của chính loại đó. */
     public List<ImportTarget<?>> targets() {
         return targets.values().stream().filter(t -> CurrentUser.has(t.permission())).toList();
     }
@@ -87,7 +80,6 @@ public class ImportService {
         return run(target(name), resolveSchool(schoolId), filename, content, true);
     }
 
-    // ------------------------------------------------------------------ nội bộ
 
     private <R> Preview run(ImportTarget<R> target, Long schoolId, String filename, byte[] content, boolean commit) {
         if (!CurrentUser.has(target.permission())) {
@@ -138,7 +130,7 @@ public class ImportService {
             if (row.values().stream().allMatch(v -> v == null || v.isBlank())) {
                 continue;
             }
-            // Dòng hướng dẫn của tệp mẫu, nếu người dùng quên xoá.
+            // Bỏ qua dòng hướng dẫn của tệp mẫu nếu người dùng quên xoá.
             if (i == headerIndex + 1 && isHintRow(target, row)) {
                 continue;
             }
@@ -184,9 +176,8 @@ public class ImportService {
                 try {
                     target.create(requests.get(n));
                 } catch (RuntimeException e) {
-                    // Số dòng là dòng của tệp Excel — như ở bước xem trước — không phải thứ tự trong các dòng hợp lệ
-                    // (dòng trống, dòng hướng dẫn đã bị bỏ qua). Lỗi nghiệp vụ đã là câu tiếng Việt; lỗi khác (ràng
-                    // buộc database…) mang câu SQL, nên chỉ ghi log và báo một câu chung.
+                    // Báo theo số dòng của tệp Excel. Lỗi nghiệp vụ đã là câu tiếng Việt, lỗi khác (ràng buộc CSDL…) chứa câu SQL
+                    // nên chỉ ghi log và báo một câu chung.
                     boolean business = e instanceof FieldValidationException || e instanceof ConflictException
                             || e instanceof ResourceNotFoundException;
                     if (!business) {
@@ -211,7 +202,7 @@ public class ImportService {
         if (requested == null) {
             Long own = principals.current().map(RowLevelPrincipal::schoolId).orElse(null);
             if (own == null) {
-                throw new FieldValidationException("schoolId", "Chọn trường nhận dữ liệu");
+                throw new FieldValidationException("schoolId", "Vui lòng chọn trường nhận dữ liệu");
             }
             return own;
         }

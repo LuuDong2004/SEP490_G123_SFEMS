@@ -11,8 +11,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MappedSuperclass;
 
 /**
- * Một dòng phiếu trỏ tới MỘT thiết bị cụ thể (dòng kiểm kê) — làm việc trên từng cái chứ không trên "loại × số lượng"
- * như phiếu ghi tăng. Thiết bị được nạp EAGER cùng dòng: đọc được phiếu thì đọc được những thiết bị phiếu nói tới.
+ * Phần chung của dòng phiếu trỏ tới một thiết bị cụ thể.
+ * Hiện chưa entity nào kế thừa, dòng kiểm kê ({@code InventoryLine}) khai riêng vì phải sống lâu hơn hồ sơ thiết bị.
  */
 @MappedSuperclass
 public abstract class VoucherEquipmentLine {
@@ -31,7 +31,7 @@ public abstract class VoucherEquipmentLine {
     @Column(length = 255)
     private String note;
 
-    /** Trường chứng từ theo app Jmix cũ, JSON — hình dạng do {@code voucher-forms/*.json} quyết định. */
+    /** Trường chứng từ riêng của loại phiếu, JSON theo {@code voucher-forms}. */
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private String details = "{}";

@@ -11,16 +11,9 @@ import java.util.function.Supplier;
 import tools.jackson.databind.JavaType;
 
 /**
- * Bộ nhớ đệm ngắn hạn cho các bảng tổng hợp của màn Thiết bị, theo khoá (phạm vi người xem + bộ lọc).
- *
- * <p>Hai việc: giữ kết quả {@code ttl} để cơ quan quản lý mở lại màn / cột trái không quét lại cả sổ
- * (toàn ngành ~3,3 triệu tài sản), và MỘT lần tính cho mỗi khoá tại một thời điểm — người tới sau chờ
- * chung lần tính đang chạy, hoặc nhận bản vừa hết hạn nếu có, thay vì tự quét lần nữa và giữ thêm
- * một kết nối. Đầy thì bỏ khoá cũ nhất, không xoá sạch.
- *
- * <p>Mức 2 là {@link SharedCache} (Redis): node nào tính xong thì ghi lên đó, node khác trượt mức 1 thì lấy về
- * thay vì tự quét lại. Khoá Redis là băm của khoá ở đây — khoá chứa cả tập trường người xem thấy, có khi hàng
- * nghìn id.
+ * Đệm ngắn hạn cho các bảng tổng hợp của màn Thiết bị, theo khoá (phạm vi người xem + bộ lọc).
+ * Mỗi khoá chỉ một luồng tính, luồng khác chờ chung hoặc nhận bản vừa hết hạn. Đầy thì bỏ khoá cũ nhất.
+ * Mức 2 là {@link SharedCache} (Redis) để các node dùng chung kết quả, khoá được băm vì có thể rất dài.
  */
 final class SummaryCache<V> {
 

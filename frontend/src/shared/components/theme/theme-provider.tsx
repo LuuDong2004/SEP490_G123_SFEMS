@@ -35,10 +35,10 @@ import {
 } from "@/shared/lib/theme";
 
 type ThemeProviderState = {
-  /** Selected mode, including `system`. */
+  /** Chế độ đang chọn, gồm cả `system`. */
   mode: ThemeMode;
   setMode: (mode: ThemeMode) => void;
-  /** What `system` actually resolved to right now. */
+  /** Chế độ thực tế khi chọn `system`. */
   resolvedMode: ResolvedMode;
 
   colorPreset: ColorPreset;
@@ -56,13 +56,10 @@ type ThemeProviderState = {
   motion: Motion;
   setMotion: (motion: Motion) => void;
 
-  /** Back to the shipped defaults (navy / system / md / dark rail / cozy). */
+  /** Về các giá trị mặc định (`DEFAULTS`). */
   reset: () => void;
 
-  /**
-   * Aliases kept for the components that shipped with refine-ui
-   * (`ThemeToggle`, `ThemeSelect`) — same value as `mode`/`setMode`.
-   */
+  /** Tên khác của `mode` và `setMode`, dùng cho các component có sẵn của refine-ui. */
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
 };
@@ -87,9 +84,7 @@ export function ThemeProvider({
   defaultSidebarTone = DEFAULTS.sidebarTone,
   defaultDensity = DEFAULTS.density,
 }: ThemeProviderProps) {
-  // The inline bootstrap in index.html already put these on <html> before
-  // first paint; we read the same storage so React starts in agreement with
-  // the DOM and nothing flashes on hydration.
+  // Script trong index.html đã áp các giá trị này trước lần vẽ đầu. Đọc lại cùng nơi lưu để không bị nháy.
   const [mode, setModeState] = useState<ThemeMode>(
     () => getStoredMode(defaultMode)
   );
@@ -110,8 +105,7 @@ export function ThemeProvider({
     resolveMode(mode)
   );
 
-  // Re-assert the state on mount so a provider rendered without the bootstrap
-  // script (tests, Storybook, SSR) still ends up correct.
+  // Áp lại khi mount, cho trường hợp không có script ở index.html (test).
   useEffect(() => {
     applyMode(mode);
     applyColorPreset(colorPreset);
@@ -123,7 +117,7 @@ export function ThemeProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Follow the OS while the user is on `system`.
+  // Đang chọn `system` thì đổi theo hệ điều hành.
   useEffect(() => {
     if (mode !== "system" || !window.matchMedia) return;
 
@@ -137,7 +131,7 @@ export function ThemeProvider({
     return () => query.removeEventListener("change", onChange);
   }, [mode]);
 
-  // "Theo máy": Windows bật / tắt hiệu ứng lúc đang mở app thì đổi theo ngay.
+  // Windows bật, tắt hiệu ứng lúc đang mở ứng dụng thì đổi theo.
   useEffect(() => {
     if (motion !== "system" || !window.matchMedia) return;
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");

@@ -13,17 +13,16 @@ import { DOCUMENT_ROLE_LABELS } from "@/domains/equipment-standard/types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Văn bản thêm vào bộ nháp chỉ là hướng dẫn hoặc tham khảo — căn cứ chính và văn bản lần sửa đã có. */
+/** Văn bản thêm vào bộ nháp chỉ là hướng dẫn hoặc tham khảo, vì căn cứ chính và văn bản của lần sửa đã có. */
 const ADDED_ROLES = ["guidance", "reference"] as const;
 
 const norm = (s: unknown) => String(s ?? "").trim().toLowerCase();
 
 /**
- * Thân form SỬA BỘ NHÁP lập từ "Lập bộ mới" (trưởng nhóm 16/11/2026: chỉ văn bản):
- * - Không dải "Phiên bản / Thay cho bộ" (trưởng nhóm 16/11/2026: khó hiểu) — cấp học ở tiêu đề, danh sách văn bản dưới
- *   đã nói bộ gồm những thông tư nào. Tên bộ, năm học áp dụng, ghi chú không có: năm học ghi lúc bấm Áp dụng.
- * - Văn bản căn cứ: văn bản chép từ bộ cũ chỉ xem; văn bản của lần sửa sửa được (vai trò giữ nguyên); thêm được văn
- *   bản hướng dẫn / tham khảo. Máy chủ khoá cùng luật (`EquipmentStandardService.requireRevisionDraftLocks`).
+ * Form sửa bộ nháp lập từ "Lập bộ mới", chỉ sửa văn bản căn cứ.
+ * Văn bản chép từ bộ cũ chỉ xem. Văn bản của lần sửa sửa được nhưng giữ vai trò. Thêm được văn bản hướng dẫn, tham
+ * khảo.
+ * Cùng luật với `EquipmentStandardService.requireRevisionDraftLocks`.
  */
 export function RevisionDraftFields({ control, getValues, standard, record }: {
   control: Control<any>;
@@ -99,13 +98,13 @@ export function RevisionDraftFields({ control, getValues, standard, record }: {
   );
 }
 
-/** Các ô của một văn bản sửa được: số hiệu, ngày ban hành, ngày hiệu lực, cơ quan, trích yếu, tệp. */
+/** Các ô của một văn bản sửa được. */
 function DocumentFields({ control, getValues, i, roleEditable, docId }: {
   control: Control<any>;
   getValues: UseFormGetValues<any>;
   i: number;
   roleEditable: boolean;
-  /** Văn bản đã lưu — tệp đính kèm gắn vào id này; văn bản mới thêm phải lưu xong mới đính kèm được. */
+  /** Id văn bản đã lưu để gắn tệp. Văn bản mới phải lưu xong mới đính kèm được. */
   docId?: number;
 }) {
   const at = (k: string) => `documents.${i}.${k}`;
@@ -149,9 +148,9 @@ function DocumentFields({ control, getValues, i, roleEditable, docId }: {
       <TextField control={control} name={at("issuingAuthority")} label="Cơ quan ban hành" rule="NAME" max={200} min={2} />
       <TextareaField control={control} name={at("documentName")} label="Trích yếu" rule="NOTE" min={10} className="sm:col-span-4 sm:max-w-[40rem]"
         rules={{ required: "Vui lòng nhập trích yếu" }} />
-      {/* Chỉ tệp, không ô đường dẫn (trưởng nhóm 16/11/2026) — đường dẫn đã khai trước đây vẫn giữ nguyên khi lưu. */}
+      {/* Chỉ đính kèm tệp. Đường dẫn đã khai trước đây vẫn giữ khi lưu. */}
       {docId != null ? (
-        // Ô tệp dạng field không nhận className — bọc div để chiếm hai cột.
+        // Ô tệp dạng field không nhận className nên bọc div để chiếm hai cột.
         <div className="sm:col-span-2">
           <AttachmentsPanel resource="equipment_standard_documents" recordId={docId} canWrite field compact title="Tệp văn bản" />
         </div>

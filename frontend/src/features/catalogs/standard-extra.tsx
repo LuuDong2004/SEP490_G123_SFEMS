@@ -6,7 +6,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Card } from "@/shared/ui/card";
 import { cn } from "@/shared/lib/utils";
 import { TextareaField } from "@/shared/components/form/simple-fields";
-import { dateRules, inputModeOf, maxLengthOf, mergeRules, textRules, type TextRule } from "@/shared/lib/field-rules";
+import { dateRules, inputModeOf, maxLengthOf, mergeRules, textRules, type DateRule, type TextRule } from "@/shared/lib/field-rules";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { DateInput } from "@/shared/components/form/date-input";
@@ -43,6 +43,9 @@ function TextInput({
   className,
   rule,
   max,
+  min,
+  dateRule = "ANY",
+  readOnly,
 }: {
   control: Control<any>;
   name: string;
@@ -51,16 +54,20 @@ function TextInput({
   required?: boolean;
   type?: string;
   className?: string;
-  /** Kiểu trường chuẩn — cùng `@Text` của DTO ở máy chủ; `max` khi cột ngắn hơn trần của kiểu. */
+  /** Kiểu trường chuẩn, khớp `@Text` của DTO ở backend. Dùng `max` khi cột ngắn hơn giới hạn của kiểu. */
   rule?: TextRule;
   max?: number;
+  min?: number;
+  dateRule?: DateRule;
+  /** Khoá mã của bộ đã lưu, backend cũng từ chối đổi. */
+  readOnly?: boolean;
 }) {
-  const own = required ? { required: `Nhập ${label.toLowerCase()}` } : undefined;
+  const own = required ? { required: `Vui lòng nhập ${label.toLowerCase()}` } : undefined;
   return (
     <FormField
       control={control}
       name={name}
-      rules={type === "date" ? mergeRules(dateRules("ANY", label), own) : rule ? mergeRules(textRules(rule, label, { max }), own) : own}
+      rules={type === "date" ? mergeRules(dateRules(dateRule, label), own) : rule ? mergeRules(textRules(rule, label, { max, min }), own) : own}
       render={({ field }) => (
         <FormItem className={className}>
           <FormLabel>{label}</FormLabel>
@@ -73,6 +80,8 @@ function TextInput({
                 value={field.value ?? ""}
                 onChange={(e) => field.onChange(e.target.value)}
                 onBlur={field.onBlur}
+                readOnly={readOnly}
+                className={readOnly ? "bg-muted/60 text-muted-foreground" : undefined}
                 name={field.name}
                 ref={field.ref}
                 placeholder={placeholder}
@@ -89,9 +98,8 @@ function TextInput({
 }
 
 /**
- * Danh sách văn bản căn cứ, thêm / xoá tại chỗ. `id` đi theo dòng để backend sửa đúng văn bản cũ. Mỗi văn
- * bản là một khối gọn ngăn bằng đường kẻ (không lồng khung trong khung): vai trò, số hiệu, ngày ban hành,
- * ngày hiệu lực; rồi trích yếu, cơ quan ban hành, đường dẫn. `framed`: đầu khối là tiêu đề thẻ.
+ * Danh sách văn bản căn cứ, thêm và xoá tại chỗ. `id` đi theo dòng để backend sửa đúng văn bản cũ.
+ * `framed`: đầu khối là tiêu đề thẻ.
  */
 function DocumentsField({ control, framed }: { control: Control<any>; framed?: boolean }) {
   const { fields, append, remove } = useFieldArray({ control, name: "documents", keyName: "_key" });
@@ -157,12 +165,11 @@ function DocumentsField({ control, framed }: { control: Control<any>; framed?: b
                     </FormItem>
                   )}
                 />
-                <TextInput control={control} name={`documents.${i}.documentNo`} label="Số hiệu" placeholder="37/2021/TT-BGDĐT" required rule="SHORT_TEXT" max={100} />
-                <TextInput control={control} name={`documents.${i}.issueDate`} label="Ngày ban hành" type="date" />
+                <TextInput control={control} name={`documents.${i}.documentNo`} label="Số hiệu" placeholder="37/2021/TT-BGDĐT" required rule="SHORT_TEXT" max={50} min={3} />
+                <TextInput control={control} name={`documents.${i}.issueDate`} label="Ngày ban hành" type="date" dateRule="PAST_OR_TODAY" />
                 <TextInput control={control} name={`documents.${i}.effectiveDate`} label="Ngày hiệu lực" type="date" />
-                {/* Trích yếu dài (tên thông tư) — một hàng riêng để đọc hết, không bị cắt. */}
-                <TextInput control={control} name={`documents.${i}.documentName`} label="Trích yếu" className="col-span-full" rule="NOTE" />
-                <TextInput control={control} name={`documents.${i}.issuingAuthority`} label="Cơ quan ban hành" placeholder="Bộ Giáo dục và Đào tạo" rule="NAME" className="@2xl:col-span-2" />
+                <TextInput control={control} name={`documents.${i}.documentName`} label="Trích yếu" className="col-span-full" rule="NOTE" min={10} />
+                <TextInput control={control} name={`documents.${i}.issuingAuthority`} label="Cơ quan ban hành" placeholder="Bộ Giáo dục và Đào tạo" rule="NAME" max={200} min={2} className="@2xl:col-span-2" />
                 <TextInput control={control} name={`documents.${i}.url`} label="Đường dẫn văn bản" placeholder="https://" rule="URL" max={1000} className="@2xl:col-span-2" />
               </div>
             </div>
@@ -174,19 +181,15 @@ function DocumentsField({ control, framed }: { control: Control<any>; framed?: b
 }
 
 
-/**
- * Form Thêm / Sửa BỘ TIÊU CHUẨN, hai cột lấp kín bề ngang: trái là thông tin của bộ (mã, tên, trạng thái,
- * cấp học, phiên bản, năm học áp dụng, bộ được thay thế, ghi chú), phải là VĂN BẢN CĂN CỨ — phần dài nhất,
- * mỗi văn bản một khối gọn không lồng khung. Khuôn chung (một cột hẹp tối đa 5xl) để trống nửa màn bên phải.
- */
+/** Form thêm, sửa bộ tiêu chuẩn: cột trái là thông tin của bộ, cột phải là văn bản căn cứ. */
 function StandardFormBody({ control, record, inDialog }: { control: Control<any>; record?: any; inDialog?: boolean }) {
   const info = (
     <div className="@container space-y-4">
-      {/* Không có công tắc "Đang hoạt động": trạng thái của bộ chỉ đổi qua Lập bộ mới → Áp dụng. */}
+      {/* Không có công tắc "Đang hoạt động" vì trạng thái bộ chỉ đổi qua Lập bộ mới rồi Áp dụng. */}
       <div className="grid items-start gap-x-4 gap-y-5 @md:grid-cols-2">
-        <TextInput control={control} name="code" label="Mã" placeholder="STD-TH" required rule="CODE" className="max-w-[12rem]" />
+        <TextInput control={control} name="code" label="Mã" placeholder="STD-TH" required rule="CODE" className="max-w-[12rem]" readOnly={!!record?.id} />
         <RefField control={control} name="educationLevel" resource="education_levels" label="Cấp học" current={record?.educationLevel} />
-        <TextInput control={control} name="name" label="Tên bộ" required className="@md:col-span-2" rule="NAME" />
+        <TextInput control={control} name="name" label="Tên bộ" required className="@md:col-span-2" rule="NAME" min={5} />
         <TextInput control={control} name="standardVersion" label="Phiên bản" placeholder="TT 37/2021 + 26/2023" rule="SHORT_TEXT" max={50} />
         <RefField control={control} name="previousStandard" resource="equipment_standards" label="Thay thế bộ" current={record?.previousStandard} />
         <RefField control={control} name="startSchoolYear" resource="school_years" label="Năm học bắt đầu" current={record?.startSchoolYear} />
@@ -196,7 +199,7 @@ function StandardFormBody({ control, record, inDialog }: { control: Control<any>
     </div>
   );
   if (inDialog) {
-    // Hộp rộng: hai cột như trang sửa, ngăn bằng đường kẻ thay cho hai thẻ (hộp thoại đã là khung).
+    // Trong hộp thoại: hai cột ngăn bằng đường kẻ thay cho hai thẻ.
     return (
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:divide-x">
         <section className="lg:pe-6">
@@ -267,12 +270,12 @@ function StandardFields({ control, record }: { control: Control<any>; record?: a
 const refCell = (key: string): ColumnDef<any, any> => ({
   id: key,
   enableSorting: false,
-  cell: ({ row }) => row.original[key]?.name ?? <span className="text-muted-foreground">—</span>,
+  cell: ({ row }) => row.original[key]?.name ?? <span className="text-muted-foreground">Mọi cấp học</span>,
 });
 
 export const STANDARD_EXTRA = {
   section: { title: "Phạm vi áp dụng" },
-  // Màn danh sách là Danh mục thiết bị dạy học tối thiểu: chọn cấp học, xem / sửa thiết bị của bộ.
+  // Màn danh sách là Danh mục thiết bị dạy học tối thiểu.
   ListPage: MinimumCatalog,
   saveInHeader: true,
   defaults: {
@@ -292,7 +295,7 @@ export const STANDARD_EXTRA = {
       accessorKey: "standardVersion",
       header: "Phiên bản",
       enableSorting: false,
-      cell: ({ getValue }) => (getValue() as string) ?? "—",
+      cell: ({ getValue }) => (getValue() as string) ?? <span className="text-muted-foreground">Chưa khai</span>,
     },
     {
       id: "years",

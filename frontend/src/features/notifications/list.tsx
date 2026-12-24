@@ -20,25 +20,7 @@ import { useNotifications, type Notification } from "@/shared/hooks/use-notifica
 import { cn } from "@/shared/lib/utils";
 import { formatDateTime, DEFAULT_PAGE_SIZE } from "@/shared/lib/format";
 
-/**
- * Everything this account has been told, as a table.
- *
- * A resource with only a list and a delete, deliberately. There is no create
- * screen because a person does not write a notification — the application
- * raises one, in the same transaction as whatever warranted it — and no edit
- * screen because the only mutation a recipient may make is marking one read,
- * which is a button rather than a form.
- *
- * Every row belongs to the signed-in account. That is not a filter this page
- * applies; the API has no way to return anybody else's.
- */
-
-/**
- * The level maps onto the badge's own status family rather than a hand-mixed
- * wash. `bg-info/10` and friends are an alpha over whatever is behind them, so
- * the same chip came out one colour on a card and another on a hovered row;
- * the subtle tokens are opaque and tuned against the surface they land on.
- */
+/** Màu nhãn theo mức thông báo. */
 const LEVEL_VARIANT: Record<
   Notification["level"],
   ComponentProps<typeof Badge>["variant"]
@@ -56,9 +38,12 @@ const LEVEL_LABELS: Record<Notification["level"], string> = {
   ERROR: "Lỗi",
 };
 
+/**
+ * Màn thông báo của người dùng. Chỉ có danh sách và xoá, thông báo do hệ thống tạo. API chỉ trả thông báo của tài
+ * khoản đang đăng nhập.
+ */
 export const NotificationList = () => {
-  // Shares the bell's hook, so marking one read here updates the badge without
-  // either component knowing the other exists.
+  // Dùng chung hook với chuông thông báo nên đánh dấu đã đọc ở đây thì số trên chuông cũng đổi.
   const { markRead, markAllRead, unreadCount, refresh } = useNotifications();
 
   const columns = React.useMemo(() => {
@@ -69,6 +54,8 @@ export const NotificationList = () => {
         id: "level",
         header: "Mức",
         enableSorting: true,
+        // Tệp Excel ghi nhãn như trên màn hình.
+        meta: { exportValue: (r: Notification) => LEVEL_LABELS[r.level] },
         cell: ({ getValue }) => {
           const level = getValue();
           return (
@@ -101,6 +88,7 @@ export const NotificationList = () => {
         id: "createdAt",
         header: "Thời điểm nhận",
         enableSorting: true,
+        meta: { exportValue: (r: Notification) => formatDateTime(r.createdAt) },
         cell: ({ getValue }) => (
           <span className="text-sm text-muted-foreground">
             {formatDateTime(getValue())}
@@ -112,12 +100,8 @@ export const NotificationList = () => {
         id: "actions",
         header: "Thao tác",
         enableSorting: false,
-        // Not `actionsColumnWidth(2)`: that formula is for icon-only buttons,
-        // and "Mark read" keeps its label. It is not a CRUD icon whose meaning
-        // a tooltip can carry — it is the only thing a recipient may change
-        // about a notification — so the label stays and the column is sized to
-        // it: the outline button (~110px with its icon, gap and border at the
-        // widest density) plus a gap, the delete button and the cell padding.
+        // Không dùng `actionsColumnWidth(2)` vì công thức đó dành cho nút chỉ có biểu tượng, còn nút đánh dấu đã đọc có
+        // chữ.
         size: 176,
         minSize: 176,
         cell: ({ row }) => (
@@ -142,22 +126,11 @@ export const NotificationList = () => {
 
   const table = useTable<Notification>({
     columns,
-    // Drag the divider in the header to resize; double-click it to go back to
-    // the column's default width.
-    // Resizing is opt-in per column: `RESIZABLE_COLUMN_DEFAULTS` turns it off
-    // by default and a column asks for a handle with `enableResizing: true`.
+    // Kéo vạch ở tiêu đề cột để đổi độ rộng, nhấp đúp để về mặc định. Cột nào cho kéo thì đặt `enableResizing: true`.
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
-    // The row's actions are the cell somebody scrolls sideways *in order to*
-    // reach, so they are the one cell that must not be what scrolls away.
-    // `getCommonStyles` in `data-table.tsx` renders a pinned column sticky, but
-    // only ever reads pinning state and never sets it, so a column stays where
-    // it was declared until a table asks for this.
-    //
-    // Sticky positioning costs nothing while the table fits its card — the cell
-    // never leaves its static position — so this is unconditional rather than
-    // switched on once the table is measured to overflow.
+    // Ghim cột thao tác bên phải để không bị cuộn mất khi bảng rộng hơn khung.
     initialState: {
       columnPinning: { right: ["actions"] },
     },
@@ -167,13 +140,7 @@ export const NotificationList = () => {
     },
   });
 
-  // The table is Refine's and the bell's counts are react-query state it knows
-  // nothing about, so deleting a row here would otherwise leave the badge
-  // counting something that is gone. Rather than widen the shared
-  // `DeleteButton` with a success callback, this keys off the table's own
-  // query: whenever its rows change — a delete, a filter, a page — the counts
-  // are re-read. They are one cheap `count`, and the "Mark all read (N)" button
-  // on this very page is a reason to want them accurate anyway.
+  // Số chưa đọc trên chuông không theo bảng này. Các dòng thay đổi (xoá, lọc, đổi trang) thì đọc lại số đó.
   const rowsUpdatedAt = table.refineCore.tableQuery.dataUpdatedAt;
   React.useEffect(() => {
     refresh();

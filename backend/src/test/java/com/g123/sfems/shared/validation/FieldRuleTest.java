@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
-/** Giá trị hợp lệ, giá trị biên, giá trị sai cho từng kiểu chuẩn (HSDT TL4.1.12). */
+/** Giá trị hợp lệ, giá trị biên và giá trị sai của từng kiểu chuẩn. */
 class FieldRuleTest {
 
     @Test

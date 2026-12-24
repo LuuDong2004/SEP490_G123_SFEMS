@@ -7,12 +7,14 @@ import com.g123.sfems.shared.web.ListParams;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
-/**
- * Đơn vị tính. Phần chung ở {@link CatalogService}; lớp này gán cờ cho phép số lẻ. Feature
- * khác cần phân giải một mục thì gọi {@code get(id)} của lớp này.
- */
+/** Đơn vị tính. Phần chung ở {@link CatalogService}, lớp này gán cờ cho phép số lẻ. */
 @Service
 public class UnitService extends CatalogService<Unit, UnitRequest, UnitPatchRequest> {
+
+    @Override
+    protected boolean codeLocked() {
+        return true;
+    }
 
     public UnitService(UnitRepository repository, RowLevelSecurity rowLevel) {
         super(repository, rowLevel, Unit.class, Unit::new, "Đơn vị tính");
@@ -31,8 +33,8 @@ public class UnitService extends CatalogService<Unit, UnitRequest, UnitPatchRequ
     }
 
     /**
-     * {@code allowsFraction=false} — chỉ đơn vị đếm nguyên (Lọ, Chai, Hộp…): ô "đơn vị bao bì" của quy cách hoá
-     * chất chỉ đưa ra những đơn vị này, không đưa Lít, Gam vốn là đơn vị đo.
+     * Lọc {@code allowsFraction=false}: chỉ lấy đơn vị đếm nguyên (Lọ, Chai, Hộp…). Ô "đơn vị bao bì" của hoá chất dùng
+     * bộ lọc này để không hiện Lít, Gam.
      */
     @Override
     protected Specification<Unit> extraFilters(ListParams params) {

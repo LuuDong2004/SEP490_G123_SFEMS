@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.security.user.repo.UserRepository;
 import com.g123.sfems.shared.security.JwtService;
@@ -26,8 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Tải lên tệp mẫu chưa điền (chỉ có dòng tiêu đề): lập lô có đủ các trang, trống dòng, để điền thẳng trên lưới. Lô chưa
- * có dòng nào thì không ghi được (lô danh mục rỗng có bật "ngừng mục" sẽ ngừng cả danh mục).
+ * Tải lên tệp mẫu chỉ có dòng tiêu đề: lô vẫn có đủ các trang để điền thẳng trên lưới, nhưng chưa có dòng nào thì không
+ * ghi được.
  */
 @SpringBootTest
 @Transactional
@@ -45,21 +46,27 @@ class EmptyUploadTest {
     @Autowired
     ObjectMapper json;
 
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     MockMvc mvc;
     String token;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
-        User user = users.findByUsernameOrEmail("thcs.canbo").orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo thcs.canbo");
+        String staff = TestAccounts.schoolStaff(jdbc);
+        User user = users.findByUsernameOrEmail(staff).orElse(null);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + staff);
         token = "Bearer " + jwt.issueAccessToken(user, Instant.now());
     }
 
     @Test
     void blankTemplateOpensAnEmptyGridAndCannotBeCommittedEmpty() throws Exception {
-        MockHttpServletResponse template = mvc.perform(get("/api/school/data_imports/template")
-                .header("Authorization", token)).andReturn().getResponse();
+        // Tệp mẫu của tài khoản trường điền sẵn dữ liệu của trường, nên lấy tệp mẫu chung bằng tài khoản Sở.
+        User so = users.findByUsernameOrEmail(TestAccounts.soSpecialist(jdbc)).orElseThrow();
+        MockHttpServletResponse template = mvc.perform(get("/api/so/data_imports/template")
+                .header("Authorization", "Bearer " + jwt.issueAccessToken(so, Instant.now()))).andReturn().getResponse();
         assertThat(template.getStatus()).isEqualTo(200);
 
         MockHttpServletResponse uploaded = mvc.perform(multipart("/api/school/data_imports")
@@ -71,7 +78,7 @@ class EmptyUploadTest {
         JsonNode batch = json.readTree(uploaded.getContentAsString());
         long id = batch.path("id").asLong();
         assertThat(batch.path("sheets").size()).as("đủ các trang của mẫu").isGreaterThan(1);
-        batch.path("sheets").forEach(sheet -> assertThat(sheet.path("total").asInt()).isZero());
+        batch.path("sheets").forEach(sheet -> assertThat(sheet.path("total").asInt()).as(sheet.path("sheet").asText()).isZero());
 
         MockHttpServletResponse refused = mvc.perform(post("/api/school/data_imports/" + id + "/commit")
                 .header("Authorization", token)).andReturn().getResponse();

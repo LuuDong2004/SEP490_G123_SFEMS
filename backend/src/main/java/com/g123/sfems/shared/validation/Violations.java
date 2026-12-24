@@ -8,8 +8,8 @@ final class Violations {
     }
 
     /**
-     * Thay câu mặc định bằng câu đã dựng sẵn. Nhãn có thể chứa ký tự mẫu của Bean Validation ({, }, $, \),
-     * nên thoát chúng trước khi đưa vào làm mẫu.
+     * Thay câu báo lỗi mặc định bằng {@code message}. Phải escape vì nhãn ô có thể chứa ký tự đặc biệt của mẫu Bean
+     * Validation ({, }, $, \).
      */
     static void replace(ConstraintValidatorContext context, String message) {
         context.disableDefaultConstraintViolation();

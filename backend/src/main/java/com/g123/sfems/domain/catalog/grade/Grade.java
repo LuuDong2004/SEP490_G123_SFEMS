@@ -9,11 +9,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/**
- * Khối lớp — Lớp 1 tới Lớp 12. Mỗi khối thuộc một cấp học.
- *
- * <p>Năm trường chung ở {@link CatalogEntity}; lớp này thêm hai trường riêng.
- */
+/** Khối lớp, từ Lớp 1 tới Lớp 12. Mỗi khối thuộc một cấp học. */
 @Entity
 @Table(name = "grades")
 public class Grade extends CatalogEntity {
@@ -23,12 +19,7 @@ public class Grade extends CatalogEntity {
     private String teachingCode;
 
     /**
-     * Cấp học. KHOÁ NGOẠI thật tới danh mục, không phải chuỗi mã như bản Jmix
-     * (ở đó cột này là chuỗi tự do). Cho phép rỗng.
-     *
-     * <p>{@code EAGER}: DTO được ánh xạ trong controller, sau khi transaction
-     * đã đóng ({@code open-in-view=false}), nên {@code LAZY} ở đây là
-     * {@code LazyInitializationException} ngay lần gọi đầu.
+     * Cấp học, có thể trống. {@code EAGER} vì DTO được dựng sau khi transaction đã đóng ({@code open-in-view=false}).
      */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "education_level_id")

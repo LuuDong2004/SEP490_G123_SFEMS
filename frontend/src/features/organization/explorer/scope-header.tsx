@@ -6,8 +6,8 @@ import type { BodyStats } from "@/features/organization/explorer/body-grid";
 import { KpiRow, type SchoolStats } from "@/features/organization/explorer/panels";
 
 /**
- * Thẻ đầu của trục trường học — tên phạm vi, số trường, cơ sở, khối nhà, phòng. Cùng thẻ (`KpiRow`) và cùng nguồn
- * (`/school_overview`) với Tổng quan các trường, cho các màn khác của nhóm Trường học (Danh sách trường).
+ * Thẻ đầu trang: tên phạm vi, số trường, cơ sở, khối nhà, phòng. Cùng thẻ `KpiRow` và nguồn `/school_overview` với
+ * màn Tổng quan.
  */
 export function SchoolScopeHeader() {
   const { result, query } = useCustom<{ totals: SchoolStats; total: number }>({

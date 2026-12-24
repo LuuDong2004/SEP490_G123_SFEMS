@@ -11,8 +11,8 @@ import org.springframework.data.repository.query.Param;
 public interface InventorySessionRepository extends SecuredRepository<InventorySession, Long> {
 
     /**
-     * Phiếu còn hiệu lực của MỘT trường cho MỘT đợt của cấp trên. Cố ý không qua phạm vi dòng: đây là
-     * phép kiểm trùng trước khi lập phiếu, phải thấy cả phiếu người gọi không đọc được.
+     * Phiếu còn hiệu lực của một trường trong một đợt. Không lọc phạm vi dòng vì dùng để kiểm trùng trước khi lập
+     * phiếu.
      */
     @Query("""
             select s from InventorySession s

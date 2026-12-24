@@ -11,6 +11,9 @@ import com.g123.sfems.domain.school.facility.Building;
 import com.g123.sfems.domain.school.facility.Room;
 import jakarta.persistence.FlushModeType;
 import java.math.BigDecimal;
+import java.time.Year;
+import java.time.ZoneId;
+import com.g123.sfems.module.school.base.SameName;
 import com.g123.sfems.module.catalog.base.CatalogSpecifications;
 import com.g123.sfems.module.catalog.base.dto.IdRef;
 import com.g123.sfems.module.organization.school.service.SchoolService;
@@ -55,6 +58,7 @@ public class BuildingService extends SchoolOwnedService<Building, BuildingReques
         item.setStructure(request.structure());
         requireSameSchool(item, item.getCampus(), "campus");
         requireSameSchool(item, item.getManagingStaff(), "managingStaff");
+        requireProfile(item, true, true, true);
     }
 
     @Override
@@ -91,6 +95,9 @@ public class BuildingService extends SchoolOwnedService<Building, BuildingReques
         }
         requireSameSchool(item, item.getCampus(), "campus");
         requireSameSchool(item, item.getManagingStaff(), "managingStaff");
+        // Chỉ kiểm ô vừa gửi, để bản ghi cũ chưa đúng luật vẫn sửa được các ô khác.
+        requireProfile(item, request.builtYear() != null, request.floorArea() != null,
+                request.name() != null || request.campus() != null || request.active() != null);
         Profile after = Profile.of(item);
         if (after.campus() != null && !after.campus().equals(before.campus())) {
             moveRooms(item);
@@ -98,7 +105,7 @@ public class BuildingService extends SchoolOwnedService<Building, BuildingReques
         cascadeStructure(item, before.structure());
     }
 
-    /** Các ô hiện trạng của khối nhà — so trước / sau khi sửa (đổi cơ sở, đổi kết cấu). */
+    /** Các ô hiện trạng của khối nhà, để so trước và sau khi sửa. */
     private record Profile(FacilityStructure structure, FacilityCondition condition, Integer floorCount,
             BigDecimal floorArea, Integer builtYear, Long campus) {
 
@@ -109,7 +116,23 @@ public class BuildingService extends SchoolOwnedService<Building, BuildingReques
         }
     }
 
-    /** Giảm số tầng: không còn hạng mục đang dùng nào ở tầng cao hơn (tầng 0 / trống = không giới hạn). */
+    /** Năm sử dụng không sau năm nay, diện tích sàn phải dương, tên không trùng trong cùng cơ sở. */
+    private void requireProfile(Building item, boolean year, boolean area, boolean name) {
+        int thisYear = Year.now(ZoneId.of("Asia/Ho_Chi_Minh")).getValue();
+        if (year && item.getBuiltYear() != null && item.getBuiltYear() > thisYear) {
+            throw new FieldValidationException("builtYear", "Năm đưa vào sử dụng không được sau năm nay");
+        }
+        if (area && item.getFloorArea() != null && item.getFloorArea().signum() <= 0) {
+            throw new FieldValidationException("floorArea", "Diện tích sàn phải lớn hơn 0");
+        }
+        if (name && item.getCampus() != null
+                && SameName.taken(entityManager(), Building.class, item, "campus", item.getCampus().getId())) {
+            throw new FieldValidationException("name",
+                    "Cơ sở đã có khối nhà tên \"%s\"".formatted(item.getName().trim()));
+        }
+    }
+
+    /** Không cho giảm số tầng khi còn hạng mục đang dùng ở tầng cao hơn. Số tầng 0 hoặc trống là không giới hạn. */
     private void requireFloorsFit(Building item, int floors) {
         if (floors <= 0 || item.getId() == null) {
             return;
@@ -133,10 +156,9 @@ public class BuildingService extends SchoolOwnedService<Building, BuildingReques
                 + (low == high ? String.valueOf(low) : low + "–" + high) + " — chuyển trước khi giảm số tầng");
     }
 
-    /** Khối nhà sang cơ sở khác: các hạng mục trong khối đi theo (cơ sở của phòng lấy theo khối nhà). */
     /**
-     * Kết cấu của phòng lấy theo khối nhà (trưởng nhóm, 12/11/2026): khối đổi kết cấu thì phòng của khối đang trống
-     * hoặc đang trùng kết cấu CŨ của khối đổi theo; phòng khai riêng (tầng cơi nới, phần thuê…) giữ nguyên.
+     * Khối nhà đổi kết cấu thì các phòng đang trống hoặc trùng kết cấu cũ đổi theo.
+     * Phòng đã khai kết cấu khác thì giữ nguyên.
      */
     private void cascadeStructure(Building item, FacilityStructure old) {
         FacilityStructure now = item.getStructure();
@@ -164,9 +186,7 @@ public class BuildingService extends SchoolOwnedService<Building, BuildingReques
         }
     }
 
-    /**
-     * Không xoá khối nhà còn hạng mục. Đã có trong phiếu kiểm kê thì giữ lại làm lịch sử.
-     */
+    /** Không xoá khối nhà còn hạng mục hoặc đã có trong phiếu kiểm kê. */
     @Override
     protected void beforeDelete(Building item) {
         long rooms = count("SELECT count(*) FROM rooms WHERE building_id = :id", item.getId());
@@ -185,15 +205,12 @@ public class BuildingService extends SchoolOwnedService<Building, BuildingReques
         return ((Number) entityManager().createNativeQuery(sql).setParameter("id", id).getSingleResult()).longValue();
     }
 
-    /** Lọc thêm: {@code campus.id}. */
     @Override
     protected Specification<Building> ownedFilters(ListParams params) {
         return CatalogSpecifications.<Building>referenceFilter(params, "campus");
     }
 
-    /**
-     * Ghi kết quả kiểm kê hạng mục CSVC vào hồ sơ: kết cấu / hiện trạng thấy thực tế (trống = giữ nguyên).
-     */
+    /** Ghi kết quả kiểm kê CSVC vào hồ sơ khối nhà. Ô null là giữ nguyên. */
     @Transactional
     public Building applyInventory(Long id, FacilityStructure structure, FacilityCondition condition) {
         Building item = getWritable(id);
@@ -214,7 +231,6 @@ public class BuildingService extends SchoolOwnedService<Building, BuildingReques
 
     private CampusScope campusScope;
 
-    /** Tiêm qua setter — phạm vi cơ sở (270), xem {@link CampusScope}. */
     @Autowired
     void setCampusScope(CampusScope campusScope) {
         this.campusScope = campusScope;

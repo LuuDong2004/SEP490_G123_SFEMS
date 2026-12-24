@@ -31,21 +31,10 @@ import java.util.TreeSet;
 import org.hibernate.annotations.DynamicUpdate;
 
 /**
- * An account that can sign in.
- *
- * <p>The password is only ever held as {@link #getPasswordHash()} and never
- * leaves this class in any other form: no DTO exposes it, and the service layer
- * only ever writes an already-encoded value into it.
- *
- * <p>Ba loại tài khoản ({@link UserType}) là ba lớp con JOINED (docs/kien-truc/11, theo khung qlvb-app):
- * {@code users} chỉ giữ phần đăng nhập (tên, mật khẩu, khoá, xác thực qua email, vai); phần riêng từng loại ở bảng con —
- * {@link SystemUser} ({@code user_systems}), {@link SoUser} ({@code user_sos}), {@link SchoolUser} ({@code user_schools}). Trường / cơ quan quản lý là cột NOT NULL, không
- * đổi được của bảng con: tài khoản Sở không có ô "trường" để đọc nhầm. {@code users.user_type} là cột phân loại.
- * Loại cố định từ lúc tạo — tạo bằng {@link #create}.
- *
- * <p>{@code @DynamicUpdate}: lưu chỉ ghi những cột đã đổi. Các bước đăng nhập ghi bộ đếm sai, mã email trong
- * giao dịch RIÊNG ({@code LoginGuard}, {@code EmailMfaService}); không có nó, lần lưu
- * {@code lastLoginAt} của giao dịch đăng nhập ghi đè cả hàng bằng bản trong bộ nhớ — mã email vừa dùng sống lại.
+ * Tài khoản đăng nhập. Bảng {@code users} giữ phần đăng nhập, phần riêng của từng loại ở ba lớp con
+ * {@link SystemUser}, {@link SoUser}, {@link SchoolUser}. Loại cố định từ lúc tạo, tạo bằng {@link #create}.
+ * {@code @DynamicUpdate} để chỉ ghi cột đã đổi: {@code LoginGuard} và {@code EmailMfaService} ghi trong giao dịch
+ * riêng, ghi cả hàng sẽ đè mất số lần sai và trạng thái mã email của chúng.
  */
 @Entity
 @DynamicUpdate
@@ -67,7 +56,7 @@ public abstract class User {
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
-    /** Lần đặt / đổi mật khẩu gần nhất — nhắc đổi định kỳ. Đặt cùng lúc với {@link #passwordHash}. */
+    /** Lần đặt / đổi mật khẩu gần nhất, dùng để nhắc đổi định kỳ. */
     @Column(name = "password_changed_at")
     private Instant passwordChangedAt;
 
@@ -78,9 +67,7 @@ public abstract class User {
     @Column(nullable = false, length = 32)
     private UserStatus status = UserStatus.ACTIVE;
 
-    // Eager: the list view renders the role badges on every row, and signing in
-    // needs the whole role graph to mint a token, so a lazy proxy here would
-    // only turn one query into N.
+    // EAGER: danh sách tài khoản hiện vai trên từng dòng, đăng nhập cần mọi quyền của mọi vai.
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "user_roles",
@@ -97,14 +84,14 @@ public abstract class User {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
-    /** Số lần nhập sai mã qua email liên tiếp; đủ 5 thì khoá nhập mã 5 phút ({@code mfaLockedUntil}). */
+    /** Số lần nhập sai mã email liên tiếp. Đủ 5 thì khoá nhập mã 5 phút ({@code mfaLockedUntil}). */
     @Column(name = "mfa_failed_attempts", nullable = false)
     private int mfaFailedAttempts;
 
     @Column(name = "mfa_locked_until")
     private Instant mfaLockedUntil;
 
-    /** Số lần sai mật khẩu liên tiếp; đủ 5 thì khoá tạm ({@code loginLockedUntil}) và đếm lại từ 0. */
+    /** Số lần sai mật khẩu liên tiếp. Đủ 5 thì khoá tạm ({@code loginLockedUntil}) và đếm lại từ 0. */
     @Column(name = "failed_login_count", nullable = false)
     private int failedLoginCount;
 
@@ -115,7 +102,7 @@ public abstract class User {
     @Column(name = "mfa_email", nullable = false)
     private boolean mfaEmail;
 
-    /** Băm SHA-256 của mã email đang chờ nhập — không bao giờ lưu mã. */
+    /** Băm SHA-256 của mã email đang chờ nhập, không lưu mã gốc. */
     @Column(name = "email_code_hash", length = 64)
     private String emailCodeHash;
 
@@ -194,8 +181,8 @@ public abstract class User {
     }
 
     /**
-     * Tài khoản mới đúng lớp của {@code type}, gắn đúng đơn vị của loại đó: SCHOOL cần {@code school}, SO cần
-     * {@code managingBody}, SYSTEM không cần gì. Đơn vị thừa / thiếu so với loại là lỗi lập trình — báo ngay.
+     * Tạo tài khoản đúng lớp của {@code type}: SCHOOL cần {@code school}, SO cần {@code managingBody}, SYSTEM không cần
+     * đơn vị. Thừa hoặc thiếu đơn vị thì ném lỗi.
      */
     public static User create(UserType type, String username, String email, String passwordHash, String fullName,
             UserStatus status, School school, DepartmentOfEducation managingBody) {
@@ -211,7 +198,7 @@ public abstract class User {
         };
     }
 
-    /** Loại tài khoản — cố định theo lớp con. */
+    /** Loại tài khoản, cố định theo lớp con. */
     public abstract UserType getUserType();
 
     protected User(String username, String email, String passwordHash, String fullName, UserStatus status) {
@@ -235,12 +222,7 @@ public abstract class User {
         updatedAt = Instant.now();
     }
 
-    /**
-     * Every permission code this user holds, from every role, de-duplicated.
-     *
-     * <p>This is what is stamped into the access token at login, which is why
-     * authorising a request never touches the database.
-     */
+    /** Mọi mã quyền của tài khoản, gộp từ các vai. */
     public Set<String> permissionCodes() {
         Set<String> codes = new TreeSet<>();
         for (Role role : roles) {
@@ -251,7 +233,7 @@ public abstract class User {
         return codes;
     }
 
-    /** Role codes, in the same shape and for the same reason as above. */
+    /** Mã các vai của tài khoản. */
     public Set<String> roleCodes() {
         Set<String> codes = new TreeSet<>();
         for (Role role : roles) {
@@ -260,7 +242,7 @@ public abstract class User {
         return codes;
     }
 
-    /** Only an active account may authenticate. */
+    /** Chỉ tài khoản đang hoạt động mới đăng nhập được. */
     public boolean canSignIn() {
         return status == UserStatus.ACTIVE;
     }
@@ -289,7 +271,7 @@ public abstract class User {
         return passwordHash;
     }
 
-    /** Takes an already-encoded hash; encoding is the service layer's job. */
+    /** Nhận mật khẩu đã băm, việc băm do service làm. */
     public Instant getPasswordChangedAt() {
         return passwordChangedAt;
     }
@@ -325,15 +307,13 @@ public abstract class User {
     }
 
     /**
-     * Trường của tài khoản — chỉ {@link SchoolUser} có, loại khác trả null. Dành cho chỗ phải đọc đơn vị của MỌI loại
-     * tài khoản (token, bộ đệm quyền, danh sách tài khoản); code chỉ làm việc với tài khoản trường dùng
-     * {@link SchoolUser#getSchool()}.
+     * Trường của tài khoản, chỉ {@link SchoolUser} có, loại khác trả {@code null}. Dùng khi phải xử lý mọi loại tài khoản.
      */
     public School schoolOrNull() {
         return null;
     }
 
-    /** Cơ quan quản lý (Sở) — chỉ {@link SoUser} có, loại khác trả null. */
+    /** Cơ quan quản lý, chỉ {@link SoUser} có, loại khác trả {@code null}. */
     public DepartmentOfEducation managingBodyOrNull() {
         return null;
     }

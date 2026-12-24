@@ -14,17 +14,12 @@ import {
   saveIdentity,
 } from "@/shared/api/session";
 
-/**
- * The REST data provider, with the bearer token attached to every request.
- *
- * The two ky hooks below are the whole of the authentication story for data
- * requests: no page, resource or hook ever sees a token.
- */
+/** Data provider REST của Refine. Token được gắn vào mọi yêu cầu ở các hook của ky bên dưới. */
 const SIGNAL_HEADER = "X-Client-Signal";
 const signals = new Map<string, AbortSignal>();
 let signalSeq = 0;
 
-/** Số lần tự gửi lại một request bị máy chủ hẹn (429) trước khi báo lỗi cho người dùng. */
+/** Số lần tự gửi lại khi backend trả 429. */
 const MAX_THROTTLE_RETRIES = 3;
 
 function sleep(ms: number, signal: AbortSignal) {
@@ -46,9 +41,8 @@ function warnThrottled() {
 }
 
 /**
- * `fetch` qua cổng (docs/kien-truc/11): viết lại địa chỉ API theo cổng của phiên — `/api/equipment` →
- * `/api/school/equipment` — ngay trước khi gửi, sau mọi hook. Một chỗ cho mọi lời gọi (Refine, `kyInstance`,
- * `useCustom`, gửi lại sau 401 / 429); màn hình không phải biết mình đang ở cổng nào.
+ * `fetch` theo cổng: đổi `/api/equipment` thành `/api/school/equipment` ngay trước khi gửi.
+ * Mọi lời gọi API đều đi qua đây nên màn hình không cần biết đang ở cổng nào.
  */
 export async function portalFetch(input: Request | string | URL, init?: RequestInit): Promise<Response> {
   if (!(input instanceof Request)) return fetch(withPortal(String(input)), init);
@@ -70,14 +64,10 @@ const base = createSimpleRestDataProvider({
   apiURL: API_URL,
   kyOptions: {
     fetch: portalFetch,
-    // ky retries failed requests by default. Retrying a 401 would race the
-    // refresh below and burn the rotated token; retrying a 409 or a 422 would
-    // repeat a write the server already rejected on purpose.
+    // Tắt gửi lại của ky. Gửi lại khi 401 sẽ chồng với việc làm mới token, gửi lại khi 409 hoặc 422
+    // thì lặp lệnh ghi đã bị từ chối.
     retry: 0,
-    // ky cắt mọi request ở 10 giây. Truy vấn gộp toàn ngành (trang chủ, chuẩn tối
-    // thiểu, tổng hợp trường) trên máy chủ yếu vượt mức đó dù vẫn chạy xong —
-    // người dùng thấy "Request timed out" còn kết quả thì không bao giờ về. Tải
-    // tệp (Excel, tệp đính kèm) đặt riêng `DOWNLOAD_TIMEOUT`.
+    // Mặc định của ky là 10 giây, không đủ cho các truy vấn tổng hợp toàn ngành. Tải tệp dùng `DOWNLOAD_TIMEOUT`.
     timeout: 60_000,
     hooks: {
       beforeRequest: [
@@ -88,9 +78,8 @@ const base = createSimpleRestDataProvider({
           }
         },
         /**
-         * Gắn tín hiệu huỷ của react-query vào request đọc của Refine (`withSignal` bên dưới gửi nó qua một header
-         * tạm, vì `@refinedev/rest` không chuyển `signal` cho ky). Rời màn / đổi tab thì request cũ bị huỷ ngay —
-         * trình duyệt chỉ mở vài kết nối tới một máy, request bỏ dở mà vẫn chạy thì request của tab mới phải xếp sau.
+         * Gắn tín hiệu huỷ của react-query vào yêu cầu đọc, để rời màn thì yêu cầu cũ dừng ngay.
+         * `@refinedev/rest` không chuyển `signal` cho ky nên `withSignal` gửi qua một header tạm.
          */
         (request) => {
           const id = request.headers.get(SIGNAL_HEADER);
@@ -104,13 +93,9 @@ const base = createSimpleRestDataProvider({
           return new Request(request, { headers, signal: signal ? AbortSignal.any([request.signal, signal]) : request.signal });
         },
         /**
-         * The simple-REST provider pins `Content-Type: application/json` on every
-         * request, and that header survives a `FormData` body — so every upload
-         * (attachments, equipment photos, imports) went out as "JSON" and the
-         * server answered 415. Rebuild the request without it and let the
-         * browser write `multipart/form-data` with its boundary. It runs LAST: ky
-         * stops at the first hook that returns a Request, so placed before the
-         * token hook it sent the upload unauthenticated and burned a refresh.
+         * Bỏ `Content-Type: application/json` khi gửi tệp để trình duyệt tự ghi `multipart/form-data`,
+         * nếu không backend trả 415.
+         * Phải đứng cuối vì ky dừng ở hook đầu tiên trả về Request, đứng trước thì tệp gửi đi thiếu token.
          */
         (request, options) => {
           if (!(options.body instanceof FormData)) return;
@@ -121,61 +106,49 @@ const base = createSimpleRestDataProvider({
       ],
       afterResponse: [
         /**
-         * Recovers from an expired access token without the user noticing.
-         *
-         * Access tokens last minutes, so an open dashboard hits this routinely.
-         * The request is replayed once with a fresh token; if the refresh
-         * fails, the 401 is returned unchanged and the auth provider's
-         * `onError` turns it into a sign-out.
-         *
-         * Only 401 is retried. A 403 means the token is valid and the
-         * permission is missing, which no amount of refreshing will change.
+         * Access token hết hạn (401) thì làm mới token rồi gửi lại một lần. Làm mới không được thì trả
+         * nguyên lỗi 401 để `authProvider.onError` đăng xuất. Lỗi 403 là thiếu quyền nên không gửi lại.
          */
         async (request, _options, response) => {
           if (response.status !== 401) {
             return response;
           }
 
-          // `refreshSession` de-duplicates concurrent callers, so the several
-          // list requests a dashboard fires in parallel share one refresh
-          // rather than each burning the rotated token in turn.
+          // Nhiều yêu cầu cùng gặp 401 thì dùng chung một lần làm mới.
           const accessToken = await refreshSession(API_URL);
           if (!accessToken) {
             clearSession();
             return response;
           }
 
-          // A fresh Request, because the original's body may already be
-          // consumed and its Authorization header still holds the dead token.
+          // Tạo Request mới vì bản cũ còn token hết hạn.
           const retried = request.clone();
           retried.headers.set("Authorization", `Bearer ${accessToken}`);
           return portalFetch(retried);
         },
 
         /**
-         * Máy chủ hẹn lại (429 — thao tác dồn dập, xem `RequestThrottle`): đợi đúng `Retry-After` rồi tự gửi lại,
-         * tối đa ba lần, người dùng chỉ thấy chậm một nhịp. Gửi lại an toàn cả với lệnh ghi: request bị hẹn chưa vào
-         * tới xử lý. Hết lượt mới để lỗi đi tiếp ("Thao tác quá nhanh…").
+         * Backend trả 429 thì đợi theo `Retry-After` rồi gửi lại, tối đa ba lần. Gửi lại lệnh ghi vẫn an toàn
+         * vì yêu cầu bị trả 429 chưa được xử lý.
          */
         async (request, _options, response) => {
           if (response.status !== 429) return response;
           let next = response;
           for (let n = 0; next.status === 429 && n < MAX_THROTTLE_RETRIES && !request.signal.aborted; n++) {
-            // Lần hẹn đầu tự đợi lặng lẽ — thường chỉ một nhịp, người dùng không nhận ra. Gửi lại vẫn bị hẹn
-            // (máy chủ bận thật) mới báo, và nhiều nhất một lần mỗi 30 giây.
+            // Lần đầu đợi lặng lẽ, từ lần thứ hai mới báo cho người dùng.
             if (n > 0) warnThrottled();
             const seconds = Number(next.headers.get("Retry-After")) || 1;
             await sleep(Math.min(seconds, 10) * 1000 + Math.random() * 300, request.signal);
             if (request.signal.aborted) break;
-            // Mỗi lần một bản sao mới: thân request chỉ đọc được một lần.
+            // Phần thân của yêu cầu chỉ đọc được một lần nên mỗi lần gửi phải dùng một bản sao.
             next = await portalFetch(request.clone());
           }
           return next;
         },
 
         /**
-         * Cổng Admin cách ly: máy chủ trả 403 `adminBlock: "mfa"` khi tài khoản quản trị không còn lớp thứ hai (vd. bị
-         * đặt lại trong lúc đang mở) — ghi lại danh tính rồi tải lại, giao diện chỉ còn màn bật xác thực qua email.
+         * Backend trả 403 `adminBlock: "mfa"` khi quản trị viên chưa bật xác thực qua email.
+         * Ghi lại vào danh tính rồi tải lại trang, khi đó chỉ còn màn bật xác thực.
          */
         async (_request, _options, response) => {
           if (response.status !== 403) return response;
@@ -189,24 +162,8 @@ const base = createSimpleRestDataProvider({
         },
 
         /**
-         * Notices when this account's permissions have moved.
-         *
-         * Every response carries `X-Auth-Version`, a stamp of what the server
-         * currently says this account may do. Comparing it against the stamp
-         * stored with the cached codes turns ordinary traffic into the
-         * notification channel: no polling, no held connection, no extra
-         * request while nothing changes.
-         *
-         * It catches every cause, not just this client's own edits — another
-         * administrator changing your role reaches you on your next request.
-         * That is why it replaced the earlier version of this hook, which
-         * guessed from the URL that a write to `users` or `roles` might have
-         * mattered: a guess that fired when nothing had changed and stayed
-         * silent when somebody else changed everything.
-         *
-         * Nothing is awaited. The response is already correct — the server
-         * enforced the real permissions when it answered — and all that is
-         * outstanding is bringing the menu into line.
+         * So `X-Auth-Version` trong mỗi phản hồi với bản đang lưu để biết quyền của tài khoản đã đổi chưa.
+         * Không cần chờ, vì chỉ để cập nhật menu.
          */
         async (_request, _options, response) => {
           reconcileAuthVersion(response.headers.get(AUTH_VERSION_HEADER), API_URL);
@@ -214,35 +171,16 @@ const base = createSimpleRestDataProvider({
         },
 
         /**
-         * Turns a non-2xx response into a thrown error.
-         *
-         * `@refinedev/rest` hard-codes `throwHttpErrors: false` on its ky
-         * instance — after spreading `kyOptions`, so it cannot be overridden —
-         * and then checks `response.ok` itself in `create`, `update`,
-         * `deleteOne`, `getMany` and `custom`. It does not check it in
-         * `getList` or `getOne`: those two pass the parsed body straight back
-         * as the data.
-         *
-         * So a 403 arrives at the page as `{status, message, errors}` wearing
-         * the shape of a record. The query reports success, no error
-         * notification is raised, `authProvider.onError` never runs — and the
-         * first `.map` or `for…of` over it takes the whole screen down. That
-         * is what a revoked `categories:read` did to the blog posts list.
-         *
-         * This hook runs last, so the 401 retry above has already had its turn
-         * and `X-Auth-Version` has already been read off the response. It
-         * throws Refine's `HttpError` shape, which is what `onError` and the
-         * notification provider already expect — and what the provider's own
-         * `transformError` produces on the paths that do check.
+         * Đổi phản hồi lỗi thành lỗi ném ra theo dạng `HttpError` của Refine. `@refinedev/rest` không kiểm
+         * `response.ok` trong `getList` và `getOne`, nên thiếu hook này thì màn hình nhận nội dung lỗi như
+         * dữ liệu và bị hỏng. Phải đứng cuối, sau bước gửi lại khi 401 và bước đọc `X-Auth-Version`.
          */
         async (_request, _options, response) => {
           if (response.ok) {
             return response;
           }
 
-          // Cloned because a body read here would otherwise be unavailable to
-          // anything that catches this, and tolerant of a non-JSON body: a
-          // proxy or a gateway can answer where `ApiExceptionHandler` did not.
+          // Đọc từ bản sao để nơi bắt lỗi vẫn đọc được nội dung. Proxy có thể trả về nội dung không phải JSON.
           const body = (await response
             .clone()
             .json()
@@ -263,12 +201,12 @@ const base = createSimpleRestDataProvider({
   },
 });
 
-/** Thời hạn cho một lần tải tệp (xuất Excel, tệp đính kèm) — dài hơn mặc định 60 giây. */
+/** Thời hạn cho một lần tải tệp (xuất Excel, tệp đính kèm). */
 export const DOWNLOAD_TIMEOUT = 180_000;
 
 type ReadParams = { meta?: { headers?: Record<string, string>; queryContext?: { signal?: AbortSignal } } & Record<string, unknown> };
 
-/** Gửi tín hiệu huỷ của react-query (`meta.queryContext.signal`) xuống ky qua header tạm `X-Client-Signal`. */
+/** Chuyển tín hiệu huỷ của react-query (`meta.queryContext.signal`) xuống ky qua header tạm `X-Client-Signal`. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- giữ nguyên chữ ký generic của từng hàm Refine
 function withSignal<F extends (params: any) => Promise<unknown>>(run: F): F {
   return (async (params: Parameters<F>[0]) => {
@@ -287,11 +225,27 @@ function withSignal<F extends (params: any) => Promise<unknown>>(run: F): F {
 
 export const kyInstance = base.kyInstance;
 
-/** Data provider của Refine: các lệnh ĐỌC mang tín hiệu huỷ — rời màn / chuyển tab thì request cũ dừng ngay. */
+type CustomParams = { method: string; headers?: Record<string, string> };
+
+/**
+ * Khai `Content-Type: application/json` cho lệnh `custom` có thân. `@refinedev/rest` không khai nên trình duyệt ghi
+ * `text/plain` và Spring trả 415. Nơi gọi đã khai thì giữ nguyên.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- giữ nguyên chữ ký generic của hàm Refine
+function withJsonBody<F extends (params: any) => Promise<unknown>>(run: F): F {
+  return (async (params: Parameters<F>[0]) => {
+    const p = params as CustomParams;
+    if (!["post", "put", "patch"].includes(p.method)) return run(params);
+    const declared = Object.keys(p.headers ?? {}).some((k) => k.toLowerCase() === "content-type");
+    return run(declared ? params : { ...params, headers: { ...p.headers, "Content-Type": "application/json" } });
+  }) as F;
+}
+
+/** Data provider của Refine, các lệnh đọc có tín hiệu huỷ khi rời màn. */
 export const dataProvider = {
   ...base.dataProvider,
   getList: withSignal(base.dataProvider.getList),
   getOne: withSignal(base.dataProvider.getOne),
   getMany: base.dataProvider.getMany && withSignal(base.dataProvider.getMany),
-  custom: base.dataProvider.custom && withSignal(base.dataProvider.custom),
+  custom: base.dataProvider.custom && withSignal(withJsonBody(base.dataProvider.custom)),
 } as DataProvider;

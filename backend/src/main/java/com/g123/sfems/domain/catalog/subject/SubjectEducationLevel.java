@@ -12,26 +12,18 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * Một môn học được dạy ở một cấp học, và ở cấp đó nó là bắt buộc hay tự chọn.
- *
- * <p>Là dòng con của {@link Subject}, không phải resource riêng: nó không có
- * màn hình, không có endpoint, và chỉ được tạo/xoá qua môn học cha. Một môn
- * chỉ xuất hiện MỘT lần ở mỗi cấp — database giữ điều đó bằng unique
- * {@code (subject_id, education_level_id)}.
+ * Một môn học ở một cấp học, kèm loại bắt buộc hay tự chọn. Dòng con của {@link Subject}, chỉ sửa qua môn học.
+ * Mỗi môn chỉ có một dòng ở mỗi cấp (unique {@code (subject_id, education_level_id)}).
  */
 @Entity
 @Table(name = "subject_education_levels")
 public class SubjectEducationLevel extends BaseEntity {
 
-    /**
-     * Môn học cha. {@code LAZY} được, khác với các tham chiếu khác: không DTO nào
-     * đọc ngược từ dòng con lên cha, và đọc cha lúc nạp con chỉ tạo vòng lặp.
-     */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "subject_id", nullable = false)
     private Subject subject;
 
-    /** {@code EAGER}: DTO đọc nó sau khi transaction đã đóng. */
+    /** {@code EAGER} vì DTO đọc sau khi transaction đã đóng. */
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "education_level_id", nullable = false)
     private EducationLevel educationLevel;

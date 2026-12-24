@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- bản ghi thiết bị đến từ bộ màn danh mục chung, kiểu `any` như `CatalogExtra.show`. */
 import { useQuery } from "@tanstack/react-query";
 import {
-  BookCheck, CircleCheck, FileText, History, LayoutList, MapPin, Paperclip, School, UserRound,
+  BookCheck, CircleAlert, CircleCheck, FileText, History, LayoutList, MapPin, Paperclip, School, UserRound,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -25,35 +25,39 @@ import { EquipmentStandardCard, EquipmentStandardMini, EquipmentStandardSummary 
 
 type FieldItem = { label: string; value: ReactNode };
 
-/** Ba cột thông tin ở tab Tổng quan. Tên, trạng thái, trường, vị trí, người quản lý đã ở thẻ trái / dải ô. */
+/** Ba cột thông tin ở tab Tổng quan. */
 const GROUPS: { title: string; labels: string[] }[] = [
   { title: "Phân loại", labels: ["Thiết bị", "Môn học", "Dạng thiết bị", "Loại", "Phân loại kế toán", "Số lượng", "Mã cũ"] },
   {
     title: "Nguồn gốc và giá trị",
-    labels: ["Nguồn gốc", "Nhà cung cấp", "Số hoá đơn", "Ngày hoá đơn", "Nguồn hình thành", "Hình thức mua sắm",
+    labels: ["Nhà cung cấp", "Số hoá đơn", "Ngày hoá đơn", "Nguồn hình thành", "Hình thức mua sắm",
       "Nguồn kinh phí", "Ngày tiếp nhận", "Ngày mua", "Nguyên giá"],
   },
-  { title: "Kỹ thuật, bảo hành", labels: ["Số serial", "Model", "Hãng sản xuất", "Thông số kỹ thuật", "Năm sản xuất / sử dụng", "Hết hạn bảo hành", "Bảo hành sau sửa chữa"] },
+  {
+    title: "Kỹ thuật, bảo hành",
+    labels: ["Số serial", "Model", "Hãng sản xuất", "Thông số kỹ thuật", "Năm sản xuất", "Năm đưa vào sử dụng", "Hết hạn bảo hành"],
+  },
 ];
-const HEAD = ["Trạng thái", "Hồ sơ", "Trường", "Phòng", "Người quản lý", "Tình trạng", "Giá trị còn lại"];
-/** "Thiết bị" ở đây là mục trong danh mục, không phải tên của cái đang xem. */
+/** Các mục đã có ở thẻ trái hoặc dải ô đầu hồ sơ, không lặp lại ở Tổng quan. */
+const HEAD = ["Trạng thái", "Hồ sơ", "Trường", "Phòng", "Người quản lý", "Tình trạng", "Nguồn gốc"];
+/** "Thiết bị" ở đây là mục trong danh mục, không phải tên của thiết bị đang xem. */
 const SHOWN_AS: Record<string, string> = { "Thiết bị": "DM thiết bị" };
 
-/** Ô chưa khai: chỉ có "—", "/", khoảng trắng (vd. "— / —"). */
+/** Ô chưa khai: chỉ có "—", "/", khoảng trắng. */
 const isEmpty = (v: ReactNode) => v == null || v === "" || (typeof v === "string" && /^[\s—/-]*$/.test(v));
 
 type Tab = "overview" | "history" | "standard" | "files";
 
 /**
- * Hồ sơ một thiết bị (phương án AB-1, trưởng nhóm chọn 13/11/2026), vừa một màn: thẻ trái cố định (ảnh, tên, mã,
- * trạng thái, tình trạng, hồ sơ chuẩn, mã QR), bên phải dải năm ô hay tra và tab Tổng quan / Lịch sử /
- * Chuẩn tối thiểu / Tệp. Tổng quan: ba cột thông tin, ô chưa khai gom một dòng, rồi ba thẻ Hoạt động gần đây /
- * Chuẩn tối thiểu / Tệp đính kèm lấp phần còn lại.
+ * Hồ sơ một thiết bị: thẻ trái (ảnh, tên, mã, trạng thái, mã QR), dải ô thông tin chính và các tab Tổng quan, Lịch
+ * sử, Chuẩn tối thiểu, Tệp.
  */
 export function EquipmentDetail({ record: r, fields }: { record: any; fields: FieldItem[] }) {
   const [tab, setTab] = useState<Tab>("overview");
   const by = new Map(fields.map((f) => [f.label, f]));
   const used = new Set([...HEAD, ...GROUPS.flatMap((g) => g.labels)]);
+  // Tên thiết bị trùng tên danh mục thì bỏ dòng "DM thiết bị".
+  if (r.catalog?.name && r.catalog.name.trim() === String(r.name ?? "").trim()) by.delete("Thiết bị");
   const rest = fields.filter((f) => !used.has(f.label));
   const canWrite = canWriteRecord("equipment", r);
   const gone = OFF_BOOK_STATUSES.includes(r?.status);
@@ -100,7 +104,7 @@ export function EquipmentDetail({ record: r, fields }: { record: any; fields: Fi
                           {g.items.map((f) => (
                             <div key={f.label} className="contents">
                               <dt className="text-muted-foreground text-sm">{SHOWN_AS[f.label] ?? f.label}:</dt>
-                              {/* Ô chưa khai đứng đúng chỗ của nó, chữ nhạt; bấm vào là sang trang Sửa để bổ sung. */}
+                              {/* Ô chưa khai là liên kết sang trang Sửa để bổ sung. */}
                               {isEmpty(f.value) ? (
                                 <dd className="text-sm">
                                   {canWrite && !gone ? (
@@ -118,24 +122,20 @@ export function EquipmentDetail({ record: r, fields }: { record: any; fields: Fi
                 </div>
                 {r.note ? <p className="mt-4 text-sm"><span className="text-muted-foreground">Ghi chú: </span>{r.note}</p> : null}
 
-                {/* Ba thẻ lấp phần còn lại của khung — không để một khoảng trắng dưới thông tin. */}
                 <div className="mt-5 grid min-h-[13rem] flex-1 gap-4 border-t pt-5 lg:grid-cols-3">
                   <MiniCard icon={<History />} title="Hoạt động gần đây"
                     action={<button type="button" onClick={() => setTab("history")} className="text-primary text-sm font-medium hover:underline">Xem tất cả</button>}>
                     <RecentHistory equipmentId={r.id} />
                   </MiniCard>
-                  <MiniCard icon={<BookCheck />} title="Chuẩn tối thiểu">
+                  <MiniCard icon={<BookCheck />} title="Chuẩn tối thiểu"
+                    action={r.catalog?.id ? <button type="button" onClick={() => setTab("standard")} className="text-primary text-sm font-medium hover:underline">Chi tiết</button> : undefined}>
                     {r.catalog?.id ? <EquipmentStandardMini equipmentId={r.id} /> : (
-                      <p className="text-muted-foreground text-sm">Thiết bị ngoài danh mục, không tính đủ hay thiếu.</p>
+                      <p className="text-muted-foreground text-sm">Thiết bị ngoài danh mục (trường tự thêm). Không có định mức, không tính đủ hay thiếu.</p>
                     )}
                   </MiniCard>
-                  <MiniCard icon={<Paperclip />} title="Tệp đính kèm"
-                    action={<button type="button" onClick={() => setTab("files")} className="text-primary text-sm font-medium hover:underline">Mở</button>}>
-                    <p className="text-muted-foreground text-sm">
-                      Ảnh thiết bị, hồ sơ kỹ thuật, phiếu bảo hành{r.intakeDocument?.lineId ? ", hoá đơn của phiếu ghi tăng" : ""}.
-                      {canWrite && !gone ? <> Thêm hoặc xoá khi bấm <Link to={`/equipment/edit/${r.id}`} className="text-primary font-medium hover:underline">Sửa</Link>.</> : null}
-                    </p>
-                  </MiniCard>
+                  {/* Chỉ xem và tải tệp. Thêm, xoá ở trang Sửa. */}
+                  <AttachmentsPanel resource="equipment" recordId={r.id} canWrite={false} compact className="h-full"
+                    description="Ảnh thiết bị, hồ sơ kỹ thuật, phiếu bảo hành." />
                 </div>
               </>
             ) : null}
@@ -146,7 +146,6 @@ export function EquipmentDetail({ record: r, fields }: { record: any; fields: Fi
 
             {tab === "files" ? (
               <div className="grid items-stretch gap-4 lg:grid-cols-2">
-                {/* Hai thẻ cùng hàng cao bằng nhau (`items-stretch`): thẻ ít tệp không thấp lệch so với thẻ bên cạnh. */}
                 {r.intakeDocument?.documentId || r.intakeDocument?.lineId ? (
                   <AttachmentsPanel
                     resource={r.intakeDocument.documentId ? "equipment_intake_documents" : "equipment_intake_lines"}
@@ -174,7 +173,7 @@ export function EquipmentDetail({ record: r, fields }: { record: any; fields: Fi
   );
 }
 
-/** Thẻ trái: ảnh (bấm để thêm / đổi), tên, mã + nút mã QR, chip trạng thái. Giờ tạo / sửa xem ở tab Lịch sử. */
+/** Thẻ trái: ảnh, tên, mã và nút mã QR, trạng thái. */
 function SummaryCard({ r, by, canWrite }: { r: any; by: Map<string, FieldItem>; canWrite: boolean }) {
   return (
     <Card className="flex min-h-0 flex-col gap-0 overflow-hidden py-0">
@@ -193,9 +192,23 @@ function SummaryCard({ r, by, canWrite }: { r: any; by: Map<string, FieldItem>; 
               Tình trạng: {EQUIPMENT_CONDITION_LABELS[r.condition] ?? "Chưa đánh giá"}
             </Badge>
             {r.profileComplete === false ? (
-              <Badge variant="warning" title={(r.missingProfile ?? []).length ? `Thiếu: ${r.missingProfile.join(", ")}` : undefined}>Hồ sơ chưa chuẩn</Badge>
+              <Badge variant="warning">Hồ sơ chưa chuẩn</Badge>
             ) : <Badge variant="success">Hồ sơ chuẩn</Badge>}
           </div>
+          {/* Hồ sơ chưa chuẩn thì ghi rõ còn thiếu gì. */}
+          {r.profileComplete === false && (r.missingProfile ?? []).length > 0 ? (
+            <div className="mt-3 text-sm">
+              <p className="text-warning-text font-medium">Hồ sơ còn thiếu</p>
+              <ul className="mt-1.5 space-y-1">
+                {(r.missingProfile as string[]).map((m) => (
+                  <li key={m} className="flex items-start gap-1.5">
+                    <CircleAlert className="text-warning-text mt-0.5 size-3.5 shrink-0" />
+                    <span className="block first-letter:uppercase">{m}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
       </div>
     </Card>
@@ -203,14 +216,14 @@ function SummaryCard({ r, by, canWrite }: { r: any; by: Map<string, FieldItem>; 
 }
 
 /**
- * Dải năm ô đầu hồ sơ: Trường / Vị trí / Người quản lý / Phiếu ghi tăng / Chuẩn tối thiểu — dùng chung cho màn xem và màn
- * sửa (`EquipmentFormBody`). Vị trí, người quản lý đổi qua phiếu; hồ sơ chưa xếp chỗ / chưa giao thì màn sửa truyền ô
- * chọn vào `roomSlot` / `managerSlot` để khai lần đầu.
+ * Dải ô đầu hồ sơ: trường, vị trí, người quản lý, phiếu ghi tăng, chuẩn tối thiểu. Dùng cho màn xem và màn sửa
+ * (`EquipmentFormBody`).
+ * Hồ sơ chưa xếp chỗ, chưa giao thì màn sửa truyền ô chọn vào `roomSlot`, `managerSlot`.
  */
 export function EquipmentStats({ r, roomSlot, managerSlot }: { r: any; roomSlot?: ReactNode; managerSlot?: ReactNode }) {
   return (
     <dl className="grid shrink-0 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      <Stat icon={<School />} label="Trường">{r.school?.name ?? "—"}</Stat>
+      <Stat icon={<School />} label="Trường">{r.school?.name ?? <span className="text-muted-foreground font-normal">Chưa gắn trường</span>}</Stat>
       <Stat icon={<MapPin />} label="Vị trí">
         {r.room?.name ?? roomSlot ?? <span className="text-muted-foreground font-normal">Chưa xếp chỗ</span>}
       </Stat>
@@ -222,7 +235,7 @@ export function EquipmentStats({ r, roomSlot, managerSlot }: { r: any; roomSlot?
           <Link to={`/equipment-intakes/show/${r.intake.id}`} className="text-primary font-mono text-[0.8125rem] hover:underline">
             {r.intake.code ?? "Phiếu nháp"}
           </Link>
-        ) : <span className="text-muted-foreground font-normal">Khai đầu kỳ</span>}
+        ) : <span className="text-muted-foreground font-normal">Nhập ban đầu</span>}
       </Stat>
       <Stat icon={<CircleCheck />} label="Chuẩn tối thiểu">
         {r.catalog?.id ? <EquipmentStandardSummary equipmentId={r.id} /> : <span className="text-muted-foreground font-normal">Ngoài danh mục</span>}
@@ -231,7 +244,7 @@ export function EquipmentStats({ r, roomSlot, managerSlot }: { r: any; roomSlot?
   );
 }
 
-/** Một ô của dải năm ô: biểu tượng + nhãn có dấu hai chấm (+ nút nhỏ bên phải), giá trị một dòng. */
+/** Một ô của dải: biểu tượng, nhãn, giá trị. */
 function Stat({ icon, label, action, children }: { icon: ReactNode; label: string; action?: ReactNode; children: ReactNode }) {
   return (
     <div className="bg-card shadow-e1 min-w-0 rounded-xl border px-3.5 py-2.5">
@@ -256,14 +269,14 @@ function MiniCard({ icon, title, action, children }: { icon: ReactNode; title: s
   );
 }
 
-/** Ba mục lịch sử mới nhất — cùng khoá truy vấn với tab Lịch sử nên không gọi máy chủ hai lần. */
+/** Năm mục lịch sử mới nhất. Cùng khoá truy vấn với tab Lịch sử nên không gọi API hai lần. */
 function RecentHistory({ equipmentId }: { equipmentId: number }) {
   const { data, isLoading } = useQuery({
     queryKey: ["equipment_history", equipmentId],
     queryFn: ({ signal }) => kyInstance.get(`equipment/${equipmentId}/history`, { signal }).json<EquipmentHistoryRow[]>(),
   });
   if (isLoading) return <LoadingText />;
-  const rows = (Array.isArray(data) ? data : []).slice(0, 3);
+  const rows = (Array.isArray(data) ? data : []).slice(0, 5);
   if (!rows.length) return <p className="text-muted-foreground text-sm">Chưa có thay đổi nào được ghi lại.</p>;
   return (
     <ol className="space-y-3">
@@ -280,7 +293,7 @@ function RecentHistory({ equipmentId }: { equipmentId: number }) {
                   <> · {route && h.voucherId ? (
                     <Link to={`${route}/show/${h.voucherId}`} className="text-primary font-mono hover:underline">{h.voucherCode}</Link>
                   ) : <span className="font-mono">{h.voucherCode}</span>}</>
-                ) : h.fromValue || h.toValue ? <> · {h.fromValue ?? "—"} → {h.toValue ?? "—"}</> : null}
+                ) : h.fromValue || h.toValue ? <> · {h.fromValue ?? "trống"} → {h.toValue ?? "trống"}</> : null}
               </div>
             </div>
           </li>
@@ -290,7 +303,7 @@ function RecentHistory({ equipmentId }: { equipmentId: number }) {
   );
 }
 
-/** Dưới form Sửa: nơi thêm / xoá tệp đính kèm và ảnh thiết bị. */
+/** Phần dưới form Sửa: thêm, xoá tệp đính kèm và ảnh thiết bị. */
 export function EquipmentEditBelow({ record: r }: { record: any }) {
   return (
     <AttachmentsPanel

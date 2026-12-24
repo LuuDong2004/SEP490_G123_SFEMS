@@ -18,14 +18,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Map;
 
-/** Payload tạo thiết bị. Mã giữ nguyên mã gợi ý thì chốt số của bộ đếm. */
+/** Body tạo thiết bị. */
 public record EquipmentRequest(
-        @NotBlank(message = "Mã thiết bị là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập mã thiết bị")
         @Text(value = FieldRule.CODE, label = "Mã thiết bị")
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên thiết bị", max = 200, min = 2)
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
@@ -33,7 +32,7 @@ public record EquipmentRequest(
         @Text(value = FieldRule.NOTE, label = "Ghi chú")
         String note,
         IdRef school,
-        @NotNull(message = "Chọn nhóm thiết bị")
+        @NotNull(message = "Vui lòng chọn thiết bị trong danh mục")
         IdRef catalog,
         PhysicalDigitalType physicalOrDigital,
         AssetCategory assetCategory,
@@ -43,8 +42,6 @@ public record EquipmentRequest(
         String model,
         @Text(value = FieldRule.SHORT_TEXT, label = "Hãng sản xuất", max = 100)
         String manufacturer,
-        @Text(value = FieldRule.NOTE, label = "Thông tin khác")
-        String otherInfo,
         IdRef unit,
         @Positive(message = "Số lượng phải lớn hơn 0")
         @Num(value = NumberRule.DECIMAL_QUANTITY, label = "Số lượng")
@@ -62,17 +59,13 @@ public record EquipmentRequest(
         LocalDate purchaseDate,
         @Num(value = NumberRule.MONEY, label = "Nguyên giá")
         BigDecimal originalValue,
-        @Num(value = NumberRule.MONEY, label = "Giá trị còn lại")
-        BigDecimal remainingValue,
         @DateValue(value = DateRule.ANY, label = "Hạn bảo hành")
         LocalDate warrantyExpiry,
-        // Hạn sử dụng — chỉ vật tư tiêu hao, hoá chất.
+        // Chỉ dùng cho vật tư tiêu hao, hoá chất.
         @DateValue(value = DateRule.ANY, label = "Hạn sử dụng")
         LocalDate expiryDate,
         IdRef room,
         IdRef manager,
         EquipmentCondition condition,
-        AssetStatus status,
-        IdRef config,
-        Map<String, String> specs) implements SchoolOwnedInput {
+        AssetStatus status) implements SchoolOwnedInput {
 }

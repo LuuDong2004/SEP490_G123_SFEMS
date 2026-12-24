@@ -12,20 +12,15 @@ import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Báo cáo của một năm học ĐÃ QUA: thiết bị dựng lại tại ngày cắt (hết ngày kết thúc năm học) — cùng quy tắc với chuẩn
- * tối thiểu theo năm ({@code YearAdequacyService}, docs/du-lieu-theo-nam-hoc.md).
- *
- * <ul>
- *   <li>Có trên sổ từ ngày sớm hơn giữa ngày ghi tăng (không có thì ngày nhập vào hệ thống) và ngày tiếp nhận.</li>
- *   <li>Trạng thái, tình trạng = giá trị TRƯỚC lần đổi đầu tiên sau ngày cắt; chưa đổi lần nào thì như hiện tại.</li>
- *   <li>Chỗ để, người quản lý: như hiện tại.</li>
- * </ul>
+ * Dựng lại thiết bị tại cuối một năm học đã qua, cùng quy tắc với {@code YearAdequacyService}.
+ * Ngày vào sổ là ngày sớm hơn giữa ngày ghi tăng và ngày tiếp nhận. Trạng thái, tình trạng lấy giá trị trước lần đổi
+ * đầu tiên sau ngày cắt. Chỗ để và người quản lý lấy theo hiện tại.
  */
 class ReportYear {
 
-    /** Báo cáo dựng lại được theo năm học. */
+    /** Các báo cáo xem được theo năm học đã qua. */
     static final Set<String> REPORTS = Set.of("equipment-by-school", "equipment-by-catalog", "equipment-by-status",
-            "equipment-by-condition", "equipment-list", "equipment-ledger", "adequacy");
+            "equipment-by-condition", "equipment-ledger", "adequacy");
 
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -41,7 +36,7 @@ class ReportYear {
         this.jdbc = jdbc;
     }
 
-    /** Năm học áp dụng: id gửi lên khi báo cáo theo năm và năm đó ĐÃ QUA; không thì trống (số hiện tại). */
+    /** Trả id năm học khi báo cáo theo năm và năm đó đã qua, còn lại trả null (số hiện tại). */
     Long past(String report, Long yearId) {
         if (yearId == null || !REPORTS.contains(report)) {
             return null;
@@ -50,7 +45,7 @@ class ReportYear {
                 Long.class, yearId, LocalDate.now(VN)).stream().findFirst().orElse(null);
     }
 
-    /** Bảng thiết bị (chưa có bí danh): bảng gốc, hoặc bảng dựng lại tại ngày cắt. */
+    /** Bảng thiết bị gốc, hoặc câu con dựng lại tại ngày cắt. Chưa kèm bí danh. */
     String equipment(Long yearId) {
         if (yearId == null) {
             return "equipment";
@@ -65,7 +60,7 @@ class ReportYear {
             condition.append(" WHEN '").append(EquipmentLifecycle.conditionLabel(c)).append("' THEN '").append(c.name()).append("'");
         }
         return "(SELECT e0.id, e0.school_id, e0.catalog_id, e0.code, e0.name, e0.room_id, e0.manager_id, e0.unit_id,"
-                + " e0.quantity, e0.received_date, e0.original_value, e0.remaining_value, e0.origin_source_id,"
+                + " e0.quantity, e0.received_date, e0.original_value, e0.origin_source_id,"
                 + " e0.intake_line_id, e0.asset_category, "
                 + before("status", status + " END", cut) + " AS status, "
                 + before("condition", condition + " END", cut) + " AS condition"
@@ -77,7 +72,7 @@ class ReportYear {
                 + field + "' AND h.created_at >= " + cut + " ORDER BY h.created_at, h.id LIMIT 1), e0." + field + ")";
     }
 
-    /** Nhãn phụ đề: cuối năm học nào, và bao nhiêu thiết bị không xếp được vào năm vì thiếu ngày tiếp nhận. */
+    /** Nhãn phụ đề: ngày tính đến và số thiết bị bị bỏ ra vì thiếu ngày tiếp nhận. */
     List<String> labels(Long yearId, String scope) {
         List<String> out = new ArrayList<>();
         out.add(jdbc.queryForObject("SELECT name FROM school_years WHERE id = ?", String.class, yearId)
@@ -94,8 +89,9 @@ class ReportYear {
         return jdbc.queryForObject("SELECT end_date FROM school_years WHERE id = ?", LocalDate.class, yearId);
     }
 
-    /** Ngày cắt, dạng hằng SQL — dựng từ ngày trong CSDL, không từ chữ người dùng gửi. */
-    private String cut(Long yearId) {
-        return "TIMESTAMPTZ '" + end(yearId).plusDays(1).atStartOfDay(VN).toOffsetDateTime() + "'";
+    /** Ngày cắt: 0 giờ ngày sau ngày kết thúc năm học, giờ Việt Nam. Chỉ ghép id số vào câu SQL. */
+    private static String cut(Long yearId) {
+        return "((SELECT y.end_date + 1 FROM school_years y WHERE y.id = " + yearId.longValue()
+                + ")::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')";
     }
 }

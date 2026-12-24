@@ -3,6 +3,7 @@ package com.g123.sfems.module.security.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.SchoolUser;
 import com.g123.sfems.domain.security.user.SoUser;
 import com.g123.sfems.domain.security.user.SystemUser;
@@ -34,9 +35,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tài khoản tách theo loại thành bảng con (docs/kien-truc/11, changelog 232 / 233): mỗi loại đúng lớp, đúng bảng;
- * đơn vị công tác không đổi được; ô của loại khác bị từ chối; quản trị cấp cao mới quản lý được quản trị khác; CSDL
- * tự chặn tài khoản Sở gắn vào UBND. Chạy trong giao dịch, lùi hết sau mỗi test.
+ * Tài khoản tách theo loại thành bảng con: mỗi loại đúng lớp, đúng bảng, trường của tài khoản không đổi được, ô của
+ * loại khác bị từ chối, chỉ quản trị cấp cao quản lý được quản trị khác.
  */
 @SpringBootTest
 @Transactional
@@ -57,6 +57,15 @@ class UserSubtypeTest {
     @Autowired
     JwtDecoder decoder;
 
+    String staff;
+    String soLeader;
+
+    @org.junit.jupiter.api.BeforeEach
+    void pickAccounts() {
+        staff = TestAccounts.schoolStaff(jdbc);
+        soLeader = TestAccounts.soLeader(jdbc);
+    }
+
     @AfterEach
     void signOut() {
         SecurityContextHolder.clearContext();
@@ -64,12 +73,12 @@ class UserSubtypeTest {
 
     @Test
     void everyAccountLoadsAsItsOwnSubclass() {
-        assertThat(demo("thcs.canbo")).isInstanceOf(SchoolUser.class);
-        assertThat(demo("so.lanhdao")).isInstanceOf(SoUser.class);
+        assertThat(demo(staff)).isInstanceOf(SchoolUser.class);
+        assertThat(demo(soLeader)).isInstanceOf(SoUser.class);
         assertThat(demo("admin")).isInstanceOf(SystemUser.class);
-        assertThat(((SoUser) demo("so.lanhdao")).getPosition()).isEqualTo(UserPosition.LEADER);
-        assertThat(((SchoolUser) demo("thcs.canbo")).getPosition()).isEqualTo(UserPosition.STAFF);
-        assertThat(((SchoolUser) demo("thcs.canbo")).getSchool()).isNotNull();
+        assertThat(((SoUser) demo(soLeader)).getPosition()).isEqualTo(UserPosition.LEADER);
+        assertThat(((SchoolUser) demo(staff)).getPosition()).isEqualTo(UserPosition.STAFF);
+        assertThat(((SchoolUser) demo(staff)).getSchool()).isNotNull();
     }
 
     @Test
@@ -84,18 +93,18 @@ class UserSubtypeTest {
 
     @Test
     void schoolOfAnAccountCannotChange() {
-        SchoolUser member = (SchoolUser) demo("thcs.canbo");
+        SchoolUser member = (SchoolUser) demo(staff);
         Long other = jdbc.queryForObject("SELECT min(id) FROM schools WHERE id <> ?", Long.class,
                 member.getSchool().getId());
         assertThatThrownBy(() -> service.update(member.getId(), patch(new SchoolRef(other), null)))
                 .isInstanceOf(FieldValidationException.class);
-        // Gửi lại đúng trường đang có thì không phải đổi.
+        // Gửi lại đúng trường đang có thì không tính là đổi.
         service.update(member.getId(), patch(new SchoolRef(member.getSchool().getId()), null));
     }
 
     @Test
     void profileFieldOfAnotherTypeIsRejected() {
-        User member = demo("thcs.canbo");
+        User member = demo(staff);
         signIn("admin");
         assertThatThrownBy(() -> service.update(member.getId(),
                 patch(null, new UserProfileRequest(null, null, null, true, null))))
@@ -149,7 +158,7 @@ class UserSubtypeTest {
 
     private User demo(String username) {
         User user = users.findByUsernameOrEmail(username).orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo " + username);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);
         return user;
     }
 

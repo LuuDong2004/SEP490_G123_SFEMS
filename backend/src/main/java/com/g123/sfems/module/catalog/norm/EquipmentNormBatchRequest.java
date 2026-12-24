@@ -6,10 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
-/**
- * {@code PATCH /api/equipment_norms/batch} — sửa nhiều dòng một lần (màn Ma trận định mức: đổi "tính
- * theo" cho cả trăm dòng). Mỗi mục là id + đúng payload sửa một dòng.
- */
+/** Payload sửa nhiều dòng một lần ở màn Ma trận định mức. Mỗi mục là id và payload sửa của dòng đó. */
 public record EquipmentNormBatchRequest(
         @NotEmpty(message = "Chưa có dòng nào để lưu")
         @Size(max = 1000, message = "Mỗi lần lưu tối đa 1000 dòng")

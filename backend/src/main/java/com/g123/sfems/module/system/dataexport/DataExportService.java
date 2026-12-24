@@ -24,39 +24,26 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Xuất TOÀN BỘ dữ liệu nghiệp vụ trong phạm vi người xuất: một tệp .zip, mỗi
- * bảng một tệp .xlsx, mọi cột như trong cơ sở dữ liệu.
+ * Xuất toàn bộ dữ liệu nghiệp vụ trong phạm vi người xuất ({@link VisibleSchools}): một tệp .zip, mỗi bảng một tệp .xlsx,
+ * giữ tên cột và giá trị gốc để chuyển sang phần mềm khác. Không xuất tài khoản, phiên đăng nhập và nhật ký.
  *
- * <p>Để làm gì: bàn giao dữ liệu khi đổi nhà cung cấp, lưu trữ cuối năm, đối
- * chiếu với phần mềm kế toán. Vì thế cột giữ tên kỹ thuật và giá trị gốc (mã
- * trạng thái, id khoá ngoại) — bản này để máy đọc lại, báo cáo mới là để người
- * đọc.
- *
- * <p>KHÔNG xuất tài khoản, mật khẩu, phiên đăng nhập, nhật ký hệ thống: đó là
- * dữ liệu an ninh, không phải dữ liệu nghiệp vụ, và không ai cần chúng để
- * chuyển sang một phần mềm khác. Phạm vi là {@link VisibleSchools}: UBND xuất
- * đúng các trường của mình.
- *
- * <p>Ghi THẲNG ra luồng trả về, từng dòng một: đọc bằng con trỏ ({@code fetchSize}) và
- * {@link XlsxWriter#stream}, nên bộ nhớ không phụ thuộc số dòng — toàn ngành là hàng
- * triệu tài sản và chục triệu dòng lịch sử, giữ hết trong RAM là sập cả ứng dụng. Bảng
- * vượt giới hạn dòng của Excel tách thành nhiều tệp ({@code equipment_history-2.xlsx}…).
- * Đọc trong MỘT giao dịch chỉ đọc (con trỏ của pgjdbc chỉ chạy khi tắt autocommit), không
- * có trần thời gian cho từng câu: một bảng lớn được phép đọc lâu hơn trần chung.
+ * <p>Đọc bằng con trỏ và ghi thẳng ra luồng trả về từng dòng ({@link XlsxWriter#stream}) nên bộ nhớ không phụ thuộc số dòng.
+ * Phải nằm trong một giao dịch vì con trỏ của pgjdbc chỉ chạy khi tắt autocommit. Bảng vượt giới hạn dòng của Excel được tách
+ * thành nhiều tệp.
  */
 @Service
 @Transactional(readOnly = true)
 public class DataExportService {
 
-    /** Bảng có cột {@code school_id}. */
+    /** Các bảng có cột {@code school_id}. */
     private static final List<String> SCHOOL_TABLES = List.of(
             "campuses", "buildings", "rooms", "staff", "equipment", "equipment_intakes", "inventory_sessions",
             "purchase_proposals");
 
-    /** Bảng dòng: bảng → (cột khoá ngoại, bảng cha). */
+    /** Bảng chi tiết, kèm cột khoá ngoại và bảng cha. */
     private static final Map<String, String[]> LINE_TABLES = new LinkedHashMap<>();
 
-    /** Tên trong tệp ZIP dành cho người đọc; tên bảng SQL ở trên vẫn giữ nguyên. */
+    /** Tên tệp tiếng Việt trong tệp ZIP. */
     private static final Map<String, String> FILE_TITLES = Map.ofEntries(
             Map.entry("schools", "Trường học"),
             Map.entry("campuses", "Điểm trường"),
@@ -84,20 +71,20 @@ public class DataExportService {
         LINE_TABLES.put("purchase_proposal_lines", new String[] {"proposal_id", "purchase_proposals"});
     }
 
-    /** Số dòng mỗi lần pgjdbc kéo về từ con trỏ. */
+    /** Số dòng mỗi lần con trỏ lấy về. */
     private static final int FETCH_SIZE = 1_000;
 
     private final JdbcTemplate jdbc;
     private final VisibleSchools visible;
 
     public DataExportService(DataSource dataSource, VisibleSchools visible) {
-        // JdbcTemplate riêng: không mang trần spring.jdbc.template.query-timeout của bean chung, và đọc theo lô.
+        // Tạo JdbcTemplate riêng để không bị giới hạn thời gian spring.jdbc.template.query-timeout của bean chung.
         this.jdbc = new JdbcTemplate(dataSource);
         this.jdbc.setFetchSize(FETCH_SIZE);
         this.visible = visible;
     }
 
-    /** Ghi tệp .zip ra {@code out}; không đóng {@code out}. */
+    /** Ghi tệp .zip ra {@code out}, không đóng {@code out}. */
     public void full(OutputStream out) {
         try (ZipOutputStream zip = new ZipOutputStream(new NonClosing(out))) {
             put(zip, "schools", "SELECT * FROM schools s WHERE TRUE" + visible.sqlFilter("s.id") + "ORDER BY s.id");
@@ -178,7 +165,7 @@ public class DataExportService {
                 columns);
     }
 
-    /** Đóng tệp .zip không được đóng luồng của response — Spring còn phải hoàn tất nó. */
+    /** Để đóng tệp .zip mà không đóng luồng phản hồi, Spring còn phải dùng tiếp. */
     private static final class NonClosing extends FilterOutputStream {
 
         NonClosing(OutputStream out) {

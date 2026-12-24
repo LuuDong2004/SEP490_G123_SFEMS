@@ -6,18 +6,13 @@ import { customResult } from "@/shared/hooks/use-custom-result";
 import { API_URL } from "@/shared/api/constants";
 
 /**
- * Điền sẵn ô Mã ở form tạo mới bằng mã gợi ý của quy tắc sinh mã.
- *
- * <p>Chỉ là gợi ý: bộ đếm KHÔNG tăng ở đây. Lúc lưu, backend so mã gửi lên với
- * mã gợi ý — giữ nguyên thì chốt số, tự gõ mã khác thì bộ đếm không bị tiêu.
- * Danh mục chưa có quy tắc thì API trả `null` và ô Mã để trống như cũ.
- *
- * <p>Không ghi đè nếu người dùng đã gõ vào ô trước khi gợi ý về tới.
+ * Điền sẵn mã gợi ý vào ô Mã khi thêm mới. Ở đây chưa tăng bộ đếm, backend chỉ tăng khi lưu mà mã vẫn là mã gợi ý.
+ * Danh mục chưa có quy tắc thì để trống. Người dùng đã gõ thì không ghi đè.
  */
 export function useSuggestedCode<T extends FieldValues & { code: string }>(
   target: string,
   form: Pick<UseFormReturn<T>, "getValues" | "setValue">,
-  /** `false` khi ô Mã không hiện trên form (`hideCode`) — khỏi hỏi gợi ý. */
+  /** `false` khi form ẩn ô Mã (`hideCode`), để không gọi API. */
   enabled = true,
 ) {
   const { result } = useCustom<{ code: string | null }>({
@@ -39,7 +34,7 @@ export function useSuggestedCode<T extends FieldValues & { code: string }>(
   return suggested;
 }
 
-/** Bản component để dùng trong hộp thoại, nơi chỉ có form context. */
+/** Bản component, dùng trong hộp thoại đã có context của form. */
 export function SuggestCode({ target }: { target: string }) {
   const form = useFormContext<{ code: string }>();
   useSuggestedCode(target, form);

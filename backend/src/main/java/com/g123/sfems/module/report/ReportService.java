@@ -8,11 +8,14 @@ import com.g123.sfems.module.school.facilitystandard.FacilityStandardService;
 import com.g123.sfems.module.school.procurement.AdequacyService;
 import com.g123.sfems.module.school.procurement.YearAdequacyService;
 import com.g123.sfems.module.school.yearprofile.YearStandardService;
+import com.g123.sfems.shared.exception.FieldValidationException;
 import com.g123.sfems.shared.exception.ResourceNotFoundException;
+import com.g123.sfems.shared.office.XlsxWriter;
+import com.g123.sfems.shared.validation.DateRule;
+import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,20 +25,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Bộ báo cáo nghiệp vụ. Mọi báo cáo trả về CÙNG một hình — tiêu đề, danh sách
- * cột có kiểu, và các dòng — để màn hình vẽ được bất kỳ báo cáo nào bằng một
- * bảng, và bộ xuất Excel ghi được bất kỳ báo cáo nào mà không cần biết nó là gì.
- * Thêm một báo cáo là thêm một nhánh ở {@link #build}, không thêm màn hình.
- *
- * <p>Danh mục bám yêu cầu báo cáo của Sở GD&amp;ĐT TP.HCM: báo cáo
- * theo đơn vị, địa bàn, cấp học, loại thiết bị, tình trạng và nguồn hình thành; báo cáo
- * kiểm kê, biến động thiết bị và nhu cầu mua sắm — cộng hai bảng
- * tổng hợp ở các mục khác: cơ sở vật chất (3.5.2), đối chiếu định mức (3.5.7).
- *
- * <p>Mọi truy vấn gộp trên {@link VisibleSchools}: Sở thấy toàn ngành, UBND thấy
- * địa bàn, trường thấy trường mình — cùng một báo cáo, ba phạm vi. Bộ lọc của người
- * xem (cơ quan quản lý, cấp học, trường) chỉ THU HẸP thêm trong phạm vi đó, không
- * bao giờ nới rộng nó: {@link #scope} nối cả hai bằng {@code AND}.
+ * Các báo cáo nghiệp vụ. Mọi báo cáo trả về cùng một dạng bảng ({@link Report}) nên màn hình và bản xuất Excel dùng
+ * chung. Mọi truy vấn đi qua {@link #scope}: phạm vi người xem ({@link VisibleSchools}) nối {@code AND} với bộ lọc.
  */
 @Service
 @Transactional(readOnly = true)
@@ -46,19 +37,17 @@ public class ReportService {
     }
 
     /**
-     * @param totals số của dòng "Tổng" cho cột KHÔNG cộng dồn được (vd. số người khác nhau) — màn hình lấy số ở đây
-     *               thay vì cộng các dòng; cột không có ở đây thì cộng như thường.
+     * Kết quả một báo cáo.
+     *
+     * @param totals số dòng "Tổng" của cột không cộng dồn được (vd. số trường khác nhau), cột không có ở đây thì cộng
+     *   các dòng
      */
     public record Report(String name, String title, String subtitle, List<Column> columns,
             List<Map<String, Object>> rows, Map<String, Object> totals) {
 
-        /**
-         * Cột giá trị tài sản không lên báo cáo: nguyên giá không bắt buộc (HSMT 3.5.3 "theo dữ liệu được cung
-         * cấp"), nên cộng nó ra là con số thiếu mà trông như đủ. Gỡ ở MỘT chỗ để báo cáo nào cũng vậy, kể cả
-         * bản xuất Excel; truy vấn có tính thì cứ tính, chỉ không đưa ra.
-         */
+        /** Các cột giá trị tiền bị bỏ khỏi mọi báo cáo: nguyên giá không bắt buộc nhập nên tổng cộng sẽ thiếu. */
         static final Set<String> ASSET_VALUE_COLUMNS = Set.of(
-                "original_value", "remaining_value", "value", "unvalued");
+                "original_value", "value", "unvalued");
 
         public Report {
             columns = columns.stream().filter(c -> !ASSET_VALUE_COLUMNS.contains(c.key())).toList();
@@ -69,22 +58,45 @@ public class ReportService {
                 List<Map<String, Object>> rows) {
             this(name, title, subtitle, columns, rows, Map.of());
         }
+
+        /** Dòng Tổng của bản xuất Excel, cùng cách tính với màn Báo cáo. Bảng một dòng thì không có. */
+        Map<String, Object> totalRow() {
+            if (rows.size() < 2) {
+                return null;
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            for (int i = 1; i < columns.size(); i++) {
+                Column c = columns.get(i);
+                if (totals.get(c.key()) != null) {
+                    out.put(c.key(), totals.get(c.key()));
+                } else if ("money".equals(c.type()) || "number".equals(c.type()) && !"schools".equals(c.key())
+                        && !c.label().contains("%")) {
+                    out.put(c.key(), rows.stream().map(r -> r.get(c.key())).filter(Number.class::isInstance)
+                            .map(v -> new BigDecimal(v.toString())).reduce(BigDecimal.ZERO, BigDecimal::add));
+                }
+            }
+            if (out.values().stream().noneMatch(Number.class::isInstance)) {
+                return null;
+            }
+            out.put(columns.getFirst().key(), "Tổng");
+            return out;
+        }
     }
 
-    /** Một chiều tổng hợp người xem chọn được ("theo đơn vị", "theo cấp học"...). */
+    /** Một lựa chọn trên báo cáo: khoá và nhãn. */
     public record Group(String key, String label) {
     }
 
     /**
-     * @param groups  các chiều tổng hợp báo cáo nhận (tham số {@code group}); rỗng là báo cáo có một hình cố
-     *                định. Chiều đầu tiên là mặc định.
-     * @param choices các giá trị của ô chọn riêng của báo cáo (tham số {@code choice}) — vd. trạng thái của
-     *                danh sách thiết bị; rỗng là không có ô đó. Giá trị đầu là mặc định.
+     * Khai báo một báo cáo.
+     *
+     * @param groups  các chiều tổng hợp, chiều đầu là mặc định, rỗng là báo cáo chỉ có một dạng
+     * @param choices các giá trị của ô chọn riêng (vd. loại bảng theo dõi), giá trị đầu là mặc định, rỗng là không có ô
+     *   này
      */
     public record Definition(String name, String title, String description, boolean period, boolean year,
             List<Group> groups, List<Group> choices, List<ReportFilters.Filter> filters) {
 
-        /** Bộ lọc theo tài sản (loại, trạng thái, tình trạng) lấy theo tên báo cáo ở {@link ReportFilters}. */
         Definition(String name, String title, String description, boolean period, boolean year, List<Group> groups,
                 List<Group> choices) {
             this(name, title, description, period, year, groups, choices, ReportFilters.of(name));
@@ -94,7 +106,7 @@ public class ReportService {
             this(name, title, description, period, year, groups, List.of());
         }
 
-        /** Báo cáo xem được theo năm học đã qua (tham số {@code yearId}) — xem {@link ReportYear}. */
+        /** Báo cáo xem được theo năm học đã qua, xem {@link ReportYear}. */
         @JsonProperty("byYear")
         public boolean byYear() {
             return ReportYear.REPORTS.contains(name);
@@ -102,11 +114,8 @@ public class ReportService {
     }
 
     /**
-     * Tham số của một lần xem. {@code bodyId}, {@code levelId}, {@code schoolId} lọc theo cơ quan quản lý
-     * (địa bàn), cấp học, trường; {@code group} chọn chiều tổng hợp; {@code typeId}, {@code status},
-     * {@code condition} lọc tài sản theo loại thiết bị, trạng thái, tình trạng ({@link ReportFilters});
-     * {@code campusId} — cơ sở ({@link #campus}): tài khoản bị giới hạn luôn là cơ sở của mình, gửi lên không nới được;
-     * {@code yearId} — năm học đã qua đang xem ({@link ReportYear}), trống là hiện tại.
+     * Tham số của một lần xem. {@code bodyId} là cơ quan quản lý, {@code group} là chiều tổng hợp,
+     * {@code choice} là ô chọn riêng của báo cáo, {@code yearId} là năm học đã qua (trống = hiện tại).
      */
     public record Params(LocalDate from, LocalDate to, Integer year, Long bodyId, Long levelId, Long schoolId,
             String group, String choice, Long typeId, String status, String condition, Long campusId, Long yearId) {
@@ -121,13 +130,11 @@ public class ReportService {
             this(from, to, year, bodyId, levelId, schoolId, group, choice, typeId, status, condition, null, null);
         }
 
-        /** Cùng tham số, cơ sở khác — {@link ReportService#resolve} gắn cơ sở thực sự áp dụng. */
         Params withCampus(Long campus) {
             return new Params(from, to, year, bodyId, levelId, schoolId, group, choice, typeId, status, condition,
                     campus, yearId);
         }
 
-        /** Cùng tham số, năm học khác — trống khi báo cáo không theo năm hoặc năm đó chưa qua. */
         Params withYear(Long id) {
             return new Params(from, to, year, bodyId, levelId, schoolId, group, choice, typeId, status, condition,
                     campusId, id);
@@ -140,10 +147,13 @@ public class ReportService {
 
     private static final Group BY_SCHOOL = new Group("school", "Theo đơn vị");
     private static final Group BY_TYPE = new Group("type", "Theo loại thiết bị");
+    private static final Group BY_CATALOG = new Group("catalog", "Theo thiết bị");
     private static final Group BY_ORIGIN = new Group("origin", "Theo nguồn hình thành");
     private static final Group BY_ROOM_TYPE = new Group("room_type", "Theo loại phòng");
     private static final Group BY_BUILDING = new Group("building", "Chi tiết từng khối nhà");
     private static final Group BY_ROOM = new Group("room", "Chi tiết từng phòng");
+    private static final Group BY_SUBJECT = new Group("subject", "Theo môn học");
+    private static final Group BY_GRADE = new Group("grade", "Theo khối lớp");
 
     private static final List<Group> IDLE_CHOICES = List.of(new Group("180", "Từ 6 tháng"),
             new Group("90", "Từ 3 tháng"), new Group("365", "Từ 1 năm"));
@@ -152,33 +162,21 @@ public class ReportService {
     private static final List<Group> LEDGER_CHOICES = AnalysisReports.LEDGERS.entrySet().stream()
             .map(e -> new Group(e.getKey(), e.getValue()[0])).toList();
 
-    /**
-     * Trạng thái chọn được ở "Danh sách thiết bị theo trạng thái" (tham số {@code choice}) — tập của bộ lọc
-     * trạng thái dùng chung thêm Mất, nên nằm ở {@link ReportFilters}: khoá → trạng thái.
-     */
-    private static final Map<String, String> LIST_STATUSES = ReportFilters.STATUS_SQL;
-
-    private static final List<Group> LIST_CHOICES = ReportFilters.LIST_CHOICES;
-
-    /** Thứ tự ở đây là thứ tự trên menu: tài sản, cơ sở vật chất, kiểm kê, biến động, mua sắm, định mức, dữ liệu. */
+    /** Thứ tự ở đây là thứ tự trên menu. */
     public static final List<Definition> DEFINITIONS = List.of(
             new Definition("equipment-by-school", "Tổng hợp thiết bị",
-                    "Số lượng, tình trạng và giá trị thiết bị đang trong hệ thống — gộp theo đơn vị, loại thiết bị "
-                            + "hoặc nguồn hình thành.",
+                    "Số lượng, tình trạng và giá trị thiết bị đang trong hệ thống, kèm số thiết bị Mất sau kiểm kê — gộp "
+                            + "theo đơn vị, loại thiết bị hoặc nguồn hình thành.",
                     false, false, List.of(BY_SCHOOL, BY_TYPE, BY_ORIGIN)),
             new Definition("equipment-by-catalog", "Tổng hợp thiết bị theo danh mục",
                     "Mỗi thiết bị trong danh mục: số lượng trong hệ thống, đang dùng, trong kho, có ở bao nhiêu trường.",
                     false, false, List.of()),
             new Definition("equipment-by-status", "Thiết bị theo trạng thái sử dụng",
-                    "Thiết bị trong hệ thống theo trạng thái: trong kho, đang sử dụng.",
+                    "Thiết bị trong hệ thống theo trạng thái: trong kho, đang sử dụng, thiếu khi kiểm kê.",
                     false, false, List.of(BY_SCHOOL, BY_TYPE)),
             new Definition("equipment-by-condition", "Thiết bị theo tình trạng kỹ thuật",
                     "Tình trạng kỹ thuật ghi trên hồ sơ thiết bị: tốt, trung bình, kém.",
                     false, false, List.of(BY_SCHOOL, BY_TYPE)),
-            new Definition("equipment-list", "Danh sách thiết bị theo trạng thái",
-                    "Từng thiết bị đang ở một trạng thái — trong kho, đang sử dụng, mất — kèm chỗ để, người "
-                            + "quản lý và giá trị.",
-                    false, false, List.of(), LIST_CHOICES),
             new Definition("facilities", "Tổng hợp cơ sở vật chất",
                     "Điểm trường, khối nhà, phòng, diện tích và tình trạng phòng — theo đơn vị "
                             + "hoặc loại phòng; hoặc liệt kê từng khối nhà, từng phòng đang có.",
@@ -194,7 +192,6 @@ public class ReportService {
                     "Mỗi phòng bộ môn: thiết bị phải có theo định mức \"tính cho 01 phòng\" của môn, đang đặt tại "
                             + "phòng đủ chưa — kèm diện tích, sức chứa, kết luận đạt / chưa đạt.",
                     false, false, List.of()),
-            SupplyReports.EXPIRY,
             new Definition("idle-equipment", "Thiết bị nằm kho kéo dài",
                     "Thiết bị trong kho lâu không được dùng, tính từ ngày về kho hoặc ngày tiếp nhận.",
                     false, false, List.of(), IDLE_CHOICES),
@@ -204,11 +201,15 @@ public class ReportService {
             new Definition("movements", "Tăng, giảm thiết bị",
                     "Thiết bị ghi tăng và thiết bị ghi mất qua kiểm kê trong kỳ, theo tháng.",
                     true, false, List.of()),
-            new Definition("purchase", "Tổng hợp nhu cầu mua sắm",
-                    "Đề xuất mua sắm của năm ngân sách — theo đơn vị hoặc loại thiết bị.",
-                    false, true, List.of(BY_SCHOOL, BY_TYPE)),
-            new Definition("adequacy", "Mức đáp ứng danh mục thiết bị tối thiểu",
-                    "Mỗi trường đạt bao nhiêu định mức, còn thiếu bao nhiêu thiết bị.", false, false, List.of()),
+            new Definition("purchase", "Nhu cầu và kế hoạch mua sắm",
+                    "Đề xuất mua sắm của năm ngân sách: số đề xuất, số đã vào kế hoạch, số đã nhập về — theo đơn vị, "
+                            + "loại thiết bị hoặc thiết bị.",
+                    false, true, List.of(BY_SCHOOL, BY_TYPE, BY_CATALOG)),
+            new Definition(AdequacyReports.NAME, AdequacyReports.TITLE,
+                    "Số loại thiết bị theo định mức, hiện có, thiếu, thừa, đủ và tỷ lệ đáp ứng danh mục thiết bị tối "
+                            + "thiểu — theo đơn vị, môn học hoặc khối lớp. Tỷ lệ đáp ứng là số loại đủ trên số loại theo "
+                            + "định mức.",
+                    false, false, List.of(BY_SCHOOL, BY_SUBJECT, BY_GRADE)),
             new Definition("data-quality", "Chất lượng dữ liệu theo trường",
                     "Hồ sơ thiết bị còn thiếu gì ở mỗi trường: mã chuẩn, đơn vị tính, nguồn kinh phí, ngày tiếp nhận, "
                             + "nguyên giá, chỗ để, người quản lý — và tỷ lệ hồ sơ chuẩn.",
@@ -239,73 +240,111 @@ public class ReportService {
         return VOUCHER_TABLES;
     }
 
-    /** Cột của báo cáo tăng, giảm: khoá → nhãn. {@code MAT} là thiết bị chuyển sang Mất khi duyệt biên bản kiểm kê. */
+    /** Nhãn cột của báo cáo tăng, giảm. {@code MAT} là thiết bị bị ghi mất khi duyệt biên bản kiểm kê. */
     private static final Map<String, String> MOVEMENT_LABELS = Map.of("GHI_TANG", "Ghi tăng", "MAT", "Mất");
 
-    /** Tài sản đã ra khỏi sổ (mất) — không đếm vào "đang có". */
+    /** Thiết bị đã ra khỏi sổ (mất), không tính vào số đang có. */
     static final String OFF_BOOK = " ('LOST') ";
 
-    /** Phiếu chưa hoặc không đi vào nghiệp vụ: nháp, huỷ, bị từ chối. */
+    /** Điều kiện "còn trên sổ" trên bí danh {@code e}. */
+    static final String ON_BOOK = " e.status NOT IN" + OFF_BOOK;
+
+    /** Phiếu không tính vào nghiệp vụ: nháp, huỷ, bị từ chối. */
     static final String NOT_LIVE = " ('DRAFT', 'CANCELLED', 'REJECTED') ";
 
-    /** Danh sách chi tiết không trả quá ngần này dòng — xuất Excel cùng giới hạn; lọc hẹp lại để xem phần còn lại. */
+    /** Số dòng tối đa của báo cáo dạng danh sách, áp cho cả bản xuất Excel. */
     static final int LIST_LIMIT = 5000;
 
     private final JdbcTemplate jdbc;
     private final VisibleSchools visible;
-    private final AdequacyService adequacy;
     private final AnalysisReports analysis;
-    private final SupplyReports supply;
     private final FacilityStandardReports facilityStandard;
     private final CsvcStatisticsReport csvc;
     private final CampusScope campuses;
     private final ReportCampus campus;
     private final ReportYear years;
-    private final YearAdequacyService yearAdequacy;
-    private final YearStandardService yearStandards;
+    private final AdequacyReports adequacy;
 
     public ReportService(JdbcTemplate jdbc, VisibleSchools visible, AdequacyService adequacy,
             FacilityStandardService facilityStandards, CampusScope campuses, YearAdequacyService yearAdequacy,
             YearStandardService yearStandards) {
         this.years = new ReportYear(jdbc);
-        this.yearAdequacy = yearAdequacy;
-        this.yearStandards = yearStandards;
         this.jdbc = jdbc;
         this.visible = visible;
-        this.adequacy = adequacy;
+        this.adequacy = new AdequacyReports(jdbc, this, adequacy, yearAdequacy, yearStandards);
         this.campuses = campuses;
         this.campus = new ReportCampus(campuses);
         this.analysis = new AnalysisReports(jdbc, this);
-        this.supply = new SupplyReports(jdbc, this);
         this.facilityStandard = new FacilityStandardReports(facilityStandards, this);
         this.csvc = new CsvcStatisticsReport(jdbc, this);
     }
 
-    /**
-     * Biểu số liệu CSVC ra tệp Excel đúng bố cục mẫu Sở — khác bản xuất chung (một hàng tiêu đề) của mọi báo cáo
-     * khác. Cùng tham số, cùng phạm vi với khi xem.
-     */
+    /** Xuất biểu số liệu CSVC ra Excel đúng bố cục mẫu của Sở. */
     public byte[] csvcWorkbook(Params params) {
         Params p = ReportFilters.only(resolve(params), ReportFilters.of(CsvcStatisticsReport.NAME));
         return CsvcStatisticsXlsx.write(csvc.header(p), csvc.build(p).rows());
     }
 
+    /** Biểu số liệu CSVC theo từng phòng, xem {@link CsvcStatisticsReport#rooms}. */
+    public List<Map<String, Object>> csvcRooms(Params params) {
+        return csvc.rooms(ReportFilters.only(resolve(params), ReportFilters.of(CsvcStatisticsReport.NAME)));
+    }
+
+    /** Xuất biểu số liệu theo từng phòng ra Excel. */
+    public byte[] csvcRoomsWorkbook(Params params) {
+        Params p = ReportFilters.only(resolve(params), ReportFilters.of(CsvcStatisticsReport.NAME));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map<String, Object> r : csvc.rooms(p)) {
+            Map<String, Object> x = new LinkedHashMap<>(r);
+            String kind = (String) r.get("kind");
+            if (!"room".equals(kind)) {
+                x.put("text", ("group".equals(kind) ? "" : "   ") + r.get("text") + " (" + r.get("count") + ")");
+            } else {
+                x.put("stt", null);
+            }
+            rows.add(x);
+        }
+        CsvcStatisticsReport.Header h = csvc.header(p);
+        String school = h.unit() + (h.schoolYear() == null ? "" : " · " + h.schoolYear());
+        return XlsxWriter.write(new XlsxWriter.Sheet("Biểu số liệu CSVC theo từng phòng", school, List.of(
+                new XlsxWriter.Column("stt", "STT", "text"),
+                new XlsxWriter.Column("text", "Hạng mục / phòng", "text"),
+                new XlsxWriter.Column("code", "Mã", "text"),
+                new XlsxWriter.Column("type", "Loại CSVC", "text"),
+                new XlsxWriter.Column("structure", "Kết cấu", "text"),
+                new XlsxWriter.Column("area", "Diện tích (m²)", "number"),
+                new XlsxWriter.Column("building", "Nhà / khối nhà", "text"),
+                new XlsxWriter.Column("campus", "Cơ sở", "text")), rows));
+    }
+
     public Report build(String name, Params params) {
-        // Bộ lọc theo tài sản báo cáo không nhận thì gạt đi trước khi tính, không lặng lẽ áp vào truy vấn khác nghĩa.
+        requirePeriod(params);
+        // Bỏ các bộ lọc báo cáo không nhận trước khi tính.
         Params only = ReportFilters.only(resolve(params), ReportFilters.of(name));
         Report report = compute(name, only.withYear(years.past(name, only.yearId())));
-        // Cột ngày từ JDBC là java.sql.Date, mà Jackson ghi nó thành MỘT THỜI ĐIỂM theo UTC — 16/10 ở Việt Nam ra
-        // "2026-10-15T17:00:00Z", và màn hình đọc nhầm sang ngày hôm trước. Đổi về ngày lịch thuần trước khi trả.
+        // Jackson ghi java.sql.Date thành thời điểm UTC nên màn hình đọc lùi một ngày. Đổi về LocalDate trước khi trả.
         for (Map<String, Object> row : report.rows()) {
             row.replaceAll((k, v) -> v instanceof Date d ? d.toLocalDate() : v);
         }
         return report;
     }
 
-    /**
-     * Cơ sở thực sự áp dụng: tài khoản bị giới hạn LUÔN là cơ sở của mình (gửi cơ sở khác lên không nới được); tài
-     * khoản cả trường / Sở / UBND là cơ sở đang chọn, không chọn = cả trường (số nộp Sở).
-     */
+    /** Kỳ báo cáo: mỗi ngày trong khoảng 1950–2100 và từ ngày không sau đến ngày. */
+    static void requirePeriod(Params params) {
+        String fromProblem = DateRule.ANY.violation(params.from());
+        if (fromProblem != null) {
+            throw new FieldValidationException("from", "Từ ngày " + fromProblem);
+        }
+        String toProblem = DateRule.ANY.violation(params.to());
+        if (toProblem != null) {
+            throw new FieldValidationException("to", "Đến ngày " + toProblem);
+        }
+        if (params.from() != null && params.to() != null && params.from().isAfter(params.to())) {
+            throw new FieldValidationException("to", "Đến ngày không được trước từ ngày");
+        }
+    }
+
+    /** Gắn cơ sở thực sự áp dụng: tài khoản một cơ sở luôn là cơ sở của mình, tài khoản khác là cơ sở đang chọn. */
     Params resolve(Params params) {
         return params.withCampus(campuses.effectiveFilter(params.campusId()));
     }
@@ -316,7 +355,7 @@ public class ReportService {
         String period = "Từ %s đến %s".formatted(vn(from), vn(to));
         Definition definition = DEFINITIONS.stream().filter(d -> d.name().equals(name)).findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Report", name));
-        // Chiều lạ thì về chiều mặc định thay vì lỗi — cùng tinh thần với bộ lọc lạ ở mọi danh sách.
+        // Chiều tổng hợp không hợp lệ thì dùng chiều mặc định, không báo lỗi.
         String group = definition.groups().stream().map(Group::key)
                 .filter(k -> k.equals(params.group())).findFirst()
                 .orElse(definition.groups().isEmpty() ? "school" : definition.groups().getFirst().key());
@@ -325,15 +364,13 @@ public class ReportService {
             case "equipment-by-catalog" -> equipmentByCatalog(params);
             case "equipment-by-status" -> equipmentByStatus(params, group);
             case "equipment-by-condition" -> equipmentByCondition(params, group);
-            case "equipment-list" -> equipmentList(params, definition.choices().stream().map(Group::key)
-                    .filter(k -> k.equals(params.choice())).findFirst().orElse("IN_STOCK"));
             case "data-quality" -> dataQuality(params, group);
             case "facilities" -> facilities(params, group);
             case CsvcStatisticsReport.NAME -> csvc.build(params);
             case "inventory" -> inventory(params, from, to, period);
             case "movements" -> movements(params, from, to, period);
             case "vouchers" -> vouchers(params, from, to, period);
-            case "adequacy" -> adequacyReport(params);
+            case AdequacyReports.NAME -> adequacy.build(params, group);
             case "idle-equipment" -> analysis.idle(params, Integer.parseInt(choice(definition, params)));
             case "last-update" -> analysis.lastUpdate(params, null);
             case "stale-schools" -> analysis.lastUpdate(params, Integer.parseInt(choice(definition, params)));
@@ -341,14 +378,13 @@ public class ReportService {
             case "equipment-ledger" -> analysis.ledger(params, choice(definition, params));
             case "room-standard" -> analysis.roomStandard(params);
             case "facility-standard" -> facilityStandard.build(params);
-            case "supply-expiry" -> supply.expiry(params, choice(definition, params));
             case "purchase" -> purchase(params, group,
                     params.year() == null ? LocalDate.now().getYear() + 1 : params.year());
             default -> throw new ResourceNotFoundException("Report", name);
         };
     }
 
-    /** Giá trị của ô chọn riêng: giá trị gửi lên nếu báo cáo có nó, không thì giá trị đầu (mặc định). */
+    /** Giá trị ô chọn riêng, không hợp lệ thì lấy giá trị đầu. */
     private static String choice(Definition definition, Params params) {
         return definition.choices().stream().map(Group::key).filter(k -> k.equals(params.choice())).findFirst()
                 .orElse(definition.choices().getFirst().key());
@@ -357,9 +393,8 @@ public class ReportService {
     // ------------------------------------------------------------------ chiều tổng hợp
 
     /**
-     * Một chiều tổng hợp dịch ra SQL: biểu thức nhãn, biểu thức mã (chỉ chiều "đơn vị" có), các JOIN cần thêm,
-     * mệnh đề GROUP BY và tên cột. Truy vấn dùng nó đặt bí danh {@code s} cho {@code schools}, {@code e} cho
-     * {@code equipment}, {@code r} cho {@code rooms}.
+     * Một chiều tổng hợp dịch ra SQL. {@code code} chỉ có ở chiều "đơn vị".
+     * Bí danh cố định: {@code s} là {@code schools}, {@code e} là {@code equipment}, {@code r} là {@code rooms}.
      */
     record Dim(String label, String code, String joins, String groupBy, String header) {
 
@@ -384,7 +419,6 @@ public class ReportService {
         };
     }
 
-    /** Cột đầu của một báo cáo gộp theo chiều: mã trường (chỉ khi gộp theo đơn vị), rồi nhãn của chiều. */
     private static List<Column> leadColumns(Dim d) {
         List<Column> cols = new ArrayList<>();
         if (d.code() != null) {
@@ -398,29 +432,30 @@ public class ReportService {
 
     private Report equipmentSummary(Params p, String group) {
         Dim d = dim(group);
+        // Thiết bị Mất không vào Tổng số nhưng vẫn còn trên danh sách thiết bị, nên có cột Mất để hai bên khớp nhau.
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT " + d.select()
-                + ", COUNT(DISTINCT e.school_id) AS schools, COUNT(e.id) AS total,"
+                + ", COUNT(DISTINCT e.school_id) FILTER (WHERE " + ON_BOOK + ") AS schools,"
+                + " COUNT(e.id) FILTER (WHERE " + ON_BOOK + ") AS total,"
                 + " COUNT(e.id) FILTER (WHERE e.status = 'IN_USE') AS in_use,"
                 + " COUNT(e.id) FILTER (WHERE e.status = 'IN_STOCK') AS in_stock,"
-                + " COALESCE(SUM(e.original_value), 0) AS original_value,"
-                + " COALESCE(SUM(e.remaining_value), 0) AS remaining_value"
+                + " COUNT(e.id) FILTER (WHERE e.status IN" + OFF_BOOK + ") AS lost,"
+                + " COALESCE(SUM(e.original_value) FILTER (WHERE " + ON_BOOK + "), 0) AS original_value"
                 + " FROM " + equipment(p) + " e JOIN schools s ON s.id = e.school_id" + d.joins()
-                + " WHERE e.status NOT IN" + OFF_BOOK + assets("e", p)
-                + " GROUP BY " + d.groupBy() + " ORDER BY total DESC, name");
+                + " WHERE TRUE" + assets("e", p)
+                + " GROUP BY " + d.groupBy() + " ORDER BY total DESC, lost DESC, name");
         List<Column> columns = leadColumns(d);
         if (d.code() == null) {
             columns.add(col("schools", "Số trường", "number"));
         }
         columns.addAll(List.of(col("total", "Tổng số", "number"), col("in_use", "Đang dùng", "number"),
-                col("in_stock", "Trong kho", "number"),
-                col("original_value", "Nguyên giá (đ)", "money"),
-                col("remaining_value", "Giá trị còn lại (đ)", "money")));
+                col("in_stock", "Trong kho", "number"), col("lost", "Thiếu khi kiểm kê", "number"),
+                col("original_value", "Nguyên giá (đ)", "money")));
         return new Report("equipment-by-school", "Tổng hợp thiết bị " + groupTitle(group), subtitle(p, null),
                 columns, rows);
     }
 
     private Report equipmentByCatalog(Params p) {
-        // Nhiều trường: thiết bị ngoài danh mục (mỗi trường đặt tên một kiểu) gộp thành MỘT dòng "Khác", cuối bảng.
+        // Khi xem nhiều trường, thiết bị ngoài danh mục gộp thành một dòng "Khác" ở cuối bảng.
         String other = otherCatalog("c", p);
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT CASE WHEN " + other + " THEN NULL ELSE c.code END AS catalog_code,"
@@ -442,13 +477,10 @@ public class ReportService {
                 rows);
     }
 
-    /**
-     * Cơ sở vật chất (mục 3.5.2). Theo một chiều của trường thì tính từng trường trước rồi mới gộp: điểm trường,
-     * khối nhà và phòng nằm ở ba bảng, JOIN thẳng cả ba sẽ nhân dòng. Gộp theo loại phòng thì chỉ có phòng.
-     */
+    /** Cơ sở vật chất. Tính từng trường trước rồi mới gộp, vì JOIN thẳng cơ sở, khối nhà và phòng sẽ nhân dòng. */
     private Report facilities(Params p, String group) {
-        // Hiện trạng công trình (`FacilityCondition`) — KHÁC tình trạng thiết bị (Tốt / Khá / Kém…): tốt là Tốt,
-        // Bình thường; xuống cấp là Cần sửa chữa, Xuống cấp, Hư hỏng nặng. Phòng chưa đánh giá không vào bên nào.
+        // Đây là hiện trạng công trình (FacilityCondition), khác tình trạng thiết bị. Phòng chưa đánh giá không vào bên
+        // nào.
         String good = "r.condition IN " + FACILITY_GOOD;
         String poor = "r.condition IN " + FACILITY_POOR;
         if ("building".equals(group)) {
@@ -494,8 +526,7 @@ public class ReportService {
                 + " SUM(per.rooms) AS rooms, SUM(per.room_area) AS room_area,"
                 + " SUM(per.rooms_good) AS rooms_good, SUM(per.rooms_poor) AS rooms_poor"
                 + " FROM per JOIN schools s ON s.id = per.id" + d.joins()
-                // Gộp theo đơn vị: chỉ trường đã khai cơ sở vật chất — gần nghìn dòng toàn số 0 thì không đọc được.
-                // Số trường chưa khai đọc ở cột "Trường đã khai" khi gộp theo địa bàn hoặc cấp học.
+                // Gộp theo đơn vị thì chỉ hiện trường đã khai cơ sở vật chất, tránh hàng loạt dòng toàn số 0.
                 + (bySchool ? " WHERE per.rooms > 0 OR per.buildings > 0 OR per.campuses > 0" : "")
                 + " GROUP BY " + d.groupBy() + " ORDER BY rooms DESC, name");
         List<Column> columns = leadColumns(d);
@@ -511,11 +542,10 @@ public class ReportService {
                 columns, rows);
     }
 
-    /** Hiện trạng công trình "tốt" / "xuống cấp" (mã `FacilityCondition`), dạng danh sách SQL. */
     private static final String FACILITY_GOOD = "('TOT', 'BINH_THUONG')";
     private static final String FACILITY_POOR = "('CAN_SUA_CHUA', 'XUONG_CAP', 'HU_HONG_NANG')";
 
-    /** Nhãn hiện trạng công trình bằng SQL — cùng chữ với {@code CONDITION_LABELS} của màn cơ sở vật chất. */
+    /** Nhãn hiện trạng công trình, phải khớp {@code CONDITION_LABELS} trên giao diện. */
     private static String facilityConditionLabel(String column) {
         return "CASE " + column + " WHEN 'TOT' THEN 'Tốt' WHEN 'BINH_THUONG' THEN 'Bình thường'"
                 + " WHEN 'CAN_SUA_CHUA' THEN 'Cần sửa chữa' WHEN 'XUONG_CAP' THEN 'Xuống cấp'"
@@ -523,9 +553,8 @@ public class ReportService {
     }
 
     /**
-     * Chi tiết từng khối nhà đang có: cùng danh sách với màn Khối nhà của trường, kèm số phòng và diện
-     * tích phòng trong từng khối. Diện tích chưa khai để trống, không ghi 0. {@code cond} là mã hiện trạng — không
-     * thành cột, màn hình đếm tốt / xuống cấp từ nó.
+     * Danh sách từng khối nhà. {@code cond} là mã hiện trạng không hiện thành cột, màn hình dùng để đếm tốt / xuống
+     * cấp.
      */
     private Report facilityBuildings(Params p) {
         String room = "FROM rooms r WHERE r.building_id = b.id AND r.active" + campusRoom("r.id", "r.school_id", p);
@@ -547,7 +576,7 @@ public class ReportService {
                 rows);
     }
 
-    /** Chi tiết từng phòng đang có: khối nhà, loại, môn, tầng, diện tích, sức chứa, hiện trạng, sử dụng. */
+    /** Danh sách từng phòng. */
     private Report facilityRooms(Params p) {
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT s.code AS school_code, s.name AS school,"
                 + " b.name AS building, r.code AS room_code, r.name AS room_name,"
@@ -571,7 +600,7 @@ public class ReportService {
                 rows);
     }
 
-    /** Mục 3.5.5: kết quả và chênh lệch của từng phiên kiểm kê trong kỳ. */
+    /** Kết quả và chênh lệch của từng phiếu kiểm kê trong kỳ. */
     private Report inventory(Params p, LocalDate from, LocalDate to, String period) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT i.code, s.name AS school, COALESCE(i.inventory_date, i.created_at::date) AS inventory_date,
@@ -617,8 +646,7 @@ public class ReportService {
                 """ + scope("e.school_id", p) + campusRoom("e.room_id", "e.school_id", p)
                 + " GROUP BY 1, 2, 3 ORDER BY 2", from.toString(), to.toString());
         List<String> actions = List.of("GHI_TANG", "MAT");
-        // Đủ mọi tháng trong kỳ, tháng không phát sinh là dòng số 0: thiếu chúng thì biểu đồ dồn hai tháng có số
-        // liệu sát nhau như thể kỳ chỉ dài hai tháng.
+        // Tháng không phát sinh vẫn là một dòng số 0 để biểu đồ đủ mọi tháng của kỳ.
         Map<String, Map<String, Object>> byMonth = new LinkedHashMap<>();
         for (LocalDate m = from.withDayOfMonth(1); !m.isAfter(to); m = m.plusMonths(1)) {
             byMonth.put("%02d/%d".formatted(m.getMonthValue(), m.getYear()), emptyMonth(m, actions));
@@ -667,145 +695,116 @@ public class ReportService {
                 rows);
     }
 
-    private Report adequacyReport(Params p) {
-        if (p.yearId() != null) {
-            return adequacyOfYear(p);
-        }
-        Set<Long> only = p.filtered() ? filteredSchools(p) : null;
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (AdequacyService.SchoolSummary s : adequacy.summary(p.campusId()).rows()) {
-            if (only != null && !only.contains(s.schoolId())) {
-                continue;
-            }
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("school_code", s.schoolCode());
-            row.put("school", s.schoolName());
-            row.put("level", s.level());
-            row.put("norms", s.norms());
-            row.put("met", s.met());
-            row.put("unknown", s.unknown());
-            // Số LOẠI còn thiếu — cộng số lượng các dòng khác đơn vị (ml, gam, bộ…) ra một con số vô nghĩa.
-            row.put("shortage", s.shortItems());
-            row.put("percent", s.percent());
-            rows.add(row);
-        }
-        return adequacyTable(p, rows);
-    }
-
-    /** Năm học đã qua: năm đã chốt đọc bản chốt, chưa chốt thì tính theo dữ liệu năm đó — cùng số với màn chuẩn theo năm. */
-    private Report adequacyOfYear(Params p) {
-        Set<Long> schools = new HashSet<>(jdbc.queryForList("SELECT DISTINCT e.school_id FROM equipment e WHERE TRUE"
-                + scope("e.school_id", p), Long.class));
-        List<Map<String, Object>> rows = new ArrayList<>();
-        yearStandards.results(schools, yearAdequacy.year(p.yearId())).values().forEach(r -> {
-            var lines = r.rowsOf(p.campusId());
-            var t = YearAdequacyService.totals(lines);
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("school_code", r.schoolCode());
-            row.put("school", r.schoolName());
-            row.put("level", r.levelName());
-            row.put("norms", t.counted());
-            row.put("met", t.metAdjusted());
-            row.put("unknown", lines.stream().filter(x -> x.requiredTt() == null && x.outsideNeed() == null).count());
-            row.put("shortage", t.counted() - t.metAdjusted());
-            row.put("percent", t.percentAdjusted());
-            rows.add(row);
-        });
-        rows.sort(java.util.Comparator.comparing(x -> String.valueOf(x.get("school"))));
-        return adequacyTable(p, rows);
-    }
-
-    private Report adequacyTable(Params p, List<Map<String, Object>> rows) {
-        return new Report("adequacy", "Mức đáp ứng danh mục thiết bị tối thiểu", subtitle(p, null),
-                List.of(col("school_code", "Mã trường", "text"), col("school", "Trường", "text"),
-                        col("level", "Cấp học", "text"), col("norms", "Số định mức", "number"),
-                        col("met", "Đã đạt", "number"), col("unknown", "Chưa tính được", "number"),
-                        col("shortage", "Số loại thiết bị còn thiếu", "number"), col("percent", "Tỷ lệ đạt (%)", "number")),
-                rows);
-    }
+    /** Nhu cầu mua sắm trong một năm ngân sách. "Đã vào kế hoạch" là đề xuất {@code COMPLETED}. */
+    /** Đề xuất chỉ tính là đã vào kế hoạch khi kế hoạch chứa nó được lãnh đạo Sở duyệt, lúc đó đề xuất hoàn tất. */
+    private static final String PLANNED = "p.status = 'COMPLETED'";
 
     /**
-     * Mục 3.5.7: nhu cầu mua sắm theo địa bàn, cấp học, đơn vị hoặc loại thiết bị, trong một năm ngân sách.
-     * "Đã vào kế hoạch" là đề xuất đã được một kế hoạch mua sắm duyệt đóng lại ({@code COMPLETED}).
+     * Số vào kế hoạch và số đã nhập về của từng dòng đề xuất. Đã nhập về cộng từ các phiếu ghi tăng hoàn tất lập từ đề
+     * xuất. Hai dòng cùng thiết bị thì trừ lần lượt từ trên xuống, cùng cách với
+     * {@code PurchaseProposalService.intakeLines}.
      */
+    private static final String PURCHASE_PROGRESS = "(SELECT x.line_id, x.planned_quantity,"
+            + " LEAST(x.planned_quantity, GREATEST(0, COALESCE(x.got, 0) - (x.running - x.planned_quantity))) AS received"
+            + " FROM (SELECT l.id AS line_id, q.planned_quantity, rec.got,"
+            + " SUM(q.planned_quantity) OVER (PARTITION BY l.proposal_id, l.catalog_id ORDER BY l.line_no, l.id) AS running"
+            + " FROM purchase_proposals p JOIN purchase_proposal_lines l ON l.proposal_id = p.id"
+            + " CROSS JOIN LATERAL (SELECT CASE WHEN " + PLANNED
+            + " THEN COALESCE(l.planned_quantity, l.quantity) ELSE 0 END AS planned_quantity) q"
+            + " LEFT JOIN (SELECT i.source_id, il.catalog_id, SUM(il.received_quantity) AS got"
+            + " FROM equipment_intakes i JOIN equipment_intake_lines il ON il.intake_id = i.id"
+            + " WHERE i.source_resource = 'purchase_proposals' AND i.status = 'COMPLETED'"
+            + " GROUP BY i.source_id, il.catalog_id) rec ON rec.source_id = p.id AND rec.catalog_id = l.catalog_id"
+            + " WHERE p.budget_year = ?) x)";
+
     private Report purchase(Params p, String group, int year) {
-        boolean byType = "type".equals(group);
-        // Loại thiết bị nằm trên DÒNG đề xuất (qua thiết bị trong danh mục), không trên tài sản.
-        Dim d = byType
-                ? new Dim("COALESCE(et.name, 'Ngoài danh mục')", null,
-                        " LEFT JOIN equipment_catalogs gc ON gc.id = l.catalog_id"
-                                + " LEFT JOIN equipment_types et ON et.id = gc.equipment_type_id ",
-                        "et.id, et.name", "Loại thiết bị")
-                : dim(group);
-        String amount = "l.quantity * COALESCE(l.planned_unit_price, l.unit_price, 0)";
+        // Loại thiết bị lấy theo dòng đề xuất.
+        Dim d = switch (group) {
+            case "type" -> new Dim("COALESCE(et.name, 'Ngoài danh mục')", null,
+                    " LEFT JOIN equipment_catalogs gc ON gc.id = l.catalog_id"
+                            + " LEFT JOIN equipment_types et ON et.id = gc.equipment_type_id ",
+                    "et.id, et.name", "Loại thiết bị");
+            case "catalog" -> new Dim("gc.name", null,
+                    " LEFT JOIN equipment_catalogs gc ON gc.id = l.catalog_id ", "gc.id, gc.name", "Thiết bị");
+            default -> dim(group);
+        };
+        // Dự toán theo số xin, dự toán đã duyệt theo số vào kế hoạch, cùng luật với màn Tổng hợp kế hoạch.
+        String price = "CASE WHEN " + PLANNED + " THEN COALESCE(l.planned_unit_price, l.unit_price, 0)"
+                + " ELSE COALESCE(l.unit_price, 0) END";
+        String amount = "l.quantity * " + price;
+        String approvedAmount = "COALESCE(l.planned_quantity, l.quantity) * " + price;
         String approved = "p.status IN ('APPROVED', 'COMPLETED')";
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT " + d.select()
-                + ", COUNT(DISTINCT p.school_id) AS schools, COUNT(DISTINCT p.id) AS proposals,"
+        String counts = " COUNT(DISTINCT p.id) AS proposals,"
                 + " COUNT(DISTINCT p.id) FILTER (WHERE p.status = 'PENDING') AS pending,"
                 + " COUNT(DISTINCT p.id) FILTER (WHERE " + approved + ") AS approved,"
-                + " COUNT(DISTINCT p.id) FILTER (WHERE p.status = 'COMPLETED') AS planned,"
+                + " COUNT(DISTINCT p.id) FILTER (WHERE " + PLANNED + ") AS planned";
+        String from = " FROM purchase_proposals p JOIN schools s ON s.id = p.school_id"
+                + " LEFT JOIN purchase_proposal_lines l ON l.proposal_id = p.id"
+                + " LEFT JOIN " + PURCHASE_PROGRESS + " done ON done.line_id = l.id";
+        String where = " WHERE p.status IN ('PENDING', 'APPROVED', 'COMPLETED') AND p.budget_year = ?"
+                + ReportFilters.sql("l", p) + scope("p.school_id", p) + campusVoucher("purchase_proposals", "p", p);
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT " + d.select()
+                + ", COUNT(DISTINCT p.school_id) AS schools," + counts + ","
                 + " COALESCE(SUM(l.quantity), 0) AS quantity,"
+                + " COALESCE(SUM(done.planned_quantity), 0) AS planned_quantity,"
+                + " COALESCE(SUM(done.received), 0) AS received,"
+                + " COALESCE(SUM(done.planned_quantity - done.received), 0) AS remaining,"
                 + " COALESCE(SUM(" + amount + "), 0) AS amount,"
-                + " COALESCE(SUM(" + amount + ") FILTER (WHERE " + approved + "), 0) AS approved_amount"
-                + " FROM purchase_proposals p JOIN schools s ON s.id = p.school_id"
-                + " LEFT JOIN purchase_proposal_lines l ON l.proposal_id = p.id" + d.joins()
-                + " WHERE p.status IN ('PENDING', 'APPROVED', 'COMPLETED') AND p.budget_year = ?"
-                + scope("p.school_id", p) + campusVoucher("purchase_proposals", "p", p)
-                + " GROUP BY " + d.groupBy() + " ORDER BY amount DESC, name", year);
+                + " COALESCE(SUM(" + approvedAmount + ") FILTER (WHERE " + approved + "), 0) AS approved_amount"
+                + from + d.joins() + where + " GROUP BY " + d.groupBy() + " ORDER BY amount DESC, name", year, year);
+        // Tính tổng riêng vì một đề xuất có thể nằm ở nhiều nhóm, cộng các dòng sẽ ra số sai.
+        Map<String, Object> totals = jdbc.queryForMap("SELECT" + counts + from + where, year, year);
         List<Column> columns = leadColumns(d);
         if (d.code() == null) {
             columns.add(col("schools", "Số trường", "number"));
         }
         columns.addAll(List.of(col("proposals", "Số đề xuất", "number"), col("pending", "Chờ duyệt", "number"),
                 col("approved", "Đã duyệt", "number"), col("planned", "Đã vào kế hoạch", "number"),
-                col("quantity", "Số lượng đề xuất", "number"), col("amount", "Dự toán (đ)", "money"),
+                col("quantity", "Số lượng đề xuất", "number"),
+                col("planned_quantity", "Số lượng vào kế hoạch", "number"), col("received", "Đã nhập về", "number"),
+                col("remaining", "Còn phải nhập", "number"), col("amount", "Dự toán (đ)", "money"),
                 col("approved_amount", "Dự toán đã duyệt (đ)", "money")));
-        return new Report("purchase", "Tổng hợp nhu cầu mua sắm " + groupTitle(group),
-                subtitle(p, "năm ngân sách " + year), columns, rows);
+        return new Report("purchase", "Nhu cầu và kế hoạch mua sắm " + groupTitle(group),
+                subtitle(p, "năm ngân sách " + year), columns, rows, totals);
     }
 
-    // ------------------------------------------------------------------ trạng thái, tình trạng, danh sách
+    // ------------------------------------------------------------------ trạng thái, tình trạng
 
-    /** Nhãn trạng thái tài sản bằng SQL — cùng chữ với {@code ASSET_STATUS_LABELS} ở màn hình. */
+    /** Nhãn trạng thái thiết bị, phải khớp {@code ASSET_STATUS_LABELS} trên giao diện. */
     static String statusLabel(String column) {
         return "CASE " + column + " WHEN 'IN_STOCK' THEN 'Trong kho' WHEN 'IN_USE' THEN 'Đang sử dụng'"
                 + " WHEN 'LOST' THEN 'Mất'"
                 + " ELSE " + column + " END";
     }
 
-    /** Nhãn tình trạng kỹ thuật bằng SQL — cùng chữ với {@code EQUIPMENT_CONDITION_LABELS}. */
-    static String conditionLabel(String column) {
-        return "CASE " + column + " WHEN 'TOT' THEN 'Tốt' WHEN 'TRUNG_BINH' THEN 'Trung bình'"
-                + " WHEN 'KEM' THEN 'Kém'"
-                + " ELSE COALESCE(" + column + ", 'Chưa đánh giá') END";
-    }
-
-    /** Thêm cột "Số trường" khi gộp theo chiều khác đơn vị — gộp theo đơn vị thì mỗi dòng đã là một trường. */
+    /** Thêm cột "Số trường", trừ khi gộp theo đơn vị vì mỗi dòng đã là một trường. */
     private static void schoolsColumn(Dim d, List<Column> columns) {
         if (d.code() == null) {
             columns.add(col("schools", "Số trường", "number"));
         }
     }
 
-    /** Tài sản trên sổ theo trạng thái sử dụng — mỗi trạng thái một cột. */
+    /** Thiết bị theo trạng thái sử dụng. Tổng số chỉ tính thiết bị còn trên sổ, không gồm Mất. */
     private Report equipmentByStatus(Params p, String group) {
         Dim d = dim(group);
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT " + d.select()
-                + ", COUNT(DISTINCT e.school_id) AS schools, COUNT(e.id) AS total,"
+                + ", COUNT(DISTINCT e.school_id) FILTER (WHERE " + ON_BOOK + ") AS schools,"
+                + " COUNT(e.id) FILTER (WHERE " + ON_BOOK + ") AS total,"
                 + " COUNT(e.id) FILTER (WHERE e.status = 'IN_STOCK') AS in_stock,"
-                + " COUNT(e.id) FILTER (WHERE e.status = 'IN_USE') AS in_use"
+                + " COUNT(e.id) FILTER (WHERE e.status = 'IN_USE') AS in_use,"
+                + " COUNT(e.id) FILTER (WHERE e.status IN" + OFF_BOOK + ") AS lost"
                 + " FROM " + equipment(p) + " e JOIN schools s ON s.id = e.school_id" + d.joins()
-                + " WHERE e.status NOT IN" + OFF_BOOK + assets("e", p)
-                + " GROUP BY " + d.groupBy() + " ORDER BY total DESC, name");
+                + " WHERE TRUE" + assets("e", p)
+                + " GROUP BY " + d.groupBy() + " ORDER BY total DESC, lost DESC, name");
         List<Column> columns = leadColumns(d);
         schoolsColumn(d, columns);
         columns.addAll(List.of(col("total", "Tổng số", "number"), col("in_stock", "Trong kho", "number"),
-                col("in_use", "Đang sử dụng", "number")));
+                col("in_use", "Đang sử dụng", "number"), col("lost", "Thiếu khi kiểm kê", "number")));
         return new Report("equipment-by-status", "Thiết bị theo trạng thái sử dụng " + groupTitle(group),
                 subtitle(p, null), columns, rows);
     }
 
-    /** Tài sản trên sổ theo tình trạng kỹ thuật ghi trên hồ sơ. */
+    /** Thiết bị còn trên sổ theo tình trạng kỹ thuật. */
     private Report equipmentByCondition(Params p, String group) {
         Dim d = dim(group);
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT " + d.select()
@@ -827,37 +826,8 @@ public class ReportService {
     }
 
     /**
-     * Danh sách từng tài sản ở một trạng thái — trong kho, đang sử dụng, mất. Một báo cáo thay cho ba, vì ba
-     * bảng ấy cùng cột và chỉ khác điều kiện.
-     */
-    private Report equipmentList(Params p, String choice) {
-        String label = LIST_CHOICES.stream().filter(g -> g.key().equals(choice)).map(Group::label)
-                .findFirst().orElse(choice);
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT e.id AS equipment_id, s.name AS school, e.code, e.name,"
-                + " c.name AS catalog, r.name AS room, st.name AS manager,"
-                + " " + statusLabel("e.status") + " AS status, " + conditionLabel("e.condition") + " AS condition,"
-                + " e.quantity, e.received_date, e.original_value, e.remaining_value"
-                + " FROM " + equipment(p) + " e JOIN schools s ON s.id = e.school_id"
-                + " LEFT JOIN equipment_catalogs c ON c.id = e.catalog_id"
-                + " LEFT JOIN rooms r ON r.id = e.room_id LEFT JOIN staff st ON st.id = e.manager_id"
-                + " WHERE e.status IN (" + LIST_STATUSES.get(choice) + ")" + assets("e", p)
-                + " ORDER BY s.name, e.code LIMIT " + LIST_LIMIT);
-        return new Report("equipment-list", "Danh sách thiết bị — " + label.toLowerCase(), subtitle(p, null),
-                List.of(col("school", "Trường", "text"), col("code", "Mã thiết bị", "text"),
-                        col("name", "Tên thiết bị", "text"), col("catalog", "DM thiết bị", "text"),
-                        col("room", "Chỗ để", "text"), col("manager", "Người quản lý", "text"),
-                        col("status", "Trạng thái", "text"), col("condition", "Tình trạng", "text"),
-                        col("quantity", "Số lượng", "number"), col("received_date", "Ngày tiếp nhận", "date"),
-                        col("original_value", "Nguyên giá (đ)", "money"),
-                        col("remaining_value", "Giá trị còn lại (đ)", "money")),
-                rows);
-    }
-
-    /**
-     * Chất lượng dữ liệu: mỗi trường còn bao nhiêu hồ sơ tài sản chưa chuẩn và thiếu gì. Năm điều kiện của hồ sơ
-     * chuẩn là đúng {@code Equipment.missingProfile} (mã chuẩn, đơn vị tính, nguồn kinh phí, ngày tiếp nhận,
-     * nguyên giá — bản SQL cùng điều kiện ở {@code EquipmentSummaryService.items}); chỗ để và người quản lý thêm
-     * vào vì báo cáo nào đọc theo phòng / người giữ cũng hụt đúng chừng ấy.
+     * Số hồ sơ thiết bị chưa chuẩn của từng trường và thiếu gì. Điều kiện hồ sơ chuẩn phải khớp
+     * {@code Equipment.missingProfile}. Chỗ để và người quản lý chỉ đếm thêm, không tính vào hồ sơ chuẩn.
      */
     private Report dataQuality(Params p, String group) {
         Dim d = dim(group);
@@ -875,7 +845,7 @@ public class ReportService {
                 + " COUNT(e.id) FILTER (WHERE e.manager_id IS NULL) AS no_manager"
                 + " FROM equipment e JOIN schools s ON s.id = e.school_id" + d.joins()
                 + " WHERE e.status NOT IN" + OFF_BOOK + assets("e", p)
-                // Trường dữ liệu kém nhất đứng đầu — đó là chỗ cần nhắc.
+                // Trường có dữ liệu kém nhất đứng đầu.
                 + " GROUP BY " + d.groupBy() + " ORDER BY percent NULLS FIRST, total DESC, name",
                 Equipment.STANDARD_CODE_SQL, Equipment.STANDARD_CODE_SQL, Equipment.STANDARD_CODE_SQL);
         List<Column> columns = leadColumns(d);
@@ -891,17 +861,15 @@ public class ReportService {
 
     // ------------------------------------------------------------------ phạm vi và bộ lọc
 
-    /**
-     * Phạm vi của người xem ({@link VisibleSchools}) cộng bộ lọc của lần xem, trên cột id trường cho trước.
-     * Chỉ ghép id số (đã là {@code Long}), không ghép chuỗi người dùng gõ. Luôn có khoảng trắng hai đầu.
-     */
+    /** Điều kiện SQL theo phạm vi người xem và bộ lọc, trên cột id trường. Chỉ ghép id số, có khoảng trắng hai đầu. */
     String scope(String column, Params p) {
         StringBuilder sql = new StringBuilder(visible.sqlFilter(column));
         if (p.schoolId() != null) {
             sql.append(" AND ").append(column).append(" = ").append(p.schoolId().longValue()).append(' ');
         }
         if (p.campusId() != null) {
-            // Lọc một cơ sở = chỉ trường của cơ sở đó; vế theo phòng / phiếu ({@link #campusRoom}…) hẹp tiếp.
+            // Ở đây chỉ giới hạn về trường của cơ sở, lọc tiếp theo phòng hoặc phiếu ở {@link #campusRoom},
+            // {@link #campusVoucher}.
             sql.append(" AND ").append(column).append(" IN (SELECT fc.school_id FROM campuses fc WHERE fc.id = ")
                     .append(p.campusId().longValue()).append(") ");
         }
@@ -918,51 +886,42 @@ public class ReportService {
         return sql.toString();
     }
 
-    /**
-     * {@link #scope} trên {@code <alias>.school_id} cộng bộ lọc theo tài sản ({@link ReportFilters}) trên cùng bí
-     * danh — cho báo cáo về tài sản. Báo cáo không khai bộ lọc thì {@link ReportFilters#only} đã gạt nó đi.
-     */
+    /** {@link #scope} cộng bộ lọc thiết bị ({@link ReportFilters}) và cơ sở, cho truy vấn trên bảng thiết bị. */
     String assets(String alias, Params p) {
         return scope(alias + ".school_id", p) + ReportFilters.sql(alias, p)
                 + campusRoom(alias + ".room_id", alias + ".school_id", p);
     }
 
-    /** Bảng thiết bị của lần xem: hiện tại, hoặc dựng lại tại cuối năm học đang xem. Dùng với bí danh {@code e}. */
+    /** Bảng thiết bị hiện tại, hoặc dựng lại tại cuối năm học đang xem. */
     String equipment(Params p) {
         return years.equipment(p.yearId());
     }
 
-    /**
-     * Vế lọc cơ sở cho bản ghi gắn phòng {@code roomIdExpr} của trường {@code schoolIdExpr} — phòng trống thuộc cơ sở
-     * chính ({@code "NULL"}: bản ghi không có phòng). Không lọc cơ sở thì rỗng. Có khoảng trắng hai đầu.
-     */
+    /** Điều kiện lọc cơ sở theo phòng. Bản ghi không có phòng thuộc cơ sở chính. */
     String campusRoom(String roomIdExpr, String schoolIdExpr, Params p) {
         return ReportCampus.room(roomIdExpr, schoolIdExpr, p.campusId());
     }
 
-    /** Vế lọc cơ sở cho bản ghi mang cơ sở của chính nó (khối nhà, cơ sở). */
+    /** Điều kiện lọc cơ sở cho bản ghi tự mang cơ sở (khối nhà, cán bộ). */
     String campusOwn(String campusIdExpr, String schoolIdExpr, Params p) {
         return ReportCampus.own(campusIdExpr, schoolIdExpr, p.campusId());
     }
 
-    /** Vế lọc cơ sở cho phiếu bảng {@code table} (bí danh {@code alias}) — phiếu chạm cơ sở, như danh sách phiếu. */
+    /** Điều kiện lọc cơ sở cho phiếu ở bảng {@code table}. */
     String campusVoucher(String table, String alias, Params p) {
         return campusVoucher(table, alias, p.campusId());
     }
 
-    /** Như trên, với cơ sở đã xác định (bảng điều khiển: cơ sở của tài khoản bị giới hạn). */
+    /** Như trên, với cơ sở cho trước. */
     String campusVoucher(String table, String alias, Long campusId) {
         return campus.voucher(table, alias, campusId);
     }
 
-    /** Tên dòng gộp thiết bị ngoài danh mục ở báo cáo nhiều trường. */
     static final String OTHER_LABEL = "Khác (thiết bị ngoài danh mục)";
 
     /**
-     * Điều kiện SQL "thiết bị này gộp vào dòng Khác" trên bí danh bảng {@code equipment_catalogs} cho trước. Báo
-     * cáo theo từng thiết bị mà phủ NHIỀU trường thì thiết bị ngoài danh mục (riêng của từng trường, tên mỗi nơi
-     * một kiểu) không liệt kê từng cái — gộp một dòng "Khác"; xem chi tiết thì lọc một trường. Xem MỘT trường
-     * (lọc theo trường, hoặc người xem chỉ thấy một trường) thì liệt kê đủ: {@code FALSE}.
+     * Điều kiện "gộp vào dòng Khác" cho thiết bị ngoài danh mục khi xem nhiều trường, vì mỗi trường đặt tên một kiểu.
+     * Xem một trường thì liệt kê đủ nên trả {@code FALSE}.
      */
     String otherCatalog(String alias, Params p) {
         Set<Long> schools = visible.current();
@@ -970,12 +929,7 @@ public class ReportService {
         return single ? "FALSE" : "(" + alias + ".owner_school_id IS NOT NULL)";
     }
 
-    /** Id các trường khớp bộ lọc, trong phạm vi của người xem — cho báo cáo dựng từ service khác. */
-    private Set<Long> filteredSchools(Params p) {
-        return new HashSet<>(jdbc.queryForList("SELECT s.id FROM schools s WHERE TRUE" + scope("s.id", p), Long.class));
-    }
-
-    /** Phụ đề: phạm vi, bộ lọc đang áp, rồi kỳ — mỗi phần cách nhau " · " để màn hình tách thành nhãn. */
+    /** Phụ đề gồm phạm vi, bộ lọc và kỳ, cách nhau " · " để màn hình tách thành nhãn. */
     String subtitle(Params p, String period) {
         List<String> parts = new ArrayList<>();
         parts.add(scopeLabel());
@@ -985,10 +939,12 @@ public class ReportService {
         if (p.levelId() != null) {
             parts.add(nameOf("education_levels", p.levelId()));
         }
-        if (p.schoolId() != null) {
+        // Trường, cơ sở ngoài phạm vi người xem thì không ghi tên vào phụ đề.
+        if (p.schoolId() != null && visibleSchool(p.schoolId())) {
             parts.add(nameOf("schools", p.schoolId()));
         }
-        if (p.campusId() != null) {
+        if (p.campusId() != null && jdbc.queryForList("SELECT school_id FROM campuses WHERE id = ?", Long.class,
+                p.campusId()).stream().anyMatch(this::visibleSchool)) {
             parts.add(nameOf("campuses", p.campusId()));
         }
         if (p.typeId() != null) {
@@ -1004,6 +960,11 @@ public class ReportService {
         return String.join(" · ", parts);
     }
 
+    private boolean visibleSchool(Long schoolId) {
+        Set<Long> schools = visible.current();
+        return schools == null || schools.contains(schoolId);
+    }
+
     private String nameOf(String table, Long id) {
         List<String> names = jdbc.queryForList("SELECT name FROM " + table + " WHERE id = ?", String.class, id);
         return names.isEmpty() ? "#" + id : names.getFirst();
@@ -1012,8 +973,11 @@ public class ReportService {
     static String groupTitle(String group) {
         return switch (group) {
             case "type" -> "theo loại thiết bị";
+            case "catalog" -> "theo thiết bị";
             case "origin" -> "theo nguồn hình thành";
             case "room_type" -> "theo loại phòng";
+            case "subject" -> "theo môn học";
+            case "grade" -> "theo khối lớp";
             default -> "theo đơn vị";
         };
     }

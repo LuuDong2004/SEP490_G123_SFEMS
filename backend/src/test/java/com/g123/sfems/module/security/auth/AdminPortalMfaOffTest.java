@@ -21,9 +21,9 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Cổng Admin khi TẮT bắt buộc xác thực qua email ({@code app.portal.admin-mfa-required=false}, máy dev) và không giới hạn IP:
- * tài khoản quản trị chưa bật xác thực qua email vẫn dùng được cổng Admin. Cùng thuộc tính với {@code PortalGateTest} để dùng
- * chung một context.
+ * Khi tắt bắt buộc xác thực qua email ({@code app.portal.admin-mfa-required=false}) và không giới hạn IP, tài khoản
+ * quản trị chưa bật xác thực qua email vẫn dùng được cổng Admin. Cấu hình giống {@code PortalGateTest} để dùng chung
+ * một context.
  */
 @SpringBootTest(properties = "app.portal.admin-mfa-required=false")
 class AdminPortalMfaOffTest {
@@ -53,7 +53,7 @@ class AdminPortalMfaOffTest {
         Assumptions.assumeTrue(admin != null, "Thiếu tài khoản admin");
         String token = jwt.issueAccessToken(admin, Instant.now());
 
-        // Mọi IP đều được khi danh sách trống — kể cả máy lạ.
+        // Danh sách IP trống thì IP nào cũng vào được.
         MockHttpServletResponse users = mvc.perform(get("/api/admin/users")
                 .header("Authorization", "Bearer " + token)
                 .with(r -> {

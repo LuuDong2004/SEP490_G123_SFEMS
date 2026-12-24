@@ -22,11 +22,8 @@ import java.util.Set;
 import org.hibernate.annotations.BatchSize;
 
 /**
- * Cán bộ, giáo viên của trường — NHÂN SỰ, không phải tài khoản đăng nhập.
- * Người quản lý phòng, thiết bị, thành viên tổ kiểm kê... đều trỏ vào đây.
- *
- * <p>{@code name} (của lớp nền) là HỌ TÊN. Chưa có liên kết tới tài khoản như
- * bản Jmix — làm cùng chức năng cấp tài khoản cho cán bộ.
+ * Cán bộ, giáo viên của trường, {@code name} là họ tên. Đây là nhân sự, tài khoản đăng nhập nếu có nằm ở
+ * {@link #account}.
  */
 @RowLevelResource("staff")
 @Entity
@@ -37,12 +34,12 @@ public class Staff extends SchoolOwnedEntity {
     @Column(name = "staff_type", nullable = false, length = 20)
     private StaffType staffType = StaffType.TEACHER;
 
-    /** Chức vụ — giá trị trong danh mục cố định "Chức vụ". */
+    /** Chức vụ, lấy từ danh mục cố định. */
     @Enumerated(EnumType.STRING)
     @Column(length = 40)
     private StaffPosition position;
 
-    /** Phòng ban / bộ phận (cho cán bộ), nhập tự do: "Phòng Hành chính"... */
+    /** Phòng ban / bộ phận của cán bộ, nhập tự do. */
     @Column(length = 255)
     private String department;
 
@@ -52,7 +49,7 @@ public class Staff extends SchoolOwnedEntity {
     @Column(length = 255)
     private String email;
 
-    /** Các môn giảng dạy (giáo viên). */
+    /** Các môn giảng dạy của giáo viên. */
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "staff_subjects",
             joinColumns = @JoinColumn(name = "staff_id"),
@@ -65,15 +62,12 @@ public class Staff extends SchoolOwnedEntity {
     @JoinColumn(name = "main_subject_id")
     private Subject mainSubject;
 
-    /** Cơ sở làm việc (271) — trống = cơ sở chính. Phạm vi cơ sở của tài khoản, giáo viên theo cơ sở ở báo cáo. */
+    /** Cơ sở làm việc, trống là cơ sở chính. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "campus_id")
     private Campus campus;
 
-    /**
-     * Tài khoản đăng nhập của cán bộ này, nếu đã cấp. EAGER: danh sách cán bộ hiện tên đăng nhập và
-     * trạng thái trên mỗi dòng, và chỉ cán bộ đã có tài khoản mới tốn một lần đọc.
-     */
+    /** Tài khoản đăng nhập của cán bộ này, nếu đã cấp. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "user_id")
     private User account;

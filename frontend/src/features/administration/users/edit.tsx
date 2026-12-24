@@ -1,3 +1,4 @@
+import { swallow } from "@/shared/lib/swallow";
 import { isRecordMissing, RecordNotFound } from "@/shared/components/views/record-not-found";
 import { useEffect } from "react";
 import { useForm } from "@refinedev/react-hook-form";
@@ -10,6 +11,7 @@ import {
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { inputModeOf, maxLengthOf, mergeRules, textRules } from "@/shared/lib/field-rules";
+import { notBlank } from "@/features/administration/not-blank";
 import {
   Select,
   SelectContent,
@@ -37,7 +39,7 @@ import {
   FormPanel,
 } from "@/shared/components/form/form-panel";
 
-/** Một ô chỉ đọc cùng cỡ ô nhập — đơn vị công tác không sửa được trên form này. */
+/** Ô chỉ đọc cùng cỡ ô nhập, dùng cho đơn vị công tác. */
 function ReadOnlyLine({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="grid gap-2">
@@ -49,12 +51,8 @@ function ReadOnlyLine({ label, value, hint }: { label: string; value: string; hi
 }
 
 /**
- * Editing an account.
- *
- * Deliberately has no password field. Setting somebody else's password ends
- * every session they have open, which is right when that is what you meant to
- * do and alarming when you only meant to correct a typo in their name — so it
- * lives in its own card below the form, with its own button.
+ * Màn sửa tài khoản (`/users/edit/:id`).
+ * Không có ô mật khẩu: đặt lại mật khẩu ở thẻ riêng bên dưới vì nó đăng xuất mọi phiên của người dùng.
  */
 export const UserEdit = () => {
   const navigate = useNavigate();
@@ -70,18 +68,8 @@ export const UserEdit = () => {
   const userId = user?.id;
 
   /**
-   * Fill the form from the record, in one go.
-   *
-   * `@refinedev/react-hook-form` fills a form by walking the fields it believes
-   * are registered and `setValue`ing them one at a time. `school` is driven by
-   * `SchoolPicker` rather than by a `FormField`, so nó không bao giờ được đăng
-   * ký và lần duyệt đó sẽ bỏ qua nó hoàn toàn — trường công tác sẽ hiện thành
-   * "Không thuộc trường nào" trên mọi tài khoản thật ra có trường.
-   *
-   * `reset` writes the record into the form's values wholesale instead, so a
-   * value is there whether or not anything registered a field for it.
-   * `keepDirtyValues` stops the refetch that follows a cache hit from throwing
-   * away whatever has been changed since.
+   * Đổ cả bản ghi vào form bằng `reset`. Refine chỉ điền các ô đã đăng ký, mà `school` do `SchoolPicker`
+   * quản lý nên sẽ bị bỏ sót. `keepDirtyValues` giữ lại ô người dùng đã sửa khi dữ liệu tải lại.
    */
   const { reset } = form;
   useEffect(() => {
@@ -93,21 +81,19 @@ export const UserEdit = () => {
     : user.userType === "SYSTEM" ? "system" : user.userType === "SCHOOL" ? "school" : "agency";
 
   function onSubmit(values: Record<string, unknown>) {
-    // `roles` arrives from the API as full objects and goes back as `{ id }`
-    // refs. The API ignores the extra keys, but trimming them keeps the request
-    // an honest statement of what is being changed.
+    // Vai nhận về dạng đầy đủ, gửi lại chỉ cần `{ id }`.
     const roles = Array.isArray(values.roles)
       ? (values.roles as { id: number }[]).map((role) => ({ id: role.id }))
       : values.roles;
 
-    // Đơn vị không gửi lại: máy chủ không cho đổi, bỏ khoá là "để nguyên".
+    // Không gửi đơn vị: backend không cho đổi đơn vị.
     const { school: _school, managingBody: _body, userType: _type, ...rest } = values;
     void _school; void _body; void _type;
     onFinish({
       ...rest,
       roles,
       profile: profileKind ? profilePayload(profileKind, values.profile as Partial<UserProfile> | null) : undefined,
-    });
+    }).catch(swallow);
   }
 
   if (isRecordMissing(query)) {
@@ -132,7 +118,8 @@ export const UserEdit = () => {
                 control={form.control}
                 name="username"
                 rules={mergeRules(textRules("USERNAME", "Tên đăng nhập", { max: 100 }), {
-                  required: "Tên đăng nhập là bắt buộc",
+                  required: "Vui lòng nhập tên đăng nhập",
+                validate: notBlank("Vui lòng nhập tên đăng nhập"),
                   minLength: { value: 3, message: "Tên đăng nhập tối thiểu 3 ký tự" },
                 })}
                 render={({ field }) => (
@@ -149,7 +136,7 @@ export const UserEdit = () => {
               <FormField
                 control={form.control}
                 name="email"
-                rules={mergeRules(textRules("EMAIL", "Email"), { required: "Email là bắt buộc" })}
+                rules={mergeRules(textRules("EMAIL", "Email"), { required: "Vui lòng nhập email", validate: notBlank("Vui lòng nhập email") })}
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Email</FormLabel>
@@ -164,12 +151,12 @@ export const UserEdit = () => {
               <FormField
                 control={form.control}
                 name="fullName"
-                rules={mergeRules(textRules("NAME", "Họ tên"), { required: "Họ tên là bắt buộc" })}
+                rules={mergeRules(textRules("PERSON_NAME", "Họ tên", { min: 2 }), { required: "Vui lòng nhập họ tên", validate: notBlank("Vui lòng nhập họ tên") })}
                 render={({ field }) => (
                   <FormItem className="@3xl:col-span-2">
                     <FormLabel>Họ tên</FormLabel>
                     <FormControl>
-                      <Input {...field} value={field.value ?? ""} maxLength={maxLengthOf("NAME")} />
+                      <Input {...field} value={field.value ?? ""} maxLength={maxLengthOf("PERSON_NAME")} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -211,7 +198,7 @@ export const UserEdit = () => {
               </FormSection>
 
               <FormSection title="Nơi công tác" compact>
-              {/* Đơn vị công tác cố định từ lúc tạo (docs/kien-truc/11): đổi trường / cơ quan = tạo tài khoản mới. */}
+              {/* Đơn vị công tác không đổi sau khi tạo. Đổi đơn vị thì tạo tài khoản mới. */}
               <div className="@container space-y-5">
                 <div className="grid items-start gap-5 @md:grid-cols-2">
                   <ReadOnlyLine label="Loại tài khoản" value={user ? USER_TYPE_LABELS[user.userType] : "—"} />
@@ -230,7 +217,7 @@ export const UserEdit = () => {
                 rules={{
                   validate: (value) =>
                     (Array.isArray(value) && value.length > 0) ||
-                    "Chọn ít nhất một vai trò",
+                    "Vui lòng chọn vai trò",
                 }}
                 render={({ field }) => (
                   <FormItem>
@@ -246,9 +233,11 @@ export const UserEdit = () => {
               </FormSection>
 
               <FormActions>
+                {/* Nút "Đang lưu... / Lưu" */}
                 <Button type="submit" disabled={form.formState.isSubmitting}>
                   {form.formState.isSubmitting ? "Đang lưu..." : "Lưu"}
                 </Button>
+                {/* Nút "Huỷ" */}
                 <Button
                   type="button"
                   variant="outline"
@@ -261,7 +250,7 @@ export const UserEdit = () => {
           </form>
         </Form>
 
-        {userId != null && <ResetPasswordCard userId={userId} email={user?.email ?? null} />}
+        {userId != null && <ResetPasswordCard userId={userId} email={user?.email ?? null} roleCodes={(user?.roles ?? []).map((r) => r.code)} />}
       </div>
     </EditView>
   );

@@ -9,14 +9,13 @@ import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.validation.Text;
 
 /**
- * Một văn bản căn cứ trong payload của bộ tiêu chuẩn. {@code id} có giá trị là
- * sửa văn bản đã có — giữ được liên kết từ các dòng định mức trỏ vào nó; vắng
- * là thêm mới. Văn bản không có trong danh sách gửi lên bị xoá.
+ * Một văn bản căn cứ trong payload của bộ tiêu chuẩn. Có {@code id} là sửa văn bản đã có, không có là thêm mới.
+ * Văn bản không nằm trong danh sách gửi lên sẽ bị xoá.
  */
 public record StandardDocumentInput(
         Long id,
         DocumentRole documentRole,
-        @NotBlank(message = "Nhập số hiệu văn bản")
+        @NotBlank(message = "Vui lòng nhập số hiệu văn bản")
         @Text(value = FieldRule.SHORT_TEXT, label = "Số hiệu", max = 50, min = 3)
         String documentNo,
         @Text(value = FieldRule.NOTE, label = "Trích yếu", min = 10)

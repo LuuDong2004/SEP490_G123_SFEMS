@@ -23,14 +23,11 @@ export type CatalogRow = {
   subject?: { name: string } | null;
 };
 
-/** Số dòng mỗi lần tải thêm khi cuộn tới đáy. */
 const PAGE_SIZE = 30;
 
 /**
- * Chọn một thiết bị trong Danh mục thiết bị bằng HỘP THOẠI: mã, tên, đơn vị tính, loại, môn. Danh mục hơn
- * 1.700 dòng nên tìm và tải dần (cuộn tới đâu tải tới đó) ở MÁY CHỦ — ô xổ đổ sẵn "200 dòng đầu" là sót im lặng. `filters` thu hẹp
- * danh sách (vd. chỉ vật tư tiêu hao). Dùng chung cho mọi ô chọn thiết bị từ danh mục (`RefField` với
- * `resource="equipment_catalogs"`).
+ * Hộp thoại chọn một thiết bị trong Danh mục thiết bị. Danh mục dài nên tìm ở backend và tải dần khi cuộn.
+ * `filters` thu hẹp danh sách, ví dụ chỉ vật tư tiêu hao.
  */
 export function EquipmentCatalogPicker({
   value,
@@ -41,13 +38,13 @@ export function EquipmentCatalogPicker({
   invalid,
   required,
 }: {
-  /** Mục đang chọn — `name` / `code` có thì ô vẽ được ngay, chưa cần tải danh sách. */
+  /** Thiết bị đang chọn. Có sẵn `name`, `code` thì hiện ngay, không cần tải danh sách. */
   value: { id: number; name?: string; code?: string | null } | null;
   onChange: (row: CatalogRow | null) => void;
   filters?: CrudFilter[];
-  /** Tên ô, viết thường — vào câu nhắc và tiêu đề hộp thoại. */
+  /** Tên ô, viết thường, dùng trong câu nhắc và tiêu đề hộp thoại. */
   label?: string;
-  /** Có giá trị = ô bị khoá, hiện câu nhắc này. */
+  /** Có giá trị thì khoá ô và hiện câu này. */
   disabledHint?: string;
   invalid?: boolean;
   /** Ô bắt buộc thì không có nút "Bỏ chọn". */
@@ -56,10 +53,10 @@ export function EquipmentCatalogPicker({
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
   const [applied, setApplied] = useState("");
-  // Dòng vừa chọn: giữ lại để ô hiện đúng tên và mã mà không phải đọc lại danh mục.
+  // Giữ lại dòng vừa chọn để hiện tên và mã mà không phải đọc lại danh mục.
   const [picked, setPicked] = useState<CatalogRow | null>(null);
 
-  // Gõ là tìm (chờ người ta ngừng gõ một nhịp), không cần nút "Tìm" riêng.
+  // Chờ ngừng gõ 300ms rồi mới tìm.
   useEffect(() => {
     const t = setTimeout(() => {
       setApplied(term.trim());
@@ -67,7 +64,6 @@ export function EquipmentCatalogPicker({
     return () => clearTimeout(t);
   }, [term]);
 
-  // Cuộn tới đâu tải thêm tới đó, không phân trang "Trước / Sau" (trưởng nhóm 13/11/2026).
   const { result, query } = useInfiniteList<CatalogRow>({
     resource: "equipment_catalogs",
     filters: [
@@ -105,7 +101,7 @@ export function EquipmentCatalogPicker({
         className="bg-field hover:border-primary/40 aria-invalid:border-destructive flex h-9 w-full min-w-0 items-center gap-2 overflow-hidden rounded-full border px-3.5 text-left text-sm transition-colors disabled:opacity-60"
       >
         {selected ? (
-          // Ô chỉ hiện tên — mã nằm trong hộp chọn; ô hẹp mà chen cả mã thì tên bị cắt cụt.
+          // Ô hẹp nên chỉ hiện tên, mã xem ở tooltip.
           <span className="min-w-0 flex-1 truncate" title={selected.code ? `${selected.name} · ${selected.code}` : selected.name}>{selected.name}</span>
         ) : (
           <span className="text-muted-foreground min-w-0 flex-1 truncate">{disabledHint ?? `Vui lòng chọn ${label}`}</span>
@@ -134,7 +130,7 @@ export function EquipmentCatalogPicker({
               autoFocus
               value={term}
               onChange={(e) => setTerm(e.target.value)}
-              // Hộp này mở TRONG form của màn: Enter ở ô tìm không được submit form bên ngoài.
+              // Hộp này mở bên trong form của màn, nên phải chặn Enter để không gửi form ngoài.
               onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
               placeholder="Tìm theo tên hoặc mã DM thiết bị…"
               className="rounded-full pl-8"
@@ -168,11 +164,11 @@ export function EquipmentCatalogPicker({
                     const active = r.id === value?.id;
                     return (
                       <TableRow key={r.id} className={cn("group/row", LIFT_ROW, "h-12 cursor-pointer", active && "bg-primary/10 hover:bg-primary/10")} onClick={() => pick(r)}>
-                        <TableCell className="text-muted-foreground truncate px-4 font-mono text-xs">{r.code ?? "—"}</TableCell>
+                        <TableCell className="text-muted-foreground truncate px-4 font-mono text-xs">{r.code ?? "Chưa có mã"}</TableCell>
                         <TableCell className={cn("truncate px-4 font-medium", active && "text-primary")} title={r.name}>{r.name}</TableCell>
-                        <TableCell className="truncate px-4">{r.unit?.name ?? "—"}</TableCell>
-                        <TableCell className="text-muted-foreground truncate px-4" title={r.equipmentType?.name}>{r.equipmentType?.name ?? "—"}</TableCell>
-                        <TableCell className="text-muted-foreground truncate px-4" title={r.subject?.name}>{r.subject?.name ?? "—"}</TableCell>
+                        <TableCell className="truncate px-4">{r.unit?.name ?? <span className="text-muted-foreground">Chưa khai</span>}</TableCell>
+                        <TableCell className="text-muted-foreground truncate px-4" title={r.equipmentType?.name}>{r.equipmentType?.name ?? "Chưa phân loại"}</TableCell>
+                        <TableCell className="text-muted-foreground truncate px-4" title={r.subject?.name}>{r.subject?.name ?? "Chưa gắn môn"}</TableCell>
                       </TableRow>
                     );
                   })
@@ -182,7 +178,6 @@ export function EquipmentCatalogPicker({
             <LoadMore attach={loadMore} hasMore={result.hasNextPage ?? false} loading={query.isFetchingNextPage} />
           </div>
 
-          {/* Số dòng đã tải / tổng bên trái; nút bấm dồn về tay phải. */}
           <div className="flex flex-wrap items-center gap-3 border-t pt-4">
             <span className="text-muted-foreground me-auto text-sm tabular-nums">
               {result.hasNextPage ? `${rows.length} / ` : ""}

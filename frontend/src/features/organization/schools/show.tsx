@@ -11,26 +11,18 @@ import type { School } from "@/domains/school/types";
 import { type SchoolStats } from "@/features/organization/explorer/panels";
 import { SchoolWorkspace } from "@/features/organization/explorer/school-workspace";
 import { QueryError } from "@/shared/components/query-error";
+import { currentPortal } from "@/shared/api/portal";
+import { SchoolYearStatus } from "@/features/organization/school-year/year-status";
 
 /**
- * Trang riêng của MỘT trường: hồ sơ, sáu chỉ số, và năm bảng con của trường.
- *
- * <p>Trước đây những thứ này nằm ở nửa phải của màn Tổng quan, còn trang này
- * chỉ có hồ sơ. Hai nơi cùng nói về một trường mà nói khác nhau, nên người
- * dùng phải nhớ "muốn xem phòng thì vào Tổng quan, muốn xem ngày tạo thì vào
- * trang trường" — một luật không ai đoán ra và không có gì gợi ý.
- *
- * <p>Chỉ số lấy từ `school_overview/{id}` chứ không tính lại ở đây: đó là
- * cùng một endpoint mà màn Tổng quan gộp cho toàn ngành, nên "thiết bị" ở hai
- * chỗ không thể đếm khác nhau. Trang mở thẳng từ URL cũng là lý do phải có
- * endpoint riêng — không còn danh sách nào đã tải sẵn để lấy số ra.
+ * Trang riêng của một trường (`/schools/show/:id`). Số liệu đọc từ `school_overview/{id}`, cùng nguồn với màn Tổng
+ * quan.
  */
 export const SchoolShow = () => {
   const { result: record, query } = useShow<School>({});
   const { isLoading } = query;
 
-  // Tab nằm trên địa chỉ để một liên kết mở đúng bảng cần xem — cây Tổng quan
-  // dùng chính nó cho nút Cán bộ và Thiết bị.
+  // Tab nằm trên địa chỉ để liên kết mở đúng bảng, cây ở màn Tổng quan cũng dùng.
   const [params, setParams] = useSearchParams();
   const [fallbackTab, setFallbackTab] = useState("classes");
   const tab = params.get("tab") ?? fallbackTab;
@@ -45,10 +37,8 @@ export const SchoolShow = () => {
     );
   };
 
-  // Không khai kiểu cho `useCustom`: nó đòi `id` khác rỗng, mà `SchoolStats`
-  // dùng `id` rỗng cho dòng tổng. Ép kiểu ở chỗ đọc, và đi qua `customResult`
-  // vì "chưa có dữ liệu" của `useCustom` là một đối tượng rỗng ĐÃ ĐÓNG BĂNG
-  // chứ không phải `undefined` — nó truthy, nên mọi guard hiển nhiên đều lọt.
+  // Không khai kiểu cho `useCustom` vì nó đòi `id` khác rỗng, còn `SchoolStats` có `id` rỗng ở dòng tổng.
+  // Đọc qua `customResult` vì khi chưa có dữ liệu `useCustom` trả một đối tượng rỗng, không phải `undefined`.
   const { result: statsResult, query: statsQuery } = useCustom({
     url: `${API_URL}/school_overview/${record?.id}`,
     method: "get",
@@ -56,10 +46,7 @@ export const SchoolShow = () => {
   });
   const stats = customResult(statsResult?.data as SchoolStats | undefined, "name");
 
-  // Cùng một khuôn với bàn làm việc của trường ở Tổng quan: thẻ đầu (logo, tên, cấp học, phường, cơ quan
-  // quản lý; nút "Hồ sơ trường"), rồi các tab mang số đếm của chính chúng — không còn hàng sáu ô chỉ số và
-  // một lưới hồ sơ đầy ô "—" ở giữa.
-  // Mở thẳng một id không có (gõ tay, liên kết cũ, ngoài phạm vi): báo "Không tìm thấy", không vẽ trang trống.
+  // Mở id không tồn tại hoặc ngoài phạm vi thì báo "Không tìm thấy".
   if (isRecordMissing(query)) {
     return (
       <ShowView>
@@ -72,6 +59,9 @@ export const SchoolShow = () => {
   return (
     <ShowView>
       <ShowViewHeader />
+      {/* Cơ quan quản lý thấy tình trạng hồ sơ năm học của trường ở popup góc dưới, đóng được. Tài khoản trường dùng
+          tab "Năm học". */}
+      {record?.id != null && currentPortal() !== "school" ? <SchoolYearStatus schoolId={Number(record.id)} /> : null}
       {(query.isError || statsQuery.isError) && !stats ? (
         <QueryError
           error={query.error ?? statsQuery.error}

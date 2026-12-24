@@ -15,14 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
-/**
- * Translates the parsed query string into a JPA {@link Specification}.
- *
- * <p>Unknown fields are ignored rather than rejected, as everywhere else: the
- * admin UI is free to add a filter control before the backend knows about it,
- * and a 400 there would blank the whole table instead of merely failing to
- * narrow it.
- */
+/** Dựng điều kiện lọc danh sách tài khoản từ tham số truy vấn. Cột lọc không biết thì bỏ qua, không báo lỗi. */
 public final class UserSpecifications {
 
     private UserSpecifications() {
@@ -38,8 +31,7 @@ public final class UserSpecifications {
                 case "email" -> textSpec("email", criterion);
                 case "fullName" -> textSpec("fullName", criterion);
                 case "status" -> statusSpec(criterion);
-                // The list view filters by role through the nested id the
-                // response reports, so the field arrives as "roles.id".
+                // Màn danh sách lọc vai theo "roles.id".
                 case "roles.id", "roleId" -> roleSpec(criterion);
                 case "school.id", "schoolId" -> placementSpec(criterion);
                 case "userType" -> typeSpec(criterion);
@@ -50,8 +42,7 @@ public final class UserSpecifications {
             }
         }
 
-        // The quick filter is one term matched across the three text columns,
-        // because the provider has no way to express an OR across fields.
+        // Ô tìm nhanh: tìm cùng lúc trong tên đăng nhập, email, họ tên.
         params.search().ifPresent(term -> specs.add((root, query, cb) -> cb.or(
                 ListParams.foldedLike(cb, root.get("username"), term),
                 ListParams.foldedLike(cb, root.get("email"), term),
@@ -68,8 +59,7 @@ public final class UserSpecifications {
     private static Specification<User> idSpec(ListParams.Criterion criterion) {
         Long id = parseId(criterion.value());
         if (id == null) {
-            // A non-numeric id can never match; say so explicitly rather than
-            // letting the filter silently disappear.
+            // Id không phải số thì không khớp dòng nào (không bỏ qua bộ lọc).
             return (root, query, cb) -> cb.disjunction();
         }
         return switch (criterion.operator()) {
@@ -95,8 +85,7 @@ public final class UserSpecifications {
         try {
             status = UserStatus.from(criterion.value());
         } catch (IllegalArgumentException e) {
-            // An unknown status is a filter that can never match, not a request
-            // worth rejecting: same reasoning as an unknown field.
+            // Trạng thái không có thì không khớp dòng nào.
             return (root, query, cb) -> cb.disjunction();
         }
         if (status == null) {
@@ -108,13 +97,7 @@ public final class UserSpecifications {
         };
     }
 
-    /**
-     * Filters by an assigned role.
-     *
-     * <p>An {@code EXISTS} over the roles rather than a join + {@code distinct}: the join would multiply rows,
-     * and {@code distinct} breaks sorting by {@code school.name} (PostgreSQL wants every ORDER BY expression of a
-     * DISTINCT query in its select list).
-     */
+    /** Lọc theo vai. Dùng EXISTS thay cho join + distinct vì join nhân dòng còn distinct làm hỏng sắp xếp theo tên trường. */
     private static Specification<User> roleSpec(ListParams.Criterion criterion) {
         Long roleId = parseId(criterion.value());
         if (roleId == null) {
@@ -131,9 +114,8 @@ public final class UserSpecifications {
     }
 
     /**
-     * Lọc theo trường ({@code school.id}). Trường nằm ở bảng con {@code user_schools} (docs/kien-truc/11), nên đi qua
-     * truy vấn con trên {@link SchoolUser}. {@code _ne} CỐ Ý khớp cả tài khoản không thuộc trường nào (Sở, UBND,
-     * quản trị) — "không thuộc trường này" hiển nhiên gồm "không thuộc trường nào".
+     * Lọc theo trường ({@code school.id}), trường nằm ở bảng con {@code user_schools}.
+     * Lọc "khác trường X" gồm cả tài khoản không thuộc trường nào (Sở, quản trị).
      */
     private static Specification<User> placementSpec(ListParams.Criterion criterion) {
         Long id = parseId(criterion.value());
@@ -149,7 +131,7 @@ public final class UserSpecifications {
         };
     }
 
-    /** Lọc theo loại tài khoản (SYSTEM / SO / SCHOOL) — theo lớp con. */
+    /** Lọc theo loại tài khoản SYSTEM, SO, SCHOOL. */
     private static Specification<User> typeSpec(ListParams.Criterion criterion) {
         UserType type;
         try {

@@ -6,14 +6,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/**
- * T2 — the three-valued truth table, exhaustively.
- *
- * <p>Small and boring, and the reason it exists is that everything else rests on
- * it. Java has no {@code UNKNOWN}, so every one of these answers had to be
- * written by hand rather than inherited, and a hand-written truth table is
- * exactly the kind of thing that is wrong in one cell.
- */
+/** Bảng chân trị ba trị của {@link Tri}, kiểm đủ mọi ô vì Java không có sẵn UNKNOWN và bảng này viết tay. */
 class TriTest {
 
     private static final List<Tri> VALUES = List.of(Tri.TRUE, Tri.FALSE, Tri.UNKNOWN);
@@ -27,8 +20,7 @@ class TriTest {
 
         assertEquals(Tri.FALSE, Tri.FALSE.and(Tri.TRUE));
         assertEquals(Tri.FALSE, Tri.FALSE.and(Tri.FALSE));
-        // The one people get wrong: FALSE beats UNKNOWN, because whatever the
-        // unknown turns out to be, the conjunction is false either way.
+        // FALSE thắng UNKNOWN: UNKNOWN thành gì thì phép và vẫn là FALSE.
         assertEquals(Tri.FALSE, Tri.FALSE.and(Tri.UNKNOWN));
 
         assertEquals(Tri.UNKNOWN, Tri.UNKNOWN.and(Tri.TRUE));
@@ -41,9 +33,7 @@ class TriTest {
     void or() {
         assertEquals(Tri.TRUE, Tri.TRUE.or(Tri.TRUE));
         assertEquals(Tri.TRUE, Tri.TRUE.or(Tri.FALSE));
-        // The mirror of the case above, and the one that makes adding a role
-        // safe: a scope that cannot be evaluated never takes away a row another
-        // scope granted.
+        // Phạm vi không xét được thì không làm mất dòng mà phạm vi khác đã cho.
         assertEquals(Tri.TRUE, Tri.TRUE.or(Tri.UNKNOWN));
 
         assertEquals(Tri.TRUE, Tri.FALSE.or(Tri.TRUE));
@@ -68,8 +58,7 @@ class TriTest {
     void onlyTrueAccepts() {
         assertEquals(true, Tri.TRUE.isTrue());
         assertEquals(false, Tri.FALSE.isTrue());
-        // The single rule both compilers implement. UNKNOWN is a refusal, which
-        // is also what SQL does with a WHERE clause that evaluates to NULL.
+        // UNKNOWN là từ chối, giống SQL khi WHERE ra NULL.
         assertEquals(false, Tri.UNKNOWN.isTrue());
     }
 
@@ -81,9 +70,7 @@ class TriTest {
                 assertEquals(left.and(right), right.and(left), "and is commutative");
                 assertEquals(left.or(right), right.or(left), "or is commutative");
 
-                // The law the whole normalisation pass depends on. If it did not
-                // hold in three values, pushing a not down to the leaves would
-                // change what a policy means.
+                // Bước chuẩn hoá đẩy phủ định xuống lá dựa vào luật này, sai luật thì chính sách đổi nghĩa.
                 assertEquals(
                         left.and(right).negate(),
                         left.negate().or(right.negate()),

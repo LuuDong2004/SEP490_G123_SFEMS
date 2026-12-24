@@ -11,11 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Sở / UBND phát động đợt kiểm kê thì báo cán bộ lập biên bản kiểm kê của từng trường trong phạm vi (người có
- * {@code inventory_sessions:write}, tài khoản đang hoạt động). Trước đây trường chỉ biết khi tình cờ mở màn kiểm kê
- * (E2E-05).
- *
- * <p>Nghe đồng bộ như các bộ báo phiếu: thông báo là bản ghi, đi cùng giao dịch phát động.
+ * Đợt kiểm kê được phát động thì báo cho người lập phiếu kiểm kê ({@code inventory_sessions:write}) của các trường
+ * trong đợt. Nghe đồng bộ để thông báo đi cùng giao dịch phát động.
  */
 @Component
 class CampaignLaunchNotifier {
@@ -32,8 +29,7 @@ class CampaignLaunchNotifier {
 
     @EventListener
     void on(CampaignLaunched event) {
-        // Cùng phạm vi với màn tiến độ đợt (InventoryCampaignService.progress): đợt của SỞ áp cho mọi trường của
-        // thành phố, đợt của UBND áp cho trường thuộc UBND đó.
+        // Cùng phạm vi với màn tiến độ (InventoryCampaignService.progress): đợt của Sở áp cho mọi trường.
         List<Long> recipients = jdbc.queryForList("""
                 SELECT DISTINCT u.id FROM users u
                 JOIN user_roles ur ON ur.user_id = u.id
@@ -53,7 +49,7 @@ class CampaignLaunchNotifier {
         }
     }
 
-    /** Một đợt kiểm kê vừa được phát động. */
+    /** Sự kiện một đợt kiểm kê vừa được phát động. */
     record CampaignLaunched(Long managingBodyId, boolean cityWide, String title, LocalDate cutoffDate,
             LocalDate deadline) {
     }

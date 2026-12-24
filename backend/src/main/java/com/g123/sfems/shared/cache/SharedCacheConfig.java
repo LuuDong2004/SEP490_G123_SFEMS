@@ -11,12 +11,9 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 /**
- * Kết nối Redis — chỉ dựng khi khai {@code app.cache.redis.host} ({@code REDIS_HOST}).
- *
- * <p>Tự dựng thay vì để auto-configuration của Spring Boot làm (đã exclude trong {@code application.properties}):
- * bản tự động luôn dựng kết nối tới {@code localhost:6379} và gắn health indicator — máy dev không có Redis thì
- * {@code /actuator/health} báo DOWN, còn ở đây không có Redis là một cấu hình hợp lệ ({@link SharedCache} đọc
- * thẳng CSDL). Thời gian chờ ngắn vì Redis chậm thì đọc CSDL còn hơn đứng chờ nó.
+ * Kết nối Redis, chỉ tạo khi khai {@code app.cache.redis.host} ({@code REDIS_HOST}).
+ * Không dùng auto-configuration của Spring Boot (đã exclude trong {@code application.properties}) vì nó luôn nối tới
+ * {@code localhost:6379}, máy không có Redis thì {@code /actuator/health} báo DOWN.
  */
 @Configuration
 @ConditionalOnExpression("!'${app.cache.redis.host:}'.isBlank()")

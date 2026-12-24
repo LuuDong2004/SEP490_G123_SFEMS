@@ -15,30 +15,20 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Nội dung tệp trong MinIO; database chỉ giữ khoá đối tượng.
- *
- * <p>Hai kho không chung một giao dịch, nên thứ tự là thứ giữ chúng khớp nhau:
+ * Lưu nội dung tệp trong MinIO, database chỉ giữ khoá của tệp. Hai nơi không chung transaction nên phải đúng thứ tự:
  * <ul>
- *   <li><b>Ghi</b>: đẩy đối tượng lên TRƯỚC rồi mới lưu dòng; giao dịch lùi lại thì
- *       {@link #putInTransaction} xoá đối tượng vừa đẩy. Làm ngược lại thì có lúc database
- *       trỏ vào một đối tượng không tồn tại — tệp "có trong danh sách mà không tải được".
- *       Tệp lớn thì đẩy NGOÀI giao dịch ({@link #put}) để không giữ kết nối CSDL trong lúc truyền,
- *       rồi lưu dòng trong một giao dịch ngắn và {@link #discard} nếu bước đó hỏng
- *       ({@code AttachmentController.upload}).</li>
- *   <li><b>Xoá</b>: xoá dòng trước, xoá đối tượng SAU khi giao dịch commit
- *       ({@link #deleteAfterCommit}). Lùi lại thì đối tượng còn nguyên cho dòng còn nguyên.</li>
+ * <li>Ghi: đẩy tệp lên trước rồi mới lưu dòng, rollback thì {@link #putInTransaction} xoá tệp vừa đẩy. Tệp lớn thì
+ * {@link #put} ngoài transaction để không giữ kết nối database, lưu dòng thất bại thì gọi {@link #discard}.</li>
+ * <li>Xoá: xoá dòng trước, xoá tệp sau khi commit ({@link #deleteAfterCommit}).</li>
  * </ul>
- * Lỗi xoá đối tượng chỉ ghi log: một đối tượng mồ côi tốn chỗ, không làm sai dữ liệu.
- *
- * <p>Bucket được kiểm / tạo ở lần dùng đầu, không lúc khởi động: MinIO chưa lên thì ứng
- * dụng vẫn chạy, chỉ tải tệp là báo lỗi.
+ * Xoá tệp lỗi thì chỉ ghi log. Bucket được kiểm ở lần dùng đầu để MinIO chưa chạy thì ứng dụng vẫn khởi động được.
  */
 @Component
 @EnableConfigurationProperties(StorageProperties.class)
 public class ObjectStorage {
 
     private static final Logger log = LoggerFactory.getLogger(ObjectStorage.class);
-    /** Phần nhỏ nhất MinIO cho phép khi chưa biết kích thước (5 MB). */
+    /** Kích thước phần nhỏ nhất MinIO cho phép (5 MB). */
     private static final long PART_SIZE = 5L * 1024 * 1024;
 
     private final MinioClient client;
@@ -69,7 +59,7 @@ public class ObjectStorage {
         }
     }
 
-    /** {@link #put}, và gỡ đối tượng đi nếu giao dịch đang chạy bị lùi lại. */
+    /** Như {@link #put}, và xoá tệp nếu transaction hiện tại rollback. */
     public void putInTransaction(String key, InputStream content, long size, String contentType) {
         put(key, content, size, contentType);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -85,8 +75,7 @@ public class ObjectStorage {
     }
 
     /**
-     * Gỡ một đối tượng ngay, lỗi chỉ ghi log — bù trừ cho người gọi đã {@link #put} ngoài giao dịch
-     * rồi không lưu được dòng trỏ tới nó.
+     * Xoá một tệp ngay, lỗi chỉ ghi log. Dùng khi đã {@link #put} ngoài transaction mà không lưu được dòng trỏ tới nó.
      */
     public void discard(String key) {
         if (key != null) {
@@ -94,7 +83,7 @@ public class ObjectStorage {
         }
     }
 
-    /** Luồng đọc nội dung — người gọi phải đóng. */
+    /** Luồng đọc nội dung, nơi gọi phải đóng. */
     public InputStream get(String key) {
         ensureBucket();
         try {
@@ -104,7 +93,7 @@ public class ObjectStorage {
         }
     }
 
-    /** Xoá đối tượng khi giao dịch hiện tại commit; không có giao dịch thì xoá ngay. */
+    /** Xoá tệp khi transaction hiện tại commit, không có transaction thì xoá ngay. */
     public void deleteAfterCommit(String key) {
         if (key == null) {
             return;
@@ -149,7 +138,7 @@ public class ObjectStorage {
         }
     }
 
-    /** Kho tệp hỏng hoặc không tới được — {@code ApiExceptionHandler} trả 503. */
+    /** Lỗi khi truy cập kho tệp, {@code ApiExceptionHandler} trả 503. */
     public static class StorageException extends RuntimeException {
         public StorageException(String message, Throwable cause) {
             super(message, cause);

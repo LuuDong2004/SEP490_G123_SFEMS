@@ -11,8 +11,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Điều chỉnh của một dòng danh mục tối thiểu (changelog 276). Gửi kèm là THAY cả khối điều chỉnh; vắng (trong
- * {@link EquipmentNormPatchRequest}) là để nguyên. Ô nào bắt buộc tuỳ kiểu — kiểm ở {@link NormAdjustments#check}.
+ * Điều chỉnh của một dòng danh mục tối thiểu. Gửi kèm là thay cả khối, không gửi là để nguyên.
+ * Ô bắt buộc tuỳ theo kiểu, kiểm ở {@code EquipmentNormService}.
  */
 public record NormAdjustmentRequest(
         AdjustKind kind,

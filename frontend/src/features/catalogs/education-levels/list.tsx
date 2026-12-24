@@ -1,5 +1,6 @@
 import { DEFAULT_PAGE_SIZE } from "@/shared/lib/format";
 import { RowActions, ROW_ACTIONS_COLUMN } from "@/shared/components/data-table/row-actions";
+import { useCan } from "@refinedev/core";
 import { useTable } from "@refinedev/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import React from "react";
@@ -20,28 +21,28 @@ import { FormDialog, type FormDialogState } from "@/shared/components/catalog/fo
 import { SuggestCode } from "@/shared/components/catalog/use-suggested-code";
 import { DEFAULT_VALUES, EDUCATION_LEVEL_CONFIG, EducationLevelFields } from "@/features/catalogs/education-levels/fields";
 import { CatalogShowDialog } from "@/shared/components/catalog/pages";
+import { CatalogEditingContext } from "@/shared/components/catalog/fields";
 import { ShowButton } from "@/shared/components/buttons/show";
-import { DeleteButton } from "@/shared/components/buttons/delete";
 import { Badge } from "@/shared/ui/badge";
 import type { EducationLevel } from "@/domains/education-level/types";
 import { ACTIVE_LABELS } from "@/domains/education-level/types";
 
+/** Màn danh sách cấp học. */
 export const EducationLevelList = () => {
   const [dialog, setDialog] = React.useState<FormDialogState>({ open: false });
   const [viewing, setViewing] = React.useState<number | null>(null);
+  // Không sửa được thì menu "⋯" chỉ còn nút Xem, nên hiện thẳng nút con mắt.
+  const readOnly = !(useCan({ resource: "education_levels", action: "edit" }).data?.can ?? false);
   const columns = React.useMemo(() => {
     const columnHelper = createColumnHelper<EducationLevel>();
 
     return [
-      // Cột thứ tự đứng đầu vì đó là thứ tự danh sách đang được sắp: không
-      // thấy nó thì dãy TH, THCS, THPT trông như sắp ngẫu nhiên.
+      // Cột thứ tự đứng đầu vì danh sách sắp theo cột này.
       columnHelper.accessor("sortOrder", {
         id: "sortOrder",
         header: "STT",
-        // Không sắp xếp: danh sách mặc định đã theo thứ tự này, và mũi tên sắp
-        // xếp làm tiêu đề bị cắt còn "S..".
+        // Danh sách đã sắp theo thứ tự này, thêm mũi tên thì tiêu đề bị cắt.
         enableSorting: false,
-        // Chỉ chứa số 1-3 chữ số: cố định hẹp, không cho kéo giãn.
         size: 64,
         minSize: 64,
         maxSize: 64,
@@ -82,13 +83,15 @@ export const EducationLevelList = () => {
         id: "shortName",
         header: "Tên viết tắt",
         enableSorting: true,
+        // Tệp Excel ghi đúng chữ trên màn hình, không để ô trống.
+        meta: { exportValue: (r: EducationLevel) => r.shortName ?? "Chưa khai" },
         cell: ({ getValue }) => (
-          <span className="text-sm">{getValue() ?? "—"}</span>
+          <span className="text-sm">{getValue() ?? <span className="text-muted-foreground">Chưa khai</span>}</span>
         ),
       }),
       columnHelper.accessor("active", {
         id: "active",
-        meta: { fill: true },
+        meta: { fill: true, exportValue: (r: EducationLevel) => ACTIVE_LABELS[r.active ? "true" : "false"] },
         header: "Trạng thái",
         enableSorting: true,
         cell: ({ getValue }) => {
@@ -103,7 +106,11 @@ export const EducationLevelList = () => {
       columnHelper.display({
         id: "actions",
         header: () => <span className="sr-only">Thao tác</span>,
-        cell: ({ row }) => (
+        cell: ({ row }) => readOnly ? (
+          <div className="flex justify-center">
+            <ShowButton recordItemId={row.original.id} iconOnly size="icon-sm" onClick={() => setViewing(row.original.id)} />
+          </div>
+        ) : (
           <RowActions>
             <EditButton
               recordItemId={row.original.id}
@@ -117,22 +124,20 @@ export const EducationLevelList = () => {
               size="icon-sm"
               onClick={() => setViewing(row.original.id)}
             />
-            <DeleteButton recordItemId={row.original.id} record={row.original} iconOnly size="icon-sm" />
           </RowActions>
         ),
         enableSorting: false,
         ...ROW_ACTIONS_COLUMN,
       }),
     ];
-  }, []);
+  }, [readOnly]);
 
   const table = useTable({
     columns,
     enableColumnResizing: true,
     columnResizeMode: "onChange",
     defaultColumn: RESIZABLE_COLUMN_DEFAULTS,
-    // Cột thao tác là ô người ta cuộn ngang ĐỂ tới, nên nó là ô duy nhất
-    // không được phép là thứ cuộn mất.
+    // Ghim cột thao tác bên phải để không bị cuộn mất khi bảng rộng.
     initialState: {
       columnPinning: { right: ["actions"] },
     },
@@ -156,10 +161,10 @@ export const EducationLevelList = () => {
         defaultValues={DEFAULT_VALUES}
       >
         {(control, record) => (
-          <>
+          <CatalogEditingContext.Provider value={!!record}>
             {record ? null : <SuggestCode target="education_levels" />}
             <EducationLevelFields control={control} compact />
-          </>
+          </CatalogEditingContext.Provider>
         )}
       </FormDialog>
       <CatalogShowDialog

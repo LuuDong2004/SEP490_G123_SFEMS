@@ -5,11 +5,7 @@ import com.g123.sfems.shared.data.RecordAccess;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Tệp đính kèm của cơ sở vật chất: ảnh hiện trạng, bản vẽ, hồ sơ pháp lý của cơ sở, khối nhà và
- * phòng. Đọc / ghi được tệp là đọc / ghi được chính bản ghi đó, theo phạm vi dòng của
- * nó — không có mã quyền riêng cho tệp.
- */
+/** Quyền đọc, ghi tệp đính kèm của cơ sở, khối nhà, phòng theo quyền trên chính bản ghi đó. */
 @Configuration
 public class FacilityAttachmentAccess {
 

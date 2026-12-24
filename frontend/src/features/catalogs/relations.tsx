@@ -1,10 +1,10 @@
 import { useCan, useList } from "@refinedev/core";
 import { useEffect } from "react";
-import { useFormContext, useWatch, type Control } from "react-hook-form";
+import { useFormContext, type Control } from "react-hook-form";
 
 import { useEducationLevels } from "@/shared/hooks/use-education-levels";
 
-import { MultiRefPickerField, union } from "@/shared/components/catalog/multi-ref-picker";
+import { union } from "@/shared/components/catalog/multi-ref-picker";
 
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -38,15 +38,8 @@ type LevelRow = {
 };
 
 /**
- * Môn học được dạy ở cấp nào, và ở cấp đó là bắt buộc hay tự chọn.
- *
- * <p>Mỗi cấp học là một dòng cố định: đánh dấu là "dạy ở cấp này", rồi chọn
- * loại. Không phải danh sách thêm/xoá dòng tự do — với ba cấp học, một bảng cố
- * định không cho phép chọn trùng một cấp hai lần, thứ mà backend vẫn chặn
- * nhưng người dùng không nên phải gặp.
- *
- * <p>Ô chọn loại có tuỳ chọn là hằng số cục bộ, luôn mount sẵn, nên không vướng
- * bẫy "Select so khớp trước khi item tới".
+ * Cấp học giảng dạy của môn và môn đó bắt buộc hay tự chọn ở từng cấp.
+ * Mỗi cấp học là một dòng cố định nên không chọn trùng cấp được.
  */
 export function SubjectLevelsField({ control, creating }: { control: Control<any>; /** Môn mới: hệ thống một cấp học thì tích sẵn cấp đó. */ creating?: boolean }) {
   const { single } = useEducationLevels();
@@ -143,24 +136,6 @@ export function SubjectLevelsField({ control, creating }: { control: Control<any
           </FormItem>
         );
       }}
-    />
-  );
-}
-
-/**
- * Môn học thuộc tổ chuyên môn — chỉ liệt kê môn DẠY Ở cấp học của tổ; chưa
- * chọn cấp học thì liệt kê mọi môn. Một môn có thể thuộc nhiều tổ.
- */
-export function SubjectPickerField({ control }: { control: Control<any> }) {
-  const levelId = useWatch({ control, name: "educationLevel.id" });
-  return (
-    <MultiRefPickerField
-      control={control}
-      name="subjects"
-      resource="subjects"
-      label="Môn học thuộc tổ"
-      unitLabel="môn"
-      filters={levelId ? [{ field: "educationLevel.id", operator: "eq", value: levelId }] : undefined}
     />
   );
 }

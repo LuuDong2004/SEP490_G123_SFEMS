@@ -8,12 +8,12 @@ import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.Size;
 
-/** Payload sửa cơ sở. {@code null} là để nguyên. */
+/** Body sửa cơ sở. Ô null là giữ nguyên. */
 public record CampusPatchRequest(
-        @Size(min = 1, message = "Mã cơ sở không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã cơ sở")
         @Text(value = FieldRule.CODE, label = "Mã cơ sở")
         String code,
-        @Size(min = 1, message = "Tên cơ sở không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập tên cơ sở")
         @Text(value = FieldRule.NAME, label = "Tên cơ sở")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
@@ -26,6 +26,6 @@ public record CampusPatchRequest(
         String phone,
         @Text(value = FieldRule.ADDRESS, label = "Địa chỉ")
         String address,
-        /** Không phải trường chính: phân hiệu (true) hay điểm trường (false). */
+        /** Với cơ sở không phải trường chính: true là phân hiệu, false là điểm trường. */
         Boolean branch) implements SchoolOwnedInput {
 }

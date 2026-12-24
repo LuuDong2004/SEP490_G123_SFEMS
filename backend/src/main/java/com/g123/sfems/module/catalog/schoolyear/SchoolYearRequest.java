@@ -12,23 +12,23 @@ import com.g123.sfems.shared.validation.Num;
 import com.g123.sfems.shared.validation.NumberRule;
 import com.g123.sfems.shared.validation.Text;
 
-/** Payload tạo năm học: năm trường chung + khoảng ngày + cờ hiện hành. */
-@DateRange(from = "startDate", to = "endDate", message = "Ngày kết thúc không được trước ngày bắt đầu")
+/** Payload tạo năm học. */
+@DateRange(from = "startDate", to = "endDate", message = "Ngày kết thúc phải sau ngày bắt đầu")
 public record SchoolYearRequest(
-        // Để trống (hoặc vắng) là để máy chủ cấp theo quy tắc mã; danh mục không có quy tắc thì báo thiếu.
+        // Để trống thì máy chủ cấp theo quy tắc sinh mã, không có quy tắc thì báo thiếu.
         @Text(value = FieldRule.CODE, label = "Mã", max = 64)
         String code,
-        @NotBlank(message = "Tên là bắt buộc")
+        @NotBlank(message = "Vui lòng nhập tên")
         @Text(value = FieldRule.NAME, label = "Tên")
         String name,
         @Num(value = NumberRule.COUNT, label = "Thứ tự") Integer sortOrder,
         Boolean active,
         @Text(value = FieldRule.NOTE, label = "Ghi chú")
         String note,
-        @NotNull(message = "Ngày bắt đầu là bắt buộc")
+        @NotNull(message = "Vui lòng nhập ngày bắt đầu")
         @DateValue(value = DateRule.ANY, label = "Ngày bắt đầu")
         LocalDate startDate,
-        @NotNull(message = "Ngày kết thúc là bắt buộc")
+        @NotNull(message = "Vui lòng nhập ngày kết thúc")
         @DateValue(value = DateRule.ANY, label = "Ngày kết thúc")
         LocalDate endDate,
         Boolean current) implements CatalogInput {

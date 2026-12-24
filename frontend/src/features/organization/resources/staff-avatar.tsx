@@ -13,8 +13,8 @@ import type { AttachmentInfo } from "@/domains/voucher/types";
 import { PhotoPickerDialog, cropStyle, parseCrop, useImageUrl } from "@/features/organization/resources/equipment-photo";
 
 /**
- * Luật ảnh đại diện — cùng số với máy chủ (`StaffAttachmentAccess`): JPG / PNG / WebP, tối đa 2 MB. Thêm ở đây
- * (máy chủ không giải mã ảnh): cạnh ngắn ít nhất 128 px cho ảnh khỏi vỡ, cạnh dài tối đa 8000 px.
+ * Giới hạn ảnh đại diện, cùng `StaffAttachmentAccess` ở backend: JPG, PNG, WebP, tối đa 2 MB.
+ * Kích thước ảnh (cạnh ngắn từ 128 px, cạnh dài tối đa 8000 px) chỉ kiểm ở đây vì backend không giải mã ảnh.
  */
 const AVATAR_TYPES: Record<string, string> = { "image/jpeg": "JPG", "image/png": "PNG", "image/webp": "WebP" };
 const AVATAR_EXT = /\.(jpe?g|png|webp)$/i;
@@ -22,7 +22,7 @@ const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const AVATAR_MIN_SIDE = 128;
 const AVATAR_MAX_SIDE = 8000;
 
-/** Lỗi của tệp ảnh đại diện, `null` khi hợp lệ. Đọc kích thước thật bằng cách giải mã ảnh trong trình duyệt. */
+/** Lỗi của tệp ảnh đại diện, `null` khi hợp lệ. Giải mã ảnh trong trình duyệt để lấy kích thước thật. */
 async function avatarError(file: File): Promise<string | null> {
   if (!AVATAR_TYPES[file.type] || !AVATAR_EXT.test(file.name)) return "Chỉ nhận ảnh JPG, PNG hoặc WebP";
   if (file.size === 0) return "Tệp rỗng";
@@ -39,17 +39,15 @@ async function avatarError(file: File): Promise<string | null> {
   return null;
 }
 
-/** Hai chữ đầu của hai tiếng cuối họ tên — "Đỗ Quốc Tâm" → "QT". */
+/** Chữ đầu của hai tiếng cuối trong họ tên: "Đỗ Quốc Tâm" ra "QT". */
 export function initialsOf(name?: string | null) {
   const words = String(name ?? "").trim().split(/\s+/).filter(Boolean);
   return words.slice(-2).map((w) => w[0]).join("").toUpperCase();
 }
 
 /**
- * Ảnh đại diện TRÒN của cán bộ (trưởng nhóm 13/11/2026: to, nổi bật, tải được ảnh — kiểu trang cá nhân). Ảnh là tệp
- * đính kèm dạng ảnh của hồ sơ, đánh dấu đại diện + vùng cắt vuông, như ảnh thiết bị. Chưa có ảnh thì hiện chữ viết
- * tắt tên. Người sửa được hồ sơ thấy nút máy ảnh: tải ảnh mới (kiểm loại, dung lượng, kích thước trước khi gửi),
- * căn lại khung, gỡ ảnh.
+ * Ảnh đại diện của cán bộ, lưu là tệp đính kèm của hồ sơ kèm vùng cắt. Chưa có ảnh thì hiện chữ viết tắt tên.
+ * Người sửa được hồ sơ thì tải ảnh mới, căn lại, gỡ ảnh được.
  */
 export function StaffAvatar({ recordId, name, className }: { recordId?: number; name?: string | null; className?: string }) {
   const { open: notify } = useNotification();
@@ -81,13 +79,13 @@ export function StaffAvatar({ recordId, name, className }: { recordId?: number; 
     }
     setPicker([file]);
   };
-  /** Sau khi đặt ảnh mới: gỡ các ảnh cũ — mỗi cán bộ một ảnh, không thành kho ảnh. */
+  /** Đặt ảnh mới xong thì gỡ các ảnh cũ, mỗi cán bộ một ảnh. */
   const dropOld = async () => {
     try {
       const fresh = await kyInstance.get("attachments", { searchParams: { resource: "staff", recordId: String(recordId) } }).json<AttachmentInfo[]>();
       for (const f of fresh) if (!f.cover && f.contentType?.startsWith("image/")) await kyInstance.delete(`attachments/${f.id}`);
     } catch {
-      // Ảnh cũ còn sót không hại gì: ảnh hiện vẫn là ảnh đại diện mới.
+      // Không gỡ được ảnh cũ cũng không sao, ảnh hiện vẫn là ảnh đại diện mới.
     } finally {
       void refresh();
     }
@@ -95,7 +93,7 @@ export function StaffAvatar({ recordId, name, className }: { recordId?: number; 
   const remove = async () => {
     setBusy(true);
     try {
-      // Gỡ hẳn mọi ảnh của hồ sơ: cán bộ chỉ có ảnh đại diện, ảnh cũ không còn dùng vào đâu.
+      // Gỡ mọi ảnh của hồ sơ vì cán bộ chỉ có ảnh đại diện.
       for (const f of images) await kyInstance.delete(`attachments/${f.id}`);
       notify?.({ type: "success", message: "Đã gỡ ảnh đại diện" });
       setRemoving(false);
@@ -141,7 +139,7 @@ export function StaffAvatar({ recordId, name, className }: { recordId?: number; 
             </button>
           )}
           {picker ? (
-            // Ảnh mới: hộp chỉ có ảnh vừa chọn (không giữ đại diện cũ); căn lại: chỉ ảnh đang dùng.
+            // Tải ảnh mới thì hộp chỉ có ảnh vừa chọn, căn lại thì chỉ có ảnh đang dùng.
             <PhotoPickerDialog open onOpenChange={(o) => !o && setPicker(null)} resource="staff" recordId={recordId!}
               existing={picker.length ? [] : cover ? [cover] : []} files={picker}
               onDone={() => void (picker.length ? dropOld() : refresh())} />

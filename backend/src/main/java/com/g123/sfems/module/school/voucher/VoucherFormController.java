@@ -8,13 +8,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code GET /api/voucher_forms/{resource}} — cấu hình các mục và trường chứng từ
- * của một loại phiếu, cho màn hình vẽ form, màn chi tiết và bản in. Chỉ là hình
- * dạng, không có dữ liệu nào, nên người đăng nhập nào cũng đọc được.
- *
- * <p>Kèm {@code approvalSteps}: các cấp duyệt đang áp dụng cho loại phiếu (Sở cấu hình ở "Luồng phê
- * duyệt"). Form lập phiếu đọc nó để gọi đúng tên nút thứ hai — danh sách rỗng là phiếu bấm là xong,
- * không ai duyệt, nên nút là "Duyệt" chứ không phải "Trình".
+ * API cấu hình form của một loại phiếu, kèm các cấp duyệt đang áp dụng. Không chứa dữ liệu nên ai đăng nhập cũng đọc
+ * được. {@code approvalSteps} rỗng là phiếu không cần duyệt, form dựa vào đó để đặt tên nút.
  */
 @RestController
 public class VoucherFormController {

@@ -13,8 +13,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Chuẩn của MỘT loại CSVC ở một cấp học, đủ ba mức trong một lần lưu (291). Mức không có điều kiện nào = không có yêu cầu
- * riêng: theo mức dưới.
+ * Chuẩn của một loại CSVC ở một cấp học, gửi đủ ba mức trong một lần lưu.
+ * Mức không có điều kiện nào là không có yêu cầu riêng, theo mức dưới.
  */
 public record FacilityStandardTypeRequest(
         @NotBlank(message = "Vui lòng chọn cấp học") String levelCode,
@@ -24,9 +24,9 @@ public record FacilityStandardTypeRequest(
             @NotBlank(message = "Vui lòng chọn mức") String tier,
             @Num(value = NumberRule.COUNT, label = "Số phòng tối thiểu") Integer minCount,
             @Num(value = NumberRule.DECIMAL_QUANTITY, label = "Số phòng theo số lớp") BigDecimal countPerClass,
-            @Num(value = NumberRule.DECIMAL_QUANTITY, label = "Diện tích mỗi phòng") BigDecimal minRoomArea,
-            @Num(value = NumberRule.DECIMAL_QUANTITY, label = "Diện tích theo học sinh") BigDecimal areaPerStudent,
-            @Num(value = NumberRule.DECIMAL_QUANTITY, label = "Tổng diện tích") BigDecimal minTotalArea,
+            @Num(value = NumberRule.AREA, label = "Diện tích mỗi phòng") BigDecimal minRoomArea,
+            @Num(value = NumberRule.AREA, label = "Diện tích theo học sinh") BigDecimal areaPerStudent,
+            @Num(value = NumberRule.AREA, label = "Tổng diện tích") BigDecimal minTotalArea,
             @Num(value = NumberRule.COUNT, label = "Trường lớn hơn số lớp") Integer largeClassFrom,
             @Num(value = NumberRule.COUNT, label = "Số phòng của trường lớn") Integer largeMinCount,
             @Num(value = NumberRule.PERCENT, label = "Phần trăm học sinh") BigDecimal studentPercent,

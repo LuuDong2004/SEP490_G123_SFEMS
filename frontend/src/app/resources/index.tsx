@@ -1,10 +1,11 @@
 /**
- * Mảng `resources` truyền cho `<Refine>`. Cây `<Route>` ở `app/router/routes.tsx`
- * phải khớp đường dẫn với mảng này — thêm resource là sửa CẢ HAI file.
+ * Danh sách `resources` truyền cho `<Refine>`. Đường dẫn phải khớp với cây route ở
+ * `app/router/protected-routes.tsx`.
  */
 import type { ResourceProps } from "@refinedev/core";
 import {
   Activity,
+  Archive,
   Bell,
   BellRing,
   BookOpen,
@@ -15,7 +16,6 @@ import {
   ClipboardList,
   Cog,
   FileBarChart,
-  FileCog,
   FileInput,
   FileSpreadsheet,
   Gauge,
@@ -25,7 +25,6 @@ import {
   Landmark,
   LayoutDashboard,
   LibraryBig,
-  ListFilter,
   Megaphone,
   Network,
   Plug,
@@ -51,59 +50,25 @@ import { withModules } from "@/app/resources/modules";
 import { withHelp } from "@/app/resources/help";
 
 
-/**
- * Chỗ của các resource sinh từ registry của feature (không khai tay ở dưới) trong menu
- * của góc nhìn QUẢN LÝ. Thiết bị ở đây là để TRA CỨU toàn địa bàn: màn Thiết bị đã có cây
- * lọc theo đơn vị (cơ quan quản lý → trường), và server vẫn giới hạn theo phạm vi dòng.
- */
+/** Vị trí trong menu phía Sở của các resource sinh từ registry của feature. */
 const MGMT_PLACEMENT: Record<string, Record<string, unknown>> = {
   equipment: { mgmtParent: "mgmt_equipment", mgmtLabel: "Thiết bị hiện có", mgmtOrder: 1 },
 };
 
-/** Mọi resource dựng trên bộ màn danh mục: danh mục dùng chung + dữ liệu trường. */
+/** Mọi resource dùng bộ màn danh mục: danh mục dùng chung và dữ liệu trường. */
 export const CATALOGS = [...SHARED_CATALOGS, ...ORG_RESOURCES];
 
 /**
- * Resource definitions passed to `<Refine resources={...} />`.
- *
- * A resource maps a name to its action routes. Refine infers the current
- * resource from the URL, which is what lets hooks like `useTable`, `useForm`
- * and the `*Button` components work without being told which resource they are
- * operating on.
- *
- * The resource name is load-bearing twice over. It is the path segment the data
- * provider builds every request from (`/api/{name}`), and it is the first half
- * of the permission code the access control provider asks about
- * (`{name}:read`). Renaming one here means renaming the endpoint and the seeded
- * permission with it.
- *
- * `meta` keys used here:
- *   - `label`     display name in the sidebar, breadcrumb and document title
- *   - `icon`      sidebar and breadcrumb icon (falls back to a generic list icon)
- *   - `parent`    nests this resource under another one (Refine)
- *   - `group`     renders the resource as a sidebar section header
- *                 (convention of `components/refine-ui/layout/sidebar.tsx`,
- *                 not a Refine API)
- *   - `canDelete` declared, but **read by nothing**. It is a Refine resource
- *                 type with no runtime consumer in this UI layer: the list
- *                 action columns render a `<DeleteButton>` outright and so does
- *                 `ShowViewHeader`, both leaving the decision to access control
- *                 (`{resource}:delete`). The values below are therefore inert —
- *                 a resource saying `false` still offers a delete, because the
- *                 seeded `{resource}:delete` code decides. Do not start honouring
- *                 it in one view only; that would give a resource a delete on
- *                 its table and none on its detail page.
- *
- * Adding a resource means touching two places in this file: `resources` below,
- * and the matching `<Route>` entries in `<AppRoutes />`.
+ * Khai báo resource. Tên resource vừa là đoạn đường dẫn API (`/api/{name}`) vừa là nửa đầu mã quyền (`{name}:read`),
+ * đổi tên ở đây thì phải đổi cả API và quyền.
+ * Các khoá `meta` riêng của dự án:
+ *   - `group`: hiện thành tiêu đề nhóm ở thanh bên.
+ *   - `module`: mở ra trang có thanh tab.
+ *   - `mgmt`, `mgmtParent`: vị trí trong menu phía Sở.
+ *   - `canDelete`: không nơi nào đọc, nút xoá do quyền `{name}:delete` quyết định.
  */
 export const resources: ResourceProps[] = withHelp(withModules([
-  // The landing screen, and the one resource here with nothing behind it: no
-  // endpoint, no rows, no permission. It is declared so `useMenu` has an item
-  // to render and so the breadcrumb and document title have a label; the code
-  // that would otherwise be derived from this name (`dashboard:read`) is
-  // suppressed in `providers/access-control.ts`, or the sidebar would hide the
-  // item from everybody.
+  // Trang chủ. Chỉ khai để có mục menu và tiêu đề, không có API hay quyền riêng.
   {
     name: "dashboard",
     list: "/dashboard",
@@ -113,16 +78,13 @@ export const resources: ResourceProps[] = withHelp(withModules([
       mgmtLabel: "Tổng hợp",
     },
   },
-  // Góc nhìn QUẢN LÝ (Sở) không đi theo phân hệ của trường: menu của nó dựng từ
-  // `meta.mgmt` (thứ tự mục gốc) và `meta.mgmtParent` (mục con của ba nhóm dưới đây),
-  // trong `shared/components/layout/sidebar.tsx`. Ba nhóm này chỉ tồn tại ở góc nhìn đó —
-  // không route, không con trong cây của Refine, nên góc nhìn trường không thấy chúng.
-  // `meta.audience: "management"` thì ngược lại: ẩn khỏi góc nhìn trường.
+  // Menu phía Sở dựng từ `meta.mgmt` (thứ tự mục gốc) và `meta.mgmtParent` (mục con), xem `sidebar.tsx`.
+  // Các nhóm này chỉ hiện ở phía Sở. `meta.audience: "management"` là ẩn khỏi phía trường.
   { name: "mgmt_schools", meta: { group: true, mgmt: 2, label: "Trường học", icon: <School className="h-4 w-4" /> } },
   { name: "mgmt_equipment", meta: { group: true, mgmt: 3, label: "Thiết bị", icon: <Boxes className="h-4 w-4" /> } },
   { name: "mgmt_procurement", meta: { group: true, mgmt: 4, label: "Mua sắm", icon: <ShoppingCart className="h-4 w-4" /> } },
   { name: "mgmt_inventory", meta: { group: true, mgmt: 5, label: "Kiểm kê", icon: <ClipboardList className="h-4 w-4" /> } },
-  // Bộ báo cáo (P7): một màn cho mọi báo cáo, quyền `reports:read`.
+  // Các báo cáo dùng chung một màn, quyền `reports:read`.
   {
     name: "reports",
     meta: {
@@ -131,8 +93,8 @@ export const resources: ResourceProps[] = withHelp(withModules([
       icon: <FileBarChart className="h-4 w-4" />,
     },
   },
-  // Sáu nhóm báo cáo, mỗi nhóm MỘT dòng menu — bấm vào mở báo cáo đầu, các báo cáo trong nhóm là thanh tab
-  // trên đầu trang, như Danh mục dùng chung. Nhóm không còn báo cáo nào sau lọc quyền thì không hiện.
+  // Mỗi nhóm báo cáo là một dòng menu, các báo cáo trong nhóm là tab. Nhóm không còn báo cáo nào
+  // sau khi lọc quyền thì không hiện.
   ...(
     [
       ["rpt_assets", "Thiết bị", <Boxes className="h-4 w-4" />],
@@ -145,9 +107,7 @@ export const resources: ResourceProps[] = withHelp(withModules([
       meta: { label, icon, parent: "reports", module: true, tabsEverywhere: true },
     })
   ),
-  // Thứ tự theo yêu cầu báo cáo của Sở: tài sản (tổng hợp, trạng thái, tình
-  // trạng), cơ sở vật chất, kiểm kê, mua sắm, định mức, chất lượng dữ liệu, chứng từ. Cùng thứ tự với
-  // `ReportService.DEFINITIONS` ở máy chủ.
+  // Giữ cùng thứ tự với `ReportService.DEFINITIONS` ở backend.
   {
     name: "report_equipment_by_school",
     list: "/reports/equipment-by-school",
@@ -167,11 +127,6 @@ export const resources: ResourceProps[] = withHelp(withModules([
     name: "report_equipment_by_condition",
     list: "/reports/equipment-by-condition",
     meta: { icon: <Stethoscope className="h-4 w-4" />, parent: "rpt_assets" },
-  },
-  {
-    name: "report_equipment_list",
-    list: "/reports/equipment-list",
-    meta: { icon: <ListFilter className="h-4 w-4" />, parent: "rpt_assets" },
   },
   {
     name: "report_equipment_ledger",
@@ -198,13 +153,15 @@ export const resources: ResourceProps[] = withHelp(withModules([
     list: "/reports/facility-standard",
     meta: { icon: <ShieldCheck className="h-4 w-4" />, parent: "rpt_facilities" },
   },
+  // Bản số liệu đã lưu, mở từ màn báo cáo nên không có dòng menu.
+  {
+    name: "report_snapshots",
+    list: "/report-snapshots",
+    show: "/report-snapshots/show/:id",
+    meta: { icon: <Archive className="h-4 w-4" />, hide: true },
+  },
 
-  // Section header. A resource with no route acts purely as a grouping node:
-  // `useMenu` keeps it because it has children (it drops items that have
-  // neither a `list` route nor children), and the sidebar renders it as a
-  // section because of `meta.group`.
-  // Trục tổ chức: Sở/Phòng GD -> Trường. Đây là gốc phân quyền của hệ thống;
-  // gần như mọi bảng nghiệp vụ sau này đều trỏ về `schools`.
+  // Nhóm không có route. `useMenu` giữ lại vì nhóm có mục con.
   {
     name: "organization",
     meta: {
@@ -212,7 +169,7 @@ export const resources: ResourceProps[] = withHelp(withModules([
       icon: <University className="h-4 w-4" />,
     },
   },
-  // Các PHÂN HỆ nghiệp vụ (Thiết bị, Mua sắm) được chèn ở đây bởi `withModules` — xem `app/resources/modules.tsx`.
+  // `withModules` chèn các phân hệ nghiệp vụ vào đây, xem `app/resources/modules.tsx`.
   { name: "__modules__" },
   {
     name: "purchase_proposals",
@@ -247,8 +204,7 @@ export const resources: ResourceProps[] = withHelp(withModules([
     create: "/inventory-campaigns/create",
     edit: "/inventory-campaigns/edit/:id",
     show: "/inventory-campaigns/show/:id",
-    // `audience: "management"`: đợt kiểm kê là việc của Sở (phát động, theo dõi tiến độ). Trường thấy
-    // các đợt đang mở ngay trên tab Kiểm kê (`CampaignStrip`), nên không có tab riêng ở góc nhìn trường.
+    // Đợt kiểm kê là việc của Sở. Trường thấy các đợt đang mở ở tab Kiểm kê (`CampaignStrip`).
     meta: { icon: <Megaphone className="h-4 w-4" />, audience: "management", mgmtParent: "mgmt_inventory", mgmtLabel: "Đợt kiểm kê" },
   },
   {
@@ -257,12 +213,11 @@ export const resources: ResourceProps[] = withHelp(withModules([
     create: "/inventory-sessions/create",
     edit: "/inventory-sessions/edit/:id",
     show: "/inventory-sessions/show/:id",
-    // Cơ quan quản lý đọc biên bản của các trường (lọc theo trường) ngay cạnh đợt kiểm kê.
+    // Sở xem biên bản của các trường, đặt cạnh đợt kiểm kê.
     meta: { icon: <ClipboardList className="h-4 w-4" />, mgmtParent: "mgmt_inventory", mgmtLabel: "Biên bản của trường" },
   },
-  // Một màn duy nhất cho toàn bộ dữ liệu trường: cây Sở -> Trường -> Cơ sở
-  // -> Khối nhà -> Phòng + Cán bộ, Thiết bị. Các màn danh sách rời vẫn còn
-  // (thêm/sửa/xem chi tiết đi qua chúng) nhưng ẩn khỏi menu.
+  // Màn gộp dữ liệu trường: cây Sở, trường, cơ sở, khối nhà, phòng, cán bộ, thiết bị. Các màn danh sách rời ẩn
+  // khỏi menu.
   {
     name: "school_explorer",
     list: "/school-explorer",
@@ -285,7 +240,7 @@ export const resources: ResourceProps[] = withHelp(withModules([
       icon: <Landmark className="h-4 w-4" />,
       parent: "organization",
       audience: "management",
-      // Không lên thanh tab: hệ thống chỉ có một Sở. Route giữ cho trang chi tiết và các liên kết tới cơ quan.
+      // Không lên thanh tab vì hệ thống chỉ có một Sở. Route giữ cho trang chi tiết và các liên kết.
     },
   },
   {
@@ -299,24 +254,17 @@ export const resources: ResourceProps[] = withHelp(withModules([
       canDelete: true,
       icon: <SchoolIcon className="h-4 w-4" />,
       parent: "organization",
-      // Không lên thanh tab: Tổng quan các trường đã có kiểu xem danh sách. Route giữ cho thêm / sửa / xem trường.
+      // Không lên thanh tab vì màn Trường học đã có kiểu xem danh sách. Route giữ cho thêm, sửa, xem trường.
     },
   },
 
-  // Danh mục dùng chung — dữ liệu tham chiếu toàn cục mà mọi trường đều nhìn
-  // chung một danh sách.
-  //
-  // Cây ba cấp theo đúng menu bản Jmix (`menu.catalog.group.*`): nhóm lớn ->
-  // nhóm con -> danh mục. Nhóm con là resource KHÔNG có route và KHÔNG có
-  // `meta.group`, nên sidebar vẽ nó thành một khối thu gọn được; `useMenu` giữ
-  // nó vì nó có con, và bộ lọc quyền của sidebar bỏ nó đi nếu không con nào
-  // còn lại — một nhóm rỗng không bao giờ hiện ra.
+  // Danh mục dùng chung cho mọi trường, gồm ba cấp: nhóm lớn, nhóm con, danh mục.
+  // Nhóm con không có route và sẽ ẩn khi không còn danh mục nào người dùng được xem.
   {
     name: "catalog",
     meta: {
       mgmt: 7,
-      // Mục menu xổ ra các NHÓM (Tổ chức và cơ sở vật chất, Năm học và môn học…); mỗi nhóm là một
-      // "phân hệ" — bấm vào mở danh mục đầu của nhóm, các danh mục trong nhóm là thanh tab.
+      // Mỗi nhóm con mở danh mục đầu tiên, các danh mục trong nhóm là tab.
       label: "Danh mục chung",
       icon: <LibraryBig className="h-4 w-4" />,
     },
@@ -327,13 +275,12 @@ export const resources: ResourceProps[] = withHelp(withModules([
       ["catalog_academic", <CalendarRange className="h-4 w-4" />],
       ["catalog_equip", <Boxes className="h-4 w-4" />],
       ["catalog_finance", <Wallet className="h-4 w-4" />],
-      ["catalog_business", <FileCog className="h-4 w-4" />],
       ["catalog_system", <Cog className="h-4 w-4" />],
     ] as const
   ).map(
     ([name, icon]): ResourceProps => ({
       name,
-      // `tabsEverywhere`: thanh tab hiện cả ở góc nhìn quản lý — Sở là người khai danh mục.
+      // `tabsEverywhere`: thanh tab hiện cả ở phía Sở, vì Sở khai danh mục.
       meta: { icon, parent: "catalog", module: true, tabsEverywhere: true },
     })
   ),
@@ -349,34 +296,32 @@ export const resources: ResourceProps[] = withHelp(withModules([
       parent: "catalog_org",
     },
   },
-  // Phân công giáo viên theo năm học (277) — mở trong tab Nhân sự của trường; đường riêng cho liên kết.
+  // Phân công giáo viên theo năm học, nằm trong tab Nhân sự của trường. Đường dẫn riêng dùng cho liên kết.
   {
     name: "staff_assignments",
     list: "/staff-assignments",
     meta: { icon: <Users className="h-4 w-4" />, hide: true, label: "Phân công giáo viên" },
   },
-  // Hồ sơ năm học (278): trường xác nhận từng điểm trường, chốt năm học — tab "Năm học" của màn Trường học. Đường
-  // riêng giữ cho thông báo / dấu trang cũ: mở thẳng tab đó (`SchoolYearProfilePage`).
+  // Hồ sơ năm học, nằm ở tab "Năm học" của màn Trường học. Đường dẫn riêng giữ cho liên kết trong thông báo.
   {
     name: "school_year_profiles",
     list: "/school-year-profile",
     meta: { icon: <CalendarCheck className="h-4 w-4" />, hide: true, label: "Hồ sơ năm học" },
   },
-  // Định mức và nhu cầu mua sắm: màn tổng hợp, dùng quyền `purchase_proposals:read`.
+  // Tổng hợp định mức và nhu cầu mua sắm, dùng quyền `purchase_proposals:read`.
   {
     name: "equipment_adequacy",
     list: "/equipment-adequacy",
     meta: { icon: <Gauge className="h-4 w-4" />, mgmtParent: "mgmt_procurement", mgmtLabel: "Tổng hợp đề xuất" },
   },
-  // Thiết bị dạy học tối thiểu của TỪNG TRƯỜNG: trường thấy chuẩn của mình (tab "Chuẩn tối thiểu" của
-  // phân hệ Thiết bị, cạnh danh sách thiết bị); cơ quan quản lý thấy tổng hợp địa bàn, bấm trường để
-  // mở chuẩn của trường đó. Dùng quyền `purchase_proposals:read` như màn Mức đáp ứng định mức.
+  // Thiết bị dạy học tối thiểu. Trường thấy chuẩn của mình, Sở thấy tổng hợp các trường và bấm vào một trường để
+  // xem. Dùng quyền `purchase_proposals:read`.
   {
     name: "equipment_minimum",
     list: "/equipment-minimum",
     meta: {
       icon: <Gauge className="h-4 w-4" />,
-      // `?school=`: đang xem chuẩn của một trường (màn chi tiết) — ẩn thanh tab phân hệ.
+      // Có `?school=` là đang xem chuẩn của một trường, khi đó ẩn thanh tab phân hệ.
       detailParam: "school",
       label: "Thiết bị tối thiểu",
       mgmtParent: "mgmt_equipment",
@@ -384,8 +329,7 @@ export const resources: ResourceProps[] = withHelp(withModules([
       mgmtOrder: 2,
     },
   },
-  // Các danh mục cùng hình dạng CatalogEntity. Sinh từ `CATALOGS` — cùng mảng
-  // mà cây <Route> bên dưới dùng — nên hai nửa của khai báo không thể lệch.
+  // Sinh từ `CATALOGS`, cùng mảng mà cây route dùng, nên hai bên luôn khớp.
   ...CATALOGS.flatMap((c): ResourceProps[] => [
     {
       name: c.resource,
@@ -398,14 +342,13 @@ export const resources: ResourceProps[] = withHelp(withModules([
         icon: <c.icon className="h-4 w-4" />,
         parent: c.group,
         hide: c.hidden,
-        // Tài chính: Nguồn hình thành · Nguồn kinh phí · Hình thức mua (nguồn kinh phí là danh mục cố định, khai ở sau).
+        // Thứ tự tab nhóm Tài chính: nguồn hình thành, nguồn kinh phí, hình thức mua.
         tabOrder: c.resource === "origin_sources" ? 1 : c.resource === "acquisition_methods" ? 3 : undefined,
         countResource: c.countResource,
         countFilters: c.countFilters,
       },
     },
   ]),
-  // Danh mục cố định, chỉ đọc: chỉ có màn danh sách.
   ...ENUM_CATALOGS.map(
     (c): ResourceProps => ({
       name: c.resource,
@@ -413,8 +356,8 @@ export const resources: ResourceProps[] = withHelp(withModules([
       meta: {
         icon: <c.icon className="h-4 w-4" />,
         parent: c.group,
-        // Danh mục cố định theo quy định: chỉ đọc với mọi người. Phần lớn không lên menu hay thanh tab — chúng
-        // chỉ là lựa chọn trong ô chọn của form; đường dẫn vẫn mở được. `visible` thì hiện thành tab của nhóm.
+        // Danh mục cố định, chỉ đọc. Phần lớn chỉ dùng trong ô chọn nên ẩn khỏi menu, có `visible` thì hiện thành
+        // tab.
         fixed: true,
         hide: !c.visible,
         tabOrder: c.resource === "funding_sources" ? 2 : undefined,
@@ -422,10 +365,7 @@ export const resources: ResourceProps[] = withHelp(withModules([
     })
   ),
 
-  // Administration. The whole section disappears for anyone without the
-  // matching permissions -- but not by itself: `useMenu` does not consult
-  // access control, so `sidebar.tsx` filters the tree it returns. See
-  // `useAccessibleMenuItems` there.
+  // Nhóm quản trị. `useMenu` không xét quyền nên `sidebar.tsx` tự lọc (`useAccessibleMenuItems`).
   {
     name: "administration",
     meta: {
@@ -434,16 +374,14 @@ export const resources: ResourceProps[] = withHelp(withModules([
       icon: <Settings2 className="h-4 w-4" />,
     },
   },
-  // Nhập dữ liệu đầu vào của một trường qua vùng chờ: tải tệp nhiều trang, sửa trên hệ thống, ghi, hoàn tác.
-  // Dòng riêng, đứng đầu Quản trị hệ thống — việc làm thường xuyên, không giấu sau thanh tab.
+  // Nhập dữ liệu đầu vào của trường. Để một dòng menu riêng vì dùng thường xuyên.
   {
     name: "data_imports",
     list: "/data-imports",
     show: "/data-imports/:id",
     meta: { icon: <FileSpreadsheet className="h-4 w-4" />, parent: "administration" },
   },
-  // Các nhóm con, mỗi nhóm MỘT dòng menu — bấm vào mở mục đầu, các mục trong nhóm là thanh tab trên đầu trang
-  // (`module-tabs.tsx`), như Danh mục dùng chung. Nhóm không còn mục nào sau lọc quyền thì không hiện.
+  // Mỗi nhóm con là một dòng menu, các mục trong nhóm là tab (`module-tabs.tsx`).
   ...(
     [
       ["admin_accounts", "Tài khoản & phân quyền", <UserCog className="h-4 w-4" />],
@@ -457,10 +395,7 @@ export const resources: ResourceProps[] = withHelp(withModules([
       meta: { label, icon, parent: "administration", module: true, tabsEverywhere: true },
     })
   ),
-  // Quy tắc mã của trường (phòng, khối nhà, cơ sở, cán bộ) — trong Quản trị hệ thống, cạnh "Quy tắc
-  // sinh mã" của danh mục dùng chung (như Jmix: mọi cấu hình mã ở một chỗ). Cũng mở được từ nút
-  // "Quy tắc mã" trên bàn làm việc của trường.
-  // Tài khoản của trường — lãnh đạo trường quản trị tài khoản DƯỚI CẤP TRƯỜNG (school_users:*, 092).
+  // Tài khoản của trường do lãnh đạo trường quản lý (quyền `school_users:*`).
   {
     name: "school_users",
     list: "/school-users",
@@ -469,7 +404,7 @@ export const resources: ResourceProps[] = withHelp(withModules([
       parent: "admin_accounts",
     },
   },
-  // Luồng phê duyệt của từng loại phiếu (HT-08) — chỉ quản trị viên cấu hình (approval_flows:*, 110).
+  // Luồng phê duyệt của từng loại phiếu, chỉ quản trị viên cấu hình (quyền `approval_flows:*`).
   {
     name: "approval_flows",
     list: "/approval-flows",
@@ -510,12 +445,7 @@ export const resources: ResourceProps[] = withHelp(withModules([
       parent: "admin_accounts",
     },
   },
-  // Read-only: a list and a show, and no create, edit or delete action. The
-  // absent actions are what stops the screen promising something the API will
-  // not do — a permission only means something once an endpoint checks for it,
-  // so the catalogue is written by migrations. Refine derives no route it was
-  // not given, and `permissions:write` / `permissions:delete` are not codes any
-  // migration seeds, so the buttons would be hidden even if they were.
+  // Danh mục quyền chỉ xem. Quyền mới được thêm bằng migration cùng với API kiểm tra nó.
   {
     name: "permissions",
     list: "/permissions",
@@ -526,13 +456,13 @@ export const resources: ResourceProps[] = withHelp(withModules([
       parent: "admin_accounts",
     },
   },
-  // Cài đặt thông báo toàn hệ thống: loại nào gửi trên hệ thống / email, gửi thư thử — chỉ quản trị.
+  // Loại thông báo nào gửi trên hệ thống, qua email và gửi thư thử. Chỉ quản trị viên.
   {
     name: "notification_type_settings",
     list: "/notification-settings",
     meta: { icon: <BellRing className="h-4 w-4" />, parent: "admin_config" },
   },
-  // Cấu hình máy chủ thư SMTP — chỉ quản trị.
+  // Cấu hình máy chủ thư SMTP, chỉ quản trị viên.
   {
     name: "mail_config",
     list: "/mail-config",

@@ -15,19 +15,14 @@ import java.io.IOException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Khoá cổng Admin (docs/kien-truc/11, quyết định 4) — chạy trong chuỗi bảo mật, SAU bước xác thực token và chặn cổng
- * theo loại tài khoản, nên mọi yêu cầu tới đây đã biết là ai.
- *
+ * Chặn cổng quản trị theo IP và theo lớp xác thực thứ hai. Chạy sau bước xác thực token.
  * <ul>
- *   <li><b>IP được phép</b> ({@code app.portal.admin-allowed-ips}): áp cho {@code /api/admin/**} và cho MỌI yêu cầu
- *       mang token SYSTEM — kể cả đường cũ {@code /api/**} còn chạy song song ({@code app.portal.legacy-api}), không
- *       thì đường cũ là lối vòng qua khoá.</li>
- *   <li><b>Bắt buộc lớp thứ hai</b> ({@code app.portal.admin-mfa-required}): tài khoản SYSTEM chưa bật chỉ được
- *       {@code /api/auth/**} (bật xác thực qua email, hồ sơ của mình, quyền, đổi mật khẩu, đăng xuất); còn lại 403 có câu rõ.</li>
+ *   <li>IP được phép ({@code app.portal.admin-allowed-ips}) áp cho {@code /api/admin/**} và mọi yêu cầu mang token
+ *       SYSTEM, kể cả đường {@code /api/**} không có tiền tố cổng, nếu không thì đường đó thành lối vòng.</li>
+ *   <li>Khi bật {@code app.portal.admin-mfa-required}, tài khoản SYSTEM chưa bật xác thực qua email chỉ gọi được
+ *       {@code /api/auth/**}, còn lại trả 403.</li>
  * </ul>
- *
- * <p>Không phải bean: tạo trong {@code SecurityConfig} để Spring Boot không đăng ký nó thêm một lần làm bộ lọc
- * servlet.
+ * Không phải bean: {@code SecurityConfig} tự tạo để Spring Boot không đăng ký thêm một lần làm bộ lọc servlet.
  */
 public class AdminPortalGuard extends OncePerRequestFilter {
 
@@ -64,7 +59,7 @@ public class AdminPortalGuard extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    /** Đọc từ bộ nhớ đệm quyền (không tốn câu SQL khi đã nạp); không có tài khoản thì coi như chưa có. */
+    /** Đọc từ bộ nhớ đệm quyền. Không có tài khoản thì coi như chưa bật. */
     private boolean hasSecondFactor() {
         return CurrentUser.id().flatMap(authorization::entryOf).map(AuthorityCache.Entry::secondFactor).orElse(false);
     }

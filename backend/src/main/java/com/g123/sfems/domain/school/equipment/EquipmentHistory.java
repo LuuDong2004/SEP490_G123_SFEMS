@@ -11,20 +11,14 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Một thay đổi trên một tài sản, kèm phiếu đã làm ra thay đổi đó.
- *
- * <p>Đây là bảng trả lời "cái máy chiếu này vào sổ từ đâu, ở phòng nào, kiểm kê
- * kết luận gì" mà không phải lục từng loại phiếu. Mọi phiếu khi hoàn tất đều ghi vào
- * đây, và sửa tay trên hồ sơ thiết bị cũng vậy — nên lịch sử không có khoảng
- * trống nào mà không ai giải thích được.
- *
- * <p>Chỉ thêm, không sửa, không xoá (trừ khi chính tài sản bị xoá).
+ * Lịch sử của một thiết bị: mỗi dòng là một thay đổi, kèm phiếu đã gây ra thay đổi đó.
+ * Phiếu hoàn tất và sửa tay trên hồ sơ đều ghi vào đây. Chỉ thêm, không sửa.
  */
 @Entity
 @Table(name = "equipment_history")
 public class EquipmentHistory {
 
-    /** Loại thay đổi — tên theo nghiệp vụ, để dòng lịch sử đọc được thành câu. */
+    /** Loại thay đổi. */
     public enum Action {
         GHI_TANG,
         CAP_NHAT,
@@ -42,7 +36,7 @@ public class EquipmentHistory {
     @Column(nullable = false, length = 30)
     private Action action;
 
-    /** Trường dữ liệu đổi (phòng, người giữ, tình trạng...), hoặc {@code null} khi là một sự kiện. */
+    /** Trường dữ liệu bị đổi (phòng, người giữ, tình trạng…), {@code null} khi dòng là một sự kiện. */
     @Column(length = 40)
     private String field;
 

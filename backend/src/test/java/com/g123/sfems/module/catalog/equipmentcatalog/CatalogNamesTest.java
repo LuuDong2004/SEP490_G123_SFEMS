@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-/** Luật trùng tên của thiết bị ngoài danh mục: so theo bộ từ, không theo cả chuỗi. */
+/** Kiểm trùng tên thiết bị ngoài danh mục: so theo bộ từ, không so cả chuỗi. */
 class CatalogNamesTest {
 
     @Test

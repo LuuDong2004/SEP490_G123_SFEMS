@@ -2,7 +2,6 @@ package com.g123.sfems.module.school.yearprofile;
 
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,10 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code /api/school_year_profiles} — hồ sơ năm học theo điểm trường, chốt / mở lại (278), mã quyền
- * {@code school_year_profiles:read|write|confirm|reopen}.
- */
+/** API hồ sơ năm học của trường {@code /api/school_year_profiles}: khai dữ liệu đầu năm và xác nhận đã khai. */
 @RestController
 @RequestMapping("/api/school_year_profiles")
 public class SchoolYearProfileController {
@@ -28,11 +24,18 @@ public class SchoolYearProfileController {
         this.init = init;
     }
 
-    /** Khởi tạo năm học mới từ năm liền trước (màn C) cho trường của người gọi — chỉ tài khoản trường. */
+    /** Khai dữ liệu năm học mới từ năm liền trước. */
     @PostMapping("/init")
     @PreAuthorize("hasAuthority('school_year_profiles:write')")
     public SchoolYearInitService.InitResult init(@Valid @RequestBody SchoolYearInitService.InitRequest request) {
         return init.init(request);
+    }
+
+    /** Xem trước kết quả từng học sinh trước khi khai, chưa ghi gì. */
+    @GetMapping("/init/students")
+    @PreAuthorize("hasAuthority('school_year_profiles:write')")
+    public List<SchoolYearInitService.StudentPlan> initStudents(@RequestParam Long schoolYearId) {
+        return init.preview(schoolYearId);
     }
 
     @GetMapping
@@ -40,14 +43,6 @@ public class SchoolYearProfileController {
     public SchoolYearProfileService.YearProfile profile(@RequestParam(required = false) Long schoolId,
             @RequestParam(required = false) Long yearId) {
         return service.profile(schoolId, yearId);
-    }
-
-    /** Năm đã chốt chưa — màn lớp, phân công, điều chỉnh đọc để chuyển sang chỉ xem. */
-    @GetMapping("/lock")
-    @PreAuthorize("hasAuthority('school_year_profiles:read')")
-    public Map<String, Object> lock(@RequestParam(required = false) Long schoolId,
-            @RequestParam(required = false) Long yearId) {
-        return Map.of("closed", service.closed(schoolId, yearId));
     }
 
     @GetMapping("/progress")
@@ -58,16 +53,11 @@ public class SchoolYearProfileController {
         return ResponseEntity.ok().header("X-Total-Count", String.valueOf(out.size())).body(out);
     }
 
-    @PostMapping("/close")
+    /** Lãnh đạo trường xác nhận đã khai dữ liệu năm học, hệ thống báo cho Sở. */
+    @PostMapping("/confirm")
     @PreAuthorize("hasAuthority('school_year_profiles:confirm')")
-    public SchoolYearProfileService.YearProfile close(@Valid @RequestBody SchoolYearProfileService.YearRequest request) {
-        return service.close(request);
-    }
-
-    @PostMapping("/reopen")
-    @PreAuthorize("hasAuthority('school_year_profiles:reopen')")
-    public SchoolYearProfileService.YearProfile reopen(
-            @Valid @RequestBody SchoolYearProfileService.ReopenRequest request) {
-        return service.reopen(request);
+    public SchoolYearProfileService.YearProfile confirm(
+            @Valid @RequestBody SchoolYearProfileService.YearRequest request) {
+        return service.confirm(request);
     }
 }

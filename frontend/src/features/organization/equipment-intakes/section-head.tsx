@@ -4,18 +4,14 @@ import type { ReactNode } from "react";
 import { HelpHint } from "@/shared/components/form/help-hint";
 import { cn } from "@/shared/lib/utils";
 
-/**
- * Tiêu đề một khối của form phiếu ghi tăng, bấm để thu gọn / mở ra (trưởng nhóm 13/11/2026: "ẩn đi cho gọn các
- * khối"). Thu gọn thì khối chỉ còn một dòng: tên khối và `summary` — điều đã khai, để không phải mở ra mới biết.
- * `actions` đứng bên phải cùng hàng (ô tìm thiết bị, nút xem tệp…) và ẩn theo khối.
- */
+/** Tiêu đề một khối của form phiếu ghi tăng, bấm để thu gọn hoặc mở. `actions` đứng bên phải và ẩn khi thu gọn. */
 export function SectionHead({ title, open, onToggle, summary, aside, hint, actions }: {
   title: string;
   open: boolean;
   onToggle: () => void;
-  /** Một dòng tóm tắt hiện khi khối thu gọn. */
+  /** Dòng tóm tắt hiện khi khối thu gọn. */
   summary?: ReactNode;
-  /** Chữ mờ ngay cạnh tên, hiện cả khi mở. */
+  /** Chữ mờ cạnh tên khối, hiện cả khi mở. */
   aside?: ReactNode;
   hint?: ReactNode;
   actions?: ReactNode;

@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code /api/school_classes} — mã quyền {@code school_classes:*}. */
+/** API lớp học {@code /api/school_classes}. */
 @RestController
 @RequestMapping("/api/school_classes")
 public class SchoolClassController
@@ -36,7 +36,7 @@ public class SchoolClassController
         return SchoolClassResponse.from(item, rowLevel);
     }
 
-    /** "Thêm nhanh": N lớp một khối (6A1…6A4). Trả về các lớp vừa thêm; lớp đã có thì bỏ qua. */
+    /** Thêm nhanh nhiều lớp cùng khối. Chỉ trả về các lớp vừa thêm, lớp đã có thì bỏ qua. */
     @PostMapping("/bulk")
     @PreAuthorize("hasAuthority('school_classes:write')")
     public List<Object> createMany(@Valid @RequestBody SchoolClassBulkRequest request) {

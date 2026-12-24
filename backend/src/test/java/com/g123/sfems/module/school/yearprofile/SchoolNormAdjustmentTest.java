@@ -3,6 +3,7 @@ package com.g123.sfems.module.school.yearprofile;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.g123.sfems.support.TestAccounts;
 import com.g123.sfems.domain.security.user.User;
 import com.g123.sfems.module.school.procurement.YearAdequacyService;
 import com.g123.sfems.module.school.procurement.YearAdequacyService.Row;
@@ -28,8 +29,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Điều chỉnh của trường (279): đúng kiểu Sở cho, có hiệu lực ngay; dòng "Không được phép" chỉ nhận nhu cầu ngoài thông
- * tư; dòng danh mục đổi thì điều chỉnh hết hiệu lực; năm đã chốt không ghi được.
+ * Điều chỉnh định mức của trường: chỉ nhận kiểu Sở cho phép và có hiệu lực ngay, dòng "Không được phép" chỉ nhận nhu
+ * cầu ngoài thông tư, dòng định mức đổi thì điều chỉnh hết hiệu lực.
  */
 @SpringBootTest
 @Transactional
@@ -62,19 +63,18 @@ class SchoolNormAdjustmentTest {
 
     @BeforeEach
     void setUp() {
-        signIn("thcs.canbo");
-        school = jdbc.queryForObject("SELECT us.school_id FROM user_schools us JOIN users u ON u.id = us.id"
-                + " WHERE u.username = 'thcs.canbo'", Long.class);
+        school = TestAccounts.school(jdbc);
+        signIn(TestAccounts.schoolStaff(jdbc));
         year = jdbc.queryForObject("SELECT id FROM school_years WHERE is_current", Long.class);
-        jdbc.update("DELETE FROM school_year_closings WHERE school_id = ? AND school_year_id = ?", school, year);
-        // Hai thiết bị chỉ có MỘT dòng danh mục THCS — dòng của nó chắc chắn là dòng được tính.
+        jdbc.update("DELETE FROM school_year_profiles WHERE school_id = ? AND school_year_id = ?", school, year);
+        // Chọn thiết bị chỉ có một dòng định mức ở cấp học của trường thử để chắc chắn dòng đó là dòng được tính.
         List<Map<String, Object>> single = jdbc.queryForList("""
                 SELECT min(n.id) AS id, n.catalog_id FROM equipment_norms n
                 JOIN equipment_standards sd ON sd.id = n.standard_id AND sd.active
-                JOIN education_levels lv ON lv.id = sd.education_level_id AND lv.code = 'THCS'
+                JOIN schools s ON s.education_level_id = sd.education_level_id AND s.id = ?
                 WHERE n.active AND n.catalog_id IS NOT NULL
-                GROUP BY n.catalog_id HAVING count(*) = 1 ORDER BY n.catalog_id LIMIT 2""");
-        Assumptions.assumeTrue(single.size() == 2, "Thiếu dòng danh mục THCS");
+                GROUP BY n.catalog_id HAVING count(*) = 1 ORDER BY n.catalog_id LIMIT 2""", school);
+        Assumptions.assumeTrue(single.size() == 2, "Thiếu dòng danh mục ở cấp học của trường thử");
         reduceNorm = ((Number) single.get(0).get("id")).longValue();
         reduceCatalog = ((Number) single.get(0).get("catalog_id")).longValue();
         plainNorm = ((Number) single.get(1).get("id")).longValue();
@@ -113,7 +113,7 @@ class SchoolNormAdjustmentTest {
                 .isInstanceOf(FieldValidationException.class);
         adjustments.save(input(plainNorm, "OUTSIDE", 3, "Lớp đông"));
         Row r = row(plainCatalog);
-        // Theo thông tư không đổi; nhu cầu ngoài thông tư tách riêng.
+        // Số theo thông tư không đổi, nhu cầu ngoài thông tư tách riêng.
         assertThat(r.requiredAdjusted()).isEqualTo(r.requiredTt());
         assertThat(r.outsideNeed()).isEqualTo(3);
     }
@@ -121,7 +121,7 @@ class SchoolNormAdjustmentTest {
     @Test
     void changedNormExpiresTheAdjustment() {
         adjustments.save(input(reduceNorm, "REDUCE", null, "Chưa đủ phòng"));
-        // Không đổi gì: vẫn hiệu lực.
+        // Dòng định mức chưa đổi thì điều chỉnh vẫn hiệu lực.
         assertThat(adjustments.expireForNorm(reduceNorm, "Sở sửa dòng", false)).isEmpty();
         jdbc.update("UPDATE equipment_norms SET min_quantity = 5 WHERE id = ?", reduceNorm);
         assertThat(adjustments.expireForNorm(reduceNorm, "Sở sửa dòng", false)).containsExactly(school);
@@ -131,11 +131,64 @@ class SchoolNormAdjustmentTest {
     }
 
     @Test
-    void closedYearRejectsAdjustments() {
-        jdbc.update("INSERT INTO school_year_closings (school_id, school_year_id, status) VALUES (?, ?, 'CLOSED')",
-                school, year);
-        assertThatThrownBy(() -> adjustments.save(input(reduceNorm, "REDUCE", null, "Chưa đủ phòng")))
-                .isInstanceOf(FieldValidationException.class).hasMessageContaining("đã chốt");
+    void confirmedYearStillTakesAdjustments() {
+        // Xác nhận đã khai không khoá năm học, điều chỉnh vẫn lưu được.
+        jdbc.update("""
+                INSERT INTO school_year_profiles (school_id, school_year_id, campus_id, status, confirmed_at)
+                VALUES (?, ?, NULL, 'CONFIRMED', now())""", school, year);
+        adjustments.save(input(reduceNorm, "REDUCE", null, "Chưa đủ phòng"));
+        assertThat(row(reduceCatalog).adjustment()).isNotNull();
+    }
+
+    @Test
+    void adjustmentOfOneSchoolNeverTouchesAnotherSchool() {
+        // NH-X01: hai trường cùng cấp, đều không có điểm trường (campus trống), cùng điều chỉnh một dòng danh mục.
+        Long other = jdbc.queryForList("""
+                SELECT o.id FROM schools o JOIN schools s ON s.id = ? AND o.education_level_id = s.education_level_id
+                WHERE o.id <> s.id ORDER BY o.id LIMIT 1""", Long.class, school).stream().findFirst().orElse(null);
+        Assumptions.assumeTrue(other != null, "Thiếu trường thứ hai cùng cấp");
+        jdbc.update("UPDATE campuses SET active = FALSE WHERE school_id IN (?, ?)", school, other);
+        Long theirs = jdbc.queryForObject("""
+                INSERT INTO school_norm_adjustments (school_id, school_year_id, campus_id, norm_id, norm_code, catalog_id,
+                    kind, status, reason, created_at)
+                SELECT ?, ?, NULL, n.id, n.code, n.catalog_id, 'REDUCE', 'ACTIVE', 'Lý do của trường kia', now()
+                FROM equipment_norms n WHERE n.id = ? RETURNING id""", Long.class, other, year, reduceNorm);
+
+        adjustments.save(new SchoolNormAdjustmentService.Input(year, null, reduceNorm, "REDUCE", null, null, null,
+                "Lý do của trường mình"));
+
+        assertThat(jdbc.queryForObject("SELECT reason FROM school_norm_adjustments WHERE id = ?", String.class, theirs))
+                .isEqualTo("Lý do của trường kia");
+        assertThat(jdbc.queryForList("""
+                SELECT reason FROM school_norm_adjustments
+                WHERE school_id = ? AND school_year_id = ? AND norm_id = ? AND status <> 'EXPIRED'""", String.class,
+                school, year, reduceNorm)).containsExactly("Lý do của trường mình");
+    }
+
+    @Test
+    void copyToNewYearIgnoresAnotherSchoolsLine() {
+        // NH-X01 (copy): trường khác đã có dòng cùng danh mục ở năm mới thì điều chỉnh của trường mình vẫn được chép.
+        Long other = jdbc.queryForList("""
+                SELECT o.id FROM schools o JOIN schools s ON s.id = ? AND o.education_level_id = s.education_level_id
+                WHERE o.id <> s.id ORDER BY o.id LIMIT 1""", Long.class, school).stream().findFirst().orElse(null);
+        Long next = jdbc.queryForList("SELECT id FROM school_years WHERE id <> ? ORDER BY start_date DESC LIMIT 1",
+                Long.class, year).stream().findFirst().orElse(null);
+        Assumptions.assumeTrue(other != null && next != null, "Thiếu trường thứ hai hoặc năm học thứ hai");
+        jdbc.update("UPDATE campuses SET active = FALSE WHERE school_id IN (?, ?)", school, other);
+        adjustments.save(new SchoolNormAdjustmentService.Input(year, null, reduceNorm, "REDUCE", null, null, null,
+                "Chưa đủ phòng"));
+        jdbc.update("""
+                INSERT INTO school_norm_adjustments (school_id, school_year_id, campus_id, norm_id, norm_code, catalog_id,
+                    kind, status, reason, created_at)
+                SELECT ?, ?, NULL, n.id, n.code, n.catalog_id, 'REDUCE', 'ACTIVE', 'Trường kia', now()
+                FROM equipment_norms n WHERE n.id = ?""", other, next, reduceNorm);
+
+        int[] result = adjustments.copy(school, year, next);
+
+        assertThat(result[0]).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*)::int FROM school_norm_adjustments WHERE school_id = ? AND school_year_id = ? AND norm_id = ?""",
+                Integer.class, school, next, reduceNorm)).isEqualTo(1);
     }
 
     private SchoolNormAdjustmentService.Input input(Long norm, String kind, Integer outside, String reason) {
@@ -145,7 +198,7 @@ class SchoolNormAdjustmentTest {
     }
 
     private Row row(Long catalog) {
-        // Dòng của điểm trường được điều chỉnh (trường có thể có nhiều điểm — tổng là cộng các điểm).
+        // Lấy dòng của cơ sở được điều chỉnh vì trường có thể có nhiều cơ sở.
         Long campus = input(reduceNorm, "REDUCE", null, "x").campusId();
         return adequacy.compute(Set.of(school), adequacy.year(year)).get(school).rowsOf(campus).stream()
                 .filter(x -> Objects.equals(x.catalogId(), catalog)).findFirst().orElseThrow();
@@ -153,7 +206,7 @@ class SchoolNormAdjustmentTest {
 
     private void signIn(String username) {
         User user = users.findByUsernameOrEmail(username).orElse(null);
-        Assumptions.assumeTrue(user != null, "Thiếu tài khoản demo " + username);
+        Assumptions.assumeTrue(user != null, "Thiếu tài khoản " + username);
         String token = jwt.issueAccessToken(user, Instant.now(), null);
         List<SimpleGrantedAuthority> granted = jdbc.queryForList("SELECT DISTINCT p.code FROM user_roles ur"
                 + " JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id"

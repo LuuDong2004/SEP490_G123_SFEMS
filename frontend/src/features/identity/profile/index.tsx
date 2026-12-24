@@ -1,3 +1,4 @@
+import { errorMessage } from "@/shared/lib/api-error";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 
@@ -22,6 +23,7 @@ import {
   type Identity,
   type TokenPair,
 } from "@/shared/api/session";
+import { fold } from "@/shared/lib/fold";
 import { initialsOf } from "@/shared/lib/format";
 import { SYSTEM_ROLE_LABELS } from "@/domains/role/types";
 import { Button } from "@/shared/ui/button";
@@ -32,12 +34,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/sha
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { PasswordRules } from "@/shared/components/form/password-rules";
-import { isPrivileged, passwordOk } from "@/shared/lib/password-policy";
+import { isPrivileged, passwordMin, passwordOk } from "@/shared/lib/password-policy";
 import { LIFT_ROW } from "@/shared/lib/row-lift";
 import { cn } from "@/shared/lib/utils";
 import { TableEmpty } from "@/shared/components/data-table/table-empty";
 
-/** Các hành động một mã quyền có thể mang, theo thứ tự cột của bảng quyền. */
+/** Các hành động của một mã quyền, theo thứ tự cột của bảng quyền. */
 const ACTIONS = [
   { key: "read", label: "Xem" },
   { key: "write", label: "Ghi" },
@@ -47,28 +49,17 @@ const ACTIONS = [
 ] as const;
 
 /**
- * The signed-in user's own account.
- *
- * Not a Refine resource: there is no list of "my accounts" and no id in the
- * URL. It reads the identity from the auth provider and posts to
- * `/auth/change-password`, which is the one password endpoint that does not
- * need a permission — every account may change its own.
- *
- * <p>Quyền hiện thành BẢNG (mỗi chức năng một dòng, mỗi hành động một cột) chứ không
- * thành một chip mỗi mã: hai trăm mã quyền là một bức tường không ai đọc, còn bảng trả
- * lời đúng câu người ta hỏi — "tôi làm được gì với phiếu nhập".
+ * Màn hồ sơ cá nhân: thông tin tài khoản, bảo mật, phiên đăng nhập, thông báo và bảng quyền.
+ * Không phải resource của Refine. Đổi mật khẩu gọi `/auth/change-password`, tài khoản nào cũng dùng được.
  */
 export const Profile = () => {
-  // `?tab=security|sessions|permissions` mở đúng tab — dải nhắc bảo mật dẫn thẳng tới việc cần làm. Đổi mật khẩu và xác
-  // thực qua email gộp một tab "Bảo mật" (theo trưởng nhóm); liên kết cũ `?tab=password|mfa` vẫn mở tab đó.
+  // `?tab=security|sessions|permissions` mở đúng tab. Liên kết cũ `?tab=password|mfa` mở tab Bảo mật.
   const [search] = useSearchParams();
   const asked = search.get("tab") ?? "";
   const initialTab = asked === "password" || asked === "mfa" ? "security"
     : ["security", "sessions", "notifications", "permissions"].includes(asked) ? asked : "security";
   const { data: identity } = useGetIdentity<Identity>();
-  // Roles and permissions are not part of the identity: they come from
-  // `/auth/permissions`, which `authProvider.check` has already fetched and
-  // cached by the time any route inside the shell renders.
+  // Vai và quyền lấy từ `/auth/permissions`, `authProvider.check` đã đọc và lưu sẵn trước khi vào màn.
   const authorities = getAuthorities();
   const t = useTranslate();
   const { data: mfaData } = useQuery({
@@ -76,7 +67,7 @@ export const Profile = () => {
     queryFn: ({ signal }) => kyInstance.get("auth/mfa", { signal }).json<{ email: boolean }>(),
   });
   const mfaOn = mfaData && "email" in mfaData ? mfaData.email : undefined;
-  // Tài khoản của một trường thì nói luôn trường nào.
+  // Tài khoản của một trường thì hiện tên trường.
   const { result: school } = useOne<{ id: number; name: string }>({
     resource: "schools",
     id: authorities?.schoolId ?? "",
@@ -99,11 +90,11 @@ export const Profile = () => {
       }))
       .sort((a, b) => a.label.localeCompare(b.label, "vi"));
   }, [authorities, t]);
-  const q = permFilter.trim().toLowerCase();
-  const shownRows = q ? rows.filter((r) => r.label.toLowerCase().includes(q) || r.resource.includes(q)) : rows;
+  const q = fold(permFilter.trim());
+  const shownRows = q ? rows.filter((r) => fold(r.label).includes(q) || fold(r.resource).includes(q)) : rows;
 
   const roleNames = (authorities?.roles ?? []).map((role) => SYSTEM_ROLE_LABELS[role] ?? role);
-  // Cột "Giới thiệu": mỗi dòng một biểu tượng và một câu, như trang cá nhân.
+  // Các dòng của cột "Giới thiệu".
   const intro: { icon: React.ReactNode; text: React.ReactNode }[] = [
     ...(school?.name ? [{ icon: <School />, text: <>Công tác tại <b className="font-semibold">{school.name}</b></> }] : []),
     ...(roleNames.length ? [{ icon: <BadgeCheck />, text: <>Vai trò <b className="font-semibold">{roleNames.join(", ")}</b></> }] : []),
@@ -121,19 +112,17 @@ export const Profile = () => {
 
   return (
     <Tabs defaultValue={initialTab} className="screen-enter min-w-0 gap-4">
-      {/* Đầu trang gọn: ảnh tài khoản, tên, vai và trường, rồi hàng tab ngay dưới — không ảnh bìa, không hoạ tiết. */}
       <Card className="gap-0 overflow-hidden py-0">
         <div className="flex items-center gap-4 px-6 py-4">
           <span className="bg-primary text-primary-foreground flex size-14 shrink-0 items-center justify-center rounded-full text-xl font-semibold">
             {initialsOf(identity?.fullName ?? identity?.username)}
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-semibold tracking-tight">{identity?.fullName ?? "—"}</h1>
+            <h1 className="truncate text-xl font-semibold tracking-tight">{identity?.fullName ?? <span className="text-muted-foreground">Chưa khai họ tên</span>}</h1>
             <p className="text-muted-foreground truncate text-sm">
               {[roleNames.join(", "), school?.name].filter(Boolean).join(" · ") || `@${identity?.username ?? ""}`}
             </p>
           </div>
-          {/* Thông tin nhanh bên phải đầu trang: tên đăng nhập, số chức năng, xác thực qua email (nhắc màu cam khi chưa bật). */}
           <div className="hidden flex-wrap justify-end gap-2 md:flex">
             <span className="bg-muted/60 flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs">
               <AtSign className="text-muted-foreground size-3.5" />
@@ -154,7 +143,6 @@ export const Profile = () => {
           </div>
         </div>
         <TabsList className="mx-4 mb-4">
-          {/* Mật khẩu và xác thực qua email chung một tab "Bảo mật"; phiên đăng nhập, quyền mỗi thứ một tab riêng. */}
           <TabsTrigger value="security" className={tab}>
             <ShieldCheck className="size-4" />
             Bảo mật
@@ -192,7 +180,6 @@ export const Profile = () => {
         </Card>
 
         <div className="min-w-0">
-          {/* Hai cột trên màn rộng: mật khẩu bên trái, xác thực qua email bên phải — xếp dọc thì nửa phải trống. */}
           <TabsContent value="security" className="mt-0 grid items-start gap-4 xl:grid-cols-2">
             <ChangePasswordCard />
             <EmailMfaCard />
@@ -256,17 +243,22 @@ export const Profile = () => {
   );
 };
 
-/** Đổi mật khẩu của chính mình — các phiên khác bị đăng xuất, phiên này giữ. */
+/** Đổi mật khẩu của chính mình. Các phiên khác bị đăng xuất, phiên này giữ. */
 function ChangePasswordCard() {
   const { open } = useNotification();
   const { mutate, mutation } = useCustomMutation<TokenPair>();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  /** Lỗi máy chủ báo vào ô Mật khẩu hiện tại. */
+  const [currentError, setCurrentError] = useState<string | null>(null);
 
   const privileged = isPrivileged(getAuthorities()?.roles);
   const mismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
-  const canSubmit = currentPassword.length > 0 && passwordOk(newPassword, privileged) && newPassword === confirmPassword;
+  // Backend cũng chặn, báo ở đây để không phải chờ gửi.
+  const sameAsCurrent = newPassword.length > 0 && newPassword === currentPassword;
+  const canSubmit = currentPassword.length > 0 && passwordOk(newPassword, privileged) && newPassword === confirmPassword
+    && !sameAsCurrent;
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -277,17 +269,24 @@ function ChangePasswordCard() {
         url: `${API_URL}/auth/change-password`,
         method: "post",
         values: { currentPassword, newPassword },
-        // The rest provider sends a custom-call body as a plain string, so
-        // without this the request arrives with no content type and Spring
-        // answers 415 before the handler is reached.
+        // Rest provider gửi body dạng chuỗi nên phải đặt Content-Type, nếu không Spring trả 415.
         config: { headers: { "Content-Type": "application/json" } },
         successNotification: false,
+        // Lỗi lưu thì báo đúng ô, không dùng thông báo mặc định.
+        errorNotification: false,
       },
       {
+        onError: async (error) => {
+          const field = (error as { errors?: Record<string, string> })?.errors?.currentPassword;
+          if (field) {
+            setCurrentError(field);
+            return;
+          }
+          open?.({ type: "error", message: "Không đổi được mật khẩu", description: await errorMessage(error) });
+        },
         onSuccess: ({ data }) => {
-          // The server ends every other session and hands back a fresh pair for
-          // this one. Storing it is what keeps the person who just changed
-          // their password from being signed out by their own action.
+          // Backend kết thúc các phiên khác và trả cặp token mới cho phiên này. Phải lưu lại, nếu không người vừa đổi
+          // mật khẩu cũng bị đăng xuất.
           if (data?.accessToken) {
             saveSession(data);
           }
@@ -314,7 +313,6 @@ function ChangePasswordCard() {
         <CardDescription>Đổi xong, các thiết bị khác sẽ bị đăng xuất. Máy này vẫn dùng tiếp.</CardDescription>
       </CardHeader>
       <CardContent>
-        {/* Ba ô một cột; luật mật khẩu là hàng viên nhỏ ngay dưới ô Mật khẩu mới. */}
         <div className="grid max-w-xl items-start gap-5">
         <form onSubmit={submit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
@@ -324,8 +322,13 @@ function ChangePasswordCard() {
               autoComplete="current-password"
               required
               value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
+              aria-invalid={currentError ? true : undefined}
+              onChange={(e) => {
+                setCurrentPassword(e.target.value);
+                setCurrentError(null);
+              }}
             />
+            {currentError ? <p className="text-destructive text-sm">{currentError}</p> : null}
           </div>
 
           <div className="flex flex-col gap-4">
@@ -334,8 +337,8 @@ function ChangePasswordCard() {
               <InputPassword
                 id="new-password"
                 autoComplete="new-password"
-                placeholder="Tối thiểu 8 ký tự"
-                minLength={8}
+                placeholder={`Tối thiểu ${passwordMin(privileged)} ký tự`}
+                minLength={passwordMin(privileged)}
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -354,7 +357,8 @@ function ChangePasswordCard() {
               />
             </div>
           </div>
-          {mismatch && <p className="text-destructive text-sm">Hai mật khẩu không khớp.</p>}
+          {mismatch && <p className="text-destructive text-sm">Hai mật khẩu không khớp</p>}
+          {sameAsCurrent && <p className="text-destructive text-sm">Mật khẩu mới phải khác mật khẩu hiện tại</p>}
 
           <div>
             <Button type="submit" disabled={!canSubmit || mutation.isPending}>

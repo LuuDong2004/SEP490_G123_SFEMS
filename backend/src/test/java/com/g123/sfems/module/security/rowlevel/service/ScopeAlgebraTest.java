@@ -18,17 +18,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * T1 and T5 — how rules combine, and the property that makes the combination
- * safe to hand to an administrator.
- *
- * <p>Built out of hand-made {@link EffectiveScope}s rather than through the
- * database, because these are claims about <em>combination</em>, and the
- * combining is the part with no SQL in it. That an individual rule means the
- * same thing to both compilers is {@link CompilerAgreementTest}'s job.
+ * Cách gộp các phạm vi của nhiều vai trò. Dựng {@link EffectiveScope} bằng tay, không cần CSDL. Việc SQL và phép xét
+ * trong bộ nhớ hiểu giống nhau do {@link CompilerAgreementTest} kiểm.
  */
 class ScopeAlgebraTest {
 
-    /** Only {@code evaluator} is reached on these paths; the rest belong to the SQL side. */
+    /** Các nhánh được kiểm chỉ dùng tới {@code EntityEvaluator}, phần còn lại để null. */
     private final RowLevelSecurityImpl security = new RowLevelSecurityImpl(
             null, null, null, null, new EntityEvaluator(), null);
 
@@ -87,22 +82,14 @@ class ScopeAlgebraTest {
     }
 
     /**
-     * T5 — monotonicity, generatively, under {@link DefaultScope#NONE}.
-     *
-     * <p>The property an administrator relies on without ever being told about
-     * it: granting an extra role must never take a row away. It holds because
-     * scopes are unioned, and it would break the moment somebody "fixed" that to
-     * an intersection — a change that looks entirely reasonable in isolation,
-     * which is why this is generated rather than a handful of examples.
+     * Với {@link DefaultScope#NONE}, gán thêm vai trò không bao giờ làm mất dòng đang thấy, vì các phạm vi được hợp
+     * lại. Sinh ngẫu nhiên nhiều tổ hợp để bắt được trường hợp ai đó đổi phép hợp thành phép giao.
      */
     @Test
     @DisplayName("T5: under NONE, adding a role never reduces what is visible")
     void addingARoleNeverRemovesRows() {
         Random random = new Random(20260903L);
-        // Năm bản ghi mang mã riêng để phân biệt, xen kẽ hai trạng thái —
-        // OrgStatus chỉ có hai giá trị, nên "khác nhau" ở đây là mã chứ không
-        // phải trạng thái. Điều kiện bên dưới chỉ soi trạng thái, và đó là tất
-        // cả những gì phép hợp cần để kiểm.
+        // OrgStatus chỉ có hai giá trị nên mỗi trường mang một mã riêng để phân biệt.
         List<School> rows = List.of(
                 school(OrgStatus.ACTIVE, "S1"), school(OrgStatus.INACTIVE, "S2"),
                 school(OrgStatus.ACTIVE, "S3"), school(OrgStatus.INACTIVE, "S4"),
@@ -131,19 +118,8 @@ class ScopeAlgebraTest {
     }
 
     /**
-     * The one place monotonicity does not hold, stated rather than hidden.
-     *
-     * <p>Under {@link DefaultScope#FULL}, an account holding no scoped role at
-     * all falls through to "everything". Give it its first scoped role and it is
-     * narrowed — so that one step does remove rows.
-     *
-     * <p>That is the price of {@code FULL}, and paying it is the whole reason
-     * {@code FULL} exists: it is what lets a running resource be brought under
-     * management without anybody losing a row on the day it ships. It is also
-     * exactly what the coverage matrix colours red and what {@code /explain}
-     * warns about, so it is visible rather than discovered. Every step
-     * <em>after</em> the first still only widens, which the assertion below
-     * pins down.
+     * Với {@link DefaultScope#FULL}, tài khoản chưa có vai nào gắn phạm vi thì thấy hết, nên vai có phạm vi đầu tiên
+     * làm hẹp lại. Từ vai thứ hai trở đi chỉ mở rộng thêm.
      */
     @Test
     @DisplayName("T5: under FULL the first scoped role narrows — and every role after it still only widens")
@@ -154,14 +130,14 @@ class ScopeAlgebraTest {
                 List.of(matching("OPENER", true), matching("CLOSER", false)),
                 List.of());
 
-        // No scoped role: not narrowed at all.
+        // Chưa có vai nào gắn phạm vi thì không bị hẹp.
         assertEquals(Tri.TRUE, security.evaluate(effective, done, holding()));
         assertEquals(Tri.TRUE, security.evaluate(effective, done, holding("UNSCOPED")));
 
-        // The first scoped role narrows. This is the documented cost of FULL.
+        // Vai có phạm vi đầu tiên làm hẹp lại.
         assertFalse(security.evaluate(effective, done, holding("OPENER")).isTrue());
 
-        // And from there on, more roles only ever widen again.
+        // Thêm vai nữa thì chỉ mở rộng.
         assertEquals(Tri.TRUE, security.evaluate(effective, done, holding("OPENER", "CLOSER")));
     }
 
@@ -185,11 +161,7 @@ class ScopeAlgebraTest {
         return new EffectiveScope("schools", defaultScope, scopes, filters, false);
     }
 
-    /**
-     * A source-declared scope for one role. Design-time rather than runtime so
-     * that the test needs no compiler and no database — and because it also
-     * exercises the path where the two layers land in the same list.
-     */
+    /** Phạm vi khai trong code cho một vai trò, nên không cần trình biên dịch và CSDL. */
     private static EffectiveScope.Contribution matching(String roleCode, boolean matchActive) {
         return new EffectiveScope.Contribution(
                 "test", roleCode, "scope for " + roleCode, null, null,
@@ -209,10 +181,7 @@ class ScopeAlgebraTest {
         return new RowLevelPrincipal(1L, 7L, null, null, Set.of(roleCodes), Set.of());
     }
 
-    /**
-     * Một bản ghi thuần trong bộ nhớ. Sở chủ quản để {@code null}: test này cố
-     * ý không cần database, và không điều kiện nào ở đây đọc tới nó.
-     */
+    /** Trường chỉ có trong bộ nhớ, để trống Sở quản lý vì không điều kiện nào đọc tới. */
     private static School school(OrgStatus status, String code) {
         School school = new School(null, code, code);
         school.setStatus(status);

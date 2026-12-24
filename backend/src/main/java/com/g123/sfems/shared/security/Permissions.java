@@ -1,21 +1,9 @@
 package com.g123.sfems.shared.security;
 
 /**
- * The permission codes seeded by {@code 005-seed-security.sql}, as constants.
- *
- * <p>These are compile-time constants so that {@code @PreAuthorize} can be
- * written as {@code hasAuthority(Permissions.USERS_WRITE)} — a typo becomes a
- * compile error instead of an endpoint that silently authorises nobody.
- *
- * <p>The code is {@code resource:action}, where the resource half is verbatim
- * the resource name the frontend declares in {@code routes.tsx}. That is not
- * cosmetic: it is what lets the admin UI's access control provider build the
- * code it needs from the resource and action it is already handed, rather than
- * carrying a second copy of this mapping that could drift.
- *
- * <p>Three actions cover the six Refine actions: {@code list}/{@code show} need
- * {@code read}, {@code create}/{@code edit}/{@code clone} need {@code write},
- * and {@code delete} needs {@code delete}.
+ * Các mã quyền dạng {@code resource:action}, dùng trong {@code @PreAuthorize}. Nửa đầu phải trùng tên resource trong
+ * {@code routes.tsx}, vì frontend tự ghép mã quyền từ tên resource.
+ * Ba hành động: {@code read} (danh sách, xem), {@code write} (tạo, sửa), {@code delete}.
  */
 public final class Permissions {
 
@@ -28,34 +16,27 @@ public final class Permissions {
 
     public static final String PERMISSIONS_READ = "permissions:read";
 
-    /** Trục tổ chức: Sở/Phòng GD và các trường trực thuộc. */
+    /** Cơ quan quản lý và các trường trực thuộc. */
     public static final String DEPARTMENTS_OF_EDUCATION_READ = "departments_of_education:read";
     public static final String DEPARTMENTS_OF_EDUCATION_WRITE = "departments_of_education:write";
     public static final String DEPARTMENTS_OF_EDUCATION_DELETE = "departments_of_education:delete";
 
     public static final String SCHOOLS_READ = "schools:read";
     public static final String SCHOOLS_WRITE = "schools:write";
-    /** Trường sửa phần hồ sơ của chính mình (ảnh, địa chỉ, mã Bộ) — 239. */
+    /** Trường tự sửa hồ sơ của mình (ảnh, địa chỉ, mã định danh Bộ). */
     public static final String SCHOOL_PROFILE_WRITE = "school_profile:write";
 
-    /** Danh mục dùng chung: cấp học. */
+    /** Cấp học. */
     public static final String EDUCATION_LEVELS_READ = "education_levels:read";
     public static final String EDUCATION_LEVELS_WRITE = "education_levels:write";
-    public static final String EDUCATION_LEVELS_DELETE = "education_levels:delete";
 
-    // ADMIN only, and 010 spells that out rather than joining: editing a data
-    // scope is editing the security model, so it is not a grant to hand around.
-    // There is deliberately no row-level scope on the policy table itself --
-    // deciding which policies you may see would need the policies you may see.
+    // Chỉ cấp cho quản trị viên, vì sửa phạm vi dữ liệu là sửa mô hình phân quyền.
     public static final String ROW_LEVEL_POLICIES_READ = "row_level_policies:read";
     public static final String ROW_LEVEL_POLICIES_WRITE = "row_level_policies:write";
     public static final String ROW_LEVEL_POLICIES_DELETE = "row_level_policies:delete";
 
-    // Granted to every system role, unlike everything above. They gate the bell,
-    // not access to anybody else's rows: every notification endpoint is scoped
-    // to the caller. There is no notifications:write -- nobody edits a
-    // notification, the application raises one, and the endpoint that raises one
-    // for somebody else needs USERS_WRITE because that is what it really does.
+    // Cấp cho mọi vai trò, chỉ dùng cho thông báo của chính mình. Không có notifications:write vì không ai sửa thông báo,
+    // gửi thông báo cho người khác cần USERS_WRITE.
     public static final String NOTIFICATIONS_READ = "notifications:read";
     public static final String NOTIFICATIONS_DELETE = "notifications:delete";
     public static final String NOTIFICATION_SETTINGS_READ = "notification_type_settings:read";

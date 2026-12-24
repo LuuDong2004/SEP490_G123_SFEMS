@@ -48,13 +48,7 @@ const SIDEBAR_TONE_OPTIONS: Array<{
   { value: "light", labelKey: "theme.matchSurface", defaultLabel: "Match surface" },
 ];
 
-/**
- * The "Customize theme" panel behind the brush icon in the header.
- *
- * Every control writes straight to `<html>` through the theme provider, so the
- * preview is the app itself — there is no separate preview surface to keep in
- * sync.
- */
+/** Bảng tuỳ chỉnh giao diện ở đầu trang. Mỗi lựa chọn áp ngay lên `<html>` qua theme provider. */
 export function ThemeCustomizer({ className }: { className?: string }) {
   const {
     mode,

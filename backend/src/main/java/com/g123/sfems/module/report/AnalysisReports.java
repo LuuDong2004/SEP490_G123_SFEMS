@@ -1,6 +1,7 @@
 package com.g123.sfems.module.report;
 
 import com.g123.sfems.domain.catalog.standard.EquipmentNorm;
+import com.g123.sfems.domain.catalog.standard.NormBasis;
 import com.g123.sfems.module.report.ReportService.Column;
 import com.g123.sfems.module.report.ReportService.Params;
 import com.g123.sfems.module.report.ReportService.Report;
@@ -13,17 +14,15 @@ import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Các báo cáo PHÂN TÍCH (Phase 2 của roadmap QLDA): thiết bị không còn sử dụng (UC53), nằm kho kéo dài (UC54),
- * thời điểm cập nhật dữ liệu của từng đơn vị (UC29), đơn vị chưa cập nhật (UC26), thiết bị có dữ liệu bất thường
- * (UC27), sổ sách thiết bị, đánh giá chuẩn phòng bộ môn.
- *
- * <p>Tách khỏi {@link ReportService} cho file đó khỏi phình, nhưng cùng một hình báo cáo và cùng phạm vi: mọi truy
- * vấn đi qua {@link ReportService#scope} (phạm vi của người xem AND bộ lọc), nên Sở / trường thấy đúng phần
- * của mình. Không phải bean — {@link ReportService} dựng nó, để hai lớp không cần nhau qua Spring.
+ * Các báo cáo phân tích: nằm kho kéo dài, cập nhật dữ liệu của đơn vị, dữ liệu bất thường, sổ sách, chuẩn phòng bộ môn.
+ * Không phải bean, {@link ReportService} tự tạo. Mọi truy vấn lọc phạm vi qua {@link ReportService#scope}.
  */
 final class AnalysisReports {
 
-    /** Tài sản còn dùng được — cùng tập với {@code AdequacyService.USABLE}. */
+    /** Trần dòng của sổ thiết bị, đủ cho trường lớn nhất. */
+    static final int LEDGER_LIMIT = 20_000;
+
+    /** Trạng thái còn dùng được, phải khớp {@code AdequacyService.USABLE}. */
     private static final String USABLE = " ('IN_STOCK', 'IN_USE') ";
     private static final String LOCAL_DATE = " AT TIME ZONE 'Asia/Ho_Chi_Minh')::date";
 
@@ -35,11 +34,10 @@ final class AnalysisReports {
         this.reports = reports;
     }
 
-    // ------------------------------------------------------------------ UC54: nằm kho kéo dài
+    // ------------------------------------------------------------------ nằm kho kéo dài
 
     /**
-     * Tài sản đang trong kho mà lâu không được dùng: tính từ lần cuối đổi trạng thái (lịch sử thiết bị, tức lúc về
-     * kho), chưa đổi lần nào thì từ ngày tiếp nhận. Ngưỡng là ô chọn của báo cáo (3 tháng / 6 tháng / 1 năm).
+     * Thiết bị nằm kho từ {@code days} ngày, tính từ lần đổi trạng thái cuối, chưa đổi lần nào thì từ ngày tiếp nhận.
      */
     Report idle(Params p, int days) {
         String since = "COALESCE((u.changed_at" + LOCAL_DATE + ", e.received_date, (e.created_at" + LOCAL_DATE + ")";
@@ -73,12 +71,11 @@ final class AnalysisReports {
         };
     }
 
-    // ------------------------------------------------------------------ UC29 / UC26: cập nhật dữ liệu
+    // ------------------------------------------------------------------ cập nhật dữ liệu
 
     /**
-     * Mỗi trường lần cuối cập nhật dữ liệu lúc nào — tài sản, phiếu, cơ sở vật chất (phòng, khối nhà, điểm trường,
-     * lớp, cán bộ), và lần mới nhất trong ba thứ đó. {@code staleDays} khác null là UC26: chỉ giữ trường chưa có dữ
-     * liệu nào hoặc không cập nhật từ ngần ấy ngày.
+     * Lần cuối mỗi trường cập nhật thiết bị, phiếu và cơ sở vật chất.
+     * {@code staleDays} khác null thì chỉ giữ trường chưa có thiết bị hoặc không cập nhật từ ngần ấy ngày.
      */
     Report lastUpdate(Params p, Integer staleDays) {
         String vouchers = ReportService.voucherTables().keySet().stream()
@@ -118,12 +115,11 @@ final class AnalysisReports {
                         reports.subtitle(p, null), columns, rows);
     }
 
-    // ------------------------------------------------------------------ UC27: dữ liệu bất thường
+    // ------------------------------------------------------------------ dữ liệu bất thường
 
     /**
-     * Từng tài sản có dữ liệu mâu thuẫn — không phải THIẾU (đã có "Chất lượng dữ liệu"), mà SAI: còn lại lớn hơn
-     * nguyên giá, nguyên giá ≤ 0, ngày tiếp nhận ở tương lai, trạng thái không khớp chỗ để, số lượng
-     * không dương, bảo hành hết trước khi nhận, trùng số serial. Một tài sản có thể hiện nhiều dòng.
+     * Thiết bị có dữ liệu mâu thuẫn (ngày, trạng thái, số lượng, nguyên giá, serial). Một thiết bị có thể có nhiều
+     * dòng.
      */
     Report anomalies(Params p) {
         String base = "SELECT e.id AS equipment_id, s.name AS school, e.code, e.name, %s AS issue, %s AS detail"
@@ -132,17 +128,13 @@ final class AnalysisReports {
                 + " WHERE e.status NOT IN" + ReportService.OFF_BOOK + reports.assets("e", p) + " AND (%s)";
         String money = "to_char(%s, 'FM999G999G999G990')";
         List<String> checks = List.of(
-                base.formatted("'Giá trị còn lại lớn hơn nguyên giá'",
-                        "'Còn lại ' || " + money.formatted("e.remaining_value") + " || ' > nguyên giá ' || "
-                                + money.formatted("e.original_value"),
-                        "e.remaining_value > e.original_value"),
                 base.formatted("'Nguyên giá bằng 0 hoặc âm'", money.formatted("e.original_value"), "e.original_value <= 0"),
                 base.formatted("'Ngày tiếp nhận ở tương lai'", "to_char(e.received_date, 'DD/MM/YYYY')",
                         "e.received_date > CURRENT_DATE"),
                 base.formatted("'Đang sử dụng nhưng chưa xếp chỗ'", "''", "e.status = 'IN_USE' AND e.room_id IS NULL"),
-                base.formatted("'Đang sử dụng nhưng nằm ở kho'", "r.name", "e.status = 'IN_USE' AND rt.code = 'KHO'"),
+                base.formatted("'Đang sử dụng nhưng nằm ở kho'", "r.name", "e.status = 'IN_USE' AND rt.system_key = 'KHO'"),
                 base.formatted("'Trong kho nhưng đặt ở phòng không phải kho'", "r.name",
-                        "e.status = 'IN_STOCK' AND r.id IS NOT NULL AND COALESCE(rt.code, '') <> 'KHO'"),
+                        "e.status = 'IN_STOCK' AND r.id IS NOT NULL AND COALESCE(rt.system_key, '') <> 'KHO'"),
                 base.formatted("'Số lượng bằng 0 hoặc âm'", "e.quantity::text", "e.quantity <= 0"),
                 base.formatted("'Hết bảo hành trước ngày tiếp nhận'",
                         "to_char(e.warranty_expiry, 'DD/MM/YYYY') || ' < ' || to_char(e.received_date, 'DD/MM/YYYY')",
@@ -162,7 +154,7 @@ final class AnalysisReports {
 
     // ------------------------------------------------------------------ sổ sách thiết bị
 
-    /** Loại sổ: khoá (tham số {@code choice}) → nhãn và điều kiện trên phân loại tài sản. */
+    /** Loại sổ theo tham số {@code choice}: nhãn và điều kiện trên phân loại tài sản. */
     static final Map<String, String[]> LEDGERS = new LinkedHashMap<>();
 
     static {
@@ -172,16 +164,12 @@ final class AnalysisReports {
         LEDGERS.put("supply", new String[] {"Bảng theo dõi vật tư, hoá chất", "cat IN ('SUPPLY', 'CHEMICAL')"});
     }
 
-    /**
-     * Sổ sách thiết bị: mỗi tài sản còn trên sổ một dòng — chứng từ ghi tăng, ngày nhận, số lượng, nguyên giá, giá trị
-     * còn lại, chỗ để, người quản lý. Phân loại tài sản lấy của tài sản, chưa khai thì của thiết bị trong danh
-     * mục (cùng luật với {@code EquipmentService}).
-     */
+    /** Sổ sách thiết bị còn trên sổ. Phân loại tài sản lấy của thiết bị, chưa khai thì lấy theo danh mục. */
     Report ledger(Params p, String choice) {
         String[] ledger = LEDGERS.getOrDefault(choice, LEDGERS.get("all"));
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM (SELECT e.id AS equipment_id, s.name AS school, e.code, e.name,"
+        String body = " FROM (SELECT e.id AS equipment_id, s.name AS school, e.code, e.name,"
                 + " c.name AS catalog, u.name AS unit, e.quantity, ei.code AS voucher, e.received_date,"
-                + " e.original_value, COALESCE(e.remaining_value, e.original_value) AS remaining_value, r.name AS room, st.name AS manager,"
+                + " e.original_value, r.name AS room, st.name AS manager,"
                 + " " + ReportService.statusLabel("e.status") + " AS status,"
                 + " COALESCE(e.asset_category, c.asset_category) AS cat"
                 + " FROM " + reports.equipment(p) + " e JOIN schools s ON s.id = e.school_id"
@@ -190,34 +178,44 @@ final class AnalysisReports {
                 + " LEFT JOIN equipment_intakes ei ON ei.id = il.intake_id"
                 + " LEFT JOIN rooms r ON r.id = e.room_id LEFT JOIN staff st ON st.id = e.manager_id"
                 + " WHERE e.status NOT IN" + ReportService.OFF_BOOK + reports.assets("e", p) + ") l"
-                + " WHERE " + ledger[1] + " ORDER BY school, received_date NULLS LAST, code LIMIT " + ReportService.LIST_LIMIT);
+                + " WHERE " + ledger[1];
+        // Sổ phải đủ dòng, vượt trần thì phụ đề nói rõ đang hiện bao nhiêu trên bao nhiêu.
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT *" + body
+                + " ORDER BY school, received_date NULLS LAST, code, equipment_id LIMIT " + (LEDGER_LIMIT + 1));
+        String subtitle = reports.subtitle(p, null);
+        if (rows.size() > LEDGER_LIMIT) {
+            rows = new java.util.ArrayList<>(rows.subList(0, LEDGER_LIMIT));
+            Long total = jdbc.queryForObject("SELECT COUNT(*)" + body, Long.class);
+            subtitle += " · Chỉ hiện " + String.format(java.util.Locale.ROOT, "%,d", LEDGER_LIMIT).replace(',', '.') + " dòng đầu trên "
+                    + String.format(java.util.Locale.ROOT, "%,d", total).replace(',', '.') + " — chọn một trường để xem đủ sổ";
+        }
         rows.forEach(r -> r.remove("cat"));
-        return new Report("equipment-ledger", ledger[0], reports.subtitle(p, null),
+        return new Report("equipment-ledger", ledger[0], subtitle,
                 List.of(col("school", "Trường", "text"), col("code", "Mã thiết bị", "text"),
                         col("name", "Tên thiết bị", "text"), col("catalog", "DM thiết bị", "text"),
                         col("unit", "Đơn vị tính", "text"), col("quantity", "Số lượng", "number"),
                         col("voucher", "Chứng từ ghi tăng", "text"), col("received_date", "Ngày tiếp nhận", "date"),
                         col("original_value", "Nguyên giá (đ)", "money"),
-                        col("remaining_value", "Giá trị còn lại (đ)", "money"), col("room", "Chỗ để", "text"),
+                        col("room", "Chỗ để", "text"),
                         col("manager", "Người quản lý", "text"), col("status", "Trạng thái", "text")),
                 rows);
     }
 
-    // ------------------------------------------------------------------ CSVC: chuẩn phòng bộ môn
+    // ------------------------------------------------------------------ chuẩn phòng bộ môn
 
     /**
-     * Đánh giá chuẩn từng phòng bộ môn (phòng có gắn môn): các dòng định mức "tính cho 01 phòng học bộ môn" của bộ
-     * tiêu chuẩn đang áp dụng cho cấp học của trường, cùng môn với phòng — mỗi thiết bị lấy số đòi NHIỀU NHẤT (như
-     * {@code AdequacyService}) — so với số đang đặt TẠI PHÒNG đó và còn dùng được. Đủ mọi thiết bị là "Đạt".
-     * Dòng tự chọn và dòng phụ lục không ghi số không tính. Chỉ phòng được tính theo {@link FacilityCounting} (còn
-     * dùng, không ngừng sử dụng, đã xác nhận).
+     * Đánh giá từng phòng có gắn môn: so định mức tính theo phòng của môn đó với số thiết bị dùng được đang đặt tại
+     * phòng. Một thiết bị có nhiều dòng định mức thì lấy số lớn nhất. Không tính dòng tự chọn và dòng không ghi số.
      */
     Report roomStandard(Params p) {
         List<Map<String, Object>> rows = jdbc.queryForList("WITH need AS ("
-                + "  SELECT r.id AS room_id, n.catalog_id, MAX(n.min_quantity) AS required"
+                // PER_ROOM_STUDENT: số cần của một phòng = số lượng × ⌈45 ÷ cỡ nhóm⌉.
+                + "  SELECT r.id AS room_id, n.catalog_id, MAX(CASE WHEN n.norm_basis = 'PER_ROOM_STUDENT'"
+                + "   THEN CEIL(n.min_quantity * CEIL(" + NormBasis.ROOM_STUDENTS + ".0 / COALESCE(n.basis_size, 1)))"
+                + "   ELSE n.min_quantity END) AS required"
                 + "  FROM rooms r JOIN schools s ON s.id = r.school_id"
                 + "  JOIN equipment_standards sd ON sd.education_level_id = s.education_level_id AND sd.status = 'ACTIVE'"
-                + "  JOIN equipment_norms n ON n.standard_id = sd.id AND n.norm_basis = 'PER_ROOM'"
+                + "  JOIN equipment_norms n ON n.standard_id = sd.id AND n.norm_basis IN ('PER_ROOM', 'PER_ROOM_STUDENT')"
                 + "   AND n.subject_id = r.subject_id AND NOT n.optional AND n.min_quantity IS NOT NULL"
                 + "   AND n.catalog_id IS NOT NULL AND" + EquipmentNorm.effectiveTodaySql("n")
                 + "  WHERE" + FacilityCounting.COUNTED_ROOM + "AND r.subject_id IS NOT NULL"
@@ -234,7 +232,7 @@ final class AnalysisReports {
                 + ") AS equipment, COUNT(h.catalog_id) AS norms,"
                 + " COUNT(h.catalog_id) FILTER (WHERE h.present >= h.required) AS met,"
                 + " COUNT(h.catalog_id) FILTER (WHERE h.present < h.required) AS short,"
-                // % thiết bị đã đủ trên số thiết bị phải có theo phòng; chưa có định mức thì trống.
+                // Tỷ lệ thiết bị đã đủ. Chưa có định mức thì để trống.
                 + " CASE WHEN COUNT(h.catalog_id) = 0 THEN NULL ELSE ROUND(100.0 * COUNT(h.catalog_id)"
                 + "   FILTER (WHERE h.present >= h.required) / COUNT(h.catalog_id)) END AS percent,"
                 + " CASE WHEN COUNT(h.catalog_id) = 0 THEN 'Chưa xác định'"
@@ -246,7 +244,7 @@ final class AnalysisReports {
                 + " WHERE" + FacilityCounting.COUNTED_ROOM + "AND r.subject_id IS NOT NULL"
                 + reports.scope("r.school_id", p) + reports.campusRoom("r.id", "r.school_id", p)
                 + " GROUP BY s.name, r.id, r.name, rt.name, sj.name, r.area, r.capacity"
-                // Chưa đạt lên đầu (thiếu nhiều trước), rồi Đạt, cuối cùng phòng chưa xác định được.
+                // Phòng chưa đạt lên đầu, phòng chưa xác định xuống cuối.
                 + " ORDER BY COUNT(h.catalog_id) = 0, short DESC, s.name, r.name");
         return new Report("room-standard", "Đánh giá chuẩn phòng bộ môn", reports.subtitle(p, null),
                 List.of(col("school", "Trường", "text"), col("room", "Phòng", "text"),

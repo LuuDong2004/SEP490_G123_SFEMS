@@ -5,7 +5,8 @@ import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 
-export type PreviewSource = { name: string; type?: string | null; blob: Blob };
+/** `blob` trống nghĩa là tệp đang tải về: hộp mở ngay và hiện vòng chờ, để người dùng biết bấm đã có tác dụng. */
+export type PreviewSource = { name: string; type?: string | null; blob: Blob | null };
 
 type Kind = "image" | "pdf" | "text" | "docx" | "none";
 
@@ -18,16 +19,15 @@ function kindOf(name: string, type?: string | null): Kind {
   return "none";
 }
 
-/** Tệp này xem ngay trong ứng dụng được không (ảnh, PDF, Word .docx, văn bản thuần). */
+/** Tệp này xem được ngay trong ứng dụng không (ảnh, PDF, .docx, văn bản thuần). */
 // eslint-disable-next-line react-refresh/only-export-components
 export function previewable(name: string, type?: string | null) {
   return kindOf(name, type) !== "none";
 }
 
 /**
- * Gỡ những gì trong một tệp Word có thể chạy mã trong trang: tệp đính kèm do người khác tải lên, và trang
- * đang giữ token đăng nhập. `renderAltChunks: false` đã chặn khối HTML nhúng (docx-preview dựng nó thành
- * `<iframe srcdoc>` cùng origin); đây là lớp thứ hai cho liên kết `javascript:` và thuộc tính `on*`.
+ * Gỡ những gì trong tệp Word có thể chạy mã, vì tệp do người khác tải lên và trang đang giữ token đăng nhập.
+ * `renderAltChunks: false` đã chặn HTML nhúng, hàm này chặn thêm liên kết `javascript:` và thuộc tính `on*`.
  */
 function sanitizeDocx(root: HTMLElement) {
   root.querySelectorAll("script, iframe, object, embed, form").forEach((el) => el.remove());
@@ -46,34 +46,32 @@ function sanitizeDocx(root: HTMLElement) {
   });
 }
 
-/** Cao ngoài của một phần tử, tính cả lề trên / dưới (lề âm của header / footer làm nó gần 0). */
+/** Chiều cao của một phần tử, tính cả lề trên và dưới. */
 function outerHeight(el: Element | null) {
   if (!(el instanceof HTMLElement)) return 0;
   const s = getComputedStyle(el);
-  return Math.max(0, el.offsetHeight + parseFloat(s.marginTop) + parseFloat(s.marginBottom));
+  return Math.max(0, el.offsetHeight + Number.parseFloat(s.marginTop) + Number.parseFloat(s.marginBottom));
 }
 
 type Unit = { el: HTMLElement; table?: HTMLTableElement; top: number; bottom: number };
 
 /**
- * `docx-preview` chỉ ngắt trang ở chỗ tệp Word ghi ngắt trang — tệp do máy sinh ra (không có
- * `lastRenderedPageBreak`) thành MỘT trang dài vô tận. Ở đây chia lại theo chiều cao giấy: đo từng
- * khối của trang, khối nào tràn thì dời sang trang mới (mang theo header / footer của trang gốc).
- * Bảng dài được cắt theo DÒNG, phần sau là một bảng tiếp nối cùng định dạng. Đo bằng `offset*`, không
- * `getBoundingClientRect`, vì hộp thoại đang phóng to khi mở (transform làm sai số đo).
+ * `docx-preview` chỉ ngắt trang ở chỗ tệp Word ghi ngắt trang, tệp do máy sinh ra sẽ thành một trang rất dài.
+ * Hàm này chia lại theo chiều cao giấy, bảng dài được cắt theo dòng.
+ * Đo bằng `offset*` vì hộp thoại đang phóng to khi mở, `getBoundingClientRect` sẽ sai.
  */
 function paginateDocx(root: HTMLElement) {
   for (const page of [...root.querySelectorAll<HTMLElement>(":scope > section.docx")]) {
     const articles = page.querySelectorAll<HTMLElement>(":scope > article");
-    // Trang ghép nhiều phần (nhiều cột / nhiều section) hiếm gặp — để nguyên.
+    // Trang có nhiều phần (nhiều cột, nhiều section) thì để nguyên.
     if (articles.length !== 1) continue;
     const article = articles[0];
     const s = getComputedStyle(page);
-    const pageHeight = parseFloat(s.minHeight);
+    const pageHeight = Number.parseFloat(s.minHeight);
     if (!pageHeight || page.scrollHeight <= pageHeight + 1) continue;
     const header = page.querySelector(":scope > header");
     const footer = page.querySelector(":scope > footer");
-    const avail = pageHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) - outerHeight(header) - outerHeight(footer);
+    const avail = pageHeight - Number.parseFloat(s.paddingTop) - Number.parseFloat(s.paddingBottom) - outerHeight(header) - outerHeight(footer);
     if (avail <= 0) continue;
 
     // Đơn vị để xếp: mỗi khối con của trang, riêng bảng thì từng dòng.
@@ -131,7 +129,7 @@ function paginateDocx(root: HTMLElement) {
   }
 }
 
-/** Thân bản xem trước của tệp Word: `docx-preview` chỉ tải về khi thật sự có người mở một tệp .docx. */
+/** Phần xem trước của tệp Word. `docx-preview` chỉ được tải khi có người mở tệp .docx. */
 function DocxBody({ blob, onReady }: { blob: Blob; onReady: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -143,8 +141,7 @@ function DocxBody({ blob, onReady }: { blob: Blob; onReady: () => void }) {
         const { renderAsync } = await import("docx-preview");
         if (!alive || !host.current) return;
         host.current.innerHTML = "";
-        // Không dùng lớp bọc của docx-preview: CSS của nó không nằm trong layer nên đè mọi class
-        // Tailwind (nền xám, lề 30px). Trang tự trình bày ở lớp `host` bên dưới.
+        // Không dùng lớp bọc của docx-preview vì CSS của nó đè mọi class Tailwind.
         await renderAsync(blob, host.current, undefined, {
           inWrapper: false,
           ignoreLastRenderedPageBreak: false,
@@ -170,8 +167,7 @@ function DocxBody({ blob, onReady }: { blob: Blob; onReady: () => void }) {
     <>
       {state === "loading" ? <p className="text-muted-foreground flex items-center gap-2 p-6 text-sm"><Loader2 className="size-4 animate-spin" />Đang mở tệp…</p> : null}
       {state === "error" ? <p className="text-muted-foreground p-6 text-sm">Không đọc được tệp Word này. Tải về để xem.</p> : null}
-      {/* Trang Word luôn nền trắng chữ đen, kể cả khi giao diện đang ở chế độ tối. */}
-      {/* Nền xám quanh trang là của khung cuộn bên ngoài (`FilePreviewDialog`); ở đây chỉ xếp các trang giấy cách nhau như trình xem tài liệu. */}
+      {/* Trang Word luôn nền trắng chữ đen, kể cả ở chế độ tối. */}
       <div
         ref={host}
         className="flex w-max min-w-full flex-col items-center gap-5 px-4 py-6 text-black [&>section.docx]:shrink-0 [&>section.docx]:rounded-xs [&>section.docx]:bg-white [&>section.docx]:shadow-e2"
@@ -180,22 +176,20 @@ function DocxBody({ blob, onReady }: { blob: Blob; onReady: () => void }) {
   );
 }
 
-/** Tên hai lớp tô của ô tìm — khai màu ở `styles/index.css` (`::highlight(...)`). */
+/** Tên hai lớp tô chữ tìm thấy, màu khai ở `styles/index.css` (`::highlight(...)`). */
 const HIT = "preview-hit";
 const HIT_ACTIVE = "preview-hit-active";
-/** Trình duyệt có CSS Custom Highlight API thì mới có ô tìm; không thì vẫn còn Ctrl+F của trình duyệt. */
+/** Trình duyệt không có CSS Custom Highlight API thì không hiện ô tìm. */
 const canHighlight = typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
 const MAX_HITS = 2000;
 
-/** Bỏ dấu, viết thường TỪNG KÝ TỰ (giữ nguyên độ dài, để vị trí khớp trong chuỗi gập vẫn là vị trí trong tài liệu). */
+/** Bỏ dấu và viết thường từng ký tự, giữ nguyên độ dài để vị trí khớp vẫn đúng trong tài liệu. */
 const foldChar = (c: string) => (c === "đ" || c === "Đ" ? "d" : c.normalize("NFD")[0].toLowerCase());
 const fold = (text: string) => Array.from({ length: text.length }, (_, i) => foldChar(text[i])).join("");
 
 /**
- * Tìm `term` trong chữ của `root`, không phân biệt hoa thường và dấu ("thiet bi" ra "thiết bị"). Word
- * cắt một câu thành nhiều đoạn chữ liền nhau, nên ghép chữ của mọi nút lại rồi mới tìm — một chỗ khớp
- * có thể bắt đầu ở nút này và kết thúc ở nút sau. Giữa hai đoạn văn chèn dấu xuống dòng để chữ cuối
- * đoạn trên không dính vào chữ đầu đoạn dưới.
+ * Tìm `term` trong chữ của `root`, không phân biệt hoa thường và dấu. Word cắt một câu thành nhiều đoạn chữ
+ * nên phải ghép chữ của mọi nút rồi mới tìm. Giữa hai đoạn văn chèn dấu xuống dòng để chữ không dính nhau.
  */
 function findRanges(root: HTMLElement, term: string): Range[] {
   const needle = fold(term.trim());
@@ -236,9 +230,8 @@ function findRanges(root: HTMLElement, term: string): Range[] {
 }
 
 /**
- * Xem trước một tệp NGAY trong ứng dụng — ảnh, PDF, Word (.docx), văn bản thuần — cho cả tệp vừa chọn
- * trên form (chưa tải lên) lẫn tệp đã lưu. Loại khác (Excel, nén…) không xem được ở đây: nói thẳng
- * và cho tải về. Word và văn bản thuần có ô TÌM trên thanh tiêu đề; PDF dùng ô tìm của chính khung xem.
+ * Xem trước ảnh, PDF, Word (.docx), văn bản thuần ngay trong ứng dụng, cho cả tệp chưa tải lên. Loại khác
+ * thì cho tải về. Word và văn bản thuần có ô tìm, PDF dùng ô tìm của khung xem.
  */
 export function FilePreviewDialog({ source, onClose }: { source: PreviewSource | null; onClose: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -246,23 +239,25 @@ export function FilePreviewDialog({ source, onClose }: { source: PreviewSource |
   const kind = source ? kindOf(source.name, source.type) : "none";
 
   useEffect(() => {
-    if (!source) return;
     setText(null);
-    const type = kind === "pdf" ? "application/pdf" : source.blob.type || source.type || "";
-    const u = URL.createObjectURL(type ? new Blob([source.blob], { type }) : source.blob);
+    setUrl(null);
+    if (!source?.blob) return;
+    const blob = source.blob;
+    const type = kind === "pdf" ? "application/pdf" : blob.type || source.type || "";
+    const u = URL.createObjectURL(type ? new Blob([blob], { type }) : blob);
     setUrl(u);
-    if (kind === "text") void source.blob.text().then((t) => setText(t.slice(0, 200_000)));
+    if (kind === "text") void blob.text().then((t) => setText(t.slice(0, 200_000)));
     return () => URL.revokeObjectURL(u);
   }, [source, kind]);
 
-  // --- Tìm trong tài liệu (Word, văn bản thuần): tô mọi chỗ khớp, Enter / mũi tên đi tới chỗ kế tiếp.
+  // Tìm trong tài liệu (Word, văn bản thuần).
   const searchable = canHighlight && (kind === "docx" || kind === "text");
   const body = useRef<HTMLDivElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const [term, setTerm] = useState("");
   const [hits, setHits] = useState<Range[]>([]);
   const [active, setActive] = useState(0);
-  // Tăng mỗi khi nội dung dựng xong (Word dựng bất đồng bộ) — để tìm lại trên nội dung mới.
+  // Tăng mỗi khi nội dung dựng xong để tìm lại, vì Word dựng bất đồng bộ.
   const [rendered, setRendered] = useState(0);
   const onReady = useCallback(() => setRendered((n) => n + 1), []);
 
@@ -276,7 +271,7 @@ export function FilePreviewDialog({ source, onClose }: { source: PreviewSource |
       return;
     }
     const root = body.current;
-    // Chờ ngừng gõ: tài liệu vài trăm trang thì mỗi phím một lượt quét là giật.
+    // Chờ ngừng gõ rồi mới tìm vì tài liệu dài quét chậm.
     const t = setTimeout(() => {
       setHits(findRanges(root, term));
       setActive(0);
@@ -312,7 +307,7 @@ export function FilePreviewDialog({ source, onClose }: { source: PreviewSource |
     <Dialog open={source !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent size="auto"
         className="flex h-[88dvh] max-w-[calc(100%-2rem)] flex-col gap-0 p-0 sm:max-w-5xl"
-        // Ctrl+F trong hộp này đưa con trỏ vào ô tìm của tài liệu thay vì mở ô tìm của trình duyệt.
+        // Ctrl+F trong hộp này đưa con trỏ vào ô tìm của tài liệu.
         onKeyDown={(e) => {
           if (searchable && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
             e.preventDefault();
@@ -356,23 +351,28 @@ export function FilePreviewDialog({ source, onClose }: { source: PreviewSource |
               </Button>
             </div>
           ) : null}
-          <Button type="button" variant="outline" size="sm" onClick={download}>
+          <Button type="button" variant="outline" size="sm" disabled={!url} onClick={download}>
             <Download />
             Tải về
           </Button>
         </DialogHeader>
-        {/* Nền XÁM rõ như trình xem tài liệu: `bg-muted` gần như trắng, trang giấy trắng chìm vào nó. */}
+        {/* Nền xám để thấy rõ mép trang giấy trắng. */}
         <div ref={body} className="scrollbar-fade bg-foreground/15 min-h-0 flex-1 overflow-auto">
-          {!source || !url ? null : kind === "image" ? (
+          {source && !source.blob ? (
+            <p className="text-muted-foreground flex min-h-full items-center justify-center gap-2 p-6 text-sm">
+              <Loader2 className="size-4 animate-spin" />
+              Đang tải tệp…
+            </p>
+          ) : !source || !url ? null : kind === "image" ? (
             <div className="flex min-h-full items-center justify-center p-4">
               <img src={url} alt={source.name} className="max-h-full max-w-full rounded-md object-contain" />
             </div>
           ) : kind === "pdf" ? (
             <iframe src={url} title={source.name} className="size-full border-0" />
           ) : kind === "docx" ? (
-            <DocxBody blob={source.blob} onReady={onReady} />
+            <DocxBody blob={source.blob!} onReady={onReady} />
           ) : kind === "text" ? (
-            // Văn bản thuần trình bày như một trang giấy giữa nền xám (cùng kiểu trang Word), không phải một ô trắng sát mép.
+            // Văn bản thuần trình bày như một trang giấy.
             <div className="px-4 py-6 sm:px-8">
               <pre className="bg-card text-foreground shadow-e2 mx-auto min-h-[calc(88dvh-9rem)] max-w-3xl rounded-sm px-8 py-10 font-mono text-[0.8125rem] leading-6 break-words whitespace-pre-wrap sm:px-14">
                 {text ?? <span className="text-muted-foreground font-sans">Đang mở tệp…</span>}

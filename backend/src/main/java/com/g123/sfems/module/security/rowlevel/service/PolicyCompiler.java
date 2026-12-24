@@ -17,26 +17,15 @@ import java.util.Locale;
 import org.springframework.stereotype.Component;
 
 /**
- * Turns an authored {@link ScopeTree} into a {@link ScopePlan}: once, when the
- * policy is saved or when the cache loads it — never per request and never per
- * row.
- *
- * <p>Four things happen here, and the order matters.
+ * Biên dịch cây điều kiện {@link ScopeTree} thành {@link ScopePlan}. Chạy khi lưu chính sách và khi nạp bộ nhớ đệm,
+ * không chạy theo từng yêu cầu.
  *
  * <ol>
- *   <li><b>{@code between} is expanded</b> to {@code all[gte, lte]}, so nothing
- *       downstream has a two-operand operator to special-case, and so its
- *       negation falls out of De Morgan as {@code any[lt, gt]} rather than
- *       needing a rule of its own.</li>
- *   <li><b>{@code not} is pushed to the leaves</b> and absorbed into their
- *       operators. See {@link ScopePlan} for why this is a security property
- *       rather than a tidiness one.</li>
- *   <li><b>Fields are resolved</b> against the closed set the feature declared,
- *       and the operator is checked against the field's type.</li>
- *   <li><b>Literals are coerced</b> to the field's type, and context keys are
- *       bound to their provider with the types checked. A policy that cannot
- *       possibly match is refused at the moment it is written, not discovered
- *       later as an empty screen.</li>
+ *   <li>Tách {@code between} thành {@code all[gte, lte]}.</li>
+ *   <li>Đẩy {@code not} xuống tận điều kiện lá, xem lý do ở {@link ScopePlan}.</li>
+ *   <li>Đối chiếu cột và phép so với danh sách resource đã khai.</li>
+ *   <li>Đổi giá trị sang đúng kiểu của cột và kiểm kiểu của khoá ngữ cảnh, để chính sách không bao giờ khớp bị từ chối
+ *       ngay lúc lưu.</li>
  * </ol>
  */
 @Component
@@ -49,40 +38,27 @@ public class PolicyCompiler {
     }
 
     /**
-     * Compiles one policy's tree.
+     * Biên dịch điều kiện đọc của một chính sách.
      *
-     * @param action the policy's action, which decides whether
-     *               {@link com.g123.sfems.shared.security.rowlevel.RowLevelPolicySet#notCheckSafe()}
-     *               applies
-     * @throws PolicyValidationException with a pointer to the offending node
+     * @throws PolicyValidationException kèm vị trí nút sai
      */
     public ScopePlan compile(RowLevelRegistry.Managed resource, Action action, ScopeTree tree) {
         return node(tree, resource, action, false, false, "scope");
     }
 
     /**
-     * Compiles the {@code WITH CHECK} clause — the condition the row has to
-     * satisfy <em>after</em> a write.
-     *
-     * <p>Only this clause enforces
-     * {@link com.g123.sfems.shared.security.rowlevel.RowLevelPolicySet#notCheckSafe()},
-     * and that is the point of separating them. A field whose value only exists
-     * once the row has been flushed is fine in a {@code USING} clause: that
-     * clause is evaluated against a row already loaded from the database, which
-     * necessarily has one. It is only the check on a freshly created row that
-     * would be reading a value that is not there yet.
+     * Biên dịch điều kiện sau khi ghi. Chỉ ở đây mới cấm các cột
+     * {@link com.g123.sfems.shared.security.rowlevel.RowLevelPolicySet#notCheckSafe()}, vì dòng mới tạo chưa có giá trị ở các
+     * cột đó cho tới khi lưu xong.
      */
     public ScopePlan compileCheck(RowLevelRegistry.Managed resource, Action action, ScopeTree tree) {
         return node(tree, resource, action, false, true, "checkScope");
     }
 
     /**
-     * One node.
+     * Biên dịch một nút.
      *
-     * @param negated whether an odd number of {@code not}s encloses this node.
-     *                Carrying it down as a flag <em>is</em> the normalisation:
-     *                the negation never becomes a node of its own, so it cannot
-     *                survive into the plan
+     * @param negated nút nằm trong số lẻ lần {@code not}. Truyền cờ này xuống nên kết quả không còn nút {@code not} nào
      */
     private ScopePlan node(
             ScopeTree tree,
@@ -95,7 +71,7 @@ public class PolicyCompiler {
         return switch (tree) {
             case ScopeTree.Not not -> node(not.node(), resource, action, !negated, checkClause, at + ".not");
 
-            // De Morgan: under a negation, all becomes any and any becomes all.
+            // De Morgan: dưới phép phủ định thì all thành any và any thành all.
             case ScopeTree.All all -> {
                 List<ScopePlan> nodes = children(all.nodes(), resource, action, negated, checkClause, at + ".all");
                 yield negated ? new ScopePlan.Any(nodes) : new ScopePlan.All(nodes);
@@ -139,11 +115,7 @@ public class PolicyCompiler {
                     .formatted(leaf.field(), resource.resource(), String.join(", ", resource.fields().keySet())));
         }
 
-        // Refused here rather than at the moment a create is rejected for no
-        // visible reason. The value of these fields only exists after the row
-        // has been flushed, so a write policy naming one turns down every
-        // insert -- and would look like a bug in the create form, not like the
-        // policy it is.
+        // Cột này chỉ có giá trị sau khi lưu, nên chính sách ghi dùng nó sẽ từ chối mọi dòng mới. Báo lỗi ngay ở đây.
         if (checkClause && action == Action.WRITE
                 && resource.policySet().notCheckSafe().contains(field.attribute())) {
             throw new PolicyValidationException(at + ".field", """
@@ -158,8 +130,7 @@ public class PolicyCompiler {
                     .formatted(leaf.field(), leaf.op().code(), operatorNames(field)));
         }
 
-        // Expanded before the negation is applied, so that not(between) becomes
-        // any[lt, gt] through De Morgan rather than needing a rule of its own.
+        // Tách trước khi phủ định để not(between) thành any[lt, gt].
         if (leaf.op() == Op.BETWEEN) {
             return between(leaf, field, negated, at);
         }
@@ -213,10 +184,7 @@ public class PolicyCompiler {
                         "%s" is not a registered context key. Available: %s"""
                         .formatted(ctx.key(), String.join(", ", keys()))));
 
-        // Checked when the policy is saved, which is the only moment somebody is
-        // present to be told. At runtime a mismatch would simply never match,
-        // and never matching looks exactly like a correct policy over data that
-        // happens to be empty.
+        // Kiểm kiểu khi lưu. Để tới lúc chạy thì điều kiện không bao giờ khớp mà không có lỗi nào.
         if (!compatible(provider.type(), field.comparableType())) {
             throw new PolicyValidationException(at + ".ctx", """
                     "%s" yields %s, which cannot be compared with %s (%s)"""
@@ -240,10 +208,7 @@ public class PolicyCompiler {
             for (int i = 0; i < list.size(); i++) {
                 values.add(coerce(list.get(i), field, "%s[%d]".formatted(at, i)));
             }
-            // An empty set is legal and means what the three-valued rules say it
-            // means: nothing for `in`, everything for `notIn`. A context
-            // provider that answers "manages no departments" has to be able to
-            // say so without it being a syntax error.
+            // Tập rỗng là hợp lệ: `in` không khớp dòng nào, `notIn` khớp mọi dòng có giá trị.
             return new ScopePlan.Operand.Literals(List.copyOf(values));
         }
         if (lit.value() instanceof List<?>) {
@@ -252,13 +217,7 @@ public class PolicyCompiler {
         return new ScopePlan.Operand.Literal(coerce(lit.value(), field, at));
     }
 
-    /**
-     * A JSON literal as the field's own type.
-     *
-     * <p>Done once here rather than per row, and it is also the check: a value
-     * that will not convert is a policy that could never have matched, and
-     * saying so now is worth far more than saying nothing later.
-     */
+    /** Đổi giá trị JSON sang đúng kiểu của cột. Không đổi được thì báo lỗi khi lưu chính sách. */
     private Object coerce(Object value, FieldDescriptor field, String at) {
         Class<?> type = field.comparableType();
         if (value == null) {
@@ -321,7 +280,7 @@ public class PolicyCompiler {
         }
     }
 
-    /** Numeric widths are treated as compatible; everything else has to match. */
+    /** Các kiểu số coi là tương thích với nhau, kiểu khác phải khớp. */
     private boolean compatible(Class<?> provided, Class<?> expected) {
         if (expected.isAssignableFrom(provided) || provided.isAssignableFrom(expected)) {
             return true;

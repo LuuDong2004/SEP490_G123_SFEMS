@@ -8,35 +8,26 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { cn } from "@/shared/lib/utils";
 
 /**
- * Cụm thao tác của một hàng, gập sau nút "⋯".
- *
- * <p>Ba nút biểu tượng trên mỗi hàng chiếm một cột rộng được ghim bên phải, che mất
- * dữ liệu ở bảng hẹp. Gập lại thì cột chỉ còn một nút, và bấm vào mới hiện
- * "Xem / Sửa / Xoá" có chữ — rõ hơn ba biểu tượng phải rê chuột mới biết là gì.
- *
- * <p>Các nút bên trong vẫn là `EditButton` / `ShowButton` / `DeleteButton` như cũ:
- * chúng đọc `RowActionsContext` và tự vẽ thành một dòng menu, nên quyền
- * (`hideIfUnauthorized`), `_can` của từng hàng và hộp xác nhận xoá không đổi gì.
- *
- * <p>Popover chứ không phải DropdownMenu: DropdownMenu là modal và giành focus với
- * hộp xác nhận xoá. Và popover phải ĐỨNG YÊN khi hộp xác nhận đang mở — đóng nó
- * là gỡ luôn `DeleteButton`, kéo theo chính hộp thoại đang hỏi.
+ * Menu thao tác của một dòng, mở từ nút "⋯". Các nút bên trong vẫn là `EditButton`, `ShowButton`, `DeleteButton`,
+ * chúng đọc `RowActionsContext` để tự vẽ thành dòng menu nên quyền và hộp xác nhận xoá không đổi.
+ * Dùng Popover vì DropdownMenu giành focus với hộp xác nhận xoá. Hộp đó đang mở thì không được đóng menu,
+ * nếu không `DeleteButton` bị gỡ cùng hộp thoại.
  */
 type RowActionsValue = {
-  /** Đóng menu — nút Sửa / Xem gọi sau khi bấm. */
+  /** Đóng menu, nút Sửa và Xem gọi sau khi bấm. */
   close: () => void;
-  /** Giữ menu mở trong lúc một hộp thoại con (xác nhận xoá) đang mở. */
+  /** Giữ menu mở trong lúc hộp thoại con (xác nhận xoá) đang mở. */
   hold: (held: boolean) => void;
 };
 
 const RowActionsContext = React.createContext<RowActionsValue | null>(null);
 
-/** `null` ngoài menu; nút dùng nó để biết mình phải vẽ thành một dòng menu. */
+/** Trả `null` khi nằm ngoài menu. Nút dùng giá trị này để biết có phải vẽ thành dòng menu không. */
 export function useRowActionsMenu() {
   return React.useContext(RowActionsContext);
 }
 
-/** Lớp chung của một dòng trong menu thao tác. */
+/** Class chung của một dòng trong menu thao tác. */
 export const ROW_ACTION_ITEM = "h-8 w-full justify-start gap-2 px-2 pe-4 font-normal [&_svg]:size-4";
 
 /** Bề rộng cột thao tác khi chỉ còn nút "⋯". */
@@ -45,7 +36,7 @@ export const ROW_ACTIONS_COLUMN = { size: 56, minSize: 56, maxSize: 56, enableRe
 export function RowActions({ children, label = "Thao tác", gear }: {
   children: React.ReactNode;
   label?: string;
-  /** Nút ⚙ viền cỡ thường (đầu màn chi tiết) thay cho "⋯" nhỏ của hàng bảng — cùng menu, cùng luật. */
+  /** Dùng nút bánh răng ở đầu màn chi tiết thay cho nút "⋯" của bảng. */
   gear?: boolean;
 }) {
   const [spin, setSpin] = React.useState(0);
@@ -62,9 +53,8 @@ export function RowActions({ children, label = "Thao tác", gear }: {
     [],
   );
 
-  // Cuộn (bảng cuộn bên trong, hay cả trang) là đóng menu: menu bám theo nút "⋯", nên khi dòng trôi
-  // ra khỏi khung bảng thì nó trôi theo, đè lên tiêu đề bảng và thanh header. Hộp xác nhận xoá đang
-  // mở (`held`) thì giữ nguyên — đóng menu là gỡ luôn hộp thoại.
+  // Cuộn thì đóng menu, vì menu bám theo nút "⋯" nên sẽ trôi ra ngoài bảng. Hộp xác nhận xoá đang mở (`held`) thì
+  // giữ nguyên.
   React.useEffect(() => {
     if (!open) return;
     const onScroll = () => {

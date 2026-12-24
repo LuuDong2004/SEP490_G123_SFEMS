@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/skeleton";
 import type { NormRow } from "@/domains/procurement/types";
 
-/** Màn "Đối chiếu tối thiểu" đang tạm ẩn (theo trưởng nhóm) — bật lại cùng tab trong `modules.tsx`. */
+/** Bật các liên kết sang màn Thiết bị tối thiểu. */
 const ADEQUACY_SCREEN_ENABLED: boolean = true;
 
 type NormLine = {
@@ -39,12 +39,12 @@ type CatalogStandard = {
   schoolLevel: string | null;
   norms: NormLine[];
   adequacy: NormRow | null;
-  /** Đơn vị tính của thiết bị — mọi con số đọc kèm đơn vị. */
+  /** Đơn vị tính của thiết bị. */
   unitName?: string | null;
 };
 
 const num = new Intl.NumberFormat("vi-VN", { useGrouping: false });
-/** "1.100 Gam" — số kèm đơn vị tính (trưởng nhóm 15/11/2026: "100 là gì?"). */
+/** Số kèm đơn vị tính, ví dụ "1.100 Gam". */
 const withUnit = (n: number, unit?: string | null) => `${num.format(n)}${unit ? ` ${unit}` : ""}`;
 
 const STATUS: Record<CatalogStandard["status"], { label: (s: CatalogStandard) => string; variant: "success" | "warning" | "neutral" }> = {
@@ -54,7 +54,7 @@ const STATUS: Record<CatalogStandard["status"], { label: (s: CatalogStandard) =>
   SCHOOL_ITEM: { label: () => "Thiết bị ngoài danh mục (trường tự thêm)", variant: "neutral" },
 };
 
-/** Một ô của dải ba số: nhãn ngắn, con số, và (nếu có) một ghi chú đứng cùng hàng với số. */
+/** Một ô số: nhãn, con số và ghi chú nếu có. */
 function Stat({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: "ok" | "short" | "unknown" }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 px-4 py-3 first:ps-0">
@@ -78,7 +78,7 @@ function Stat({ label, value, note, tone }: { label: string; value: ReactNode; n
 
 const audience = (n: NormLine) => [n.forTeacher ? "giáo viên" : null, n.forStudent ? "học sinh" : null].filter(Boolean).join(", ");
 
-/** Một dòng phụ lục nói bằng lời: "01 bộ/5 lớp · mọi lớp · dùng cho giáo viên". */
+/** Định mức của một dòng phụ lục viết thành chữ: "01 bộ/5 lớp · mọi lớp · dùng cho giáo viên". */
 const normText = (n: NormLine, showLevel: boolean, unit?: string | null) =>
   [
     showLevel ? n.levelName : null,
@@ -87,13 +87,7 @@ const normText = (n: NormLine, showLevel: boolean, unit?: string | null) =>
     audience(n) ? `dùng cho ${audience(n)}` : null,
   ].filter(Boolean).join(" · ");
 
-/**
- * Tài sản này so với CHUẨN (danh mục thiết bị dạy học tối thiểu, TT 37/38/39), đọc từ trên xuống: nhãn
- * "thuộc danh mục hay không", một dải ba số (phải có · đang có · kết quả), rồi định mức của thông tư
- * viết thành một dòng. Mã, loại, môn của thiết bị KHÔNG lặp lại ở đây — hồ sơ ngay phía trên đã có;
- * căn cứ pháp lý nằm sau dấu "?" cạnh tiêu đề. Đọc `GET /equipment/{id}/standard`.
- */
-/** Đọc chuẩn của thiết bị — cùng khoá với thẻ đầy đủ nên không gọi máy chủ hai lần. */
+/** Đọc chuẩn của thiết bị (`GET /equipment/{id}/standard`). Các thẻ dùng chung khoá nên không gọi API hai lần. */
 function useEquipmentStandard(equipmentId: number) {
   return useQuery({
     queryKey: ["equipment", equipmentId, "standard"],
@@ -102,11 +96,11 @@ function useEquipmentStandard(equipmentId: number) {
   });
 }
 
-/** Một dòng tóm tắt cho dải thông tin đầu hồ sơ: "Đủ 24 / 2 · thừa 22", "Thiếu 3", "Ngoài danh mục". */
+/** Một dòng tóm tắt ở đầu hồ sơ, ví dụ "Thiếu 3", "Ngoài danh mục". */
 export function EquipmentStandardSummary({ equipmentId }: { equipmentId: number }) {
   const { data, isLoading } = useEquipmentStandard(equipmentId);
   if (isLoading) return <Skeleton className="h-4 w-24" />;
-  if (!data) return <span className="text-muted-foreground">—</span>;
+  if (!data) return <span className="text-muted-foreground">Chưa có dữ liệu</span>;
   const a = data.adequacy;
   if (!a || data.status !== "MINIMUM") {
     return <span className="text-muted-foreground font-normal">{data.status === "OTHER_LEVEL" ? "Cấp học khác" : "Ngoài danh mục"}</span>;
@@ -114,7 +108,7 @@ export function EquipmentStandardSummary({ equipmentId }: { equipmentId: number 
   if (a.optional) return <span>Tự chọn</span>;
   if (a.shortage == null || a.required == null) return <span className="text-muted-foreground font-normal">Chưa tính được</span>;
   const unit = data.unitName;
-  // Đủ: chỉ cần "đang có 1.100 Gam" (trưởng nhóm 15/11/2026); thiếu thì nói thiếu bao nhiêu và cần có bao nhiêu.
+  // Đủ thì chỉ ghi số đang có, thiếu thì ghi thiếu bao nhiêu và cần bao nhiêu.
   return (
     <span title={`Trường phải có ${withUnit(a.required, unit)}, đang có ${withUnit(a.current, unit)} dùng được`}>
       <span className={a.shortage === 0 ? "text-success-text" : "text-destructive-text"}>{a.shortage === 0 ? "Đủ" : `Thiếu ${withUnit(a.shortage, unit)}`}</span>
@@ -125,7 +119,7 @@ export function EquipmentStandardSummary({ equipmentId }: { equipmentId: number 
   );
 }
 
-/** Thẻ nhỏ ở tab Tổng quan của hồ sơ: ba ô Cần có / Đang có / Thừa hoặc Thiếu, định mức một dòng. */
+/** Thẻ nhỏ ở tab Tổng quan: Cần có, Đang có, Thừa hoặc Thiếu, kèm định mức. */
 export function EquipmentStandardMini({ equipmentId }: { equipmentId: number }) {
   const { data, isLoading } = useEquipmentStandard(equipmentId);
   const mayOpenAdequacy = useCan({ resource: "equipment_adequacy", action: "list" }).data?.can ?? false;
@@ -139,18 +133,16 @@ export function EquipmentStandardMini({ equipmentId }: { equipmentId: number }) 
   }
   const diff = a.shortage == null ? null : a.shortage > 0 ? -a.shortage : (a.surplus ?? 0);
   const unit = data.unitName;
-  // Đơn vị đứng dưới con số, cùng dòng nhãn: "Cần có · Gam" — số to vẫn đọc nhanh, không bị dài ra.
   const caption = (label: string) => <div className="text-muted-foreground text-xs">{label}{unit ? ` (${unit.toLowerCase()})` : ""}</div>;
-  // Mỗi ô một màu: Cần có (định mức) vàng đồng, Đang có xanh dương, Thừa xanh lá / Thiếu đỏ.
   const box = "rounded-lg py-2.5 text-center";
   return (
     <div className="flex h-full flex-col gap-3">
       <div className="grid grid-cols-3 gap-2">
-        <div className={cn(box, "bg-gold-subtle")}><div className="text-gold-text text-xl font-bold tabular-nums">{a.required != null ? num.format(a.required) : "—"}</div>{caption("Cần có")}</div>
+        <div className={cn(box, "bg-gold-subtle")}><div className="text-gold-text text-xl font-bold tabular-nums">{a.required != null ? num.format(a.required) : <span className="text-muted-foreground text-sm font-medium">Không ghi số</span>}</div>{caption("Cần có")}</div>
         <div className={cn(box, "bg-info-subtle")}><div className="text-info-text text-xl font-bold tabular-nums">{num.format(a.current)}</div>{caption("Đang có")}</div>
         <div className={cn(box, diff != null && diff < 0 ? "bg-destructive-subtle" : diff != null ? "bg-success-subtle" : "bg-surface-subtle")}>
           <div className={cn("text-xl font-bold", diff != null && diff < 0 ? "text-destructive-text" : "text-success-text")}>
-            {diff == null ? "—" : diff > 0 ? `+${num.format(diff)}` : num.format(diff)}
+            {diff == null ? <span className="text-muted-foreground text-sm font-medium">Chưa tính được</span> : diff > 0 ? `+${num.format(diff)}` : num.format(diff)}
           </div>
           {caption(diff != null && diff < 0 ? "Thiếu" : "Thừa")}
         </div>
@@ -205,7 +197,7 @@ export function EquipmentStandardCard({ equipmentId }: { equipmentId: number; ca
             <Stat label="Đang có, dùng được" value={withUnit(a.current, unit)} note={a.proposed ? `đang đề xuất mua thêm ${withUnit(a.proposed, unit)}` : undefined} />
             <Stat
               label="Kết quả"
-              value={a.optional ? "Tự chọn" : a.shortage == null ? "—" : a.shortage === 0 ? "Đủ" : `Thiếu ${withUnit(a.shortage, unit)}`}
+              value={a.optional ? "Tự chọn" : a.shortage == null ? "Chưa tính được" : a.shortage === 0 ? "Đủ" : `Thiếu ${withUnit(a.shortage, unit)}`}
               note={a.optional ? "chỉ trang bị khi trường chọn phương án / môn này" : surplus > 0 ? `thừa ${withUnit(surplus, unit)}` : undefined}
               tone={a.optional || a.shortage == null ? undefined : a.shortage === 0 ? "ok" : "short"}
             />

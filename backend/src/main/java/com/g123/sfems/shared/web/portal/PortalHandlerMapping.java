@@ -7,22 +7,23 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * Đăng ký mỗi endpoint {@code /api/<x>/...} thêm dưới các cổng mà {@link PortalRoutes} cho phép:
- * {@code /api/school/<x>/...}, {@code /api/so/<x>/...}… — cùng một phương thức controller, không viết lại.
- * Đọc (GET / HEAD) lấy cổng đọc, phương thức khác lấy cổng ghi.
- *
- * <p>{@code legacyApi = true}: đường dẫn cũ không tiền tố vẫn chạy song song trong lúc giao diện chuyển sang cổng
- * (docs/kien-truc/11, đợt 3–6); tắt đi thì chỉ còn đường qua cổng (và {@link PortalRoutes#UNGATED}).
+ * Đăng ký thêm mỗi endpoint {@code /api/<x>/...} dưới các cổng mà {@link PortalRoutes} cho phép, ví dụ
+ * {@code /api/school/<x>/...}, dùng chung một hàm controller. GET / HEAD theo cổng đọc, phương thức khác theo cổng ghi.
+ * {@code legacyApi = true} thì giữ cả đường dẫn cũ không có tiền tố cổng.
  */
 public class PortalHandlerMapping extends RequestMappingHandlerMapping {
 
     private final boolean legacyApi;
-    /** Đoạn đầu chưa khai trong bảng phân cổng — {@code PortalRoutesTest} đòi rỗng. */
+    /** Các đoạn đường dẫn chưa khai cổng, {@code PortalRoutesTest} yêu cầu phải rỗng. */
     private final Set<String> unclassified = new TreeSet<>();
 
     public PortalHandlerMapping(boolean legacyApi) {
@@ -68,13 +69,37 @@ public class PortalHandlerMapping extends RequestMappingHandlerMapping {
             return info;
         }
         if (paths.isEmpty()) {
-            // Không cổng nào được dùng phương thức này và đường cũ đã tắt: không đăng ký.
+            // Không cổng nào được dùng phương thức này và đường dẫn cũ đã tắt.
             return null;
         }
         return info.mutate().paths(new LinkedHashSet<>(paths).toArray(String[]::new)).build();
     }
 
-    /** {@code /api/equipment/{id}} → {@code equipment}; ngoài {@code /api/} → null. */
+    /**
+     * Quản trị viên ghi dữ liệu nghiệp vụ thì báo 403 thay cho 404 / 405, vì cổng Admin không đăng ký đường ghi này.
+     */
+    @Override
+    protected HandlerMethod handleNoMatch(Set<RequestMappingInfo> infos, String lookupPath, HttpServletRequest request)
+            throws ServletException {
+        if (adminWriteOfBusinessData(request.getMethod(), lookupPath)) {
+            throw new AccessDeniedException("Cổng Admin chỉ xem dữ liệu nghiệp vụ");
+        }
+        return super.handleNoMatch(infos, lookupPath, request);
+    }
+
+    /** Ghi qua cổng Admin vào resource mà chỉ cổng khác được ghi. */
+    static boolean adminWriteOfBusinessData(String method, String lookupPath) {
+        String adminRoot = "/api/" + Portal.ADMIN.prefix();
+        if (method == null || "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method)
+                || !lookupPath.startsWith(adminRoot + "/")) {
+            return false;
+        }
+        String segment = segment("/api" + lookupPath.substring(adminRoot.length()));
+        PortalRoutes.Rule rule = segment == null ? null : PortalRoutes.rule(segment);
+        return rule != null && !rule.write().isEmpty() && !rule.write().contains(Portal.ADMIN);
+    }
+
+    /** {@code /api/equipment/{id}} → {@code equipment}, ngoài {@code /api/} thì {@code null}. */
     static String segment(String pattern) {
         if (!pattern.startsWith("/api/")) {
             return null;

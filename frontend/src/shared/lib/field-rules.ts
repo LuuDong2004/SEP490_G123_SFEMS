@@ -2,11 +2,9 @@ import RULES from "@/shared/lib/field-rules.json";
 import { lowerLabel } from "@/shared/lib/label";
 
 /**
- * Quy tắc kiểm tra dữ liệu dùng chung — CÙNG số, cùng biểu thức với máy chủ (`shared/validation/FieldRule`,
- * `NumberRule`), đọc từ `field-rules.json` do backend SINH ra (`FieldRulesExportTest`). Màn hình báo lỗi ngay
- * khi gõ; máy chủ vẫn là nơi quyết và trả 422 đúng ô nếu có gì lọt qua.
- *
- * Cách dùng: `<TextField rule="NAME" ... />`, hoặc `rules={textRules("PHONE", "Số điện thoại")}` cho ô tự dựng.
+ * Quy tắc kiểm tra dữ liệu dùng chung, đọc từ `field-rules.json` do backend sinh ra (`FieldRulesExportTest`)
+ * nên giống `FieldRule`, `NumberRule` ở backend. Backend vẫn kiểm tra lại và trả 422. Cách dùng: `<TextField
+ * rule="NAME" ... />`, hoặc `rules={textRules("PHONE", "Số điện thoại")}` cho ô tự dựng.
  */
 export type TextRule = keyof typeof RULES.text;
 export type NumberRule = keyof typeof RULES.number;
@@ -27,10 +25,10 @@ const pattern = (rule: TextRule) => {
   return re;
 };
 
-/** Trần độ dài của ô (trần của kiểu, hoặc trần riêng nhỏ hơn khi cột ngắn hơn). */
+/** Độ dài tối đa của ô: theo kiểu, hoặc giá trị riêng khi cột ngắn hơn. */
 export const maxLengthOf = (rule: TextRule, max?: number) => (max && max > 0 ? max : TEXT[rule].max);
 
-/** Lỗi của giá trị theo kiểu, đã gắn nhãn — `undefined` khi hợp lệ. Rỗng luôn hợp lệ (bắt buộc là `required`). */
+/** Lỗi của giá trị theo kiểu, `undefined` khi hợp lệ. Giá trị rỗng luôn hợp lệ, bắt buộc thì dùng `required`. */
 export function textError(rule: TextRule, label: string, value: unknown, max?: number, min?: number): string | undefined {
   if (value == null || value === "") return undefined;
   const s = String(value).trim();
@@ -54,18 +52,21 @@ export function numberError(rule: NumberRule, label: string, value: unknown): st
   if (Number.isNaN(n)) return `${label} phải là số`;
   const spec = NUMBER[rule];
   const top = numberMax(rule);
-  // Tiền có dấu ngăn nghìn (1.000.000.000), số lượng, số đếm, năm in liền (trưởng nhóm 24/11/2026).
+  // Tiền có dấu chấm hàng nghìn, số lượng và năm viết liền.
   const money = rule === "MONEY" || rule === "UNIT_PRICE";
   const show = (x: number) => (money ? x.toLocaleString("vi-VN") : rule === "YEAR" ? String(x) : vn(x));
   if (n < spec.min || n > top) return `${label} phải từ ${show(spec.min)} đến ${show(top)}`;
-  const decimals = (String(value).split(".")[1] ?? "").replace(/0+$/, "").length;
+  // Đếm chữ số thập phân, bỏ các số 0 ở cuối. Không dùng regex `0+$` vì bị quay lui.
+  const fraction = String(value).split(".")[1] ?? "";
+  let decimals = fraction.length;
+  while (decimals > 0 && fraction[decimals - 1] === "0") decimals--;
   if (decimals > spec.scale) {
     return spec.scale === 0 ? `${label} phải là số nguyên` : `${label} tối đa ${spec.scale} chữ số thập phân`;
   }
   return undefined;
 }
 
-/** `PAST_OR_TODAY`: việc đã xảy ra; `ANY`: ngày bất kỳ từ 1950 tới 2100. Giá trị là chuỗi `yyyy-MM-dd`. */
+/** `PAST_OR_TODAY` cho việc đã xảy ra, `ANY` cho ngày bất kỳ từ 1950 tới 2100. Giá trị là chuỗi `yyyy-MM-dd`. */
 export type DateRule = "PAST_OR_TODAY" | "ANY";
 
 const todayIso = () => {
@@ -85,7 +86,7 @@ export function dateError(rule: DateRule, label: string, value: unknown): string
 
 type Rules = { required?: string; validate?: Record<string, (v: unknown) => true | string> };
 
-// Câu bắt buộc chung của mọi ô gõ (chữ, số, ngày): "Vui lòng nhập …" — ô chọn dùng "Vui lòng chọn …" (20/11/2026).
+// Câu bắt buộc của ô gõ là "Vui lòng nhập …", ô chọn dùng "Vui lòng chọn …".
 const required = (label: string, on?: boolean) => (on ? { required: `Vui lòng nhập ${lowerLabel(label)}` } : {});
 
 /** Luật react-hook-form cho ô chữ. */
@@ -104,7 +105,7 @@ export const dateRules = (rule: DateRule, label: string, opts: { required?: bool
   validate: { [rule]: (v) => dateError(rule, label, v) ?? true },
 });
 
-/** Gộp luật kiểu với `rules` riêng của ô (giữ `required`, `validate` của cả hai). */
+/** Gộp luật của kiểu với `rules` riêng của ô, giữ `required` và `validate` của cả hai. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function mergeRules(base: Rules | undefined, extra: any): any {
   if (!base) return extra;
@@ -119,13 +120,9 @@ export const inputModeOf = (rule?: TextRule): "tel" | "email" | "url" | undefine
 
 export const PASSWORD_LIMITS = RULES.password;
 
-/**
- * Độ dài tối đa của Ô TÌM (lọc danh sách, hộp chọn, menu lọc). Đặt mặc định ở `Input` / `CommandInput` dùng chung —
- * ô có chữ gợi ý hoặc `aria-label` bắt đầu bằng "Tìm", hoặc `type="search"` — nên ô tìm mới không phải tự nhớ. Từ khoá
- * dài hơn không có nghĩa, và một chuỗi liền vài nghìn ký tự từng làm tràn màn trống (13/11/2026).
- */
+/** Độ dài tối đa của ô tìm, áp mặc định ở `Input` và `CommandInput` dùng chung. */
 export const SEARCH_MAX = 100;
 
-/** Ô này có phải ô tìm không — theo `type="search"` hoặc chữ gợi ý / `aria-label` bắt đầu bằng "Tìm". */
+/** Ô này có phải ô tìm không, theo `type="search"` hoặc chữ gợi ý, `aria-label` bắt đầu bằng "Tìm". */
 export const isSearchField = (props: { type?: string; placeholder?: unknown; "aria-label"?: unknown }) =>
   props.type === "search" || [props.placeholder, props["aria-label"]].some((v) => typeof v === "string" && /^\s*Tìm/i.test(v));

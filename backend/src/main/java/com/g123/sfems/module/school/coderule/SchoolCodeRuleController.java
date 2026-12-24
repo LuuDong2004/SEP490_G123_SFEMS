@@ -23,9 +23,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api/school_code_rules} — quy tắc mã của một trường. Không theo dialect danh sách: một
- * trường có đúng bốn loại, trả về cả bốn (loại chưa khai mang quy tắc mặc định, {@code custom =
- * false}). {@code school.id} vắng thì là trường của tài khoản đang đăng nhập.
+ * API quy tắc mã của một trường {@code /api/school_code_rules}. Luôn trả đủ mọi loại, loại chưa khai thì là mặc định.
+ * Không gửi {@code school.id} thì lấy trường của tài khoản.
  */
 @RestController
 @RequestMapping("/api/school_code_rules")
@@ -72,7 +71,7 @@ public class SchoolCodeRuleController {
         return codes.reset(schoolOf(schoolId), target);
     }
 
-    /** Mã kế tiếp cho form thêm mới — ai thêm được loại đó ({@code <target>:write}) thì được hỏi. */
+    /** Mã kế tiếp cho form thêm mới. Ai có quyền thêm loại đó thì gọi được. */
     @GetMapping("/next")
     @PreAuthorize("hasAuthority(#target + ':write')")
     public Map<String, String> next(
@@ -88,6 +87,6 @@ public class SchoolCodeRuleController {
         }
         return principals.current()
                 .map(RowLevelPrincipal::schoolId)
-                .orElseThrow(() -> new FieldValidationException("school", "Chọn trường"));
+                .orElseThrow(() -> new FieldValidationException("school", "Vui lòng chọn trường"));
     }
 }

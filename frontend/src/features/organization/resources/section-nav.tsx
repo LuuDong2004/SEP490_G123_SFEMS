@@ -11,13 +11,13 @@ export type NavSection = {
   key: string;
   title: string;
   icon: LucideIcon;
-  /** Ô bắt buộc còn trống của phần này — số đỏ cạnh tên mục, rê chuột xem tên ô. */
+  /** Ô bắt buộc còn trống của phần này, hiện thành số cạnh tên mục. */
   missing?: string[];
 };
 
 const keyOf = (el: Element | null | undefined) => el?.closest("[data-nav-section]")?.getAttribute("data-nav-section");
 
-/** Bấm Lưu còn lỗi: khung chuyển tới phần có ô lỗi đầu tiên. Tách riêng vì hộp XEM không có form. */
+/** Bấm Lưu còn lỗi thì chuyển tới phần có ô lỗi đầu tiên. Tách riêng vì hộp xem không có form. */
 function JumpToError({ control, box, onJump }: { control: Control<any>; box: RefObject<HTMLDivElement | null>; onJump: (k: string) => void }) {
   const { submitCount } = useFormState({ control });
   useEffect(() => {
@@ -32,22 +32,18 @@ function JumpToError({ control, box, onJump }: { control: Control<any>; box: Ref
 }
 
 /**
- * Hộp Thêm / Sửa / Xem có cột mục bên trái (kiểu form phòng, mockup A / D1 — trưởng nhóm 12/11/2026): mọi phần cùng
- * hiện; phần đang chọn có MỘT khung xanh mờ TRƯỢT tới nó (đổi cả chiều cao), vệt chọn ở cột trái cũng trượt theo.
- * Bấm mục là cuộn tới phần đó, bấm / Tab vào một ô thì mục tự chuyển theo; bấm Lưu còn lỗi thì khung chuyển tới phần
- * có ô lỗi đầu tiên. Mỗi phần bọc trong `NavSectionBox` cùng `key`. `control` vắng = hộp XEM (chỉ đọc).
+ * Khung của hộp Thêm, Sửa, Xem có cột mục bên trái. Bấm mục thì cuộn tới phần đó, con trỏ vào ô nào thì mục chuyển
+ * theo.
+ * Mỗi phần bọc trong `NavSectionBox` cùng `key`. Không truyền `control` là hộp xem.
  */
 export function SectionFormNav({ control, sections, pages, children }: {
   control?: Control<any>;
   sections: NavSection[];
-  /**
-   * Trang riêng ở cuối cột mục (lịch sử — trưởng nhóm 13/11/2026): chọn thì khung phải chỉ còn nội dung của trang đó
-   * (hộp giữ nguyên cỡ), chọn lại một phần là về hồ sơ.
-   */
+  /** Trang riêng ở cuối cột mục (lịch sử). Chọn thì khung phải chỉ hiện nội dung của trang đó. */
   pages?: { key: string; title: string; icon: LucideIcon; content: ReactNode }[];
   children: ReactNode;
 }) {
-  // Không chọn sẵn mục nào; bấm lại mục đang chọn / bấm chỗ trống là bỏ chọn (trưởng nhóm 13/11/2026).
+  // Mở hộp thì chưa chọn mục nào. Bấm lại mục đang chọn hoặc chỗ trống thì bỏ chọn.
   const [active, setActive] = useState("");
   const page = pages?.find((p) => p.key === active);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -73,7 +69,7 @@ export function SectionFormNav({ control, sections, pages, children }: {
   return (
     <>
       {control ? <JumpToError control={control} box={boxRef} onJump={setActive} /> : null}
-      {/* Tràn sát mép thân hộp (thân có px-6 py-5): cột mục là một dải nền liền từ trên xuống dưới. */}
+      {/* Tràn sát mép thân hộp (thân có px-6 py-5). */}
       <div ref={boxRef} className="-mx-6 -mb-5 grid min-h-full first:-mt-5 md:grid-cols-[13rem_minmax(0,1fr)]"
         onFocusCapture={(e) => {
           const key = keyOf(e.target as HTMLElement);
@@ -81,7 +77,6 @@ export function SectionFormNav({ control, sections, pages, children }: {
         }}>
         <aside className="bg-muted/40 border-b md:border-r md:border-b-0">
           <nav ref={navRef} aria-label="Các mục" className="relative flex flex-col gap-1 p-3 md:sticky md:top-0">
-            {/* Vệt chọn trượt giữa các mục. */}
             {pill.box ? (
               <span aria-hidden className={cn("bg-primary/10 pointer-events-none absolute top-0 left-0 rounded-lg", pill.animate && SLIDE)}
                 style={trackedStyle(pill.box)} />
@@ -92,7 +87,7 @@ export function SectionFormNav({ control, sections, pages, children }: {
                 if (s.key === active) return setActive("");
                 const wasPage = !!page;
                 setActive(s.key);
-                // Đang ở trang riêng: đổi về hồ sơ trước, cuộn sau khi các phần đã hiện lại.
+                // Đang ở trang riêng thì đổi về hồ sơ trước, chờ các phần hiện lại rồi mới cuộn.
                 setTimeout(() => boxRef.current?.querySelector(`[data-nav-section="${s.key}"]`)
                   ?.scrollIntoView({ behavior: wasPage ? "auto" : "smooth", block: "nearest" }), 0);
               }, gaps.length ? (
@@ -104,16 +99,13 @@ export function SectionFormNav({ control, sections, pages, children }: {
             {pages?.map((p) => item(p.key, p.icon, p.title, () => setActive(p.key === active ? "" : p.key)))}
           </nav>
         </aside>
-        {/* Hồ sơ GIỮ CHỖ (ẩn bằng `invisible`) và quyết định chiều cao; trang riêng phủ lên đúng khung đó, dài thì cuộn
-            bên trong — chuyển sang Lịch sử hộp không co lại, hồ sơ cũng không thừa khoảng trắng (trưởng nhóm 13/11/2026). */}
-        <div ref={paneRef} className="relative min-w-0"
+        {/* Phần hồ sơ chỉ ẩn bằng `invisible` để giữ chiều cao, trang riêng phủ lên khung đó nên hộp không co lại. */}
+        <div ref={paneRef} className="relative min-w-0" role="presentation"
           onClick={(e) => {
-            // Bấm khoảng trống ngoài mọi phần thì BỎ chọn (trưởng nhóm 13/11/2026). Chỉ tính bấm trong chính khung — bấm
-            // trong ô chọn (portal) không tính.
+            // Chỉ tính cú bấm trong chính khung này, không tính bấm trong ô chọn (portal).
             const t = e.target as HTMLElement;
             if (e.currentTarget.contains(t) && !t.closest("[data-nav-section]")) setActive("");
           }}>
-          {/* Khung xanh mờ trượt tới phần đang chọn, đổi cả chiều cao theo phần đó. */}
           {frame.box ? (
             <span aria-hidden
               className={cn("bg-primary/[0.06] ring-primary/40 pointer-events-none absolute top-0 left-0 rounded-xl ring-1", frame.animate && SLIDE)}
@@ -134,7 +126,7 @@ export function SectionFormNav({ control, sections, pages, children }: {
   );
 }
 
-/** Một phần của form trong `SectionFormNav`: tiêu đề + lưới ô. Khung xanh của phần đang chọn do `SectionFormNav` vẽ. */
+/** Một phần của form trong `SectionFormNav`: tiêu đề và lưới ô. */
 export function NavSectionBox({ k, title, children, cols = 2 }: { k: string; title: string; children: ReactNode; cols?: 2 | 3 }) {
   return (
     <section data-nav-section={k} className="-mx-3 scroll-mt-3 rounded-xl px-3 py-3">
@@ -144,7 +136,7 @@ export function NavSectionBox({ k, title, children, cols = 2 }: { k: string; tit
   );
 }
 
-/** Ô bắt buộc còn trống: chỉ viền đỏ trên chính ô nhập / ô chọn, không tô nền (như form phòng). */
+/** Viền đỏ ô bắt buộc còn trống. */
 export function NeedBox({ on, className, children }: { on: boolean; className?: string; children: ReactNode }) {
   return (
     <div className={cn("min-w-0", className, on && [

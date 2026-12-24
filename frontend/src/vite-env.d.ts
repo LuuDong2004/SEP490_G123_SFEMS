@@ -1,9 +1,9 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Base URL of the REST API. See `src/providers/constants.ts`. */
+  /** Địa chỉ gốc của API, xem `src/shared/api/constants.ts`. */
   readonly VITE_API_URL?: string;
-  /** "true" thì màn đăng nhập có khung vào nhanh bằng tài khoản demo (dev server, UAT). */
+  /** "true" thì màn đăng nhập có khung vào nhanh bằng tài khoản demo. */
   readonly VITE_DEMO_LOGIN?: string;
 }
 

@@ -6,6 +6,7 @@ import {
   MinusIcon,
   SearchIcon,
   TriangleAlertIcon,
+  XIcon,
 } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
@@ -16,6 +17,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/shared/ui/tooltip";
+import { fold } from "@/shared/lib/fold";
 import { cn } from "@/shared/lib/utils";
 import {
   PERMISSION_ACTIONS,
@@ -27,21 +29,9 @@ import {
 import { grantable, selfApproving } from "@/domains/permission/types";
 
 /**
- * The permissions a role grants, as a resource x action matrix.
- *
- * Every code is `{resource}:{action}`, which is a product of two axes, and a
- * list flattens one of them away. A grid puts it back: a row reads as "what
- * this role may do to blog posts", a column as "who may delete anything", and
- * the shape of a role becomes something you can see rather than something you
- * reconstruct from a column of checkboxes.
- *
- * Columns come from the data, not from a fixed list, so a code with an action
- * nobody anticipated gets its own column instead of disappearing. A resource
- * with no permission for a column shows a dash: nothing to grant is a different
- * statement from granted-and-then-revoked, and a disabled checkbox says
- * neither.
- *
- * The value is the array of `{ id }` refs the API expects.
+ * Bảng quyền của vai: hàng là tài nguyên, cột là hành động (mã quyền dạng `{resource}:{action}`).
+ * Cột lấy từ dữ liệu nên hành động mới tự có cột. Tài nguyên không có hành động đó thì hiện gạch ngang.
+ * Giá trị là mảng `{ id }` API cần.
  */
 
 export type PermissionRef = { id: number };
@@ -49,18 +39,16 @@ export type PermissionRef = { id: number };
 type PermissionMatrixProps = {
   value: PermissionRef[] | undefined;
   onChange: (value: PermissionRef[]) => void;
-  /**
-   * Loại vai — chỉ hiện quyền loại vai đó mang được (`grantable`). null = chưa chọn loại, chưa hiện quyền nào.
-   */
+  /** Loại vai: chỉ hiện quyền loại này được mang (`grantable`). null thì chưa hiện quyền nào. */
   roleType: string | null;
-  /** Vai khoá quyền (Quản trị viên): chỉ xem, không tích được. */
+  /** Vai khoá quyền (Quản trị viên) chỉ xem. */
   readOnly?: boolean;
 };
 
 type MatrixRow = {
   resource: string;
   label: string;
-  /** The permission for each action, where one exists. */
+  /** Quyền theo từng hành động, nếu có. */
   cells: Map<string, Permission>;
   all: Permission[];
 };
@@ -68,13 +56,8 @@ type MatrixRow = {
 type TriState = boolean | "indeterminate";
 
 /**
- * A checkbox that can say "some".
- *
- * `components/ui/checkbox.tsx` draws a tick for Radix's indeterminate state, so
- * a half-granted row would look fully granted through it. The matrix lives or
- * dies on that distinction — every header box in it summarises the boxes below
- * or beside it — so it draws its own indicator rather than hand-editing the
- * stock primitive.
+ * Ô tích ba trạng thái. `components/ui/checkbox.tsx` vẽ dấu tích cho cả trạng thái tích một phần nên phải tự vẽ ở
+ * đây.
  */
 function TriStateCheckbox({
   state,
@@ -90,8 +73,7 @@ function TriStateCheckbox({
   return (
     <CheckboxPrimitive.Root
       checked={state === true}
-      // Partly granted, and the useful move from there is to grant the rest —
-      // so only a full box clears.
+      // Đang tích một phần thì bấm là tích hết. Chỉ khi đã tích hết mới bỏ.
       onCheckedChange={() => onToggle(state !== true)}
       aria-label={label}
       aria-checked={state === "indeterminate" ? "mixed" : state}
@@ -112,10 +94,7 @@ function TriStateCheckbox({
   );
 }
 
-/**
- * `read`, `write`, `delete` keep their familiar order; an action the catalogue
- * grows later is appended rather than dropped.
- */
+/** Thứ tự cột hành động: theo `PERMISSION_ACTIONS`, hành động lạ xếp sau. */
 function orderActions(actions: Set<string>): string[] {
   const known: string[] = PERMISSION_ACTIONS.filter((action) =>
     actions.has(action)
@@ -127,8 +106,7 @@ function orderActions(actions: Set<string>): string[] {
 }
 
 export function PermissionMatrix({ value, onChange, roleType, readOnly = false }: PermissionMatrixProps) {
-  // The catalogue is fixed and small — it only changes when a migration adds a
-  // permission — so one large page is the whole of it.
+  // Danh mục quyền nhỏ và cố định nên lấy hết trong một trang.
   const { result, query } = useList<Permission>({
     resource: "permissions",
     pagination: { pageSize: 200 },
@@ -142,12 +120,14 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
     [result?.data, roleType],
   );
 
-  // Đổi loại vai (form tạo) → bỏ quyền đã tích không hợp loại mới.
+  // Đổi loại vai thì bỏ quyền đã tích không hợp loại mới. Chỉ lọc khi danh mục quyền đã tải xong: lúc đang tải
+  // `result.data` là mảng rỗng, lọc theo mảng đó thì bỏ sạch quyền cũ của vai và màn sửa hiện 0 quyền.
+  const listReady = query.isSuccess && !query.isPlaceholderData;
   useEffect(() => {
-    if (readOnly || !roleType || !result?.data || !value?.length) return;
+    if (readOnly || !roleType || !listReady || !value?.length) return;
     const keep = value.filter((ref) => permissions.some((p) => p.id === ref.id));
     if (keep.length !== value.length) onChange(keep);
-  }, [readOnly, roleType, result?.data, permissions, value, onChange]);
+  }, [readOnly, roleType, listReady, permissions, value, onChange]);
 
   const { rows, columns } = useMemo(() => {
     const byResource = new Map<string, MatrixRow>();
@@ -179,16 +159,16 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
     };
   }, [permissions]);
 
-  const term = search.trim().toLowerCase();
+  const term = fold(search.trim());
 
   const visibleRows = useMemo(
     () =>
       term
         ? rows.filter(
             (row) =>
-              row.label.toLowerCase().includes(term) ||
-              row.resource.toLowerCase().includes(term) ||
-              row.all.some((p) => p.code.toLowerCase().includes(term))
+              fold(row.label).includes(term) ||
+              fold(row.resource).includes(term) ||
+              row.all.some((p) => fold(p.code).includes(term))
           )
         : rows,
     [rows, term]
@@ -207,7 +187,7 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
     const next = new Set(selected);
     const codes = new Set(subject.map((p) => p.code));
     for (const permission of subject) {
-      // Tích cả nhóm thì bỏ qua quyền duyệt của phiếu mà nhóm đã có quyền lập: một vai không vừa lập vừa duyệt (GBR-07).
+      // Tích cả nhóm thì bỏ qua quyền duyệt nếu đã có quyền lập cùng loại phiếu: một vai không vừa lập vừa duyệt.
       if (granted && permission.code.endsWith(":approve") && codes.has(permission.code.replace(":approve", ":write"))) continue;
       if (granted) next.add(permission.id);
       else next.delete(permission.id);
@@ -215,7 +195,7 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
     emit(next);
   };
 
-  /** Whole, partial or none, over whatever set of permissions is asked about. */
+  /** Trạng thái của một nhóm quyền: tích hết, một phần hay không. */
   const stateOf = (subject: Permission[]): TriState => {
     if (subject.length === 0) return false;
     const granted = subject.filter((p) => selected.has(p.id)).length;
@@ -224,8 +204,7 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
     return "indeterminate";
   };
 
-  // The column and corner boxes act on the rows you can see, so a search
-  // narrows "grant this column" to what it says on screen.
+  // Ô tích ở đầu cột và ô góc chỉ tác động các hàng đang hiện sau khi tìm.
   const columnSubject = (action: string) =>
     visibleRows
       .map((row) => row.cells.get(action))
@@ -369,10 +348,7 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
 
             {visibleRows.map((row) => {
               const readPermission = row.cells.get("read");
-              // Every other action on a resource is reached through a screen
-              // that `{resource}:read` is what opens, so write without read is
-              // a grant nobody can use. Worth pointing out, not worth refusing:
-              // the API is what decides.
+              // Có quyền ghi mà thiếu quyền đọc thì không mở được màn nào. Chỉ cảnh báo, không chặn.
               const missingRead =
                 readPermission !== undefined &&
                 !selected.has(readPermission.id) &&
@@ -422,7 +398,7 @@ export function PermissionMatrix({ value, onChange, roleType, readOnly = false }
                           key={action}
                           className="text-muted-foreground/50 group-hover:bg-muted/40 border-b border-l px-3 py-2 text-center transition-colors"
                         >
-                          <span aria-label="Không áp dụng">&mdash;</span>
+                          <XIcon aria-label="Không áp dụng" className="mx-auto size-3.5" />
                         </td>
                       );
                     }

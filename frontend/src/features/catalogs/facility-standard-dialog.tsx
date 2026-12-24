@@ -25,13 +25,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { LegalDocDialog, type LegalDocDialogState } from "./legal-doc-dialog";
 import { useLegalDocs } from "./legal-doc-picker";
 
-/** Một loại CSVC cùng các quy tắc đang lưu của nó. */
+/** Một loại CSVC cùng các quy tắc đang lưu. */
 export type StandardType = { id: number; name: string; group: string; unit: string; rules: FacilityStandardRule[] };
 
-/** Một yêu cầu — mỗi cái là một câu có ô số trong câu. */
+/** Các loại yêu cầu, mỗi loại là một câu có ô số. */
 type Cond = "count" | "perClass" | "large" | "roomArea" | "perStudent" | "total";
 
-/** Các ô số của từng yêu cầu. */
+/** Các ô số của từng loại yêu cầu. */
 const COND_FIELDS: Record<Cond, NumField[]> = {
   count: ["minCount"],
   perClass: ["perClasses", "perRooms"],
@@ -54,9 +54,9 @@ const condMenu = (unit: string): Record<Cond, string> => ({
 type NumField = "minCount" | "perRooms" | "perClasses" | "largeClassFrom" | "largeMinCount" | "minRoomArea" | "areaPerStudent"
   | "studentPercent" | "minTotalArea";
 
-/** Một mức trên form. Ô số giữ ở dạng CHỮ như người dùng gõ. */
+/** Một mức trên form. Ô số giữ dạng chữ như người dùng gõ. */
 type Column = Record<NumField, string> & {
-  /** Có yêu cầu riêng; tắt = theo mức dưới (mức Tối thiểu: không yêu cầu). */
+  /** Có yêu cầu riêng. Tắt thì theo mức dưới, với mức Tối thiểu là không yêu cầu. */
   on: boolean;
   conds: Cond[];
   onlyIfPresent: boolean;
@@ -79,7 +79,7 @@ const lower = (k: StandardTier) => STANDARD_TIER_LABELS[k].toLowerCase();
 const below = (k: StandardTier) => STANDARD_TIERS.slice(0, STANDARD_TIERS.findIndex((t) => t.key === k)).map((t) => t.key);
 
 function columnOf(r: FacilityStandardRule | undefined): Column {
-  // Quy tắc đang ngừng dùng không nạp vào form: mức đó coi như chưa khai.
+  // Quy tắc ngừng dùng coi như chưa khai.
   if (!r || r.active === false) return EMPTY;
   const per = r.countPerClass == null ? null : splitPerClass(r.countPerClass);
   const col: Column = {
@@ -103,10 +103,10 @@ function num(c: Column, field: NumField): number | null {
 
 const RULES: Record<NumField, NumberRule> = {
   minCount: "COUNT", perRooms: "COUNT", perClasses: "COUNT", largeClassFrom: "COUNT", largeMinCount: "COUNT",
-  minRoomArea: "DECIMAL_QUANTITY", areaPerStudent: "DECIMAL_QUANTITY", studentPercent: "PERCENT", minTotalArea: "DECIMAL_QUANTITY",
+  minRoomArea: "AREA", areaPerStudent: "AREA", studentPercent: "PERCENT", minTotalArea: "AREA",
 };
 
-/** Lỗi theo `mức.yêu-cầu` (hoặc `mức.legalDocuments`, `mức.conds`). */
+/** Lỗi theo `mức.yêu-cầu`, hoặc `mức.legalDocuments`, `mức.conds`. */
 function check(cols: Columns): Errors {
   const out: Errors = {};
   for (const { key } of STANDARD_TIERS) {
@@ -119,8 +119,16 @@ function check(cols: Columns): Errors {
       if (needed.some((f) => c[f].trim() === "")) { out[`${key}.${k}`] = "Vui lòng nhập số"; continue; }
       const bad = fields.map((f) => numberError(RULES[f], "Số", c[f])).find(Boolean);
       if (bad) { out[`${key}.${k}`] = bad; continue; }
+      // Cùng luật `FacilityStandardRuleService.requireCondition`: số phải lớn hơn 0, không xét thì bỏ yêu cầu.
+      if (needed.some((f) => Number(c[f]) <= 0)) { out[`${key}.${k}`] = "Số phải lớn hơn 0"; continue; }
       if (k === "perClass" && (Number(c.perClasses) < 1 || Number(c.perRooms) < 1)) out[`${key}.${k}`] = "Số từ 1 trở lên";
-      if (k === "perStudent" && c.studentPercent.trim() && Number(c.studentPercent) <= 0) out[`${key}.${k}`] = "Phần trăm phải lớn hơn 0";
+      else if (k === "perClass" && Number(c.perRooms) / Number(c.perClasses) > 10) out[`${key}.${k}`] = "Tối đa 10 phòng mỗi lớp";
+      if (k === "perStudent" && Number(c.areaPerStudent) > 100) out[`${key}.${k}`] = "Diện tích mỗi học sinh tối đa 100 m²";
+      else if (k === "perStudent" && c.studentPercent.trim() && Number(c.studentPercent) <= 0) out[`${key}.${k}`] = "Phần trăm phải lớn hơn 0";
+      if (k === "large" && c.conds.includes("count") && c.minCount.trim() !== ""
+        && Number(c.largeMinCount) < Number(c.minCount)) {
+        out[`${key}.${k}`] = `Số phòng của trường lớn không được ít hơn số phòng tối thiểu (${c.minCount})`;
+      }
     }
     if (!c.legalDocuments.length) out[`${key}.legalDocuments`] = "Vui lòng chọn văn bản căn cứ";
   }
@@ -132,7 +140,7 @@ const COND_OF_FIELD: Record<string, Cond> = {
   areaPerStudent: "perStudent", studentPercent: "perStudent", minTotalArea: "total",
 };
 
-/** Lỗi máy chủ trả theo ô: `MIN.minCount`, hay `tiers[0].minCount` của kiểm kiểu dữ liệu. */
+/** Lỗi backend trả theo ô: `MIN.minCount`, hoặc `tiers[0].minCount` khi sai kiểu dữ liệu. */
 function serverErrors(error: unknown): Errors {
   const errors = (error as { errors?: Record<string, string | string[]> })?.errors ?? {};
   return Object.fromEntries(Object.entries(errors).map(([k, v]) => {
@@ -141,7 +149,7 @@ function serverErrors(error: unknown): Errors {
   }));
 }
 
-/** Tóm tắt một mức: "1 phòng · 24 m²/phòng" — cùng cách ghi với bảng của màn. */
+/** Tóm tắt một mức, ví dụ "1 phòng · 24 m²/phòng". */
 function summary(c: Column, unit: string): string {
   const v = (f: NumField) => num(c, f);
   return [
@@ -156,7 +164,7 @@ function summary(c: Column, unit: string): string {
 
 const SAMPLE = { classes: 40, students: 1800 };
 
-/** Trường mẫu cần gì để đạt mức `tier` — cộng dồn các mức dưới, cùng cách tính với bộ chấm. */
+/** Ví dụ một trường mẫu cần gì để đạt mức `tier`, cộng dồn các mức dưới giống bộ chấm. */
 function example(cols: Columns, tier: StandardTier, unit: string): string | null {
   const used = [...below(tier), tier].map((k) => cols[k]).filter((c) => c.on);
   const max = (list: (number | null)[]) => list.reduce<number | null>((a, b) => (b == null || Number.isNaN(b) ? a : a == null ? b : Math.max(a, b)), null);
@@ -183,7 +191,7 @@ function example(cols: Columns, tier: StandardTier, unit: string): string | null
   return parts.length ? parts.join(", ") : null;
 }
 
-/** Chọn loại CSVC theo khối, gõ để tìm — chỉ các loại CHƯA có quy định: loại đã có thì sửa ở dòng của nó. */
+/** Ô chọn loại CSVC theo khối, chỉ gồm loại chưa có quy định. */
 function TypePicker({ types, value, onChange, invalid }: {
   types: StandardType[];
   value: StandardType | null;
@@ -224,7 +232,7 @@ function TypePicker({ types, value, onChange, invalid }: {
   );
 }
 
-/** Chọn văn bản từ danh mục Văn bản căn cứ (nhiều văn bản), thêm văn bản mới ngay tại chỗ. */
+/** Ô chọn nhiều văn bản căn cứ, thêm được văn bản mới ngay tại chỗ. */
 function DocsPicker({ ids, onChange, readOnly, invalid, label }: {
   ids: number[];
   onChange: (ids: number[]) => void;
@@ -283,15 +291,14 @@ function DocsPicker({ ids, onChange, readOnly, invalid, label }: {
 }
 
 /**
- * Hộp Thêm / Sửa / Xem chuẩn CSVC của MỘT loại — Sửa, Xem mở từ dòng của loại; Thêm thì chọn loại chưa có quy định (trưởng nhóm 24/11/2026: bảng 33 ô "quá khó hiểu"). Chọn mức ở ba thẻ phía
- * trên — thẻ nào cũng ghi mức đó đang đòi gì; bên dưới chỉ khai mức đang chọn, mỗi yêu cầu là một câu, cần mới thêm. Dòng ví
- * dụ tính ra số của một trường cụ thể. Lưu cả ba mức một lần.
+ * Hộp thêm, sửa, xem chuẩn CSVC của một loại. Chọn mức ở ba thẻ phía trên, bên dưới khai yêu cầu của mức đang chọn.
+ * Dòng ví dụ tính ra số của một trường cụ thể. Lưu cả ba mức một lần.
  */
 export function FacilityStandardDialog({ open, type, types, levelCode, readOnly, onClose }: {
   open: boolean;
-  /** Loại đang mở; vắng = thêm mới, chọn loại trong hộp. */
+  /** Loại đang mở. Không có là thêm mới, chọn loại trong hộp. */
   type: StandardType | null;
-  /** Mọi loại của cấp học — hộp Thêm chỉ đưa ra loại chưa có quy định. */
+  /** Mọi loại của cấp học, hộp Thêm chỉ đưa ra loại chưa có quy định. */
   types: StandardType[];
   levelCode: string;
   readOnly: boolean;
@@ -328,7 +335,7 @@ function Body({ type: initial, types, levelCode, readOnly, onClose }: {
   };
   const turn = (on: boolean) => {
     if (!on) return set({ on: false });
-    // Mức vừa bật: mở sẵn câu "Có ít nhất …", lấy văn bản của mức dưới gần nhất (thường cùng thông tư).
+    // Vừa bật mức: mở sẵn câu "Có ít nhất …" và lấy văn bản của mức dưới gần nhất.
     const from = [...below(tier)].reverse().find((k) => cols[k].legalDocuments.length);
     set({
       on: true,
@@ -406,7 +413,7 @@ function Body({ type: initial, types, levelCode, readOnly, onClose }: {
   };
 
   return (
-    // Cao CỐ ĐỊNH: đổi mức, bật tắt yêu cầu thì khung, ba thẻ và nút Lưu đứng yên, chỉ phần giữa cuộn.
+    // Chiều cao cố định để khung không nhảy khi đổi mức, chỉ phần giữa cuộn.
     <DialogContent size="form" className="h-[min(48rem,92dvh)]">
       <DialogHeader>
         <DialogTitle>
@@ -419,7 +426,7 @@ function Body({ type: initial, types, levelCode, readOnly, onClose }: {
                 <div className="text-sm font-medium">Loại CSVC<span className="text-destructive"> *</span></div>
                 <TypePicker types={types.filter((x) => x.rules.every((r) => r.active === false))} value={type} invalid={touched && !type}
                   onChange={(x) => {
-                    // Đổi loại giữ nguyên những gì đã khai, chỉ đổi đơn vị (phòng / hạng mục).
+                    // Đổi loại thì giữ những gì đã khai.
                     setType(x);
                     setServer({});
                     if (STANDARD_TIERS.every((k) => !cols[k.key].on)) turn(true);
@@ -428,7 +435,6 @@ function Body({ type: initial, types, levelCode, readOnly, onClose }: {
               </div>
             )}
 
-            {/* Ba mức: thẻ nào cũng nói mức đó đang đòi gì, bấm để khai mức đó. */}
             <div className="grid shrink-0 grid-cols-3 gap-2" role="tablist" aria-label="Mức chuẩn">
               {STANDARD_TIERS.map((t) => {
                 const x = cols[t.key];

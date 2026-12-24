@@ -1,13 +1,13 @@
 /**
- * Dữ liệu theo năm học (docs/du-lieu-theo-nam-hoc.md): phân công giáo viên, hồ sơ năm học theo điểm trường, bản chốt, chuẩn tối thiểu
- * theo năm học và điều chỉnh của trường.
+ * Dữ liệu theo năm học: phân công giáo viên, hồ sơ năm học, chuẩn tối thiểu theo năm học và điều chỉnh của
+ * trường.
  */
 
 export type Ref = { id: number; code?: string | null; name: string };
 
 export type SchoolYearOption = { id: number; code: string; name: string; startDate: string; endDate: string; current: boolean };
 
-/** Một cán bộ trong một năm học (277). */
+/** Phân công của một cán bộ trong một năm học. */
 export type StaffAssignment = {
   id: number;
   schoolId: number;
@@ -28,25 +28,21 @@ export type AssignmentCandidate = { id: number; code: string; name: string; camp
 
 export type CopyResult = { fromYearId: number; fromYearName: string; copied: number; skipped: number };
 
-/** Trạng thái hồ sơ năm học của một điểm trường / cả trường. */
-/** Hồ sơ năm học một bước (trưởng nhóm 24/11/2026): Đang khai → Đã chốt. Sở mở lại thì về Đang khai, ghi ở lịch sử. */
-export type ProfileStatus = "DRAFT" | "CLOSED";
+/** Trạng thái hồ sơ năm học của trường. Xác nhận rồi vẫn sửa được, hồ sơ ghi lại lần sửa cuối. */
+export type ProfileStatus = "DRAFT" | "CONFIRMED";
 
 export const PROFILE_STATUS_LABELS: Record<ProfileStatus, string> = {
   DRAFT: "Đang khai",
-  CLOSED: "Đã chốt",
+  CONFIRMED: "Đã xác nhận",
 };
 
-/** Một việc còn thiếu của một điểm trường — phải trống mới xác nhận được. */
+/** Việc còn thiếu của một cơ sở. Phải hết việc còn thiếu mới xác nhận được. */
 export type ProfileTodo = { part: "classes" | "teachers" | "rooms" | "equipment" | "adjustments"; text: string; count: number };
 
 export type CampusProfile = {
   campusId: number | null;
   campusName: string;
   primary: boolean;
-  status: "DRAFT" | "CONFIRMED";
-  confirmedAt: string | null;
-  confirmedBy: string | null;
   classes: number;
   students: number;
   teachers: number;
@@ -58,16 +54,6 @@ export type CampusProfile = {
   todos: ProfileTodo[];
 };
 
-export type ClosingInfo = {
-  id: number;
-  status: "CLOSED" | "REOPENED";
-  closedAt: string;
-  closedBy: string | null;
-  reopenedAt: string | null;
-  reopenedBy: string | null;
-  reopenReason: string | null;
-};
-
 export type YearProfile = {
   schoolId: number;
   schoolName: string;
@@ -75,15 +61,21 @@ export type YearProfile = {
   schoolYearName: string;
   current: boolean;
   status: ProfileStatus;
-  closing: ClosingInfo | null;
-  history: ClosingInfo[];
+  confirmedAt: string | null;
+  confirmedBy: string | null;
+  /** Lần sửa cuối sau khi xác nhận. Trống là chưa sửa gì. */
+  editedAt: string | null;
   campuses: CampusProfile[];
+  /** Mọi cơ sở đã hết việc còn thiếu. */
+  ready: boolean;
+  /** Người xem là lãnh đạo trường và năm học chưa xác nhận. */
   canConfirm: boolean;
-  canClose: boolean;
-  canReopen: boolean;
   canWrite: boolean;
-  /** Năm học kế tiếp chưa khởi tạo (chưa có lớp) — nút "Khởi tạo năm học …". */
-  nextYear: { id: number; name: string } | null;
+  /**
+   * Năm hiện tại mà trường chưa có lớp, dùng cho nút "Khai dữ liệu năm học …". `fromName` là năm được chép
+   * sang.
+   */
+  initYear: { id: number; name: string; fromName: string | null } | null;
 };
 
 export type ProgressRow = {
@@ -92,19 +84,58 @@ export type ProgressRow = {
   schoolName: string;
   levelName: string | null;
   wardName: string | null;
-  campuses: number;
-  confirmed: number;
   status: ProfileStatus;
-  closedAt: string | null;
-  reopened: boolean;
-  canReopen: boolean;
+  confirmedAt: string | null;
+  editedAt: string | null;
 };
 
 export type InitClasses = "PROMOTE" | "COPY" | "EMPTY";
 
-export type InitResult = { schools: number; classes: number; assignments: number; adjustments: number; skippedAdjustments: number };
+/** Kết quả của học sinh khi sang năm mới. GRADUATE: lớp cuối cấp ra trường. LEAVE: nghỉ hoặc chuyển trường. */
+export type StudentOutcome = "PROMOTE" | "REPEAT" | "GRADUATE" | "LEAVE";
 
-/** Kiểu điều chỉnh của trường trên một dòng (bước 3). `OUTSIDE` = nhu cầu ngoài thông tư trên dòng "Không được phép". */
+export const STUDENT_OUTCOME_LABELS: Record<StudentOutcome, string> = {
+  PROMOTE: "Lên lớp",
+  REPEAT: "Lưu ban",
+  GRADUATE: "Ra trường",
+  LEAVE: "Không chuyển",
+};
+
+/** Một học sinh trong bảng xem trước: kết quả mặc định và lớp mới theo kết quả đó. */
+export type StudentPlan = {
+  studentId: number;
+  code: string;
+  name: string;
+  birthDate: string | null;
+  gender: "MALE" | "FEMALE" | null;
+  fromClass: string;
+  grade: string;
+  lastGrade: boolean;
+  active: boolean;
+  outcome: StudentOutcome;
+  toClass: string | null;
+};
+
+/**
+ * Kết quả khởi tạo năm học. `students`: số học sinh chuyển sang năm mới, gồm cả `repeated` (lưu ban).
+ * `graduated`: ra trường. `left`: đã nghỉ hoặc chuyển trường.
+ * `unplaced`: chưa chuyển được vì lớp mới đã có học sinh (`unplacedClasses`), trường phải thêm tay ở màn Học sinh.
+ */
+export type InitResult = {
+  schools: number;
+  classes: number;
+  students: number;
+  repeated: number;
+  graduated: number;
+  left: number;
+  unplaced: number;
+  unplacedClasses: string[];
+  assignments: number;
+  adjustments: number;
+  skippedAdjustments: number;
+};
+
+/** Kiểu điều chỉnh của trường. `OUTSIDE` là nhu cầu ngoài thông tư, dùng cho dòng không được phép điều chỉnh. */
 export type SchoolAdjustKind = "REDUCE" | "SUBSTITUTE" | "SHARED" | "CHOOSE_IN_GROUP" | "OUTSIDE";
 
 export const SCHOOL_ADJUST_LABELS: Record<SchoolAdjustKind, string> = {
@@ -130,7 +161,7 @@ export type RowAdjustment = {
   updatedBy: string | null;
 };
 
-/** Một dòng so sánh (một thiết bị, ở một điểm trường hoặc cộng cả trường). */
+/** Một dòng so sánh: một thiết bị ở một cơ sở hoặc cả trường. */
 export type YearRow = {
   catalogId: number | null;
   catalogCode: string | null;
@@ -141,10 +172,10 @@ export type YearRow = {
   unitName: string | null;
   campusId: number | null;
   campusName: string | null;
-  /** Sở cho điều chỉnh gì trên dòng. */
+  /** Kiểu điều chỉnh Sở cho phép trên dòng này. */
   allowedKind: "NONE" | "REDUCE" | "SUBSTITUTE" | "SHARED" | "CHOOSE_IN_GROUP";
   basisText: string | null;
-  /** Điều chỉnh Sở cho, một câu ngắn ("Giảm còn 1/2 HS", "Thay bằng …"). */
+  /** Câu mô tả điều chỉnh Sở cho phép, ví dụ "Giảm còn 1/2 HS". */
   allowedText: string | null;
   requiredTt: number | null;
   requiredAdjusted: number | null;
@@ -166,9 +197,8 @@ export type YearStandard = {
   schoolYearId: number;
   schoolYearName: string;
   current: boolean;
-  /** LIVE = năm hiện tại tính trực tiếp, CLOSED = đọc bản chốt, RECOMPUTED = năm cũ chưa chốt tính lại. */
-  source: "LIVE" | "CLOSED" | "RECOMPUTED";
-  closedAt: string | null;
+  /** LIVE: năm hiện tại, tính trực tiếp. RECOMPUTED: năm đã qua, tính theo dữ liệu của năm đó. */
+  source: "LIVE" | "RECOMPUTED";
   campusId: number | null;
   campuses: { id: number | null; name: string }[];
   counted: number;
@@ -194,7 +224,7 @@ export type YearOverviewRow = {
   percentAdjusted: number;
   adjusted: number;
   outside: number;
-  /** Số LOẠI còn thiếu (không phải tổng số lượng — các dòng khác đơn vị). */
+  /** Số loại thiết bị còn thiếu, không phải tổng số lượng. */
   shortItemsTt: number;
   shortItemsAdjusted: number;
   hasEquipment: boolean;

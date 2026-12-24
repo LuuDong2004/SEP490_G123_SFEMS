@@ -4,8 +4,8 @@ import type { ScreenHelp } from "@/shared/components/layout/help-button";
 import { MODULES } from "@/app/resources/modules";
 
 /**
- * Trợ giúp của các màn KHÔNG thuộc phân hệ nghiệp vụ — chủ yếu quản trị hệ thống. Màn thuộc phân hệ lấy
- * trợ giúp từ chính các bước Quy trình của phân hệ ({@link withHelp}), nên không phải viết hai lần.
+ * Trợ giúp của các màn không thuộc phân hệ nghiệp vụ. Màn thuộc phân hệ lấy từ các bước Quy trình, xem
+ * {@link withHelp}.
  */
 const ADMIN_HELP: Record<string, ScreenHelp> = {
   users: {
@@ -50,9 +50,8 @@ const ADMIN_HELP: Record<string, ScreenHelp> = {
   },
   approval_flows: {
     title: "Luồng phê duyệt",
-    summary: "Mỗi loại phiếu đi qua những cấp duyệt nào: trường, cơ quan quản lý, cơ quan của trường nhận.",
+    summary: "Mỗi loại phiếu đi qua những cấp duyệt nào: trường, Sở. Đề xuất mua sắm luôn qua lãnh đạo trường rồi lãnh đạo Sở, không đổi được.",
     tips: [
-      "Đặt ngưỡng tiền để phiếu từ mức đó trở lên đi theo luồng khác.",
       "Đổi luồng có hiệu lực ở lần trình / duyệt kế tiếp; phiếu đang chờ đi tiếp từ cấp nó đang đứng.",
     ],
   },
@@ -71,8 +70,8 @@ const ADMIN_HELP: Record<string, ScreenHelp> = {
 };
 
 /**
- * Gắn `meta.help` vào mọi resource: màn thuộc phân hệ lấy các bước Quy trình nhắc tới nó (và lối tới trang Quy
- * trình), màn quản trị lấy {@link ADMIN_HELP}. Resource đã tự khai `meta.help` thì giữ nguyên.
+ * Gắn `meta.help` cho mọi resource: màn thuộc phân hệ lấy từ các bước Quy trình, màn quản trị lấy {@link
+ * ADMIN_HELP}. Resource đã tự khai `meta.help` thì giữ nguyên.
  */
 export function withHelp(resources: ResourceProps[]): ResourceProps[] {
   const fromModules = new Map<string, ScreenHelp>();

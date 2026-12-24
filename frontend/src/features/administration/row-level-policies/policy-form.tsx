@@ -43,21 +43,11 @@ import {
   type ScopeNode,
 } from "@/domains/row-level-policy/types";
 
-/**
- * The create and edit forms are the same form, so it lives here once.
- *
- * The shape it edits is `RowLevelPolicyRequest` on the backend. Two of its
- * fields are locked on edit rather than merely discouraged — see
- * `lockIdentity` below.
- */
+/** Giá trị form dùng chung cho màn thêm và sửa, khớp `RowLevelPolicyRequest` ở backend. */
 
 export type PolicyFormValues = {
   kind: "SCOPE" | "FILTER";
-  /**
-   * Null for a filter, which has no role by design. Nullable rather than
-   * optional because the field is always sent: an omitted role would leave the
-   * API guessing, and an explicit null is the only way to say "nobody".
-   */
+  /** Loại `FILTER` không có vai thì phải gửi null, không được bỏ trống. */
   role: { id: number | null };
   resource: string;
   action: string;
@@ -65,53 +55,22 @@ export type PolicyFormValues = {
   policyGroup: string;
   description: string;
   scope: ScopeNode;
-  /**
-   * The `WITH CHECK` clause. Null means "the same as `scope`" — see the card in
-   * the form for why that is the default and when to override it.
-   */
+  /** Điều kiện kiểm sau khi ghi (`WITH CHECK`). null là dùng chung với `scope`. */
   checkScope: ScopeNode | null;
   enabled: boolean;
 };
 
 type PolicyFormProps = {
   form: UseFormReturn<PolicyFormValues>;
-  /**
-   * True on the edit screen. `kind` and `resource` are then read-only, because
-   * changing either turns a policy into a different policy about different
-   * rows — and the audit trail would claim one thing was edited when in truth
-   * one rule was withdrawn and another introduced. The API rejects them for the
-   * same reason; this is the form agreeing with it rather than discovering it.
-   */
+  /** Màn sửa: khoá `kind` và `resource` vì đổi chúng là thành chính sách khác, API cũng từ chối. */
   lockIdentity?: boolean;
-  /** Every resource under row-level management, for the resource picker. */
+  /** Các tài nguyên có quản lý phạm vi dữ liệu, cho ô chọn tài nguyên. */
   resources: string[];
-  /**
-   * The role the record already names, for the edit screen.
-   *
-   * Both pickers here are fed by requests that finish after this form mounts,
-   * and a Radix `Select` renders its label from the matching item — so a value
-   * whose option has not arrived yet shows the placeholder and looks like an
-   * empty field. Merging the current value into the list closes that window;
-   * the role needs its label passed in because only the record knows it.
-   */
+  /** Vai của bản ghi đang sửa. Danh sách vai về sau khi form đã gắn, cần nhãn này để ô chọn không hiện trống. */
   currentRole?: { id: number; code: string } | null;
-  /**
-   * True when the screen, rather than the form, has already decided the role —
-   * the Data scopes tab of a role, where every policy written belongs to the
-   * role being edited.
-   *
-   * The picker is shown disabled rather than hidden, for the same reason it is
-   * on a filter: a field that vanishes reads as one somebody forgot, while a
-   * disabled one holding the right value reads as a decision already made.
-   */
+  /** Vai đã được màn bên ngoài quyết định (tab Phạm vi dữ liệu của vai). Ô chọn vẫn hiện nhưng khoá. */
   lockRole?: boolean;
-  /**
-   * True when the kind is fixed at `SCOPE`.
-   *
-   * A `FILTER` names no role by design — that is what makes it inescapable — so
-   * there is no such thing as a filter *of* a role, and offering the choice on
-   * a role's own screen would offer a policy that screen cannot save.
-   */
+  /** Khoá loại ở `SCOPE`, vì `FILTER` không gắn vai nên không lưu được từ màn vai trò. */
   lockKind?: boolean;
 };
 
@@ -135,9 +94,7 @@ export function PolicyForm({
     pagination: { pageSize: 200 },
   });
 
-  // The current values, guaranteed to have an option to match, however late the
-  // real lists arrive. Without this the field renders as blank rather than as
-  // what it holds -- which reads as data loss on a form somebody is editing.
+  // Luôn thêm giá trị đang có vào danh sách chọn, để ô không hiện trống khi danh sách chưa về.
   const resourceOptions =
     resource && !resources.includes(resource) ? [resource, ...resources] : resources;
 
@@ -150,9 +107,7 @@ export function PolicyForm({
         ...(roleOptions ?? []),
       ];
 
-  // The server's own declaration of what a policy on this resource may say.
-  // Everything the condition builder offers comes from here, which is what lets
-  // that builder have no free-text expression box at all.
+  // Các trường, toán tử, khoá ngữ cảnh mà backend cho phép trên tài nguyên này. Bộ dựng điều kiện chỉ cho chọn từ đây.
   const { result: metadataResult, query: metadataQuery } = useCustom<PolicyMetadata>({
     url: `${API_URL}/row_level_policies/metadata`,
     method: "get",
@@ -160,9 +115,7 @@ export function PolicyForm({
     queryOptions: { enabled: Boolean(resource) },
   });
 
-  // Not `metadataResult?.data` on its own: refine answers a query that has not
-  // run with a frozen empty object rather than undefined, and this query is
-  // disabled until a resource is picked. See `customResult`.
+  // Query chưa chạy thì Refine trả object rỗng, không phải undefined (xem `customResult`).
   const metadata = customResult(metadataResult?.data, "fields");
 
   return (
@@ -218,7 +171,7 @@ export function PolicyForm({
               <FormField
                 control={form.control}
                 name="resource"
-                rules={{ required: "Chọn tài nguyên" }}
+                rules={{ required: "Vui lòng chọn tài nguyên" }}
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Tài nguyên</FormLabel>
@@ -253,7 +206,7 @@ export function PolicyForm({
               <FormField
                 control={form.control}
                 name="action"
-                rules={{ required: "Bắt buộc chọn hành động" }}
+                rules={{ required: "Vui lòng chọn hành động" }}
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Hành động</FormLabel>
@@ -281,11 +234,7 @@ export function PolicyForm({
                 )}
               />
 
-              {/*
-                A filter has no role by design. Showing the picker disabled
-                rather than hiding it is what makes that visible as a decision
-                instead of looking like a field somebody forgot.
-              */}
+              {/* Loại `FILTER` không có vai: vẫn hiện ô chọn nhưng khoá. */}
               <FormField
                 control={form.control}
                 name="role.id"
@@ -298,11 +247,7 @@ export function PolicyForm({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Vai trò</FormLabel>
-                    {/*
-                      Role ids are numbers on the wire but `Select` compares its
-                      values as strings, so the conversion happens at this
-                      boundary and nowhere else.
-                    */}
+                    {/* Id vai là số còn `Select` so sánh bằng chuỗi nên đổi kiểu ở đây. */}
                     <Select
                       onValueChange={(next) => field.onChange(Number(next))}
                       value={
@@ -351,7 +296,7 @@ export function PolicyForm({
             <FormField
               control={form.control}
               name="name"
-              rules={mergeRules(textRules("NAME", "Tên", { max: 160 }), { required: "Bắt buộc nhập tên" })}
+              rules={mergeRules(textRules("NAME", "Tên", { max: 160 }), { required: "Vui lòng nhập tên" })}
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Tên</FormLabel>
@@ -507,11 +452,7 @@ export function PolicyForm({
           </CardContent>
         </Card>
 
-        {/*
-          Only `write` leaves a new state behind, so only `write` has a second
-          clause. Showing this card for `read` or `delete` would invite somebody
-          to fill in a condition that is never consulted.
-        */}
+        {/* Chỉ `write` mới có điều kiện kiểm sau khi ghi. */}
         {action === "write" && (
           <Card>
             <CardHeader>
@@ -532,9 +473,7 @@ export function PolicyForm({
                         <Switch
                           checked={field.value === null || field.value === undefined}
                           onCheckedChange={(sameAsAbove) =>
-                            // Null and an empty tree are opposites here: null
-                            // reuses the condition above, an empty tree allows
-                            // any resulting state at all.
+                            // null là dùng lại điều kiện ở trên, cây rỗng là cho phép mọi trạng thái sau khi ghi.
                             field.onChange(sameAsAbove ? null : EMPTY_SCOPE)
                           }
                         />

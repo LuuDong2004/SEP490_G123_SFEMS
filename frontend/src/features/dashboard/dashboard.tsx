@@ -23,13 +23,10 @@ import { count } from "@/shared/lib/chart-palette";
 
 import { Badge } from "@/shared/ui/badge";
 import { VOUCHER_ROUTES } from "@/domains/equipment/types";
-import { ASSET_STATUS_GROUPS, type Dashboard as DashboardData } from "@/domains/report/types";
+import { ASSET_STATUS_GROUPS, PENDING_FILTER, type Dashboard as DashboardData } from "@/domains/report/types";
 import { WithUnit } from "@/shared/components/charts/with-unit";
 import { LoadingText } from "@/shared/components/spinner";
 import { PinnedCampusBadge } from "@/shared/components/campus/campus";
-
-/** Lọc sẵn "Chờ duyệt" trên danh sách phiếu (cùng dạng tham số `syncWithLocation` của Refine). */
-const PENDING_FILTER = "filters[0][field]=status&filters[0][operator]=eq&filters[0][value]=PENDING";
 
 const PERIODS = [
   { value: "month", label: "Tháng này" },
@@ -39,32 +36,26 @@ const PERIODS = [
 ];
 type Todo = { key: string; icon: ReactNode; label: string; count: number; to: string; tone: Tone };
 
-/**
- * Bảng điều khiển theo cấp quản lý: cùng một bộ chỉ số, gộp trên phạm vi của
- * người xem — trường thấy trường mình, UBND thấy địa bàn, Sở thấy toàn ngành.
- *
- * <p>Tài khoản không có `reports:read` (giáo viên) thấy lời chào thay vì một
- * màn hình đầy ô trống.
- */
+/** Màn Tổng hợp, số liệu gộp theo phạm vi của người xem. Tài khoản không có quyền `reports:read` chỉ thấy lời chào. */
 export const Dashboard = () => {
   const { data: identity } = useGetIdentity<{ fullName?: string; username?: string }>();
   const { perspective } = usePerspective();
   const can = useCan({ resource: "reports", action: "list" });
   const mayRead = can.data?.can ?? false;
   const [period, setPeriod] = useState("month");
-  // Năm học trên đầu trang: sổ thiết bị tính đến hết năm đó, biểu đồ ghi tăng là 12 tháng của năm đó.
+  // Năm học trên header: sổ thiết bị tính đến hết năm đó, biểu đồ ghi tăng là 12 tháng của năm đó.
   const { id: yearId } = useSchoolYear();
   const { data, isError, refetch, isFetching } = useQuery({
     queryKey: ["reports", "dashboard", period, yearId],
     enabled: mayRead,
-    // Cả cụm câu gộp; quay về trang chủ trong một phút không tính lại.
+    // Câu truy vấn gộp nặng nên giữ số liệu trong một phút.
     staleTime: 60_000,
     placeholderData: keepPreviousData,
     queryFn: ({ signal }) => kyInstance.get("reports/dashboard", { signal,  searchParams: { period, ...(yearId != null ? { yearId: String(yearId) } : {}) } }).json<DashboardData>(),
   });
   const d = data && "kpis" in data ? data : undefined;
 
-  // Đang hỏi quyền / chưa có số liệu lần nào: khung chờ đúng bố cục — không vẽ các thẻ trống trông như đã tải xong.
+  // Đang hỏi quyền hoặc chưa có số liệu thì hiện khung chờ.
   if (can.isLoading) return <DashboardSkeleton />;
   if (mayRead && !d) return isError ? <DashboardError onRetry={() => void refetch()} retrying={isFetching} /> : <DashboardSkeleton />;
 
@@ -77,10 +68,9 @@ export const Dashboard = () => {
     );
   }
 
-  // Màn tổng hợp không còn nút làm mới / in: số liệu tự làm mới (staleTime), in ở màn báo cáo.
   const tools = null;
 
-  // Không thuộc trường nào (Sở, UBND, ADMIN) thì tổng quan theo địa bàn — cùng số liệu, câu hỏi khác.
+  // Tài khoản không thuộc trường nào thì xem tổng quan theo địa bàn, cùng số liệu.
   if (perspective !== "school") return <ManagementOverview d={d} tools={tools} />;
 
   const k = d?.kpis;
@@ -103,7 +93,7 @@ export const Dashboard = () => {
   ];
   const pending = (d?.pending ?? []).filter((p) => p.count > 0).sort((a, b) => b.count - a.count);
 
-  // Việc đang chờ người của trường: mỗi dòng một loại việc, số việc, và lối tới đúng màn làm việc đó.
+  // Các việc đang chờ người của trường: loại việc, số việc và đường dẫn tới màn xử lý.
   const todo: Todo[] = [
     ...pending.map((p) => ({
       key: `pending:${p.key}`,
@@ -131,21 +121,16 @@ export const Dashboard = () => {
         </div>
       </div>
 
-      {/* Ba con số đứng đầu, mỗi số một thẻ BẤM ĐƯỢC tới màn của nó: tổng thiết bị, việc chờ duyệt, thiết bị mất qua kiểm
-          kê. Số bằng 0 ở hai thẻ sau là tin tốt nên biểu tượng chuyển sang xanh. */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Kpi to="/equipment" icon={<Boxes />} label="Thiết bị trong hệ thống" value={k ? <WithUnit value={count.format(k.equipment)} unit="thiết bị" /> : "…"}
           meter={k ? { percent: usable, label: `Đang sử dụng ${count.format(k.inUse)} / ${count.format(k.equipment)}`, title: "Số thiết bị Đang sử dụng ÷ tổng thiết bị còn trong hệ thống (không tính thiết bị đã mất)" } : undefined} />
-        {/* Ra đúng các phiếu đang chờ (lọc sẵn Chờ duyệt) như mục "Cần xử lý", không phải cả danh sách (E2E-19). */}
+        {/* Mở danh sách đã lọc sẵn "Chờ duyệt". */}
         <Kpi to={pending[0] ? `${VOUCHER_ROUTES[pending[0].key]}?${PENDING_FILTER}` : "/equipment-intakes"} icon={<ClipboardCheck />}
           tone={k && k.pendingVouchers > 0 ? "warning" : "good"} label="Phiếu chờ duyệt" value={k ? <WithUnit value={count.format(k.pendingVouchers)} unit="phiếu" /> : "…"} />
         <Kpi to="/equipment" icon={<PackageX />} tone={k && k.missing > 0 ? "destructive" : "good"} label="Mất (theo kiểm kê)"
           value={k ? <WithUnit value={count.format(k.missing)} unit="thiết bị" /> : "…"} />
       </div>
 
-      {/* Chỉ BA khối dưới hàng chỉ số — màn tổng hợp là để nhìn một lượt, không phải để đọc hết mọi con số
-          hệ thống có: hai vòng cơ cấu (tài sản đang ở đâu, phiếu đang tới đâu), rồi diễn biến 12 tháng
-          cạnh danh sách việc đang chờ. Chi tiết hơn nằm ở từng màn mà các thẻ và dòng dẫn tới. */}
       <div className="grid gap-4 xl:grid-cols-2">
         <ChartCard title="Thiết bị theo trạng thái">
           <DonutBreakdown items={assetGroups} unit="thiết bị" />
@@ -154,8 +139,7 @@ export const Dashboard = () => {
           title={
             <span className="flex items-center gap-2">
               Phiếu trong kỳ
-              {/* Nói rõ phạm vi: ô này chỉ đếm phiếu LẬP trong kỳ, nên "Chờ duyệt" ở đây có thể ít hơn thẻ
-                  "Phiếu chờ duyệt" phía trên — thẻ ấy đếm mọi phiếu đang chờ, kể cả phiếu lập từ kỳ trước. */}
+              {/* Ô này chỉ đếm phiếu lập trong kỳ nên "Chờ duyệt" có thể ít hơn thẻ "Phiếu chờ duyệt" phía trên. */}
               <HelpHint>Chỉ tính phiếu LẬP trong kỳ đang chọn, mọi loại phiếu.</HelpHint>
             </span>
           }

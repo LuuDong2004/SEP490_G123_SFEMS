@@ -9,6 +9,7 @@ import { EditButton } from "@/shared/components/buttons/edit";
 import { AlertDialog } from "@/shared/ui/alert-dialog";
 import { ConfirmContent } from "@/shared/components/confirm/confirm-content";
 import { Button } from "@/shared/ui/button";
+import { cn } from "@/shared/lib/utils";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { maxLengthOf, textError } from "@/shared/lib/field-rules";
@@ -23,9 +24,11 @@ type ActionText = {
   description: ReactNode;
   confirm: string;
   done: string;
-  /** Lời nhắn: không hỏi, hỏi nhưng không bắt buộc, hay bắt buộc. */
+  /** Ô lời nhắn: không khai là không hỏi, "optional" là không bắt buộc, "required" là bắt buộc. */
   note?: "optional" | "required";
   noteLabel?: string;
+  /** Lý do chưa làm được việc này. Có thì nút mờ và lý do hiện dưới nút. */
+  blocked?: string | null;
 };
 
 const DEFAULT_TEXT: Record<WorkflowAction, ActionText> = {
@@ -84,8 +87,8 @@ const DEFAULT_TEXT: Record<WorkflowAction, ActionText> = {
 };
 
 /**
- * Chữ của nút "trình" khi phiếu KHÔNG qua cấp duyệt nào (`submit_direct`): không ai chờ duyệt, bấm là hệ
- * thống ghi nhận và khoá phiếu — gọi là "Duyệt", cùng chữ với nút trên form lập phiếu.
+ * Chữ của nút trình khi phiếu không qua cấp duyệt nào (`submit_direct`): bấm là hệ thống ghi nhận và khoá
+ * phiếu ngay.
  */
 const DIRECT_SUBMIT_TEXT: ActionText = {
   label: "Duyệt",
@@ -104,23 +107,18 @@ const ICONS: Record<WorkflowAction, ReactNode> = {
   complete: <PackageCheck />,
 };
 
-/** Việc của phiếu mà màn có menu ⚙ đưa vào menu thay vì để thành nút. */
+/** Các thao tác được đưa vào menu bánh răng thay vì thành nút. */
 export type TuckedAction = "cancel" | "delete" | "reject";
 
 /**
- * Cụm nút của vòng duyệt, dùng chung cho mọi loại phiếu.
- *
- * <p>Nút nào hiện là do SERVER nói ({@code _actions}), không phải màn hình tự
- * suy ra từ trạng thái: chỉ server biết người đang xem có đúng là người thuộc cấp
- * đang chờ duyệt không. Tự suy ra ở đây thì một lãnh đạo trường khác sẽ thấy nút
- * "Duyệt" và bấm vào một lỗi 422.
- *
- * @param text      thay câu chữ cho loại phiếu cụ thể — vd. "Duyệt và ghi tăng"
- * @param invalidates tài nguyên khác cần làm mới sau khi phiếu đổi trạng thái
- *                  (thiết bị, tồn kho...)
- * @param tucked    màn có menu ⚙ thì đưa hai việc ÍT DÙNG và nguy hiểm — Huỷ phiếu, Xoá — vào menu đó:
- *                  ở đây không vẽ nút của chúng, menu báo việc được chọn qua `request` và cụm này mở đúng
- *                  hộp hỏi lại như khi bấm nút. Hàng nút chỉ còn việc chính (Sửa, Trình / Duyệt…).
+ * Cụm nút duyệt dùng chung cho mọi loại phiếu. Nút nào hiện là theo `_actions` của backend, không suy ra từ trạng
+ * thái, vì chỉ backend biết người đang xem có thuộc cấp đang chờ duyệt không.
+ * @param text thay câu chữ cho loại phiếu cụ thể, ví dụ "Duyệt và ghi tăng"
+ * @param invalidates các resource khác cần tải lại sau khi phiếu đổi trạng thái
+ * @param layout "side" là cụm nút trong thẻ tóm tắt bên phải, mặc định "bar" là hàng nút ở đầu trang
+ * @param extra nút riêng của loại phiếu, đứng cùng nhóm việc chính
+ * @param tucked đưa Huỷ phiếu và Xoá vào menu bánh răng. Menu báo việc được chọn qua `request`, cụm này mở hộp xác
+ * nhận
  */
 
 export function VoucherActions({
@@ -130,6 +128,8 @@ export function VoucherActions({
   invalidates = [],
   hide = [],
   tucked,
+  layout = "bar",
+  extra,
 }: {
   resource: string;
   record: VoucherBase | undefined;
@@ -137,6 +137,8 @@ export function VoucherActions({
   invalidates?: string[];
   hide?: VoucherAction[];
   tucked?: { request: TuckedAction | null; clear: () => void };
+  layout?: "bar" | "side";
+  extra?: ReactNode;
 }) {
   const { open } = useNotification();
   const invalidate = useInvalidate();
@@ -154,7 +156,7 @@ export function VoucherActions({
       setNote("");
       setPending(request);
     } else {
-      // Nút Xoá vẫn là `DeleteButton` (quyền, hộp hỏi lại, điều hướng sau khi xoá đều của nó) — chỉ ẩn đi.
+      // Bấm `DeleteButton` đang ẩn để dùng lại quyền, hộp xác nhận và điều hướng của nó.
       deleteButton.current?.click();
     }
     clearRequest?.();
@@ -176,8 +178,11 @@ export function VoucherActions({
       open?.({ type: "error", message: `Hãy ghi ${t.noteLabel?.toLowerCase() ?? "lời nhắn"}` });
       return;
     }
-    // `VoucherController.NoteRequest`: NOTE, tối đa 500.
-    const noteProblem = textError("NOTE", t.noteLabel ?? "Ghi chú", note);
+    // Cùng luật với `VoucherController.NoteRequest` (tối đa 500 ký tự) và `VoucherWorkflow.requireNote` (lý do tối
+    // thiểu 5 ký tự).
+    const noteProblem = t.note === "required"
+      ? textError("REASON", t.noteLabel ?? "Lý do", note, 500, 5)
+      : textError("NOTE", t.noteLabel ?? "Ghi chú", note);
     if (noteProblem) {
       open?.({ type: "error", message: noteProblem });
       return;
@@ -188,9 +193,9 @@ export function VoucherActions({
       open?.({ type: "success", message: t.done });
       setPending(null);
       setNote("");
-      invalidate({ resource, invalidates: ["list", "detail"], id: record.id });
-      for (const other of invalidates) invalidate({ resource: other, invalidates: ["list"] });
-      queryClient.invalidateQueries({ queryKey: ["voucher_events", resource, record.id] });
+      void invalidate({ resource, invalidates: ["list", "detail"], id: record.id });
+      for (const other of invalidates) void invalidate({ resource: other, invalidates: ["list"] });
+      void queryClient.invalidateQueries({ queryKey: ["voucher_events", resource, record.id] });
     } catch (error) {
       open?.({ type: "error", message: await errorMessage(error), description: "Không thực hiện được" });
     } finally {
@@ -198,13 +203,19 @@ export function VoucherActions({
     }
   }
 
-  const button = (action: WorkflowAction, variant: "default" | "outline" | "destructive" = "outline") =>
-    allowed.has(action) ? (
+  const side = layout === "side";
+  const button = (action: WorkflowAction, variant: "default" | "outline" | "destructive" = "outline", className?: string) => {
+    if (!allowed.has(action)) return null;
+    const why = texts(action).blocked;
+    const el = (
       <Button
         key={action}
         type="button"
         variant={variant}
-        disabled={busy}
+        size={side && variant === "default" ? "lg" : undefined}
+        className={cn(side && "w-full", className)}
+        disabled={busy || !!why}
+        title={why ?? undefined}
         onClick={() => {
           setNote("");
           setPending(action);
@@ -213,59 +224,105 @@ export function VoucherActions({
         {ICONS[action]}
         {texts(action).label}
       </Button>
-    ) : null;
+    );
+    return why ? (
+      <div key={action} className={cn("space-y-1", side && "w-full")}>
+        {el}
+        <p className="text-muted-foreground text-center text-xs">{why}</p>
+      </div>
+    ) : el;
+  };
+
+  // Huỷ phiếu thường nằm trong menu bánh răng. Phiếu bị trả về thì đưa ra ngoài cạnh nút Sửa.
+  const cancelOut = !tucked || !!record.returnNote;
+  const cancelTone = "text-destructive hover:bg-destructive/10 hover:text-destructive";
+  // Có menu bánh răng thì nút Xoá chỉ ẩn đi, vẫn giữ để menu gọi tới.
+  const deleteEl = allowed.has("delete") ? (
+    <DeleteButton
+      ref={deleteButton}
+      variant="outline"
+      className={tucked ? "hidden" : cn(side && "w-full", "text-destructive hover:bg-destructive hover:text-destructive-foreground")}
+      recordItemId={record.id}
+      record={record}
+      noun="phiếu"
+      // Xoá xong thì về danh sách vì phiếu đang xem không còn.
+      onSuccess={() => list(resource, "replace")}
+    />
+  ) : null;
+
+  const dialog = (
+    <AlertDialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
+      <ConfirmContent
+        tone={pending === "reject" || pending === "cancel" ? "danger" : pending === "return" ? "warning" : "neutral"}
+        icon={pending ? ICONS[pending] : undefined}
+        title={current?.title}
+        description={current?.description}
+        cancelLabel={pending === "cancel" ? "Giữ phiếu" : "Chưa, để sau"}
+        confirmLabel={current?.confirm}
+        busy={busy}
+        keepOpen
+        onConfirm={() => {
+          if (pending) void run(pending);
+        }}
+      >
+        {current?.note ? (
+          <div className="space-y-2">
+            <Label htmlFor="voucher-note">
+              {current.noteLabel}
+              {current.note === "required" ? <span className="text-destructive"> *</span> : null}
+            </Label>
+            <Textarea id="voucher-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={maxLengthOf("NOTE")} />
+            {textError("NOTE", current.noteLabel ?? "Ghi chú", note) ? (
+              <p className="text-destructive text-sm">{textError("NOTE", current.noteLabel ?? "Ghi chú", note)}</p>
+            ) : null}
+          </div>
+        ) : null}
+      </ConfirmContent>
+    </AlertDialog>
+  );
+
+  if (side) {
+    const primary = [button("submit", "default"), button("approve", "default"), button("complete", "default")].filter(Boolean);
+    const secondary = [
+      allowed.has("edit") ? <EditButton key="edit" variant="outline" className="w-full" recordItemId={record.id} /> : null,
+      button("return"),
+      button("reject", "outline", cancelTone),
+      cancelOut ? button("cancel", "outline", cancelTone) : null,
+      tucked ? null : deleteEl,
+    ].filter(Boolean);
+    const shown = primary.length + secondary.length + (extra ? 1 : 0) > 0;
+    return (
+      <>
+        {shown ? (
+          <section className="bg-muted/30 grid gap-2 border-t px-4 py-3.5 last:rounded-b-[inherit]">
+            {primary}
+            {extra}
+            {secondary.length ? (
+              // Một nút phụ thì đủ bề rộng, từ hai nút thì mỗi hàng hai, nút lẻ cuối chiếm cả hàng.
+              <div className={cn("grid gap-2", secondary.length > 1 && "grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2")}>
+                {secondary}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+        {tucked ? deleteEl : null}
+        {dialog}
+      </>
+    );
+  }
 
   return (
     <>
-      {tucked ? null : button("cancel")}
+      {cancelOut ? button("cancel") : null}
       {allowed.has("edit") ? <EditButton variant="outline" recordItemId={record.id} /> : null}
-      {allowed.has("delete") ? (
-        <DeleteButton
-          ref={deleteButton}
-          variant="outline"
-          className={tucked ? "hidden" : "text-destructive hover:bg-destructive hover:text-destructive-foreground"}
-          recordItemId={record.id}
-          record={record}
-          noun="phiếu"
-          // Màn này nói về đúng phiếu vừa xoá: ở lại là đứng trên một bản ghi không còn.
-          onSuccess={() => list(resource, "replace")}
-        />
-      ) : null}
+      {deleteEl}
       {button("submit", "default")}
-      {/* Có menu ⚙ thì Từ chối vào đó: lúc chờ duyệt hàng nút chỉ còn Trả lại · Duyệt. */}
-      {tucked ? null : button("reject")}
+      {button("reject", "outline", cancelTone)}
       {button("return")}
       {button("approve", "default")}
       {button("complete", "default")}
-
-      <AlertDialog open={pending !== null} onOpenChange={(o) => !o && setPending(null)}>
-        <ConfirmContent
-          tone={pending === "reject" || pending === "cancel" ? "danger" : pending === "return" ? "warning" : "neutral"}
-          icon={pending ? ICONS[pending] : undefined}
-          title={current?.title}
-          description={current?.description}
-          cancelLabel={pending === "cancel" ? "Giữ phiếu" : "Chưa, để sau"}
-          confirmLabel={current?.confirm}
-          busy={busy}
-          keepOpen
-          onConfirm={() => {
-            if (pending) void run(pending);
-          }}
-        >
-          {current?.note ? (
-            <div className="space-y-2">
-              <Label htmlFor="voucher-note">
-                {current.noteLabel}
-                {current.note === "required" ? <span className="text-destructive"> *</span> : null}
-              </Label>
-              <Textarea id="voucher-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={maxLengthOf("NOTE")} />
-              {textError("NOTE", current.noteLabel ?? "Ghi chú", note) ? (
-                <p className="text-destructive text-sm">{textError("NOTE", current.noteLabel ?? "Ghi chú", note)}</p>
-              ) : null}
-            </div>
-          ) : null}
-        </ConfirmContent>
-      </AlertDialog>
+      {extra}
+      {dialog}
     </>
   );
 }

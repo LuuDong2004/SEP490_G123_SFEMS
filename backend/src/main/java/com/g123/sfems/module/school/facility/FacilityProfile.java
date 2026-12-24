@@ -9,19 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Luật chung của hồ sơ CSVC (201) cho phòng và khối nhà: tham chiếu còn dùng, thông số theo loại. Cơ chế xác nhận
- * hiện trạng của 202 đã bỏ (240).
- */
+/** Luật chung của phòng và khối nhà: tham chiếu phải còn dùng, thông số theo loại phòng. */
 final class FacilityProfile {
 
     private FacilityProfile() {
     }
 
-    /**
-     * Tham chiếu vừa chọn (cơ sở, khối nhà, loại, môn, cán bộ…) phải còn dùng. Chỉ kiểm khi tham chiếu ĐỔI: bản ghi đang
-     * trỏ vào một mục đã ngừng dùng vẫn sửa được các ô khác.
-     */
+    /** Mục vừa chọn phải còn dùng. Chỉ kiểm khi đổi, để bản ghi đang trỏ vào mục đã ngừng vẫn sửa được ô khác. */
     static <E extends CatalogEntity> E usable(E ref, E current, String field, String label) {
         if (ref == null || (current != null && Objects.equals(current.getId(), ref.getId()))) {
             return ref;
@@ -36,8 +30,8 @@ final class FacilityProfile {
     static final int MAX_PARAM_TEXT = 100;
 
     /**
-     * Thông số riêng của phòng, theo danh sách thông số của loại (và loại kết hợp): bỏ khoá loại không có, số không âm,
-     * ≤ 10.000, 2 số lẻ; chữ tối đa 100 ký tự; ô trống thì bỏ.
+     * Làm sạch thông số riêng của phòng theo loại phòng và loại kết hợp: bỏ khoá lạ và ô trống,
+     * số không âm, tối đa 10.000 và 2 chữ số thập phân.
      */
     static Map<String, String> params(Map<String, String> input, RoomType type, RoomType combined) {
         Map<String, String> out = new LinkedHashMap<>();
@@ -66,7 +60,7 @@ final class FacilityProfile {
                     if (n.signum() < 0) {
                         throw new FieldValidationException("params." + key, label + " không được âm");
                     }
-                    // Cùng luật ô Diện tích của phòng (chốt 12/11/2026): ≤ 10.000, tối đa 2 số lẻ.
+                    // Cùng giới hạn với ô Diện tích của phòng.
                     if (n.compareTo(MAX_PARAM) > 0) {
                         throw new FieldValidationException("params." + key, label + " tối đa 10.000 — kiểm tra lại đơn vị");
                     }

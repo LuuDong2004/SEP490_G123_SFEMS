@@ -3,72 +3,61 @@ package com.g123.sfems.shared.security.rowlevel;
 import java.util.List;
 
 /**
- * A condition, as a runtime policy stores it: data, not a program.
+ * Điều kiện của chính sách phân quyền dòng như lưu trong database.
  *
  * <pre>
- *   Node  := { "all": [Node...] }        // AND
- *          | { "any": [Node...] }        // OR
- *          | { "not": Node }
- *          | Leaf
- *   Leaf  := { "field": path, "op": operator, "value": Value? }
- *   Value := { "lit": &lt;JSON constant&gt; } | { "ctx": &lt;registered key&gt; }
+ * Node  := { "all": [Node...] }          // AND
+ * | { "any": [Node...] }          // OR
+ * | { "not": Node }
+ * | Leaf
+ * Leaf  := { "field": path, "op": operator, "value": Value? }
+ * Value := { "lit": &lt;JSON constant&gt; } | { "ctx": &lt;registered key&gt; }
  * </pre>
  *
- * <p>{@code {"all": []}} is the empty tree: always true, which is to say the
- * full scope.
- *
- * <p>No branch of this grammar can call a method, construct a type or name a
- * bean. There is nothing here to inject into, which is what makes storing
- * policies in a table — editable from an admin screen by a person — a
- * configuration change rather than a remote code execution surface.
- *
- * <p>This is the <em>authored</em> form. {@code PolicyCompiler} turns it into a
- * {@code ScopePlan}, which is checked, typed, normalised, and the only thing
- * either compiler ever sees.
+ * <p>{@code {"all": []}} luôn đúng, tức toàn bộ dữ liệu.
+ * {@code PolicyCompiler} kiểm tra và đổi cây này thành {@code ScopePlan} trước khi dùng.
  */
 public sealed interface ScopeTree {
 
-    /** Conjunction. Empty means true — the full scope. */
+    /** AND, rỗng là luôn đúng. */
     record All(List<ScopeTree> nodes) implements ScopeTree {
         public All {
             nodes = List.copyOf(nodes);
         }
     }
 
-    /** Disjunction. Empty means false — no rows. */
+    /** OR, rỗng là không dòng nào. */
     record Any(List<ScopeTree> nodes) implements ScopeTree {
         public Any {
             nodes = List.copyOf(nodes);
         }
     }
 
-    /** Negation, in the authored form only: the compiler pushes it down to the leaves. */
+    /** Phủ định, bộ biên dịch sẽ đẩy xuống từng điều kiện lá. */
     record Not(ScopeTree node) implements ScopeTree {
     }
 
     /**
-     * One comparison.
+     * Một phép so.
      *
-     * @param value {@code null} for {@code isNull} and {@code isNotNull}, which
-     *              take no operand — the grammar must not force one onto an
-     *              operator that has none
+     * @param value {@code null} với {@code isNull} và {@code isNotNull}
      */
     record Leaf(String field, Op op, Value value) implements ScopeTree {
     }
 
-    /** The right-hand side of a leaf. */
+    /** Vế phải của phép so. */
     sealed interface Value {
 
-        /** A constant written into the policy. Coerced to the field's type when the policy is saved. */
+        /** Giá trị cố định, được ép về kiểu của trường khi lưu chính sách. */
         record Lit(Object value) implements Value {
         }
 
-        /** A registered context key, resolved per request from {@link RowLevelPrincipal}. */
+        /** Khoá ngữ cảnh, lấy giá trị theo từng request từ {@link RowLevelPrincipal}. */
         record Ctx(String key) implements Value {
         }
     }
 
-    /** The empty tree — always true. */
+    /** Cây rỗng, luôn đúng. */
     static ScopeTree unrestricted() {
         return new All(List.of());
     }

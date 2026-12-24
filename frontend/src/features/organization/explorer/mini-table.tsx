@@ -1,4 +1,4 @@
-import { useCan, useList, type CrudFilter } from "@refinedev/core";
+import { useCan, useList, type CrudFilter, type CrudSort } from "@refinedev/core";
 import { ChevronDown, ChevronRight, Eye, FoldVertical, Pencil, Plus, Search, Trash2, UnfoldVertical } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
@@ -35,68 +35,66 @@ export type MiniColumn = {
   className?: string;
 };
 
-/** Một nhóm của bảng: tiêu đề dòng nhóm, và phần tóm tắt bên phải (vd. "6 lớp · 252 HS"). */
+/** Một nhóm của bảng. */
 export type MiniGroup = { key: string; label: ReactNode; icon?: ReactNode };
 
-/** Lọc theo cấp cha — khối của lớp, khối nhà của phòng, phòng của thiết bị. */
+/** Bộ lọc theo cấp cha, ví dụ khối của lớp, khối nhà của phòng. */
 export type MiniFacet = {
-  /** Trường lọc gửi lên, vd. "grade.id". */
+  /** Trường lọc gửi lên, ví dụ "grade.id". */
   field: string;
   /** Resource đọc các lựa chọn. */
   resource: string;
-  /** Chữ của lựa chọn "tất cả", vd. "Tất cả khối". */
+  /** Chữ của lựa chọn "tất cả", ví dụ "Tất cả khối". */
   allLabel: string;
   /** Biểu tượng của nút lọc tròn. */
   icon: ReactNode;
-  /** Tên điều kiện, viết thường — "khối", hiện khi rê chuột: "Lọc theo khối". */
+  /** Tên điều kiện viết thường, ví dụ "khối", hiện ở "Lọc theo khối". */
   label: string;
-  /** Lọc thêm khi đọc lựa chọn — vd. chỉ phòng của trường này. */
+  /** Lọc thêm khi đọc lựa chọn, ví dụ chỉ phòng của trường này. */
   filters?: CrudFilter[];
 };
 
-/** Bộ lọc thứ hai với các lựa chọn CỐ ĐỊNH (vd. trạng thái thiết bị) — không phải đọc từ máy chủ. */
+/** Bộ lọc thứ hai có các lựa chọn cố định, ví dụ trạng thái thiết bị. */
 export type MiniChoice = {
   field: string;
   allLabel: string;
   icon: ReactNode;
   label: string;
   options: { value: string; label: string }[];
-  /** Luôn là nút lọc thả xuống, kể cả khi ít lựa chọn (danh mục CSVC — trưởng nhóm 12/11/2026: dải chọn chiếm chỗ). */
+  /** Luôn là nút lọc thả xuống, kể cả khi ít lựa chọn. */
   menu?: boolean;
 };
 
 /**
- * Một cách xem của bảng. Có `groupBy` thì bảng đọc hết các dòng (một trường vài trăm dòng) và gom
- * thành NHÓM thu gọn được — như "Theo kho/phòng" của màn Thiết bị; không có thì là bảng chi tiết
- * phân trang ở máy chủ.
+ * Một cách xem của bảng. Có `groupBy` thì đọc hết các dòng và gom thành nhóm thu gọn được, không có thì phân trang
+ * ở backend.
  */
 export type MiniView = {
   key: string;
   label: string;
-  /** Rê chuột lên nút chọn: cách xem này cho xem gì. */
+  /** Gợi ý khi rê chuột lên nút chọn. */
   hint?: string;
   groupBy?: (row: any) => MiniGroup;
   lazy?: MiniLazyGroups;
-  /** Lọc thêm của cách xem này — vd. tab Cán bộ: Giáo viên (`staffType=teacher`) · Cán bộ · Tất cả. */
+  /** Lọc thêm của cách xem này, ví dụ Giáo viên (`staffType=teacher`). */
   filters?: CrudFilter[];
-  /** Bên cạnh số đếm trên dòng nhóm, tính từ các dòng của nhóm (vd. "205 HS"). */
+  /** Chữ cạnh số đếm trên dòng nhóm, tính từ các dòng của nhóm, ví dụ "205 HS". */
   summary?: (rows: any[]) => ReactNode;
-  /** Dòng tổng cuối bảng, tính từ mọi dòng (vd. "20 lớp · 830 HS"). */
+  /** Dòng tổng cuối bảng, tính từ mọi dòng, ví dụ "20 lớp · 830 HS". */
   footer?: (rows: any[]) => ReactNode;
 };
 
 /**
- * Nhóm TẢI LƯỜI: danh sách nhóm đọc từ `resource` (khối nhà, loại phòng), mỗi nhóm chỉ hỏi máy
- * chủ SỐ ĐẾM (một dòng, đọc X-Total-Count); các dòng của nhóm chỉ tải khi mở nhóm ra. Nhóm "chưa
- * gán" lọc bằng `none` — cùng quy ước của `referenceFilter` ở máy chủ. Nhóm không có dòng nào ẩn đi.
+ * Nhóm theo danh sách đọc từ `resource` (khối nhà, loại phòng), các dòng được chia vào nhóm ở trình duyệt. Nhóm
+ * không có dòng thì ẩn.
  */
 export type MiniLazyGroups = {
-  /** Trường lọc gửi lên, vd. "building.id". */
+  /** Trường dùng để chia nhóm, ví dụ "building.id". */
   field: string;
   resource: string;
-  /** Chỉ đọc nhóm của trường này (khối nhà) — loại phòng là danh mục chung thì không. */
+  /** Chỉ đọc nhóm của trường này (khối nhà). */
   bySchool?: boolean;
-  /** Lọc nhóm bằng tham số này = id trường (vd. `schoolId` của loại CSVC: loại của Sở + loại riêng của trường). */
+  /** Lọc nhóm bằng tham số này với giá trị là id trường, ví dụ `schoolId` của loại CSVC. */
   schoolParam?: string;
   noneLabel: string;
   icon?: (group: any | null) => ReactNode;
@@ -105,12 +103,8 @@ export type MiniLazyGroups = {
 const ALL = "__all__";
 
 /**
- * Bảng gọn trong khung chi tiết của màn Tổng quan: tìm kiếm, lọc theo cấp cha, nút Thêm, bấm
- * dòng mở hồ sơ, phân trang thật ở máy chủ.
- *
- * <p>`groupBy` vẽ dòng tiêu đề mỗi khi nhóm đổi (Khối 6 → 6A1…6A6, Khối 7 → …) — phân cấp ngay
- * trong bảng, không phải mở thêm màn. Nó dựa vào thứ tự máy chủ trả về, nên chỉ dùng cho resource
- * mà thứ tự mặc định đã đứng theo nhóm (lớp học: thứ tự = khối × 100 + số lớp).
+ * Bảng gọn trong màn của một trường: tìm kiếm, lọc theo cấp cha, nút Thêm, bấm dòng mở hồ sơ, phân trang ở backend.
+ * `groupBy` vẽ dòng tiêu đề mỗi khi nhóm đổi nên dữ liệu phải sắp theo nhóm (xem `sorters`).
  */
 export function MiniTable({
   resource,
@@ -129,6 +123,7 @@ export function MiniTable({
   groupSummary,
   facet,
   choice,
+  sorters,
   extraActions,
   createMenu,
   tools,
@@ -140,55 +135,53 @@ export function MiniTable({
   searchPlaceholder = "Tìm theo mã hoặc tên...",
   unit = "mục",
 }: {
-  /** Đứng ngay SAU ô tìm — ô chọn phần của tab gộp (Phòng · Khối nhà · Cơ sở), để nó không chiếm riêng một hàng. */
+  /** Đứng ngay sau ô tìm: ô chọn phần của tab gộp. */
   lead?: ReactNode;
-  /** Đứng ngay SAU ô tìm, cùng hàng công cụ — dải chọn danh sách luôn hiện sẵn (Phòng · Khối nhà · Cơ sở). Một hàng, không hai. */
+  /** Đứng ngay sau ô tìm, cùng hàng công cụ: dải chọn danh sách. */
   top?: ReactNode;
-  /**
-   * Có chữ dẫn ("Nhóm theo:") thì nút chọn cách xem dời sang cụm bên phải, cạnh nút thu gọn — để không ai đọc nó
-   * thành một ô lọc đứng cạnh ô tìm.
-   */
+  /** Có chữ này thì nút chọn cách xem chuyển thành nút có nhãn, cạnh các nút lọc. */
   viewsLabel?: string;
-  /** Mỗi mục của `createMenu` thành một nút viền riêng cạnh nút Thêm (chữ ngắn `short`), thay cho mũi tên dính liền. */
+  /** Mỗi mục của `createMenu` thành một nút riêng cạnh nút Thêm, dùng chữ ngắn `short`. */
   quickButtons?: boolean;
   searchPlaceholder?: string;
-  /** Các cách xem, vẽ thành nút chuyển ở đầu bảng (vd. Theo khối nhà · Theo loại phòng · Chi tiết). */
+  /** Các cách xem, ví dụ Theo khối nhà, Theo loại phòng, Chi tiết. */
   views?: MiniView[];
-  /** Đơn vị đếm trên dòng nhóm, vd. "phòng". */
+  /** Đơn vị đếm trên dòng nhóm, ví dụ "phòng". */
   unit?: string;
-  /** Nút thêm bên cạnh nút Thêm mới — ví dụ "Thêm nhanh". */
+  /** Nút đặt cạnh nút Thêm mới, ví dụ "Thêm nhanh". */
   extraActions?: ReactNode;
-  /** Cách thêm khác gộp vào mũi tên cạnh nút Thêm mới (vd. "Thêm nhanh nhiều khối nhà") — một nút thay vì hai. */
-  createMenu?: { label: string; /** Chữ trên nút khi `quickButtons` (vd. "Thêm nhanh"); `label` thành chú thích. */ short?: string; icon?: ReactNode; onSelect: () => void }[];
-  /** Nút phụ ở cụm bên phải, hiện với MỌI người xem được bảng (khác `extraActions` — chỉ người thêm được mới thấy). */
+  /** Các cách thêm khác, đi cùng nút Thêm mới. */
+  createMenu?: { label: string; /** Chữ trên nút khi `quickButtons`, lúc đó `label` thành chú thích. */ short?: string; icon?: ReactNode; onSelect: () => void }[];
+  /** Nút phụ bên phải, ai xem được bảng cũng thấy (khác `extraActions` chỉ hiện với người thêm được). */
   tools?: ReactNode;
   resource: string;
   /** Đường dẫn gốc của resource, ví dụ "/rooms". */
   path: string;
   filters: CrudFilter[];
   columns: MiniColumn[];
-  /** Query gắn vào trang thêm mới, để form biết đang thêm cho trường/phòng nào. */
+  /** Query gắn vào trang thêm mới, để form biết đang thêm cho trường, phòng nào. */
   createQuery?: string;
   emptyText: string;
-  /** Thêm bằng hộp thoại thay vì chuyển trang (danh mục ít trường). */
-  /** Nhận khoá của chế độ xem đang chọn — để form thêm mới mở đúng loại đang xem. */
+  /** Thêm bằng hộp thoại thay vì chuyển trang. Nhận khoá của cách xem đang chọn để mở đúng loại. */
   onCreate?: (viewKey?: string) => void;
-  /** Quyền của nút thêm tính theo resource khác (vd. thiết bị → phiếu nhập). */
+  /** Quyền của nút Thêm tính theo resource khác, ví dụ thiết bị thì theo phiếu ghi tăng. */
   createResource?: string;
-  /** Chữ trên nút thêm; là hàm thì đổi theo cách xem đang chọn (Nhân sự: Giáo viên → "Thêm giáo viên"). */
+  /** Chữ trên nút Thêm. Là hàm thì đổi theo cách xem đang chọn. */
   createLabel?: string | ((viewKey?: string) => string);
-  /** Mở chi tiết bằng hộp thoại thay vì chuyển sang trang chi tiết. */
+  /** Mở chi tiết bằng hộp thoại thay vì chuyển trang. */
   onOpen?: (row: any) => void;
   /** Xoá một dòng (hộp hỏi lại do bên gọi vẽ). Chỉ hiện khi có quyền `delete` trên resource. */
   onDelete?: (row: any) => void;
-  /** Sửa một dòng (hộp thoại) — có thì menu "⋯" cuối dòng có thêm mục Sửa, theo quyền ghi của resource. */
+  /** Sửa một dòng bằng hộp thoại. Có thì menu cuối dòng thêm mục Sửa, theo quyền ghi của resource. */
   onEdit?: (row: any) => void;
-  /** Nhóm của một dòng — dòng tiêu đề nhóm vẽ mỗi khi giá trị này đổi. */
+  /** Nhóm của một dòng. */
   groupBy?: (row: any) => MiniGroup;
-  /** Tóm tắt bên phải dòng tiêu đề nhóm, từ các dòng của nhóm trong trang. */
+  /** Tóm tắt bên phải dòng tiêu đề nhóm. */
   groupSummary?: (rows: any[]) => ReactNode;
   facet?: MiniFacet;
   choice?: MiniChoice;
+  /** Thứ tự sắp ở backend. Bảng có `groupBy` phải sắp theo nhóm để mỗi nhóm nằm liền nhau. */
+  sorters?: CrudSort[];
 }) {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
@@ -200,7 +193,7 @@ export function MiniTable({
   const view = views?.find((v) => v.key === viewKey) ?? views?.[0];
   const viewGroup = view?.groupBy;
   const lazy = view?.lazy;
-  // Nhóm MỞ sẵn, chỉ nhớ nhóm người dùng đã đóng: mở màn là thấy ngay các phòng, không phải bấm từng khối nhà.
+  // Nhóm mở sẵn, chỉ nhớ nhóm người dùng đã đóng.
   const [shut, setShut] = useState<Set<string>>(new Set());
   useEffect(() => {
     setShut(new Set());
@@ -209,8 +202,7 @@ export function MiniTable({
   const viewFilters = view?.filters ?? [];
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   useEffect(() => setPage(1), [q, facetValue, choiceValue]);
-  // Quyền đang tải thì chưa kết luận gì — trước đây "chưa có câu trả lời" bị coi là "không có quyền" và màn hiện
-  // "Bạn không có quyền xem mục này" với người CÓ quyền (mạng chậm).
+  // Quyền đang tải thì chưa kết luận, tránh báo nhầm "không có quyền xem".
   const readCheck = useCan({ resource, action: "list" });
   const mayRead = readCheck.data?.can ?? false;
   const readPending = readCheck.data == null && readCheck.isLoading !== false;
@@ -237,15 +229,15 @@ export function MiniTable({
       ...(choice && choiceValue !== ALL ? [{ field: choice.field, operator: "eq" as const, value: choiceValue }] : []),
     ],
     pagination: { currentPage: page, pageSize },
+    sorters,
     queryOptions: { enabled: mayRead && !lazy },
   });
   const rows = result?.data ?? [];
   const total = result?.total ?? 0;
   const offset = (page - 1) * pageSize;
 
-  // Tóm tắt nhóm phải tính trên CẢ nhóm, không chỉ phần rơi vào trang này — "Khối 9 · 2 lớp"
-  // ở cuối trang 1 là sai khi khối 9 có 6 lớp. Đọc một lần toàn bộ (vài trăm dòng một trường)
-  // cùng bộ lọc, chỉ khi bảng có nhóm.
+  // Tóm tắt nhóm phải tính trên cả nhóm, không chỉ phần ở trang này, nên đọc hết các dòng với cùng bộ lọc. Chỉ làm khi
+  // bảng có nhóm.
   const { result: allResult } = useList<any>({
     resource,
     filters: [
@@ -259,7 +251,7 @@ export function MiniTable({
   });
   const allRows = useMemo(() => allResult?.data ?? [], [allResult]);
 
-  // Nhóm của cách xem đang chọn, theo thứ tự xuất hiện đầu tiên — máy chủ đã xếp theo thứ tự hiển thị.
+  // Các nhóm theo thứ tự xuất hiện đầu tiên, backend đã sắp theo thứ tự hiển thị.
   const viewGroups = useMemo(() => {
     if (!viewGroup) return [];
     const map = new Map<string, { group: MiniGroup; rows: any[] }>();
@@ -278,7 +270,7 @@ export function MiniTable({
       return next;
     });
   const openRow = (row: any) => (onOpen ? onOpen(row) : navigate(`${path}/show/${row.id}`));
-  // Cột cuối: menu "⋯" Xem / Sửa như bảng Thiết bị. Bấm trong ô không mở dòng.
+  // Menu cuối dòng: Xem, Sửa, Xoá. Bấm trong ô không mở dòng.
   const actions = (row: any) => (
     <TableCell className="px-1" onClick={(e) => e.stopPropagation()}>
       <RowActions>
@@ -296,7 +288,8 @@ export function MiniTable({
   const schoolFilter = filters.find((f: any) => f.field === "school.id");
   const { result: lazyGroupsResult } = useList<any>({
     resource: lazy?.resource ?? resource,
-    // `bySchool`: nhóm của riêng trường (khối nhà); `schoolParam`: danh mục chung + phần riêng của trường (loại CSVC).
+    // `bySchool`: nhóm của riêng trường (khối nhà). `schoolParam`: danh mục chung cùng phần riêng của trường (loại
+    // CSVC).
     filters: !schoolFilter ? [] : lazy?.bySchool ? [schoolFilter]
       : lazy?.schoolParam ? [{ field: lazy.schoolParam, operator: "eq" as const, value: (schoolFilter as any).value }] : [],
     pagination: { pageSize: 200 },
@@ -308,8 +301,7 @@ export function MiniTable({
     [lazyGroupsResult],
   );
 
-  // Chế độ nhóm (khối nhà, loại): MỘT lần đọc các dòng của trường rồi chia nhóm tại đây — mỗi nhóm tự hỏi máy chủ
-  // (đếm + tải) là vài trăm yêu cầu khi có vài chục loại. Nhóm rỗng không hiện; trong nhóm hiện dần từng trang.
+  // Đọc các dòng của trường một lần rồi chia nhóm ở đây, vì mỗi nhóm tự gọi API sẽ thành hàng trăm yêu cầu.
   const lazyRows = useMemo(() => {
     const map = new Map<string, any[]>();
     if (!lazy) return map;
@@ -325,7 +317,6 @@ export function MiniTable({
   const addLabel = (typeof createLabel === "function" ? createLabel(view?.key) : createLabel) ?? "Thêm mới";
 
   const viewSwitch = views && views.length > 1 ? (
-    // Viên màu chính như mọi dải chọn khác của app.
     <Segmented label="Chế độ xem" value={view?.key ?? views[0].key} onChange={setViewKey}
       options={views.map((v) => ({ value: v.key, label: v.label, hint: v.hint }))} />
   ) : null;
@@ -341,7 +332,7 @@ export function MiniTable({
   }
 
   if (!mayRead) {
-    // Vẫn vẽ `lead`: không xem được phần này thì người dùng phải còn lối chuyển sang phần khác.
+    // Không có quyền xem phần này vẫn vẽ `lead` để chuyển sang phần khác.
     return (
       <div className="space-y-3">
         {top}
@@ -352,7 +343,7 @@ export function MiniTable({
   }
 
   return (
-    // Nằm trong khung cao cố định (`FillBox`) thì chỉ vùng dòng cuộn; trong khối thường thì cao theo nội dung.
+    // Trong khung cao cố định (`FillBox`) thì chỉ vùng dòng cuộn, còn lại cao theo nội dung.
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 sm:max-w-xs">
@@ -362,13 +353,12 @@ export function MiniTable({
         {top}
         {lead}
         {views && views.length > 1 && !viewsLabel ? viewSwitch : null}
-        {/* Mỗi điều kiện lọc một nút; hàng công cụ ở đây rộng nên nút có chữ (giá trị đang chọn), không chỉ biểu tượng. */}
         {facet ? (
           <IconFilter labeled icon={facet.icon} label={facet.label} allLabel={facet.allLabel}
             value={facetValue === ALL ? null : facetValue} onChange={(v) => setFacetValue(v ?? ALL)}
             groups={[{ items: facetOptions.map((o: any) => ({ key: String(o.id), label: o.name })) }]} />
         ) : null}
-        {/* Ít lựa chọn (≤ 3): dải chọn "Tất cả · …" nhìn là biết đang lọc gì; nhiều hơn thì nút có chữ. */}
+        {/* Từ 3 lựa chọn trở xuống dùng dải chọn, nhiều hơn dùng nút lọc. */}
         {choice && !choice.menu && choice.options.length <= 3 ? (
           <Segmented label={`Lọc theo ${choice.label}`} value={choiceValue} onChange={setChoiceValue}
             options={[{ value: ALL, label: "Tất cả", hint: choice.allLabel }, ...choice.options.map((o) => ({ value: o.value, label: o.label }))]} />
@@ -377,11 +367,9 @@ export function MiniTable({
             value={choiceValue === ALL ? null : choiceValue} onChange={(v) => setChoiceValue(v ?? ALL)}
             groups={[{ items: choice.options.map((o) => ({ key: o.value, label: o.label })) }]} />
         ) : null}
-        {/* Cách nhóm: nút có chữ (cách đang dùng), đứng cạnh nút lọc sau ô tìm. Mặc định (cách đầu tiên) thì nút không
-            báo là đang đổi. */}
+        {/* Nút chọn cách nhóm. Đang ở cách mặc định thì không đánh dấu là đã đổi. */}
         {views && views.length > 1 && viewsLabel ? (
-          // Một nút cho cả cách nhóm lẫn thu gọn / mở các nhóm (phương án A, 11/2026): nút biểu tượng thu gọn đứng
-          // riêng cạnh nút Thêm thì không rõ là gì.
+          // Nút này gồm cả chọn cách nhóm và thu gọn, mở các nhóm.
           <IconFilter labeled icon={null} label={viewsLabel} prefix={lazy || viewGroup ? "Nhóm" : undefined} value={view?.key ?? views[0].key} baseline={views[0].key}
             onChange={(v) => setViewKey(v ?? views[0].key)}
             groups={[{ items: views.map((v) => ({ key: v.key, label: v.label })) }]}
@@ -431,7 +419,6 @@ export function MiniTable({
           {mayCreate && quickButtons ? (
             <>
               {extraActions}
-              {/* Cách thêm khác là nút viền RIÊNG, đứng tách khỏi nút chính — không còn mũi tên dính liền để bấm hụt. */}
               {(createMenu ?? []).map((m) => (
                 <Tooltip key={m.label}>
                   <TooltipTrigger asChild>
@@ -451,8 +438,7 @@ export function MiniTable({
           ) : mayCreate ? (
             <>
               {extraActions}
-              {/* Nút tách đôi: MỘT dải màu chung cho cả hai nửa (nền ở khung bọc, hai nút trong suốt) — mỗi nửa tự
-                  tô gradient thì nửa phải bắt đầu lại từ màu đầu dải, thành hai màu lệch nhau. */}
+              {/* Nền gradient đặt ở khung bọc, hai nút trong suốt, để màu không bị lệch giữa hai nửa. */}
               <div className={cn("flex", createMenu?.length && "bg-brand-gradient shadow-xs overflow-hidden rounded-full")}>
                 <Button size="default" className={cn(createMenu?.length && "rounded-none bg-transparent bg-none hover:bg-white/10")}
                   onClick={() => (onCreate ? onCreate(view?.key) : navigate(`${path}/create${createQuery ?? ""}`))}>
@@ -482,8 +468,7 @@ export function MiniTable({
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto [&>[data-slot=table-container]]:overflow-visible [&_tbody_tr:last-child]:border-b rounded-lg border border-border">
-        {/* Bề rộng cột CỐ ĐỊNH (table-fixed): cột có cỡ riêng giữ cỡ, cột còn lại chia đều — lọc, đổi trang không làm
-            cột co giãn theo dòng đang hiện. Chữ dài hơn ô thì cắt "…". */}
+        {/* Độ rộng cột cố định (table-fixed) để cột không co giãn theo dòng đang hiện. Chữ dài thì cắt. */}
         <Table className="min-w-[48rem] table-fixed [&_td]:truncate">
           <TableHeader sticky>
             <TableRow>
@@ -543,8 +528,6 @@ export function MiniTable({
                   const shut = collapsed.has(group.key);
                   return (
                     <Fragment key={group.key}>
-                      {/* Cùng kiểu dòng nhóm của "Theo kho/phòng" ở màn Thiết bị: nền đậm hơn dòng con,
-                          biểu tượng màu thương hiệu, số đếm là nhãn nổi nhất. */}
                       <TableRow className={cn("hover:bg-muted/60 cursor-pointer select-none", !shut && "bg-muted hover:bg-muted/70")} onClick={() => toggle(group.key)}
                         aria-expanded={!shut} title={shut ? "Mở danh sách" : "Thu gọn"}>
                         <TableCell colSpan={columns.length + 2} className="px-3 py-2.5">
@@ -582,7 +565,7 @@ export function MiniTable({
               rows.map((row, i) => {
                 const group = groupBy?.(row);
                 const startsGroup = group && (i === 0 || groupBy!(rows[i - 1]).key !== group.key);
-                // Nhóm bắt đầu từ trang trước: dòng tiêu đề vẫn hiện để biết đang ở khối nào, ghi "(tiếp)".
+                // Nhóm bắt đầu từ trang trước thì vẫn hiện dòng tiêu đề và ghi "(tiếp)".
                 const continued = startsGroup && i === 0 && page > 1 && allRows.length > 0
                   && allRows.findIndex((r) => groupBy!(r).key === group.key) < offset;
                 return (
@@ -647,10 +630,7 @@ export function MiniTable({
   );
 }
 
-/**
- * Một nhóm tải lười: dòng tiêu đề hỏi máy chủ SỐ ĐẾM bằng một trang một dòng; các dòng của nhóm
- * chỉ tải khi mở. Nhóm đếm ra 0 thì không vẽ — "Chưa phân loại · 0 phòng" chỉ là nhiễu.
- */
+/** Một nhóm thu gọn được, các dòng hiện dần từng trang. */
 function LazyGroup({ rows, label, icon, unit, columns, open, onToggle, onOpenRow, actions }: {
   rows: any[];
   label: ReactNode;
@@ -662,7 +642,7 @@ function LazyGroup({ rows, label, icon, unit, columns, open, onToggle, onOpenRow
   onOpenRow: (row: any) => void;
   actions: (row: any) => ReactNode;
 }) {
-  // Hiện dần trong nhóm: GROUP_PAGE dòng một lần, "Xem thêm" mở tiếp — nhóm vài trăm hạng mục không đổ ra một lượt.
+  // Mỗi lần hiện GROUP_PAGE dòng, "Xem thêm" hiện tiếp.
   const [limit, setLimit] = useState(GROUP_PAGE);
   const shown = rows.slice(0, limit);
   const more = rows.length - shown.length;
@@ -707,10 +687,10 @@ function LazyGroup({ rows, label, icon, unit, columns, open, onToggle, onOpenRow
   );
 }
 
-/** Số dòng mỗi lần đọc trong một nhóm (chế độ nhóm theo khối nhà / loại). */
+/** Số dòng mỗi lần hiện trong một nhóm. */
 const GROUP_PAGE = 10;
 
-/** Một dòng của menu "⋯": chữ + biểu tượng, bấm xong đóng menu. */
+/** Một dòng của menu cuối dòng, bấm xong đóng menu. */
 function MenuItem({ icon, label, onClick, danger }: { icon: ReactNode; label: string; onClick: () => void; danger?: boolean }) {
   const menu = useRowActionsMenu();
   return (

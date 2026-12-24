@@ -1,0 +1,10 @@
+# Không đưa vào ngữ cảnh build: thư mục build của máy, cấu hình máy mình (có mật khẩu), bản sao lưu.
+build
+.gradle
+.sonar
+bin
+out
+backups
+tools
+application-local.properties
+*.log

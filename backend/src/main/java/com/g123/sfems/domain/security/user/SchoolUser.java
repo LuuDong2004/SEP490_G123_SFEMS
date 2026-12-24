@@ -17,8 +17,8 @@ import jakarta.persistence.PrimaryKeyJoinColumn;
 import jakarta.persistence.Table;
 
 /**
- * Tài khoản trường ({@link UserType#SCHOOL}) — bảng con {@code user_schools}. Trường là cột NOT NULL không đổi được:
- * phân quyền dòng, RLS và mọi "chỉ thấy trường mình" dựa vào nó. Đổi trường = tạo tài khoản mới.
+ * Tài khoản trường ({@link UserType#SCHOOL}), bảng con {@code user_schools}.
+ * Trường không đổi được sau khi tạo vì phân quyền dòng dựa vào nó, đổi trường thì tạo tài khoản mới.
  */
 @Entity
 @Table(name = "user_schools")
@@ -31,8 +31,8 @@ public class SchoolUser extends User {
     private School school;
 
     /**
-     * Phạm vi cơ sở (270): trống = cả trường; có = tài khoản chỉ thấy, chỉ sửa dữ liệu của cơ sở này. Đầu vào của
-     * phân quyền — đổi nó phải phát {@code AuthoritiesChanged.ForUser} như đổi vai.
+     * Phạm vi cơ sở: trống là cả trường, có thì tài khoản chỉ thấy và sửa dữ liệu của cơ sở này.
+     * Đổi cột này phải phát {@code AuthoritiesChanged.ForUser} như khi đổi vai.
      */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "campus_id")

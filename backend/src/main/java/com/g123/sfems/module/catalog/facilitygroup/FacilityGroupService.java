@@ -8,12 +8,14 @@ import com.g123.sfems.shared.exception.FieldValidationException;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
-/**
- * Khối CSVC. Phần chung ở {@link CatalogService}; lớp này gán cấp áp dụng. Loại CSVC phân giải một khối qua
- * {@code get(id)} của lớp này. Mã khối theo danh mục của Sở (03…09), gõ tay — không có quy tắc sinh mã.
- */
+/** Khối CSVC. Phần chung ở {@link CatalogService}, lớp này gán cấp áp dụng. Mã khối nhập tay theo danh mục của Sở. */
 @Service
 public class FacilityGroupService extends CatalogService<FacilityGroup, FacilityGroupRequest, FacilityGroupPatchRequest> {
+
+    @Override
+    protected boolean codeLocked() {
+        return true;
+    }
 
     public FacilityGroupService(FacilityGroupRepository repository, RowLevelSecurity rowLevel) {
         super(repository, rowLevel, FacilityGroup.class, FacilityGroup::new, "Khối CSVC");
@@ -41,7 +43,7 @@ public class FacilityGroupService extends CatalogService<FacilityGroup, Facility
         return true;
     }
 
-    /** Danh sách mã cấp → chuỗi lưu; mã lạ thành lỗi của ô {@code levels}. Loại CSVC dùng lại. */
+    /** Danh sách mã cấp thành chuỗi lưu, mã lạ thì báo lỗi ở ô {@code levels}. Loại CSVC dùng lại. */
     public static String levels(List<String> codes) {
         try {
             return FacilityLevels.join(codes);

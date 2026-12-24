@@ -6,34 +6,25 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/**
- * Who is making the current request, read off the validated access token.
- *
- * <p>A static accessor rather than a bean because it is a read of the thread's
- * {@link SecurityContextHolder}, not a collaborator anything should mock: the
- * alternative is threading an id through method signatures that have no other
- * reason to know about authentication.
- */
+/** Người đang gọi request hiện tại, đọc từ access token đã kiểm. */
 public final class CurrentUser {
 
     private CurrentUser() {
     }
 
-    /** The signed-in user's id, or empty on an unauthenticated request. */
+    /** Id người đang đăng nhập, rỗng khi chưa đăng nhập. */
     public static Optional<Long> id() {
         return jwt().map(Jwt::getSubject).map(subject -> {
             try {
                 return Long.valueOf(subject);
             } catch (NumberFormatException e) {
-                // A token whose subject is not a user id is not one this
-                // application issued, whatever its signature says.
+                // Token do hệ thống cấp luôn có subject là id người dùng.
                 return null;
             }
         });
     }
 
-    /** The signed-in user's username, for messages and audit text. */
-    /** Phiên đăng nhập của request hiện tại (claim {@code sid}); token cũ / token của khoá API thì rỗng. */
+    /** Phiên đăng nhập của request (claim {@code sid}), rỗng với token cũ hoặc token của khoá API. */
     public static Optional<String> sessionId() {
         return jwt().map(token -> token.getClaimAsString(JwtService.CLAIM_SESSION));
     }
@@ -42,7 +33,7 @@ public final class CurrentUser {
         return jwt().map(token -> token.getClaimAsString(JwtService.CLAIM_USERNAME));
     }
 
-    /** Loại tài khoản đọc từ token (claim {@code userType}); token cũ chưa có claim thì rỗng. */
+    /** Loại tài khoản (claim {@code userType}), rỗng với token cũ. */
     public static Optional<UserType> userType() {
         return jwt().map(token -> token.getClaimAsString(JwtService.CLAIM_USER_TYPE)).map(value -> {
             try {
@@ -53,7 +44,7 @@ public final class CurrentUser {
         });
     }
 
-    /** True when the request carries a specific permission code. */
+    /** Request có mã quyền này không. */
     public static boolean has(String permission) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null) {

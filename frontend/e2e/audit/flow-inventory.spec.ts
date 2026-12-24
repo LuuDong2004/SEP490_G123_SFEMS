@@ -5,8 +5,8 @@ import { API, Recorder, apiLogin, call, shot, toastText, uiLogin, watch } from "
 import { bell, idFromUrl, loaded, main, voucherState } from "./ui";
 
 /**
- * Luồng kiểm kê đầu – cuối qua giao diện (KK-01 → KK-06, KK-02 phía Sở), kèm kiểm tra khoá số liệu (KK-05).
- * GHI dữ liệu thử "E2E-AUDIT". Trường thử: THPT An Lạc (thpt.canbo / thpt.hieutruong).
+ * Luồng kiểm kê từ đầu đến cuối qua giao diện (KK-01 đến KK-06), kèm kiểm tra khoá số liệu khi đang kiểm kê (KK-05).
+ * Có ghi dữ liệu thử "E2E-AUDIT". Trường thử là tài khoản `thptCanbo`, `thptHieuTruong`.
  */
 test.describe.configure({ mode: "serial" });
 test.use({ viewport: { width: 1600, height: 900 } });
@@ -14,43 +14,50 @@ const rec = new Recorder("flow-inventory");
 const ctx: { title: string; cutoff: string; sessionId?: number; missingCode?: string } = { title: `E2E-AUDIT đợt ${Date.now() % 100000}`, cutoff: `${String(1 + (Date.now() % 28)).padStart(2, "0")}/${String(1 + (Math.floor(Date.now() / 28) % 12)).padStart(2, "0")}/2027` };
 test.afterAll(() => rec.flush());
 
-test("K1 chuyên viên Sở phát động đợt kiểm kê, kiểm validate form (KK-01)", async ({ page }) => {
+test("K1 chuyên viên Sở phát động đợt kiểm kê, kiểm validate form (KK-01)", async ({ page, request }) => {
   const w = watch(page);
   await uiLogin(page, "soChuyenVien");
   await page.goto("/inventory-campaigns/create");
   const dlg = page.locator('[role="dialog"]').last();
-  await dlg.getByRole("button", { name: "Phát động" }).click();
+  await dlg.getByRole("button", { name: "Lưu nháp" }).click();
   const empty = await dlg.locator("[data-slot=form-message]").allInnerTexts();
   rec.check("K1:required", "Validate", "Để trống tên đợt / hạn nộp thì báo dưới ô", empty.length >= 2, "medium", "≥ 2 lỗi dưới ô", empty.join(" · ") || "không báo", { role: "soChuyenVien" });
   await dlg.locator("input[name=title]").fill(ctx.title);
   await dlg.locator("input[name=cutoffDate]").fill("20/11/2026");
   await dlg.locator("input[name=deadline]").fill("10/11/2026");
   await page.keyboard.press("Tab");
-  await dlg.getByRole("button", { name: "Phát động" }).click();
+  await dlg.getByRole("button", { name: "Lưu nháp" }).click();
   const order = await dlg.innerText();
-  rec.check("K1:date-order", "Validate", "Hạn nộp trước ngày chốt số liệu thì chặn", /không được trước ngày chốt/i.test(order), "medium", "chặn, nói rõ lý do", /không được trước ngày chốt/i.test(order) ? "chặn: Hạn nộp không được trước ngày chốt số liệu" : "không chặn", { role: "soChuyenVien" });
+  rec.check("K1:date-order", "Validate", "Hạn nộp trước ngày chốt số liệu thì chặn", /không được trước ngày (chốt|hiệu lực)/i.test(order), "medium", "chặn, nói rõ lý do", /không được trước ngày chốt/i.test(order) ? "chặn: Hạn nộp không được trước ngày chốt số liệu" : "không chặn", { role: "soChuyenVien" });
   const posts: number[] = [];
   page.on("response", (r) => { if (r.request().method() === "POST" && /inventory_campaigns$/.test(r.url())) posts.push(r.status()); });
   await dlg.locator("input[name=title]").fill("     ");
   await dlg.locator("input[name=deadline]").fill("30/11/2026");
   await page.keyboard.press("Tab");
-  await dlg.getByRole("button", { name: "Phát động" }).click();
+  await dlg.getByRole("button", { name: "Lưu nháp" }).click();
   await page.waitForTimeout(1200);
   const blankToast = await page.locator("[data-sonner-toast]").allInnerTexts();
   rec.check("K1:blank-title-client", "Validate", "Tên chỉ toàn dấu cách bị chặn ngay ở form (không cần gọi máy chủ)", posts.length === 0, "low", "chặn ở form", posts.length ? `form cho gửi, máy chủ trả ${posts[0]}: ${blankToast.join(" / ").replace(/\s+/g, " ")}` : "chặn ở form", { role: "soChuyenVien" });
   rec.check("K1:tech-code", "UI/UX", "Thông báo lỗi không lộ mã kỹ thuật cho người dùng", !/mã \d{3}/.test(blankToast.join(" ")), "low", "không có '(mã 422)'", blankToast.join(" / ").replace(/\s+/g, " ") || "-", { role: "soChuyenVien" });
-  // Luật: mỗi cơ quan một đợt đang mở cho cùng ngày chốt (đợt 20/11/2026 đã mở ở lần chạy tay).
+  // Mỗi cơ quan chỉ có một đợt đang mở cho cùng ngày chốt số liệu.
   const dupResp = page.waitForResponse((r) => r.request().method() === "POST" && /inventory_campaigns$/.test(r.url()));
   await dlg.locator("input[name=title]").fill(ctx.title);
-  await dlg.getByRole("button", { name: "Phát động" }).click();
+  await dlg.getByRole("button", { name: "Lưu nháp" }).click();
   const dup = await (await dupResp).text();
   rec.check("K1:one-open", "Validate", "Không mở hai đợt trùng ngày chốt số liệu", /đã có một đợt kiểm kê đang mở/.test(dup) || !/20\/11/.test(dup), "medium", "chặn", dup.match(/"message":"([^"]+)/)?.[1] ?? dup.slice(0, 120), { role: "soChuyenVien" });
   const okResp = page.waitForResponse((r) => r.request().method() === "POST" && /inventory_campaigns$/.test(r.url()));
   await dlg.locator("input[name=cutoffDate]").fill(ctx.cutoff);
   await dlg.locator("input[name=deadline]").fill("31/12/2027");
   await page.keyboard.press("Tab");
-  await dlg.getByRole("button", { name: "Phát động" }).click();
-  const created = (await okResp).status();
+  await dlg.getByRole("button", { name: "Lưu nháp" }).click();
+  const okR = await okResp;
+  const created = okR.status();
+  // Đợt kiểm kê phải được lãnh đạo Sở duyệt thì mới tới các trường.
+  const campaignId = ((await okR.json().catch(() => ({}))) as any)?.id;
+  if (campaignId) {
+    await call(request, await apiLogin(request, "soChuyenVien"), "POST", `inventory_campaigns/${campaignId}/submit`, {});
+    await call(request, await apiLogin(request, "soLanhDao"), "POST", `inventory_campaigns/${campaignId}/approve`, { note: null });
+  }
   const t = await toastText(page);
   rec.check("K1:launch", "Luồng kiểm kê", "Phát động đợt kiểm kê", created === 201, "critical", "Đã thêm đợt kiểm kê", t, { role: "soChuyenVien", evidence: await shot(page, "K1-campaign") });
   rec.check("K1:clean", "Lỗi kỹ thuật", "Không lỗi JS / API ở K1 (trừ 422 cố ý)", !w.js.length && !w.api.length, "high", "sạch", [...w.js, ...w.api].join(" | ") || "sạch");
@@ -68,7 +75,7 @@ test("K2 cán bộ trường nhận thông báo, lập phiếu kiểm kê theo �
   const defaultMode = (await m.innerText()).includes("Trường tự kiểm kê");
   const sOpen = await apiLogin(request, "thptCanbo");
   const camps = await call(request, sOpen, "GET", "inventory_campaigns?_start=0&_end=50");
-  const openCount = Array.isArray(camps.body) ? camps.body.filter((c: any) => !c.closed).length : 0;
+  const openCount = Array.isArray(camps.body) ? camps.body.filter((c: any) => c.status === "APPROVED").length : 0;
   rec.check("K2:default-campaign", "UI/UX", "Sở mở đúng một đợt thì form chọn sẵn đợt đó", openCount !== 1 || !defaultMode, "low",
     "chọn sẵn khi chỉ có một đợt mở", `${openCount} đợt đang mở · ${defaultMode ? "mặc định 'Trường tự kiểm kê'" : "đã chọn sẵn đợt"}`, { role: "thptCanbo" });
   await m.getByRole("button", { name: /^Đợt của Sở/ }).click();
@@ -85,7 +92,7 @@ test("K2 cán bộ trường nhận thông báo, lập phiếu kiểm kê theo �
   const total = Number(((await m.innerText()).match(/Tất cả\s*\n?\s*(\d+)/) ?? [])[1] ?? 0);
   rec.check("K2:snapshot", "Luồng kiểm kê", "Lưu phiếu thì chụp danh sách thiết bị cần kiểm", total > 0, "critical", "> 0 dòng", `${total} dòng`, { role: "thptCanbo" });
 
-  // KK-05: trong lúc kiểm kê, phiếu ghi tăng của trường bị chặn ở bước trình.
+  // KK-05: trường đang kiểm kê thì không trình được phiếu ghi tăng.
   const s = await apiLogin(request, "thptCanbo");
   const drafts = await call(request, s, "GET", "equipment_intakes?status=DRAFT&_start=0&_end=1");
   if (Array.isArray(drafts.body) && drafts.body[0]) {
@@ -141,7 +148,7 @@ test("K3 hiệu trưởng duyệt biên bản; Sở xem tiến độ (KK-06, KK-
   await main(page).locator("tbody tr", { hasText: ctx.title }).first().click();
   await main(page).getByText(/Đã duyệt biên bản/).first().waitFor({ timeout: 20_000 }).catch(() => {});
   await loaded(page);
-  // Đợt của Sở phủ cả trăm trường, bảng phân trang: lọc theo tên trường trước khi đọc.
+  // Đợt của Sở có nhiều trường và bảng phân trang, nên lọc theo tên trường trước khi đọc.
   await main(page).getByLabel("Tìm trường").fill("THPT An Lạc").catch(() => {});
   await page.waitForTimeout(800);
   const prog = (await main(page).innerText()).replace(/\s+/g, " ");

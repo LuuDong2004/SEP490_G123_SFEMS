@@ -1,15 +1,18 @@
 import { useCan, useGetIdentity, useNotification } from "@refinedev/core";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileSpreadsheet, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { kyInstance, DOWNLOAD_TIMEOUT } from "@/shared/api/data";
+import { DataTablePagination } from "@/shared/components/data-table/data-table-pagination";
 import { TableEmpty } from "@/shared/components/data-table/table-empty";
 import { FillBox } from "@/shared/components/layout/fill-box";
 import { ConfirmContent } from "@/shared/components/confirm/confirm-content";
-import { PrintButton, PrintSheet } from "@/shared/components/print/print-sheet";
+import { PrintSheet } from "@/shared/components/print/print-sheet";
 import { ListView, ListViewHeader } from "@/shared/components/views/list-view";
+import { usePersistentState } from "@/shared/hooks/use-persistent-state";
+import { useSettled } from "@/shared/hooks/use-settled";
 import { errorMessage } from "@/shared/lib/api-error";
 import { formatDateTime, formatPlainDate } from "@/shared/lib/format";
 import { safeDownloadName } from "@/shared/lib/download-filename";
@@ -33,7 +36,7 @@ type Column = { key: string; label: string; type: string };
 type Snapshot = SnapshotRow & { columns: Column[]; rows: Record<string, unknown>[] };
 
 const number = new Intl.NumberFormat("vi-VN", { useGrouping: false });
-// Số đếm, số lượng không có dấu ngăn nghìn (trưởng nhóm 24/11/2026). Tiền vẫn có: 2.500.000.000 đ dễ đọc hơn 2500000000.
+// Số đếm, số lượng không có dấu ngăn nghìn, tiền thì có.
 const money = new Intl.NumberFormat("vi-VN");
 const cell = (v: unknown, type: string) => {
   if (v == null || v === "") return "";
@@ -45,8 +48,8 @@ const cell = (v: unknown, type: string) => {
 const LEVEL_LABELS: Record<string, string> = { CITY: "Cấp Sở", BODY: "Cơ quan quản lý", SCHOOL: "Trường" };
 
 /**
- * Hộp "Lưu bản số liệu" của màn báo cáo (mở từ menu ⚙): chụp lại số liệu đúng lúc lập, với đúng bộ lọc đang
- * xem, kèm ghi chú (vd "Nộp Sở quý III"). Bản lưu không sửa được — mở lại ở "Báo cáo đã lưu".
+ * Hộp "Lưu bản số liệu" của màn báo cáo: lưu số liệu hiện tại với bộ lọc đang xem, kèm ghi chú.
+ * Bản lưu không sửa được, xem lại ở "Báo cáo đã lưu".
  */
 export function SaveSnapshotDialog({ name, params, open, onOpenChange: setOpen }: {
   name: string;
@@ -71,7 +74,7 @@ export function SaveSnapshotDialog({ name, params, open, onOpenChange: setOpen }
       await queryClient.invalidateQueries({ queryKey: ["report_snapshots"] });
       setOpen(false);
       notify?.({ type: "success", message: `Đã lưu bản báo cáo (${number.format(r.rowCount)} dòng)` });
-      navigate(`/report-snapshots/show/${r.id}`);
+      void navigate(`/report-snapshots/show/${r.id}`);
     } catch (error) {
       notify?.({ type: "error", message: await errorMessage(error) });
     } finally {
@@ -99,14 +102,25 @@ export function SaveSnapshotDialog({ name, params, open, onOpenChange: setOpen }
   );
 }
 
-/** Danh sách báo cáo đã lưu mà người xem được phép thấy (theo nơi lập). */
+/** Màn danh sách báo cáo đã lưu mà người xem được phép thấy. */
 export const ReportSnapshotList = () => {
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePersistentState<number>("reportSnapshots.pageSize", 20, "local");
+  const needle = useSettled(q.trim(), 300);
+  useEffect(() => setPage(1), [needle, pageSize]);
   const { data, isLoading } = useQuery({
-    queryKey: ["report_snapshots", q],
-    queryFn: ({ signal }) => kyInstance.get("report_snapshots", { signal,  searchParams: { _start: "0", _end: "100", ...(q.trim() ? { q: q.trim() } : {}) } }).json<SnapshotRow[]>(),
+    queryKey: ["report_snapshots", "list", needle, page, pageSize],
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => {
+      const res = await kyInstance.get("report_snapshots", { signal,
+        searchParams: { _start: String((page - 1) * pageSize), _end: String(page * pageSize), ...(needle ? { q: needle } : {}) } });
+      return { rows: await res.json<SnapshotRow[]>(), total: Number(res.headers.get("X-Total-Count") ?? 0) };
+    },
   });
-  const rows = data ?? [];
+  const rows = data?.rows ?? [];
+  const total = data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   return (
     <ListView>
       <ListViewHeader canCreate={false} />
@@ -134,9 +148,9 @@ export const ReportSnapshotList = () => {
                     <Link to={`/report-snapshots/show/${r.id}`} className="font-medium hover:underline">{r.title}</Link>
                     {r.subtitle ? <div className="text-muted-foreground text-xs">{r.subtitle}</div> : null}
                   </TableCell>
-                  <TableCell>{r.note ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                  <TableCell>{r.note ?? <span className="text-muted-foreground">Không có ghi chú</span>}</TableCell>
                   <TableCell>
-                    {r.createdByName ?? "—"}
+                    {r.createdByName ?? <span className="text-muted-foreground">Không rõ</span>}
                     <Badge variant="outline" className="ms-1.5">{LEVEL_LABELS[r.level] ?? r.level}</Badge>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{number.format(r.rowCount)}</TableCell>
@@ -145,13 +159,19 @@ export const ReportSnapshotList = () => {
             </TableBody>
           </Table>
           </div>
+          {total > 10 ? (
+            <div className="-mx-4 -mb-4 shrink-0 border-t px-3 py-1.5">
+              <DataTablePagination currentPage={page} pageCount={pageCount} setCurrentPage={setPage} pageSize={pageSize}
+                setPageSize={setPageSize} total={total} pageSizeLabel="Số bản mỗi trang" />
+            </div>
+          ) : null}
       </Card>
       </FillBox>
     </ListView>
   );
 };
 
-/** Một bản đã lưu: đúng số liệu lúc lưu, In / Xuất Excel không tính lại. */
+/** Màn xem một bản đã lưu. In, xuất Excel dùng số liệu lúc lưu, không tính lại. */
 export const ReportSnapshotShow = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -173,7 +193,7 @@ export const ReportSnapshotShow = () => {
       await kyInstance.delete(`report_snapshots/${id}`).json();
       await queryClient.invalidateQueries({ queryKey: ["report_snapshots"] });
       notify?.({ type: "success", message: "Đã xoá bản lưu" });
-      navigate("/report-snapshots");
+      void navigate("/report-snapshots");
     } catch (error) {
       notify?.({ type: "error", message: await errorMessage(error) });
     }
@@ -187,7 +207,6 @@ export const ReportSnapshotShow = () => {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               {mayExport ? <Button type="button" variant="outline" disabled={!s} onClick={() => void exportXlsx()}><FileSpreadsheet />Xuất Excel</Button> : null}
-              <PrintButton />
               {s && me && s.createdById === me.id ? (
                 <Button type="button" variant="ghost" onClick={() => setRemoving(true)}><Trash2 />Xoá bản lưu</Button>
               ) : null}
@@ -203,7 +222,7 @@ export const ReportSnapshotShow = () => {
             <div>
               <h2 className="text-lg font-semibold">{s.title}</h2>
               <p className="text-muted-foreground text-sm">
-                {s.subtitle ? `${s.subtitle} · ` : ""}Lưu lúc {formatDateTime(s.createdAt)} bởi {s.createdByName ?? "—"}
+                {s.subtitle ? `${s.subtitle} · ` : ""}Lưu lúc {formatDateTime(s.createdAt)} bởi {s.createdByName ?? "người dùng không rõ"}
                 {s.note ? <> · <span className="text-foreground">{s.note}</span></> : null}
               </p>
             </div>

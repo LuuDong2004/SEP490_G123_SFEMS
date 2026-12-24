@@ -10,28 +10,29 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Vai loại nào mang được quyền nào — MỘT luật cho màn Vai trò, dịch vụ vai và test (Báo cáo 3 mục 4.4).
+ * Vai loại nào được mang quyền nào, dùng chung cho màn Vai trò, {@code RoleService} và test.
  *
- * <p>Vai chỉ mang được quyền mà cổng của loại tài khoản đó mở ({@link PortalRoutes}): quyền cổng không mở thì tích vào
- * cũng không có tác dụng, nên không cho tích. Hệ quả: vai quản trị chỉ xem, xuất dữ liệu nghiệp vụ — khoá cứng, không
- * chỉ là cấu hình ban đầu. CSDL giữ cùng luật cho vai quản trị bằng trigger {@code role_permission_fits} (289).
+ * <p>Vai chỉ mang được quyền mà cổng của loại tài khoản đó mở ({@link PortalRoutes}). Vì vậy vai quản trị chỉ xem và xuất
+ * được dữ liệu nghiệp vụ. CSDL giữ cùng luật cho vai quản trị bằng trigger {@code role_permission_fits}.
  */
 public final class PermissionGrants {
 
     private static final Set<String> READ_ACTIONS = Set.of("read", "export");
 
-    /** Quyền đặt tên khác đoạn đường dẫn gác nó. */
+    /** Mã quyền có tên khác đoạn đường dẫn API của nó. */
     private static final Map<String, String> SEGMENT = Map.of("staff_accounts", "staff");
 
-    /** Xác nhận, chốt năm học là việc của lãnh đạo trường: cổng Admin và Sở mở hồ sơ năm học nhưng không mở bước này. */
+    /** Chốt năm học là việc của lãnh đạo trường. Cổng quản trị và Sở cũng mở hồ sơ năm học nên phải chặn riêng ở đây. */
     private static final Set<String> SCHOOL_ONLY = Set.of("school_year_profiles:confirm");
 
-    /** Phiếu có bước duyệt: một vai không vừa lập vừa duyệt cùng loại phiếu (GBR-07). */
+    /**
+     * Phiếu mà một vai không được vừa lập vừa duyệt. Kế hoạch mua sắm không nằm trong luật này: lãnh đạo Sở được vừa lập vừa
+     * duyệt kế hoạch.
+     */
     private static final Map<String, String> VOUCHERS = Map.of(
             "equipment_intakes", "Phiếu ghi tăng",
             "inventory_sessions", "Phiếu kiểm kê",
-            "purchase_proposals", "Đề xuất mua sắm",
-            "procurement_plans", "Kế hoạch mua sắm");
+            "purchase_proposals", "Đề xuất mua sắm");
 
     private PermissionGrants() {
     }
@@ -53,7 +54,7 @@ public final class PermissionGrants {
         return Arrays.stream(Portal.values()).anyMatch(p -> p.userType() == roleType && open.contains(p));
     }
 
-    /** Tên các loại phiếu mà bộ quyền này vừa lập vừa duyệt; rỗng là hợp lệ. */
+    /** Tên các loại phiếu mà bộ quyền này vừa lập vừa duyệt. Rỗng là hợp lệ. */
     public static List<String> selfApproving(Set<String> codes) {
         return VOUCHERS.entrySet().stream()
                 .filter(v -> codes.contains(v.getKey() + ":write") && codes.contains(v.getKey() + ":approve"))

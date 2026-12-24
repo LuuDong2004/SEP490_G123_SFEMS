@@ -13,10 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code /api/staff/{id}/account} — tài khoản đăng nhập của một cán bộ. Mã quyền riêng
- * {@code staff_accounts:write} (091), không phải {@code users:write}: xem {@link StaffAccountService}.
- */
+/** API tài khoản đăng nhập của một cán bộ {@code /api/staff/{id}/account}, xem {@link StaffAccountService}. */
 @RestController
 @RequestMapping("/api/staff/{id}/account")
 @PreAuthorize("hasAuthority('staff_accounts:write')")
@@ -31,27 +28,27 @@ public class StaffAccountController {
     public record CreateRequest(
             @Text(value = FieldRule.USERNAME, label = "Tên đăng nhập") String username,
             @Text(value = FieldRule.CODE, label = "Vai trò") String role,
-            /** Phạm vi: vắng / {@code {"id": null}} = cả trường. */
+            /** Cơ sở của tài khoản, để trống là cả trường. */
             IdRef campus) {
     }
 
     public record StatusRequest(boolean active) {
     }
 
-    /** Cấp tài khoản — trả về tên đăng nhập và mật khẩu tạm (chỉ lần này). */
+    /** Cấp tài khoản. Mật khẩu tạm chỉ trả về lần này. */
     @PostMapping
     public Issued create(@PathVariable Long id, @Valid @RequestBody(required = false) CreateRequest request) {
         return accounts.create(id, request == null ? null : request.username(), request == null ? null : request.role(),
                 request == null || request.campus() == null ? null : request.campus().id());
     }
 
-    /** Đặt lại mật khẩu — mật khẩu tạm mới, mọi phiên đang mở của tài khoản bị đăng xuất. */
+    /** Đặt lại mật khẩu, mọi phiên đang mở của tài khoản bị đăng xuất. */
     @PostMapping("/password")
     public Issued resetPassword(@PathVariable Long id) {
         return accounts.resetPassword(id);
     }
 
-    /** Khoá / mở lại tài khoản. */
+    /** Khoá hoặc mở lại tài khoản. */
     @PostMapping("/status")
     public Map<String, Boolean> setStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest request) {
         accounts.setActive(id, request.active());

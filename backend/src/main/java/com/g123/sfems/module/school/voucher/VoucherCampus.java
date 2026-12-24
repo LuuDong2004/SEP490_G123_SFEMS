@@ -2,6 +2,7 @@ package com.g123.sfems.module.school.voucher;
 
 import com.g123.sfems.domain.organization.School;
 import com.g123.sfems.domain.school.equipment.Equipment;
+import com.g123.sfems.domain.school.facility.Campus;
 import com.g123.sfems.domain.school.facility.Room;
 import com.g123.sfems.domain.school.voucher.SchoolVoucher;
 import com.g123.sfems.module.school.facility.CampusScope;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import org.hibernate.Hibernate;
 import org.springframework.data.jpa.domain.Specification;
@@ -35,14 +37,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.ReflectionUtils;
 
 /**
- * Phạm vi CƠ SỞ của phiếu (267, giai đoạn 2) — MỘT luật cho mọi loại phiếu và phiếu ghi tăng. Phiếu "chạm" một cơ sở
- * khi phòng ở đầu phiếu, thiết bị ở đầu phiếu, hoặc BẤT KỲ dòng nào (phòng của dòng, thiết bị của dòng theo phòng hiện
- * tại) thuộc cơ sở đó — phiếu có thiết bị của hai cơ sở thì cán bộ cả hai cơ sở cùng thấy. Phiếu không phòng, không
- * thiết bị (đề xuất mua sắm) thuộc cơ sở chính. Thiết bị chưa có phòng thuộc cơ sở chính.
+ * Phạm vi cơ sở của phiếu, dùng chung cho mọi loại phiếu. Phiếu thuộc một cơ sở khi phòng, thiết bị hoặc cơ sở
+ * ghi trên đầu phiếu hay trên dòng bất kỳ thuộc cơ sở đó, nên một phiếu có thể thuộc nhiều cơ sở.
+ * Phiếu không trỏ tới phòng hay thiết bị nào thì thuộc cơ sở chính.
  *
- * <p>Mỗi loại phiếu chỉ khai HÌNH DẠNG ({@link Shape}: thuộc tính phòng / thiết bị ở đầu phiếu, các tập dòng và
- * phòng / thiết bị trên dòng); từ đó dựng cả vế lọc (EXISTS tương quan — không join nhân dòng, {@code X-Total-Count}
- * đúng) lẫn kiểm ghi trong bộ nhớ. Tài khoản không bị giới hạn: không lọc gì.
+ * <p>Mỗi loại phiếu chỉ khai {@link Shape}, từ đó dựng cả bộ lọc danh sách và phép kiểm khi ghi.
  */
 @Component
 public class VoucherCampus {
@@ -51,14 +50,18 @@ public class VoucherCampus {
     public record Line(String collection, List<String> rooms, List<String> equipment) {
     }
 
-    /** Hình dạng của một loại phiếu. */
-    public record Shape(List<String> rooms, List<String> equipment, List<Line> lines) {
+    /** Các thuộc tính dùng để xác định cơ sở của một loại phiếu. {@code campuses} là thuộc tính cơ sở ở đầu phiếu. */
+    public record Shape(List<String> rooms, List<String> equipment, List<Line> lines, List<String> campuses) {
 
-        /** Mặc định: dòng {@code lines} trỏ tới thiết bị ({@code VoucherEquipmentLine}). */
-        public static final Shape LINES = new Shape(List.of(), List.of(),
+        public Shape(List<String> rooms, List<String> equipment, List<Line> lines) {
+            this(rooms, equipment, lines, List.of());
+        }
+
+        /** Mặc định: các dòng {@code lines} trỏ tới thiết bị. */
+        public static final Shape EQUIPMENT_LINES = new Shape(List.of(), List.of(),
                 List.of(new Line("lines", List.of(), List.of("equipment"))));
 
-        /** Không phòng, không thiết bị — luôn thuộc cơ sở chính. */
+        /** Phiếu không có phòng và thiết bị, luôn thuộc cơ sở chính. */
         public static final Shape NONE = new Shape(List.of(), List.of(), List.of());
 
         public static Shape of(List<String> rooms, List<String> equipment, Line... lines) {
@@ -73,19 +76,65 @@ public class VoucherCampus {
     private final CampusScope campus;
     private final RowLevelPrincipalResolver principals;
 
+    /** Shape theo loại phiếu, dùng cho {@link #touchedCampuses}. */
+    private final Map<Class<?>, Shape> shapes = new ConcurrentHashMap<>();
+
     public VoucherCampus(CampusScope campus, RowLevelPrincipalResolver principals) {
         this.campus = campus;
         this.principals = principals;
     }
 
-    /** Cơ sở mà người gọi bị giới hạn trong ({@code null} = không giới hạn). */
+    /** Cơ sở mà người gọi bị giới hạn, null là không giới hạn. */
     public Long pinnedCampus() {
         return campus.pinnedCampusId();
     }
 
-    // ------------------------------------------------------------------ đọc
+    /** Service của mỗi loại phiếu gọi một lần lúc khởi động. */
+    public void register(Class<? extends SchoolVoucher> type, Shape shape) {
+        shapes.put(type, shape);
+    }
 
-    /** Phiếu chạm cơ sở của người gọi; người gọi không bị giới hạn thì không lọc. */
+    /** Các cơ sở mà phiếu thuộc về, cùng luật với bộ lọc. Trường chưa khai cơ sở nào thì rỗng. */
+    public Set<Long> touchedCampuses(SchoolVoucher voucher) {
+        Shape shape = shapes.getOrDefault(Hibernate.getClass(voucher), Shape.EQUIPMENT_LINES);
+        Long school = voucher.getSchool() == null ? null : voucher.getSchool().getId();
+        Set<Long> out = new HashSet<>();
+        for (Anchor a : anchors(shape, voucher)) {
+            if (Objects.equals(a.schoolId(), school) && a.campusId() != null) {
+                out.add(a.campusId());
+            }
+        }
+        if (out.isEmpty()) {
+            Long main = campus.mainCampusOf(voucher.getSchool());
+            if (main != null) {
+                out.add(main);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Phiếu chỉ thuộc cơ sở của người gọi, dùng cho danh sách chờ duyệt của lãnh đạo một cơ sở.
+     * Phiếu thuộc nhiều cơ sở do lãnh đạo cả trường duyệt.
+     */
+    public <V> Specification<V> solelyPinned(Shape shape) {
+        return (root, query, cb) -> {
+            Long pinned = campus.pinnedCampusId();
+            if (pinned == null) {
+                return null;
+            }
+            List<Predicate> all = new ArrayList<>();
+            all.add(touches(shape, root, query, cb, pinned));
+            for (CampusLabel other : campus.activeCampuses(campus.schoolOfCampus(pinned))) {
+                if (!Objects.equals(other.id(), pinned)) {
+                    all.add(cb.not(touches(shape, root, query, cb, other.id())));
+                }
+            }
+            return cb.and(all.toArray(Predicate[]::new));
+        };
+    }
+
+    /** Lọc phiếu theo cơ sở của người gọi. Người gọi không bị giới hạn thì không lọc. */
     public <V> Specification<V> pinned(Shape shape) {
         return (root, query, cb) -> {
             Long pinned = campus.pinnedCampusId();
@@ -93,15 +142,12 @@ public class VoucherCampus {
         };
     }
 
-    /** Phiếu chạm cơ sở {@code campusId}. */
+    /** Lọc phiếu theo cơ sở {@code campusId}. */
     public <V> Specification<V> inCampus(Shape shape, long campusId) {
         return (root, query, cb) -> touches(shape, root, query, cb, campusId);
     }
 
-    /**
-     * Bộ lọc {@code campus=<id>} của danh sách. Áp CÙNG phạm vi của người gọi (không thay nó), nên tài khoản bị giới
-     * hạn gửi cơ sở khác chỉ nhận danh sách rỗng hoặc phiếu chạm cả hai.
-     */
+    /** Bộ lọc {@code campus=<id>} của danh sách. Dùng kèm {@link #pinned} nên không nới được phạm vi người gọi. */
     public <V> Specification<V> filter(Shape shape, ListParams params) {
         List<Specification<V>> specs = new ArrayList<>();
         for (ListParams.Criterion criterion : params.filters()) {
@@ -117,10 +163,7 @@ public class VoucherCampus {
         return Specification.allOf(specs);
     }
 
-    /**
-     * Nhãn Cơ sở của từng phiếu trên một trang danh sách — chỉ cho tài khoản một trường, không bị giới hạn, trường có
-     * từ hai cơ sở; còn lại trả rỗng. Mỗi cơ sở một truy vấn {@code id IN (trang) AND chạm cơ sở} — cùng luật lọc.
-     */
+    /** Nhãn cơ sở của các phiếu trên một trang. Chỉ có khi người xem thuộc cả trường và trường có từ hai cơ sở. */
     public <V extends SchoolVoucher> Map<Long, List<CampusLabel>> labels(Shape shape, List<Long> ids,
             Function<Specification<V>, List<V>> finder) {
         RowLevelPrincipal principal = principals.current().orElse(null);
@@ -142,9 +185,7 @@ public class VoucherCampus {
         return out;
     }
 
-    // ------------------------------------------------------------------ ghi
-
-    /** Khoá các phòng / thiết bị phiếu đang trỏ tới — chụp TRƯỚC khi sửa, để chỉ kiểm cái mới thêm. */
+    /** Các phòng, thiết bị phiếu đang trỏ tới. Lấy trước khi sửa để sau đó chỉ kiểm phần mới thêm. */
     public Set<String> anchorKeys(Shape shape, SchoolVoucher voucher) {
         if (campus.pinnedCampusId() == null) {
             return Set.of();
@@ -157,9 +198,8 @@ public class VoucherCampus {
     }
 
     /**
-     * Kiểm ghi của tài khoản bị giới hạn (422): mọi phòng / thiết bị MỚI thêm (không có trong {@code before}) của trường
-     * mình phải thuộc cơ sở mình, và sau khi lưu phiếu phải còn chạm cơ sở mình (không thì người lập không thấy lại
-     * phiếu vừa lưu).
+     * Kiểm khi tài khoản một cơ sở ghi phiếu: phòng, thiết bị mới thêm phải thuộc cơ sở của mình,
+     * và phiếu sau khi lưu vẫn phải thuộc cơ sở đó để người lập còn thấy.
      */
     public void requireWritable(Shape shape, SchoolVoucher voucher, Set<String> before) {
         Long pinned = campus.pinnedCampusId();
@@ -184,7 +224,7 @@ public class VoucherCampus {
             return;
         }
         if (campus.isMainCampus(pinned)) {
-            // Cơ sở chính nhận phiếu không trỏ tới phòng / thiết bị nào.
+            // Phiếu không trỏ tới phòng hay thiết bị nào thì thuộc cơ sở chính.
             boolean ownSchool = voucher.getSchool() != null && Objects.equals(voucher.getSchool().getId(), school);
             if (ownSchool && !anchored) {
                 return;
@@ -193,14 +233,15 @@ public class VoucherCampus {
         throw new FieldValidationException("lines", NOT_MINE);
     }
 
-    // ------------------------------------------------------------------ dựng predicate
-
     private <V> Predicate touches(Shape shape, Root<V> root, CriteriaQuery<?> query, CriteriaBuilder cb,
             long campusId) {
         Set<Long> rooms = campus.roomIdsOf(campusId);
         Long school = campus.schoolOfCampus(campusId);
         boolean main = campus.isMainCampus(campusId);
         List<Predicate> any = new ArrayList<>();
+        for (String attr : shape.campuses()) {
+            any.add(cb.equal(root.get(attr).get("id"), campusId));
+        }
         for (String attr : shape.rooms()) {
             any.add(roomIn(root.get(attr), rooms, cb));
         }
@@ -235,11 +276,14 @@ public class VoucherCampus {
         return cb.or(any.toArray(Predicate[]::new));
     }
 
-    /** Phiếu của trường {@code school} không trỏ tới phòng, thiết bị nào — thuộc cơ sở chính. */
+    /** Phiếu của trường không trỏ tới phòng, thiết bị nào, tức là thuộc cơ sở chính. */
     private <V> Predicate noAnchor(Shape shape, Root<V> root, CriteriaQuery<?> query, CriteriaBuilder cb,
             Long school) {
         List<Predicate> none = new ArrayList<>();
         none.add(cb.equal(root.get("school").get("id"), school));
+        for (String attr : shape.campuses()) {
+            none.add(cb.isNull(root.get(attr)));
+        }
         for (String attr : shape.rooms()) {
             none.add(cb.isNull(root.get(attr)));
         }
@@ -266,7 +310,7 @@ public class VoucherCampus {
         return cb.and(none.toArray(Predicate[]::new));
     }
 
-    /** Thiết bị {@code e} thuộc cơ sở: phòng của nó trong cơ sở, hoặc chưa có phòng và cơ sở là cơ sở chính. */
+    /** Thiết bị có phòng thuộc cơ sở, hoặc chưa có phòng khi cơ sở là cơ sở chính. */
     private static Predicate equipmentIn(From<?, ?> e, Set<Long> rooms, Long school, boolean main,
             CriteriaBuilder cb) {
         Predicate inRoom = roomIn(e.get("room"), rooms, cb);
@@ -280,15 +324,20 @@ public class VoucherCampus {
         return rooms.isEmpty() ? cb.disjunction() : ref.get("id").in(rooms);
     }
 
-    // ------------------------------------------------------------------ trong bộ nhớ
-
-    /** Một phòng / thiết bị mà phiếu trỏ tới. */
+    /** Một phòng, thiết bị hoặc cơ sở mà phiếu trỏ tới. */
     private record Anchor(String key, String field, String message, Long schoolId, Long campusId) {
     }
 
     private List<Anchor> anchors(Shape shape, SchoolVoucher voucher) {
         List<Anchor> out = new ArrayList<>();
         Object self = Hibernate.unproxy(voucher);
+        for (String attr : shape.campuses()) {
+            if (read(self, attr) instanceof Campus c) {
+                School school = voucher.getSchool();
+                out.add(new Anchor("C" + c.getId(), attr, "Cơ sở khác", school == null ? null : school.getId(),
+                        campus.effectiveCampus(c, school)));
+            }
+        }
         for (String attr : shape.rooms()) {
             room(out, read(self, attr), attr, OTHER_ROOM);
         }
@@ -332,7 +381,7 @@ public class VoucherCampus {
         }
     }
 
-    /** Giá trị thuộc tính {@code attr} của thực thể (đọc thẳng trường Java — cùng tên với thuộc tính JPA). */
+    /** Đọc giá trị thuộc tính {@code attr} của entity bằng reflection. */
     private static Object read(Object entity, String attr) {
         if (entity == null || attr == null) {
             return null;
@@ -344,7 +393,7 @@ public class VoucherCampus {
         }
         ReflectionUtils.makeAccessible(field);
         Object value = ReflectionUtils.getField(field, target);
-        return value instanceof Room || value instanceof Equipment || value instanceof School
+        return value instanceof Room || value instanceof Equipment || value instanceof School || value instanceof Campus
                 ? Hibernate.unproxy(value) : value;
     }
 }

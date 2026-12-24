@@ -11,9 +11,8 @@ import org.springframework.data.repository.query.Param;
 public interface EquipmentRepository extends SchoolOwnedRepository<Equipment> {
 
     /**
-     * Mã các tài sản khác của trường đang mang số serial này (đã chuẩn hoá: bỏ khoảng trắng hai đầu, chữ
-     * thường). Đọc KHÔNG qua phạm vi dòng, cố ý: serial duy nhất trong cả trường, kể cả tài sản người gọi
-     * không được xem — câu từ chối chỉ nêu mã tài sản, không lộ gì thêm.
+     * Mã các thiết bị khác của trường đang mang số serial này ({@code serial} đã bỏ khoảng trắng và viết thường).
+     * Không lọc theo phạm vi dòng vì serial phải duy nhất trong cả trường.
      */
     @Query("select e.code from Equipment e where e.school.id = :schoolId"
             + " and lower(trim(e.serialNumber)) = :serial and e.id <> :excludeId and e.status not in :offBook"

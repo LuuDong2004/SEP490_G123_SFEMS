@@ -21,15 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Kiểm kê hạng mục CSVC: phiếu kiểm kê kiểm thêm khối nhà và phòng / hạng mục trong phạm vi của nó.
- *
- * <p>Lập danh sách = chụp kết cấu và hiện trạng đang ghi trên hồ sơ (cả trường: mọi khối nhà và phòng / hạng mục còn
- * dùng; phiếu một phòng: chỉ phòng đó). Tổ kiểm kê ghi cái thấy thực tế khi phiếu còn nháp — cùng lúc với kiểm đếm tài
- * sản. Phiếu được duyệt (hoàn tất) thì "Áp dụng" ghi phần thấy khác sổ vào hồ sơ CSVC qua {@code RoomService} /
- * {@code BuildingService}, chính thức luôn (không chờ xác nhận — 202 đã bỏ ở 240). Mỗi dòng áp một lần ({@code applied_at}).
- *
- * <p>Bảng {@code inventory_facility_lines} không có entity: chỉ phục vụ màn này, đọc / ghi bằng SQL như các số tóm tắt
- * của biên bản.
+ * Kiểm kê khối nhà và phòng trong phiếu kiểm kê. Lập danh sách thì lưu lại kết cấu và hiện trạng đang có trên hồ sơ,
+ * tổ kiểm kê ghi kết quả khi phiếu còn nháp, phiếu duyệt xong thì "Áp dụng" mới ghi vào hồ sơ CSVC.
+ * Bảng {@code inventory_facility_lines} không có entity, đọc ghi bằng SQL.
  */
 @Service
 public class InventoryFacilityService {
@@ -61,7 +55,7 @@ public class InventoryFacilityService {
             LEFT JOIN buildings b ON b.id = l.building_id
             """;
 
-    /** Danh sách hạng mục của phiếu, khối nhà trước, rồi phòng / hạng mục theo khối nhà, mã. */
+    /** Danh sách hạng mục của phiếu, khối nhà trước rồi tới phòng. */
     @Transactional(readOnly = true)
     public InventoryFacilityApi.Lines list(Long sessionId) {
         InventorySession session = sessions.readable(sessionId);
@@ -78,10 +72,7 @@ public class InventoryFacilityService {
                 session.getStatus() == VoucherStatus.COMPLETED && pending > 0);
     }
 
-    /**
-     * Lập (hoặc bổ sung) danh sách hạng mục theo phạm vi phiếu. Chạy lại chỉ thêm hạng mục mới khai sau đó, không đụng
-     * dòng đã kiểm.
-     */
+    /** Lập danh sách hạng mục theo phạm vi phiếu. Chạy lại chỉ thêm hạng mục mới, không đổi dòng đã kiểm. */
     @Transactional
     public InventoryFacilityApi.Lines generate(Long sessionId) {
         InventorySession session = draft(sessionId);
@@ -104,29 +95,39 @@ public class InventoryFacilityService {
         return list(sessionId);
     }
 
-    /** Ghi kết quả kiểm một hạng mục. Trống = như sổ. Chỉ khi phiếu còn nháp, như kiểm đếm tài sản. */
+    /** Ghi kết quả kiểm một hạng mục, chỉ khi phiếu còn nháp. */
     @Transactional
     public InventoryFacilityApi.Lines update(Long sessionId, Long lineId, InventoryFacilityApi.LineUpdate request) {
         draft(sessionId);
-        int n = jdbc.update("""
+        InventoryFacilityApi.Line line = jdbc.query(SELECT + " WHERE l.session_id = ? AND l.id = ?",
+                InventoryFacilityService::line, sessionId, lineId).stream().findFirst()
+                .orElseThrow(() -> new FieldValidationException("lineId", "Dòng không thuộc phiếu này"));
+        boolean checked = request.checked() == null || request.checked();
+        String structure = request.structureFound() == null ? null : request.structureFound().name();
+        // Kết cấu đã khai trong hồ sơ thì biên bản không đổi được, chỉ khai bổ sung cho hạng mục chưa có.
+        if (structure != null && line.structureBefore() != null && !structure.equals(line.structureBefore())) {
+            throw new FieldValidationException("structureFound",
+                    "Kết cấu của \"%s\" đã khai trong hồ sơ — biên bản kiểm kê chỉ khai cho hạng mục chưa có kết cấu"
+                            .formatted(line.name()));
+        }
+        String note = request.note() == null || request.note().isBlank() ? null : request.note().trim();
+        if (note != null && note.codePointCount(0, note.length()) > 255) {
+            throw new FieldValidationException("note", "Ghi chú tối đa 255 ký tự");
+        }
+        // Bỏ tích "Đã kiểm" thì xoá luôn kết quả đã ghi.
+        jdbc.update("""
                 UPDATE inventory_facility_lines
                 SET structure_found = ?, condition_found = ?, checked = ?, note = ?, updated_at = ?
                 WHERE id = ? AND session_id = ?""",
-                request.structureFound() == null ? null : request.structureFound().name(),
-                request.conditionFound() == null ? null : request.conditionFound().name(),
-                request.checked() == null || request.checked(),
-                request.note() == null || request.note().isBlank() ? null : request.note().trim(),
+                checked ? structure : null,
+                checked && request.conditionFound() != null ? request.conditionFound().name() : null,
+                checked,
+                checked ? note : null,
                 Timestamp.from(Instant.now()), lineId, sessionId);
-        if (n == 0) {
-            throw new FieldValidationException("lineId", "Dòng không thuộc phiếu này");
-        }
         return list(sessionId);
     }
 
-    /**
-     * Áp kết quả vào hồ sơ CSVC: phiếu đã duyệt, các dòng đã kiểm mà thấy khác sổ và chưa áp. Cần quyền sửa phòng /
-     * khối nhà như sửa tay.
-     */
+    /** Ghi kết quả kiểm kê của phiếu đã duyệt vào hồ sơ CSVC, mỗi dòng một lần. Cần quyền sửa phòng hoặc khối nhà. */
     @Transactional
     public InventoryFacilityApi.Applied apply(Long sessionId) {
         InventorySession session = sessions.readable(sessionId);

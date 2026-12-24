@@ -1,6 +1,6 @@
 import { useCan, useGetIdentity, useGo, useInvalidate, useListButton, useNavigation, useNotification, useResourceParams, useTranslate } from "@refinedev/core";
 import { useForm } from "@refinedev/react-hook-form";
-import { Loader2, Lock, Save, Send, X } from "lucide-react";
+import { ArrowLeft, Loader2, Lock, Save, Send } from "lucide-react";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Controller, useWatch, type Control, type UseFormWatch } from "react-hook-form";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
@@ -10,6 +10,7 @@ import { EditView, EditViewHeader } from "@/shared/components/views/edit-view";
 import { kyInstance } from "@/shared/api/data";
 import { useConfirmDiscard } from "@/shared/components/form/unsaved-changes-guard";
 import { errorMessage } from "@/shared/lib/api-error";
+import { lowerLabel } from "@/shared/lib/label";
 import { AttachmentsPanel } from "@/shared/components/voucher/attachments-panel";
 import { PendingAttachments, usePendingAttachments } from "@/shared/components/voucher/pending-attachments";
 import { CompletionList, SideFact, SideSection, StepTitle, VoucherLinesSlot, VoucherTwoColumn, type ChecklistItem } from "@/shared/components/voucher/voucher-layout";
@@ -26,41 +27,22 @@ import type { VoucherBase } from "@/domains/voucher/types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/**
- * Trang lập / sửa phiếu dùng chung. Lưu xong đi thẳng tới màn chi tiết: việc tiếp
- * theo của người vừa lập phiếu (trình duyệt, đính kèm chứng từ) nằm ở đó.
- *
- * <p>Màn sửa chỉ mở với phiếu NHÁP. Phiếu đã trình thì hiện lời giải thích thay
- * vì một form sẽ bị server từ chối khi lưu.
- *
- * <p>HAI CỘT như phiếu nhập (`voucher-layout.tsx`): trái là các thẻ xếp theo thứ tự điền — thông tin
- * phiếu, bảng dòng (form của loại phiếu vẽ qua `VoucherLinesCard`), thông tin bổ sung, tệp đính
- * kèm; phải là thẻ tóm tắt dính khi cuộn — số phiếu, người lập, còn thiếu gì, và hai nút Lưu nháp ·
- * Trình (lưu rồi trình một lần bấm).
- *
- * <p>Dưới phần riêng của loại phiếu là các mục trường chứng từ (theo app Jmix cũ,
- * cấu hình ở {@code voucher-forms}) — trang này tự vẽ, tự nạp và tự gửi chúng
- * trong {@code details}, nên trang của từng loại phiếu không phải biết tới.
- *
- * @param toForm      bản ghi → giá trị form (màn sửa)
- * @param toPayload   giá trị form → payload gửi lên (bỏ các trường chỉ để hiển thị)
- */
-/** Ô có giá trị chưa: tham chiếu `{id}` cần id, chuỗi không rỗng, số / ngày có mặt. */
+/** Ô đã có giá trị chưa. Tham chiếu `{id}` thì phải có id. */
 function filledValue(v: unknown): boolean {
   if (v == null || v === "") return false;
   if (typeof v === "object" && !Array.isArray(v)) return (v as { id?: unknown }).id != null && (v as { id?: unknown }).id !== "";
   return true;
 }
 
+/** Loại lỗi gắn cho ô bắt buộc khi bấm mục đó ở "Cần hoàn thiện", tự gỡ khi ô đã điền. */
+const MISSING = "submit-required";
+
 type FieldsRender = (props: { control: Control<any>; watch: UseFormWatch<any>; record?: any; setValue: any }) => ReactNode;
 
 /**
- * Phần riêng của loại phiếu (ô đầu phiếu, bảng dòng) — tách thành component ghi nhớ.
- *
- * `VoucherFormPage` theo dõi CẢ form (`form.watch()`, cần cho "Cần hoàn thiện"), nên vẽ lại theo mỗi phím gõ.
- * Không có lớp này thì mỗi phím vẽ lại luôn cả bảng dòng vài trăm tài sản. Các ô bên trong tự cập nhật qua
- * `Controller` / `useWatch` của chính chúng; `render` của trang loại phiếu ổn định qua các lần vẽ của form
- * (trang cha không vẽ lại khi gõ). Đừng đọc `watch(...)` trong lúc vẽ ở phần này — nó sẽ không vẽ lại.
+ * Phần riêng của loại phiếu (ô đầu phiếu, bảng dòng), bọc `memo` vì `VoucherFormPage` vẽ lại theo mỗi phím
+ * gõ. Các ô bên trong tự cập nhật qua `Controller` và `useWatch`. Không đọc `watch(...)` khi vẽ ở phần này
+ * vì sẽ không vẽ lại.
  */
 const VoucherFields = memo(function VoucherFields({ render, control, watch, record, setValue }: {
   render: FieldsRender;
@@ -72,6 +54,13 @@ const VoucherFields = memo(function VoucherFields({ render, control, watch, reco
   return <>{render({ control, watch, record, setValue })}</>;
 });
 
+/**
+ * Trang lập và sửa phiếu dùng chung. Màn sửa chỉ mở với phiếu nháp. Lưu xong thì mở màn chi tiết.
+ * Trang này tự vẽ và gửi các trường chứng từ trong `details` (cấu hình ở `voucher-forms`).
+ *
+ * @param toForm đổi bản ghi thành giá trị form (màn sửa)
+ * @param toPayload đổi giá trị form thành dữ liệu gửi lên
+ */
 export function VoucherFormPage({
   mode,
   defaults,
@@ -82,27 +71,28 @@ export function VoucherFormPage({
   lineIssue,
   notice,
 }: {
-  /**
-   * Lời nhắc KHÔNG CHẶN dưới "Cần hoàn thiện" (đề xuất mua sắm: thiết bị đã có trong đề xuất khác) — khác
-   * `required`, nó không làm tắt nút Trình. Là một component nên tự đọc dữ liệu nó cần.
-   */
+  /** Lời nhắc dưới "Cần hoàn thiện", không chặn nút Trình. Là component nên tự đọc dữ liệu nó cần. */
   notice?: (props: { control: Control<any>; record?: any }) => ReactNode;
   mode: "create" | "edit";
   /**
-   * Ô BẮT BUỘC của phần chính (Sự cần thiết…) — vào danh sách "Cần hoàn thiện" như
-   * dòng và thông tin bổ sung, để nút Trình không sáng khi máy chủ sẽ từ chối. `when` làm bắt buộc
-   * CÓ ĐIỀU KIỆN: vắng mặt là luôn bắt buộc.
+   * Ô bắt buộc của phần chính, đưa vào danh sách "Cần hoàn thiện". `when` là điều kiện bắt buộc, không có
+   * thì luôn bắt buộc. `valid` trả lỗi của giá trị đã điền, có lỗi thì mục vẫn tính là chưa đủ.
    */
-  required?: { name: string; label: string; when?: (values: Record<string, unknown>) => boolean }[];
-  /** Lỗi số lượng của từng dòng; hiện trong “Cần hoàn thiện” và chặn gửi phiếu. */
-  lineIssue?: (line: any, index: number) => string | null;
+  required?: {
+    name: string;
+    label: string;
+    when?: (values: Record<string, unknown>) => boolean;
+    valid?: (value: unknown, values: Record<string, unknown>) => string | null;
+  }[];
+  /** Lỗi của từng dòng, hiện trong "Cần hoàn thiện" và chặn trình phiếu. `lines` là mọi dòng. */
+  lineIssue?: (line: any, index: number, lines: any[]) => string | null;
   defaults: Record<string, any>;
   toForm?: (record: any) => Record<string, any>;
   toPayload: (values: any) => Record<string, any>;
   children: (props: { control: Control<any>; watch: UseFormWatch<any>; record?: any; setValue: any }) => ReactNode;
 }) {
   const navigate = useNavigate();
-  // Mở form từ chỗ khác: tham số trên đường dẫn điền sẵn ô cùng tên. Chỉ nhận khoá phiếu đã khai trong `defaults`.
+  // Tham số trên đường dẫn điền sẵn ô cùng tên, chỉ nhận khoá đã khai trong `defaults`.
   const [params] = useSearchParams();
   const presets: Record<string, any> = {};
   if (mode === "create") {
@@ -110,14 +100,17 @@ export function VoucherFormPage({
       if (key in defaults && typeof defaults[key] !== "object") presets[key] = value;
     });
   }
-  // Lưu rồi trình / ghi nhận ngay: chỉ báo một câu nói điều đã xảy ra ("Đã trình phiếu"), không kèm câu lưu.
+  // Lưu rồi trình thì chỉ báo một câu kết quả, không báo thêm câu đã lưu.
   const silentSave = useRef(false);
+  // Gửi kèm dấu đã sửa lúc của bản đang mở, người khác lưu trước thì máy chủ trả 409.
+  const [seenAt, setSeenAt] = useState<string>();
   const {
     refineCore: { onFinish, query },
     ...form
   } = useForm({
     refineCoreProps: {
       redirect: "show",
+      mutationMeta: mode === "edit" && seenAt ? { headers: { "If-Match": `"${seenAt}"` } } : undefined,
       successNotification: () => (silentSave.current ? false : { type: "success", message: "Đã lưu phiếu" }),
     },
     defaultValues: { ...defaults, ...presets, details: {} } as Record<string, any>,
@@ -128,8 +121,7 @@ export function VoucherFormPage({
   const schoolId = useWatch({ control: form.control, name: "school.id" }) ?? record?.school?.id;
   const [lines, details] = useWatch({ control: form.control, name: ["lines", "details"] });
   const requiredValues = useWatch({ control: form.control, name: required.map((r) => r.name) }) as unknown[];
-  // watch() nguyên form: `when` của ô bắt buộc có điều kiện đọc ô KHÁC (`handling` chẳng hạn) —
-  // thứ không nằm trong `required` nên requiredValues không chứa.
+  // Cần giá trị của cả form vì `when` có thể đọc ô không nằm trong `required`.
   const formValues = form.watch();
   const translate = useTranslate();
   const { show, showUrl } = useNavigation();
@@ -144,12 +136,20 @@ export function VoucherFormPage({
   const go = useGo();
   const { to: listUrl } = useListButton({});
   const confirmDiscard = useConfirmDiscard();
-  // "Huỷ" là về danh sách — có hỏi lại nếu đang gõ dở.
+  // "Quay lại" là về danh sách, có hỏi lại nếu đang nhập dở.
   const dismiss = () => confirmDiscard(() => go({ to: listUrl, type: "replace" }));
   useEffect(() => {
     if (mode === "edit" && record && toForm) form.reset({ ...toForm(record), details: record.details ?? {} });
+    if (mode === "edit") setSeenAt(record?.updatedAt ?? undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, record?.id, record?.updatedAt]);
+  // Ô bị đánh dấu thiếu thì tự gỡ lỗi khi đã điền.
+  useEffect(() => {
+    required.forEach(({ name }, i) => {
+      if (filledValue(requiredValues?.[i]) && form.getFieldState(name).error?.type === MISSING) form.clearErrors(name);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(requiredValues)]);
 
   const Header = mode === "create" ? CreateViewHeader : EditViewHeader;
   const View = mode === "create" ? CreateView : EditView;
@@ -191,8 +191,7 @@ export function VoucherFormPage({
   const hasLines = Array.isArray(defaults.lines);
   const lineCount = Array.isArray(lines) ? lines.length : 0;
   const head = headFillCount(config, details);
-  // Bấm một mục "cần hoàn thiện" là tới ĐÚNG ô đó và mở nó ra — chỉ cuộn tới khối chứa ô thì trên form
-  // ngắn (mọi thứ đã nằm trong màn hình) trông như bấm không có tác dụng gì.
+  // Bấm một mục ở "Cần hoàn thiện" thì cuộn tới đúng ô và đặt con trỏ vào đó.
   const goTo = (containerId: string, label?: string) => () => {
     const root = document.getElementById(containerId);
     if (!root) return;
@@ -200,8 +199,7 @@ export function VoucherFormPage({
     const labelEl = wanted
       ? [...root.querySelectorAll("label")].find((l) => (l.textContent ?? "").replace("*", "").trim().toLowerCase().startsWith(wanted))
       : undefined;
-    // Ô của nhãn: theo `for`, không có thì ô đầu tiên trong cùng khối với nhãn (ô chọn bằng hộp thoại là
-    // một nút không mang id). Dấu "?" giải thích nằm ngoài thứ tự Tab nên bị loại ở đây.
+    // Tìm ô theo `for` của nhãn, không có thì lấy ô đầu tiên trong cùng khối. Dấu "?" có tabindex -1 nên bị loại.
     const focusable = 'input, textarea, select, button:not([tabindex="-1"])';
     const target =
       (labelEl?.htmlFor ? document.getElementById(labelEl.htmlFor) : null) ??
@@ -210,7 +208,7 @@ export function VoucherFormPage({
     (target ?? root).scrollIntoView({ behavior: "smooth", block: "center" });
     if (!target) return;
     target.focus({ preventScroll: true });
-    // Ô chọn (danh sách xổ, hộp chọn cán bộ / phòng / tài sản) là một nút: mở luôn, khỏi bấm lần nữa.
+    // Ô chọn là một nút nên mở luôn.
     if (target instanceof HTMLButtonElement) target.click();
   };
   const goToQuantity = (index: number) => () => {
@@ -220,23 +218,32 @@ export function VoucherFormPage({
     input?.focus({ preventScroll: true });
   };
   const items: ChecklistItem[] = [
-    // Tài khoản phải CHỌN trường (quản trị, Sở, UBND) — ô Trường là ô đầu tiên của phiếu.
+    // Quản trị viên và Sở phải chọn trường.
     ...(!record && perspective !== "school"
       ? [{ key: "school", label: "Trường", ok: filledValue(schoolId), onClick: goTo("voucher-head", "Trường") }]
       : []),
-    // Ô có `when` không đúng điều kiện thì KHÔNG hiện — không phải mục "đã đủ".
-    ...required.flatMap(({ name, label, when }, i) => (when && !when(formValues) ? [] : [{
-      key: `f:${name}`,
-      label,
-      ok: filledValue(requiredValues?.[i]),
-      onClick: goTo("voucher-head", label),
-    }])),
+    // Ô không thoả `when` thì không hiện trong danh sách.
+    ...required.flatMap(({ name, label, when, valid }, i) => {
+      if (when && !when(formValues)) return [];
+      const filled = filledValue(requiredValues?.[i]);
+      const invalid = filled && valid ? valid(requiredValues?.[i], formValues) : null;
+      return [{
+        key: `f:${name}`,
+        label: invalid ? `${label}: ${invalid}` : label,
+        ok: filled && !invalid,
+        onClick: () => {
+          // Đánh dấu lỗi ở ô trước rồi mới chuyển tới.
+          form.setError(name, { type: MISSING, message: invalid ?? `Vui lòng ${/^(Ngày|Trường)/.test(label) ? "chọn" : "nhập"} ${lowerLabel(label)}` });
+          goTo("voucher-head", label)();
+        },
+      }];
+    }),
     ...(hasLines ? [{ key: "lines", label: "Dòng trên phiếu", ok: lineCount > 0, onClick: goTo("voucher-lines") }] : []),
     ...(lineIssue && Array.isArray(formValues.lines) ? formValues.lines : []).flatMap((line: any, index: number) => {
-      const issue = lineIssue?.(line, index);
+      const issue = lineIssue?.(line, index, formValues.lines);
       return issue ? [{ key: `quantity:${index}`, label: `Dòng ${index + 1}: ${issue}`, ok: false, onClick: goToQuantity(index) }] : [];
     }),
-    // Trường bắt buộc của DÒNG: máy chủ từ chối lúc trình ("Dòng 1 còn thiếu: …"), nên phải đếm ở đây.
+    // Trường bắt buộc của dòng, backend cũng kiểm khi trình.
     ...(Array.isArray(formValues.lines) ? formValues.lines : []).flatMap((l: any, i: number) =>
       (config?.line ?? [])
         .filter((f) => f.required && !filledValue(l?.details?.[f.key]))
@@ -245,23 +252,19 @@ export function VoucherFormPage({
     ...head.missing.map((label) => ({ key: `d:${label}`, label, ok: false, onClick: goTo("voucher-details", label) })),
   ];
   const missing = items.filter((i) => !i.ok);
-  // Ô bắt buộc lúc TRÌNH (đang đúng điều kiện `when`): nhãn của ô tự gắn dấu *, như ô bắt buộc khi lưu.
+  // Ô bắt buộc khi trình cũng có dấu * ở nhãn.
   const submitRequired = new Set(required.filter(({ when }) => !when || when(formValues)).map(({ name }) => name));
-  // Người DUYỆT của trường (lãnh đạo trường) không có nút Trình: trình là việc của người lập gửi lên
-  // cho họ. Phiếu đã lưu thì theo đúng danh sách hành động máy chủ trả về.
+  // Người duyệt của trường không có nút Trình. Phiếu đã lưu thì theo `_actions` của backend.
   const maySubmit = record ? (record._actions ?? []).includes("submit") : !(canApprove && perspective === "school");
-  // Phiếu KHÔNG qua cấp duyệt nào: bấm là hệ thống ghi nhận và khoá phiếu ngay, không ai chờ duyệt — nên
-  // hai nút là "Lưu" và "Duyệt" chứ không phải "Lưu nháp" và "Trình". Loại phiếu không có cấp duyệt
-  // (`approvalSteps` rỗng — cấu hình ở "Luồng phê duyệt").
+  // Loại phiếu không có cấp duyệt (`approvalSteps` rỗng) thì bấm là hệ thống ghi nhận và khoá phiếu ngay.
   const direct = config?.approvalSteps?.length === 0;
   const saveLabel = direct ? "Lưu" : "Lưu nháp";
-  // Người lập bấm nút này: "Duyệt" đọc như tự duyệt phiếu của mình, nên mặc định là "Ghi nhận".
   const submitLabel = direct ? "Ghi nhận" : "Trình";
-  // Phiếu có dòng mà chưa có dòng nào thì không lưu: một phiếu nháp trống không dùng được vào việc gì (E2E-03).
+  // Phiếu chưa có dòng nào thì không cho lưu.
   const noLines = hasLines && lineCount === 0;
   const saveTitle = noLines ? "Thêm ít nhất một dòng trước khi lưu" : undefined;
 
-  // Tệp chọn lúc lập phiếu được đẩy lên ngay sau khi phiếu có id.
+  // Tệp chọn lúc lập phiếu được tải lên sau khi phiếu có id.
   const send = async (values: any) => {
     const res: any = await onFinish({ ...toPayload(values), details: values.details ?? {} });
     await pending.uploadTo(res?.data?.id);
@@ -277,8 +280,8 @@ export function VoucherFormPage({
     }
   });
   /**
-   * Lưu rồi trình. Trình hỏng (luật máy chủ từ chối) thì phiếu ĐÃ là nháp — mở phiếu đó, không ở lại
-   * form tạo: bấm lần nữa ở đây là thành hai phiếu.
+   * Lưu rồi trình. Trình hỏng thì phiếu đã là nháp, phải mở phiếu đó, ở lại form tạo mà bấm lần nữa sẽ thành
+   * hai phiếu.
    */
   const saveAndSubmit = form.handleSubmit(async (values) => {
     setBusy("submit");
@@ -289,8 +292,7 @@ export function VoucherFormPage({
       id = res?.data?.id ?? record?.id;
       if (!res || !id) return;
       const after = await kyInstance.post(`${name}/${id}/submit`, { json: { note: null } }).json<{ status?: string }>();
-      // Nói theo điều ĐÃ xảy ra: phiếu còn chờ duyệt thì là "đã trình", kể cả khi nút ghi "Duyệt" (ngưỡng
-      // tiền do Sở đặt có thể đưa một phiếu tưởng miễn duyệt vào luồng duyệt).
+      // Báo theo trạng thái backend trả về, vì ngưỡng tiền có thể đưa một phiếu miễn duyệt vào luồng duyệt.
       const waiting = after?.status === "PENDING";
       notify?.({ type: "success", message: waiting || !direct ? "Đã trình phiếu" : "Đã ghi nhận phiếu" });
     } catch (error) {
@@ -299,7 +301,7 @@ export function VoucherFormPage({
       silentSave.current = false;
       setBusy(null);
       if (id) {
-        invalidate({ resource: name, invalidates: ["list", "detail"], id });
+        void invalidate({ resource: name, invalidates: ["list", "detail"], id });
         show(name, id, "replace");
       }
     }
@@ -317,19 +319,19 @@ export function VoucherFormPage({
         </VoucherLinesSlot.Provider>
       </Card>
 
-      {/* Bảng dòng: form của loại phiếu vẽ vào đây qua `VoucherLinesCard`. Loại phiếu không có bảng dòng thì thẻ tự ẩn. */}
+      {/* Bảng dòng do form của loại phiếu vẽ vào đây qua `VoucherLinesCard`. Không có bảng dòng thì thẻ tự ẩn. */}
       <Card id="voucher-lines" ref={setLinesSlot} className="gap-0 overflow-hidden py-0 empty:hidden" />
 
-      {config?.sections.length ? (
+      {config?.sections.some((s) => !s.inline) ? (
         <Card id="voucher-details" className="@container gap-0 px-4 py-4 empty:hidden">
           <Controller
             control={form.control}
             name="details"
-            // Cùng luật máy chủ kiểm ở `VoucherForms` — lỗi hiện ngay dưới từng ô, đây chỉ chặn lưu.
+            // Cùng luật với `VoucherForms` ở backend.
             rules={{ validate: (v) => detailsError(config, v) ?? true }}
             render={({ field }) => (
               <VoucherDetailsFields config={config} value={field.value} onChange={field.onChange}
-                // Có ô bắt buộc thì đây không còn là phần "bổ sung".
+                // Có ô bắt buộc thì tiêu đề là "Nội dung phiếu" thay cho "Thông tin bổ sung".
                 title={config.sections.some((s) => s.fields.some((f) => f.required)) ? "Nội dung phiếu" : undefined}
                 schoolId={schoolId} />
             )}
@@ -377,11 +379,12 @@ export function VoucherFormPage({
             </Button>
           ) : null}
         </div>
-        {/* Nút đủ cỡ có viền như hai nút trên — chữ nhỏ không viền trước đây nhìn như nhãn, không thấy là nút. Về danh
-            sách phiếu (không "lùi một trang": mở form từ liên kết dán vào thì lùi là ra chỗ khác), có hỏi lại nếu đang gõ dở. */}
+        {/* Về danh sách phiếu, có hỏi lại nếu đang nhập dở. Không lùi lịch sử vì form có thể được mở từ liên
+            kết. */}
+        {/* Ghi "Quay lại" chứ không ghi "Huỷ" để khỏi nhầm với huỷ phiếu. */}
         <Button type="button" variant="outline" className="w-full" disabled={busy != null} onClick={dismiss}>
-          <X />
-          Huỷ
+          <ArrowLeft />
+          Quay lại
         </Button>
       </SideSection>
     </Card>
@@ -393,7 +396,7 @@ export function VoucherFormPage({
       <Form {...form}>
         <form
           onSubmit={(e) => { e.preventDefault(); void saveDraft(); }}
-          // Enter trong một ô không lưu phiếu: lưu là việc của nút.
+          // Nhấn Enter trong một ô thì không lưu phiếu.
           onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault(); }}
           className="w-full"
         >

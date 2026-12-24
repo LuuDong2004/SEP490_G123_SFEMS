@@ -10,12 +10,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Chính sách phân quyền dòng chung cho dữ liệu thuộc trường. Lớp con chỉ khai
- * tên resource và kiểu entity.
- *
- * <p>{@code NONE} như {@code schools}: vai trò chưa có phạm vi thì KHÔNG thấy
- * gì — quên chính sách là một màn hình trống, không phải dữ liệu rò sang
- * trường khác. Phạm vi của từng vai trò seed ở changelog.
+ * Phân quyền dòng chung cho dữ liệu thuộc trường, lớp con chỉ khai tên resource và kiểu entity.
+ * Mặc định {@code NONE}: vai trò chưa được gán phạm vi thì không thấy gì.
  */
 public abstract class SchoolOwnedPolicies<T extends SchoolOwnedEntity> implements RowLevelPolicySet<T> {
 
@@ -24,7 +20,7 @@ public abstract class SchoolOwnedPolicies<T extends SchoolOwnedEntity> implement
         return DefaultScope.NONE;
     }
 
-    /** {@code school.id} là ranh giới bảo mật; {@code active} cho phạm vi kiểu "chỉ dòng đang hoạt động". */
+    /** {@code school.id} là cột giới hạn phạm vi theo trường. */
     @Override
     public List<FieldDescriptor> fields() {
         return List.of(

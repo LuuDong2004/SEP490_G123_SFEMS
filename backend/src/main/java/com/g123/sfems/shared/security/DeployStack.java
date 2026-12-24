@@ -4,18 +4,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Môi trường đang chạy, theo tên STACK của {@code deploy/docker-compose.yml} (compose truyền vào qua
- * {@code APP_STACK}): {@code qltb_dongdev} (dev server), {@code qltb-uat}, {@code qltb_main} (chính thức).
- * Trống là máy dev chạy {@code bootRun}.
- *
- * <p>Những thứ tiện cho thử nghiệm nhưng nguy hiểm ở bản chính thức — tài khoản demo, khoá JWT mặc định,
- * trang tài liệu API mở, nội dung thư ghi ra log — hỏi ở đây thay vì mỗi chỗ một biến môi trường: quên
- * đặt biến ở máy chủ chính thức là kiểu sai không ai thấy, còn tên STACK thì luôn có.
+ * Môi trường đang chạy, theo tên stack trong {@code deploy/docker-compose.yml} truyền qua {@code APP_STACK}. Trống là máy
+ * dev chạy {@code bootRun}.
+ * Dùng để tắt ở bản chính thức những thứ chỉ phục vụ thử nghiệm: tài khoản demo, khoá JWT mặc định, trang tài liệu API,
+ * nội dung thư ghi ra log.
  */
 @Component
 public class DeployStack {
 
-    public static final String PRODUCTION = "qltb_main";
+    public static final String PRODUCTION_STACK = "qltb_main";
 
     private final String stack;
 
@@ -23,14 +20,14 @@ public class DeployStack {
         this.stack = stack == null ? "" : stack.trim();
     }
 
-    /** Chạy trong một stack của máy chủ (dev server, UAT, chính thức), không phải máy dev. */
+    /** Chạy trong một stack trên máy chủ, không phải máy dev. */
     public boolean deployed() {
         return !stack.isEmpty();
     }
 
-    /** Bản chính thức — người ngoài với tới được. */
+    /** Bản chính thức. */
     public boolean production() {
-        return PRODUCTION.equals(stack);
+        return PRODUCTION_STACK.equals(stack);
     }
 
     public String name() {

@@ -15,14 +15,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Lịch sử thay đổi của MỘT bản ghi, cho tab "Lịch sử" trong hồ sơ (cán bộ — trưởng nhóm 13/11/2026). Không tự kiểm
- * quyền: feature sở hữu bản ghi kiểm đọc được bản ghi trước rồi mới gọi — ai xem được hồ sơ thì xem được lịch sử của
- * chính hồ sơ đó, không mở cả màn lịch sử chung (vẫn chỉ quản trị viên).
+ * Lịch sử thay đổi của một bản ghi, cho tab "Lịch sử" trong hồ sơ. Không tự kiểm quyền, nơi gọi phải kiểm người dùng xem được
+ * bản ghi trước.
  */
 @Service
 public class DataChangeService {
 
-    /** Đủ cho một hồ sơ; hồ sơ sửa nhiều hơn thì xem đủ ở màn Quản trị. */
+    /** Số dòng tối đa trả về cho một hồ sơ. */
     private static final int LIMIT = 200;
 
     private static final int MAX = 1000;
@@ -38,8 +37,8 @@ public class DataChangeService {
     }
 
     /**
-     * Ghi tay một dòng nhật ký — cho thay đổi mà bộ ghi tự động ({@code DataChangeRecorder}) không thấy, như một tập
-     * nhiều-nhiều (thiết bị dùng chung của dòng danh mục tối thiểu). Giá trị cũ và mới giống nhau thì không ghi.
+     * Ghi tay một dòng cho thay đổi mà {@code DataChangeRecorder} không thấy, ví dụ danh sách thiết bị dùng chung của danh mục tối
+     * thiểu. Giá trị không đổi thì không ghi.
      */
     @Transactional
     public void record(String resource, Long recordId, String recordLabel, String field, String oldValue,

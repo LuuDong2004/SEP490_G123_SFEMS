@@ -20,10 +20,7 @@ import { cn } from "@/shared/lib/utils";
 
 type EnumItem = { sortOrder: number; code: string; label: string };
 
-/**
- * Màn xem một danh mục cố định. Không thêm/sửa/xoá: giá trị nằm trong code vì
- * nghiệp vụ rẽ nhánh theo từng giá trị — đổi một giá trị là đổi logic.
- */
+/** Màn xem một danh mục cố định. Không thêm, sửa, xoá được vì nghiệp vụ trong code phụ thuộc từng giá trị. */
 export function EnumCatalogList({ config }: { config: EnumCatalogConfig }) {
   const { result, query } = useCustom<EnumItem[]>({
     url: `${API_URL}/enum_catalogs/${config.resource}`,

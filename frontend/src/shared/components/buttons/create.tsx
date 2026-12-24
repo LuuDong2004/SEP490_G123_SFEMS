@@ -6,22 +6,14 @@ import { Plus } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 
 type CreateButtonProps = {
-  /**
-   * Resource name for API data interactions. `identifier` of the resource can be used instead of the `name` of the resource.
-   * @default Inferred resource name from the route
-   */
+  /** Tên resource, mặc định lấy theo route. */
   resource?: BaseKey;
-  /**
-   * Access Control configuration for the button
-   * @default `{ enabled: true, hideIfUnauthorized: false }`
-   */
+  /** Cấu hình kiểm tra quyền của nút. */
   accessControl?: {
     enabled?: boolean;
     hideIfUnauthorized?: boolean;
   };
-  /**
-   * `meta` property is used when creating the URL for the related action and path.
-   */
+  /** Tham số thêm khi dựng đường dẫn. */
   meta?: Record<string, unknown>;
 } & React.ComponentProps<typeof Button>;
 

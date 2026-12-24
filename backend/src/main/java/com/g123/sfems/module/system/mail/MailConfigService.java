@@ -1,11 +1,14 @@
 package com.g123.sfems.module.system.mail;
 
+import com.g123.sfems.shared.exception.FieldValidationException;
+import com.g123.sfems.shared.mail.MailServer;
 import com.g123.sfems.shared.security.CurrentUser;
 import com.g123.sfems.shared.security.SecretBox;
 import com.g123.sfems.shared.validation.FieldRule;
 import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 import java.util.Properties;
@@ -15,11 +18,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cấu hình máy chủ thư lưu trong DB (bảng {@code mail_config}, một dòng id=1). Mật khẩu SMTP mã hoá bằng
- * {@link SecretBox}. Khi DB có {@code host} và {@code enabled=true} thì dùng thay cho {@code spring.mail.*}.
+ * Cấu hình máy chủ thư, bảng {@code mail_config} có một dòng id=1. Mật khẩu SMTP được mã hoá bằng {@link SecretBox}. Các khoá
+ * {@code spring.mail.*} trong tệp cấu hình không được dùng.
  */
 @Service
-public class MailConfigService {
+public class MailConfigService implements MailServer {
 
     /** Kiểu bảo mật kết nối SMTP. */
     public enum Security { STARTTLS, SSL, NONE }
@@ -29,14 +32,22 @@ public class MailConfigService {
             String updatedAt, String updatedBy) {
     }
 
+    /**
+     * Tên máy (smtp.gmail.com, localhost) hoặc IPv4, không nhận "smtp://", cổng hay khoảng trắng. Dùng *+ để regex không đệ quy sâu
+     * trên chuỗi dài.
+     */
+    static final String HOST_PATTERN =
+            "^$|^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*+$";
+
     public record Update(
-            @Size(max = 255) String host,
-            @Min(1) @Max(65535) Integer port,
-            @Size(max = 255) String username,
-            @Size(max = 500) String password,
+            @Size(max = 253, message = "Máy chủ SMTP tối đa 253 ký tự")
+            @Pattern(regexp = HOST_PATTERN, message = "Máy chủ SMTP không hợp lệ (vd. smtp.gmail.com)") String host,
+            @Min(value = 1, message = "Cổng phải từ 1 đến 65535") @Max(value = 65535, message = "Cổng phải từ 1 đến 65535") Integer port,
+            @Text(value = FieldRule.SHORT_TEXT, label = "Tài khoản", max = 255) String username,
+            @Size(max = 500, message = "Mật khẩu tối đa 500 ký tự") String password,
             Boolean clearPassword,
-            @Text(value = FieldRule.SHORT_TEXT, label = "Địa chỉ gửi", max = 255) String fromAddress,
-            @Size(max = 255) String senderName,
+            @Text(value = FieldRule.EMAIL, label = "Địa chỉ gửi") String fromAddress,
+            @Text(value = FieldRule.SHORT_TEXT, label = "Tên người gửi", max = 100) String senderName,
             Security security,
             Boolean enabled) {
     }
@@ -89,9 +100,13 @@ public class MailConfigService {
         int    port       = body.port()        != null ? body.port()              : r.port();
         String username   = body.username()    != null ? body.username().trim()   : r.username();
         String senderName = body.senderName()  != null ? body.senderName().trim() : r.senderName();
-        String from       = body.fromAddress() != null ? body.fromAddress().trim(): r.fromAddress();
+        String from       = body.fromAddress() != null ? FieldRule.EMAIL.normalize(body.fromAddress().trim()) : r.fromAddress();
         Security security = body.security()    != null ? body.security()          : r.security();
         boolean enabled   = body.enabled()     != null ? body.enabled()           : r.enabled();
+        // Kiểm trên giá trị sau khi gộp. Bật gửi thư mà không có máy chủ thì không thư nào đi được.
+        if (enabled && (host == null || host.isBlank())) {
+            throw new FieldValidationException("host", "Bật gửi thư thì phải khai máy chủ SMTP");
+        }
         String sealed = r.sealedPassword();
         if (Boolean.TRUE.equals(body.clearPassword())) {
             sealed = null;
@@ -108,15 +123,27 @@ public class MailConfigService {
         return get();
     }
 
-    /** Có cấu hình DB đang bật không: enabled=true và host không trống. */
+    /** Cấu hình đang bật và đã khai máy chủ chưa. */
+    @Override
     public boolean hasDbConfig() {
         Row r = row();
         return r.enabled() && r.host() != null && !r.host().isBlank();
     }
 
-    /**
-     * Dựng {@link JavaMailSenderImpl} từ cấu hình DB. Trả {@code null} nếu host chưa khai hoặc tắt.
-     */
+    /** Người gửi: địa chỉ gửi đã khai, không có thì lấy tài khoản SMTP. {@code null} khi chưa khai cả hai. */
+    @Override
+    public Sender sender() {
+        Row r = row();
+        String address = r.fromAddress() != null && !r.fromAddress().isBlank() ? r.fromAddress().trim()
+                : r.username() != null && !r.username().isBlank() ? r.username().trim() : null;
+        if (address == null) {
+            return null;
+        }
+        return new Sender(address, r.senderName() == null || r.senderName().isBlank() ? null : r.senderName().trim());
+    }
+
+    /** Dựng {@link JavaMailSenderImpl} từ cấu hình, {@code null} nếu đang tắt hoặc chưa khai máy chủ. */
+    @Override
     public JavaMailSenderImpl buildSender() {
         Row r = row();
         if (!r.enabled() || r.host() == null || r.host().isBlank()) {

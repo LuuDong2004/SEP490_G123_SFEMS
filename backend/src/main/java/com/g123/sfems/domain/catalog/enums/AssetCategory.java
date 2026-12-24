@@ -1,6 +1,6 @@
 package com.g123.sfems.domain.catalog.enums;
 
-/** Loại tài sản — quyết định cách hạch toán và theo dõi thiết bị. */
+/** Loại tài sản, quyết định cách hạch toán và theo dõi thiết bị. */
 public enum AssetCategory implements LabeledEnum {
     FIXED_ASSET("TS", "Tài sản cố định (TSCĐ)"),
     DURABLE_TOOL("DH", "Đồ dùng / Dụng cụ lâu bền (CCDC)"),

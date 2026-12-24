@@ -3,7 +3,7 @@ import { FillBox } from "@/shared/components/layout/fill-box";
 
 import { StaffAssignmentsPanel } from "./staff-assignments";
 
-/** `/staff-assignments` — phân công giáo viên theo năm học của trường người xem. */
+/** Màn phân công giáo viên theo năm học của trường (`/staff-assignments`). */
 export function StaffAssignmentsPage() {
   return (
     <ListView>

@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -22,26 +23,19 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * Sao lưu cơ sở dữ liệu bằng {@code pg_dump} định dạng custom ({@code -Fc}) — nén
- * sẵn, và {@code pg_restore} khôi phục được từng bảng nếu cần.
+ * Sao lưu cơ sở dữ liệu bằng {@code pg_dump -Fc}. Dùng công cụ của PostgreSQL để bản sao lưu có đủ sequence, ràng buộc, chỉ mục.
  *
- * <p>Gọi công cụ của chính PostgreSQL chứ không tự đọc bảng ra: bản sao lưu
- * tự viết sẽ thiếu đúng thứ bạn cần lúc khôi phục (sequence, ràng buộc, chỉ
- * mục, bảng changelog của Liquibase). Khôi phục ({@link #restore}) chạy
- * {@code pg_restore --clean --single-transaction}: TRƯỚC đó luôn sao lưu bản hiện
- * tại, và cả lần khôi phục là một giao dịch — lỗi giữa chừng thì cơ sở dữ liệu
- * nguyên như cũ. Nó ghi đè toàn bộ dữ liệu đang chạy, nên màn hình đòi gõ lại
- * tên bản sao lưu và mật khẩu; xong phải khởi động lại máy chủ ứng dụng để nạp
- * lại bộ đệm (quyền, phạm vi dữ liệu) và để Liquibase đưa cấu trúc về bản mới.
+ * <p>Khôi phục ({@link #restore}) sao lưu bản hiện tại trước rồi chạy {@code pg_restore} trong một giao dịch, lỗi giữa chừng thì
+ * dữ liệu giữ nguyên. Khôi phục xong phải khởi động lại ứng dụng để nạp lại bộ đệm và chạy Liquibase.
  *
- * <p>Giữ {@code app.backup.retention} bản mới nhất, xoá bản cũ hơn. Thư mục sao
- * lưu nên là ổ khác máy chủ ứng dụng — cùng một ổ đĩa thì hỏng ổ là mất cả hai.
+ * <p>Giữ {@code app.backup.retention} bản mới nhất. Thư mục sao lưu nên nằm ở ổ khác máy chủ ứng dụng.
  */
 @Service
 public class BackupService {
 
     private static final Logger log = LoggerFactory.getLogger(BackupService.class);
-    private static final Pattern JDBC = Pattern.compile("jdbc:postgresql://([^:/]+)(?::(\\d+))?/([^?]+).*");
+    // Phần sau tên CSDL ghi rõ (?:\?.*)? thay cho .* để hai đoạn không chồng nhau, tránh thử lui chậm.
+    private static final Pattern JDBC = Pattern.compile("jdbc:postgresql://([^:/]+)(?::(\\d+))?/([^?]+)(?:\\?.*)?");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     public record BackupFile(String name, long size, Instant createdAt) {
@@ -50,7 +44,7 @@ public class BackupService {
     public record Result(boolean success, String file, long size, long millis, String message) {
     }
 
-    /** Tên tệp sao lưu hợp lệ — không có thư mục, không có "..": tên đi thẳng vào dòng lệnh và đường dẫn. */
+    /** Tên tệp sao lưu hợp lệ, không có thư mục hay "..", vì tên được đưa vào đường dẫn và dòng lệnh. */
     private static final Pattern FILE_NAME = Pattern.compile("[A-Za-z0-9._-]+\\.dump");
 
     private final String pgDump;
@@ -61,6 +55,9 @@ public class BackupService {
     private final String username;
     private final String password;
     private final ReentrantLock running = new ReentrantLock();
+    // Không để private để test rút ngắn được.
+    Duration dumpTimeout = Duration.ofMinutes(30);
+    Duration restoreTimeout = Duration.ofMinutes(60);
 
     public BackupService(@Value("${app.backup.pg-dump:pg_dump}") String pgDump,
             @Value("${app.backup.pg-restore:}") String pgRestore,
@@ -70,7 +67,7 @@ public class BackupService {
             @Value("${spring.datasource.username}") String username,
             @Value("${spring.datasource.password}") String password) {
         this.pgDump = pgDump;
-        // Chưa khai riêng thì pg_restore nằm cạnh pg_dump (cùng thư mục bin của PostgreSQL).
+        // Không khai riêng thì coi pg_restore nằm cạnh pg_dump.
         this.pgRestore = pgRestore == null || pgRestore.isBlank() ? pgDump.replace("pg_dump", "pg_restore") : pgRestore;
         this.dir = Path.of(dir).toAbsolutePath().normalize();
         this.retention = Math.max(retention, 1);
@@ -100,8 +97,13 @@ public class BackupService {
         }
     }
 
-    /** Chạy một lần sao lưu. Hai lần cùng lúc thì lần sau từ chối, không xếp hàng. */
+    /** Chạy một lần sao lưu. Đang có lần khác chạy thì từ chối, không xếp hàng. */
     public Result run() {
+        return run(null);
+    }
+
+    /** @param keep tên bản không được dọn dù đã cũ, null nếu không có */
+    private Result run(String keep) {
         if (!running.tryLock()) {
             return new Result(false, null, 0, 0, "Đang có một lần sao lưu khác chạy");
         }
@@ -117,23 +119,20 @@ public class BackupService {
                     m.group(2) == null ? "5432" : m.group(2), "-U", username, "-Fc", "--no-owner", "-f",
                     target.toString(), m.group(3)));
             ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
-            // Mật khẩu qua biến môi trường, không qua dòng lệnh — dòng lệnh thì
-            // ai liệt kê tiến trình trên máy cũng đọc được.
+            // Truyền mật khẩu qua biến môi trường, vì ai liệt kê tiến trình trên máy cũng đọc được dòng lệnh.
             pb.environment().put("PGPASSWORD", password);
-            Process process = pb.start();
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            boolean done = process.waitFor(30, TimeUnit.MINUTES);
-            if (!done) {
-                process.destroyForcibly();
+            Finished finished = execute(pb, dumpTimeout);
+            if (finished == null) {
+                Files.deleteIfExists(target);
                 return new Result(false, null, 0, System.currentTimeMillis() - started, "pg_dump quá 30 phút");
             }
-            if (process.exitValue() != 0) {
+            if (finished.exitCode() != 0) {
                 Files.deleteIfExists(target);
-                log.error("Sao lưu thất bại: {}", output);
+                log.error("Sao lưu thất bại: {}", finished.output());
                 return new Result(false, null, 0, System.currentTimeMillis() - started,
-                        "pg_dump lỗi: " + output.strip());
+                        "pg_dump lỗi: " + finished.output().strip());
             }
-            prune();
+            prune(keep);
             long size = Files.size(target);
             log.info("Đã sao lưu {} ({} byte)", target, size);
             return new Result(true, target.getFileName().toString(), size, System.currentTimeMillis() - started,
@@ -149,10 +148,7 @@ public class BackupService {
         }
     }
 
-    /**
-     * Khôi phục từ một bản sao lưu trong thư mục sao lưu. Luôn sao lưu bản hiện tại trước (bản đó vào danh sách, khôi
-     * phục ngược lại được nếu chọn nhầm); không sao lưu được thì không khôi phục.
-     */
+    /** Khôi phục từ một bản trong thư mục sao lưu. Không sao lưu được bản hiện tại thì không khôi phục. */
     public Result restore(String fileName) {
         if (fileName == null || !FILE_NAME.matcher(fileName).matches()) {
             return new Result(false, null, 0, 0, "Tên bản sao lưu không hợp lệ");
@@ -161,7 +157,7 @@ public class BackupService {
         if (!source.startsWith(dir) || !Files.isRegularFile(source)) {
             return new Result(false, null, 0, 0, "Không có bản sao lưu " + fileName);
         }
-        Result safety = run();
+        Result safety = run(fileName);
         if (!safety.success()) {
             return new Result(false, null, 0, 0, "Chưa khôi phục: không sao lưu được bản hiện tại — " + safety.message());
         }
@@ -179,17 +175,14 @@ public class BackupService {
                     source.toString());
             ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
             pb.environment().put("PGPASSWORD", password);
-            Process process = pb.start();
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            boolean done = process.waitFor(60, TimeUnit.MINUTES);
-            if (!done) {
-                process.destroyForcibly();
+            Finished finished = execute(pb, restoreTimeout);
+            if (finished == null) {
                 return new Result(false, null, 0, System.currentTimeMillis() - started, "pg_restore quá 60 phút");
             }
-            if (process.exitValue() != 0) {
-                log.error("Khôi phục {} thất bại: {}", fileName, output);
+            if (finished.exitCode() != 0) {
+                log.error("Khôi phục {} thất bại: {}", fileName, finished.output());
                 return new Result(false, null, 0, System.currentTimeMillis() - started,
-                        "pg_restore lỗi (cơ sở dữ liệu giữ nguyên): " + output.strip());
+                        "pg_restore lỗi (cơ sở dữ liệu giữ nguyên): " + finished.output().strip());
             }
             log.warn("Đã khôi phục cơ sở dữ liệu từ {} — bản trước khi khôi phục: {}", fileName, safety.file());
             return new Result(true, fileName, Files.size(source), System.currentTimeMillis() - started,
@@ -206,9 +199,45 @@ public class BackupService {
         }
     }
 
-    private void prune() {
+    /** Một lệnh đã chạy xong. */
+    private record Finished(int exitCode, String output) {
+    }
+
+    /**
+     * Chạy lệnh, trả null nếu quá giờ và đã bị dừng. Kết quả in ra được ghi vào tệp tạm, vì đọc thẳng từ tiến trình thì chờ tới
+     * khi tiến trình kết thúc nên giới hạn thời gian không có tác dụng.
+     */
+    private static Finished execute(ProcessBuilder pb, Duration timeout) throws IOException, InterruptedException {
+        Path output = Files.createTempFile("sfems-backup-", ".log");
+        try {
+            Process process = pb.redirectOutput(output.toFile()).start();
+            try {
+                if (process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                    // Không dùng readString vì công cụ có thể in chữ theo bảng mã của Windows, readString sẽ ném lỗi.
+                    return new Finished(process.exitValue(), new String(Files.readAllBytes(output), StandardCharsets.UTF_8));
+                }
+                return null;
+            } finally {
+                if (process.isAlive()) {
+                    process.descendants().forEach(ProcessHandle::destroyForcibly);
+                    process.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
+                }
+            }
+        } finally {
+            try {
+                Files.deleteIfExists(output);
+            } catch (IOException e) {
+                log.debug("Chưa xoá được tệp tạm {}", output);
+            }
+        }
+    }
+
+    private void prune(String keep) {
         List<BackupFile> files = list();
         for (int i = retention; i < files.size(); i++) {
+            if (files.get(i).name().equals(keep)) {
+                continue;
+            }
             try {
                 Files.deleteIfExists(dir.resolve(files.get(i).name()));
             } catch (IOException e) {

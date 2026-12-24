@@ -11,12 +11,12 @@ import com.g123.sfems.shared.validation.Text;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
-/** Payload sửa cán bộ. {@code null} là để nguyên. */
+/** Body sửa cán bộ. Ô null là giữ nguyên. */
 public record StaffPatchRequest(
-        @Size(min = 1, message = "Mã cán bộ không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập mã cán bộ")
         @Text(value = FieldRule.CODE, label = "Mã cán bộ", max = 20)
         String code,
-        @Size(min = 1, message = "Họ tên không được để trống")
+        @Size(min = 1, message = "Vui lòng nhập họ tên")
         @Size(min = 2, message = "Họ tên tối thiểu 2 ký tự")
         @Text(value = FieldRule.PERSON_NAME, label = "Họ tên", max = 50)
         String name,
@@ -35,6 +35,6 @@ public record StaffPatchRequest(
         String email,
         List<IdRef> subjects,
         IdRef mainSubject,
-        // Cơ sở làm việc — trống = cơ sở chính (271).
+        // Cơ sở làm việc, để trống là cơ sở chính.
         IdRef campus) implements SchoolOwnedInput {
 }

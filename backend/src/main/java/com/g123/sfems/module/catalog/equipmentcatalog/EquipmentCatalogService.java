@@ -43,15 +43,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.g123.sfems.domain.catalog.enums.AssetCategory;
 
-/**
- * Nhóm thiết bị. Quy tắc riêng: cây không được có vòng — nhóm cha không thể là
- * chính nó hay một nhóm con cháu của nó.
- */
+/** Nghiệp vụ danh mục thiết bị: cây nhóm, thiết bị ngoài danh mục của trường, và thiết bị chuẩn theo bộ tiêu chuẩn. */
 @Service
 public class EquipmentCatalogService extends CatalogService<
         EquipmentCatalog, EquipmentCatalogRequest, EquipmentCatalogPatchRequest> {
 
-    /** Chặn trên cho vòng dò tổ tiên — cây thật chỉ vài tầng. */
+    @Override
+    protected boolean codeLocked() {
+        return true;
+    }
+
+    /** Giới hạn số tầng khi dò tổ tiên. */
     private static final int MAX_DEPTH = 32;
 
     private final EquipmentTypeService equipmentTypes;
@@ -59,7 +61,6 @@ public class EquipmentCatalogService extends CatalogService<
     private final EducationLevelService educationLevels;
     private final GradeService grades;
     private final UnitService units;
-    /** Kho của lớp cha là kiểu chung; truy vấn cây cần đúng kho của nhóm thiết bị. */
     private final EquipmentCatalogRepository catalogTree;
     private final SchoolService schools;
     private final VisibleSchools visibleSchools;
@@ -77,7 +78,7 @@ public class EquipmentCatalogService extends CatalogService<
             VisibleSchools visibleSchools,
             CallerSchoolLevel callerLevel) {
         super(repository, rowLevel, EquipmentCatalog.class, EquipmentCatalog::new,
-                "Nhóm thiết bị");
+                "Thiết bị trong danh mục");
         this.equipmentTypes = equipmentTypes;
         this.subjects = subjects;
         this.educationLevels = educationLevels;
@@ -90,12 +91,8 @@ public class EquipmentCatalogService extends CatalogService<
     }
 
     /**
-     * Trường thêm một thiết bị NGOÀI danh mục của Sở, ngay lúc ghi tăng. Mã do hệ thống cấp
-     * ({@code NDM-<mã trường>-<số>}), thiết bị thuộc riêng trường đó.
-     *
-     * <p>Trùng tên với một thiết bị trong danh mục của Sở thì từ chối và nêu tên — thứ Sở đã có thì
-     * chọn cái của Sở, để báo cáo theo từng thiết bị cộng được. Trùng tên một thiết bị ngoài danh
-     * mục trường đã thêm cũng từ chối: chọn lại cái cũ.
+     * Trường thêm một thiết bị ngoài danh mục của Sở. Mã do hệ thống cấp dạng {@code NDM-<mã trường>-<số>}.
+     * Trùng tên với thiết bị trường đã chọn được (của Sở hoặc của chính trường) thì từ chối để báo cáo cộng đúng.
      */
     @Transactional
     public EquipmentCatalog createForSchool(SchoolItemRequest request, Long schoolId) {
@@ -116,9 +113,8 @@ public class EquipmentCatalogService extends CatalogService<
     }
 
     /**
-     * Trường sửa thiết bị ngoài danh mục CỦA CHÍNH MÌNH — cùng các ô như lúc thêm (form gửi lại đủ). Thiết bị của
-     * Sở hay của trường khác thì như không có (404): trường không ghi được danh mục, chỉ ghi đồ của mình. Đổi cách
-     * quản lý (từng cái / số lượng) khi đã có tài sản thì từ chối — tài sản đã cấp mã theo cách cũ.
+     * Trường sửa thiết bị ngoài danh mục của chính mình, thiết bị của nơi khác trả 404.
+     * Không đổi được cách quản lý khi đã có thiết bị thuộc mục này, vì mã đã cấp theo cách cũ.
      */
     @Transactional
     public EquipmentCatalog updateForSchool(Long id, SchoolItemRequest request, Long schoolId) {
@@ -138,14 +134,13 @@ public class EquipmentCatalogService extends CatalogService<
         return item;
     }
 
-    /** Kết quả so tên: thiết bị TRÙNG (cùng bộ từ — chặn) và tối đa ba thiết bị GẦN GIỐNG (chỉ gợi ý). */
+    /** Kết quả so tên: thiết bị trùng (chặn) và tối đa ba thiết bị gần giống (chỉ gợi ý). */
     public record NameMatches(EquipmentCatalog same, List<EquipmentCatalog> similar) {
         static final NameMatches NONE = new NameMatches(null, List.of());
     }
 
     /**
-     * Ô kiểm tên của hộp "Thêm thiết bị ngoài danh mục" — cùng luật với lúc lưu ({@link #rejectSameName}), nên điều
-     * màn hình báo và điều máy chủ chặn không lệch nhau. {@code excludeId}: thiết bị đang sửa.
+     * Kiểm tên lúc đang gõ, cùng quy tắc với lúc lưu ({@link #rejectSameName}). {@code excludeId} là thiết bị đang sửa.
      */
     @Transactional(readOnly = true)
     public NameMatches checkSchoolItemName(String name, Long schoolId, Long excludeId) {
@@ -160,7 +155,7 @@ public class EquipmentCatalogService extends CatalogService<
         return found;
     }
 
-    /** Lúc lưu: trùng bộ từ với một thiết bị trường chọn được (của Sở hoặc của chính trường) thì từ chối và nêu tên. */
+    /** Từ chối khi tên trùng với một thiết bị trường chọn được, và nêu tên thiết bị đó. */
     private void rejectSameName(String name, School school, Long excludeId, String advice) {
         EquipmentCatalog existing = nameMatches(name, school, excludeId).same();
         if (existing != null) {
@@ -172,14 +167,8 @@ public class EquipmentCatalogService extends CatalogService<
     }
 
     /**
-     * So tên theo từ ({@link CatalogNames}) với các thiết bị ĐANG DÙNG mà trường này chọn được: của Sở đúng cấp học
-     * của trường (cấp thêm của thiết bị, hoặc không gắn cấp — cùng phạm vi với ô chọn {@link #levelScope()} và
-     * {@link #requireLevelFits}), cộng thiết bị ngoài danh mục của chính trường. Trước đây so cả ba cấp — trường Tiểu
-     * học thêm "Ampe kế một chiều" (chỉ có ở THCS) bị bảo "chọn thiết bị đó" mà không chọn được — và so cả chuỗi,
-     * nên "Al bột" lọt qua "Al (Bột)".
-     *
-     * <p>CSDL lọc sơ những tên chứa ít nhất một từ của tên mới (bỏ dấu, như ô tìm — {@link ListParams#foldedLike});
-     * độ giống tính ở đây. Trùng ở cả Sở lẫn trường thì báo cái của Sở trước.
+     * So tên với các thiết bị đang dùng mà trường chọn được: của Sở đúng cấp học của trường, và của chính trường.
+     * Database lọc sơ các tên chứa ít nhất một từ, độ giống tính ở đây. Trùng cả hai nơi thì báo thiết bị của Sở.
      */
     private NameMatches nameMatches(String name, School school, Long excludeId) {
         Set<String> words = CatalogNames.words(name);
@@ -216,7 +205,7 @@ public class EquipmentCatalogService extends CatalogService<
             query.setParameter("exclude", excludeId);
         }
         for (int i = 0; i < terms.size(); i++) {
-            query.setParameter("w" + i, "%" + terms.get(i) + "%");
+            query.setParameter("w" + i, ListParams.contains(terms.get(i)));
         }
         List<EquipmentCatalog> candidates = query.setMaxResults(500).getResultList();
 
@@ -236,14 +225,13 @@ public class EquipmentCatalogService extends CatalogService<
         return new NameMatches(same, similar);
     }
 
-    /** Các ô của thiết bị ngoài danh mục — chung cho thêm và sửa. */
+    /** Gán các ô của thiết bị ngoài danh mục, dùng chung cho thêm và sửa. */
     private void applySchoolItem(EquipmentCatalog item, SchoolItemRequest request, String name) {
         item.setName(name);
         item.setNote(blankToNull(request.note()));
         item.setModel(blankToNull(request.model()));
         item.setEquipmentType(equipmentTypes.get(request.equipmentType().id()));
-        // Nhiều môn: môn đầu là môn chính (cột `subject_id` — mã dạy học, lọc, báo cáo), các môn sau vào
-        // bảng nối. Không chọn môn nào thì thiết bị dùng chung.
+        // Môn đầu là môn chính, các môn sau vào bảng nối. Không chọn môn nào là dùng chung.
         List<Long> subjectIds = request.subjects() == null ? List.of()
                 : request.subjects().stream().filter(r -> r != null && r.id() != null).map(IdRef::id).distinct().toList();
         if (subjectIds.isEmpty()) {
@@ -264,16 +252,14 @@ public class EquipmentCatalogService extends CatalogService<
         requireTrackingFitsCategory(item);
     }
 
-    /** Số tài sản đang mang thiết bị này. */
+    /** Số thiết bị của các trường đang thuộc mục này. */
     private long assetCount(Long catalogId) {
         return entityManager().createQuery("SELECT count(e) FROM Equipment e WHERE e.catalog.id = :id", Long.class)
                 .setParameter("id", catalogId).getSingleResult();
     }
 
     /**
-     * Đọc MỘT thiết bị theo id, cùng phạm vi với danh sách: thiết bị ngoài danh mục của trường chỉ ai thấy trường
-     * đó mới đọc được (Sở mọi trường, UBND trường mình quản lý, trường chính nó) — người khác nhận 404 như không
-     * có. Danh mục của Sở thì ai có quyền đọc cũng đọc được.
+     * Xem một thiết bị theo id. Thiết bị ngoài danh mục chỉ ai thấy trường sở hữu mới đọc được, người khác nhận 404.
      */
     public EquipmentCatalog getVisible(Long id) {
         EquipmentCatalog item = get(id);
@@ -284,7 +270,7 @@ public class EquipmentCatalogService extends CatalogService<
         return item;
     }
 
-    /** {@code NDM-<mã trường>-001}, số kế tiếp chưa ai dùng — mã duy nhất trên cả bảng. */
+    /** Mã {@code NDM-<mã trường>-001} kế tiếp chưa ai dùng, duy nhất trên cả bảng. */
     private String nextSchoolCode(School school) {
         String tag = school.getShortCode() == null ? ""
                 : school.getShortCode().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
@@ -310,8 +296,7 @@ public class EquipmentCatalogService extends CatalogService<
         item.setTrackingType(request.trackingType());
         item.setAssetCategory(request.assetCategory());
         item.setPhysicalOrDigital(request.physicalOrDigital());
-        // Thêm tay vào danh mục luôn là thiết bị NGOÀI thông tư. Cờ "thuộc danh mục tối thiểu" không gõ tay
-        // được: nó do việc áp dụng một bộ tiêu chuẩn đặt (`EquipmentStandardService.apply`).
+        // Thiết bị thêm tay luôn ngoài danh mục tối thiểu, cờ này chỉ do bộ tiêu chuẩn đặt.
         item.setMinimumRequired(Boolean.FALSE);
         item.setStatisticalCode(blankToNull(request.statisticalCode()));
         item.setLegalBasis(blankToNull(request.legalBasis()));
@@ -324,9 +309,8 @@ public class EquipmentCatalogService extends CatalogService<
     }
 
     /**
-     * Cấp học, môn học, khối lớp chọn NHIỀU: mục đầu là cái CHÍNH (cột chính — tiền tố mã thiết bị, phần MH
-     * của mã tài sản, bộ lọc và báo cáo đọc nó), các mục sau vào bảng nối. Danh sách {@code null} là không
-     * đụng tới; danh sách rỗng là bỏ hết.
+     * Gán cấp học, môn học, khối lớp khi chọn nhiều: mục đầu là mục chính, các mục sau vào bảng nối.
+     * Danh sách {@code null} là để nguyên, rỗng là bỏ hết.
      */
     private void applyMany(EquipmentCatalog item, List<IdRef> levels, List<IdRef> subjectRefs, List<IdRef> gradeRefs) {
         if (levels != null) {
@@ -354,14 +338,9 @@ public class EquipmentCatalogService extends CatalogService<
     }
 
     /**
-     * Thiết bị của danh mục tối thiểu: mọi thứ THÔNG TƯ quy định không sửa tay — mã, tên, cấp học, môn, đơn vị
-     * tính, mô tả kỹ thuật, khối lớp, đối tượng dùng (GV / HS), căn cứ, trạng thái (hết hiệu lực khi áp dụng bộ
-     * mới không còn nó). Chỉ Bộ đổi được nội dung đó, bằng văn bản mới: lập bản nháp bộ tiêu chuẩn, đọc văn bản,
-     * áp dụng. Sửa tay được là THIẾT LẬP QUẢN LÝ thông tư không nói tới: cách quản lý, phân loại kế toán mặc định,
-     * số năm sử dụng, dạng thiết bị, loại thiết bị, mã thống kê, nhóm, tự làm.
-     *
-     * <p>Đơn vị tính và mô tả đang TRỐNG thì được bổ sung (dữ liệu nạp thiếu, không phải đổi thông tư). Gửi lại
-     * đúng giá trị đang có thì được — form sửa gửi nguyên bản ghi.
+     * Sửa nhóm thiết bị. Với thiết bị của danh mục tối thiểu, các nội dung do thông tư quy định (tên, cấp học, môn, khối
+     * lớp, đơn vị, mô tả, căn cứ…) không sửa tay được, phải sửa qua bộ tiêu chuẩn. Phần quản lý (cách quản lý, phân loại
+     * kế toán, loại thiết bị…) vẫn sửa được. Đơn vị tính và mô tả đang trống thì được bổ sung.
      */
     @Override
     @Transactional
@@ -396,7 +375,7 @@ public class EquipmentCatalogService extends CatalogService<
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    /** Khối lớp gửi lên khác tập đang có (khối chính + khối thêm) — so như tập, không kể thứ tự. */
+    /** Khối lớp gửi lên có khác tập đang có không, không kể thứ tự. */
     private static boolean gradesChanged(EquipmentCatalog item, EquipmentCatalogPatchRequest request) {
         Set<Long> current = new HashSet<>();
         if (item.getGrade() != null) {
@@ -414,7 +393,7 @@ public class EquipmentCatalogService extends CatalogService<
         return entity == null ? null : entity.getId();
     }
 
-    /** Mã môn trong mã thiết bị: mã dạy học của môn, không có thì mã môn; không gắn môn là {@code 00} (Dùng chung). */
+    /** Mã môn trong mã DM thiết bị: mã dạy học, không có thì mã môn, không gắn môn là {@code 00}. */
     private static String subjectCode(Subject subject) {
         if (subject == null) {
             return "00";
@@ -435,11 +414,7 @@ public class EquipmentCatalogService extends CatalogService<
         return "Mã DM thiết bị %s đã có".formatted(code);
     }
 
-    /** Thiết bị của danh mục tối thiểu không xoá tay: nó ra khỏi danh mục khi bộ tiêu chuẩn mới không còn nó. */
-    /**
-     * Một tầng cha và ba tập "thêm" (cấp học, môn, khối lớp) — LAZY trên thực thể, mà phản hồi danh mục
-     * đọc. SUBSELECT nên một trang danh sách là ba câu cho cả trang, không phải ba câu mỗi dòng.
-     */
+    /** Nạp nhóm cha và ba tập cấp học, môn, khối lớp thêm. */
     @Override
     protected void loadForResponse(EquipmentCatalog item) {
         Hibernate.initialize(item.getParent());
@@ -457,11 +432,9 @@ public class EquipmentCatalogService extends CatalogService<
     }
 
     /**
-     * Thiết bị CHUẨN cho một dòng của bộ tiêu chuẩn sắp áp dụng: cùng cấp học + môn + tên đã có thì dùng lại,
-     * chưa có thì tạo. Đây là lối DUY NHẤT sinh ra thiết bị thuộc danh mục tối thiểu — không có đường thêm
-     * tay. Mã là {@code <cấp>-<mã môn>-<số>} — mã môn học, không phải chữ viết tắt: {@code THCS-27-241}
-     * nối tiếp {@code THCS-27-240} của Khoa học tự nhiên; không gắn môn thì {@code 00} (Dùng chung). Cùng mã môn
-     * với phần MH của mã định danh tài sản.
+     * Lấy thiết bị chuẩn cho một dòng của bộ tiêu chuẩn: đã có cùng cấp học, môn, tên thì dùng lại, chưa có thì tạo.
+     * Chỉ hàm này sinh ra thiết bị thuộc danh mục tối thiểu. Mã dạng {@code <cấp>-<mã môn>-<số>}, ví dụ
+     * {@code THCS-27-241}.
      */
     @Transactional
     public EquipmentCatalog ensureForStandard(EducationLevel level, Subject subject, String name, EquipmentType type,
@@ -497,15 +470,12 @@ public class EquipmentCatalogService extends CatalogService<
         item.setMinimumRequired(Boolean.TRUE);
         item.setLegalBasis(blankToNull(legalBasis));
         EquipmentCatalog saved = catalogTree.persist(item);
-        // Dòng kế tiếp của cùng bộ phải thấy mã vừa cấp khi tính số kế tiếp.
+        // Flush để dòng kế tiếp của cùng bộ thấy mã vừa cấp.
         entityManager().flush();
         return saved;
     }
 
-    /**
-     * Danh mục tối thiểu là cấp cao nhất (trưởng nhóm 17/11/2026): sửa một dòng ở đó là sửa luôn thiết bị chuẩn của nó —
-     * tên, môn, loại, đơn vị, mô tả, đối tượng sử dụng. Mã giữ nguyên (mã đã in trên tem, dùng trong mã tài sản).
-     */
+    /** Sửa một dòng của danh mục tối thiểu thì cập nhật luôn thiết bị chuẩn của nó. Mã giữ nguyên. */
     @Transactional
     public void syncFromStandard(EquipmentCatalog item, String name, Subject subject, EquipmentType type, Unit unit,
             String description, boolean forTeacher, boolean forStudent) {
@@ -527,9 +497,8 @@ public class EquipmentCatalogService extends CatalogService<
     }
 
     /**
-     * Dòng cuối cùng của một thiết bị chuẩn vừa bị xoá khỏi danh mục tối thiểu: chưa nơi nào dùng thiết bị (tài sản,
-     * phiếu, tồn kho, điều chỉnh chuẩn…) thì xoá luôn thiết bị; đã dùng thì giữ (dữ liệu của trường không vỡ), chỉ bỏ cờ
-     * "thuộc danh mục tối thiểu". Bảng tham chiếu đọc từ khoá ngoại của CSDL — thêm bảng mới không phải sửa ở đây.
+     * Dòng cuối cùng của một thiết bị chuẩn bị xoá khỏi danh mục tối thiểu: chưa nơi nào dùng thiết bị thì xoá luôn,
+     * đã dùng thì giữ và chỉ bỏ cờ thuộc danh mục tối thiểu.
      */
     @Transactional
     public void releaseFromStandard(Long id) {
@@ -549,9 +518,8 @@ public class EquipmentCatalogService extends CatalogService<
     }
 
     /**
-     * Thiết bị {@code id} có bản ghi nào trỏ tới không (tài sản, phiếu, đề xuất, điều chỉnh của trường…) — đọc khoá ngoại
-     * tới {@code equipment_catalogs} của CSDL, trừ khoá xoá dây chuyền và các bảng trong {@code ignoredTables}. Thêm
-     * bảng mới không phải sửa ở đây.
+     * Có bản ghi nào trỏ tới thiết bị {@code id} không, trừ khoá ngoại xoá dây chuyền và các bảng trong
+     * {@code ignoredTables}. Danh sách bảng đọc từ khoá ngoại của database nên thêm bảng mới không phải sửa ở đây.
      */
     @Transactional(readOnly = true)
     public boolean referencedOutside(Long id, Set<String> ignoredTables) {
@@ -583,7 +551,7 @@ public class EquipmentCatalogService extends CatalogService<
         if (request.teachingCode() != null) {
             item.setTeachingCode(blankToNull(request.teachingCode()));
         }
-        // Ba trạng thái cho tham chiếu: vắng là để nguyên, id null là xoá.
+        // Không gửi là để nguyên, id null là xoá.
         if (request.parent() != null) {
             EquipmentCatalog parent = ref(request.parent(), this::get);
             requireNoCycle(item, parent);
@@ -611,6 +579,11 @@ public class EquipmentCatalogService extends CatalogService<
             item.setManufacturer(blankToNull(request.manufacturer()));
         }
         if (request.trackingType() != null) {
+            // Đã có thiết bị thì không đổi cách quản lý, cùng luật với updateForSchool.
+            if (request.trackingType() != item.getTrackingType() && assetCount(item.getId()) > 0) {
+                throw new FieldValidationException("trackingType",
+                        "Đã có thiết bị thuộc mục này trong hệ thống nên không đổi được cách quản lý");
+            }
             item.setTrackingType(request.trackingType());
         }
         if (request.assetCategory() != null) {
@@ -638,18 +611,14 @@ public class EquipmentCatalogService extends CatalogService<
         if (request.selfMade() != null) {
             item.setSelfMade(request.selfMade());
         }
-        // Thiết bị của thông tư giữ cấp học và môn theo thông tư — hai danh sách đó bỏ qua; khối lớp vẫn sửa được.
+        // Thiết bị của thông tư giữ cấp học và môn. Khối lớp đã được update() chặn nếu khác.
         boolean byCircular = Boolean.TRUE.equals(item.getMinimumRequired()) && item.getOwnerSchool() == null;
         applyMany(item, byCircular ? null : request.educationLevels(), byCircular ? null : request.subjects(), request.grades());
     }
 
     /**
-     * Lọc: {@code parent.id}, {@code equipmentType.id}, {@code subject.id}, {@code educationLevel.id},
-     * {@code ownerSchool.id}, {@code ownership=official|school}.
-     *
-     * <p>Luôn kèm phạm vi thiết bị ngoài danh mục: danh mục của Sở thì ai cũng thấy, thiết bị riêng
-     * của trường thì chỉ những ai thấy trường đó (Sở mọi trường, UBND trường mình quản lý, trường
-     * chính nó). Ghép bằng AND như mọi bộ lọc ở đây nên không query string nào nới rộng được.
+     * Bộ lọc riêng: nhóm cha, loại, môn, cấp học, đơn vị, trường sở hữu, {@code ownership=official|school}…
+     * Luôn ghép phạm vi: thiết bị ngoài danh mục của một trường chỉ ai thấy trường đó mới thấy.
      */
     @Override
     protected Specification<EquipmentCatalog> extraFilters(ListParams params) {
@@ -669,8 +638,8 @@ public class EquipmentCatalogService extends CatalogService<
     }
 
     /**
-     * {@code codes=THCS-27-022,THCS-18-005}: nhiều mã một lần, không phân biệt hoa thường, bỏ khoảng trắng hai đầu —
-     * nhập Excel của phiếu ghi tăng khớp cả tệp trong MỘT lần gọi (trước đây mỗi dòng một lần, 200 dòng dính 429).
+     * Bộ lọc {@code codes=THCS-27-022,THCS-18-005}: nhiều mã một lần, không phân biệt hoa thường.
+     * Dùng khi nhập Excel phiếu ghi tăng để khớp cả tệp bằng một lần gọi.
      */
     private static Specification<EquipmentCatalog> codesFilter(ListParams params) {
         List<Specification<EquipmentCatalog>> specs = params.filters().stream()
@@ -691,14 +660,8 @@ public class EquipmentCatalogService extends CatalogService<
     }
 
     /**
-     * Tài khoản của MỘT trường chỉ thấy thiết bị danh mục đúng cấp học của trường mình — cộng thiết bị
-     * không gắn cấp nào (dùng chung) và đồ ngoài danh mục của chính trường. Danh mục có hơn 1.700 thiết
-     * bị của ba cấp; một trường THCS chọn nhầm "THPT-HH-002" là ghi tăng một tài sản không bao giờ khớp
-     * định mức của mình. Chặn ở DANH SÁCH (ghép AND, không query string nào nới được), nên mọi ô chọn
-     * và màn danh mục phía trường đều theo — không màn nào phải tự nhớ lọc.
-     *
-     * <p>Không áp cho Sở, quản trị (họ làm việc với nhiều cấp), và không áp cho đọc theo id: tài
-     * sản cũ gắn thiết bị cấp khác vẫn mở được hồ sơ của nó.
+     * Tài khoản trường chỉ thấy thiết bị đúng cấp học của trường, thiết bị không gắn cấp và thiết bị ngoài danh mục.
+     * Không áp cho Sở, quản trị viên, và không áp khi xem theo id để hồ sơ thiết bị cũ khác cấp vẫn mở được.
      */
     private Specification<EquipmentCatalog> levelScope() {
         Long levelId = callerLevel.educationLevelId();
@@ -712,7 +675,7 @@ public class EquipmentCatalogService extends CatalogService<
                 cb.isNotNull(root.get("ownerSchool")));
     }
 
-    /** {@code EXISTS}: thiết bị có mục {@code id} trong một bảng nối "thêm" — không join, nên không nhân dòng. */
+    /** Thiết bị có mục {@code id} trong một bảng nối. Dùng {@code EXISTS} thay JOIN để không nhân dòng. */
     private static Predicate hasExtra(Root<EquipmentCatalog> root, CriteriaQuery<?> q, CriteriaBuilder cb, String collection, Long id) {
         Subquery<Long> sub = q.subquery(Long.class);
         Root<EquipmentCatalog> other = sub.from(EquipmentCatalog.class);
@@ -720,11 +683,7 @@ public class EquipmentCatalogService extends CatalogService<
         return cb.exists(sub);
     }
 
-    /**
-     * Lọc {@code <field>.id=<id>}: khớp cái CHÍNH hoặc một cái thêm — thiết bị dùng cho cả Tiểu học lẫn THCS
-     * phải hiện khi lọc theo cấp nào trong hai. {@code none} (chưa gắn) và danh sách nhiều id vẫn do bộ lọc
-     * tham chiếu chung xử lý.
-     */
+    /** Lọc {@code <field>.id=<id>} khớp mục chính hoặc mục thêm. */
     private static Specification<EquipmentCatalog> primaryOrExtraFilter(ListParams params, String field, String collection) {
         Specification<EquipmentCatalog> primary = CatalogSpecifications.referenceFilter(params, field);
         Long id = params.filters().stream()
@@ -737,9 +696,8 @@ public class EquipmentCatalogService extends CatalogService<
     }
 
     /**
-     * Thiết bị danh mục phải cùng cấp học với trường ghi tăng nó. Vế GHI của {@link #levelScope()}: ô
-     * chọn đã không mời thiết bị khác cấp, còn đây chặn một payload tự dựng. Thiết bị không gắn cấp và
-     * đồ ngoài danh mục của trường thì cấp nào cũng dùng được; trường chưa khai cấp học thì không kiểm.
+     * Kiểm ở máy chủ: thiết bị danh mục phải cùng cấp học với trường ghi tăng nó.
+     * Bỏ qua khi thiết bị không gắn cấp, là đồ ngoài danh mục của trường, hoặc trường chưa khai cấp học.
      */
     public void requireLevelFits(EquipmentCatalog catalog, School school, int lineNo) {
         requireOwnedBy(catalog, school, lineNo);
@@ -757,11 +715,7 @@ public class EquipmentCatalogService extends CatalogService<
         }
     }
 
-    /**
-     * Thiết bị ngoài danh mục chỉ TRƯỜNG SỞ HỮU dùng được — trên phiếu ghi tăng, đề xuất mua sắm, tài sản thừa khi
-     * kiểm kê, hồ sơ thiết bị. Ô chọn đã không mời đồ của trường khác; đây chặn một payload tự dựng mang id của nó
-     * (trước đây trường A ghi tăng được bằng mục NDM của trường B). {@code lineNo} 0 là không thuộc dòng nào.
-     */
+    /** Thiết bị ngoài danh mục chỉ trường sở hữu dùng được. {@code lineNo} bằng 0 là không thuộc dòng phiếu nào. */
     public void requireOwnedBy(EquipmentCatalog catalog, School school, int lineNo) {
         if (catalog.getOwnerSchool() == null) {
             return;
@@ -774,10 +728,7 @@ public class EquipmentCatalogService extends CatalogService<
         }
     }
 
-    /**
-     * {@code ids[]=} (ô chọn nạp nhãn theo id) cùng phạm vi với {@link #getVisible}: thiết bị ngoài danh mục của
-     * trường khác không trả về — trước đây lặp id là đọc được đồ tự thêm của mọi trường.
-     */
+    /** Lấy nhiều thiết bị theo id, cùng phạm vi với {@link #getVisible}. */
     @Override
     public List<EquipmentCatalog> getMany(List<Long> ids) {
         Set<Long> visible = visibleSchools.current();
@@ -797,7 +748,7 @@ public class EquipmentCatalogService extends CatalogService<
                 : cb.or(cb.isNull(root.get("ownerSchool")), root.get("ownerSchool").get("id").in(visible));
     }
 
-    /** {@code ownership=official}: chỉ danh mục của Sở; {@code school}: chỉ thiết bị ngoài danh mục. */
+    /** Bộ lọc {@code ownership}: {@code official} là danh mục của Sở, {@code school} là thiết bị ngoài danh mục. */
     private static Specification<EquipmentCatalog> ownershipFilter(ListParams params) {
         List<Specification<EquipmentCatalog>> specs = params.filters().stream()
                 .filter(c -> c.field().equals("ownership") && c.value() != null)
@@ -810,7 +761,7 @@ public class EquipmentCatalogService extends CatalogService<
         return Specification.allOf(specs);
     }
 
-    /** {@code minimumRequired=true|false}: thiết bị thuộc / không thuộc Danh mục thiết bị dạy học tối thiểu. */
+    /** Bộ lọc {@code minimumRequired=true|false}: thuộc danh mục thiết bị dạy học tối thiểu hay không. */
     private static Specification<EquipmentCatalog> minimumFilter(ListParams params) {
         List<Specification<EquipmentCatalog>> specs = params.filters().stream()
                 .filter(c -> c.field().equals("minimumRequired") && c.value() != null
@@ -821,7 +772,7 @@ public class EquipmentCatalogService extends CatalogService<
         return Specification.allOf(specs);
     }
 
-    /** {@code trackingType=bulk}: chỉ lấy nhóm quản lý theo lô (vật tư tiêu hao). */
+    /** Bộ lọc {@code trackingType}, ví dụ {@code bulk} là nhóm quản lý theo lô. */
     private static Specification<EquipmentCatalog> trackingFilter(ListParams params) {
         List<Specification<EquipmentCatalog>> specs = params.filters().stream()
                 .filter(c -> c.field().equals("trackingType") && c.value() != null)
@@ -840,16 +791,12 @@ public class EquipmentCatalogService extends CatalogService<
         return Specification.allOf(specs);
     }
 
-    /** Id của nhóm và mọi nhóm con cháu — màn thiết bị lọc theo một nhánh của cây. */
+    /** Id của nhóm và mọi nhóm con cháu, để màn thiết bị lọc theo một nhánh cây. */
     public List<Long> subtreeIds(Long id) {
         return catalogTree.subtreeIds(id);
     }
 
-    /**
-     * Chỉ VẬT TƯ TIÊU HAO (vật tư, hoá chất) được quản lý theo số lượng. Mọi thứ khác — kể cả
-     * bàn ghế, bản đồ, tranh không có số serial — là tài sản từng cái, mỗi cái một mã chuẩn và
-     * một hồ sơ: 40 cái bàn là 40 mã, không phải một con số trong kho.
-     */
+    /** Chỉ vật tư, hoá chất được quản lý theo số lượng. Thiết bị khác, kể cả bàn ghế, mỗi cái một mã và một hồ sơ. */
     private static void requireTrackingFitsCategory(EquipmentCatalog item) {
         if (item.getTrackingType() == TrackingType.BULK
                 && item.getAssetCategory() != AssetCategory.SUPPLY

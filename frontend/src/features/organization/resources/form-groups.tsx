@@ -2,8 +2,8 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 /**
- * Nhóm ô có tên bên TRÁI: tên nhóm + một dòng mô tả ở cột trái, ô nhập lưới hai cột ở cột phải (hộp lớp học,
- * khối nhà). Hộp hẹp thì tên nhóm nằm trên. Bọc các nhóm trong `SIDE_GROUPS` để có vạch ngăn giữa nhóm.
+ * Nhóm ô có tên và mô tả ở cột trái, ô nhập ở cột phải. Hộp hẹp thì tên nhóm nằm trên. Bọc các nhóm trong
+ * `SIDE_GROUPS` để có vạch ngăn.
  */
 export function SideGroup({ icon: Icon, title, description, children }: {
   icon: LucideIcon;
@@ -25,16 +25,16 @@ export function SideGroup({ icon: Icon, title, description, children }: {
   );
 }
 
-/** Khung bọc các `SideGroup`: vạch đứt ngăn giữa các nhóm. */
+/** Khung bọc các `SideGroup`, có vạch ngăn giữa các nhóm. */
 export const SIDE_GROUPS = "@container divide-border divide-y divide-dashed";
 
-/** Nhóm ô có tiêu đề nhỏ nằm TRÊN, ô nhập lưới ba cột (hộp phòng). */
+/** Nhóm ô có tiêu đề nằm trên, ô nhập lưới ba cột. */
 export function TopGroup({ icon: Icon, title, children, cols = 3, plain }: {
   icon: LucideIcon;
   title: string;
   children: ReactNode;
   cols?: 3 | 4;
-  /** Tiêu đề chữ đậm thường, không biểu tượng (hộp Thêm / Sửa phòng có cột mục bên trái đã gọi tên mục). */
+  /** Tiêu đề không có biểu tượng, dùng khi hộp đã có cột mục bên trái. */
   plain?: boolean;
 }) {
   return (

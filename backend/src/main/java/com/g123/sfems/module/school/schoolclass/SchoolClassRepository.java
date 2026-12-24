@@ -6,10 +6,7 @@ import java.util.Optional;
 
 public interface SchoolClassRepository extends SchoolOwnedRepository<SchoolClass> {
 
-    /**
-     * Lớp cùng trường, cùng năm học đang giữ mã này. Không phạm vi, như mọi câu kiểm trùng mã:
-     * câu hỏi "mã này có ai dùng chưa" phải nhìn được mọi dòng.
-     */
+    /** Lớp cùng trường, cùng năm học đang giữ mã này. Kiểm trùng nên không lọc phạm vi dòng. */
     Optional<SchoolClass> findFirstBySchoolIdAndSchoolYearIdAndCodeIgnoreCase(
             Long schoolId, Long schoolYearId, String code);
 }
